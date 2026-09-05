@@ -29,7 +29,9 @@ LOG_DIR = HERE / "log"
 CACHE.mkdir(exist_ok=True)
 LOG_DIR.mkdir(exist_ok=True)
 
-NHAN = ("dung", "sai", "lac_de", "khac")
+NHAN = ("dung", "sai", "lac_de", "doi_cau", "nghe_lai", "khac")
+DOI_CAU = "Được rồi, mình đổi câu khác nhé."
+LATIN = re.compile(r"[A-Za-z\u00C0-\u024F\u1EA0-\u1EFF]")   # chữ Latin, gồm tiếng Việt có dấu
 
 
 def chuan(s: str) -> str:
@@ -87,12 +89,14 @@ Người học nói: "{noi}"
 - dung chỉ khi người học nói ĐÚNG câu mục tiêu hoặc ĐÚNG một trong các cách nói khác đã liệt kê ở trên (khác dấu câu, khác viết tắt kiểu I'm/I am, hay sai chính tả nhẹ do nhận dạng thì vẫn dung).
 - Cùng nghĩa nhưng KHÁC TỪ KHOÁ (ví dụ "vacation" thành "travel", "hotel" thành "room", "three" thành "one", "menu" thành "order") là sai, không phải dung.
 - Thiếu từ, thừa từ làm đổi nghĩa, hoặc câu bị cụt là sai.
-Chữ toàn tiếng Việt (không cố nói tiếng Anh) thì KHÔNG BAO GIỜ là sai — chỉ có thể là lac_de hoặc khac.
+Chữ toàn tiếng Việt (không cố nói tiếng Anh) thì KHÔNG BAO GIỜ là sai hay dung — chỉ có thể là lac_de, doi_cau, nghe_lai hoặc khac.
 Trả về ĐÚNG MỘT từ:
-dung   - đúng câu mục tiêu hoặc đúng một cách nói khác đã liệt kê
-sai    - đang cố nói câu tiếng Anh đó nhưng sai, thiếu, khác từ khoá, hoặc chỉ cùng nghĩa
-lac_de - không cố trả lời và không hỏi gì cụ thể: than khó, xin nói lại, ậm ừ, chuyện phiếm (vd: "khó quá", "nói lại đi", "ờ chờ chút", "hôm nay mệt")
-khac   - hỏi một điều CỤ THỂ cần được giải đáp riêng (vd: "window nghĩa là gì", "seat đọc sao", "nếu muốn ghế lối đi thì nói gì")"""
+dung     - đúng câu mục tiêu hoặc đúng một cách nói khác đã liệt kê
+sai      - đang cố nói câu tiếng Anh đó nhưng sai, thiếu, khác từ khoá, hoặc chỉ cùng nghĩa
+doi_cau  - muốn qua câu khác / bỏ qua / câu này chán, khó, không thích (vd: "đổi câu khác đi", "bỏ qua", "cho câu dễ hơn", "next")
+nghe_lai - muốn nghe lại câu mẫu / bot nói gì / nói lại đi (vd: "nói lại đi", "nghe lại", "câu gì cơ")
+lac_de   - không cố trả lời, không yêu cầu gì: than, ậm ừ, chuyện phiếm (vd: "khó quá", "ờ chờ chút", "hôm nay mệt")
+khac     - MỌI yêu cầu hoặc câu hỏi cụ thể khác cần được đáp riêng (vd: "window nghĩa là gì", "seat đọc sao", "muốn ghế lối đi thì nói gì", "dừng học", "mình đang ở bài nào")"""
 
 
 def prompt_du_phong(nut, noi):
@@ -197,13 +201,18 @@ class Phien:
         ti_le = self.khop_chuoi(noi)
         if ti_le is not None:
             return "dung", f"khop_chuoi({ti_le:.2f})", 0.0
+        if not LATIN.search(noi):
+            # STT từng trả «तुम हटवा» cho một tiếng ồn → LLM chấm "sai" oan. Không Latin = không nghe rõ.
+            return "lac_de", "chữ không Latin, coi là không nghe rõ", 0.0
         t0 = time.monotonic()
         raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi), max_tokens=64)
         ms = (time.monotonic() - t0) * 1000
         # So 3 chữ đầu: "lac_de" từng bị cắt thành "lac" khi max_tokens quá nhỏ, và mọi
         # chữ lạ đều rơi về `khac` (đường đầy đủ) — an toàn nhưng chậm, nên phải soát log.
-        nhan = {"dun": "dung", "sai": "sai", "lac": "lac_de", "kha": "khac"}.get(raw.strip().lower()[:3], "khac")
-        if nhan == "khac" and not raw.strip().lower().startswith("kha"):
+        r = raw.strip().lower().replace(" ", "_")
+        nhan = next((n for n in NHAN if r.startswith(n)), None) or \
+               {"dun": "dung", "sai": "sai", "lac": "lac_de", "doi": "doi_cau", "ngh": "nghe_lai"}.get(r[:3], "khac")
+        if nhan == "khac" and not r.startswith("kha"):
             self.log("LOI", nut["id"], f"phân loại trả chữ lạ «{raw}» → khac")
         return nhan, "llm", ms
 
@@ -218,7 +227,15 @@ class Phien:
         self.log("PHAN_LOAI", nut["id"], nhan, cach, f"{pl_ms:.0f} ms")
 
         trung = False
-        if nhan == "khac":
+        if nhan == "nghe_lai":                            # đọc lại yêu cầu của nút: audio đã có từ đầu
+            text, trung = nut["bot"], True
+            mp3 = await tts_cache(text, self.log, f"{nut['id']}/mo_bai")
+        elif nhan == "doi_cau":                           # qua nút kế: ghép hai MP3 đã có, không TTS mới
+            text = f"{DOI_CAU} {self.cau_ke(self.i)}"
+            mp3 = await tts_cache(DOI_CAU, self.log, "doi_cau") + \
+                  await tts_cache(self.cau_ke(self.i), self.log, f"{NUT[self.i + 1]['id'] if self.i + 1 < len(NUT) else 'ket'}/mo_bai")
+            trung = True
+        elif nhan == "khac":
             t1 = time.monotonic()
             text = await models.llm(models.GEN_MODEL, prompt_du_phong(nut, noi), max_tokens=1024)
             mp3 = await tts_cache(text, self.log, f"{nut['id']}/khac")
@@ -246,7 +263,7 @@ class Phien:
                  f"TỔNG {tong:.0f} ms", f"«{text[:80]}»")
 
         ket_thuc = False
-        if nhan == "dung":
+        if nhan in ("dung", "doi_cau"):
             self.lan_sai = 0
             self.i += 1
             if self.i < len(NUT):
