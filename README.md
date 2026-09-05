@@ -52,6 +52,7 @@ Server → client:
 | `{"type":"nguoi","text":"..."}` | chữ cuối của lượt |
 | `{"type":"do","stt_ms":340,"stt_cach":"chữ cuối","phan_loai_ms":0,"tong_ms":341,"nhanh":"dung","cach":"khop_chuoi\|llm\|du_phong","trung":true}` | số đo lượt vừa rồi, tính từ lúc THẢ NÚT; `trung` = có dùng audio sinh sẵn không |
 | `{"type":"trang_thai","text":"..."}` | dòng trạng thái ngắn |
+| `bot` với `nhanh:"khac"` + MP3 (câu đệm "Để mình xem nào"), rồi nhiều `{"type":"bot_them","text":"..."}` + MP3, rồi `{"type":"bot_het"}` | đường đầy đủ: câu đệm phát ngay, câu trả lời tới nối sau từng câu; client xếp hàng phát liền, chỉ mở mic sau `bot_het` |
 | `{"type":"nghe_xong"}` | chữ tạm đã khớp câu mục tiêu, server tự kết lượt — trình duyệt ngừng gửi, không gửi `het_noi` |
 | `bot` với `nhanh:"nhac"` + MP3 | im 10 s sau khi bot nói xong: nhắc, đọc lại câu mục tiêu |
 | `bot` với `nhanh:"tam_nghi"` + MP3, rồi `{"type":"tam_nghi"}` | im 30 s: đóng phiên, trình duyệt hiện nút "Mở phiên học mới" |

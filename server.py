@@ -61,8 +61,12 @@ class KetNoi:
     # ---- lượt --------------------------------------------------------------
 
     async def tra_loi(self, noi, stt_ms=0.0, stt_cach="gõ chữ"):
-        noi, do, bot, mp3, het = await self.phien.luot(noi, stt_ms, stt_cach)
+        noi, do, bot, mp3, het, them = await self.phien.luot(noi, stt_ms, stt_cach)
         await self.gui({"type": "nguoi", "text": noi}, do, bot, mp3)
+        if them is not None:                             # đường đầy đủ: các câu trả lời nối sau câu đệm
+            async for text, mp3 in them:
+                await self.gui({"type": "bot_them", "text": text}, mp3)
+            await self.gui({"type": "bot_het"})
         if het:
             await self.gui({"type": "ket_thuc"})
 

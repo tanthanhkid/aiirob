@@ -97,6 +97,7 @@
   var RA_MS = 800;            // ... liên tục 800 ms
   var NGAN_MS = 300;          // chuỗi nói dưới 300 ms là tiếng động → gửi huy_noi
   var BOT_XONG_MS = 300;      // bịt mic thêm 300 ms sau khi bot phát xong, rồi gửi bot_xong
+  var CHO_THEM_MS = 20000;    // lưới an toàn: chờ câu kế của lời bot nhiều câu; quá thì coi như bot_het
   var NGAT_MS = 150;          // ngắt lời bot xong thì chờ 150 ms mới mở VAD
   var LUOT_TOI_DA_MS = 15000; // lưới an toàn (ngoài spec): một lượt không đẩy quá 15 s
 
@@ -111,6 +112,10 @@
   var doCho = null, url = null, hanPhat = null, hanBot = null;
   var cuoiNguoi = "", cuoiNguoiLuc = 0;
   var bongTam = null, bongBot = null, botNhanh = "";
+  // MỘT lời bot có thể gồm NHIỀU MP3 nối tiếp (nhánh "khac" trả lời theo kiểu stream):
+  // hangDoi = các đoạn chưa phát · dangKeu = đang phát một đoạn ·
+  // choThem = server chưa báo `bot_het` nên câu kế còn có thể tới ⇒ vẫn coi là bot ĐANG NÓI.
+  var hangDoi = [], dangKeu = false, choThem = false, hanThem = null;
 
   var ctx = null, stream = null, proc = null, nguon = null, cam = null;
   var duMau = new Float32Array(0), viTri = 0;   // trạng thái hạ mẫu, kéo dài qua các khối
@@ -218,10 +223,23 @@
       if (m.type === "bot") {
         // `nhanh` có thể là "nhac" (bot nhắc) hay "tam_nghi" — cả hai vẫn là một lượt bot nói
         botNhanh = m.nhanh || "";
+        hangDoi.length = 0;                 // lời bot mới: bỏ đoạn thừa của lời cũ nếu còn
+        dangKeu = false;
+        clearTimeout(hanThem);
+        // chỉ nhánh "khac" mới gửi tiếp `bot_them`/`bot_het`; các nhánh khác tự đủ
+        choThem = (botNhanh === "khac");
         bongBot = dong("bot", m.text || "");
         xaSo();
         khoaCho();
         trangThai("Bot đang nói — bấm vào để ngắt");
+      } else if (m.type === "bot_them") {
+        // nối vào ĐÚNG bong bóng đang nói, đừng tạo bong bóng mới
+        if (bongBot) { bongBot.textContent += " " + (m.text || ""); cuon(); }
+        choThem = true;
+        clearTimeout(hanThem);
+        if (!dangKeu && !hangDoi.length) { doiThem(); }
+      } else if (m.type === "bot_het") {
+        botHet();
       } else if (m.type === "nguoi_tam") {
         moTam().textContent = m.text || "…";
         cuon();
@@ -286,6 +304,10 @@
   function hetPhat(tuNhien, ttSau) {
     if (!dangPhat) { return; }
     dangPhat = false;
+    hangDoi.length = 0;
+    dangKeu = false;
+    choThem = false;
+    clearTimeout(hanThem);
     clearTimeout(hanPhat);
     clearTimeout(hanBot);
     if (bongBot) { bongBot.classList.remove("dangnoi"); bongBot = null; }
@@ -299,13 +321,43 @@
     }, tuNhien ? BOT_XONG_MS : NGAT_MS);
   }
 
-  au.addEventListener("ended", function () { hetPhat(true); });
+  // hết một đoạn: còn đoạn trong hàng đợi thì phát tiếp ngay; hết đoạn mà server chưa báo
+  // `bot_het` thì CHỜ — vẫn giữ trạng thái bot (mic bịt, nút Ngắt hiện, bong bóng còn nhịp).
+  au.addEventListener("ended", function () {
+    dangKeu = false;
+    if (hangDoi.length) { phatKe(); return; }
+    if (choThem) { doiThem(); return; }
+    hetPhat(true);
+  });
+
+  // đang chờ câu kế: tắt hạn 10 s của khoaCho, thay bằng lưới an toàn CHO_THEM_MS
+  function doiThem() {
+    clearTimeout(hanPhat);
+    clearTimeout(hanThem);
+    hanThem = setTimeout(botHet, CHO_THEM_MS);
+  }
+
+  // server báo lời bot đã gửi đủ (hoặc lưới an toàn hết giờ)
+  function botHet() {
+    choThem = false;
+    clearTimeout(hanThem);
+    if (!dangKeu && !hangDoi.length) { hetPhat(true); }
+  }
 
   function phat(du) {
+    hangDoi.push(du);
+    clearTimeout(hanThem);
+    if (!dangKeu) { phatKe(); }
+  }
+
+  function phatKe() {
+    var du = hangDoi.shift();
+    if (!du) { return; }
     var blob = new Blob([du], { type: "audio/mpeg" });
     if (url) { URL.revokeObjectURL(url); }
     url = URL.createObjectURL(blob);
     khoaCho();
+    dangKeu = true;
     au.src = url;
     if (bongBot) { bongBot.classList.add("dangnoi"); }
     var p = au.play();
@@ -530,6 +582,10 @@
     clearTimeout(hanPhat);
     clearTimeout(hanBot);
     dangPhat = false;
+    hangDoi.length = 0;
+    dangKeu = false;
+    choThem = false;
+    clearTimeout(hanThem);
     epNut = false;
     micTT = "tat";
     eHT.innerHTML = "";

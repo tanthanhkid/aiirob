@@ -11,6 +11,7 @@ K = keys.load()
 
 CLASSIFY_MODEL = "gemini-3.1-flash-lite"      # đường nóng, trả 1 từ: 969 ms, 12/12 ca
 GEN_MODEL = "gemini-3.8-flash"                # chạy ngầm, sinh 3 nhánh: lời thoại tốt nhất, ~2,1 s
+DU_PHONG_MODEL = "gemini-3.5-flash-lite"      # đường nóng khi câu hỏi ngoài dự đoán: ~1,0 s cả câu trả lời
 TTS_MODEL, TTS_VOICE = "gpt-4o-mini-tts", "coral"
 TTS_INSTRUCTIONS = "Giáo viên tiếng Anh thân thiện. Nói tiếng Việt tự nhiên, đọc cụm tiếng Anh rõ và chậm."
 

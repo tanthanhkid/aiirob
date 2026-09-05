@@ -31,6 +31,8 @@ LOG_DIR.mkdir(exist_ok=True)
 
 NHAN = ("dung", "sai", "lac_de", "doi_cau", "nghe_lai", "khac")
 DOI_CAU = "Được rồi, mình đổi câu khác nhé."
+DEM_KHAC = "Để mình xem nào."                  # câu đệm phát NGAY khi rơi vào đường đầy đủ, che thời gian LLM + TTS
+CAU = re.compile(r"(?<=[.!?…])\s+")
 LATIN = re.compile(r"[A-Za-z\u00C0-\u024F\u1EA0-\u1EFF]")   # chữ Latin, gồm tiếng Việt có dấu
 
 
@@ -95,8 +97,8 @@ dung     - đúng câu mục tiêu hoặc đúng một cách nói khác đã li�
 sai      - đang cố nói câu tiếng Anh đó nhưng sai, thiếu, khác từ khoá, hoặc chỉ cùng nghĩa
 doi_cau  - muốn qua câu khác / bỏ qua / câu này chán, khó, không thích (vd: "đổi câu khác đi", "bỏ qua", "cho câu dễ hơn", "next")
 nghe_lai - muốn nghe lại câu mẫu / bot nói gì / nói lại đi (vd: "nói lại đi", "nghe lại", "câu gì cơ")
-lac_de   - không cố trả lời, không yêu cầu gì: than, ậm ừ, chuyện phiếm (vd: "khó quá", "ờ chờ chút", "hôm nay mệt")
-khac     - MỌI yêu cầu hoặc câu hỏi cụ thể khác cần được đáp riêng (vd: "window nghĩa là gì", "seat đọc sao", "muốn ghế lối đi thì nói gì", "dừng học", "mình đang ở bài nào")"""
+lac_de   - không cố trả lời, không yêu cầu gì, KHÔNG hỏi gì: than, ậm ừ, chuyện phiếm (vd: "khó quá", "ờ chờ chút", "hôm nay mệt")
+khac     - MỌI câu hỏi hoặc yêu cầu cụ thể khác cần được đáp riêng — hễ là câu hỏi thì là khac (vd: "window nghĩa là gì", "seat đọc sao", "tôi nói sai chỗ nào", "sao chưa đúng", "muốn ghế lối đi thì nói gì", "dừng học", "mình đang ở bài nào")"""
 
 
 def prompt_du_phong(nut, noi):
@@ -223,10 +225,17 @@ class Phien:
         nut = self.nut()
         self.log("STT" if stt_cach != "gõ chữ" else "CHU", nut["id"], f"sau thả nút {stt_ms:.0f} ms", stt_cach, f"«{noi}»")
 
+        som = None
+        if self.khop_chuoi(noi) is None and LATIN.search(noi):
+            # Đoán trước đường đầy đủ SONG SONG với phân loại: ra `khac` thì câu trả lời đã sẵn
+            # (tiết kiệm ~1 s), ra nhãn khác thì huỷ — tốn một lệnh flash-lite ~0,0001 $.
+            som = asyncio.create_task(models.llm(models.DU_PHONG_MODEL, prompt_du_phong(nut, noi), max_tokens=512))
         nhan, cach, pl_ms = await self.phan_loai(noi)
         self.log("PHAN_LOAI", nut["id"], nhan, cach, f"{pl_ms:.0f} ms")
+        if som is not None and nhan != "khac":
+            som.cancel()
 
-        trung = False
+        trung, them = False, None
         if nhan == "nghe_lai":                            # đọc lại yêu cầu của nút: audio đã có từ đầu
             text, trung = nut["bot"], True
             mp3 = await tts_cache(text, self.log, f"{nut['id']}/mo_bai")
@@ -235,11 +244,10 @@ class Phien:
             mp3 = await tts_cache(DOI_CAU, self.log, "doi_cau") + \
                   await tts_cache(self.cau_ke(self.i), self.log, f"{NUT[self.i + 1]['id'] if self.i + 1 < len(NUT) else 'ket'}/mo_bai")
             trung = True
-        elif nhan == "khac":
-            t1 = time.monotonic()
-            text = await models.llm(models.GEN_MODEL, prompt_du_phong(nut, noi), max_tokens=1024)
-            mp3 = await tts_cache(text, self.log, f"{nut['id']}/khac")
-            self.log("DU_PHONG", nut["id"], f"LLM+TTS {(time.monotonic() - t1) * 1000:.0f} ms", f"«{text[:80]}»")
+        elif nhan == "khac":                              # đường đầy đủ, nhưng KHÔNG bắt chờ:
+            text = DEM_KHAC                               # câu đệm cache phát ngay, câu trả lời tới nối sau
+            mp3 = await tts_cache(DEM_KHAC, self.log, "dem_khac")
+            them = self.du_phong(nut, noi, som)
         else:
             khoa = "sai2" if nhan == "sai" and self.lan_sai >= 1 else nhan
             self.suy_doan(self.i)
@@ -254,9 +262,8 @@ class Phien:
                 trung = True
             except Exception as e:               # suy đoán hỏng → đường đầy đủ
                 self.log("LOI", nut["id"], f"suy đoán hỏng: {e!r}", "→ dự phòng")
-                text = await models.llm(models.GEN_MODEL, prompt_du_phong(nut, noi), max_tokens=1024)
-                mp3 = await tts_cache(text, self.log, f"{nut['id']}/khac")
-                cach = "du_phong"
+                text, mp3, cach = DEM_KHAC, await tts_cache(DEM_KHAC, self.log, "dem_khac"), "du_phong"
+                them = self.du_phong(nut, noi, som)
 
         tong = (time.monotonic() - t0) * 1000
         self.log("TRA_LOI", nut["id"], nhan, "audio SINH SẴN" if trung else "đường đầy đủ",
@@ -278,4 +285,28 @@ class Phien:
         do = {"type": "do", "stt_ms": round(stt_ms), "stt_cach": stt_cach, "phan_loai_ms": round(pl_ms),
               "tong_ms": round(tong), "nhanh": nhan, "cach": "du_phong" if nhan == "khac" else cach, "trung": trung}
         bot = {"type": "bot", "text": text, "nut": nut["id"], "nhanh": nhan}
-        return noi, do, bot, mp3, ket_thuc
+        return noi, do, bot, mp3, ket_thuc, them
+
+    async def du_phong(self, nut, noi, som=None):
+        """Câu trả lời cho câu hỏi ngoài dự đoán, yield (câu, mp3) theo thứ tự.
+        LLM viết xong (~1 s) → tách câu → TTS MỌI câu song song → trả câu nào xong trước theo đúng thứ tự.
+        Stream của Gemini không về dần thật (chữ đầu 908 ms, xong 999 ms) nên không stream LLM."""
+        t0 = time.monotonic()
+        text = await (som if som is not None else models.llm(models.DU_PHONG_MODEL, prompt_du_phong(nut, noi), max_tokens=512))
+        t_llm = (time.monotonic() - t0) * 1000           # ≈0 nếu đã đoán trước xong trong lúc phân loại
+        cau = [c.strip() for c in CAU.split(text) if c.strip()]
+        # câu quá ngắn thì gộp với câu sau cho TTS đọc khỏi cụt
+        gom = []
+        for c in cau:
+            if gom and len(gom[-1]) < 15:
+                gom[-1] += " " + c
+            else:
+                gom.append(c)
+        tasks = [asyncio.create_task(tts_cache(c, self.log, f"{nut['id']}/khac{i}")) for i, c in enumerate(gom)]
+        for i, (c, t) in enumerate(zip(gom, tasks)):
+            mp3 = await t
+            if i == 0:
+                self.log("DU_PHONG", nut["id"], f"LLM {t_llm:.0f} ms", f"câu đầu sẵn sau {(time.monotonic() - t0) * 1000:.0f} ms",
+                         f"{len(gom)} câu", f"«{text[:80]}»")
+            yield c, mp3
+        self.log("DU_PHONG", nut["id"], f"gửi hết sau {(time.monotonic() - t0) * 1000:.0f} ms")
