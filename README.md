@@ -1,0 +1,63 @@
+# dulich-mvp — voice bot dạy tiếng Anh du lịch, trả lời gần tức thì bằng SUY ĐOÁN TRƯỚC
+
+Super MVP chứng minh một concept: bot cầm lái bài học, nên khi bot vừa đọc câu yêu cầu
+thì server đã **sinh sẵn và tổng hợp giọng sẵn** các câu đáp cho mọi phản ứng có thể của
+người học (đúng / sai / lạc đề). Lúc người học nói xong, đường nóng chỉ còn
+**STT → phân loại → phát audio đã có**. LLM và TTS không nằm trên đường chờ.
+
+Ngoài dự đoán (`khac`) thì mới đi đường đầy đủ LLM → TTS, trả lời ngắn rồi lái về bài.
+
+```
+.venv/bin/python server.py          # mở http://127.0.0.1:8765/
+```
+
+## File
+
+| file | việc | ai viết |
+|---|---|---|
+| `engine.py` | máy trạng thái bài học + suy đoán trước + phân loại | lõi |
+| `models.py` | 4 hàm gọi API: `stt`, `classify`, `gen_branches`, `tts` | lõi |
+| `server.py` | WebSocket + phục vụ `index.html` | lõi |
+| `giaotrinh.json` | ~10 nút bài học tiếng Anh du lịch | agent |
+| `index.html` | một trang: nút giữ-để-nói, phát audio, hiện log | agent |
+| `bench/` | đo model từng chặng, kết quả ở `bench/KET-QUA.md` | agent |
+| `log/phien-*.txt` | log từng bước cốt lõi của một phiên, để soi concept | tự sinh |
+| `cache/` | audio đã tổng hợp, khoá theo hash chữ | tự sinh |
+
+## Giao thức WebSocket (`ws://127.0.0.1:8765/ws`)
+
+Client → server:
+
+| message | ý |
+|---|---|
+| `{"type":"bat_dau"}` | bắt đầu (hoặc bắt đầu lại) bài học |
+| **binary** | một file WAV PCM16 mono 16 kHz: cả câu người học vừa nói (giữ-để-nói, thả là gửi) |
+| `{"type":"chu","text":"..."}` | gõ chữ thay cho nói (bỏ qua STT, để thử nhanh) |
+
+Server → client:
+
+| message | ý |
+|---|---|
+| `{"type":"bot","text":"...","nut":"n03","nhanh":"mo_bai\|dung\|sai\|lac_de\|khac"}` rồi **ngay sau đó một binary MP3** | bot nói; client phát MP3, khoá nút mic tới khi phát xong |
+| `{"type":"nguoi","text":"..."}` | chữ STT nhận được từ người học |
+| `{"type":"do","stt_ms":890,"phan_loai_ms":0,"tong_ms":905,"nhanh":"dung","cach":"khop_chuoi\|llm\|du_phong","trung":true}` | số đo lượt vừa rồi; `trung` = có dùng audio sinh sẵn không |
+| `{"type":"trang_thai","text":"..."}` | dòng trạng thái ngắn |
+| `{"type":"ket_thuc"}` | hết bài |
+
+## Định dạng `giaotrinh.json`
+
+```json
+{"ten": "Tiếng Anh du lịch — cơ bản",
+ "nut": [
+  {"id": "n01",
+   "tinh_huong": "Sân bay — làm thủ tục",
+   "bot": "Chào bạn! ... Hãy nói: I'd like a window seat, please.",
+   "muc_tieu": "I'd like a window seat, please.",
+   "chap_nhan": ["Window seat, please.", "Can I have a window seat?"],
+   "loi_thuong_gap": ["quên 'please'", "nói 'window sit'"]}
+ ]}
+```
+
+`bot` là câu bot đọc (tiếng Việt, câu mẫu tiếng Anh nằm trong đó). `muc_tieu` là câu tiếng
+Anh đúng. `chap_nhan` là các cách nói khác vẫn tính đúng. Nút có thể là "hãy nói câu này"
+hoặc "nhân viên hỏi X, bạn trả lời" — miễn là câu đúng xác định được trước.
