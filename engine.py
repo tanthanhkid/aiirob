@@ -86,8 +86,8 @@ Người học nói: "{noi}"
 Trả về ĐÚNG MỘT từ:
 dung   - nói được câu mục tiêu hoặc câu tương đương về nghĩa (sai chính tả nhỏ vẫn là dung)
 sai    - đang cố nói câu tiếng Anh đó nhưng sai hoặc thiếu từ quan trọng, hoặc sai nghĩa
-lac_de - không cố trả lời: nói tiếng Việt, than khó, xin nói lại, im lặng, chuyện phiếm
-khac   - hỏi một điều CỤ THỂ cần được giải đáp riêng (nghĩa một từ, cách phát âm, tình huống khác)"""
+lac_de - không cố trả lời và không hỏi gì cụ thể: than khó, xin nói lại, ậm ừ, chuyện phiếm (vd: "khó quá", "nói lại đi", "ờ chờ chút", "hôm nay mệt")
+khac   - hỏi một điều CỤ THỂ cần được giải đáp riêng (vd: "window nghĩa là gì", "seat đọc sao", "nếu muốn ghế lối đi thì nói gì")"""
 
 
 def prompt_du_phong(nut, noi):
@@ -120,8 +120,10 @@ class Phien:
     # ---- suy đoán trước -------------------------------------------------
 
     def suy_doan(self, i):
-        if i not in self.nhanh:
-            self.nhanh[i] = asyncio.create_task(self._suy_doan(i))
+        """Suy đoán nút i VÀ nút i+1: người học trả lời nhanh hơn 5 s sinh nhánh thì vẫn không phải chờ."""
+        for j in (i, i + 1):
+            if j < len(NUT) and j not in self.nhanh:
+                self.nhanh[j] = asyncio.create_task(self._suy_doan(j))
 
     async def _suy_doan(self, i):
         nut = NUT[i]
@@ -133,7 +135,7 @@ class Phien:
         chu = {
             "dung": f"{loi['dung']} {self.cau_ke(i)}",
             "sai": loi["sai"],
-            "sai2": f"Chưa đúng lắm. Nghe kỹ nhé: {nut['muc_tieu']}. Bạn nói lại nào: {nut['muc_tieu']}",
+            "sai2": f"Chưa đúng lắm. Nghe kỹ nhé: {nut['muc_tieu'].rstrip('.')}. Bạn nói lại nào: {nut['muc_tieu']}",
             "lac_de": loi["lac_de"],
         }
         self.log("SUY_DOAN", nut["id"], f"LLM xong {t_llm:.0f} ms",
@@ -162,12 +164,16 @@ class Phien:
         for mau in [nut["muc_tieu"], *nut.get("chap_nhan", [])]:
             m = chuan(mau)
             ti_le = difflib.SequenceMatcher(None, c, m).ratio()
-            if m and (m in c or ti_le >= 0.85):
+            if m and (m in c or ti_le >= 0.93):   # dưới ngưỡng thì để LLM chấm, đừng tha nhầm
                 return "dung", f"khop_chuoi({ti_le:.2f})", 0.0
         t0 = time.monotonic()
-        raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi), max_tokens=5)
+        raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi), max_tokens=10)
         ms = (time.monotonic() - t0) * 1000
-        nhan = next((n for n in NHAN if n in raw.lower().replace(" ", "_")), "khac")
+        # So 3 chữ đầu: "lac_de" từng bị cắt thành "lac" khi max_tokens quá nhỏ, và mọi
+        # chữ lạ đều rơi về `khac` (đường đầy đủ) — an toàn nhưng chậm, nên phải soát log.
+        nhan = {"dun": "dung", "sai": "sai", "lac": "lac_de", "kha": "khac"}.get(raw.strip().lower()[:3], "khac")
+        if nhan == "khac" and not raw.strip().lower().startswith("kha"):
+            self.log("LOI", nut["id"], f"phân loại trả chữ lạ «{raw}» → khac")
         return nhan, "llm", ms
 
     async def luot(self, wav: bytes | None = None, chu: str | None = None):

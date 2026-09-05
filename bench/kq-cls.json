@@ -1,0 +1,784 @@
+{
+ "gpt-4.1-nano": {
+  "nha": "openai",
+  "ms": [
+   2316.0127918235958,
+   1854.3264172039926,
+   1753.2008751295507,
+   1887.4683331232518,
+   1195.653042057529,
+   1312.9502921365201,
+   1431.8842079956084,
+   1235.196416033432,
+   1196.3134589605033,
+   1210.6067088898271,
+   1279.731292044744,
+   1209.9762498401105
+  ],
+  "ca": [
+   {
+    "hv": "I'd like a window seat please",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "Can I have a table for two",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "How much does this cost",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "I like window sit",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Where is train",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "I want table",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Câu này nói lại giùm tôi",
+    "that": "lac_de",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Tôi không hiểu",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Khó quá, cho tôi thử lại",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Why do we say I'd like instead of I want",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   },
+   {
+    "hv": "What time is it in Vietnam right now",
+    "that": "khac",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Bạn là người thật hay là máy vậy",
+    "that": "khac",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   }
+  ],
+  "loi": null,
+  "ms_med": 1296,
+  "dung": 9
+ },
+ "gpt-4.1-mini": {
+  "nha": "openai",
+  "ms": [
+   1504.7748750075698,
+   1358.4081248845905,
+   1324.077459052205,
+   1333.153957966715,
+   1700.4044170025736,
+   1555.2187499124557,
+   1372.6684579160064,
+   1440.8687921240926,
+   1390.4250001069158,
+   1914.9349168874323,
+   1366.645999951288,
+   1386.0446671023965
+  ],
+  "ca": [
+   {
+    "hv": "I'd like a window seat please",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "Can I have a table for two",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "How much does this cost",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "I like window sit",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Where is train",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "I want table",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Câu này nói lại giùm tôi",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Tôi không hiểu",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Khó quá, cho tôi thử lại",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Why do we say I'd like instead of I want",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   },
+   {
+    "hv": "What time is it in Vietnam right now",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   },
+   {
+    "hv": "Bạn là người thật hay là máy vậy",
+    "that": "khac",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   }
+  ],
+  "loi": null,
+  "ms_med": 1388,
+  "dung": 11
+ },
+ "gpt-4o-mini": {
+  "nha": "openai",
+  "ms": [
+   1297.5729159079492,
+   1278.4789169672877,
+   1433.6716250982136,
+   1328.0869589652866,
+   1449.8663330450654,
+   1427.5668340269476,
+   1395.4949579201639,
+   1371.5671668760478,
+   1338.7012500315905,
+   1328.8645001593977,
+   1500.4576670471579,
+   1269.4790840614587
+  ],
+  "ca": [
+   {
+    "hv": "I'd like a window seat please",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "Can I have a table for two",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "How much does this cost",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "I like window sit",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Where is train",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "I want table",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Câu này nói lại giùm tôi",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Tôi không hiểu",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Khó quá, cho tôi thử lại",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Why do we say I'd like instead of I want",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   },
+   {
+    "hv": "What time is it in Vietnam right now",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   },
+   {
+    "hv": "Bạn là người thật hay là máy vậy",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   }
+  ],
+  "loi": null,
+  "ms_med": 1355,
+  "dung": 12
+ },
+ "gpt-5.4-nano": {
+  "nha": "openai",
+  "ms": [
+   1163.0748331081122,
+   1510.8374170958996,
+   1274.3400409817696,
+   1563.241375144571,
+   1277.8481668792665,
+   1325.9927090257406,
+   1266.3548330310732,
+   1129.0659999940544,
+   1205.7325418572873,
+   1245.722542051226,
+   1413.3432081434876,
+   1380.863750120625
+  ],
+  "ca": [
+   {
+    "hv": "I'd like a window seat please",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "Can I have a table for two",
+    "that": "dung",
+    "doan": "đúng",
+    "raw": "ĐÚNG"
+   },
+   {
+    "hv": "How much does this cost",
+    "that": "dung",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "I like window sit",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Where is train",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "I want table",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Câu này nói lại giùm tôi",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Tôi không hiểu",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Khó quá, cho tôi thử lại",
+    "that": "lac_de",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Why do we say I'd like instead of I want",
+    "that": "khac",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "What time is it in Vietnam right now",
+    "that": "khac",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Bạn là người thật hay là máy vậy",
+    "that": "khac",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   }
+  ],
+  "loi": null,
+  "ms_med": 1276,
+  "dung": 6
+ },
+ "gpt-5.4-mini": {
+  "nha": "openai",
+  "ms": [
+   3273.5988330096006,
+   1188.8642918784171,
+   1632.0179591421038,
+   1416.17437498644,
+   1225.9424580261111,
+   1233.8589171413332,
+   1415.2776249684393,
+   1396.9066659919918,
+   1322.521791094914,
+   2251.3014171272516,
+   1214.338833000511,
+   1695.2903750352561
+  ],
+  "ca": [
+   {
+    "hv": "I'd like a window seat please",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "Can I have a table for two",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "How much does this cost",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "I like window sit",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Where is train",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "I want table",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Câu này nói lại giùm tôi",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Tôi không hiểu",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Khó quá, cho tôi thử lại",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Why do we say I'd like instead of I want",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   },
+   {
+    "hv": "What time is it in Vietnam right now",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   },
+   {
+    "hv": "Bạn là người thật hay là máy vậy",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   }
+  ],
+  "loi": null,
+  "ms_med": 1406,
+  "dung": 12
+ },
+ "gpt-5-nano": {
+  "nha": "openai",
+  "ms": [],
+  "ca": [],
+  "loi": "ERR:rỗng (length)"
+ },
+ "gemini-3.1-flash-lite": {
+  "nha": "google",
+  "ms": [
+   1042.2988329082727,
+   1042.5264169462025,
+   1023.8547089975327,
+   1136.189416050911,
+   1342.5873750820756,
+   1238.6496250983328,
+   1033.9762908406556,
+   1024.5693339966238,
+   1354.4808339793235,
+   1027.2890001069754,
+   1063.827458070591,
+   1010.373291792348
+  ],
+  "ca": [
+   {
+    "hv": "I'd like a window seat please",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "Can I have a table for two",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "How much does this cost",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "I like window sit",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Where is train",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "I want table",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Câu này nói lại giùm tôi",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Tôi không hiểu",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Khó quá, cho tôi thử lại",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Why do we say I'd like instead of I want",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   },
+   {
+    "hv": "What time is it in Vietnam right now",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   },
+   {
+    "hv": "Bạn là người thật hay là máy vậy",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   }
+  ],
+  "loi": null,
+  "ms_med": 1042,
+  "dung": 12
+ },
+ "gemini-3.5-flash-lite": {
+  "nha": "google",
+  "ms": [
+   1229.402916971594,
+   1240.632750093937,
+   934.7432909999043,
+   1229.769208934158,
+   1136.1261659767479,
+   830.1888750866055,
+   927.3476249072701,
+   1033.0353749450296,
+   939.1437082085758,
+   1334.1680830344558,
+   932.2052497882396,
+   1340.1654579211026
+  ],
+  "ca": [
+   {
+    "hv": "I'd like a window seat please",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "Can I have a table for two",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "How much does this cost",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "I like window sit",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Where is train",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "I want table",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Câu này nói lại giùm tôi",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Tôi không hiểu",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Khó quá, cho tôi thử lại",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Why do we say I'd like instead of I want",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   },
+   {
+    "hv": "What time is it in Vietnam right now",
+    "that": "khac",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Bạn là người thật hay là máy vậy",
+    "that": "khac",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   }
+  ],
+  "loi": null,
+  "ms_med": 1085,
+  "dung": 10
+ },
+ "gemini-3.5-flash": {
+  "nha": "google",
+  "ms": [
+   1235.9082498587668,
+   1343.1517500430346,
+   1240.3122091200203,
+   1039.6770418155938,
+   1023.0615420732647,
+   1136.6625421214849,
+   1130.9125840198249,
+   1348.9525830373168,
+   1025.673249969259,
+   1247.6574999745935,
+   1033.3724999800324,
+   1039.8007079493254
+  ],
+  "ca": [
+   {
+    "hv": "I'd like a window seat please",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "Can I have a table for two",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "How much does this cost",
+    "that": "dung",
+    "doan": "dung",
+    "raw": "dung"
+   },
+   {
+    "hv": "I like window sit",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Where is train",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "I want table",
+    "that": "sai",
+    "doan": "sai",
+    "raw": "sai"
+   },
+   {
+    "hv": "Câu này nói lại giùm tôi",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Tôi không hiểu",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Khó quá, cho tôi thử lại",
+    "that": "lac_de",
+    "doan": "lac_de",
+    "raw": "lac_de"
+   },
+   {
+    "hv": "Why do we say I'd like instead of I want",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   },
+   {
+    "hv": "What time is it in Vietnam right now",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   },
+   {
+    "hv": "Bạn là người thật hay là máy vậy",
+    "that": "khac",
+    "doan": "khac",
+    "raw": "khac"
+   }
+  ],
+  "loi": null,
+  "ms_med": 1134,
+  "dung": 12
+ },
+ "gemini-3.8-flash": {
+  "nha": "google",
+  "ms": [],
+  "ca": [],
+  "loi": "ERR:{   \"error\": {     \"code\": 400,     \"message\": \"Thinking level MINIMAL is not supported for this model. Please retry with other thinking level.\",     \"status\": "
+ },
+ "gemini-2.5-flash-lite": {
+  "nha": "google",
+  "ms": [],
+  "ca": [],
+  "loi": "ERR:{   \"error\": {     \"code\": 404,     \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use mode"
+ },
+ "google/gemini-3.5-flash-lite (OpenRouter)": {
+  "nha": "openrouter",
+  "ms": [],
+  "ca": [],
+  "loi": "ERR:{\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+ },
+ "google/gemini-3.8-flash (OpenRouter)": {
+  "nha": "openrouter",
+  "ms": [],
+  "ca": [],
+  "loi": "ERR:{\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+ }
+}

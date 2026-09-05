@@ -34,12 +34,24 @@ def gcfg(model, **extra):
     return c
 
 
+MUC_NGHI = {}  # model -> mức thinking dùng được (minimal / low)
+
+
 def gem_text(model, parts, **cfg):
-    """Gọi Gemini generateContent, trả (ms, text) hoặc (ms, LỖI)."""
+    """Gọi Gemini generateContent, trả (ms, text) hoặc (ms, LỖI).
+    Dòng 3.x: minimal, model nào không nhận (3.8) thì lùi về low."""
     body = {"contents": [{"parts": parts}], "generationConfig": gcfg(model, **cfg)}
+    tc = body["generationConfig"].get("thinkingConfig", {})
+    if model in MUC_NGHI and "thinkingLevel" in tc:
+        tc["thinkingLevel"] = MUC_NGHI[model]
     t0 = time.perf_counter()
     r = httpx.post(f"{GBASE}/{model}:generateContent?key={GKEY}", json=body, timeout=T)
     ms = (time.perf_counter() - t0) * 1000
+    if r.status_code == 400 and "MINIMAL is not supported" in r.text:
+        MUC_NGHI[model] = tc["thinkingLevel"] = "low"
+        t0 = time.perf_counter()
+        r = httpx.post(f"{GBASE}/{model}:generateContent?key={GKEY}", json=body, timeout=T)
+        ms = (time.perf_counter() - t0) * 1000
     if r.status_code != 200:
         return ms, "ERR:" + r.text[:160].replace("\n", " ")
     j = r.json()
@@ -62,7 +74,7 @@ def oa_chat(model, msgs, max_tok, json_mode=False):
     for eff in efforts:
         b = dict(base)
         if g5:
-            b["max_completion_tokens"] = max_tok
+            b["max_completion_tokens"] = max(max_tok, 512)
             b["reasoning_effort"] = eff
         else:
             b["max_tokens"] = max_tok
@@ -87,6 +99,11 @@ def orouter(model, msgs, max_tok, json_mode=False):
     t0 = time.perf_counter()
     r = httpx.post("https://openrouter.ai/api/v1/chat/completions", headers=OR, json=b, timeout=T)
     ms = (time.perf_counter() - t0) * 1000
+    if r.status_code == 400 and "Reasoning is mandatory" in r.text:
+        b.pop("reasoning"); b["max_tokens"] = max(max_tok, 512)
+        t0 = time.perf_counter()
+        r = httpx.post("https://openrouter.ai/api/v1/chat/completions", headers=OR, json=b, timeout=T)
+        ms = (time.perf_counter() - t0) * 1000
     if r.status_code != 200:
         return ms, "ERR:" + r.text[:160].replace("\n", " ")
     j = r.json()
@@ -214,12 +231,19 @@ CA = [
 NHAN = ("dung", "sai", "lac_de", "khac")
 
 
+import unicodedata
+
+
 def doc_nhan(t):
-    t = t.lower().strip().strip('."\' \n`')
+    """Trả (nhãn, đúng-định-dạng). Bỏ dấu để 'đúng' vẫn tính là 'dung',
+    nhưng ghi nhận model đó KHÔNG trả đúng một từ như prompt yêu cầu."""
+    raw = t.lower().strip().strip('."\' \n`')
+    kd = "".join(c for c in unicodedata.normalize("NFD", raw) if not unicodedata.combining(c))
+    kd = kd.replace("đ", "d").replace("Đ", "d")
     for n in ("lac_de", "dung", "sai", "khac"):
-        if n in t:
-            return n
-    return t[:20]
+        if n in kd:
+            return n, raw == n
+    return kd[:20], False
 
 
 def chay_cls():
@@ -258,14 +282,16 @@ def chay_cls():
             if rec["loi"]:
                 break
             rec["ms"] += mss
-            rec["ca"].append({"hv": hv, "that": nhan, "doan": doc_nhan(txt), "raw": txt[:40]})
+            nh, dd = doc_nhan(txt)
+            rec["ca"].append({"hv": hv, "that": nhan, "doan": nh, "dinh_dang": dd, "raw": txt[:40]})
         if rec["loi"]:
             print(f"  {ten:40s} {rec['loi'][:110]}")
         else:
             rec["ms_med"] = med(rec["ms"])
             rec["dung"] = sum(1 for c in rec["ca"] if c["doan"] == c["that"])
+            rec["dinh_dang"] = sum(1 for c in rec["ca"] if c["dinh_dang"])
             sai = [f"{c['hv'][:22]}→{c['doan']}(≠{c['that']})" for c in rec["ca"] if c["doan"] != c["that"]]
-            print(f"  {ten:40s} {rec['ms_med']:5d} ms  {rec['dung']}/12  {'; '.join(sai)[:80]}")
+            print(f"  {ten:40s} {rec['ms_med']:5d} ms  {rec['dung']}/12  dd={rec['dinh_dang']}/12  {'; '.join(sai)[:70]}")
         out[ten] = rec
     return out
 

@@ -12,7 +12,7 @@ from websockets.http11 import Response
 import engine
 
 HERE = pathlib.Path(__file__).parent
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8877
 
 
 def trang(conn, request):

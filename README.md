@@ -8,7 +8,7 @@ người học (đúng / sai / lạc đề). Lúc người học nói xong, đư
 Ngoài dự đoán (`khac`) thì mới đi đường đầy đủ LLM → TTS, trả lời ngắn rồi lái về bài.
 
 ```
-.venv/bin/python server.py          # mở http://127.0.0.1:8765/
+.venv/bin/python server.py          # mở http://127.0.0.1:8877/
 ```
 
 ## File
@@ -24,7 +24,7 @@ Ngoài dự đoán (`khac`) thì mới đi đường đầy đủ LLM → TTS, t
 | `log/phien-*.txt` | log từng bước cốt lõi của một phiên, để soi concept | tự sinh |
 | `cache/` | audio đã tổng hợp, khoá theo hash chữ | tự sinh |
 
-## Giao thức WebSocket (`ws://127.0.0.1:8765/ws`)
+## Giao thức WebSocket (`ws://127.0.0.1:8877/ws`)
 
 Client → server:
 
