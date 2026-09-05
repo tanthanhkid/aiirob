@@ -1,0 +1,232 @@
+"""Lõi của concept: bot cầm lái bài học, và SUY ĐOÁN TRƯỚC câu đáp.
+
+Vòng đời một nút bài học `i`:
+  1. bot đọc yêu cầu của nút i            (audio tĩnh, cache trên đĩa)
+  2. cùng lúc, `suy_doan(i)` chạy ngầm:   1 lệnh LLM → 3 lời đáp (dung/sai/lac_de)
+                                          → 4 lệnh TTS song song (thêm `sai2` theo mẫu)
+  3. người học nói → STT → `phan_loai`    (khớp chuỗi trước, không khớp mới hỏi LLM)
+  4. nhãn có trong 3 nhánh → phát audio ĐÃ CÓ. `khac` → đường đầy đủ LLM → TTS.
+  5. `dung` → sang nút i+1, và audio "dung" đã CHỨA sẵn yêu cầu của nút i+1,
+     nên `suy_doan(i+1)` bắt đầu ngay lúc người học còn đang nghe bot khen.
+
+Mọi bước ghi vào `log/phien-*.txt` để soi concept có chạy đúng không.
+"""
+import asyncio
+import difflib
+import hashlib
+import json
+import pathlib
+import re
+import time
+
+import models
+
+HERE = pathlib.Path(__file__).parent
+GT = json.loads((HERE / "giaotrinh.json").read_text())
+NUT = GT["nut"]
+CACHE = HERE / "cache"
+LOG_DIR = HERE / "log"
+CACHE.mkdir(exist_ok=True)
+LOG_DIR.mkdir(exist_ok=True)
+
+NHAN = ("dung", "sai", "lac_de", "khac")
+
+
+def chuan(s: str) -> str:
+    return re.sub(r"[^a-z0-9' ]+", " ", s.lower().replace("’", "'")).strip()
+
+
+class Log:
+    def __init__(self):
+        self.path = LOG_DIR / time.strftime("phien-%Y%m%d-%H%M%S.txt")
+        self.f = self.path.open("a")
+
+    def __call__(self, buoc: str, *chi_tiet):
+        line = f"{time.strftime('%H:%M:%S')}.{int(time.time() * 1000) % 1000:03d} | {buoc:<10} | " \
+               + " | ".join(str(c) for c in chi_tiet)
+        print(line, flush=True)
+        self.f.write(line + "\n")
+        self.f.flush()
+
+
+async def tts_cache(text: str, log: Log, ten: str):
+    """MP3 cho một câu; câu đã gặp thì lấy từ đĩa (0 ms, 0 đồng)."""
+    p = CACHE / (hashlib.sha1(text.encode()).hexdigest()[:16] + ".mp3")
+    if p.exists():
+        log("TTS_CACHE", ten, f"{len(text)} chữ", "đã có trên đĩa")
+        return p.read_bytes()
+    t0 = time.monotonic()
+    mp3 = await models.tts(text)
+    p.write_bytes(mp3)
+    log("TTS", ten, f"{len(text)} chữ", f"{(time.monotonic() - t0) * 1000:.0f} ms", f"{len(mp3) // 1024} KB")
+    return mp3
+
+
+# ---------------------------------------------------------------- prompt
+
+def prompt_sinh(nut):
+    return f"""Bạn là giáo viên tiếng Anh du lịch vui vẻ, nói tiếng Việt với người mới học, qua giọng nói.
+Bot vừa nói: "{nut['bot']}"
+Câu mục tiêu người học phải nói: "{nut['muc_tieu']}"
+Lỗi người Việt thường gặp ở câu này: {"; ".join(nut.get('loi_thuong_gap', []))}
+
+Viết SẴN 3 lời bot sẽ nói ngay sau khi người học phản ứng. Trả JSON đúng 3 khoá:
+"dung": một câu khen ngắn, tự nhiên, tối đa 8 từ, KHÔNG nhắc lại câu mẫu.
+"sai": người học cố nói nhưng sai hoặc thiếu; 1-2 câu động viên, nhắc lỗi thường gặp nếu hợp, rồi đọc lại câu mẫu tiếng Anh và mời nói lại.
+"lac_de": người học nói tiếng Việt hay chuyện khác; một câu nhẹ nhàng kéo về bài rồi đọc lại câu mẫu tiếng Anh.
+Chỉ chữ thuần để đưa vào máy đọc: không markdown, không emoji, không ngoặc kép lồng."""
+
+
+def prompt_phan_loai(nut, noi):
+    return f"""Chấm phản ứng của người Việt học tiếng Anh du lịch. Chữ lấy từ nhận dạng giọng nói nên có thể sai chính tả nhẹ.
+Câu mục tiêu: "{nut['muc_tieu']}"
+Các cách nói khác vẫn đúng: {" / ".join(nut.get('chap_nhan', []))}
+Người học nói: "{noi}"
+
+Trả về ĐÚNG MỘT từ:
+dung   - nói được câu mục tiêu hoặc câu tương đương về nghĩa (sai chính tả nhỏ vẫn là dung)
+sai    - đang cố nói câu tiếng Anh đó nhưng sai hoặc thiếu từ quan trọng, hoặc sai nghĩa
+lac_de - không cố trả lời: nói tiếng Việt, than khó, xin nói lại, im lặng, chuyện phiếm
+khac   - hỏi một điều CỤ THỂ cần được giải đáp riêng (nghĩa một từ, cách phát âm, tình huống khác)"""
+
+
+def prompt_du_phong(nut, noi):
+    return f"""Bạn là giáo viên tiếng Anh du lịch vui vẻ, nói tiếng Việt với người mới học, qua giọng nói.
+Bài đang học: "{nut['bot']}" — câu mục tiêu: "{nut['muc_tieu']}".
+Người học vừa nói: "{noi}"
+Trả lời đúng điều họ hỏi trong 1-2 câu ngắn, rồi kéo về bài: đọc lại câu mẫu tiếng Anh và mời nói lại.
+Chỉ chữ thuần để đưa vào máy đọc, không markdown, không emoji."""
+
+
+# ---------------------------------------------------------------- phiên
+
+class Phien:
+    def __init__(self):
+        self.log = Log()
+        self.i = 0
+        self.lan_sai = 0
+        self.nhanh: dict[int, asyncio.Task] = {}   # i → task trả {nhãn: (chữ, mp3)}
+        self.log("BAT_DAU", GT["ten"], f"{len(NUT)} nút", f"STT={models.STT_MODEL}",
+                 f"phân loại={models.CLASSIFY_MODEL}", f"sinh={models.GEN_MODEL}",
+                 f"TTS={models.TTS_MODEL}/{models.TTS_VOICE}")
+
+    def nut(self):
+        return NUT[self.i]
+
+    def cau_ke(self, i):
+        """Lời bot mở nút i+1, hoặc lời kết nếu hết bài."""
+        return NUT[i + 1]["bot"] if i + 1 < len(NUT) else GT["ket"]
+
+    # ---- suy đoán trước -------------------------------------------------
+
+    def suy_doan(self, i):
+        if i not in self.nhanh:
+            self.nhanh[i] = asyncio.create_task(self._suy_doan(i))
+
+    async def _suy_doan(self, i):
+        nut = NUT[i]
+        t0 = time.monotonic()
+        self.log("SUY_DOAN", nut["id"], "bắt đầu sinh 3 nhánh", models.GEN_MODEL)
+        raw = await models.llm(models.GEN_MODEL, prompt_sinh(nut), json_out=True)
+        loi = json.loads(raw)
+        t_llm = (time.monotonic() - t0) * 1000
+        chu = {
+            "dung": f"{loi['dung']} {self.cau_ke(i)}",
+            "sai": loi["sai"],
+            "sai2": f"Chưa đúng lắm. Nghe kỹ nhé: {nut['muc_tieu']}. Bạn nói lại nào: {nut['muc_tieu']}",
+            "lac_de": loi["lac_de"],
+        }
+        self.log("SUY_DOAN", nut["id"], f"LLM xong {t_llm:.0f} ms",
+                 *(f"{k}=«{v[:60]}…»" if len(v) > 60 else f"{k}=«{v}»" for k, v in chu.items()))
+        mp3s = await asyncio.gather(*(tts_cache(v, self.log, f"{nut['id']}/{k}") for k, v in chu.items()))
+        self.log("SUY_DOAN", nut["id"], f"SẴN SÀNG sau {(time.monotonic() - t0) * 1000:.0f} ms",
+                 "4 audio nằm chờ")
+        return dict(zip(chu, zip(chu.values(), mp3s)))
+
+    # ---- bắt đầu ----------------------------------------------------------
+
+    async def bat_dau(self):
+        self.i, self.lan_sai = 0, 0
+        self.suy_doan(0)                       # chạy ngầm trong lúc bot chào
+        nut = NUT[0]
+        self.log("NUT", nut["id"], nut["tinh_huong"], f"mục tiêu «{nut['muc_tieu']}»")
+        mp3 = await tts_cache(nut["bot"], self.log, f"{nut['id']}/mo_bai")
+        return {"type": "bot", "text": nut["bot"], "nut": nut["id"], "nhanh": "mo_bai"}, mp3
+
+    # ---- một lượt của người học --------------------------------------------
+
+    async def phan_loai(self, noi: str):
+        """→ (nhãn, cách, ms). Khớp chuỗi trước: 0 ms, 0 đồng."""
+        nut = self.nut()
+        c = chuan(noi)
+        for mau in [nut["muc_tieu"], *nut.get("chap_nhan", [])]:
+            m = chuan(mau)
+            ti_le = difflib.SequenceMatcher(None, c, m).ratio()
+            if m and (m in c or ti_le >= 0.85):
+                return "dung", f"khop_chuoi({ti_le:.2f})", 0.0
+        t0 = time.monotonic()
+        raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi), max_tokens=5)
+        ms = (time.monotonic() - t0) * 1000
+        nhan = next((n for n in NHAN if n in raw.lower().replace(" ", "_")), "khac")
+        return nhan, "llm", ms
+
+    async def luot(self, wav: bytes | None = None, chu: str | None = None):
+        """Một lượt: trả (do, bot, mp3, ket_thuc?). Đường nóng nằm hết ở đây."""
+        t0 = time.monotonic()
+        nut = self.nut()
+        if wav is not None:
+            noi = await models.stt(wav)
+            stt_ms = (time.monotonic() - t0) * 1000
+            self.log("STT", nut["id"], f"{stt_ms:.0f} ms", f"{len(wav) // 32} ms audio", f"«{noi}»")
+        else:
+            noi, stt_ms = chu, 0.0
+            self.log("CHU", nut["id"], f"«{noi}»")
+
+        nhan, cach, pl_ms = await self.phan_loai(noi)
+        self.log("PHAN_LOAI", nut["id"], nhan, cach, f"{pl_ms:.0f} ms")
+
+        trung = False
+        if nhan == "khac":
+            t1 = time.monotonic()
+            text = await models.llm(models.GEN_MODEL, prompt_du_phong(nut, noi))
+            mp3 = await tts_cache(text, self.log, f"{nut['id']}/khac")
+            self.log("DU_PHONG", nut["id"], f"LLM+TTS {(time.monotonic() - t1) * 1000:.0f} ms", f"«{text[:80]}»")
+        else:
+            khoa = "sai2" if nhan == "sai" and self.lan_sai >= 1 else nhan
+            self.suy_doan(self.i)
+            task = self.nhanh[self.i]
+            if not task.done():
+                t1 = time.monotonic()
+                self.log("CHO", nut["id"], "suy đoán chưa xong, người học nhanh hơn bot")
+                await asyncio.wait({task})
+                self.log("CHO", nut["id"], f"đợi thêm {(time.monotonic() - t1) * 1000:.0f} ms")
+            try:
+                text, mp3 = task.result()[khoa]
+                trung = True
+            except Exception as e:               # suy đoán hỏng → đường đầy đủ
+                self.log("LOI", nut["id"], f"suy đoán hỏng: {e!r}", "→ dự phòng")
+                text = await models.llm(models.GEN_MODEL, prompt_du_phong(nut, noi))
+                mp3 = await tts_cache(text, self.log, f"{nut['id']}/khac")
+                cach = "du_phong"
+
+        tong = (time.monotonic() - t0) * 1000
+        self.log("TRA_LOI", nut["id"], nhan, "audio SINH SẴN" if trung else "đường đầy đủ",
+                 f"TỔNG {tong:.0f} ms", f"«{text[:80]}»")
+
+        ket_thuc = False
+        if nhan == "dung":
+            self.lan_sai = 0
+            self.i += 1
+            if self.i < len(NUT):
+                self.suy_doan(self.i)          # chạy ngầm trong lúc người học nghe khen + yêu cầu mới
+                self.log("NUT", NUT[self.i]["id"], NUT[self.i]["tinh_huong"], f"mục tiêu «{NUT[self.i]['muc_tieu']}»")
+            else:
+                ket_thuc = True
+                self.log("KET_THUC", "hết bài")
+        elif nhan == "sai":
+            self.lan_sai += 1
+
+        do = {"type": "do", "stt_ms": round(stt_ms), "phan_loai_ms": round(pl_ms), "tong_ms": round(tong),
+              "nhanh": nhan, "cach": "du_phong" if nhan == "khac" else cach, "trung": trung}
+        bot = {"type": "bot", "text": text, "nut": nut["id"], "nhanh": nhan}
+        return noi, do, bot, mp3, ket_thuc
