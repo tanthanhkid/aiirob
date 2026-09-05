@@ -91,8 +91,8 @@
   var HIEU_CHUAN = 5;         // 5 khối đầu sau khi mở mic dùng để khởi tạo sàn nhiễu
   var EMA = 0.05;             // hệ số EMA chậm; chỉ khối KHÔNG-nói mới kéo sàn nhiễu
   var VAO_NHAN = 3;           // vào "nói" khi RMS > sàn × 3 ...
-  var VAO_SAN = 0.01;         // ... và > 0.01 ở thang float −1..1 (≈330 ở Int16)
-  var VAO_KHOI = 2;           // ... trong 2 khối liên tiếp
+  var VAO_SAN = 0.02;         // ... và > 0.02 ở thang float −1..1 (≈650 ở Int16); 0.01 kích nhầm mỗi 20-40 s trong phòng im
+  var VAO_KHOI = 3;           // ... trong 3 khối liên tiếp (~250 ms); 2 khối bắt cả tiếng ghế, tiếng thở
   var RA_NHAN = 2;            // ra "hết nói" khi RMS < sàn × 2 ...
   var RA_MS = 800;            // ... liên tục 800 ms
   var NGAN_MS = 300;          // chuỗi nói dưới 300 ms là tiếng động → gửi huy_noi
@@ -233,6 +233,7 @@
       } else if (m.type === "do") {
         doCho = m;
       } else if (m.type === "trang_thai") {
+        boTam();                          // lượt kích nhầm (server: "Không nghe được") thì đừng treo bong bóng "…"
         trangThai(m.text || "");
       } else if (m.type === "nghe_xong") {
         // server đã đủ chữ, kết lượt sớm: ngừng đẩy, KHÔNG gửi het_noi

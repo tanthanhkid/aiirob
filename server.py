@@ -92,8 +92,10 @@ class KetNoi:
 
     async def xu_ly(self, msg):
         if isinstance(msg, bytes):                       # một khối PCM16 16 kHz đang nói
+            # KHÔNG dừng đếm im lặng ở đây: VAD trình duyệt kích nhầm mỗi 20-40 s trong phòng im,
+            # và mỗi lần như vậy từng xoá bộ đếm nên 10 s nhắc không bao giờ tới. Chỉ tin
+            # ACTIVITY_START của Gemini (xem `on_tieng`).
             if self.tai is not None:
-                self.thoi_canh()                         # có tiếng → thôi đếm im lặng
                 await self.tai.day(msg)
             return
         m = json.loads(msg)
@@ -105,7 +107,7 @@ class KetNoi:
             if self.phien is not None:
                 self.nut_cu = self.phien.i
             self.phien = engine.Phien(bat_dau_tu=self.nut_cu if m.get("tiep") else 0)
-            self.tai = nghe.NgheLive(self.phien.log, on_tam=self.chu_tam)
+            self.tai = nghe.NgheLive(self.phien.log, on_tam=self.chu_tam, on_tieng=self.thoi_canh)
             asyncio.create_task(self.tai.mo())           # mở kênh nghe trong lúc bot chào
             await self.gui(*await self.phien.bat_dau())
         elif self.phien is None:

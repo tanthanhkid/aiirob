@@ -21,9 +21,10 @@ URL = ("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.
 
 
 class NgheLive:
-    def __init__(self, log, on_tam=None):
+    def __init__(self, log, on_tam=None, on_tieng=None):
         self.log = log
         self.on_tam = on_tam            # async callback(chữ tạm) → đẩy lên trình duyệt
+        self.on_tieng = on_tieng        # callback() khi Live báo ACTIVITY_START: có tiếng nói THẬT
         self.ws = None
         self.doc_task = None
         self._moi_luot()
@@ -54,6 +55,8 @@ class NgheLive:
                 e = json.loads(m)
                 if e.get("voiceActivity", {}).get("type") == "ACTIVITY_START":
                     self.co_tieng = True
+                    if self.on_tieng:
+                        self.on_tieng()
                 sc = e.get("serverContent", {})
                 if "interimInputTranscription" in sc:
                     self.tam = sc["interimInputTranscription"]["text"]
