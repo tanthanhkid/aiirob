@@ -83,10 +83,14 @@ Câu mục tiêu: "{nut['muc_tieu']}"
 Các cách nói khác vẫn đúng: {" / ".join(nut.get('chap_nhan', []))}
 Người học nói: "{noi}"
 
+Đây là bài LUYỆN NÓI ĐÚNG MẪU, không phải bài hiểu nghĩa. Chấm NGHIÊM:
+- dung chỉ khi người học nói ĐÚNG câu mục tiêu hoặc ĐÚNG một trong các cách nói khác đã liệt kê ở trên (khác dấu câu, khác viết tắt kiểu I'm/I am, hay sai chính tả nhẹ do nhận dạng thì vẫn dung).
+- Cùng nghĩa nhưng KHÁC TỪ KHOÁ (ví dụ "vacation" thành "travel", "hotel" thành "room", "three" thành "one", "menu" thành "order") là sai, không phải dung.
+- Thiếu từ, thừa từ làm đổi nghĩa, hoặc câu bị cụt là sai.
 Chữ toàn tiếng Việt (không cố nói tiếng Anh) thì KHÔNG BAO GIỜ là sai — chỉ có thể là lac_de hoặc khac.
 Trả về ĐÚNG MỘT từ:
-dung   - nói được câu mục tiêu hoặc câu tương đương về nghĩa (sai chính tả nhỏ vẫn là dung)
-sai    - đang cố nói câu tiếng Anh đó nhưng sai hoặc thiếu từ quan trọng, hoặc sai nghĩa
+dung   - đúng câu mục tiêu hoặc đúng một cách nói khác đã liệt kê
+sai    - đang cố nói câu tiếng Anh đó nhưng sai, thiếu, khác từ khoá, hoặc chỉ cùng nghĩa
 lac_de - không cố trả lời và không hỏi gì cụ thể: than khó, xin nói lại, ậm ừ, chuyện phiếm (vd: "khó quá", "nói lại đi", "ờ chờ chút", "hôm nay mệt")
 khac   - hỏi một điều CỤ THỂ cần được giải đáp riêng (vd: "window nghĩa là gì", "seat đọc sao", "nếu muốn ghế lối đi thì nói gì")"""
 
