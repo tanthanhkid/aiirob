@@ -24,60 +24,126 @@ def trang(conn, request):
                                                   "Content-Length": str(len(body))}), body)
 
 
-async def ket_noi(ws):
-    phien = tai = None
+class KetNoi:
+    """Một trình duyệt = một phiên học + một kênh nghe + một bộ canh im lặng."""
 
-    async def gui(*msgs):
+    def __init__(self, ws):
+        self.ws = ws
+        self.phien = self.tai = self.canh = None
+        self.nut_cu = 0                 # nút đang học lúc tạm nghỉ, để mở lại đúng chỗ
+        self.dang_luot = False          # lượt đang được xử lý → bỏ het_noi tới muộn
+
+    async def gui(self, *msgs):
         for m in msgs:
-            await ws.send(m if isinstance(m, bytes) else json.dumps(m))
+            await self.ws.send(m if isinstance(m, bytes) else json.dumps(m))
 
-    async def tra_loi(noi, stt_ms=0.0, stt_cach="gõ chữ"):
-        noi, do, bot, mp3, het = await phien.luot(noi, stt_ms, stt_cach)
-        await gui({"type": "nguoi", "text": noi}, do, bot, mp3)
+    # ---- canh im lặng ------------------------------------------------------
+
+    def canh_im_lang(self):
+        self.thoi_canh()
+        self.canh = asyncio.create_task(self._canh())
+
+    def thoi_canh(self):
+        if self.canh:
+            self.canh.cancel()
+            self.canh = None
+
+    async def _canh(self):
+        await asyncio.sleep(engine.NHAC_SAU)
+        await self.gui(*await self.phien.nhac())
+        await asyncio.sleep(engine.TAM_NGHI_SAU - engine.NHAC_SAU)
+        self.nut_cu = self.phien.i          # ghi TRƯỚC mọi await: bat_dau tới giữa lúc TTS là huỷ task này
+        phien, tai = self.phien, self.tai
+        self.phien = self.tai = None
+        await self.gui(*await phien.tam_nghi(), {"type": "tam_nghi"})
+        await tai.dong()
+
+    # ---- lượt --------------------------------------------------------------
+
+    async def tra_loi(self, noi, stt_ms=0.0, stt_cach="gõ chữ"):
+        noi, do, bot, mp3, het = await self.phien.luot(noi, stt_ms, stt_cach)
+        await self.gui({"type": "nguoi", "text": noi}, do, bot, mp3)
         if het:
-            await gui({"type": "ket_thuc"})
+            await self.gui({"type": "ket_thuc"})
 
-    try:
-        async for msg in ws:
-            try:
-                if isinstance(msg, bytes):                       # một khối PCM16 16 kHz đang nói
-                    if tai is not None:
-                        await tai.day(msg)
-                    continue
-                m = json.loads(msg)
-                loai = m.get("type")
-                if loai == "bat_dau":
-                    if tai is not None:
-                        await tai.dong()
-                    phien = engine.Phien()
-                    tai = nghe.NgheLive(phien.log, on_tam=lambda t: gui({"type": "nguoi_tam", "text": t}))
-                    asyncio.create_task(tai.mo())                # mở kênh nghe trong lúc bot chào
-                    bot, mp3 = await phien.bat_dau()
-                    await gui(bot, mp3)
-                elif phien is None:
-                    continue
-                elif loai == "het_noi":
-                    noi, stt_ms, cach = await tai.ket_thuc(khop=phien.khop_chuoi)
-                    if not noi:
-                        phien.log("STT", "không nghe được gì")
-                        await gui({"type": "trang_thai", "text": "Không nghe được, thử lại nhé"})
-                        continue
-                    await tra_loi(noi, stt_ms, cach)
-                elif loai == "huy_noi":
-                    await tai.huy()
-                elif loai == "chu":
-                    await tra_loi(m["text"])
-            except Exception as e:
-                if phien:
-                    phien.log("LOI", repr(e))
-                await gui({"type": "trang_thai", "text": f"Lỗi: {e}"})
-    finally:
-        if tai is not None:
-            await tai.dong()
+    async def ket_luot(self, cach_ket):
+        """Kết lượt từ het_noi của trình duyệt HOẶC từ chữ tạm đã khớp (server tự kết)."""
+        if self.dang_luot:
+            return
+        self.dang_luot = True
+        try:
+            noi, stt_ms, cach = await self.tai.ket_thuc(khop=self.phien.khop_chuoi)
+            if not noi:
+                self.phien.log("STT", "không nghe được gì", cach)
+                await self.gui({"type": "trang_thai", "text": "Không nghe được, thử lại nhé"})
+                return
+            await self.tra_loi(noi, stt_ms, f"{cach}; {cach_ket}")
+        finally:
+            self.dang_luot = False
+
+    async def chu_tam(self, t):
+        """Chữ tạm về trong lúc bé còn nói. Khớp câu mục tiêu rồi thì kết lượt NGAY —
+        đây là lớp kết thúc mà chỉ concept này có: không chờ lặng 800 ms, không chờ thả nút."""
+        await self.gui({"type": "nguoi_tam", "text": t})
+        if not self.dang_luot and self.phien.khop_chuoi(t) is not None:
+            self.phien.log("KHOP_TAM", self.phien.nut()["id"], f"«{t}»", "kết lượt sớm")
+            await self.gui({"type": "nghe_xong"})
+            asyncio.create_task(self.ket_luot("chữ tạm khớp, server kết sớm"))
+
+    async def xu_ly(self, msg):
+        if isinstance(msg, bytes):                       # một khối PCM16 16 kHz đang nói
+            if self.tai is not None:
+                self.thoi_canh()                         # có tiếng → thôi đếm im lặng
+                await self.tai.day(msg)
+            return
+        m = json.loads(msg)
+        loai = m.get("type")
+        if loai == "bat_dau":
+            self.thoi_canh()
+            if self.tai is not None:
+                await self.tai.dong()
+            if self.phien is not None:
+                self.nut_cu = self.phien.i
+            self.phien = engine.Phien(bat_dau_tu=self.nut_cu if m.get("tiep") else 0)
+            self.tai = nghe.NgheLive(self.phien.log, on_tam=self.chu_tam)
+            asyncio.create_task(self.tai.mo())           # mở kênh nghe trong lúc bot chào
+            await self.gui(*await self.phien.bat_dau())
+        elif self.phien is None:
+            return
+        elif loai == "het_noi":
+            await self.ket_luot("trình duyệt báo lặng")
+        elif loai == "huy_noi":
+            await self.tai.huy()
+        elif loai == "chu":
+            self.thoi_canh()
+            await self.tra_loi(m["text"])
+        elif loai == "bot_xong":                         # bot nói xong → bắt đầu đếm im lặng
+            if self.canh is not None and not self.canh.done():
+                return                                   # bot_xong của chính câu NHẮC: đừng đếm lại từ đầu
+            self.phien.log("BOT_XONG", self.phien.nut()["id"], f"đếm im lặng: nhắc sau {engine.NHAC_SAU} s, nghỉ sau {engine.TAM_NGHI_SAU} s")
+            self.canh_im_lang()
+        elif loai == "ngat":
+            self.phien.log("NGAT", self.phien.nut()["id"], f"bé bấm ngắt lúc bot đọc tới {m.get('giay', '?')} s", "mở mic ngay")
+            self.canh_im_lang()
+
+    async def chay(self):
+        try:
+            async for msg in self.ws:
+                try:
+                    await self.xu_ly(msg)
+                except Exception as e:
+                    if self.phien:
+                        self.phien.log("LOI", repr(e))
+                    await self.gui({"type": "trang_thai", "text": f"Lỗi: {e}"})
+        finally:
+            self.thoi_canh()
+            if self.tai is not None:
+                await self.tai.dong()
 
 
 async def main():
-    async with serve(ket_noi, "0.0.0.0", PORT, process_request=trang, max_size=20 * 1024 * 1024):
+    async with serve(lambda ws: KetNoi(ws).chay(), "0.0.0.0", PORT, process_request=trang,
+                     max_size=20 * 1024 * 1024):
         print(f"mở http://127.0.0.1:{PORT}/   (log: log/phien-*.txt)")
         await asyncio.Future()
 

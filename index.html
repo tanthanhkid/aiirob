@@ -38,6 +38,19 @@
   #go { width:100%; margin-top:10px; padding:11px 13px; font:inherit; border:1px solid var(--vien); border-radius:12px; background:var(--nen); }
   .hang { display:flex; gap:8px; margin-top:10px; }
   .nho { flex:1; padding:9px; font-size:14px; background:var(--nen); color:var(--chu); border:1px solid var(--vien); }
+  .bong.dangnoi {
+    cursor:pointer; border-color:var(--xanh);
+    animation:nhip 1.3s ease-in-out infinite;
+  }
+  @keyframes nhip {
+    0%, 100% { box-shadow:0 0 0 3px rgba(10,132,255,.20); }
+    50%      { box-shadow:0 0 0 8px rgba(10,132,255,.06); }
+  }
+  #tiep {
+    position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:9;
+    padding:20px 26px; font-size:19px; font-weight:600; background:#34c759;
+    box-shadow:0 8px 28px rgba(0,0,0,.18);
+  }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -51,7 +64,7 @@
 
 <footer>
   <button id="batdau">Bắt đầu</button>
-  <button id="mic" hidden disabled>Giữ để nói</button>
+  <button id="mic" hidden disabled>Giữ để nói (dự phòng)</button>
   <input id="go" type="text" autocomplete="off" autocapitalize="off" placeholder="Hoặc gõ câu trả lời rồi bấm Enter">
   <div class="hang">
     <button id="lai" class="nho">Bắt đầu lại</button>
@@ -59,25 +72,52 @@
   </div>
 </footer>
 
+<button id="tiep" hidden>Mở phiên học mới</button>
+
 <audio id="au" playsinline></audio>
 
 <script>
 (function () {
   var IM = "data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YZABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
+  // ---------- hằng số VAD ----------
+  // Đổi hành vi nghe rảnh tay ở đây. `vad()` là MỘT hàm thuần: khối Int16 16 kHz → true/false,
+  // nên thay bằng Silero sau chỉ cần giữ nguyên chữ ký (và cập nhật `vRms`/`vSan` nếu muốn giữ
+  // ngưỡng ra kiểu thích nghi).
+  var CO_KHOI = 4096;         // cỡ khối ScriptProcessor (~85 ms ở 48 kHz)
+  var DEM_VONG = 5;           // đệm vòng 5 khối 16 kHz ≈ 400 ms, gửi trước khi VAD kịp nhận ra
+  var HIEU_CHUAN = 5;         // 5 khối đầu sau khi mở mic dùng để khởi tạo sàn nhiễu
+  var EMA = 0.05;             // hệ số EMA chậm; chỉ khối KHÔNG-nói mới kéo sàn nhiễu
+  var VAO_NHAN = 3;           // vào "nói" khi RMS > sàn × 3 ...
+  var VAO_SAN = 0.01;         // ... và > 0.01 ở thang float −1..1 (≈330 ở Int16)
+  var VAO_KHOI = 2;           // ... trong 2 khối liên tiếp
+  var RA_NHAN = 2;            // ra "hết nói" khi RMS < sàn × 2 ...
+  var RA_MS = 800;            // ... liên tục 800 ms
+  var NGAN_MS = 300;          // chuỗi nói dưới 300 ms là tiếng động → gửi huy_noi
+  var BOT_XONG_MS = 300;      // bịt mic thêm 300 ms sau khi bot phát xong, rồi gửi bot_xong
+  var NGAT_MS = 150;          // ngắt lời bot xong thì chờ 150 ms mới mở VAD
+  var LUOT_TOI_DA_MS = 15000; // lưới an toàn (ngoài spec): một lượt không đẩy quá 15 s
+
   var $ = function (id) { return document.getElementById(id); };
   var eTen = $("ten"), eTT = $("tt"), eHT = $("hoithoai");
   var eMic = $("mic"), eBatDau = $("batdau"), eGo = $("go"), eLai = $("lai"), eNoiLai = $("noilai");
+  var eTiep = $("tiep");
   var au = $("au");
 
-  var ws = null, batDauRoi = false, dangPhat = false, het = false;
-  var doCho = null, url = null, hanPhat = null;
+  var ws = null, batDauRoi = false, dangPhat = false, het = false, nghi = false;
+  var doCho = null, url = null, hanPhat = null, hanBot = null;
   var cuoiNguoi = "", cuoiNguoiLuc = 0;
+  var bongTam = null, bongBot = null, botNhanh = "";
 
   var ctx = null, stream = null, proc = null, nguon = null, cam = null;
-  var muonGhi = false, dangGhi = false, batLuc = 0, guiRoi = 0;
   var duMau = new Float32Array(0), viTri = 0;   // trạng thái hạ mẫu, kéo dài qua các khối
-  var bongTam = null;
+
+  // máy trạng thái mic: "tat" (chưa mở / đã tạm nghỉ) · "im" (nghe, chưa đẩy)
+  //                     "noi" (đang đẩy)          · "bot" (bot đang phát, bịt mic)
+  var micTT = "tat";
+  var epNut = false;              // đang giữ nút → ép "noi", bỏ qua VAD
+  var vong = [];                  // đệm vòng các khối PCM16 gần nhất
+  var demVao = 0, langTu = 0, noiTu = 0, guiRoi = 0;
 
   // ---------- giao diện ----------
   function trangThai(t) { eTT.textContent = t; }
@@ -143,7 +183,7 @@
   function capNhat() {
     var mo = ws && ws.readyState === 1;
     eBatDau.disabled = !mo;
-    eMic.disabled = !(mo && batDauRoi && !dangPhat && !het);
+    eMic.disabled = !(mo && batDauRoi && !dangPhat && !het && !nghi);
     eGo.disabled = !(mo && batDauRoi && !het);
     eLai.disabled = !mo;
     eNoiLai.hidden = mo;
@@ -170,10 +210,12 @@
       if (m.ten) { eTen.textContent = m.ten; }
 
       if (m.type === "bot") {
-        dong("bot", m.text || "");
+        // `nhanh` có thể là "nhac" (bot nhắc) hay "tam_nghi" — cả hai vẫn là một lượt bot nói
+        botNhanh = m.nhanh || "";
+        bongBot = dong("bot", m.text || "");
         xaSo();
         khoaCho();
-        trangThai("Bot đang nói...");
+        trangThai("Bot đang nói — bấm vào để ngắt");
       } else if (m.type === "nguoi_tam") {
         moTam().textContent = m.text || "…";
         cuon();
@@ -186,9 +228,23 @@
         doCho = m;
       } else if (m.type === "trang_thai") {
         trangThai(m.text || "");
+      } else if (m.type === "nghe_xong") {
+        // server đã đủ chữ, kết lượt sớm: ngừng đẩy, KHÔNG gửi het_noi
+        epNut = false;
+        if (micTT === "noi") { xongNoi(""); trangThai("Đang xử lý..."); }
+      } else if (m.type === "tam_nghi") {
+        epNut = false;
+        micTT = "tat";
+        nghi = true;
+        boTam();
+        eTiep.hidden = false;
+        trangThai("Đã tạm nghỉ");
+        capNhat();
       } else if (m.type === "ket_thuc") {
         xaSo();
         het = true;
+        micTT = "tat";
+        epNut = false;
         trangThai("Hết bài 🎉");
         capNhat();
       }
@@ -197,6 +253,7 @@
     ws.onclose = function () {
       trangThai("Mất kết nối");
       dangPhat = false;
+      micTT = "tat";
       capNhat();
     };
 
@@ -210,18 +267,32 @@
   // ---------- phát audio ----------
   function khoaCho() {
     dangPhat = true;
+    micTT = "bot";                 // bịt mic từ lúc biết bot sắp nói
     capNhat();
     clearTimeout(hanPhat);
     // nếu binary không tới thì đừng khoá nút mãi mãi
-    hanPhat = setTimeout(function () { dangPhat = false; capNhat(); }, 10000);
+    hanPhat = setTimeout(function () { hetPhat(true); }, 10000);
   }
 
-  au.addEventListener("ended", function () {
-    clearTimeout(hanPhat);
+  // bot ngừng phát. `tuNhien` = phát hết (chờ 300 ms rồi báo bot_xong);
+  // ngược lại là bị ngắt lời (chờ 150 ms, không báo bot_xong — server lấy `ngat` làm mốc).
+  function hetPhat(tuNhien, ttSau) {
+    if (!dangPhat) { return; }
     dangPhat = false;
-    if (!het) { trangThai("Tới lượt bạn — giữ nút để nói"); }
+    clearTimeout(hanPhat);
+    clearTimeout(hanBot);
+    if (bongBot) { bongBot.classList.remove("dangnoi"); bongBot = null; }
     capNhat();
-  });
+    hanBot = setTimeout(function () {
+      // KHÔNG báo bot_xong sau câu NHẮC: `_canh` của server là một task nhắc→tạm-nghỉ,
+      // mà bot_xong huỷ rồi dựng lại nó ⇒ nhắc mãi, không bao giờ tới tạm nghỉ.
+      if (tuNhien && botNhanh !== "nhac" && botNhanh !== "tam_nghi") { guiJson({ type: "bot_xong" }); }
+      moVad();
+      if (ttSau) { trangThai(ttSau); }
+    }, tuNhien ? BOT_XONG_MS : NGAT_MS);
+  }
+
+  au.addEventListener("ended", function () { hetPhat(true); });
 
   function phat(du) {
     var blob = new Blob([du], { type: "audio/mpeg" });
@@ -229,18 +300,31 @@
     url = URL.createObjectURL(blob);
     khoaCho();
     au.src = url;
+    if (bongBot) { bongBot.classList.add("dangnoi"); }
     var p = au.play();
     if (p && p.catch) {
       p.catch(function () {
-        clearTimeout(hanPhat);
-        dangPhat = false;
-        trangThai("Trình duyệt chặn phát tiếng — bấm Bắt đầu lại");
-        capNhat();
+        hetPhat(true, "Trình duyệt chặn phát tiếng — bấm Bắt đầu lại");
       });
     }
   }
 
-  // ---------- ghi âm ----------
+  // cả bong bóng bot đang phát là nút ngắt lời
+  function ngatBot() {
+    if (!dangPhat) { return; }              // phát xong rồi thì không ngắt nữa
+    var giay = Math.round((au.currentTime || 0) * 10) / 10;
+    try { au.pause(); } catch (e) {}
+    guiJson({ type: "ngat", giay: giay });
+    hetPhat(false);
+    trangThai("Đang nghe…");
+  }
+
+  eHT.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest(".bong.dangnoi") : null;
+    if (b) { ngatBot(); }
+  });
+
+  // ---------- hạ mẫu ----------
   // hạ mẫu một khối Float32 về 16 kHz rồi đổi PCM16 little-endian (thô, không header WAV).
   // viTri là con trỏ float kéo dài qua các khối; duMau giữ phần đuôi chưa dùng hết.
   function datLaiMau() { duMau = new Float32Array(0); viTri = 0; }
@@ -269,6 +353,108 @@
     return bo;
   }
 
+  // ---------- VAD ----------
+  var vRms = 0, vSan = 0, vDem = 0, vTong = 0;   // RMS khối vừa rồi · sàn nhiễu · bộ hiệu chuẩn
+
+  function vadDatLai() { vRms = 0; vSan = 0; vDem = 0; vTong = 0; }
+
+  // MỘT khối Int16 16 kHz → khối này có phải tiếng nói không.
+  // Sàn nhiễu là EMA chậm của các khối KHÔNG-nói, khởi tạo bằng trung bình HIEU_CHUAN khối đầu.
+  function vad(khoi) {
+    var t = 0, n = khoi.length;
+    for (var i = 0; i < n; i++) { var x = khoi[i] / 32768; t += x * x; }
+    vRms = n ? Math.sqrt(t / n) : 0;
+    if (vDem < HIEU_CHUAN) {
+      vDem = vDem + 1;
+      vTong = vTong + vRms;
+      vSan = vTong / vDem;
+      return false;
+    }
+    var nguong = Math.max(vSan * VAO_NHAN, VAO_SAN);
+    if (vRms <= nguong) { vSan = vSan + EMA * (vRms - vSan); }
+    return vRms > nguong;
+  }
+
+  // ngưỡng RA thấp hơn ngưỡng VÀO (trễ hai mức) — đừng cắt lượt ngay khi người học nghỉ lấy hơi
+  function vadYen() { return vRms < vSan * RA_NHAN; }
+
+  // ---------- đường âm thanh: chạy LIÊN TỤC suốt phiên ----------
+  function guiKhoi(bo) {
+    if (!ws || ws.readyState !== 1) { return; }
+    ws.send(bo);
+    guiRoi = guiRoi + bo.byteLength;
+  }
+
+  function vaoNoi() {
+    if (micTT === "noi") { return; }
+    micTT = "noi";
+    demVao = 0; langTu = 0; guiRoi = 0;
+    noiTu = Date.now();
+    moTam();
+    trangThai("Đang nói…");
+    for (var i = 0; i < vong.length; i++) { guiKhoi(vong[i]); }   // đệm 400 ms trước lúc VAD nhận ra
+  }
+
+  // gui: "het_noi" · "huy_noi" · "" (server đã kết lượt, không gửi gì)
+  function xongNoi(gui) {
+    if (micTT !== "noi") { return; }
+    micTT = "im";
+    demVao = 0; langTu = 0;
+    if (gui === "het_noi" && (Date.now() - noiTu < NGAN_MS || !guiRoi)) { gui = "huy_noi"; }
+    if (gui === "huy_noi") { boTam(); }
+    if (gui) { guiJson({ type: gui }); }
+    if (gui === "het_noi") { trangThai("Đang xử lý..."); }
+    else if (gui === "huy_noi") { trangThai("Đang nghe…"); }
+  }
+
+  function moVad() {
+    if (!proc || !batDauRoi || het || nghi || dangPhat) { return; }
+    if (micTT === "noi") { return; }        // đang giữ nút thì đừng cắt ngang
+    micTT = "im";
+    demVao = 0; langTu = 0;
+    trangThai("Đang nghe…");
+  }
+
+  function batMay() {
+    if (proc) { return; }
+    datLaiMau();
+    vadDatLai();
+    vong = [];
+    nguon = ctx.createMediaStreamSource(stream);
+    proc = ctx.createScriptProcessor(CO_KHOI, 1, 1);
+    cam = ctx.createGain();
+    cam.gain.value = 0;
+    proc.onaudioprocess = function (e) {
+      var bo = pcm16(e.inputBuffer.getChannelData(0), ctx.sampleRate);
+      if (!bo.byteLength) { return; }
+      var co = vad(new Int16Array(bo));          // chạy cả lúc bịt mic để sàn nhiễu bám môi trường
+      vong.push(bo);
+      if (vong.length > DEM_VONG) { vong.shift(); }
+
+      if (micTT === "tat" || micTT === "bot") { demVao = 0; return; }
+
+      if (micTT === "im") {
+        if (epNut) { return; }                   // giữ nút thì đã vào "noi" từ pointerdown
+        demVao = co ? demVao + 1 : 0;
+        if (demVao >= VAO_KHOI) { vaoNoi(); }    // vaoNoi() gửi cả đệm, gồm khối này
+        return;
+      }
+
+      guiKhoi(bo);                               // micTT === "noi"
+      if (epNut) { return; }                     // giữ nút: thả tay mới kết lượt
+      if (Date.now() - noiTu > LUOT_TOI_DA_MS) { xongNoi("het_noi"); return; }
+      if (vadYen()) {
+        if (!langTu) { langTu = Date.now(); }
+        else if (Date.now() - langTu >= RA_MS) { xongNoi("het_noi"); }
+      } else {
+        langTu = 0;
+      }
+    };
+    nguon.connect(proc);
+    proc.connect(cam);
+    cam.connect(ctx.destination);
+  }
+
   function moCtx() {
     if (!ctx) {
       var AC = window.AudioContext || window.webkitAudioContext;
@@ -289,94 +475,59 @@
     }).then(function (s) { stream = s; return s; });
   }
 
-  function batMay() {
-    if (proc) { return; }
-    nguon = ctx.createMediaStreamSource(stream);
-    proc = ctx.createScriptProcessor(4096, 1, 1);
-    cam = ctx.createGain();
-    cam.gain.value = 0;
-    proc.onaudioprocess = function (e) {
-      if (!dangGhi) { return; }
-      var bo = pcm16(e.inputBuffer.getChannelData(0), ctx.sampleRate);
-      if (!bo.byteLength) { return; }
-      if (!ws || ws.readyState !== 1) { return; }
-      ws.send(bo);
-      guiRoi = guiRoi + bo.byteLength;
-    };
-    nguon.connect(proc);
-    proc.connect(cam);
-    cam.connect(ctx.destination);
-  }
-
+  // mở mic MỘT LẦN cho cả phiên; từ đó ScriptProcessor chạy liên tục
   function moGhi() {
+    if (proc) { moVad(); return; }
     if (!moCtx()) { trangThai("Trình duyệt không hỗ trợ ghi âm"); return; }
     trangThai("Đang xin quyền micro...");
     xinMic().then(function () {
       batMay();
-      if (!muonGhi) { boTam(); trangThai("Tới lượt bạn — giữ nút để nói"); return; }
-      datLaiMau();
-      guiRoi = 0;
-      batLuc = Date.now();
-      dangGhi = true;
-      eMic.classList.add("ghi");
-      trangThai("Đang nghe... thả tay để gửi");
+      moVad();
     }).catch(function () {
-      muonGhi = false;
+      micTT = "tat";
       boTam();
       trangThai("Không dùng được micro — hãy gõ chữ ở ô dưới");
     });
   }
 
-  function dongGhi() {
-    if (!dangGhi) { boTam(); return; }
-    dangGhi = false;
-    eMic.classList.remove("ghi");
-    var lau = Date.now() - batLuc;
-    if (!ws || ws.readyState !== 1) { boTam(); trangThai("Mất kết nối — bấm Kết nối lại"); return; }
-    if (lau < 300) {
-      guiJson({ type: "huy_noi" });
-      boTam();
-      trangThai("Ngắn quá — giữ lâu hơn một chút nhé");
-      return;
-    }
-    if (!guiRoi) {
-      guiJson({ type: "huy_noi" });
-      boTam();
-      trangThai("Chưa thu được tiếng — thử lại nhé");
-      return;
-    }
-    guiJson({ type: "het_noi" });
-    trangThai("Đang xử lý...");
-  }
-
-  // ---------- sự kiện ----------
+  // ---------- nút giữ-để-nói (dự phòng): ép gửi bất kể VAD ----------
   eMic.addEventListener("pointerdown", function (e) {
     e.preventDefault();
     if (eMic.disabled) { return; }
     if (eMic.setPointerCapture) { try { eMic.setPointerCapture(e.pointerId); } catch (er) {} }
-    muonGhi = true;
-    moTam();
-    moGhi();
+    epNut = true;
+    eMic.classList.add("ghi");
+    if (!proc) { moGhi(); }
+    vaoNoi();
   });
 
   function tha(e) {
     if (e) { e.preventDefault(); }
-    if (!muonGhi) { return; }
-    muonGhi = false;
-    dongGhi();
+    eMic.classList.remove("ghi");
+    if (!epNut) { return; }
+    epNut = false;
+    if (!ws || ws.readyState !== 1) { micTT = "im"; boTam(); trangThai("Mất kết nối — bấm Kết nối lại"); return; }
+    xongNoi("het_noi");
   }
   eMic.addEventListener("pointerup", tha);
   eMic.addEventListener("pointercancel", tha);
   window.addEventListener("blur", function () { tha(null); });
   eMic.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
+  // ---------- bắt đầu / tạm nghỉ ----------
   function khoiDong() {
     het = false;
+    nghi = false;
     doCho = null;
     clearTimeout(hanPhat);
+    clearTimeout(hanBot);
     dangPhat = false;
+    epNut = false;
+    micTT = "tat";
     eHT.innerHTML = "";
     bongTam = null;
+    bongBot = null;
+    eTiep.hidden = true;
     moCtx();
     au.src = IM;
     var p = au.play();
@@ -385,6 +536,7 @@
     eBatDau.hidden = true;
     eMic.hidden = false;
     guiJson({ type: "bat_dau" });
+    moGhi();                       // mic mở suốt phiên từ đây
     trangThai("Đang bắt đầu bài học...");
     capNhat();
   }
@@ -392,6 +544,16 @@
   eBatDau.addEventListener("click", khoiDong);
   eLai.addEventListener("click", khoiDong);
   eNoiLai.addEventListener("click", function () { trangThai("Đang kết nối lại..."); noi(); });
+
+  eTiep.addEventListener("click", function () {
+    nghi = false;
+    het = false;
+    eTiep.hidden = true;
+    guiJson({ type: "bat_dau", tiep: true });   // server mở lại đúng nút đang học
+    moGhi();
+    trangThai("Đang mở lại bài học...");
+    capNhat();
+  });
 
   eGo.addEventListener("keydown", function (e) {
     if (e.key !== "Enter") { return; }

@@ -24,7 +24,7 @@ Ngoài dự đoán (`khac`) thì mới đi đường đầy đủ LLM → TTS, t
 | `nghe.py` | kênh nghe DẦN qua Gemini Live (`gemini-3.5-transcribe-live`): chữ tạm mỗi ~500 ms, chữ cuối ~320 ms sau khi hết audio | lõi |
 | `server.py` | WebSocket + phục vụ `index.html` | lõi |
 | `giaotrinh.json` | ~10 nút bài học tiếng Anh du lịch | agent |
-| `index.html` | một trang: nút giữ-để-nói, phát audio, hiện log | agent |
+| `index.html` | một trang, hands-free: VAD năng lượng ở trình duyệt gác đường lên (có tiếng mới gửi, kèm đệm 400 ms trước đó), bịt mic khi bot phát, bấm vào bot để ngắt; nút giữ-để-nói là dự phòng | agent |
 | `bench/` | đo model từng chặng, kết quả ở `bench/KET-QUA.md` | agent |
 | `log/phien-*.txt` | log từng bước cốt lõi của một phiên, để soi concept | tự sinh |
 | `cache/` | audio đã tổng hợp, khoá theo hash chữ | tự sinh |
@@ -35,10 +35,12 @@ Client → server:
 
 | message | ý |
 |---|---|
-| `{"type":"bat_dau"}` | bắt đầu (hoặc bắt đầu lại) bài học |
+| `{"type":"bat_dau"}` | bắt đầu (hoặc bắt đầu lại) bài học; thêm `"tiep":true` để mở lại đúng nút đang học sau khi tạm nghỉ |
 | **binary** | một KHỐI PCM16 mono 16 kHz thô (~85 ms), đẩy liên tục trong lúc giữ nút — server chuyển thẳng sang kênh nghe dần |
 | `{"type":"het_noi"}` | thả nút: chốt lượt. Chữ tạm đã khớp câu mục tiêu thì trả lời ngay, không chờ chữ cuối |
-| `{"type":"huy_noi"}` | giữ quá ngắn, bỏ lượt |
+| `{"type":"huy_noi"}` | tiếng quá ngắn, bỏ lượt |
+| `{"type":"bot_xong"}` | trình duyệt phát xong audio bot (+300 ms dư âm) → server bắt đầu đếm im lặng |
+| `{"type":"ngat","giay":3.2}` | bé bấm vào bot đang nói: trình duyệt đã dừng phát, mở mic ngay; server chỉ ghi log và đếm im lặng lại |
 | `{"type":"chu","text":"..."}` | gõ chữ thay cho nói (bỏ qua STT, để thử nhanh) |
 
 Server → client:
@@ -50,6 +52,9 @@ Server → client:
 | `{"type":"nguoi","text":"..."}` | chữ cuối của lượt |
 | `{"type":"do","stt_ms":340,"stt_cach":"chữ cuối","phan_loai_ms":0,"tong_ms":341,"nhanh":"dung","cach":"khop_chuoi\|llm\|du_phong","trung":true}` | số đo lượt vừa rồi, tính từ lúc THẢ NÚT; `trung` = có dùng audio sinh sẵn không |
 | `{"type":"trang_thai","text":"..."}` | dòng trạng thái ngắn |
+| `{"type":"nghe_xong"}` | chữ tạm đã khớp câu mục tiêu, server tự kết lượt — trình duyệt ngừng gửi, không gửi `het_noi` |
+| `bot` với `nhanh:"nhac"` + MP3 | im 10 s sau khi bot nói xong: nhắc, đọc lại câu mục tiêu |
+| `bot` với `nhanh:"tam_nghi"` + MP3, rồi `{"type":"tam_nghi"}` | im 30 s: đóng phiên, trình duyệt hiện nút "Mở phiên học mới" |
 | `{"type":"ket_thuc"}` | hết bài |
 
 ## Định dạng `giaotrinh.json`

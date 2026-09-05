@@ -105,10 +105,14 @@ Chỉ chữ thuần để đưa vào máy đọc, không markdown, không emoji.
 
 # ---------------------------------------------------------------- phiên
 
+NHAC_SAU, TAM_NGHI_SAU = 10, 30      # giây im lặng sau khi bot nói xong → nhắc → tạm nghỉ
+TAM_NGHI = "Mình tạm nghỉ một chút nhé. Khi nào sẵn sàng, bạn bấm Mở phiên học mới để học tiếp."
+
+
 class Phien:
-    def __init__(self):
+    def __init__(self, bat_dau_tu=0):
         self.log = Log()
-        self.i = 0
+        self.i = bat_dau_tu
         self.lan_sai = 0
         self.nhanh: dict[int, asyncio.Task] = {}   # i → task trả {nhãn: (chữ, mp3)}
         self.log("BAT_DAU", GT["ten"], f"{len(NUT)} nút", "STT=gemini-3.5-transcribe-live (nghe dần)",
@@ -153,12 +157,25 @@ class Phien:
     # ---- bắt đầu ----------------------------------------------------------
 
     async def bat_dau(self):
-        self.i, self.lan_sai = 0, 0
-        self.suy_doan(0)                       # chạy ngầm trong lúc bot chào
-        nut = NUT[0]
-        self.log("NUT", nut["id"], nut["tinh_huong"], f"mục tiêu «{nut['muc_tieu']}»")
+        self.lan_sai = 0
+        self.suy_doan(self.i)                  # chạy ngầm trong lúc bot chào
+        nut = NUT[self.i]
+        self.log("NUT", nut["id"], nut["tinh_huong"], f"mục tiêu «{nut['muc_tieu']}»",
+                 "mở lại phiên" if self.i else "")
         mp3 = await tts_cache(nut["bot"], self.log, f"{nut['id']}/mo_bai")
         return {"type": "bot", "text": nut["bot"], "nut": nut["id"], "nhanh": "mo_bai"}, mp3
+
+    async def nhac(self):
+        """Im 10 s sau khi bot nói xong: nhắc ngắn, đọc lại câu mục tiêu."""
+        nut = self.nut()
+        text = f"Bạn còn đó không? Mình nói lại nhé: {nut['muc_tieu']}"
+        self.log("NHAC", nut["id"], f"im {NHAC_SAU} s", f"«{text}»")
+        return {"type": "bot", "text": text, "nut": nut["id"], "nhanh": "nhac"}, await tts_cache(text, self.log, f"{nut['id']}/nhac")
+
+    async def tam_nghi(self):
+        """Im 30 s: đóng phiên, giữ lại nút đang học để mở lại."""
+        self.log("TAM_NGHI", self.nut()["id"], f"im {TAM_NGHI_SAU} s", "đóng phiên, giữ nút để mở lại")
+        return {"type": "bot", "text": TAM_NGHI, "nut": self.nut()["id"], "nhanh": "tam_nghi"}, await tts_cache(TAM_NGHI, self.log, "tam_nghi")
 
     # ---- một lượt của người học --------------------------------------------
 
