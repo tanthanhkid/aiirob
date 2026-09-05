@@ -32,6 +32,7 @@ class NgheLive:
         self.cuoi = []                  # các đoạn đã chốt trong lượt này
         self.tam = ""                   # đoạn đang dang dở
         self.dang_noi = False           # đã có chữ tạm mà chưa có chữ cuối tương ứng
+        self.co_tieng = False           # Live đã báo ACTIVITY_START: có tiếng nói, dù chữ chưa về
         self.t_dau = None
         self.co_cuoi = asyncio.Event()
 
@@ -50,7 +51,10 @@ class NgheLive:
     async def _doc(self):
         try:
             async for m in self.ws:
-                sc = json.loads(m).get("serverContent", {})
+                e = json.loads(m)
+                if e.get("voiceActivity", {}).get("type") == "ACTIVITY_START":
+                    self.co_tieng = True
+                sc = e.get("serverContent", {})
                 if "interimInputTranscription" in sc:
                     self.tam = sc["interimInputTranscription"]["text"]
                     self.dang_noi = True
@@ -89,15 +93,20 @@ class NgheLive:
             chu = self.chu()
             self.t_dau = None
             return chu, 0.0, "khớp chữ tạm, không chờ chữ cuối"
-        if self.dang_noi:
+        # Câu ngắn (2-3 chữ) thả nút TRƯỚC khi mẩu chữ tạm đầu về (mất 1,3-2,3 s) — lúc đó
+        # `tam` rỗng nhưng `co_tieng` đã bật. Đã cắn: 3 lượt "không nghe được gì" rồi chữ về
+        # muộn bị vứt. Nên cứ có tiếng là chờ chữ cuối, đừng tin "chưa có chữ" = "không nói".
+        if self.dang_noi or (self.co_tieng and not self.cuoi):
             self.co_cuoi.clear()
             try:
                 await asyncio.wait_for(self.co_cuoi.wait(), cho_toi_da)
                 cach = "chữ cuối"
             except asyncio.TimeoutError:
                 cach = f"hết {cho_toi_da:.1f} s chờ, dùng chữ tạm"
-        else:
+        elif self.cuoi:
             cach = "chữ cuối đã có trước khi thả nút"
+        else:
+            cach = "không thấy tiếng nói"
         chu = self.chu()
         self.t_dau = None
         return chu, (time.monotonic() - t_tha) * 1000, cach

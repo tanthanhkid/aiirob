@@ -7,7 +7,7 @@ người học (đúng / sai / lạc đề). Lúc người học nói xong, đư
 
 STT cũng không chờ: audio đẩy dần lên kênh Live **trong lúc đang nói**, chữ tạm về liên tục; thả
 nút thì chỉ còn ~300 ms cho chữ cuối, và nếu chữ tạm đã khớp câu mục tiêu thì trả lời ngay.
-Đo 05/09: câu đúng ra tiếng **341–448 ms** sau khi thả nút (trước đó 1,8–2,3 s).
+Đo 05/09: câu đúng ra tiếng **310–514 ms** sau khi thả nút (trước đó 1,8–2,3 s).
 
 Ngoài dự đoán (`khac`) thì mới đi đường đầy đủ LLM → TTS, trả lời ngắn rồi lái về bài.
 
