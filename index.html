@@ -34,6 +34,7 @@
   }
   #mic.ghi { background:#ff3b30; }
   #mic:disabled { opacity:.35; cursor:default; }
+  #ngat { display:block; width:100%; height:76px; border-radius:38px; font-size:19px; font-weight:600; background:#ff3b30; }
   #batdau { display:block; width:100%; height:76px; border-radius:38px; font-size:19px; font-weight:600; background:#34c759; }
   #go { width:100%; margin-top:10px; padding:11px 13px; font:inherit; border:1px solid var(--vien); border-radius:12px; background:var(--nen); }
   .hang { display:flex; gap:8px; margin-top:10px; }
@@ -65,6 +66,7 @@
 <footer>
   <button id="batdau">Bắt đầu</button>
   <button id="mic" hidden disabled>Giữ để nói (dự phòng)</button>
+  <button id="ngat" hidden>■ Ngắt lời bot</button>
   <input id="go" type="text" autocomplete="off" autocapitalize="off" placeholder="Hoặc gõ câu trả lời rồi bấm Enter">
   <div class="hang">
     <button id="lai" class="nho">Bắt đầu lại</button>
@@ -100,6 +102,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var eTen = $("ten"), eTT = $("tt"), eHT = $("hoithoai");
+  var eNgat = $("ngat");
   var eMic = $("mic"), eBatDau = $("batdau"), eGo = $("go"), eLai = $("lai"), eNoiLai = $("noilai");
   var eTiep = $("tiep");
   var au = $("au");
@@ -184,6 +187,9 @@
     var mo = ws && ws.readyState === 1;
     eBatDau.disabled = !mo;
     eMic.disabled = !(mo && batDauRoi && !dangPhat && !het && !nghi);
+    // bot đang nói: thay nút giữ-để-nói bằng nút NGẮT to, cùng chỗ, để không phải tìm
+    eNgat.hidden = !(mo && batDauRoi && dangPhat && !het && !nghi);
+    eMic.style.display = eNgat.hidden ? "" : "none";
     eGo.disabled = !(mo && batDauRoi && !het);
     eLai.disabled = !mo;
     eNoiLai.hidden = mo;
@@ -323,6 +329,7 @@
     var b = e.target && e.target.closest ? e.target.closest(".bong.dangnoi") : null;
     if (b) { ngatBot(); }
   });
+  eNgat.addEventListener("click", ngatBot);
 
   // ---------- hạ mẫu ----------
   // hạ mẫu một khối Float32 về 16 kHz rồi đổi PCM16 little-endian (thô, không header WAV).
