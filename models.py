@@ -9,8 +9,8 @@ import keys
 K = keys.load()
 
 STT_MODEL = "gpt-4o-mini-transcribe"          # đường nóng
-CLASSIFY_MODEL = "gemini-3.5-flash-lite"      # đường nóng, trả 1 từ
-GEN_MODEL = "gemini-3.5-flash"                # chạy ngầm, sinh 3 nhánh
+CLASSIFY_MODEL = "gemini-3.1-flash-lite"      # đường nóng, trả 1 từ: 969 ms, 12/12 ca
+GEN_MODEL = "gemini-3.8-flash"                # chạy ngầm, sinh 3 nhánh: lời thoại tốt nhất, ~2,1 s
 TTS_MODEL, TTS_VOICE = "gpt-4o-mini-tts", "coral"
 TTS_INSTRUCTIONS = "Giáo viên tiếng Anh thân thiện. Nói tiếng Việt tự nhiên, đọc cụm tiếng Anh rõ và chậm."
 
@@ -30,8 +30,11 @@ async def stt(wav: bytes) -> str:
 
 async def llm(model: str, prompt: str, json_out=False, max_tokens=400) -> str:
     if model.startswith("gemini"):
-        # `thinkingBudget: 0` bị 400 trên dòng 3.x; `thinkingLevel: minimal` mới được nhận.
-        cfg = {"thinkingConfig": {"thinkingLevel": "minimal"}, "maxOutputTokens": max_tokens}
+        # `thinkingBudget: 0` bị 400 trên dòng 3.x; phải dùng `thinkingLevel`. 3.8-flash không
+        # nhận `minimal`, thấp nhất là `low` — và token nghĩ ĂN CHUNG `maxOutputTokens`, cấp
+        # thiếu thì nội dung về RỖNG (finishReason MAX_TOKENS), trông như model hỏng.
+        muc = "low" if model.startswith("gemini-3.8") else "minimal"
+        cfg = {"thinkingConfig": {"thinkingLevel": muc}, "maxOutputTokens": max_tokens}
         if json_out:
             cfg["responseMimeType"] = "application/json"
         r = await client.post(

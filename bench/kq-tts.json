@@ -1,0 +1,26 @@
+{
+ "gpt-4o-mini-tts voice=alloy +instructions": {
+  "ttfb": 2033,
+  "tong": 2443
+ },
+ "gpt-4o-mini-tts voice=coral +instructions": {
+  "ttfb": 1676,
+  "tong": 2286
+ },
+ "gpt-4o-mini-tts voice=coral (không instructions)": {
+  "ttfb": 1541,
+  "tong": 2185
+ },
+ "tts-1 voice=alloy": {
+  "ttfb": 1811,
+  "tong": 2280
+ },
+ "gemini-2.5-flash-preview-tts voice=Kore": {
+  "ttfb": 6936,
+  "tong": 6936
+ },
+ "gemini-3.1-flash-tts-preview voice=Kore": {
+  "ttfb": 6387,
+  "tong": 6387
+ }
+}

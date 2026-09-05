@@ -129,7 +129,7 @@ class Phien:
         nut = NUT[i]
         t0 = time.monotonic()
         self.log("SUY_DOAN", nut["id"], "bắt đầu sinh 3 nhánh", models.GEN_MODEL)
-        raw = await models.llm(models.GEN_MODEL, prompt_sinh(nut), json_out=True)
+        raw = await models.llm(models.GEN_MODEL, prompt_sinh(nut), json_out=True, max_tokens=2048)
         loi = json.loads(raw)
         t_llm = (time.monotonic() - t0) * 1000
         chu = {
@@ -167,7 +167,7 @@ class Phien:
             if m and (m in c or ti_le >= 0.93):   # dưới ngưỡng thì để LLM chấm, đừng tha nhầm
                 return "dung", f"khop_chuoi({ti_le:.2f})", 0.0
         t0 = time.monotonic()
-        raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi), max_tokens=10)
+        raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi), max_tokens=64)
         ms = (time.monotonic() - t0) * 1000
         # So 3 chữ đầu: "lac_de" từng bị cắt thành "lac" khi max_tokens quá nhỏ, và mọi
         # chữ lạ đều rơi về `khac` (đường đầy đủ) — an toàn nhưng chậm, nên phải soát log.
@@ -194,7 +194,7 @@ class Phien:
         trung = False
         if nhan == "khac":
             t1 = time.monotonic()
-            text = await models.llm(models.GEN_MODEL, prompt_du_phong(nut, noi))
+            text = await models.llm(models.GEN_MODEL, prompt_du_phong(nut, noi), max_tokens=1024)
             mp3 = await tts_cache(text, self.log, f"{nut['id']}/khac")
             self.log("DU_PHONG", nut["id"], f"LLM+TTS {(time.monotonic() - t1) * 1000:.0f} ms", f"«{text[:80]}»")
         else:
@@ -211,7 +211,7 @@ class Phien:
                 trung = True
             except Exception as e:               # suy đoán hỏng → đường đầy đủ
                 self.log("LOI", nut["id"], f"suy đoán hỏng: {e!r}", "→ dự phòng")
-                text = await models.llm(models.GEN_MODEL, prompt_du_phong(nut, noi))
+                text = await models.llm(models.GEN_MODEL, prompt_du_phong(nut, noi), max_tokens=1024)
                 mp3 = await tts_cache(text, self.log, f"{nut['id']}/khac")
                 cach = "du_phong"
 
