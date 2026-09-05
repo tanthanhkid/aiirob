@@ -5,6 +5,10 @@ thì server đã **sinh sẵn và tổng hợp giọng sẵn** các câu đáp c
 người học (đúng / sai / lạc đề). Lúc người học nói xong, đường nóng chỉ còn
 **STT → phân loại → phát audio đã có**. LLM và TTS không nằm trên đường chờ.
 
+STT cũng không chờ: audio đẩy dần lên kênh Live **trong lúc đang nói**, chữ tạm về liên tục; thả
+nút thì chỉ còn ~300 ms cho chữ cuối, và nếu chữ tạm đã khớp câu mục tiêu thì trả lời ngay.
+Đo 05/09: câu đúng ra tiếng **341–448 ms** sau khi thả nút (trước đó 1,8–2,3 s).
+
 Ngoài dự đoán (`khac`) thì mới đi đường đầy đủ LLM → TTS, trả lời ngắn rồi lái về bài.
 
 ```
@@ -16,7 +20,8 @@ Ngoài dự đoán (`khac`) thì mới đi đường đầy đủ LLM → TTS, t
 | file | việc | ai viết |
 |---|---|---|
 | `engine.py` | máy trạng thái bài học + suy đoán trước + phân loại | lõi |
-| `models.py` | 4 hàm gọi API: `stt`, `classify`, `gen_branches`, `tts` | lõi |
+| `models.py` | 3 hàm gọi API REST: `llm` (phân loại + sinh nhánh), `tts` | lõi |
+| `nghe.py` | kênh nghe DẦN qua Gemini Live (`gemini-3.5-transcribe-live`): chữ tạm mỗi ~500 ms, chữ cuối ~320 ms sau khi hết audio | lõi |
 | `server.py` | WebSocket + phục vụ `index.html` | lõi |
 | `giaotrinh.json` | ~10 nút bài học tiếng Anh du lịch | agent |
 | `index.html` | một trang: nút giữ-để-nói, phát audio, hiện log | agent |
@@ -31,7 +36,9 @@ Client → server:
 | message | ý |
 |---|---|
 | `{"type":"bat_dau"}` | bắt đầu (hoặc bắt đầu lại) bài học |
-| **binary** | một file WAV PCM16 mono 16 kHz: cả câu người học vừa nói (giữ-để-nói, thả là gửi) |
+| **binary** | một KHỐI PCM16 mono 16 kHz thô (~85 ms), đẩy liên tục trong lúc giữ nút — server chuyển thẳng sang kênh nghe dần |
+| `{"type":"het_noi"}` | thả nút: chốt lượt. Chữ tạm đã khớp câu mục tiêu thì trả lời ngay, không chờ chữ cuối |
+| `{"type":"huy_noi"}` | giữ quá ngắn, bỏ lượt |
 | `{"type":"chu","text":"..."}` | gõ chữ thay cho nói (bỏ qua STT, để thử nhanh) |
 
 Server → client:
@@ -39,8 +46,9 @@ Server → client:
 | message | ý |
 |---|---|
 | `{"type":"bot","text":"...","nut":"n03","nhanh":"mo_bai\|dung\|sai\|lac_de\|khac"}` rồi **ngay sau đó một binary MP3** | bot nói; client phát MP3, khoá nút mic tới khi phát xong |
-| `{"type":"nguoi","text":"..."}` | chữ STT nhận được từ người học |
-| `{"type":"do","stt_ms":890,"phan_loai_ms":0,"tong_ms":905,"nhanh":"dung","cach":"khop_chuoi\|llm\|du_phong","trung":true}` | số đo lượt vừa rồi; `trung` = có dùng audio sinh sẵn không |
+| `{"type":"nguoi_tam","text":"..."}` | chữ nhận dạng TẠM, về mỗi ~500 ms trong lúc đang nói |
+| `{"type":"nguoi","text":"..."}` | chữ cuối của lượt |
+| `{"type":"do","stt_ms":340,"stt_cach":"chữ cuối","phan_loai_ms":0,"tong_ms":341,"nhanh":"dung","cach":"khop_chuoi\|llm\|du_phong","trung":true}` | số đo lượt vừa rồi, tính từ lúc THẢ NÚT; `trung` = có dùng audio sinh sẵn không |
 | `{"type":"trang_thai","text":"..."}` | dòng trạng thái ngắn |
 | `{"type":"ket_thuc"}` | hết bài |
 

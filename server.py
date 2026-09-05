@@ -10,6 +10,7 @@ from websockets.datastructures import Headers
 from websockets.http11 import Response
 
 import engine
+import nghe
 
 HERE = pathlib.Path(__file__).parent
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8877
@@ -24,33 +25,55 @@ def trang(conn, request):
 
 
 async def ket_noi(ws):
-    phien = None
-    async for msg in ws:
-        try:
-            if isinstance(msg, bytes):
-                if phien is None:
+    phien = tai = None
+
+    async def gui(*msgs):
+        for m in msgs:
+            await ws.send(m if isinstance(m, bytes) else json.dumps(m))
+
+    async def tra_loi(noi, stt_ms=0.0, stt_cach="gõ chữ"):
+        noi, do, bot, mp3, het = await phien.luot(noi, stt_ms, stt_cach)
+        await gui({"type": "nguoi", "text": noi}, do, bot, mp3)
+        if het:
+            await gui({"type": "ket_thuc"})
+
+    try:
+        async for msg in ws:
+            try:
+                if isinstance(msg, bytes):                       # một khối PCM16 16 kHz đang nói
+                    if tai is not None:
+                        await tai.day(msg)
                     continue
-                noi, do, bot, mp3, het = await phien.luot(wav=msg)
-                await ws.send(json.dumps({"type": "nguoi", "text": noi}))
-            else:
                 m = json.loads(msg)
-                if m.get("type") == "bat_dau":
+                loai = m.get("type")
+                if loai == "bat_dau":
+                    if tai is not None:
+                        await tai.dong()
                     phien = engine.Phien()
+                    tai = nghe.NgheLive(phien.log, on_tam=lambda t: gui({"type": "nguoi_tam", "text": t}))
+                    asyncio.create_task(tai.mo())                # mở kênh nghe trong lúc bot chào
                     bot, mp3 = await phien.bat_dau()
-                    await ws.send(json.dumps(bot)); await ws.send(mp3)
+                    await gui(bot, mp3)
+                elif phien is None:
                     continue
-                if m.get("type") == "chu" and phien is not None:
-                    noi, do, bot, mp3, het = await phien.luot(chu=m["text"])
-                    await ws.send(json.dumps({"type": "nguoi", "text": noi}))
-                else:
-                    continue
-            await ws.send(json.dumps(do)); await ws.send(json.dumps(bot)); await ws.send(mp3)
-            if het:
-                await ws.send(json.dumps({"type": "ket_thuc"}))
-        except Exception as e:
-            if phien:
-                phien.log("LOI", repr(e))
-            await ws.send(json.dumps({"type": "trang_thai", "text": f"Lỗi: {e}"}))
+                elif loai == "het_noi":
+                    noi, stt_ms, cach = await tai.ket_thuc(khop=phien.khop_chuoi)
+                    if not noi:
+                        phien.log("STT", "không nghe được gì")
+                        await gui({"type": "trang_thai", "text": "Không nghe được, thử lại nhé"})
+                        continue
+                    await tra_loi(noi, stt_ms, cach)
+                elif loai == "huy_noi":
+                    await tai.huy()
+                elif loai == "chu":
+                    await tra_loi(m["text"])
+            except Exception as e:
+                if phien:
+                    phien.log("LOI", repr(e))
+                await gui({"type": "trang_thai", "text": f"Lỗi: {e}"})
+    finally:
+        if tai is not None:
+            await tai.dong()
 
 
 async def main():

@@ -83,6 +83,7 @@ Câu mục tiêu: "{nut['muc_tieu']}"
 Các cách nói khác vẫn đúng: {" / ".join(nut.get('chap_nhan', []))}
 Người học nói: "{noi}"
 
+Chữ toàn tiếng Việt (không cố nói tiếng Anh) thì KHÔNG BAO GIỜ là sai — chỉ có thể là lac_de hoặc khac.
 Trả về ĐÚNG MỘT từ:
 dung   - nói được câu mục tiêu hoặc câu tương đương về nghĩa (sai chính tả nhỏ vẫn là dung)
 sai    - đang cố nói câu tiếng Anh đó nhưng sai hoặc thiếu từ quan trọng, hoặc sai nghĩa
@@ -106,7 +107,7 @@ class Phien:
         self.i = 0
         self.lan_sai = 0
         self.nhanh: dict[int, asyncio.Task] = {}   # i → task trả {nhãn: (chữ, mp3)}
-        self.log("BAT_DAU", GT["ten"], f"{len(NUT)} nút", f"STT={models.STT_MODEL}",
+        self.log("BAT_DAU", GT["ten"], f"{len(NUT)} nút", "STT=gemini-3.5-transcribe-live (nghe dần)",
                  f"phân loại={models.CLASSIFY_MODEL}", f"sinh={models.GEN_MODEL}",
                  f"TTS={models.TTS_MODEL}/{models.TTS_VOICE}")
 
@@ -157,15 +158,24 @@ class Phien:
 
     # ---- một lượt của người học --------------------------------------------
 
-    async def phan_loai(self, noi: str):
-        """→ (nhãn, cách, ms). Khớp chuỗi trước: 0 ms, 0 đồng."""
+    def khop_chuoi(self, noi: str):
+        """Chữ có khớp câu mục tiêu (hoặc biến thể chấp nhận) không → tỉ lệ, hoặc None.
+        Dùng cả trên chữ TẠM lúc đang nói: khớp rồi thì thả nút là trả lời, khỏi chờ chữ cuối."""
         nut = self.nut()
         c = chuan(noi)
         for mau in [nut["muc_tieu"], *nut.get("chap_nhan", [])]:
             m = chuan(mau)
             ti_le = difflib.SequenceMatcher(None, c, m).ratio()
             if m and (m in c or ti_le >= 0.93):   # dưới ngưỡng thì để LLM chấm, đừng tha nhầm
-                return "dung", f"khop_chuoi({ti_le:.2f})", 0.0
+                return ti_le
+        return None
+
+    async def phan_loai(self, noi: str):
+        """→ (nhãn, cách, ms). Khớp chuỗi trước: 0 ms, 0 đồng."""
+        nut = self.nut()
+        ti_le = self.khop_chuoi(noi)
+        if ti_le is not None:
+            return "dung", f"khop_chuoi({ti_le:.2f})", 0.0
         t0 = time.monotonic()
         raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi), max_tokens=64)
         ms = (time.monotonic() - t0) * 1000
@@ -176,17 +186,12 @@ class Phien:
             self.log("LOI", nut["id"], f"phân loại trả chữ lạ «{raw}» → khac")
         return nhan, "llm", ms
 
-    async def luot(self, wav: bytes | None = None, chu: str | None = None):
-        """Một lượt: trả (do, bot, mp3, ket_thuc?). Đường nóng nằm hết ở đây."""
-        t0 = time.monotonic()
+    async def luot(self, noi: str, stt_ms: float = 0.0, stt_cach: str = "gõ chữ"):
+        """Một lượt, tính từ lúc người học THẢ NÚT. `stt_ms` là phần đã chờ chữ cuối sau khi thả.
+        Trả (nguoi, do, bot, mp3, ket_thuc?). Đường nóng nằm hết ở đây."""
+        t0 = time.monotonic() - stt_ms / 1000
         nut = self.nut()
-        if wav is not None:
-            noi = await models.stt(wav)
-            stt_ms = (time.monotonic() - t0) * 1000
-            self.log("STT", nut["id"], f"{stt_ms:.0f} ms", f"{len(wav) // 32} ms audio", f"«{noi}»")
-        else:
-            noi, stt_ms = chu, 0.0
-            self.log("CHU", nut["id"], f"«{noi}»")
+        self.log("STT" if stt_cach != "gõ chữ" else "CHU", nut["id"], f"sau thả nút {stt_ms:.0f} ms", stt_cach, f"«{noi}»")
 
         nhan, cach, pl_ms = await self.phan_loai(noi)
         self.log("PHAN_LOAI", nut["id"], nhan, cach, f"{pl_ms:.0f} ms")
@@ -232,7 +237,7 @@ class Phien:
         elif nhan == "sai":
             self.lan_sai += 1
 
-        do = {"type": "do", "stt_ms": round(stt_ms), "phan_loai_ms": round(pl_ms), "tong_ms": round(tong),
-              "nhanh": nhan, "cach": "du_phong" if nhan == "khac" else cach, "trung": trung}
+        do = {"type": "do", "stt_ms": round(stt_ms), "stt_cach": stt_cach, "phan_loai_ms": round(pl_ms),
+              "tong_ms": round(tong), "nhanh": nhan, "cach": "du_phong" if nhan == "khac" else cach, "trung": trung}
         bot = {"type": "bot", "text": text, "nut": nut["id"], "nhanh": nhan}
         return noi, do, bot, mp3, ket_thuc
