@@ -4,6 +4,8 @@
 trước**. File này chỉ ghi những gì KHÔNG suy ra được từ mã: số đo, cạm bẫy đã cắn, và ranh
 giới của dự án.
 
+Repo đã đẩy: `github.com/tanthanhkid/dulich-mvp` (private), nhánh `main`.
+
 ## Đây là super MVP chứng minh MỘT concept
 
 Concept: **suy đoán trước**. Bot cầm lái bài học, nên trong lúc bot đang đọc câu yêu cầu,
@@ -12,7 +14,8 @@ hợp giọng sẵn** cho cả bốn. Lúc người học nói xong, đường n
 LLM sinh lời và TTS đã nằm ngoài đường chờ.
 
 STT cũng không nằm trọn trên đường chờ: audio đẩy dần lên kênh Gemini Live **trong lúc đang
-nói**, nên thả nút chỉ còn chờ chữ cuối.
+nói**, nên hết lượt chỉ còn chờ chữ cuối — mà chữ tạm khớp câu mục tiêu thì **không chờ gì
+cả** (`KHOP_TAM`).
 
 **Tách hẳn khỏi `xiaozhi-esp32` và `VoiceDemo/server`. Đừng ghép vội.** Đây là chỗ để thử
 concept cho rẻ; ghép vào `bridge.py` khi concept chưa chốt là kéo theo cả máy trạng thái
@@ -37,6 +40,37 @@ lsof -tiTCP:8877 -sTCP:LISTEN | xargs kill
 Đã cắn một lần: server cũ vẫn sống, trình duyệt nối vào nó, cả một vòng test chạy trên
 bản mã cũ mà không dấu hiệu nào.
 
+## Hands-free: mic mở suốt phiên
+
+Không phải bấm để nói. Trình duyệt chạy **VAD năng lượng thích nghi** (sàn nhiễu = EMA chậm
+của các khối KHÔNG-nói) và chỉ đẩy audio lên server **khi có tiếng**. Hằng số ở đầu script
+`index.html`, đã chỉnh theo phòng thật:
+
+| hằng | trị | vì sao |
+|---|---|---|
+| `VAO_SAN` | 0.02 | sàn tuyệt đối (≈650 ở Int16). **0.01 kích nhầm mỗi 20–40 s trong phòng im** |
+| `VAO_KHOI` | 3 khối (~250 ms) | 2 khối bắt cả tiếng ghế, tiếng thở |
+| `RA_MS` | 800 ms | ngưỡng RA thấp hơn ngưỡng VÀO (trễ hai mức) — đừng cắt khi người học nghỉ lấy hơi |
+| `DEM_VONG` | 5 khối ≈ 400 ms | đệm vòng, gửi trước lúc VAD kịp nhận ra ⇒ không mất đầu câu |
+| `LUOT_TOI_DA_MS` | 15 s | lưới an toàn ngoài spec: một lượt không đẩy quá 15 s |
+| `BOT_XONG_MS` / `NGAT_MS` | 300 / 150 ms | bịt mic thêm sau khi bot phát xong / sau khi bị ngắt lời |
+
+**Nút giữ-để-nói vẫn còn, nhưng là dự phòng** (`epNut`). Đường chính là VAD.
+
+**Mic bịt hẳn khi bot đang phát** (`micTT === "bot"`) — nhưng VAD vẫn chạy để sàn nhiễu bám
+môi trường. Ngắt lời bot bằng **bấm vào bong bóng bot** HOẶC **nút đỏ "Ngắt lời bot"** (nút
+này chiếm đúng chỗ nút giữ-để-nói khi bot đang phát, nên không phải tìm). Ngắt xong chờ
+150 ms mới mở VAD lại.
+
+## Im lặng: nhắc rồi tạm nghỉ
+
+`NHAC_SAU`, `TAM_NGHI_SAU` trong `engine.py` = **10 s** và **30 s**, đếm từ `bot_xong`:
+
+- 10 s im → bot **nhắc**, đọc lại câu mục tiêu.
+- 30 s im → bot nói câu **tạm nghỉ**, server đóng phiên và đóng kênh Live, trình duyệt hiện
+  nút **"Mở phiên học mới"**. Nút đó gửi `bat_dau` + `tiep:true` ⇒ mở lại **đúng nút đang
+  học**, không về nút 0.
+
 ## Bằng chứng concept chạy nằm ở `log/phien-*.txt`
 
 Dòng cần soi:
@@ -46,7 +80,7 @@ TRA_LOI | n02 | dung | audio SINH SẴN | TỔNG 341 ms | «…»
 ```
 
 `audio SINH SẴN` = trúng nhánh đã đoán. `đường đầy đủ` = trượt, phải gọi LLM + TTS.
-`TỔNG` tính từ lúc **thả nút**.
+`TỔNG` tính từ lúc **kết lượt** (VAD báo lặng, thả nút, hoặc server tự kết sớm).
 
 Các bước log, theo thứ tự thường gặp:
 
@@ -58,11 +92,16 @@ Các bước log, theo thứ tự thường gặp:
 | `TTS` / `TTS_CACHE` | tổng hợp giọng thật (có ms và KB) / lấy từ `cache/` (0 ms, 0 đồng) |
 | `NGHE` | mở kênh Gemini Live, hoặc kênh đóng |
 | `STT_TAM` | chữ TẠM về trong lúc còn đang nói, mỗi ~500 ms |
+| `KHOP_TAM` | chữ TẠM đã khớp câu mục tiêu → server **tự kết lượt**, gửi `nghe_xong`; lượt này `TỔNG 0 ms` |
 | `STT` | chữ cuối của lượt: `sau thả nút … ms` + cách chốt (`chữ cuối` / `khớp chữ tạm` / hết giờ chờ) |
 | `PHAN_LOAI` | nhãn + cách (`khop_chuoi(0.97)` = 0 ms, `llm` = có ms) |
 | `CHO` | người học trả lời nhanh hơn cả bộ suy đoán — phải đợi task sinh nhánh xong |
-| `DU_PHONG` | nhánh `khac`: LLM + TTS chạy trên đường nóng |
+| `DU_PHONG` | nhánh `khac`, **hai dòng**: `LLM … ms \| câu đầu sẵn sau … ms \| N câu` rồi `gửi hết sau … ms` |
 | `TRA_LOI` | dòng kết của một lượt (xem trên) |
+| `BOT_XONG` | trình duyệt báo phát xong → bắt đầu đếm im lặng |
+| `NGAT` | bé bấm ngắt lời bot, kèm giây bot đọc tới |
+| `NHAC` | im 10 s → nhắc |
+| `TAM_NGHI` | im 30 s → đóng phiên, giữ nút để mở lại |
 | `KET_THUC` | hết 10 nút |
 | `LOI` | phân loại trả chữ lạ, hoặc task suy đoán hỏng phải rơi về dự phòng |
 
@@ -76,26 +115,99 @@ Các bước log, theo thứ tự thường gặp:
 
 **Không in khoá ra log, ra terminal, hay vào file báo cáo.**
 
+## Phân loại: 6 nhãn, và cổng tất định đứng TRƯỚC LLM
+
+`NHAN = (dung, sai, lac_de, doi_cau, nghe_lai, khac)`.
+
+| nhãn | bot làm gì | tốn gì |
+|---|---|---|
+| `dung` | khen + đọc yêu cầu nút kế (audio đã sinh sẵn) | 0 |
+| `sai` | sửa theo `loi_thuong_gap`; sai lần 2 dùng `sai2` | 0 |
+| `lac_de` | kéo về bài | 0 |
+| `doi_cau` | qua nút kế: **ghép hai MP3 đã có** (`DOI_CAU` + `mo_bai` nút kế), không TTS mới | 0 |
+| `nghe_lai` | phát lại đúng câu yêu cầu của nút (`mo_bai`, đã cache từ đầu) | 0 |
+| `khac` | mọi **câu hỏi / yêu cầu cụ thể** — đường đầy đủ, xem mục dưới | 1 LLM + TTS |
+
+Prompt nói thẳng: *"hễ là câu hỏi thì là `khac`"*. `lac_de` chỉ còn là than vãn / ậm ừ /
+chuyện phiếm **không hỏi gì**.
+
+Hai cổng tất định chạy trước khi tốn một lệnh LLM nào:
+
+- **khớp chuỗi ≥ 0,93** (`difflib`, đã chuẩn hoá) → `dung`, 0 ms, 0 đồng. Dùng cả trên chữ
+  TẠM ⇒ đó là chỗ `KHOP_TAM` sinh ra.
+- **chữ không có ký tự Latin** → `lac_de`. STT từng trả «तुम हटवा» cho một tiếng ồn, và LLM
+  đem chấm ra `sai` oan — người học không nói gì mà bị mắng.
+
+**Prompt chấm NGHIÊM**: đây là bài luyện nói đúng mẫu, không phải bài hiểu nghĩa — cùng
+nghĩa nhưng khác từ khoá (`vacation` → `travel`, `three` → `one`) là **sai**. Muốn nới cho
+một câu cụ thể thì **thêm vào `chap_nhan` trong `giaotrinh.json`**, đừng đi sửa prompt: sửa
+prompt là nới cho cả 10 nút cùng lúc mà không ai thấy.
+
+## Đường `khac`: không ai phải chờ LLM
+
+Trước đây `khac` mất 7,3 s tới lúc bot bắt đầu nói. Nay **0,8 s**, bằng bốn việc cộng lại:
+
+1. **Câu đệm** `"Để mình xem nào."` nằm sẵn trong `cache/` → phát NGAY khi biết là `khac`.
+2. **Đoán trước song song**: ngay khi chữ về mà không khớp chuỗi, `luot()` bắn luôn một lệnh
+   `DU_PHONG_MODEL` (`gemini-3.5-flash-lite`) **cùng lúc** với lệnh phân loại. Ra `khac` thì
+   câu trả lời đã có sẵn (`DU_PHONG … LLM 184 ms`); ra nhãn khác thì `som.cancel()` — tốn
+   thêm ~0,0001 $ một lượt, đổi lấy ~1 s.
+3. **TTS mọi câu song song**: tách câu, gộp mẩu dưới 15 ký tự, rồi `create_task` hết một
+   lượt; `du_phong()` là async generator **yield theo đúng thứ tự** nên câu 3 xong trước
+   vẫn phải đợi câu 1.
+4. **Client có hàng đợi phát**: `bot` (câu đệm) → nhiều `bot_them` → `bot_het`. Mic chỉ mở
+   sau `bot_het`; hết đoạn mà chưa có `bot_het` thì **chờ** (`CHO_THEM_MS` 20 s là lưới an
+   toàn), vẫn giữ nguyên trạng thái bot đang nói.
+
+Đo: bot bắt đầu nói **0,8 s**, nói hết **2,9 s**.
+
 ## Số đo 05/09/2026 (bench/KET-QUA.md + `log/`)
 
 | việc | số |
 |---|---|
-| câu **đúng** ra tiếng, tính từ lúc thả nút | **341–508 ms** |
+| câu **đúng** ra tiếng | **0–0,5 s** (0 ms khi `KHOP_TAM`; 0,34–0,51 s khi phải chờ chữ cuối) |
 | — trước khi có nghe dần | 1,8–2,3 s |
-| nhánh **sai / lạc đề** | thêm ~0,8–1,1 s cho phân loại LLM |
-| nhánh **`khac`** (đi đường đầy đủ LLM → TTS) | ~4–5 s |
-| chi phí một lượt | ~**$0,0076** (~2.000 đ cho buổi 10 lượt) |
+| nhánh **sai / lạc đề / đổi câu** | ~1 s (phân loại LLM ~0,87–0,98 s) |
+| nhánh **`khac`** | bắt đầu nói ~**0,8 s**, nói hết ~2,9 s (trước: 7,3 s) |
+| chi phí một **phiên 12 lượt** | ≈ **$0,063** (~1.650 đ), TTS ~**66%** |
 
-Câu đúng nhanh vì nó không tốn gì cả: `khop_chuoi` chấm bằng `difflib` (0 ms, 0 đồng) và
-audio đã nằm sẵn — phần còn lại chỉ là chờ chữ cuối của STT.
+`TỔNG 0 ms` trong log không phải lỗi đo: chữ tạm đã khớp câu mục tiêu **trước khi người học
+kịp im**, nên server kết lượt ngay và audio đã nằm sẵn. Đã chạy thật:
+`KHOP_TAM | n04 | «I have a reservation.» | kết lượt sớm` → `TRA_LOI … TỔNG 0 ms`.
 
-**TTS chiếm ~90% chi phí một lượt.** Ba chặng LLM + STT cộng lại chưa tới 12%, nên tối ưu
-giá ở chặng phân loại hay sinh nhánh là tối ưu vào chỗ không đáng. Đòn duy nhất có ý nghĩa
-là **cache theo hash chữ** — đã có, ở `cache/` (`sha1(text)[:16].mp3`); câu `sai` và
-`lac_de` lặp lại rất nhiều giữa các nút và giữa các buổi.
+**TTS vẫn là chỗ tốn nhất (~66%)**, nên tối ưu giá ở chặng phân loại hay sinh nhánh là tối
+ưu vào chỗ không đáng. Đòn duy nhất có ý nghĩa là **cache theo hash chữ** — đã có, ở
+`cache/` (`sha1(text)[:16].mp3`); câu `sai` và `lac_de` lặp lại rất nhiều giữa các nút và
+giữa các buổi. (Tỉ lệ TTS tụt từ ~90% xuống ~66% chính vì cache đã ấm.)
 
 ## Cạm bẫy đã cắn thật
 
+- **"Có audio tới" KHÔNG phải "có người nói".** VAD trình duyệt kích nhầm mỗi 20–40 s trong
+  phòng im (ở `VAO_SAN` 0.01). Server ban đầu xoá bộ đếm im lặng mỗi khi có khối audio ⇒
+  mốc 10 s **không bao giờ tới**, bong bóng "…" treo mãi, trông y hệt "đang nghe". Sửa: chỉ
+  `thoi_canh()` khi **Gemini Live báo `ACTIVITY_START`** (callback `on_tieng` trong
+  `nghe.py`); nhánh binary trong `server.xu_ly` cố ý **không** đụng bộ đếm.
+- **Câu ngắn 2–3 chữ từng "không nghe được gì".** Mẩu chữ tạm ĐẦU của Live mất **1,3–2,3 s**;
+  người nói câu ngắn thì đã ngừng trước đó, server thấy `tam` rỗng nên kết ngay và chữ về
+  sau bị vứt. Sửa (`nghe.ket_thuc`): có `co_tieng` (ACTIVITY_START) mà chưa có đoạn cuối nào
+  thì **chờ chữ cuối tới 1,5 s**. Đừng tin "chưa có chữ" = "không nói".
+- **`bot_xong` sau câu NHẮC dựng lại bộ đếm ⇒ nhắc mãi mãi.** `_canh` là **một** task
+  nhắc→tạm-nghỉ; `bot_xong` huỷ rồi tạo task mới, mà chính câu nhắc cũng phát xong và cũng
+  báo `bot_xong`. Nay chặn hai lớp: server bỏ qua `bot_xong` khi `_canh` đang chạy, và client
+  không gửi `bot_xong` sau nhánh `nhac`/`tam_nghi`.
+- **Race lúc tạm nghỉ ⇒ mở lại từ nút 0.** `bat_dau tiep` tới đúng lúc TTS câu tạm nghỉ đang
+  chạy thì `_canh` bị `cancel()` **trước khi** kịp ghi `nut_cu`. Sửa: ghi `self.nut_cu`
+  **TRƯỚC mọi `await`** trong `_canh`. Luật chung: state cần sống sót qua huỷ task thì phải
+  ghi trước điểm await đầu tiên.
+- **`pkill -f` theo đường tuyệt đối không trúng process chạy bằng đường tương đối** — kill
+  theo cổng (xem mục "Chạy và dừng"). Đã làm cả một vòng test chạy trên server CŨ.
+- **Stream SSE của Gemini không về dần thật.** `streamGenerateContent?alt=sse` đo được: chữ
+  đầu **908 ms**, xong **999 ms** — tức 91 ms chênh, không đáng gọi là stream. Đừng tốn công
+  stream LLM ở đây; đòn thật là **câu đệm + TTS song song từng câu**.
+- **Nối byte hai file MP3 của OpenAI thì phát được** — không có khung ID3 chen giữa, thời
+  lượng cộng đúng, `ffmpeg` decode sạch. Nhờ vậy nhánh `doi_cau` ghép `DOI_CAU` + `mo_bai`
+  của nút kế mà **không gọi TTS lần nào**. (Chỉ đúng với MP3 CBR cùng cấu hình từ cùng một
+  API; đừng suy rộng ra định dạng khác.)
 - **`gemini-3.5-transcribe-live` (Gemini Live, `BidiGenerateContent`) là model DUY NHẤT trả
   chữ DẦN trong lúc còn nói.** Đo cả OpenAI Realtime transcription: nó chỉ xử lý sau
   `commit`, mọi delta về **cùng một cụm** ở ~1,0 s sau khi thả nút, hoàn tất ~1,3 s — tức
@@ -106,8 +218,9 @@ là **cache theo hash chữ** — đã có, ở `cache/` (`sha1(text)[:16].mp3`)
   dung về **RỖNG** với `finishReason: MAX_TOKENS` — không phải lỗi, trông y hệt "model
   hỏng". Cùng bệnh ở họ `gpt-5` với `max_completion_tokens`. Cấp ≥512.
 - **`max_tokens` nhỏ cắt `"lac_de"` thành `"lac"`** → không khớp nhãn nào → **mọi thứ rơi
-  về `khac`**, tức đi đường đầy đủ 4–5 s: an toàn nên không ai thấy lỗi, chỉ thấy chậm.
-  Nay `phan_loai` so **3 chữ đầu** (`dun`/`sai`/`lac`/`kha`) và ghi `LOI` khi gặp chữ lạ.
+  về `khac`**, tức đi đường đầy đủ: an toàn nên không ai thấy lỗi, chỉ thấy chậm.
+  Nay `phan_loai` so **3 chữ đầu** (`dun`/`sai`/`lac`/`doi`/`ngh`/`kha`) và ghi `LOI` khi
+  gặp chữ lạ.
 - **Dòng Gemini 2.5 trả 404 `"no longer available"` dù `GET /models` vẫn liệt kê nó.**
   Danh sách model không phải bằng chứng gọi được.
 - **Gọi thẳng Google NHANH HƠN OpenRouter ở bài đo này** — cùng model, đo liền nhau:
@@ -131,12 +244,15 @@ là **cache theo hash chữ** — đã có, ở `cache/` (`sha1(text)[:16].mp3`)
 
 - **Nhánh `sai` được sinh TRƯỚC khi biết người học sai chỗ nào.** Nó dựa vào
   `loi_thuong_gap` khai trong `giaotrinh.json`, nên lời sửa là "lỗi thường gặp ở câu này",
-  không phải lỗi thật vừa xảy ra. Đây là cái giá phải trả để có 341 ms, và nó chấp nhận
-  được với người mới học — nhưng đừng quảng cáo là "sửa lỗi cá nhân hoá".
-- **Ranh giới `lac_de` / `khac` mọi model đều trượt vài ca** (6/9 ca sai của cả bảng bench
-  nằm ở cặp này). Hậu quả **nhẹ**: bot trả lời bằng câu sinh sẵn kéo về bài thay vì đáp
-  đúng câu hỏi — người học nghe vẫn hợp lý. Muốn siết thì siết bằng ví dụ trong prompt,
-  đừng đổi model.
+  không phải lỗi thật vừa xảy ra. Đây là cái giá phải trả để có 0–0,5 s, và nó chấp nhận
+  được với người mới học — nhưng đừng quảng cáo là "sửa lỗi cá nhân hoá". (Muốn lời sửa
+  đúng lỗi thật thì đó chính là đường `khac`: hỏi "tôi nói sai chỗ nào" là được đáp riêng.)
+- **Ranh giới `lac_de` / `khac` mọi model đều trượt vài ca.** Nay đã đỡ hơn nhờ luật "hễ là
+  câu hỏi thì là `khac`", nhưng vẫn còn. Hậu quả **nhẹ**: bot trả lời bằng câu sinh sẵn kéo
+  về bài thay vì đáp đúng câu hỏi — người học nghe vẫn hợp lý. Muốn siết thì siết bằng ví dụ
+  trong prompt, đừng đổi model.
+- **VAD năng lượng không phân biệt được người học với TV hàng xóm.** Nó chỉ đo mức, và ngưỡng
+  đang đặt cho phòng yên. Phòng ồn thì phải đo lại `VAO_SAN`, đừng chỉnh mò.
 
 ## Ý tưởng chưa làm, theo thứ tự đã bàn với Thanh
 
@@ -144,5 +260,3 @@ là **cache theo hash chữ** — đã có, ở `cache/` (`sha1(text)[:16].mp3`)
    bỏ hẳn một vòng mạng khỏi đường nóng.
 2. **Chạy đua nhiều đường** — bắn song song vài model/đường, lấy cái về trước.
 3. **STT nhỏ chạy local** — bỏ luôn chặng mạng cho phần chữ tạm.
-4. **Cắt lặng hai đầu trước khi gửi** — nay **đã ít ý nghĩa** vì audio đi dần trong lúc
-   nói, phần lặng đầu không còn nằm trên đường chờ.
