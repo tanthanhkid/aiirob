@@ -263,9 +263,16 @@
   $("moi").onclick = function () {
     var ma = prompt("Mã sản phẩm (chữ và số, ví dụ EN-NH):", "");
     if (!ma) return;
-    sp = { ma: ma.trim(), ten: "", master_prompt: "", so_nut: 8, trang_thai: "nhap", giaotrinh: null };
+    ma = ma.trim();
+    var trung = dsSp.filter(function (d) { return d.ma === ma; })[0];
+    if (trung) {                       // chặn ngay ở client cho nhanh; server vẫn chặn lần nữa
+      bao("Đã có sản phẩm mã «" + ma + "» (" + (trung.ten || "chưa đặt tên") + "). "
+        + "Chọn mã khác, hoặc bấm vào nó bên trái để sửa.", "loi");
+      return;
+    }
+    sp = { ma: ma, ten: "", master_prompt: "", so_nut: 8, trang_thai: "nhap", giaotrinh: null };
     bao(""); veSp();
-    guiWs({ type: "luu", sp: { ma: sp.ma, ten: "", master_prompt: "", so_nut: 8 } });
+    guiWs({ type: "luu", moi: true, sp: { ma: sp.ma, ten: "", master_prompt: "", so_nut: 8 } });
   };
 
   $("bLuu").onclick = function () {

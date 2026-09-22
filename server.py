@@ -215,7 +215,14 @@ class Admin:
             sp = m["sp"]
             if not (sp.get("ma") or "").strip():
                 return await self.gui({"type": "loi", "text": "Thiếu mã sản phẩm"})
-            cu = kho.doc_sp(sp["ma"]) or {}
+            cu = kho.doc_sp(sp["ma"])
+            if m.get("moi") and cu:
+                # Tạo mới trùng mã từng ĐÈ MẤT tên và master prompt của bản đang xuất bản,
+                # trong khi giáo trình vẫn còn nên nhìn bên ngoài không thấy gì bất thường.
+                return await self.gui({"type": "loi", "text":
+                    f"Đã có sản phẩm mã «{sp['ma']}» ({cu.get('ten') or 'chưa đặt tên'}). "
+                    "Chọn mã khác, hoặc mở sản phẩm đó ra sửa."})
+            cu = cu or {}
             cu.update({k: sp[k] for k in ("ma", "ten", "master_prompt", "so_nut") if k in sp})
             await self.gui({"type": "da_luu", "sp": kho.ghi_sp(cu)})
 
