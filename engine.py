@@ -143,8 +143,7 @@ class Phien:
         return self.nut_ds[i + 1]["bot"] if i + 1 < len(self.nut_ds) else self.gt["ket"]
 
     def ghi_tien_do(self, xong=False, luot=None):
-        if self.hoc_vien and self.ma_sp:
-            kho.ghi_td(self.hoc_vien, self.ma_sp, self.i, xong, luot)
+        kho.ghi_td(self.hoc_vien, self.ma_sp, self.i, xong, luot, log=self.log)
 
     # ---- suy đoán trước -------------------------------------------------
 

@@ -101,9 +101,18 @@ def doc_td(hv: str, ma: str) -> dict:
     return {"hoc_vien": hv, "san_pham": ma, "nut_i": 0, "xong": False, "luot": []}
 
 
-def ghi_td(hv: str, ma: str, nut_i: int, xong: bool, luot: dict | None = None):
-    """Cập nhật vị trí đang học; `luot` có thì nối thêm vào lịch sử."""
+def ghi_td(hv: str, ma: str, nut_i: int, xong: bool, luot: dict | None = None, log=None):
+    """Cập nhật vị trí đang học; `luot` có thì nối thêm vào lịch sử.
+
+    Thiếu tên học viên hay mã sản phẩm thì KHÔNG ghi được — nhưng phải nói ra. Trước đây
+    `return` lặng lẽ, nên học viên bỏ trống ô tên là học xong cả bài rồi mất sạch tiến độ
+    mà không đâu có một dòng nào.
+    """
     if not hv or not ma:
+        if log:
+            log("TIEN_DO", "KHÔNG ghi được",
+                f"thiếu {'tên học viên' if not hv else ''}{' và ' if not hv and not ma else ''}"
+                f"{'mã sản phẩm' if not ma else ''}")
         return
     d = doc_td(hv, ma)
     d["nut_i"], d["xong"], d["sua_luc"] = nut_i, xong, bay_gio()

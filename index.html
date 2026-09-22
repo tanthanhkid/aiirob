@@ -254,8 +254,18 @@
   }
 
   function chonXong(ma, ten) {
+    // Tên là KHOÁ của tiến độ. Bỏ trống thì server không ghi được gì, mà học viên chỉ
+    // phát hiện khi quay lại thấy mất sạch — nên chặn ngay ở đây.
+    var t = (eTenHV.value || "").trim();
+    if (!t) {
+      eChonTT.textContent = "Nhập tên trước đã — tiến độ học được lưu theo tên.";
+      eTenHV.style.borderColor = "#ff3b30";
+      eTenHV.focus();
+      return;
+    }
+    eTenHV.style.borderColor = "";
     maSP = ma;
-    hocVien = (eTenHV.value || "").trim();
+    hocVien = t;
     try { localStorage.setItem("hv", hocVien); } catch (e) {}
     eTen.textContent = ten;
     eChon.hidden = true;
