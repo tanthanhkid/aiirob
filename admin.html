@@ -134,10 +134,25 @@
   }
   function guiWs(d) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(d)); }
 
+  var dongHo = null;
+
   function bao(text, kieu) {
+    clearInterval(dongHo); dongHo = null;
     var e = $("bao");
     if (!text) { e.hidden = true; return; }
     e.hidden = false; e.className = kieu || "ok"; e.textContent = text;
+  }
+
+  /** Sinh bài mất 19 s (gấp đôi nếu phải thử lại). 19 giây im lặng là quá ngưỡng
+   *  người ta cho rằng hỏng và bấm lại — mà bấm lại là tốn thêm một lệnh nữa. */
+  function dangCho(text) {
+    bao(text, "cho");
+    var t0 = Date.now(), e = $("bao");
+    dongHo = setInterval(function () {
+      var giay = Math.round((Date.now() - t0) / 1000);
+      e.textContent = text + "  (" + giay + " giây"
+        + (giay > 35 ? " — lâu hơn thường lệ, có thể đang thử lại lần hai" : "") + ")";
+    }, 1000);
   }
 
   function nhan(m) {
@@ -149,7 +164,7 @@
       bao("Đã sinh " + (sp.giaotrinh.nut || []).length + " nút. Soát lại rồi bấm Xuất bản.", "ok");
       guiWs({ type: "ds" });
     }
-    else if (m.type === "dang") { bao(m.text, "cho"); khoa(true); }
+    else if (m.type === "dang") { dangCho(m.text); khoa(true); }
     else if (m.type === "loi") { bao(m.text, "loi"); khoa(false); }
     else if (m.type === "tien_do") { veTd(m.ds); }
   }

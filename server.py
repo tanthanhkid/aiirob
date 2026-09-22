@@ -9,6 +9,7 @@ import asyncio
 import json
 import pathlib
 import sys
+import time
 from http import HTTPStatus
 
 from websockets.asyncio.server import serve
@@ -155,11 +156,21 @@ class KetNoi:
             tiep = m.get("tiep")
             if tiep and not self.nut_cu:                 # mở lại sau khi đóng tab: lấy từ kho
                 self.nut_cu = kho.doc_td(self.hoc_vien, self.ma_sp).get("nut_i", 0)
-            # Kẹp: bài có thể đã được sinh lại NGẮN hơn tiến độ đã lưu → học lại từ đầu
-            # còn hơn nổ IndexError giữa phiên.
-            tu = min(self.nut_cu, len(sp["giaotrinh"]["nut"]) - 1) if tiep else 0
-            self.phien = engine.Phien(sp["giaotrinh"], bat_dau_tu=max(0, tu),
+            # Kẹp: bài có thể đã được sinh lại NGẮN hơn tiến độ đã lưu → lùi về nút cuối
+            # còn hơn nổ IndexError giữa phiên. Nhưng phải NÓI RA, cả trong log lẫn cho
+            # người học — im lặng thì tiến độ trong kho lệch với thực tế mà không ai biết.
+            so_nut = len(sp["giaotrinh"]["nut"])
+            tu = max(0, min(self.nut_cu, so_nut - 1)) if tiep else 0
+            bi_kep = tiep and self.nut_cu > tu
+            self.phien = engine.Phien(sp["giaotrinh"], bat_dau_tu=tu,
                                       hoc_vien=self.hoc_vien, ma_sp=self.ma_sp)
+            if bi_kep:
+                self.phien.log("KEP", f"bài còn {so_nut} nút",
+                               f"tiến độ cũ ở nút thứ {self.nut_cu + 1} → lùi về nút thứ {tu + 1}",
+                               "bài đã được sinh lại ngắn hơn")
+                await self.gui({"type": "trang_thai",
+                                "text": f"Bài học đã được cập nhật, nay còn {so_nut} phần — "
+                                        f"mình học tiếp từ phần {tu + 1} nhé"})
             self.tai = nghe.NgheLive(self.phien.log, on_tam=self.chu_tam, on_tieng=self.thoi_canh)
             asyncio.create_task(self.tai.mo())           # mở kênh nghe trong lúc bot chào
             await self.gui(*await self.phien.bat_dau())
@@ -201,10 +212,15 @@ class KetNoi:
 
 
 class Admin:
-    """Kênh quản trị: soạn master prompt, sinh bài, sửa tay từng nút, xuất bản, xem tiến độ."""
+    """Kênh quản trị: soạn master prompt, sinh bài, sửa tay từng nút, xuất bản, xem tiến độ.
+
+    Ghi nhật ký vào `log/admin-<ngày>.txt`. Đường sinh bài là đường tốn tiền nhất của cả hệ
+    mà trước đây chỉ `print` ra stdout — server chạy nền là mất dấu hoàn toàn.
+    """
 
     def __init__(self, ws):
         self.ws = ws
+        self.log = engine.Log(time.strftime("admin-%Y%m%d.txt"))
 
     async def gui(self, d):
         await self.ws.send(json.dumps(d))
@@ -239,10 +255,18 @@ class Admin:
             if not (sp.get("master_prompt") or "").strip():
                 return await self.gui({"type": "loi", "text": "Master prompt còn trống"})
             await self.gui({"type": "dang", "text": f"Đang sinh bài bằng {models.SOAN_MODEL} qua OpenRouter…"})
+            t0 = time.monotonic()
+            self.log("SINH", sp["ma"], f"{sp.get('so_nut')} nút",
+                     f"master prompt {len(sp['master_prompt'])} chữ", models.SOAN_MODEL)
             try:
-                gt = await soan.sinh(sp["master_prompt"], int(sp.get("so_nut") or 8))
+                gt = await soan.sinh(sp["master_prompt"], int(sp.get("so_nut") or 8), log=self.log,
+                                     bao=lambda t: self.gui({"type": "dang", "text": t}))
             except Exception as e:
+                self.log("SINH", sp["ma"], f"HỎNG sau {(time.monotonic() - t0) * 1000:.0f} ms",
+                         str(e).replace("\n", " ")[:300])
                 return await self.gui({"type": "loi", "text": str(e)})
+            self.log("SINH", sp["ma"], f"xong {(time.monotonic() - t0) * 1000:.0f} ms",
+                     f"{len(gt.get('nut', []))} nút", f"«{gt.get('ten', '')}»")
             sp["giaotrinh"] = gt
             sp["trang_thai"] = kho.NHAP          # sinh lại thì về nháp, phải xuất bản lại
             await self.gui({"type": "da_sinh", "sp": kho.ghi_sp(sp)})
@@ -287,11 +311,19 @@ class Admin:
             await self.gui({"type": "tien_do", "ds": kho.ds_td(m.get("ma"))})
 
     async def chay(self):
+        try:
+            await self._chay()
+        except ConnectionClosed:
+            pass
+
+    async def _chay(self):
         async for msg in self.ws:
             try:
                 await self.xu_ly(json.loads(msg))
+            except ConnectionClosed:
+                raise
             except Exception as e:
-                print("ADMIN lỗi:", repr(e), flush=True)
+                self.log("LOI", repr(e))
                 await self.gui({"type": "loi", "text": f"Lỗi: {e}"})
 
 

@@ -100,7 +100,7 @@ def kiem(gt) -> list[str]:
     return loi
 
 
-async def sinh(master: str, so_nut: int, log=print) -> dict:
+async def sinh(master: str, so_nut: int, log=print, bao=None) -> dict:
     """Master prompt → giáo trình đã qua kiểm. Hỏng thì raise, KHÔNG trả bản lỗi.
 
     Thử lại đúng một lần, kèm danh sách lỗi vào prompt — LLM sửa được lỗi schema rất tốt
@@ -109,6 +109,8 @@ async def sinh(master: str, so_nut: int, log=print) -> dict:
     loi = None
     for lan in (1, 2):
         log("SOAN", f"lần {lan}", models.SOAN_MODEL, f"{so_nut} nút")
+        if lan == 2 and bao:
+            await bao(f"Bản đầu không đạt ({len(loi)} lỗi schema) — đang sinh lại lần hai…")
         raw = await models.llm_soan(prompt_soan(master, so_nut, loi))
         try:
             gt = json.loads(raw)

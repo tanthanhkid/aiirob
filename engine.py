@@ -40,8 +40,9 @@ def chuan(s: str) -> str:
 
 
 class Log:
-    def __init__(self):
-        self.path = LOG_DIR / time.strftime("phien-%Y%m%d-%H%M%S.txt")
+    def __init__(self, ten=None):
+        LOG_DIR.mkdir(exist_ok=True)
+        self.path = LOG_DIR / (ten or time.strftime("phien-%Y%m%d-%H%M%S.txt"))
         self.f = self.path.open("a")
 
     def __call__(self, buoc: str, *chi_tiet):
