@@ -221,6 +221,7 @@ class Admin:
     def __init__(self, ws):
         self.ws = ws
         self.log = engine.Log(time.strftime("admin-%Y%m%d.txt"))
+        self.thu = None                 # phiên chạy thử, không ghi tiến độ thật
 
     async def gui(self, d):
         await self.ws.send(json.dumps(d))
@@ -309,6 +310,30 @@ class Admin:
 
         elif loai == "tien_do":
             await self.gui({"type": "tien_do", "ds": kho.ds_td(m.get("ma"))})
+
+        # ---- chạy thử (FR-ADM-025) ----------------------------------------
+        # Trước đây muốn thử bài phải XUẤT BẢN rồi mở tab học viên — tức học viên thật có
+        # thể trúng bản chưa ai soát. Phiên thử chạy trên bản `nhap` và KHÔNG ghi tiến độ
+        # (`hoc_vien=None`), nên không bẩn số liệu thật.
+        elif loai == "thu_mo":
+            sp = kho.doc_sp(m["ma"])
+            if not sp or not (sp.get("giaotrinh") or {}).get("nut"):
+                return await self.gui({"type": "loi", "text": "Chưa có giáo trình để chạy thử"})
+            self.thu = engine.Phien(sp["giaotrinh"], hoc_vien=None, ma_sp=None)
+            self.log("THU", m["ma"], "mở phiên chạy thử", f"{len(sp['giaotrinh']['nut'])} nút")
+            bot, _mp3 = await self.thu.bat_dau()
+            await self.gui({"type": "thu_bot", "text": bot["text"], "nut": bot["nut"],
+                            "nhanh": "mo_bai"})
+
+        elif loai == "thu_noi":
+            if not self.thu:
+                return await self.gui({"type": "loi", "text": "Chưa mở phiên chạy thử"})
+            _noi, do, bot, _mp3, het, them = await self.thu.luot(m["text"])
+            if them is not None:                      # đường đầy đủ: gom các câu lại
+                async for text, _ in them:
+                    bot = {**bot, "text": bot["text"] + " " + text}
+            await self.gui({"type": "thu_bot", "text": bot["text"], "nut": bot["nut"],
+                            "nhanh": do["nhanh"], "do": do, "het": het})
 
     async def chay(self):
         try:

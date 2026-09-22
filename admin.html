@@ -52,6 +52,8 @@
   th, td { text-align:left; padding:9px 11px; border-bottom:1px solid var(--vien); font-size:14px; }
   th { font-size:12px; color:var(--mo); text-transform:uppercase; letter-spacing:.03em; background:var(--nen); }
   tr:last-child td { border-bottom:0; }
+  #thuHT { max-height:300px; overflow-y:auto; margin-bottom:9px; }
+  #thuGo { width:100%; }
   #bao { padding:10px 13px; border-radius:9px; margin-bottom:13px; white-space:pre-wrap; font-size:14px; }
   #bao.loi { background:#ffeceb; color:#a4231c; border:1px solid #ffd3d0; }
   #bao.ok  { background:#e6f8ec; color:#18794e; border:1px solid #c7ecd5; }
@@ -98,10 +100,18 @@
         <div class="hang" style="margin-bottom:20px">
           <button class="chinh" id="bLuu">Lưu</button>
           <button id="bSinh">Sinh bài từ Master Prompt</button>
+          <button id="bThu">Chạy thử</button>
           <button class="luc" id="bXb">Xuất bản</button>
           <button id="bHuyXb" hidden>Gỡ xuất bản</button>
           <span style="flex:1"></span>
           <button class="do" id="bXoa">Xoá sản phẩm</button>
+        </div>
+
+        <div id="thu" class="the" hidden>
+          <h3>Chạy thử <span class="mo">— gõ câu trả lời như học viên; không ghi vào tiến độ thật</span>
+            <span style="flex:1"></span><button id="bDongThu">Đóng</button></h3>
+          <div id="thuHT"></div>
+          <input id="thuGo" placeholder="Gõ câu trả lời rồi Enter…" autocomplete="off">
         </div>
 
         <div id="gt"></div>
@@ -167,6 +177,12 @@
     else if (m.type === "dang") { dangCho(m.text); khoa(true); }
     else if (m.type === "loi") { bao(m.text, "loi"); khoa(false); }
     else if (m.type === "tien_do") { veTd(m.ds); }
+    else if (m.type === "thu_bot") {
+      var phu = m.do ? (m.nhanh + " · " + (m.do.trung ? "audio sinh sẵn" : "đường đầy đủ")
+        + " · " + m.do.cach + " · " + m.do.tong_ms + " ms") : m.nut;
+      thuDong("bot", m.text, phu);
+      if (m.het) thuDong("bot", "— hết bài —");
+    }
   }
 
   function khoa(x) {
@@ -299,6 +315,40 @@
                                master_prompt: $("fMp").value, so_nut: +$("fSoNut").value || 8 } });
     guiWs({ type: "sinh", ma: sp.ma });
   };
+  // ---------- chạy thử ----------
+  function thuDong(ai, text, phu) {
+    var d = document.createElement("div");
+    d.style.cssText = "margin:7px 0;padding:9px 12px;border-radius:12px;max-width:85%;"
+      + (ai === "nguoi" ? "margin-left:auto;background:var(--xanh);color:#fff"
+                        : "background:var(--nen);border:1px solid var(--vien)");
+    d.textContent = text;
+    if (phu) {
+      var s = document.createElement("div");
+      s.style.cssText = "font-size:12px;opacity:.7;margin-top:4px";
+      s.textContent = phu;
+      d.appendChild(s);
+    }
+    $("thuHT").appendChild(d);
+    $("thuHT").scrollTop = $("thuHT").scrollHeight;
+  }
+
+  $("bThu").onclick = function () {
+    $("thu").hidden = false;
+    $("thuHT").innerHTML = "";
+    bao("");
+    guiWs({ type: "thu_mo", ma: sp.ma });
+    $("thuGo").focus();
+  };
+  $("bDongThu").onclick = function () { $("thu").hidden = true; };
+  $("thuGo").onkeydown = function (e) {
+    if (e.key !== "Enter") return;
+    var t = $("thuGo").value.trim();
+    if (!t) return;
+    thuDong("nguoi", t);
+    $("thuGo").value = "";
+    guiWs({ type: "thu_noi", text: t });
+  };
+
   $("bXb").onclick = function () { guiWs({ type: "xuat_ban", ma: sp.ma, bat: true }); };
   $("bHuyXb").onclick = function () { guiWs({ type: "xuat_ban", ma: sp.ma, bat: false }); };
   $("bXoa").onclick = function () {
