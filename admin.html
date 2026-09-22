@@ -308,11 +308,17 @@
   function veTd(ds) {
     if (!ds.length) { $("bangTd").innerHTML = '<div class="mo">Chưa có học viên nào học.</div>'; return; }
     var h = "<table><tr><th>Học viên</th><th>Sản phẩm</th><th>Đang ở nút</th><th>Số lượt</th>"
-      + "<th>Lượt gần nhất</th><th>Lúc</th></tr>";
+      + "<th>Điểm buổi</th><th>Năng lực · ôn tập</th><th>Lượt gần nhất</th><th>Lúc</th></tr>";
     ds.forEach(function (d) {
       var c = d.cuoi;
       h += "<tr><td><b>" + esc(d.hoc_vien) + "</b></td><td><span class='ma'>" + esc(d.san_pham) + "</span></td>"
         + "<td>" + (d.xong ? "đã xong" : "nút thứ " + (d.nut_i + 1)) + "</td><td>" + d.so_luot + "</td>"
+        + "<td>" + (d.diem ? "<b>" + d.diem.tong + "/100</b> " + (d.diem.dat ? "đạt" : "chưa đạt")
+            + "<br><span class=mo>" + esc((d.diem.nhan_xet || "").slice(0, 58)) + "</span>" : "—") + "</td>"
+        + "<td>" + d.da_dat + " nút đạt · " + d.on_tap + " chờ ôn"
+            + (Object.keys(d.loi_hay_mac || {}).length
+               ? "<br><span class=mo>hay mắc: " + esc(Object.keys(d.loi_hay_mac).slice(0,2).join("; ")) + "</span>" : "")
+        + "</td>"
         + "<td>" + (c ? esc(c.nut) + " · " + esc(c.nhan) + " · " + (c.trung ? "sinh sẵn" : "đường đầy đủ")
           + " · " + c.tong_ms + " ms<br><span class='mo'>«" + esc((c.nguoi || "").slice(0, 60)) + "»</span>" : "—") + "</td>"
         + "<td class='mo'>" + esc(d.sua_luc || "") + "</td></tr>";

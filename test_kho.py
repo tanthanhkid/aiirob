@@ -200,3 +200,60 @@ def test_quyen_bi_thu_hoi_thi_khong_tinh():
 def test_siet_ma_khong_co_ten_thi_chan():
     kho.ghi_cau_hinh({"siet_quyen": True})
     assert kho.co_quyen("", "EN-X")[0] is False
+
+
+# ---------------------------------------------------------------- Student State
+
+def test_td_rong_khong_dung_chung_doi_tuong():
+    """Hằng số có list/dict là đối tượng dùng chung — append vào đó sửa cho mọi lần sau."""
+    a = kho.doc_td("Bé A", "EN-X"); a["luot"].append({"x": 1})
+    assert kho.doc_td("Bé B", "EN-X")["luot"] == []
+
+
+def test_dung_thi_nang_luc_thanh_da_dat():
+    kho.ghi_sp(sp())
+    kho.cap_nhat_hoc("Bé An", "EN-X", "n01", "dung")
+    assert kho.doc_td("Bé An", "EN-X")["nang_luc"]["n01"] == "da_dat"
+
+
+def test_sai_thi_dang_luyen_va_ghi_loi_hay_mac():
+    kho.ghi_sp(sp())
+    kho.cap_nhat_hoc("Bé An", "EN-X", "n01", "sai", loi_mac="quên please")
+    kho.cap_nhat_hoc("Bé An", "EN-X", "n01", "sai", loi_mac="quên please")
+    d = kho.doc_td("Bé An", "EN-X")
+    assert d["nang_luc"]["n01"] == "dang_luyen"
+    assert d["loi_hay_mac"]["quên please"] == 2
+
+
+def test_leitner_dung_thi_nang_hop_sai_thi_ve_hop_dau():
+    kho.ghi_sp(sp())
+    kho.cap_nhat_hoc("Bé An", "EN-X", "n01", "dung")
+    kho.cap_nhat_hoc("Bé An", "EN-X", "n01", "dung")
+    hop2 = kho.doc_td("Bé An", "EN-X")["on_tap"][0]["hop"]
+    kho.cap_nhat_hoc("Bé An", "EN-X", "n01", "sai")
+    assert hop2 == 2 and kho.doc_td("Bé An", "EN-X")["on_tap"][0]["hop"] == 0
+
+
+def test_hop_khong_vuot_qua_hop_cuoi():
+    kho.ghi_sp(sp())
+    for _ in range(10):
+        kho.cap_nhat_hoc("Bé An", "EN-X", "n01", "dung")
+    assert kho.doc_td("Bé An", "EN-X")["on_tap"][0]["hop"] == len(kho.LEITNER) - 1
+
+
+def test_den_han_on_chi_tra_muc_qua_han():
+    kho.ghi_sp(sp())
+    kho.ghi_td("Bé An", "EN-X", 0, False)
+    d = kho.doc_td("Bé An", "EN-X")
+    d["on_tap"] = [{"nut": "n01", "hop": 0, "den_ngay": "2000-01-01"},
+                   {"nut": "n02", "hop": 3, "den_ngay": "2099-01-01"}]
+    kho._ghi_json(kho._p_td("Bé An", "EN-X"), d)
+    assert kho.den_han_on("Bé An", "EN-X") == ["n01"]
+
+
+def test_ghi_diem_noi_them_vao_lich_su():
+    kho.ghi_sp(sp())
+    kho.ghi_diem("Bé An", "EN-X", {"tong": 72, "dat": True})
+    kho.ghi_diem("Bé An", "EN-X", {"tong": 80, "dat": True})
+    d = kho.doc_td("Bé An", "EN-X")
+    assert len(d["diem"]) == 2 and d["diem"][-1]["tong"] == 80 and d["diem"][0]["luc"]

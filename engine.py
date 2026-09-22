@@ -121,6 +121,38 @@ HUONG_DAN = ("Chấm phản ứng của người Việt học tiếng Anh du l�
              "KHÔNG BAO GIỜ là dung hay sai.")
 
 
+RUBRIC_MAC_DINH = {
+    "tieu_chi": [
+        {"ma": "dung_mau", "ten": "Nói đúng mẫu", "trong_so": 40},
+        {"ma": "tu_luc", "ten": "Tự lực (ít phải nhắc)", "trong_so": 30},
+        {"ma": "tham_gia", "ten": "Mức độ tham gia", "trong_so": 30},
+    ],
+    "nguong_dat": 60,
+}
+
+
+def prompt_cham(gt, rubric, lich_su):
+    """Chấm cuối bài. Bắt buộc có DẪN CHỨNG trích từ hội thoại (FR-BOT-040)."""
+    tc = "\n".join(f'- {t["ma"]} ({t["ten"]}), trọng số {t["trong_so"]}' for t in rubric["tieu_chi"])
+    ls = "\n".join(f'{i + 1}. nút {l["nut"]} → {l["nhan"]}: «{l["nguoi"]}»'
+                   for i, l in enumerate(lich_su))
+    return f"""Bạn là giáo viên chấm một buổi luyện nói của người Việt học ngoại ngữ.
+
+Bài: "{gt.get('ten')}"
+Diễn biến cả buổi (nhãn: dung = nói đúng mẫu, sai = cố nói nhưng sai, lac_de/khac/doi_cau/nghe_lai = không phải câu trả lời):
+{ls}
+
+Chấm theo các tiêu chí sau, thang 0-100 mỗi tiêu chí:
+{tc}
+
+Trả JSON đúng cấu trúc:
+{{"tieu_chi": {{"<mã tiêu chí>": {{"diem": <0-100>, "dan_chung": "<trích NGUYÊN VĂN một lượt nói của học viên làm căn cứ, hoặc nêu rõ số lần>"}}, ...}},
+ "nhan_xet": "<1-2 câu cho phụ huynh, tiếng Việt, khen cụ thể chứ đừng khen chung chung>",
+ "can_luyen_them": ["<điểm cần luyện, cụ thể>", "..."]}}
+
+Chỉ chữ thuần, không markdown. Dẫn chứng phải lấy từ diễn biến ở trên, không được bịa."""
+
+
 def prompt_du_phong(nut, noi):
     return f"""Bạn là giáo viên tiếng Anh du lịch vui vẻ, nói tiếng Việt với người mới học, qua giọng nói.
 Bài đang học: "{nut['bot']}" — câu mục tiêu: "{nut['muc_tieu']}".
@@ -149,6 +181,7 @@ class Phien:
         self.i = bat_dau_tu
         self.lan_sai = 0
         self.hoc_vien, self.ma_sp = hoc_vien, ma_sp
+        self.lich_su = []              # mọi lượt trong buổi, để chấm cuối bài có dẫn chứng
         self.nhanh: dict[int, asyncio.Task] = {}   # i → task trả {nhãn: (chữ, mp3)}
         self.log("BAT_DAU", gt.get("ten", "?"), f"{len(self.nut_ds)} nút",
                  f"sản phẩm={ma_sp}", f"học viên={hoc_vien or '(không ghi tên)'}",
@@ -166,6 +199,35 @@ class Phien:
 
     def ghi_tien_do(self, xong=False, luot=None):
         kho.ghi_td(self.hoc_vien, self.ma_sp, self.i, xong, luot, log=self.log)
+
+    async def cham_buoi(self):
+        """Chấm cả buổi theo rubric, cuối bài. Ngoài đường nóng — người học đã nghe lời kết.
+
+        Trả về dict điểm, hoặc None nếu không chấm được. Không để lỗi chấm điểm làm hỏng
+        buổi học: học xong rồi, điểm chỉ là báo cáo.
+        """
+        lich_su = [l for l in self.lich_su if l.get("nguoi")]
+        if not lich_su:
+            return None
+        rubric = self.gt.get("rubric") or RUBRIC_MAC_DINH
+        t0 = time.monotonic()
+        try:
+            raw = await models.llm(models.GEN_MODEL, prompt_cham(self.gt, rubric, lich_su),
+                                   json_out=True, max_tokens=2048)
+            d = json.loads(raw)
+        except Exception as e:
+            self.log("LOI", "chấm buổi hỏng", repr(e))
+            return None
+        tong = 0.0
+        for t in rubric["tieu_chi"]:
+            tong += float(d.get("tieu_chi", {}).get(t["ma"], {}).get("diem", 0)) * t["trong_so"] / 100
+        d["tong"] = round(tong)
+        d["dat"] = d["tong"] >= rubric.get("nguong_dat", 60)
+        self.log("CHAM", f"tổng {d['tong']}/100", "ĐẠT" if d["dat"] else "chưa đạt",
+                 f"{(time.monotonic() - t0) * 1000:.0f} ms",
+                 " · ".join(f'{k}={v.get("diem")}' for k, v in d.get("tieu_chi", {}).items()))
+        kho.ghi_diem(self.hoc_vien, self.ma_sp, d)
+        return d
 
     def con_quyen(self) -> tuple[bool, str]:
         """Lớp 3/3 cưỡng chế phạm vi (BR-02): kiểm lại ngay trong Bot Engine.
@@ -345,8 +407,16 @@ class Phien:
         elif nhan == "sai":
             self.lan_sai += 1
 
-        self.ghi_tien_do(ket_thuc, {"luc": kho.bay_gio(), "nut": nut["id"], "nguoi": noi,
-                                    "nhan": nhan, "trung": trung, "tong_ms": round(tong)})
+        ban_ghi = {"luc": kho.bay_gio(), "nut": nut["id"], "nguoi": noi,
+                   "nhan": nhan, "trung": trung, "tong_ms": round(tong)}
+        self.lich_su.append(ban_ghi)
+        self.ghi_tien_do(ket_thuc, ban_ghi)
+        # Student State: năng lực + lỗi hay mắc + hàng đợi Leitner. Lỗi ghi theo
+        # `loi_thuong_gap` của nút — đây là giới hạn đã biết của concept (nhánh `sai` sinh
+        # TRƯỚC khi biết sai chỗ nào), không phải lỗi thật vừa xảy ra.
+        kho.cap_nhat_hoc(self.hoc_vien, self.ma_sp, nut["id"], nhan,
+                         loi_mac=(nut.get("loi_thuong_gap") or [None])[0] if nhan == "sai" else None,
+                         log=self.log)
 
         do = {"type": "do", "stt_ms": round(stt_ms), "stt_cach": stt_cach, "phan_loai_ms": round(pl_ms),
               "tong_ms": round(tong), "nhanh": nhan, "cach": "du_phong" if nhan == "khac" else cach, "trung": trung}

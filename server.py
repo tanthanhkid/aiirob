@@ -105,6 +105,11 @@ class KetNoi:
             await self.gui({"type": "bot_het"})
         if het:
             await self.gui({"type": "ket_thuc"})
+            # Chấm sau khi đã gửi `ket_thuc`: người học nghe lời kết trong lúc LLM chấm,
+            # nên việc chấm không nằm trên đường chờ của ai.
+            diem = await self.phien.cham_buoi()
+            if diem:
+                await self.gui({"type": "diem", "diem": diem})
 
     async def ket_luot(self, cach_ket):
         """Kết lượt từ het_noi của trình duyệt HOẶC từ chữ tạm đã khớp (server tự kết)."""

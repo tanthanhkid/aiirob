@@ -121,15 +121,79 @@ def _p_td(hv: str, ma: str) -> pathlib.Path:
     return TIEN_DO / f"{an_toan(hv)}__{an_toan(ma)}.json"
 
 
+def _td_rong() -> dict:
+    """Bản ghi tiến độ rỗng. Phải là HÀM, không phải hằng số: list và dict trong một hằng
+    số là đối tượng dùng chung, `append` vào đó sửa luôn hằng số cho mọi lần gọi sau —
+    bộ test bắt được đúng cái này (số lượt cộng dồn giữa các test)."""
+    return {"nut_i": 0, "xong": False, "luot": [],
+            # Student State (tầng L4 của mô hình prompt 6 tầng trong FRD mục 2.3)
+            "nang_luc": {},      # mã nút → dang_luyen|da_dat|can_on
+            "loi_hay_mac": {},   # mô tả lỗi → số lần mắc
+            "on_tap": [],        # hàng đợi Leitner: [{nut, hop, den_ngay}]
+            "diem": []}          # lịch sử chấm cuối bài
+
+
 def doc_td(hv: str, ma: str) -> dict:
     _mkdir()
     p = _p_td(hv, ma)
     if p.exists():
         try:
-            return json.loads(p.read_text())
+            return {**_td_rong(), **json.loads(p.read_text())}
         except Exception:
             pass
-    return {"hoc_vien": hv, "san_pham": ma, "nut_i": 0, "xong": False, "luot": []}
+    return {**_td_rong(), "hoc_vien": hv, "san_pham": ma}
+
+
+# Nguyên lý Leitner: trả lời đúng thì nâng hộp và giãn ngày ôn ra, sai thì về hộp 1.
+# Khoảng cách theo FRD mục 3.4.3 (FR-ADM-033).
+LEITNER = [1, 3, 7, 16, 35]
+
+
+def cap_nhat_hoc(hv: str, ma: str, nut_id: str, nhan: str, loi_mac=None, log=None):
+    """Cập nhật Student State sau một lượt: năng lực, lỗi hay mắc, hàng đợi ôn tập."""
+    if not hv or not ma:
+        return
+    d = doc_td(hv, ma)
+    nl = d["nang_luc"]
+    if nhan == "dung":
+        nl[nut_id] = "da_dat" if nl.get(nut_id) == "dang_luyen" else nl.get(nut_id, "da_dat")
+        if nl.get(nut_id) != "da_dat":
+            nl[nut_id] = "da_dat"
+    elif nhan == "sai":
+        nl[nut_id] = "dang_luyen"
+        if loi_mac:
+            d["loi_hay_mac"][loi_mac] = d["loi_hay_mac"].get(loi_mac, 0) + 1
+
+    # hàng đợi ôn tập
+    muc = next((x for x in d["on_tap"] if x["nut"] == nut_id), None)
+    if nhan in ("dung", "sai"):
+        if muc is None:
+            muc = {"nut": nut_id, "hop": 0, "den_ngay": ""}
+            d["on_tap"].append(muc)
+        muc["hop"] = min(muc["hop"] + 1, len(LEITNER) - 1) if nhan == "dung" else 0
+        muc["den_ngay"] = time.strftime(
+            "%Y-%m-%d", time.localtime(time.time() + LEITNER[muc["hop"]] * 86400))
+    _ghi_json(_p_td(hv, ma), d)
+    if log:
+        log("HOC", nut_id, f"năng lực={nl.get(nut_id)}",
+            f"hộp Leitner={muc['hop'] if muc else '-'}", f"ôn lại {muc['den_ngay'] if muc else '-'}")
+
+
+def den_han_on(hv: str, ma: str) -> list[str]:
+    """Các nút đã đến hạn ôn lại — đầu vào cho giai đoạn ôn tập giãn cách."""
+    if not hv or not ma:
+        return []
+    hom_nay = time.strftime("%Y-%m-%d")
+    return [x["nut"] for x in doc_td(hv, ma)["on_tap"]
+            if x.get("den_ngay") and x["den_ngay"] <= hom_nay]
+
+
+def ghi_diem(hv: str, ma: str, diem: dict):
+    if not hv or not ma:
+        return
+    d = doc_td(hv, ma)
+    d["diem"].append({**diem, "luc": bay_gio()})
+    _ghi_json(_p_td(hv, ma), d)
 
 
 def ghi_td(hv: str, ma: str, nut_i: int, xong: bool, luot: dict | None = None, log=None):
@@ -171,10 +235,15 @@ def ds_td(ma: str | None = None) -> list[dict]:
         if an_toan(d.get("san_pham") or "") not in con:
             continue
         luot = d.get("luot", [])
+        diem = d.get("diem") or []
+        on = [x for x in (d.get("on_tap") or []) if x.get("den_ngay")]
         out.append({"hoc_vien": d.get("hoc_vien"), "san_pham": d.get("san_pham"),
                     "nut_i": d.get("nut_i", 0), "xong": d.get("xong", False),
                     "so_luot": len(luot), "cuoi": luot[-1] if luot else None,
-                    "sua_luc": d.get("sua_luc", "")})
+                    "diem": diem[-1] if diem else None, "so_lan_cham": len(diem),
+                    "da_dat": sum(1 for v in (d.get("nang_luc") or {}).values() if v == "da_dat"),
+                    "loi_hay_mac": d.get("loi_hay_mac") or {},
+                    "on_tap": len(on), "sua_luc": d.get("sua_luc", "")})
     return sorted(out, key=lambda d: d.get("sua_luc", ""), reverse=True)
 
 

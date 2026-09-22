@@ -70,6 +70,15 @@
   }
   .sp_the b { display:block; font-size:16px; font-weight:600; margin-bottom:2px; }
   .sp_the span { font-size:13px; color:var(--mo); }
+  .diem { background:var(--the); border:1px solid var(--vien); border-radius:16px;
+          padding:14px; margin:10px 0; font-size:14px; }
+  .diem > b { font-size:16px; display:block; margin-bottom:9px; }
+  .diem .tc { display:flex; gap:8px; align-items:baseline; margin:5px 0;
+              padding-bottom:5px; border-bottom:1px solid var(--vien); }
+  .diem .tc span { flex:0 0 100px; color:var(--mo); }
+  .diem .tc b { flex:0 0 40px; }
+  .diem .tc i { flex:1; color:var(--mo); font-style:normal; font-size:13px; }
+  .diem p { margin:9px 0 0; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -236,6 +245,26 @@
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
+  /** Bảng điểm cuối bài — hiện sau lời kết, kèm dẫn chứng trích từ chính hội thoại. */
+  function veDiem(d) {
+    var w = document.createElement("div");
+    w.className = "diem";
+    var h = "<b>Kết quả buổi học: " + d.tong + "/100 — "
+      + (d.dat ? "đạt" : "chưa đạt") + "</b>";
+    Object.keys(d.tieu_chi || {}).forEach(function (k) {
+      var t = d.tieu_chi[k];
+      h += "<div class=tc><span>" + escHtml(k) + "</span><b>" + t.diem + "</b>"
+        + "<i>" + escHtml(t.dan_chung || "") + "</i></div>";
+    });
+    if (d.nhan_xet) h += "<p>" + escHtml(d.nhan_xet) + "</p>";
+    if ((d.can_luyen_them || []).length) {
+      h += "<p><b>Cần luyện thêm:</b> " + d.can_luyen_them.map(escHtml).join(" · ") + "</p>";
+    }
+    w.innerHTML = h;
+    eHT.appendChild(w);
+    eHT.scrollTop = eHT.scrollHeight;
+  }
+
   function veDsSp(ds) {
     if (!ds.length) {
       eChonTT.textContent = "Chưa có bài học nào được xuất bản. Vào trang /admin để tạo.";
@@ -311,6 +340,8 @@
       if (m.ten) { eTen.textContent = m.ten; }
 
       if (m.type === "ds_hoc") { veDsSp(m.ds || []); return; }
+
+      if (m.type === "diem") { veDiem(m.diem); return; }
 
       if (m.type === "bot") {
         // `nhanh` có thể là "nhac" (bot nhắc) hay "tam_nghi" — cả hai vẫn là một lượt bot nói
