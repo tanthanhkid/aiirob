@@ -10,6 +10,7 @@ hỏng theo kiểu im lặng, chỉ thấy chậm chứ không thấy lỗi. Nê
 """
 import json
 
+import giai_doan
 import models
 
 
@@ -34,6 +35,7 @@ Trả về JSON đúng cấu trúc này, không thêm khoá nào khác:
  "nut": [
   {{
    "id": "n01",
+   "giai_doan": "S2|S4|S5|S6|S7",
    "tinh_huong": "bối cảnh ngắn gọn của nút, tiếng Việt",
    "bot": "lời bot NÓI ra: dựng tình huống bằng tiếng Việt rồi mời học viên nói câu mẫu",
    "muc_tieu": "câu mẫu học viên phải nói",
@@ -54,7 +56,12 @@ RÀNG BUỘC BẮT BUỘC — sai một điều là cả giáo trình bị từ 
 6. `loi_thuong_gap`: 2-3 lỗi phát âm hoặc ngữ pháp người Việt hay mắc Ở ĐÚNG CÂU NÀY.
 7. Các nút xếp theo một mạch tình huống có thật, độ khó tăng dần.
 8. Chỉ chữ thuần để đưa vào máy đọc: không markdown, không emoji, không xuống dòng trong
-   một giá trị chuỗi.{vet}"""
+   một giá trị chuỗi.
+9. `giai_doan` gán theo khuôn mẫu buổi học, ĐÚNG THỨ TỰ này và không được đảo:
+   S2 (gợi nhớ, 0-1 nút đầu) → S4 (giới thiệu ngữ liệu mới, 1 nút) →
+   S5 (luyện có hướng dẫn, phần lớn các nút) → S6 (tình huống mở hơn, 0-1 nút) →
+   S7 (kiểm tra nắm bài, ĐÚNG 1 nút CUỐI CÙNG, bắt buộc phải có).
+   Nút S7 phải kiểm lại đúng năng lực của các nút S5 trước đó.{vet}"""
 
 
 def kiem(gt) -> list[str]:
@@ -97,6 +104,18 @@ def kiem(gt) -> list[str]:
             v_ = n.get(k)
             if not isinstance(v_, list) or not all(isinstance(x, str) for x in v_):
                 loi.append(f"{v}: `{k}` phải là danh sách chuỗi")
+        gd = (n.get("giai_doan") or "").strip().upper()
+        if gd and gd not in giai_doan.THU_TU:
+            loi.append(f"{v}: `giai_doan` «{gd}» không thuộc {'/'.join(giai_doan.THU_TU)}")
+
+    # Giai đoạn là TUỲ CHỌN (giáo trình cũ không có) — nhưng khai rồi thì phải đúng.
+    gds = [(n.get("giai_doan") or "").strip().upper() for n in nut if isinstance(n, dict)]
+    if any(g in giai_doan.THU_TU for g in gds):
+        thu_tu = [giai_doan.THU_TU.index(g) for g in gds if g in giai_doan.THU_TU]
+        if thu_tu != sorted(thu_tu):
+            loi.append("`giai_doan` không theo thứ tự S1→S8; bộ điều phối đi tuần tự nên đảo là kẹt")
+        if "S7" not in gds:
+            loi.append("thiếu nút giai đoạn S7 (Kiểm tra nắm bài) — BR-12: buổi không qua S7 là không hợp lệ")
     return loi
 
 

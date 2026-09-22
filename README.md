@@ -30,7 +30,7 @@ không có xác thực, nên muốn người khác trong mạng vào thì phải
 ## Test
 
 ```sh
-.venv/bin/python -m pytest -q        # 57 test, ~0,15 s, KHÔNG gọi API nào
+.venv/bin/python -m pytest -q        # 107 test, ~0,3 s, KHÔNG gọi API nào
 ```
 
 `test_engine.py` thay `models.llm`, `models.jev_chon`, `models.tts` bằng hàm giả — cái đang
@@ -58,6 +58,8 @@ nóng hội thoại vẫn gọi thẳng Google (nhanh hơn ~2×, đo ở `bench/
 | `engine.py` | máy trạng thái bài học + suy đoán trước + phân loại; nhận giáo trình từ kho | lõi |
 | `kho.py` | đọc/ghi `du_lieu/`: sản phẩm và tiến độ học viên | lõi |
 | `soan.py` | Master Prompt → giáo trình, kèm cổng kiểm schema | lõi |
+| `giai_doan.py` | máy trạng thái 8 giai đoạn buổi học; chỉ bật khi giáo trình khai `giai_doan` | lõi |
+| `xep_loai.py` | Placement Test thích ứng: bắt đầu bậc giữa, lên/xuống theo kết quả | lõi |
 | `models.py` | gọi API REST: `llm` (phân loại + sinh nhánh), `llm_soan` (OpenRouter), `tts` | lõi |
 | `nghe.py` | kênh nghe DẦN qua Gemini Live (`gemini-3.5-transcribe-live`): chữ tạm mỗi ~500 ms, chữ cuối ~320 ms sau khi hết audio | lõi |
 | `server.py` | WebSocket (`/ws` học viên, `/ws-admin` quản trị) + phục vụ hai trang | lõi |

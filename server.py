@@ -106,6 +106,18 @@ class KetNoi:
                 await self.gui({"type": "bot_them", "text": text}, mp3)
             await self.gui({"type": "bot_het"})
         if het:
+            # BR-12: buổi không đi qua S7 (Kiểm tra nắm bài) là KHÔNG HỢP LỆ, không tính
+            # vào tiến độ. Chỉ áp khi giáo trình thật có khai giai đoạn.
+            if self.phien.dp is not None:
+                ok, vi_sao = self.phien.dp.hop_le()
+                self.phien.log("GIAI_DOAN", "kết buổi",
+                               " → ".join(self.phien.dp.da_qua),
+                               "HỢP LỆ" if ok else f"KHÔNG HỢP LỆ: {vi_sao}")
+                if not ok:
+                    kho.them_canh_bao("al_b11", "Không tuân thủ cấu trúc buổi", vi_sao,
+                                      self.hoc_vien, self.ma_sp)
+                    self.phien.ghi_tien_do(xong=False)   # không đánh dấu đã xong
+                    await self.gui({"type": "buoi_khong_hop_le", "vi_sao": vi_sao})
             await self.gui({"type": "ket_thuc"})
             # Chấm sau khi đã gửi `ket_thuc`: người học nghe lời kết trong lúc LLM chấm,
             # nên việc chấm không nằm trên đường chờ của ai.

@@ -19,6 +19,7 @@ import pathlib
 import re
 import time
 
+import giai_doan
 import kho
 import models
 
@@ -164,6 +165,7 @@ Chỉ chữ thuần để đưa vào máy đọc, không markdown, không emoji.
 # ---------------------------------------------------------------- phiên
 
 NHAC_SAU, TAM_NGHI_SAU = 10, 30      # giây im lặng sau khi bot nói xong → nhắc → tạm nghỉ
+LUOT_TOI_DA_BUOI = 14                # ngân sách lượt một buổi; hết thì CẮT S5/S6, không cắt S7
 
 # Hedge cho chặng phân loại: Jev chưa về sau bao nhiêu ms thì bắn thêm đường dự phòng.
 # Đo 22/09: Jev trung vị 420 ms, chậm nhất 642 ms → 900 ms nghĩa là đường hai gần như không
@@ -189,6 +191,18 @@ class Phien:
         self.hoc_vien, self.ma_sp = hoc_vien, ma_sp
         self.lich_su = []              # mọi lượt trong buổi, để chấm cuối bài có dẫn chứng
         self._da_bao_b01 = False       # cảnh báo lệch chủ đề: một buổi báo một lần
+        # Máy trạng thái 8 giai đoạn — CHỈ bật khi giáo trình thật có khai `giai_doan`.
+        # Giáo trình cũ là chuỗi nút phẳng; bật bộ điều phối cho nó chỉ tạo một giai đoạn S5
+        # dài, tức thêm mã mà không thêm gì.
+        self.dp = None
+        if giai_doan.co_giai_doan(self.nut_ds):
+            self.dp = giai_doan.DieuPhoi(
+                self.nut_ds,
+                bo_qua_S3=not kho.den_han_on(hoc_vien, ma_sp),
+                luot_toi_da=LUOT_TOI_DA_BUOI, log=self.log)
+            self.i = self.dp.nut_hien_tai() or 0
+            self.log("GIAI_DOAN", "bật máy trạng thái 8 giai đoạn",
+                     " → ".join(f"{g}({len(v)})" for g, v in giai_doan.xep(self.nut_ds).items() if v))
         self.nhanh: dict[int, asyncio.Task] = {}   # i → task trả {nhãn: (chữ, mp3)}
         self.log("BAT_DAU", gt.get("ten", "?"), f"{len(self.nut_ds)} nút",
                  f"sản phẩm={ma_sp}", f"học viên={hoc_vien or '(không ghi tên)'}",
@@ -493,7 +507,11 @@ class Phien:
         ket_thuc = False
         if nhan in ("dung", "doi_cau"):
             self.lan_sai = 0
-            self.i += 1
+            if self.dp is not None:
+                ke = self.dp.xong_nut()      # bot KHÔNG tự quyết nhảy giai đoạn
+                self.i = ke if ke is not None else len(self.nut_ds)
+            else:
+                self.i += 1
             if self.i < len(self.nut_ds):
                 self.suy_doan(self.i)          # chạy ngầm trong lúc người học nghe khen + yêu cầu mới
                 ke = self.nut_ds[self.i]

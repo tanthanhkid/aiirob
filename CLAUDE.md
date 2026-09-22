@@ -45,6 +45,28 @@ vô dụng; master prompt dài vài nghìn chữ nên query string cũng không 
 `an_toan()` gắn băm khi tên bị lọc: "Bé An" và "Bê Ăn" đều về `B-An` nếu chỉ lọc ASCII, hai
 người sẽ đè tiến độ của nhau mà không báo gì.
 
+## Máy trạng thái 8 giai đoạn — BẬT THEO GIÁO TRÌNH, không bật toàn cục
+
+`giai_doan.py` dựng khuôn mẫu S1→S8 của FRD (mục 3.5.2, 5.4). Nhưng nó **chỉ bật khi giáo
+trình thật có khai trường `giai_doan`** (`giai_doan.co_giai_doan()`): `giaotrinh.json` và mọi
+bài sinh trước 22/09 là chuỗi nút phẳng, bật bộ điều phối cho chúng chỉ tạo **một giai đoạn
+S5 dài** — thêm mã mà không thêm gì, lại thêm chỗ để hỏng.
+
+Ba luật cứng, và đó là toàn bộ lý do module tồn tại:
+- **Bot không tự quyết nhảy giai đoạn** — `DieuPhoi.xong_nut()` quyết, `Phien` chỉ hỏi.
+- **S7 không bao giờ bị cắt.** Hết `LUOT_TOI_DA_BUOI` (14) thì cắt S3/S6, chừa chỗ cho S7.
+- **BR-12**: buổi không qua S7 → `hop_le()` False → **không đánh dấu `xong`**, bắn cảnh báo
+  AL-B11, gửi `buoi_khong_hop_le` cho client.
+
+**Quyết định về S6, chỗ đáng tranh luận nhất:** FRD định nghĩa S6 là *giao tiếp tự do*, tức
+**không có câu đúng biết trước** — mà mất cái đó là mất luôn cơ chế suy đoán trước, tức đánh
+đổi cả concept cho một giai đoạn. POC giữ S6 ở dạng "tình huống mở hơn nhưng vẫn có `muc_tieu`".
+Đã đo sau khi bật: câu đúng vẫn **TỔNG 0 ms**, audio vẫn `SINH SẴN`. Bản thật phải quyết lại
+chỗ này, và ghi rõ nó đánh đổi gì.
+
+`soan.py` gán giai đoạn khi sinh bài, và `kiem()` chặn hai lỗi mới: giai đoạn **đảo thứ tự**
+(bộ điều phối đi tuần tự nên đảo là kẹt), và **thiếu S7** khi đã khai giai đoạn.
+
 ## Chạy và dừng
 
 ```sh

@@ -1,0 +1,117 @@
+{
+ "ma": "EN-KS",
+ "ten": "Khách sạn A1",
+ "master_prompt": "Sản phẩm: Tiếng Anh khách sạn cho người mới (A1).\nHọc viên: người Việt lần đầu ở khách sạn nước ngoài.\nMục tiêu: nhận phòng, hỏi tiện nghi, trả phòng.\nPhong cách: cô giáo kiên nhẫn, giải thích bằng tiếng Việt.\nPhạm vi: chỉ trong khách sạn. Câu ngắn dưới 8 từ.",
+ "so_nut": 6,
+ "bac": 1,
+ "trang_thai": "xuat_ban",
+ "giaotrinh": {
+  "ten": "Tiếng Anh giao tiếp cơ bản tại khách sạn",
+  "ket": "Chúc mừng bạn đã hoàn thành bài học. Bây giờ bạn đã có thể tự tin làm thủ tục và hỏi các dịch vụ cơ bản khi ở khách sạn nước ngoài rồi.",
+  "nut": [
+   {
+    "id": "n01",
+    "giai_doan": "S2",
+    "tinh_huong": "Chào lễ tân và thông báo bạn muốn nhận phòng.",
+    "bot": "Chào bạn, khi vừa đến quầy lễ tân khách sạn, chúng ta sẽ bắt đầu bằng một câu quen thuộc để nhận phòng. Bạn hãy nói rõ ràng câu: I want to check in.",
+    "muc_tieu": "I want to check in.",
+    "chap_nhan": [
+     "I would like to check in.",
+     "Check in, please.",
+     "I am here to check in."
+    ],
+    "loi_thuong_gap": [
+     "Quên nối âm giữa check và in",
+     "Phát âm sai âm ch trong từ check",
+     "Quên bật âm t ở cuối từ want"
+    ]
+   },
+   {
+    "id": "n02",
+    "giai_doan": "S4",
+    "tinh_huong": "Báo cho lễ tân biết bạn đã đặt trước phòng.",
+    "bot": "Để nhân viên dễ dàng tìm thấy tên bạn trên hệ thống, bạn cần nói cho họ biết là mình đã đặt phòng trước. Bạn hãy nghe và lặp lại câu này: I have a reservation.",
+    "muc_tieu": "I have a reservation.",
+    "chap_nhan": [
+     "I booked a room.",
+     "I have a booking.",
+     "My name is on the reservation."
+    ],
+    "loi_thuong_gap": [
+     "Đọc sai trọng âm của từ reservation",
+     "Bỏ quên âm v ở cuối từ have",
+     "Đọc từ reservation thành re-sơ-vây-sân"
+    ]
+   },
+   {
+    "id": "n03",
+    "giai_doan": "S5",
+    "tinh_huong": "Hỏi nhân viên mật khẩu wifi của khách sạn.",
+    "bot": "Khi đã nhận phòng, việc đầu tiên chúng ta thường làm là kết nối mạng để liên lạc về nhà. Bạn hãy hỏi lễ tân câu: What is the wifi password?",
+    "muc_tieu": "What is the wifi password?",
+    "chap_nhan": [
+     "Is there wifi here?",
+     "Can I have the wifi password?",
+     "What is the password for wifi?"
+    ],
+    "loi_thuong_gap": [
+     "Phát âm từ wifi thành quy-phi thay vì oai-fai",
+     "Quên bật âm đuôi d ở từ password",
+     "Nuốt mất âm s trong từ is"
+    ]
+   },
+   {
+    "id": "n04",
+    "giai_doan": "S5",
+    "tinh_huong": "Hỏi vị trí phòng ăn sáng của khách sạn.",
+    "bot": "Buổi sáng thức dậy, nếu bạn chưa biết chỗ dùng bữa sáng ở tầng nào thì đừng ngại hỏi nhân viên nhé. Bạn hãy thực hành nói câu: Where is the breakfast room?",
+    "muc_tieu": "Where is the breakfast room?",
+    "chap_nhan": [
+     "Where can I eat breakfast?",
+     "Where is the restaurant?",
+     "Where is breakfast served?"
+    ],
+    "loi_thuong_gap": [
+     "Phát âm từ breakfast thành bờ-rếch-phát",
+     "Bỏ quên âm s trong từ is",
+     "Quên cong lưỡi âm r trong từ room"
+    ]
+   },
+   {
+    "id": "n05",
+    "giai_doan": "S6",
+    "tinh_huong": "Gọi phục vụ phòng để xin thêm khăn tắm.",
+    "bot": "Ở trong phòng, nếu cần thêm đồ dùng cá nhân thì bạn có thể trực tiếp đưa ra yêu cầu rất lịch sự. Bạn hãy thử nói câu: Can I have a towel?",
+    "muc_tieu": "Can I have a towel?",
+    "chap_nhan": [
+     "I need a towel, please.",
+     "Could I get another towel?",
+     "One more towel, please."
+    ],
+    "loi_thuong_gap": [
+     "Nuốt mất âm l ở cuối từ towel",
+     "Quên nối âm giữa từ have và a",
+     "Phát âm can thành ken hoặc cán"
+    ]
+   },
+   {
+    "id": "n06",
+    "giai_doan": "S7",
+    "tinh_huong": "Đến quầy lễ tân làm thủ tục trả phòng.",
+    "bot": "Đã đến lúc rời khách sạn ra sân bay rồi, cô muốn kiểm tra xem bạn còn nhớ cách nói làm thủ tục không nhé. Bạn hãy nói to câu: I want to check out.",
+    "muc_tieu": "I want to check out.",
+    "chap_nhan": [
+     "I would like to check out.",
+     "Check out, please.",
+     "I am ready to check out."
+    ],
+    "loi_thuong_gap": [
+     "Quên nối âm giữa check và out",
+     "Quên bật âm đuôi t ở từ out",
+     "Nói nhầm check out thành check in"
+    ]
+   }
+  ]
+ },
+ "sua_luc": "2026-09-22 11:54:06"
+}
