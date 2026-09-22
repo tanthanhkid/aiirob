@@ -5,6 +5,7 @@ Quy mô POC nên không cần khoá ghi: một máy, vài sản phẩm, vài h�
 """
 import hashlib
 import json
+import os
 import pathlib
 import re
 import time
@@ -41,6 +42,18 @@ def bay_gio() -> str:
     return time.strftime("%Y-%m-%d %H:%M:%S")
 
 
+def _ghi_json(p: pathlib.Path, d: dict):
+    """Ghi nguyên tử: file tạm cùng thư mục rồi `os.replace`.
+
+    `write_text` thẳng thì tiến trình chết giữa chừng để lại JSON cụt. Với tiến độ thì mất
+    một học viên, còn với sản phẩm thì `ds_san_pham` `continue` bỏ qua im lặng ⇒ **sản phẩm
+    biến mất khỏi danh sách** mà không ai biết vì sao.
+    """
+    tam = p.with_suffix(p.suffix + ".tam")
+    tam.write_text(json.dumps(d, ensure_ascii=False, indent=1))
+    os.replace(tam, p)                    # nguyên tử trên cùng filesystem
+
+
 # ---------------------------------------------------------------- sản phẩm
 
 def ds_san_pham(chi_xuat_ban=False) -> list[dict]:
@@ -50,7 +63,10 @@ def ds_san_pham(chi_xuat_ban=False) -> list[dict]:
     for p in SAN_PHAM.glob("*.json"):
         try:
             d = json.loads(p.read_text())
-        except Exception:
+        except Exception as e:
+            # Bỏ qua im lặng thì sản phẩm biến mất khỏi danh sách mà không ai biết vì sao.
+            out.append({"ma": p.stem, "ten": f"⚠ FILE HỎNG — {e}", "trang_thai": "hong",
+                        "so_nut": 0, "sua_luc": ""})
             continue
         if chi_xuat_ban and d.get("trang_thai") != XUAT_BAN:
             continue
@@ -63,7 +79,12 @@ def ds_san_pham(chi_xuat_ban=False) -> list[dict]:
 def doc_sp(ma: str) -> dict | None:
     _mkdir()
     p = SAN_PHAM / f"{an_toan(ma)}.json"
-    return json.loads(p.read_text()) if p.exists() else None
+    if not p.exists():
+        return None
+    try:
+        return json.loads(p.read_text())
+    except Exception as e:
+        raise ValueError(f"File sản phẩm «{p.name}» hỏng, không đọc được: {e}") from e
 
 
 def ghi_sp(d: dict) -> dict:
@@ -71,17 +92,26 @@ def ghi_sp(d: dict) -> dict:
     d.setdefault("trang_thai", NHAP)
     d.setdefault("giaotrinh", None)
     d["sua_luc"] = bay_gio()
-    (SAN_PHAM / f"{an_toan(d['ma'])}.json").write_text(
-        json.dumps(d, ensure_ascii=False, indent=1))
+    _ghi_json(SAN_PHAM / f"{an_toan(d['ma'])}.json", d)
     return d
 
 
-def xoa_sp(ma: str) -> bool:
+def xoa_sp(ma: str) -> tuple[bool, int]:
+    """Xoá sản phẩm VÀ tiến độ của nó → (đã xoá sản phẩm?, số tiến độ đã xoá).
+
+    Bỏ lại tiến độ thì bảng *Tiến độ* của admin hiện học viên của một sản phẩm không còn
+    tồn tại, và càng dùng càng rác.
+    """
+    _mkdir()
     p = SAN_PHAM / f"{an_toan(ma)}.json"
-    if p.exists():
+    co = p.exists()
+    if co:
         p.unlink()
-        return True
-    return False
+    n = 0
+    for q in TIEN_DO.glob(f"*__{an_toan(ma)}.json"):
+        q.unlink()
+        n += 1
+    return co, n
 
 
 # ---------------------------------------------------------------- tiến độ
@@ -118,12 +148,17 @@ def ghi_td(hv: str, ma: str, nut_i: int, xong: bool, luot: dict | None = None, l
     d["nut_i"], d["xong"], d["sua_luc"] = nut_i, xong, bay_gio()
     if luot:
         d["luot"].append(luot)
-    _p_td(hv, ma).write_text(json.dumps(d, ensure_ascii=False, indent=1))
+    _ghi_json(_p_td(hv, ma), d)
 
 
 def ds_td(ma: str | None = None) -> list[dict]:
-    """Tiến độ mọi học viên (của một sản phẩm, hoặc tất cả). Kèm lượt gần nhất."""
+    """Tiến độ mọi học viên (của một sản phẩm, hoặc tất cả). Kèm lượt gần nhất.
+
+    Bỏ qua bản ghi trỏ tới sản phẩm không còn — lưới an toàn cho tiến độ mồ côi do file bị
+    xoá tay, vì `xoa_sp` đã dọn kèm rồi.
+    """
     _mkdir()
+    con = {p.stem for p in SAN_PHAM.glob("*.json")}
     out = []
     for p in TIEN_DO.glob("*.json"):
         try:
@@ -131,6 +166,8 @@ def ds_td(ma: str | None = None) -> list[dict]:
         except Exception:
             continue
         if ma and d.get("san_pham") != ma:
+            continue
+        if an_toan(d.get("san_pham") or "") not in con:
             continue
         luot = d.get("luot", [])
         out.append({"hoc_vien": d.get("hoc_vien"), "san_pham": d.get("san_pham"),

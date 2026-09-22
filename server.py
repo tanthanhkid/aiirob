@@ -272,8 +272,10 @@ class Admin:
             await self.gui({"type": "da_luu", "sp": kho.ghi_sp(sp)})
 
         elif loai == "xoa":
-            kho.xoa_sp(m["ma"])
-            await self.gui({"type": "ds", "ds": kho.ds_san_pham()})
+            co, n = kho.xoa_sp(m["ma"])
+            await self.gui({"type": "ds", "ds": kho.ds_san_pham(),
+                            "text": f"Đã xoá «{m['ma']}»" + (f" và {n} bản ghi tiến độ" if n else "")
+                                    if co else f"Không có sản phẩm «{m['ma']}»"})
 
         elif loai == "tien_do":
             await self.gui({"type": "tien_do", "ds": kho.ds_td(m.get("ma"))})

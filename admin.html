@@ -141,7 +141,7 @@
   }
 
   function nhan(m) {
-    if (m.type === "ds") { dsSp = m.ds; veDs(); }
+    if (m.type === "ds") { dsSp = m.ds; veDs(); if (m.text) bao(m.text, "ok"); }
     else if (m.type === "doc") { sp = m.sp; veSp(); }
     else if (m.type === "da_luu") { sp = m.sp; veSp(); bao("Đã lưu.", "ok"); guiWs({ type: "ds" }); khoa(false); }
     else if (m.type === "da_sinh") {
