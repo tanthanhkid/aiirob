@@ -285,3 +285,60 @@ TTS: **cache theo hash chữ** (dự án đã có `cache/`) là đòn duy nhất
    `STT_MODEL` và `STT_PROMPT` đang đúng; `TTS_MODEL`/`TTS_VOICE`/`TTS_INSTRUCTIONS` đang đúng.
 3. **Chỗ đáng tối ưu tiếp theo không phải model mà là cache TTS** — TTS chiếm ~90% chi phí
    một lượt, còn ba chặng kia cộng lại chưa tới 12%.
+
+---
+
+# Đo 22/09/2026 — ba bài đo cho issue #17, #18, #19
+
+## Phân loại: `typesafe/jev-1.13` thắng `gemini-3.1-flash-lite` (issue #20)
+
+18 ca, 3 ca mỗi nhãn trong 6 nhãn hiện hành.
+
+| model | đúng | trung vị | nhanh nhất | chậm nhất | giá/lượt |
+|---|---|---|---|---|---|
+| **`typesafe/jev-1.13`** (OpenRouter) | **18/18** | **538 ms** | 499 ms | 642 ms | ~$0,0000165 |
+| `gemini-3.1-flash-lite` (gọi thẳng) | 15/18 | 876 ms | 736 ms | 1132 ms | ~$0,00002 |
+
+Ba ca flash-lite trượt: «Bỏ qua câu này» → `khac` (phải là `doi_cau`); «Nói lại giùm tôi» và
+«Câu gì cơ ạ» → `khac` (phải là `nghe_lai`). Đúng chỗ `CLAUDE.md` ghi *"ranh giới `lac_de` /
+`khac` mọi model đều trượt vài ca"*.
+
+Jev là model **quyết định** (`text->decisions`), không sinh text: `POST /api/alpha/decisions`,
+kết quả ở khoá `answers`. Nó trả kèm `confidence`, và **tin cậy thấp là tín hiệu thật**: ca
+«Nói lại giùm tôi» chỉ 0,31–0,49 và dao động giữa `nghe_lai`/`khac` giữa các lần gọi —
+flash-lite cũng sai đúng ca đó, nên leo thang không cứu được.
+
+## Gộp STT + phân loại thành MỘT lệnh: **chậm hơn 2,2×, không nên làm** (issue #17)
+
+Mẫu 1,7 s PCM16 16 kHz, «A table for two, please.»
+
+| đường | trung vị | nhãn đúng? |
+|---|---|---|
+| gộp: audio → nhãn, `gemini-3.1-flash-lite` | **1760 ms** | ✓ |
+| gộp: audio → nhãn, `gemini-3.5-flash-lite` | 1872 ms | ✓ |
+| **hiện tại**: chữ cuối 296 ms + Jev 507 ms | **803 ms** | ✓ |
+
+Gộp *bỏ được một vòng mạng* nhưng **mất thứ quan trọng hơn**: đường hiện tại đã nhận dạng gần
+hết audio **trong lúc người học còn đang nói**, nên sau khi thả nút chỉ còn 296 ms. Đường gộp
+buộc phải gửi cả khối audio **sau khi** nói xong, nên cái nó tiết kiệm được nhỏ hơn nhiều cái
+nó mất. Và nó xoá luôn `KHOP_TAM` — cơ chế cho `TỔNG 0 ms`.
+
+**Kết luận: không làm.** Ý tưởng hợp lý trên giấy, nhưng số đo nói ngược.
+
+## STT nhỏ chạy local: **đáng làm, nhưng phải đo WER giọng Việt trước** (issue #19)
+
+`mlx-whisper` trên Python 3.12, hai model đã có trong cache HF của máy.
+
+| model | nạp + chạy lần đầu | sau khi đã nạp | so thời lượng audio | chữ ra |
+|---|---|---|---|---|
+| **`whisper-small.en-mlx`** | 4402 ms | **122 ms** | 0,07× | `A table for two, please.` ✓ |
+| `whisper-large-v3-turbo` | 2239 ms | 352 ms | 0,21× | `A table for two, please` (thiếu dấu chấm) |
+
+**122 ms nhanh hơn cả chữ cuối của Gemini Live (296 ms)**, miễn phí, không cần mạng. Và vì
+0,07× thời lượng audio, nó chạy lại được **mỗi ~500 ms trên buffer tích luỹ** — tức làm được
+cả phần chữ tạm, giữ nguyên `KHOP_TAM` thay vì mất nó như đường gộp.
+
+⚠ **Nhưng mẫu đo là giọng `say -v Samantha`, tiếng Anh TTS chuẩn.** `CLAUDE.md` đã ghi: cột
+WER "giọng Việt đọc Anh" dựng bằng TTS là **bài tra tấn, không phải ảnh người học thật**. Con
+số 122 ms là thật; còn *nghe có đúng không* thì phải thu giọng người Việt thật mới biết. Đừng
+chuyển sang local trước khi có số đó.
