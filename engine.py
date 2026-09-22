@@ -100,6 +100,26 @@ lac_de   - không cố trả lời, không yêu cầu gì, KHÔNG hỏi gì: tha
 khac     - MỌI câu hỏi hoặc yêu cầu cụ thể khác cần được đáp riêng — hễ là câu hỏi thì là khac (vd: "window nghĩa là gì", "seat đọc sao", "tôi nói sai chỗ nào", "sao chưa đúng", "muốn ghế lối đi thì nói gì", "dừng học", "mình đang ở bài nào")"""
 
 
+# Mô tả 6 nhãn cho Jev. Cùng luật với `prompt_phan_loai`, nhưng Jev nhận tiêu chí có cấu
+# trúc chứ không nhận một prompt dài — sửa luật thì sửa CẢ HAI, không thì hai đường chấm khác
+# nhau và chỉ lộ ra khi đường lui được dùng.
+TIEU_CHI = {
+    "dung": "Nói ĐÚNG câu mục tiêu, hoặc đúng một trong các cách nói khác đã liệt kê. Khác dấu câu, "
+            "khác viết tắt kiểu I'm/I am, hoặc sai chính tả nhẹ do nhận dạng giọng nói thì vẫn là dung.",
+    "sai": "Đang cố nói câu tiếng Anh đó nhưng sai, thiếu từ, thừa từ làm đổi nghĩa, câu bị cụt, hoặc "
+           "dùng KHÁC TỪ KHOÁ dù cùng nghĩa (vacation thành travel, three thành one). Đây là bài luyện "
+           "nói đúng mẫu, không phải bài hiểu nghĩa.",
+    "lac_de": "Không cố trả lời, KHÔNG hỏi gì, không yêu cầu gì: than vãn, ậm ừ, chuyện phiếm.",
+    "doi_cau": "Muốn qua câu khác, bỏ qua, câu này chán hoặc khó, xin câu dễ hơn.",
+    "nghe_lai": "Muốn nghe lại câu mẫu, hỏi bot vừa nói gì, xin đọc lại.",
+    "khac": "MỌI câu hỏi hoặc yêu cầu cụ thể khác cần được đáp riêng — hễ là câu hỏi thì là khac. "
+            "Ví dụ: hỏi nghĩa của từ, hỏi cách phát âm, hỏi mình sai chỗ nào, xin dừng học.",
+}
+HUONG_DAN = ("Chấm phản ứng của người Việt học tiếng Anh du lịch qua giọng nói. Chữ lấy từ nhận dạng "
+             "giọng nói nên có thể sai chính tả nhẹ. Câu toàn tiếng Việt (không cố nói tiếng Anh) thì "
+             "KHÔNG BAO GIỜ là dung hay sai.")
+
+
 def prompt_du_phong(nut, noi):
     return f"""Bạn là giáo viên tiếng Anh du lịch vui vẻ, nói tiếng Việt với người mới học, qua giọng nói.
 Bài đang học: "{nut['bot']}" — câu mục tiêu: "{nut['muc_tieu']}".
@@ -132,7 +152,8 @@ class Phien:
         self.log("BAT_DAU", gt.get("ten", "?"), f"{len(self.nut_ds)} nút",
                  f"sản phẩm={ma_sp}", f"học viên={hoc_vien or '(không ghi tên)'}",
                  "STT=gemini-3.5-transcribe-live (nghe dần)",
-                 f"phân loại={models.CLASSIFY_MODEL}", f"sinh={models.GEN_MODEL}",
+                 f"phân loại={models.PHAN_LOAI_MODEL} (lui về {models.CLASSIFY_MODEL})",
+                 f"sinh={models.GEN_MODEL}",
                  f"TTS={models.TTS_MODEL}/{models.TTS_VOICE}")
 
     def nut(self):
@@ -220,6 +241,22 @@ class Phien:
             # STT từng trả «तुम हटवा» cho một tiếng ồn → LLM chấm "sai" oan. Không Latin = không nghe rõ.
             return "lac_de", "chữ không Latin, coi là không nghe rõ", 0.0
         t0 = time.monotonic()
+        try:
+            nhan, tin = await models.jev_chon(
+                {"cau_muc_tieu": nut["muc_tieu"],
+                 "cach_noi_khac_van_dung": nut.get("chap_nhan", []),
+                 "nguoi_hoc_vua_noi": noi},
+                TIEU_CHI, HUONG_DAN)
+            ms = (time.monotonic() - t0) * 1000
+            if nhan in NHAN:
+                # Ghi `confidence` để sau này biết có đáng leo thang lên model lớn không.
+                # Đo 22/09: 18/18 ca đúng, nên chưa leo thang; nhưng vài ca `lac_de` chỉ 0,63.
+                return nhan, f"jev(tin cậy {tin:.2f})" if isinstance(tin, (int, float)) else "jev", ms
+            self.log("LOI", nut["id"], f"Jev trả nhãn lạ «{nhan}»", "→ rơi về LLM")
+        except Exception as e:
+            self.log("LOI", nut["id"], f"Jev hỏng: {e!r}", f"→ rơi về {models.CLASSIFY_MODEL}")
+
+        t0 = time.monotonic()
         raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi), max_tokens=64)
         ms = (time.monotonic() - t0) * 1000
         # So 3 chữ đầu: "lac_de" từng bị cắt thành "lac" khi max_tokens quá nhỏ, và mọi
@@ -229,7 +266,7 @@ class Phien:
                {"dun": "dung", "sai": "sai", "lac": "lac_de", "doi": "doi_cau", "ngh": "nghe_lai"}.get(r[:3], "khac")
         if nhan == "khac" and not r.startswith("kha"):
             self.log("LOI", nut["id"], f"phân loại trả chữ lạ «{raw}» → khac")
-        return nhan, "llm", ms
+        return nhan, f"llm({models.CLASSIFY_MODEL})", ms
 
     async def luot(self, noi: str, stt_ms: float = 0.0, stt_cach: str = "gõ chữ"):
         """Một lượt, tính từ lúc người học THẢ NÚT. `stt_ms` là phần đã chờ chữ cuối sau khi thả.

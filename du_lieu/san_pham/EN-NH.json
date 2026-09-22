@@ -2,7 +2,7 @@
  "ma": "EN-NH",
  "ten": "Tiếng Anh nhà hàng A1",
  "master_prompt": "Sản phẩm: Tiếng Anh nhà hàng cho người mới bắt đầu (A1).\nHọc viên: người Việt trưởng thành, chưa từng nói tiếng Anh với người nước ngoài.\nMục tiêu: gọi món và xử lý tình huống cơ bản trong nhà hàng.\nPhong cách: cô giáo thân thiện, kiên nhẫn, khen cụ thể, giải thích bằng tiếng Việt.\nPhạm vi: chỉ tình huống trong nhà hàng. Câu ngắn dưới 8 từ, thì hiện tại.",
- "so_nut": 5,
+ "so_nut": 8,
  "trang_thai": "xuat_ban",
  "giaotrinh": {
   "ten": "Gọi món cơ bản trong nhà hàng",
@@ -90,5 +90,5 @@
    }
   ]
  },
- "sua_luc": "2026-09-22 10:17:00"
+ "sua_luc": "2026-09-22 10:46:38"
 }

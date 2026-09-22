@@ -157,6 +157,23 @@ Các bước log, theo thứ tự thường gặp:
 Prompt nói thẳng: *"hễ là câu hỏi thì là `khac`"*. `lac_de` chỉ còn là than vãn / ậm ừ /
 chuyện phiếm **không hỏi gì**.
 
+**Model phân loại là `typesafe/jev-1.13` qua OpenRouter** (22/09), không phải LLM sinh text.
+Jev là model **quyết định**: `modality: text->decisions`, gọi `/v1/chat/completions` là 400,
+phải `POST /api/alpha/decisions` với `{model, state, questions}`, và kết quả nằm ở khoá
+**`answers`** — đọc nhầm thành `decisions` thì mọi câu trả `None` mà HTTP vẫn 200, trông y
+hệt model trả lời sai hết. Đo 18 ca, 3 ca mỗi nhãn:
+
+| model | đúng | trung vị |
+|---|---|---|
+| `typesafe/jev-1.13` | **18/18** | **538 ms** |
+| `gemini-3.1-flash-lite` (nay là đường lui) | 15/18 | 876 ms |
+
+Jev trả kèm `confidence`, đã ghi vào log. **Tin cậy thấp là tín hiệu thật**: ca «Nói lại giùm
+tôi» chỉ 0,31–0,49 và **dao động giữa `nghe_lai` và `khac` giữa các lần gọi** — flash-lite
+cũng sai đúng ca đó, nên leo thang không cứu được. Hậu quả nhẹ (đi đường đầy đủ, bot vẫn đọc
+lại câu mẫu). Muốn chắc thì thêm ví dụ vào `TIEU_CHI`, và nhớ **sửa cả `prompt_phan_loai`** —
+hai đường phải cùng luật, không thì chỉ lộ ra khi đường lui được dùng.
+
 Hai cổng tất định chạy trước khi tốn một lệnh LLM nào:
 
 - **khớp chuỗi ≥ 0,93** (`difflib`, đã chuẩn hoá) → `dung`, 0 ms, 0 đồng. Dùng cả trên chữ

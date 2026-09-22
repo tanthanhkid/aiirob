@@ -9,7 +9,8 @@ import keys
 
 K = keys.load()
 
-CLASSIFY_MODEL = "gemini-3.1-flash-lite"      # đường nóng, trả 1 từ: 969 ms, 12/12 ca
+PHAN_LOAI_MODEL = "typesafe/jev-1.13"         # đường nóng, model QUYẾT ĐỊNH: 538 ms, 18/18 ca
+CLASSIFY_MODEL = "gemini-3.1-flash-lite"      # dự phòng khi Jev lỗi: 876 ms, 15/18 ca
 GEN_MODEL = "gemini-3.8-flash"                # chạy ngầm, sinh 3 nhánh: lời thoại tốt nhất, ~2,1 s
 DU_PHONG_MODEL = "gemini-3.5-flash-lite"      # đường nóng khi câu hỏi ngoài dự đoán: ~1,0 s cả câu trả lời
 SOAN_MODEL = "google/gemini-3.8-flash"        # NGOÀI đường nóng: admin bấm nút sinh bài, qua OpenRouter (~3,2 s)
@@ -46,6 +47,31 @@ async def llm(model: str, prompt: str, json_out=False, max_tokens=400) -> str:
                           headers={"Authorization": f"Bearer {K['openai']}"}, json=body)
     r.raise_for_status()
     return r.json()["choices"][0]["message"]["content"].strip()
+
+
+async def jev_chon(state: dict, tieu_chi: dict, huong_dan: str, timeout=8.0):
+    """Một quyết định `choice` của Jev → (nhãn, độ tin cậy). Hỏng thì raise, để gọi rơi về LLM.
+
+    Jev KHÔNG sinh text (`modality: text->decisions`): gọi `/v1/chat/completions` là 400,
+    phải là `POST /api/alpha/decisions` với `{model, state, questions}`. Kết quả nằm ở khoá
+    **`answers`** — không phải `decisions`; đọc nhầm khoá thì mọi câu trả về None mà HTTP
+    vẫn 200, trông y hệt model trả lời sai hết.
+
+    Giá chỉ tính theo input (~$0,0000165 một lượt) nên `state` càng gọn càng rẻ.
+    """
+    r = await client.post(
+        "https://openrouter.ai/api/alpha/decisions",
+        headers={"Authorization": f"Bearer {K['openrouter']}"},
+        json={"model": PHAN_LOAI_MODEL, "state": state,
+              "questions": {"nhan": {"type": "choice", "criteria": tieu_chi,
+                                     "instructions": huong_dan}}},
+        timeout=timeout)
+    r.raise_for_status()
+    q = r.json().get("answers", {}).get("nhan", {})
+    chon = q.get("choice")
+    if not chon:
+        raise RuntimeError(f"Jev không trả choice: {str(r.json())[:200]}")
+    return chon, q.get("confidence")
 
 
 async def llm_soan(prompt: str, max_tokens=8192) -> str:
