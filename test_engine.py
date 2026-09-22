@@ -252,3 +252,24 @@ def test_khong_co_ten_thi_khong_ghi_nhung_van_hoc_duoc():
 
 def test_cau_ke_cuoi_bai_la_loi_ket():
     assert phien().cau_ke(1) == GT["ket"]
+
+
+# ---------------------------------------------------------------- quyền (lớp 3/3)
+
+def test_con_quyen_khi_chua_siet():
+    assert phien(hoc_vien="Bé An", ma_sp="EN-X").con_quyen()[0] is True
+
+
+def test_phien_chay_thu_khong_bi_chan_quyen():
+    kho.ghi_cau_hinh({"siet_quyen": True})
+    assert phien().con_quyen()[0] is True, "sandbox của admin không phải xin quyền"
+
+
+def test_thu_hoi_quyen_giua_phien_thi_con_quyen_thanh_False():
+    """Kiểm một lần lúc bat_dau là KHÔNG đủ — quyền có thể bị thu hồi giữa buổi."""
+    kho.ghi_cau_hinh({"siet_quyen": True})
+    kho.ghi_quyen("Bé An", [{"pham_vi": "san_pham", "ma": "EN-X", "trang_thai": "hoat_dong"}])
+    p = phien(hoc_vien="Bé An", ma_sp="EN-X")
+    assert p.con_quyen()[0] is True
+    kho.ghi_quyen("Bé An", [])                      # CSKH thu hồi giữa buổi
+    assert p.con_quyen()[0] is False

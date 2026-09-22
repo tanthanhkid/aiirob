@@ -167,6 +167,16 @@ class Phien:
     def ghi_tien_do(self, xong=False, luot=None):
         kho.ghi_td(self.hoc_vien, self.ma_sp, self.i, xong, luot, log=self.log)
 
+    def con_quyen(self) -> tuple[bool, str]:
+        """Lớp 3/3 cưỡng chế phạm vi (BR-02): kiểm lại ngay trong Bot Engine.
+
+        Quyền có thể bị thu hồi GIỮA phiên đang học — kiểm một lần lúc `bat_dau` là không đủ.
+        Phiên chạy thử của admin (`ma_sp=None`) không bị chặn.
+        """
+        if not self.ma_sp:
+            return True, "phiên chạy thử"
+        return kho.co_quyen(self.hoc_vien, self.ma_sp)
+
     # ---- suy đoán trước -------------------------------------------------
 
     def suy_doan(self, i):

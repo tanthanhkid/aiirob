@@ -280,6 +280,15 @@
 
   try { eTenHV.value = localStorage.getItem("hv") || ""; } catch (e) {}
 
+  // Danh sách bài phụ thuộc QUYỀN của người này, nên đổi tên là phải xin lại.
+  var hanTen = null;
+  eTenHV.addEventListener("input", function () {
+    clearTimeout(hanTen);
+    hanTen = setTimeout(function () {
+      guiJson({ type: "ds_hoc", hoc_vien: (eTenHV.value || "").trim() });
+    }, 600);
+  });
+
   // ---------- kết nối ----------
   function noi() {
     var giao = location.protocol === "https:" ? "wss:" : "ws:";
@@ -292,7 +301,7 @@
       trangThai(batDauRoi ? "Đã kết nối lại" : "Đã kết nối. Bấm Bắt đầu để học.");
       capNhat();
       if (batDauRoi) { guiJson(khoiTao(false)); }
-      else { guiJson({ type: "ds_hoc" }); }
+      else { guiJson({ type: "ds_hoc", hoc_vien: (eTenHV.value || "").trim() }); }
     };
 
     ws.onmessage = function (ev) {
@@ -708,7 +717,7 @@
     eNgat.hidden = true;
     maSP = null;
     eChon.hidden = false;
-    guiJson({ type: "ds_hoc" });   // danh sách có thể đã đổi từ lúc vào học
+    guiJson({ type: "ds_hoc", hoc_vien: hocVien });   // danh sách có thể đã đổi từ lúc vào học
     trangThai("Chọn bài để học");
     capNhat();
   }

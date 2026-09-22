@@ -92,6 +92,11 @@ class KetNoi:
     # ---- lượt --------------------------------------------------------------
 
     async def tra_loi(self, noi, stt_ms=0.0, stt_cach="gõ chữ"):
+        duoc, vi_sao = self.phien.con_quyen()            # quyền có thể bị thu hồi GIỮA phiên
+        if not duoc:
+            self.phien.log("QUYEN", "chặn giữa phiên", vi_sao)
+            await self.gui({"type": "trang_thai", "text": f"Buổi học dừng ở đây: {vi_sao}"})
+            return
         noi, do, bot, mp3, het, them = await self.phien.luot(noi, stt_ms, stt_cach)
         await self.gui({"type": "nguoi", "text": noi}, do, bot, mp3)
         if them is not None:                             # đường đầy đủ: các câu trả lời nối sau câu đệm
@@ -136,7 +141,11 @@ class KetNoi:
         m = json.loads(msg)
         loai = m.get("type")
         if loai == "ds_hoc":                             # màn chọn: chỉ sản phẩm ĐÃ XUẤT BẢN
-            await self.gui({"type": "ds_hoc", "ds": kho.ds_san_pham(chi_xuat_ban=True)})
+            hv = m.get("hoc_vien") or self.hoc_vien
+            ds = [d for d in kho.ds_san_pham(chi_xuat_ban=True)
+                  if kho.co_quyen(hv, d["ma"])[0]]       # lớp 1/3: giao diện
+            await self.gui({"type": "ds_hoc", "ds": ds,
+                            "siet": kho.doc_cau_hinh().get("siet_quyen", False)})
             return
         if loai == "bat_dau":
             self.thoi_canh()
@@ -152,6 +161,12 @@ class KetNoi:
                 return
             if sp.get("trang_thai") != kho.XUAT_BAN:
                 await self.gui({"type": "trang_thai", "text": "Sản phẩm chưa xuất bản"})
+                return
+            # Lớp 2/3: dịch vụ. BR-02 nói rõ «không chỉ ẩn ở giao diện» — gõ tay vào
+            # WebSocket cũng phải bị chặn ở đây.
+            duoc, vi_sao = kho.co_quyen(self.hoc_vien, self.ma_sp)
+            if not duoc:
+                await self.gui({"type": "trang_thai", "text": f"Chưa học được bài này: {vi_sao}"})
                 return
             tiep = m.get("tiep")
             if tiep and not self.nut_cu:                 # mở lại sau khi đóng tab: lấy từ kho
@@ -310,6 +325,30 @@ class Admin:
 
         elif loai == "tien_do":
             await self.gui({"type": "tien_do", "ds": kho.ds_td(m.get("ma"))})
+
+        # ---- quyền sử dụng (FR-ADM-080…083) -------------------------------
+        elif loai == "quyen_ds":
+            await self.gui({"type": "quyen_ds", "ds": kho.ds_quyen(),
+                            "cau_hinh": kho.doc_cau_hinh(),
+                            "san_pham": [d["ma"] for d in kho.ds_san_pham()]})
+
+        elif loai == "quyen_ghi":
+            if not (m.get("hoc_vien") or "").strip():
+                return await self.gui({"type": "loi", "text": "Thiếu tên học viên"})
+            kho.ghi_quyen(m["hoc_vien"], m.get("quyen") or [])
+            self.log("QUYEN", m["hoc_vien"], f"{len(m.get('quyen') or [])} quyền")
+            await self.gui({"type": "quyen_ds", "ds": kho.ds_quyen(),
+                            "cau_hinh": kho.doc_cau_hinh(),
+                            "san_pham": [d["ma"] for d in kho.ds_san_pham()],
+                            "text": f"Đã lưu quyền cho «{m['hoc_vien']}»"})
+
+        elif loai == "siet_quyen":
+            c = kho.ghi_cau_hinh({"siet_quyen": bool(m.get("bat"))})
+            self.log("QUYEN", "siết quyền", "BẬT" if c["siet_quyen"] else "tắt")
+            await self.gui({"type": "quyen_ds", "ds": kho.ds_quyen(), "cau_hinh": c,
+                            "san_pham": [d["ma"] for d in kho.ds_san_pham()],
+                            "text": ("Đã BẬT siết quyền — học viên chỉ vào được bài đã cấp"
+                                     if c["siet_quyen"] else "Đã tắt siết quyền — ai cũng học được")})
 
         # ---- chạy thử (FR-ADM-025) ----------------------------------------
         # Trước đây muốn thử bài phải XUẤT BẢN rồi mở tab học viên — tức học viên thật có

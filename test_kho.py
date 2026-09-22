@@ -158,3 +158,45 @@ def test_seed_khong_de_len_kho_da_co():
     kho.seed()
     assert kho.doc_sp("EN-X")["ten"] == "giữ nguyên"
     assert kho.doc_sp("EN-DL") is None, "kho đã có thì seed không chạy"
+
+
+# ---------------------------------------------------------------- quyền sử dụng
+
+def test_mac_dinh_khong_siet_thi_ai_cung_hoc_duoc():
+    assert kho.co_quyen("Bé Lạ", "EN-X")[0] is True
+
+
+def test_siet_ma_chua_cap_thi_bi_chan():
+    kho.ghi_cau_hinh({"siet_quyen": True})
+    assert kho.co_quyen("Bé Lạ", "EN-X")[0] is False
+
+
+def test_cap_dung_san_pham_thi_vao_duoc():
+    kho.ghi_cau_hinh({"siet_quyen": True})
+    kho.ghi_quyen("Bé An", [{"pham_vi": "san_pham", "ma": "EN-X", "trang_thai": "hoat_dong"}])
+    assert kho.co_quyen("Bé An", "EN-X")[0] is True
+    assert kho.co_quyen("Bé An", "EN-Y")[0] is False, "chỉ được đúng sản phẩm đã cấp"
+
+
+def test_quyen_pham_vi_tat_ca():
+    kho.ghi_cau_hinh({"siet_quyen": True})
+    kho.ghi_quyen("Bé Cả", [{"pham_vi": "tat_ca", "trang_thai": "hoat_dong"}])
+    assert kho.co_quyen("Bé Cả", "EN-X")[0] and kho.co_quyen("Bé Cả", "EN-Y")[0]
+
+
+def test_quyen_het_han_thi_khong_tinh():
+    kho.ghi_cau_hinh({"siet_quyen": True})
+    kho.ghi_quyen("Bé Hết", [{"pham_vi": "san_pham", "ma": "EN-X",
+                              "den_ngay": "2000-01-01", "trang_thai": "hoat_dong"}])
+    assert kho.co_quyen("Bé Hết", "EN-X")[0] is False
+
+
+def test_quyen_bi_thu_hoi_thi_khong_tinh():
+    kho.ghi_cau_hinh({"siet_quyen": True})
+    kho.ghi_quyen("Bé Thu", [{"pham_vi": "san_pham", "ma": "EN-X", "trang_thai": "da_thu_hoi"}])
+    assert kho.co_quyen("Bé Thu", "EN-X")[0] is False
+
+
+def test_siet_ma_khong_co_ten_thi_chan():
+    kho.ghi_cau_hinh({"siet_quyen": True})
+    assert kho.co_quyen("", "EN-X")[0] is False

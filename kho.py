@@ -21,6 +21,7 @@ NHAP, XUAT_BAN = "nhap", "xuat_ban"
 def _mkdir():
     SAN_PHAM.mkdir(parents=True, exist_ok=True)
     TIEN_DO.mkdir(parents=True, exist_ok=True)
+    (DU_LIEU / "quyen").mkdir(parents=True, exist_ok=True)
 
 
 def an_toan(s: str) -> str:
@@ -175,6 +176,83 @@ def ds_td(ma: str | None = None) -> list[dict]:
                     "so_luot": len(luot), "cuoi": luot[-1] if luot else None,
                     "sua_luc": d.get("sua_luc", "")})
     return sorted(out, key=lambda d: d.get("sua_luc", ""), reverse=True)
+
+
+# ---------------------------------------------------------------- quyền sử dụng
+
+QUYEN = None            # gán trong _mkdir, giữ cùng kiểu với SAN_PHAM/TIEN_DO
+CAU_HINH_MAC_DINH = {"siet_quyen": False}
+
+
+def _p_quyen(hv: str) -> pathlib.Path:
+    return DU_LIEU / "quyen" / f"{an_toan(hv)}.json"
+
+
+def doc_cau_hinh() -> dict:
+    p = DU_LIEU / "cau_hinh.json"
+    if p.exists():
+        try:
+            return {**CAU_HINH_MAC_DINH, **json.loads(p.read_text())}
+        except Exception:
+            pass
+    return dict(CAU_HINH_MAC_DINH)
+
+
+def ghi_cau_hinh(d: dict) -> dict:
+    _mkdir()
+    c = {**doc_cau_hinh(), **d}
+    _ghi_json(DU_LIEU / "cau_hinh.json", c)
+    return c
+
+
+def doc_quyen(hv: str) -> dict:
+    _mkdir()
+    p = _p_quyen(hv)
+    if p.exists():
+        try:
+            return json.loads(p.read_text())
+        except Exception:
+            pass
+    return {"hoc_vien": hv, "quyen": []}
+
+
+def ghi_quyen(hv: str, quyen: list[dict]) -> dict:
+    _mkdir()
+    d = {"hoc_vien": hv, "quyen": quyen, "sua_luc": bay_gio()}
+    _ghi_json(_p_quyen(hv), d)
+    return d
+
+
+def ds_quyen() -> list[dict]:
+    _mkdir()
+    out = []
+    for p in (DU_LIEU / "quyen").glob("*.json"):
+        try:
+            out.append(json.loads(p.read_text()))
+        except Exception:
+            continue
+    return sorted(out, key=lambda d: d.get("hoc_vien", ""))
+
+
+def co_quyen(hv: str, ma: str) -> tuple[bool, str]:
+    """(được học không?, lý do). Cưỡng chế ở ĐÂY, không chỉ ẩn ở giao diện (BR-02).
+
+    `siet_quyen` tắt (mặc định) thì ai cũng học được — POC cần demo chạy ngay, nhưng cơ chế
+    phải có sẵn và bật được, chứ không phải viết sau.
+    """
+    if not doc_cau_hinh().get("siet_quyen"):
+        return True, "chưa siết quyền"
+    if not hv:
+        return False, "chưa có tên học viên"
+    hom_nay = time.strftime("%Y-%m-%d")
+    for q in doc_quyen(hv).get("quyen", []):
+        if q.get("trang_thai") not in (None, "hoat_dong"):
+            continue
+        if q.get("den_ngay") and q["den_ngay"] < hom_nay:
+            continue
+        if q.get("pham_vi") == "tat_ca" or q.get("ma") == ma:
+            return True, "có quyền"
+    return False, f"«{hv}» chưa được cấp quyền dùng sản phẩm này"
 
 
 # ---------------------------------------------------------------- seed

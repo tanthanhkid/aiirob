@@ -69,6 +69,7 @@
   <div class="tab">
     <button id="tSp" class="on">Sản phẩm</button>
     <button id="tTd">Tiến độ</button>
+    <button id="tQu">Quyền</button>
     <a href="/" target="_blank"><button>Mở trang học viên ↗</button></a>
   </div>
 </header>
@@ -127,6 +128,34 @@
       </div>
       <div id="bangTd"></div>
     </div>
+
+    <div id="khungQu" hidden>
+      <div class="the">
+        <h3>Cưỡng chế phạm vi truy cập</h3>
+        <div class="hang">
+          <button id="bSiet">—</button>
+          <span class="mo" id="quTT"></span>
+        </div>
+        <div class="mo" style="margin-top:8px">
+          BR-02 của FRD đòi cưỡng chế ở <b>cả ba lớp</b>: giao diện, dịch vụ, và Bot Engine —
+          «không chỉ ẩn ở giao diện». Tắt siết quyền thì ai cũng học được (mặc định, để demo
+          chạy ngay); bật thì học viên chỉ vào được bài đã cấp, và quyền bị thu hồi giữa buổi
+          cũng dừng buổi đó.
+        </div>
+      </div>
+
+      <div class="the">
+        <h3>Cấp quyền cho học viên</h3>
+        <div class="hang">
+          <input id="quHv" placeholder="Tên học viên (đúng như học viên gõ)" style="flex:2">
+          <select id="quMa" style="flex:1;padding:9px;border:1px solid var(--vien);border-radius:9px"></select>
+          <input id="quDen" type="date" style="flex:0 0 160px">
+          <button class="chinh" id="bCap">Cấp</button>
+        </div>
+      </div>
+
+      <div id="bangQu"></div>
+    </div>
   </section>
 </main>
 
@@ -177,6 +206,7 @@
     else if (m.type === "dang") { dangCho(m.text); khoa(true); }
     else if (m.type === "loi") { bao(m.text, "loi"); khoa(false); }
     else if (m.type === "tien_do") { veTd(m.ds); }
+    else if (m.type === "quyen_ds") { veQuyen(m); if (m.text) bao(m.text, "ok"); }
     else if (m.type === "thu_bot") {
       var phu = m.do ? (m.nhanh + " · " + (m.do.trung ? "audio sinh sẵn" : "đường đầy đủ")
         + " · " + m.do.cach + " · " + m.do.tong_ms + " ms") : m.nut;
@@ -358,17 +388,74 @@
   };
   $("bLamMoiTd").onclick = function () { guiWs({ type: "tien_do" }); };
 
+  // ---------- quyền ----------
+  var quyenDs = [], siet = false;
+
+  function veQuyen(m) {
+    if (m.cau_hinh) siet = !!m.cau_hinh.siet_quyen;
+    if (m.ds) quyenDs = m.ds;
+    $("bSiet").textContent = siet ? "Tắt siết quyền" : "BẬT siết quyền";
+    $("bSiet").className = siet ? "" : "chinh";
+    $("quTT").textContent = siet
+      ? "Đang SIẾT — học viên chỉ vào được bài đã cấp quyền"
+      : "Đang tắt — ai cũng học được mọi bài đã xuất bản";
+    if (m.san_pham) {
+      $("quMa").innerHTML = '<option value="tat_ca">— tất cả sản phẩm —</option>'
+        + m.san_pham.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + "</option>"; }).join("");
+    }
+    if (!quyenDs.length) {
+      $("bangQu").innerHTML = '<div class="mo">Chưa cấp quyền cho ai.</div>';
+      return;
+    }
+    var h = "<table><tr><th>Học viên</th><th>Quyền</th><th></th></tr>";
+    quyenDs.forEach(function (d) {
+      h += "<tr><td><b>" + esc(d.hoc_vien) + "</b></td><td>"
+        + (d.quyen || []).map(function (q, i) {
+            return '<span class="ma">' + esc(q.pham_vi === "tat_ca" ? "tất cả" : q.ma)
+              + (q.den_ngay ? " · tới " + esc(q.den_ngay) : "") + "</span> "
+              + '<button data-hv="' + esc(d.hoc_vien) + '" data-i="' + i
+              + '" class="do" style="padding:2px 6px">thu hồi</button>';
+          }).join("<br>")
+        + "</td><td></td></tr>";
+    });
+    $("bangQu").innerHTML = h + "</table>";
+    [].forEach.call($("bangQu").querySelectorAll("[data-hv]"), function (b) {
+      b.onclick = function () {
+        var d = quyenDs.filter(function (x) { return x.hoc_vien === b.dataset.hv; })[0];
+        var q = (d.quyen || []).slice();
+        q.splice(+b.dataset.i, 1);
+        guiWs({ type: "quyen_ghi", hoc_vien: b.dataset.hv, quyen: q });
+      };
+    });
+  }
+
+  $("bSiet").onclick = function () { guiWs({ type: "siet_quyen", bat: !siet }); };
+  $("bCap").onclick = function () {
+    var hv = $("quHv").value.trim();
+    if (!hv) { bao("Nhập tên học viên đã", "loi"); return; }
+    var ma = $("quMa").value;
+    var d = quyenDs.filter(function (x) { return x.hoc_vien === hv; })[0];
+    var q = d ? (d.quyen || []).slice() : [];
+    q.push({ pham_vi: ma === "tat_ca" ? "tat_ca" : "san_pham", ma: ma === "tat_ca" ? null : ma,
+             den_ngay: $("quDen").value || null, trang_thai: "hoat_dong" });
+    guiWs({ type: "quyen_ghi", hoc_vien: hv, quyen: q });
+  };
+
   function doiTab(t) {
     tab = t;
     $("tSp").className = t === "sp" ? "on" : "";
     $("tTd").className = t === "td" ? "on" : "";
+    $("tQu").className = t === "qu" ? "on" : "";
     $("khungSp").hidden = t !== "sp";
     $("khungTd").hidden = t !== "td";
+    $("khungQu").hidden = t !== "qu";
     $("ds").hidden = t !== "sp";
     if (t === "td") guiWs({ type: "tien_do" });
+    if (t === "qu") guiWs({ type: "quyen_ds" });
   }
   $("tSp").onclick = function () { doiTab("sp"); };
   $("tTd").onclick = function () { doiTab("td"); };
+  $("tQu").onclick = function () { doiTab("qu"); };
 
   noi();
 })();
