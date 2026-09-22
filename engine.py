@@ -19,11 +19,10 @@ import pathlib
 import re
 import time
 
+import kho
 import models
 
 HERE = pathlib.Path(__file__).parent
-GT = json.loads((HERE / "giaotrinh.json").read_text())
-NUT = GT["nut"]
 CACHE = HERE / "cache"
 LOG_DIR = HERE / "log"
 CACHE.mkdir(exist_ok=True)
@@ -116,32 +115,47 @@ TAM_NGHI = "Mình tạm nghỉ một chút nhé. Khi nào sẵn sàng, bạn b�
 
 
 class Phien:
-    def __init__(self, bat_dau_tu=0):
+    """Một phiên học của MỘT học viên trên MỘT sản phẩm.
+
+    Giáo trình được truyền vào (không đọc file lúc import nữa) vì mỗi sản phẩm trong
+    `du_lieu/san_pham/` có giáo trình riêng, do admin sinh ra từ master prompt.
+    """
+
+    def __init__(self, gt: dict, bat_dau_tu=0, hoc_vien=None, ma_sp=None):
         self.log = Log()
+        self.gt = gt
+        self.nut_ds = gt["nut"]
         self.i = bat_dau_tu
         self.lan_sai = 0
+        self.hoc_vien, self.ma_sp = hoc_vien, ma_sp
         self.nhanh: dict[int, asyncio.Task] = {}   # i → task trả {nhãn: (chữ, mp3)}
-        self.log("BAT_DAU", GT["ten"], f"{len(NUT)} nút", "STT=gemini-3.5-transcribe-live (nghe dần)",
+        self.log("BAT_DAU", gt.get("ten", "?"), f"{len(self.nut_ds)} nút",
+                 f"sản phẩm={ma_sp}", f"học viên={hoc_vien or '(không ghi tên)'}",
+                 "STT=gemini-3.5-transcribe-live (nghe dần)",
                  f"phân loại={models.CLASSIFY_MODEL}", f"sinh={models.GEN_MODEL}",
                  f"TTS={models.TTS_MODEL}/{models.TTS_VOICE}")
 
     def nut(self):
-        return NUT[self.i]
+        return self.nut_ds[self.i]
 
     def cau_ke(self, i):
         """Lời bot mở nút i+1, hoặc lời kết nếu hết bài."""
-        return NUT[i + 1]["bot"] if i + 1 < len(NUT) else GT["ket"]
+        return self.nut_ds[i + 1]["bot"] if i + 1 < len(self.nut_ds) else self.gt["ket"]
+
+    def ghi_tien_do(self, xong=False, luot=None):
+        if self.hoc_vien and self.ma_sp:
+            kho.ghi_td(self.hoc_vien, self.ma_sp, self.i, xong, luot)
 
     # ---- suy đoán trước -------------------------------------------------
 
     def suy_doan(self, i):
         """Suy đoán nút i VÀ nút i+1: người học trả lời nhanh hơn 5 s sinh nhánh thì vẫn không phải chờ."""
         for j in (i, i + 1):
-            if j < len(NUT) and j not in self.nhanh:
+            if j < len(self.nut_ds) and j not in self.nhanh:
                 self.nhanh[j] = asyncio.create_task(self._suy_doan(j))
 
     async def _suy_doan(self, i):
-        nut = NUT[i]
+        nut = self.nut_ds[i]
         t0 = time.monotonic()
         self.log("SUY_DOAN", nut["id"], "bắt đầu sinh 3 nhánh", models.GEN_MODEL)
         raw = await models.llm(models.GEN_MODEL, prompt_sinh(nut), json_out=True, max_tokens=2048)
@@ -165,7 +179,7 @@ class Phien:
     async def bat_dau(self):
         self.lan_sai = 0
         self.suy_doan(self.i)                  # chạy ngầm trong lúc bot chào
-        nut = NUT[self.i]
+        nut = self.nut_ds[self.i]
         self.log("NUT", nut["id"], nut["tinh_huong"], f"mục tiêu «{nut['muc_tieu']}»",
                  "mở lại phiên" if self.i else "")
         mp3 = await tts_cache(nut["bot"], self.log, f"{nut['id']}/mo_bai")
@@ -241,8 +255,9 @@ class Phien:
             mp3 = await tts_cache(text, self.log, f"{nut['id']}/mo_bai")
         elif nhan == "doi_cau":                           # qua nút kế: ghép hai MP3 đã có, không TTS mới
             text = f"{DOI_CAU} {self.cau_ke(self.i)}"
+            ke = self.nut_ds[self.i + 1]["id"] if self.i + 1 < len(self.nut_ds) else "ket"
             mp3 = await tts_cache(DOI_CAU, self.log, "doi_cau") + \
-                  await tts_cache(self.cau_ke(self.i), self.log, f"{NUT[self.i + 1]['id'] if self.i + 1 < len(NUT) else 'ket'}/mo_bai")
+                  await tts_cache(self.cau_ke(self.i), self.log, f"{ke}/mo_bai")
             trung = True
         elif nhan == "khac":                              # đường đầy đủ, nhưng KHÔNG bắt chờ:
             text = DEM_KHAC                               # câu đệm cache phát ngay, câu trả lời tới nối sau
@@ -273,14 +288,18 @@ class Phien:
         if nhan in ("dung", "doi_cau"):
             self.lan_sai = 0
             self.i += 1
-            if self.i < len(NUT):
+            if self.i < len(self.nut_ds):
                 self.suy_doan(self.i)          # chạy ngầm trong lúc người học nghe khen + yêu cầu mới
-                self.log("NUT", NUT[self.i]["id"], NUT[self.i]["tinh_huong"], f"mục tiêu «{NUT[self.i]['muc_tieu']}»")
+                ke = self.nut_ds[self.i]
+                self.log("NUT", ke["id"], ke["tinh_huong"], f"mục tiêu «{ke['muc_tieu']}»")
             else:
                 ket_thuc = True
                 self.log("KET_THUC", "hết bài")
         elif nhan == "sai":
             self.lan_sai += 1
+
+        self.ghi_tien_do(ket_thuc, {"luc": kho.bay_gio(), "nut": nut["id"], "nguoi": noi,
+                                    "nhan": nhan, "trung": trung, "tong_ms": round(tong)})
 
         do = {"type": "do", "stt_ms": round(stt_ms), "stt_cach": stt_cach, "phan_loai_ms": round(pl_ms),
               "tong_ms": round(tong), "nhanh": nhan, "cach": "du_phong" if nhan == "khac" else cach, "trung": trung}

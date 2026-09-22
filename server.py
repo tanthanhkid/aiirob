@@ -1,4 +1,10 @@
-"""WebSocket + trang tĩnh trên cùng một cổng. Giao thức: README.md."""
+"""WebSocket + trang tĩnh trên cùng một cổng. Giao thức: README.md.
+
+Hai kênh ws: `/ws` cho học viên (hội thoại), `/ws-admin` cho trang quản trị.
+Admin đi qua WebSocket chứ không phải REST vì `websockets.http11.Request` KHÔNG có trường
+`body` — thư viện chỉ đọc request line và headers, nên POST không lấy được thân request.
+Master prompt dài vài nghìn chữ nên nhét vào query string cũng không xong.
+"""
 import asyncio
 import json
 import pathlib
@@ -7,21 +13,38 @@ from http import HTTPStatus
 
 from websockets.asyncio.server import serve
 from websockets.datastructures import Headers
+from websockets.exceptions import ConnectionClosed
 from websockets.http11 import Response
 
 import engine
+import kho
+import models
 import nghe
+import soan
 
 HERE = pathlib.Path(__file__).parent
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8877
 
 
-def trang(conn, request):
-    if request.path.startswith("/ws"):
-        return None                                   # nâng cấp lên WebSocket
-    body = (HERE / "index.html").read_bytes()
+def _html(ten):
+    body = (HERE / ten).read_bytes()
     return Response(HTTPStatus.OK, "OK", Headers({"Content-Type": "text/html; charset=utf-8",
-                                                  "Content-Length": str(len(body))}), body)
+                                                  "Content-Length": str(len(body)),
+                                                  "Cache-Control": "no-store"}), body)
+
+
+def trang(conn, request):
+    duong = request.path.split("?")[0].rstrip("/") or "/"
+    if duong.startswith("/ws"):
+        return None                                   # nâng cấp lên WebSocket
+    if duong == "/":
+        return _html("index.html")
+    if duong == "/admin":
+        return _html("admin.html")
+    body = b"khong co trang nay"
+    return Response(HTTPStatus.NOT_FOUND, "Not Found",
+                    Headers({"Content-Type": "text/plain; charset=utf-8",
+                             "Content-Length": str(len(body))}), body)
 
 
 class KetNoi:
@@ -32,6 +55,7 @@ class KetNoi:
         self.phien = self.tai = self.canh = None
         self.nut_cu = 0                 # nút đang học lúc tạm nghỉ, để mở lại đúng chỗ
         self.dang_luot = False          # lượt đang được xử lý → bỏ het_noi tới muộn
+        self.ma_sp = self.hoc_vien = None
 
     async def gui(self, *msgs):
         for m in msgs:
@@ -104,13 +128,32 @@ class KetNoi:
             return
         m = json.loads(msg)
         loai = m.get("type")
+        if loai == "ds_hoc":                             # màn chọn: chỉ sản phẩm ĐÃ XUẤT BẢN
+            await self.gui({"type": "ds_hoc", "ds": kho.ds_san_pham(chi_xuat_ban=True)})
+            return
         if loai == "bat_dau":
             self.thoi_canh()
             if self.tai is not None:
                 await self.tai.dong()
             if self.phien is not None:
                 self.nut_cu = self.phien.i
-            self.phien = engine.Phien(bat_dau_tu=self.nut_cu if m.get("tiep") else 0)
+            self.ma_sp = m.get("san_pham") or self.ma_sp
+            self.hoc_vien = m.get("hoc_vien") or self.hoc_vien
+            sp = kho.doc_sp(self.ma_sp) if self.ma_sp else None
+            if not sp or not (sp.get("giaotrinh") or {}).get("nut"):
+                await self.gui({"type": "trang_thai", "text": "Sản phẩm không có giáo trình dùng được"})
+                return
+            if sp.get("trang_thai") != kho.XUAT_BAN:
+                await self.gui({"type": "trang_thai", "text": "Sản phẩm chưa xuất bản"})
+                return
+            tiep = m.get("tiep")
+            if tiep and not self.nut_cu:                 # mở lại sau khi đóng tab: lấy từ kho
+                self.nut_cu = kho.doc_td(self.hoc_vien, self.ma_sp).get("nut_i", 0)
+            # Kẹp: bài có thể đã được sinh lại NGẮN hơn tiến độ đã lưu → học lại từ đầu
+            # còn hơn nổ IndexError giữa phiên.
+            tu = min(self.nut_cu, len(sp["giaotrinh"]["nut"]) - 1) if tiep else 0
+            self.phien = engine.Phien(sp["giaotrinh"], bat_dau_tu=max(0, tu),
+                                      hoc_vien=self.hoc_vien, ma_sp=self.ma_sp)
             self.tai = nghe.NgheLive(self.phien.log, on_tam=self.chu_tam, on_tieng=self.thoi_canh)
             asyncio.create_task(self.tai.mo())           # mở kênh nghe trong lúc bot chào
             await self.gui(*await self.phien.bat_dau())
@@ -137,20 +180,119 @@ class KetNoi:
             async for msg in self.ws:
                 try:
                     await self.xu_ly(msg)
+                except ConnectionClosed:
+                    raise            # trình duyệt đóng tab giữa lượt: chuyện thường, đừng ghi LOI
                 except Exception as e:
                     if self.phien:
                         self.phien.log("LOI", repr(e))
                     await self.gui({"type": "trang_thai", "text": f"Lỗi: {e}"})
+        except ConnectionClosed:
+            pass
         finally:
             self.thoi_canh()
             if self.tai is not None:
                 await self.tai.dong()
 
 
+class Admin:
+    """Kênh quản trị: soạn master prompt, sinh bài, sửa tay từng nút, xuất bản, xem tiến độ."""
+
+    def __init__(self, ws):
+        self.ws = ws
+
+    async def gui(self, d):
+        await self.ws.send(json.dumps(d))
+
+    async def xu_ly(self, m):
+        loai = m.get("type")
+        if loai == "ds":
+            await self.gui({"type": "ds", "ds": kho.ds_san_pham()})
+
+        elif loai == "doc":
+            await self.gui({"type": "doc", "sp": kho.doc_sp(m["ma"])})
+
+        elif loai == "luu":
+            sp = m["sp"]
+            if not (sp.get("ma") or "").strip():
+                return await self.gui({"type": "loi", "text": "Thiếu mã sản phẩm"})
+            cu = kho.doc_sp(sp["ma"]) or {}
+            cu.update({k: sp[k] for k in ("ma", "ten", "master_prompt", "so_nut") if k in sp})
+            await self.gui({"type": "da_luu", "sp": kho.ghi_sp(cu)})
+
+        elif loai == "sinh":
+            sp = kho.doc_sp(m["ma"])
+            if not sp:
+                return await self.gui({"type": "loi", "text": "Không có sản phẩm này"})
+            if not (sp.get("master_prompt") or "").strip():
+                return await self.gui({"type": "loi", "text": "Master prompt còn trống"})
+            await self.gui({"type": "dang", "text": f"Đang sinh bài bằng {models.SOAN_MODEL} qua OpenRouter…"})
+            try:
+                gt = await soan.sinh(sp["master_prompt"], int(sp.get("so_nut") or 8))
+            except Exception as e:
+                return await self.gui({"type": "loi", "text": str(e)})
+            sp["giaotrinh"] = gt
+            sp["trang_thai"] = kho.NHAP          # sinh lại thì về nháp, phải xuất bản lại
+            await self.gui({"type": "da_sinh", "sp": kho.ghi_sp(sp)})
+
+        elif loai == "sua_nut":
+            sp = kho.doc_sp(m["ma"])
+            if not sp or not sp.get("giaotrinh"):
+                return await self.gui({"type": "loi", "text": "Sản phẩm chưa có giáo trình"})
+            gt = sp["giaotrinh"]
+            if "nut" in m:                        # sửa một nút
+                i = m["i"]
+                if not 0 <= i < len(gt["nut"]):
+                    return await self.gui({"type": "loi", "text": "Không có nút này"})
+                gt["nut"][i].update(m["nut"])
+            for k in ("ten", "ket"):              # sửa tên bài / lời kết
+                if k in m:
+                    gt[k] = m[k]
+            loi = soan.kiem(gt)
+            if loi:                               # cùng cổng chặn với lúc sinh: sửa tay cũng không được phá
+                return await self.gui({"type": "loi", "text": "Sửa xong nhưng giáo trình không hợp lệ:\n"
+                                                             + "\n".join("• " + e for e in loi)})
+            await self.gui({"type": "da_luu", "sp": kho.ghi_sp(sp)})
+
+        elif loai == "xuat_ban":
+            sp = kho.doc_sp(m["ma"])
+            if not sp or not (sp.get("giaotrinh") or {}).get("nut"):
+                return await self.gui({"type": "loi", "text": "Chưa có giáo trình để xuất bản"})
+            loi = soan.kiem(sp["giaotrinh"])
+            if loi:
+                return await self.gui({"type": "loi", "text": "Giáo trình không hợp lệ:\n"
+                                                             + "\n".join("• " + e for e in loi)})
+            sp["trang_thai"] = kho.XUAT_BAN if m.get("bat", True) else kho.NHAP
+            await self.gui({"type": "da_luu", "sp": kho.ghi_sp(sp)})
+
+        elif loai == "xoa":
+            kho.xoa_sp(m["ma"])
+            await self.gui({"type": "ds", "ds": kho.ds_san_pham()})
+
+        elif loai == "tien_do":
+            await self.gui({"type": "tien_do", "ds": kho.ds_td(m.get("ma"))})
+
+    async def chay(self):
+        async for msg in self.ws:
+            try:
+                await self.xu_ly(json.loads(msg))
+            except Exception as e:
+                print("ADMIN lỗi:", repr(e), flush=True)
+                await self.gui({"type": "loi", "text": f"Lỗi: {e}"})
+
+
+async def vao(ws):
+    if ws.request.path.split("?")[0].rstrip("/") == "/ws-admin":
+        await Admin(ws).chay()
+    else:
+        await KetNoi(ws).chay()
+
+
 async def main():
-    async with serve(lambda ws: KetNoi(ws).chay(), "0.0.0.0", PORT, process_request=trang,
+    kho.seed()
+    async with serve(vao, "0.0.0.0", PORT, process_request=trang,
                      max_size=20 * 1024 * 1024):
-        print(f"mở http://127.0.0.1:{PORT}/   (log: log/phien-*.txt)")
+        print(f"học viên: http://127.0.0.1:{PORT}/      admin: http://127.0.0.1:{PORT}/admin")
+        print(f"(log: log/phien-*.txt · dữ liệu: du_lieu/)")
         await asyncio.Future()
 
 

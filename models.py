@@ -12,6 +12,7 @@ K = keys.load()
 CLASSIFY_MODEL = "gemini-3.1-flash-lite"      # đường nóng, trả 1 từ: 969 ms, 12/12 ca
 GEN_MODEL = "gemini-3.8-flash"                # chạy ngầm, sinh 3 nhánh: lời thoại tốt nhất, ~2,1 s
 DU_PHONG_MODEL = "gemini-3.5-flash-lite"      # đường nóng khi câu hỏi ngoài dự đoán: ~1,0 s cả câu trả lời
+SOAN_MODEL = "google/gemini-3.8-flash"        # NGOÀI đường nóng: admin bấm nút sinh bài, qua OpenRouter (~3,2 s)
 TTS_MODEL, TTS_VOICE = "gpt-4o-mini-tts", "coral"
 TTS_INSTRUCTIONS = "Giáo viên tiếng Anh thân thiện. Nói tiếng Việt tự nhiên, đọc cụm tiếng Anh rõ và chậm."
 
@@ -45,6 +46,29 @@ async def llm(model: str, prompt: str, json_out=False, max_tokens=400) -> str:
                           headers={"Authorization": f"Bearer {K['openai']}"}, json=body)
     r.raise_for_status()
     return r.json()["choices"][0]["message"]["content"].strip()
+
+
+async def llm_soan(prompt: str, max_tokens=8192) -> str:
+    """Soạn giáo trình từ master prompt — qua OpenRouter, KHÔNG nằm trên đường nóng.
+
+    Đo 21/09: `google/gemini-3.8-flash` qua OpenRouter 3,2 s cho một lệnh JSON ngắn, chậm
+    hơn gọi thẳng Google ~2× — chấp nhận được vì admin bấm nút và ngồi chờ, khác hẳn lượt
+    hội thoại. Hai cạm bẫy đã ghi trong CLAUDE.md, đừng đụng vào:
+      · KHÔNG gửi `"reasoning"` — OpenRouter từ chối cờ đó với cả hai model Gemini 3.x.
+      · `max_tokens` cấp rộng: token NGHĨ ăn chung ngân sách, cấp thiếu thì nội dung về
+        RỖNG với finishReason MAX_TOKENS, trông y hệt "model hỏng".
+    """
+    r = await client.post(
+        "https://openrouter.ai/api/v1/chat/completions",
+        headers={"Authorization": f"Bearer {K['openrouter']}"},
+        json={"model": SOAN_MODEL, "messages": [{"role": "user", "content": prompt}],
+              "response_format": {"type": "json_object"}, "max_tokens": max_tokens},
+        timeout=180)
+    r.raise_for_status()
+    d = r.json()
+    if "choices" not in d:                       # OpenRouter trả lỗi trong body với HTTP 200
+        raise RuntimeError(f"OpenRouter không trả choices: {str(d)[:300]}")
+    return (d["choices"][0]["message"].get("content") or "").strip()
 
 
 async def tts(text: str) -> bytes:

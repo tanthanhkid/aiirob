@@ -1,0 +1,94 @@
+{
+ "ma": "EN-NH",
+ "ten": "Tiếng Anh nhà hàng A1",
+ "master_prompt": "Sản phẩm: Tiếng Anh nhà hàng cho người mới bắt đầu (A1).\nHọc viên: người Việt trưởng thành, chưa từng nói tiếng Anh với người nước ngoài.\nMục tiêu: gọi món và xử lý tình huống cơ bản trong nhà hàng.\nPhong cách: cô giáo thân thiện, kiên nhẫn, khen cụ thể, giải thích bằng tiếng Việt.\nPhạm vi: chỉ tình huống trong nhà hàng. Câu ngắn dưới 8 từ, thì hiện tại.",
+ "so_nut": 5,
+ "trang_thai": "xuat_ban",
+ "giaotrinh": {
+  "ten": "Gọi món cơ bản trong nhà hàng",
+  "ket": "Chúc mừng bạn đã hoàn thành xuất sắc bài học đầu tiên! Bây giờ bạn đã có thể tự tin bước vào bất kỳ nhà hàng nào để gọi món rồi đấy.",
+  "nut": [
+   {
+    "id": "n01",
+    "tinh_huong": "ĐÃ SỬA TAY — bước vào nhà hàng",
+    "bot": "Chào bạn, khi vừa bước vào quán, nhân viên sẽ hỏi bạn đi mấy người. Bạn hãy cười tươi và nói câu này nhé: A table for two, please. Nào, bạn nói theo cô nhé!",
+    "muc_tieu": "A table for two, please.",
+    "chap_nhan": [
+     "Table for two, please.",
+     "A table for two people, please.",
+     "Two people, please."
+    ],
+    "loi_thuong_gap": [
+     "Quên âm đuôi z trong từ please.",
+     "Phát âm từ table thành tấy-bồ thay vì có âm l nâng lưỡi ở cuối.",
+     "Quên nói từ please khiến câu nói trở nên cộc lốc."
+    ]
+   },
+   {
+    "id": "n02",
+    "tinh_huong": "Bạn đã ngồi vào bàn và muốn xem thực đơn để chọn món.",
+    "bot": "Bây giờ bạn đã ngồi vào bàn rồi, chúng ta cần thực đơn để xem món ăn. Bạn hãy lịch sự nói câu sau với phục vụ: Can I see the menu, please? Hãy thử nói thật tự tin nào!",
+    "muc_tieu": "Can I see the menu, please?",
+    "chap_nhan": [
+     "Can I have the menu, please?",
+     "Could I see the menu, please?",
+     "The menu, please."
+    ],
+    "loi_thuong_gap": [
+     "Phát âm menu thành me-nu theo kiểu tiếng Việt thay vì men-ju.",
+     "Nuốt mất âm n ở cuối từ can.",
+     "Không lên giọng nhẹ ở cuối câu hỏi để thể hiện sự lễ phép."
+    ]
+   },
+   {
+    "id": "n03",
+    "tinh_huong": "Nhân viên hỏi bạn muốn uống gì trước khi gọi món ăn.",
+    "bot": "Phục vụ thường sẽ hỏi đồ uống trước, bạn chỉ cần gọi một ly nước lọc đơn giản thôi. Bạn hãy nói rõ ràng câu này: Water for me, please. Cô đang lắng nghe bạn đây!",
+    "muc_tieu": "Water for me, please.",
+    "chap_nhan": [
+     "Just water for me, please.",
+     "A glass of water, please.",
+     "I want water, please."
+    ],
+    "loi_thuong_gap": [
+     "Phát âm từ water thành quách-tơ thay vì oa-tờ.",
+     "Quên âm đuôi z trong từ please.",
+     "Nói quá nhỏ từ for làm câu bị ngắt quãng."
+    ]
+   },
+   {
+    "id": "n04",
+    "tinh_huong": "Bạn đã sẵn sàng gọi món mì ý cho bữa ăn của mình.",
+    "bot": "Sau khi xem thực đơn xong, bạn muốn gọi món mì ý quen thuộc. Bạn hãy gọi món một cách lịch thiệp bằng câu: I would like the pasta, please. Bạn nói thật to và rõ nhé!",
+    "muc_tieu": "I would like the pasta, please.",
+    "chap_nhan": [
+     "I want the pasta, please.",
+     "Pasta for me, please.",
+     "Can I have the pasta, please?"
+    ],
+    "loi_thuong_gap": [
+     "Nuốt mất âm đuôi d trong từ would hoặc âm k trong từ like.",
+     "Đọc từ pasta thành pát-ta thay vì pa-stờ có âm s gió ở giữa.",
+     "Quên mạo từ the trước tên món ăn đã chọn."
+    ]
+   },
+   {
+    "id": "n05",
+    "tinh_huong": "Bạn đã dùng bữa xong và muốn xin hóa đơn để tính tiền.",
+    "bot": "Ăn xong rồi, bây giờ chúng ta cần thanh toán để ra về. Bạn hãy gọi nhân viên và nói câu này nhé: Can I have the bill, please? Nào, bạn phát âm câu cuối cùng này nhé!",
+    "muc_tieu": "Can I have the bill, please?",
+    "chap_nhan": [
+     "The bill, please.",
+     "Could I have the bill, please?",
+     "Can I get the check, please?"
+    ],
+    "loi_thuong_gap": [
+     "Phát âm bill thành biu thay vì giữ đầu lưỡi chạm chân răng trên cho âm l.",
+     "Nuốt mất âm đuôi v trong từ have.",
+     "Nói liền tù tì không ngắt nghỉ trước từ please."
+    ]
+   }
+  ]
+ },
+ "sua_luc": "2026-09-22 10:17:00"
+}

@@ -1,0 +1,178 @@
+{
+ "ma": "EN-DL",
+ "ten": "Tiếng Anh du lịch — cơ bản",
+ "master_prompt": "(Bài soạn tay ban đầu, không sinh từ master prompt.)",
+ "so_nut": 10,
+ "trang_thai": "xuat_ban",
+ "giaotrinh": {
+  "ten": "Tiếng Anh du lịch — cơ bản",
+  "ket": "Vậy là hết bài rồi, bạn làm tốt lắm. Chúc bạn có một chuyến đi thật vui và tự tin nói tiếng Anh.",
+  "nut": [
+   {
+    "id": "n01",
+    "tinh_huong": "Sân bay — làm thủ tục lên máy bay",
+    "bot": "Chào bạn! Mình bắt đầu nhé. Bạn đang làm thủ tục ở sân bay và muốn chỗ ngồi cạnh cửa sổ. Hãy nói: I'd like a window seat, please.",
+    "muc_tieu": "I'd like a window seat, please.",
+    "chap_nhan": [
+     "Window seat, please.",
+     "Can I have a window seat?",
+     "I would like a window seat, please."
+    ],
+    "loi_thuong_gap": [
+     "quên chữ please ở cuối câu",
+     "nói window sit thay vì window seat",
+     "bỏ mạo từ a trước window seat"
+    ]
+   },
+   {
+    "id": "n02",
+    "tinh_huong": "Sân bay — quầy nhập cảnh, nhân viên hỏi",
+    "bot": "Bạn tới quầy nhập cảnh. Nhân viên hỏi: What is the purpose of your visit? Bạn đi du lịch, hãy trả lời: I'm here on vacation.",
+    "muc_tieu": "I'm here on vacation.",
+    "chap_nhan": [
+     "I am here on vacation.",
+     "On vacation.",
+     "I'm here for tourism.",
+     "For vacation."
+    ],
+    "loi_thuong_gap": [
+     "nói I here on vacation, thiếu động từ am",
+     "đặt trọng âm sai ở từ vacation",
+     "lỡ trả lời bằng tiếng Việt"
+    ]
+   },
+   {
+    "id": "n03",
+    "tinh_huong": "Taxi — nói điểm đến với tài xế",
+    "bot": "Ra khỏi sân bay, bạn bắt một chiếc taxi. Đưa địa chỉ khách sạn cho tài xế xem rồi nói: Please take me to this hotel.",
+    "muc_tieu": "Please take me to this hotel.",
+    "chap_nhan": [
+     "Take me to this hotel, please.",
+     "Can you take me to this hotel?",
+     "To this hotel, please."
+    ],
+    "loi_thuong_gap": [
+     "quên please nên nghe như ra lệnh",
+     "dùng go thay cho take, thành please go me to this hotel",
+     "bỏ mất chữ this nên tài xế không biết khách sạn nào"
+    ]
+   },
+   {
+    "id": "n04",
+    "tinh_huong": "Khách sạn — báo đã đặt phòng",
+    "bot": "Tới khách sạn rồi. Bạn đã đặt phòng từ trước, hãy báo với lễ tân: I have a reservation.",
+    "muc_tieu": "I have a reservation.",
+    "chap_nhan": [
+     "I have a booking.",
+     "I booked a room.",
+     "I have a reservation under my name."
+    ],
+    "loi_thuong_gap": [
+     "nói I have reservation, thiếu mạo từ a",
+     "đặt trọng âm sai ở từ reservation",
+     "dùng I have a reserve"
+    ]
+   },
+   {
+    "id": "n05",
+    "tinh_huong": "Khách sạn — lễ tân hỏi số đêm ở",
+    "bot": "Lễ tân hỏi: How many nights are you staying? Bạn ở ba đêm, hãy trả lời: I'm staying three nights.",
+    "muc_tieu": "I'm staying three nights.",
+    "chap_nhan": [
+     "Three nights, please.",
+     "Three nights.",
+     "For three nights.",
+     "I am staying three nights."
+    ],
+    "loi_thuong_gap": [
+     "nói three night, thiếu s số nhiều",
+     "đọc three thành tree vì bỏ âm th",
+     "trả lời three days trong khi người ta hỏi số đêm"
+    ]
+   },
+   {
+    "id": "n06",
+    "tinh_huong": "Nhà hàng — xin thực đơn",
+    "bot": "Buổi tối bạn vào một nhà hàng gần khách sạn. Muốn xem thực đơn, hãy nói: Can I see the menu, please?",
+    "muc_tieu": "Can I see the menu, please?",
+    "chap_nhan": [
+     "Menu, please.",
+     "Could I see the menu, please?",
+     "May I have the menu, please?"
+    ],
+    "loi_thuong_gap": [
+     "quên mạo từ the trước menu",
+     "đọc menu theo kiểu tiếng Việt là mê nu",
+     "hạ giọng cuối câu nên không nghe ra câu hỏi"
+    ]
+   },
+   {
+    "id": "n07",
+    "tinh_huong": "Nhà hàng — bồi bàn hỏi đồ uống",
+    "bot": "Bồi bàn tới hỏi: Would you like anything to drink? Bạn chỉ muốn nước lọc, hãy trả lời: Just some water, please.",
+    "muc_tieu": "Just some water, please.",
+    "chap_nhan": [
+     "Just water, please.",
+     "Water, please.",
+     "Just some water, thank you.",
+     "I'd like some water, please."
+    ],
+    "loi_thuong_gap": [
+     "chỉ gật đầu nói yes mà không nói muốn uống gì",
+     "đọc water thành goát, mất âm t cuối",
+     "quên please nên nghe cộc lốc"
+    ]
+   },
+   {
+    "id": "n08",
+    "tinh_huong": "Hỏi đường — tìm ga tàu",
+    "bot": "Hôm sau bạn muốn ra ga tàu nhưng bị lạc đường. Hỏi một người đi đường: Excuse me, where is the train station?",
+    "muc_tieu": "Excuse me, where is the train station?",
+    "chap_nhan": [
+     "Where is the train station?",
+     "Where's the train station, please?",
+     "Excuse me, how do I get to the train station?"
+    ],
+    "loi_thuong_gap": [
+     "nói where the train station, thiếu động từ is",
+     "quên excuse me nên nghe thiếu lịch sự",
+     "đọc station thành sờ tây sần"
+    ]
+   },
+   {
+    "id": "n09",
+    "tinh_huong": "Mua sắm — nhân viên hỏi cách thanh toán",
+    "bot": "Bạn mua một chiếc áo làm quà. Nhân viên hỏi: How would you like to pay? Bạn trả bằng thẻ, hãy nói: I'd like to pay by card.",
+    "muc_tieu": "I'd like to pay by card.",
+    "chap_nhan": [
+     "By card, please.",
+     "I'll pay by card.",
+     "Card, please.",
+     "I would like to pay by card."
+    ],
+    "loi_thuong_gap": [
+     "nói by cash trong khi muốn trả bằng thẻ",
+     "thêm mạo từ thừa, thành pay by a card",
+     "đọc card thành ca, mất âm d cuối"
+    ]
+   },
+   {
+    "id": "n10",
+    "tinh_huong": "Nhờ giúp đỡ — mất hộ chiếu",
+    "bot": "Cuối chuyến đi, bạn phát hiện mình mất hộ chiếu. Tới đồn cảnh sát và nói: I lost my passport.",
+    "muc_tieu": "I lost my passport.",
+    "chap_nhan": [
+     "I've lost my passport.",
+     "My passport is lost.",
+     "I lost my passport, please help me."
+    ],
+    "loi_thuong_gap": [
+     "nói I lose my passport, sai thì quá khứ",
+     "đọc passport thành pát po, mất âm t cuối",
+     "quên chữ my nên thành I lost passport"
+    ]
+   }
+  ]
+ },
+ "sua_luc": "2026-09-22 10:08:22"
+}

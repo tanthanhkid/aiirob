@@ -21,10 +21,36 @@ cả** (`KHOP_TAM`).
 concept cho rẻ; ghép vào `bridge.py` khi concept chưa chốt là kéo theo cả máy trạng thái
 mạch, giáo trình SQLite và gác cổng vào một thứ còn đang đổi mỗi giờ.
 
+## Tầng POC: admin soạn Master Prompt → hệ thống sinh bài (22/09/2026)
+
+Bài học **không còn đóng cứng trong `giaotrinh.json`**. Admin viết Master Prompt, `soan.py`
+gọi LLM sinh ra giáo trình đúng schema cũ, sửa tay được, xuất bản; học viên chọn bài. Concept
+suy đoán trước **không đổi một dòng nào** — nó chỉ chuyển từ một bài cố định sang bài bất kỳ.
+
+- `kho.py` — `du_lieu/san_pham/<ma>.json` và `du_lieu/tien_do/<hv>__<ma>.json`. Lần chạy đầu
+  `seed()` nạp `giaotrinh.json` thành sản phẩm `EN-DL` đã xuất bản, nên bài soạn tay không mất.
+- **Sinh bài qua OpenRouter** (`google/gemini-3.8-flash`), đường nóng vẫn gọi thẳng Google.
+  Cố ý: OpenRouter chậm hơn ~2× nhưng sinh bài là admin bấm nút rồi ngồi chờ, **không nằm
+  trên đường nóng**. Đo 22/09: một lệnh JSON ngắn 3,2 s; sinh 5 nút đầy đủ **18,8 s**.
+- **`soan.kiem()` là cổng chặn, không phải thủ tục cho có.** Luật sống còn: `bot` phải CHỨA
+  NGUYÊN VĂN `muc_tieu`. Không có nó thì bot vẫn chạy, nhưng 4 audio sinh sẵn chẳng dẫn đi
+  đâu và người học không biết phải nói gì — hỏng theo kiểu im lặng, chỉ thấy chậm. `sua_nut`
+  và `xuat_ban` chạy qua cùng cổng này, nên **sửa tay cũng không phá được**.
+- `sinh` lại thì sản phẩm **về `nhap`**, phải xuất bản lại. Học viên chỉ thấy bản `xuat_ban`.
+
+**Admin đi qua WebSocket `/ws-admin`, không phải REST** — `websockets.http11.Request` chỉ có
+`path/headers/method/protocol`, **không có `body`**. Thư viện không đọc thân request, nên POST
+vô dụng; master prompt dài vài nghìn chữ nên query string cũng không xong.
+
+`an_toan()` gắn băm khi tên bị lọc: "Bé An" và "Bê Ăn" đều về `B-An` nếu chỉ lọc ASCII, hai
+người sẽ đè tiến độ của nhau mà không báo gì.
+
 ## Chạy và dừng
 
 ```sh
-.venv/bin/python server.py          # → http://127.0.0.1:8877/
+.venv/bin/python server.py
+#   học viên → http://127.0.0.1:8877/
+#   admin    → http://127.0.0.1:8877/admin
 ```
 
 **Cổng 8877, không phải 8765** — 8765 đã có process khác trên máy giữ.
@@ -201,6 +227,20 @@ giữa các buổi. (Tỉ lệ TTS tụt từ ~90% xuống ~66% chính vì cache
   ghi trước điểm await đầu tiên.
 - **`pkill -f` theo đường tuyệt đối không trúng process chạy bằng đường tương đối** — kill
   theo cổng (xem mục "Chạy và dừng"). Đã làm cả một vòng test chạy trên server CŨ.
+- **Chrome headless KHÔNG phát được audio ⇒ không nghiệm thu được đường giọng nói.** `au.play()`
+  bị reject → `ended` không bắn → client kẹt ở `micTT === "bot"` → **mic không bao giờ mở**,
+  và màn hình trông y hệt "bot đang nói" mãi. `--autoplay-policy=no-user-gesture-required`,
+  `--mute-audio`, bỏ `--headless` đều KHÔNG cứu được (đã thử cả ba). Muốn kiểm đường giọng
+  nói thì **bỏ trình duyệt đi**: đẩy thẳng PCM16 16 kHz vào `/ws` theo từng khối ~85 ms
+  đúng nhịp thời gian thật, rồi `het_noi` — đó mới là thứ trình duyệt vẫn làm.
+- **Bộ đo trả lời TỨC THÌ đo ra số tệ hơn người thật.** Script gửi câu trả lời ngay sau khi
+  bot mở bài thì `suy_doan` (LLM + 4 TTS, ~5 s khi cache lạnh) chưa xong ⇒ log ghi `CHO …
+  đợi thêm 2798 ms` và TỔNG vọt lên 3 s. Người thật nghe bot đọc ~17 s rồi mới nói, lúc đó
+  nhánh đã nằm sẵn: đo lại với nhịp thật ra **0–3 ms**. Thấy TỔNG cao thì soi `CHO` trước
+  khi kết luận đường nóng chậm.
+- **`Page.captureScreenshot` của CDP treo bất chợt ở headless** — lúc được lúc không, cả khi
+  đã `fromSurface=False` hay bỏ `--disable-gpu`. Đừng để việc chụp ảnh chặn cả bài nghiệm
+  thu: bọc timeout, hỏng thì bỏ qua và chạy tiếp.
 - **Stream SSE của Gemini không về dần thật.** `streamGenerateContent?alt=sse` đo được: chữ
   đầu **908 ms**, xong **999 ms** — tức 91 ms chênh, không đáng gọi là stream. Đừng tốn công
   stream LLM ở đây; đòn thật là **câu đệm + TTS song song từng câu**.

@@ -11,20 +11,44 @@ nút thì chỉ còn ~300 ms cho chữ cuối, và nếu chữ tạm đã khớp
 
 Ngoài dự đoán (`khac`) thì mới đi đường đầy đủ LLM → TTS, trả lời ngắn rồi lái về bài.
 
+Từ 22/09 thêm một tầng nữa, theo FRD `ALP-FRD-001`: **bài học không còn đóng cứng**. Admin
+viết Master Prompt, hệ thống sinh ra giáo trình, sửa tay được, xuất bản; học viên chọn bài
+và học. Concept suy đoán trước không đổi — nó chỉ chuyển từ một bài cố định sang bài bất kỳ
+do admin tạo ra.
+
 ```
-.venv/bin/python server.py          # mở http://127.0.0.1:8877/
+.venv/bin/python server.py
+#   học viên → http://127.0.0.1:8877/
+#   admin    → http://127.0.0.1:8877/admin
 ```
+
+## Hai vai
+
+**Admin** (`/admin`): tạo sản phẩm → viết Master Prompt → **Sinh bài** (`google/gemini-3.8-flash`
+qua OpenRouter, ~19 s cho 5 nút) → soát và sửa tay từng nút → **Xuất bản**. Tab *Tiến độ* xem
+học viên đang ở nút nào, lượt gần nhất ra nhãn gì, mất bao nhiêu ms.
+
+**Học viên** (`/`): nhập tên → chọn bài đã xuất bản → học hands-free như cũ. Bài ở trạng thái
+`nhap` không hiện ra ở đây.
+
+Sinh bài đi qua OpenRouter vì nó **nằm ngoài đường nóng** — admin bấm nút rồi ngồi chờ. Đường
+nóng hội thoại vẫn gọi thẳng Google (nhanh hơn ~2×, đo ở `bench/`), không đụng tới.
 
 ## File
 
 | file | việc | ai viết |
 |---|---|---|
-| `engine.py` | máy trạng thái bài học + suy đoán trước + phân loại | lõi |
-| `models.py` | 3 hàm gọi API REST: `llm` (phân loại + sinh nhánh), `tts` | lõi |
+| `engine.py` | máy trạng thái bài học + suy đoán trước + phân loại; nhận giáo trình từ kho | lõi |
+| `kho.py` | đọc/ghi `du_lieu/`: sản phẩm và tiến độ học viên | lõi |
+| `soan.py` | Master Prompt → giáo trình, kèm cổng kiểm schema | lõi |
+| `models.py` | gọi API REST: `llm` (phân loại + sinh nhánh), `llm_soan` (OpenRouter), `tts` | lõi |
 | `nghe.py` | kênh nghe DẦN qua Gemini Live (`gemini-3.5-transcribe-live`): chữ tạm mỗi ~500 ms, chữ cuối ~320 ms sau khi hết audio | lõi |
-| `server.py` | WebSocket + phục vụ `index.html` | lõi |
-| `giaotrinh.json` | ~10 nút bài học tiếng Anh du lịch | agent |
-| `index.html` | một trang, hands-free: VAD năng lượng ở trình duyệt gác đường lên (có tiếng mới gửi, kèm đệm 400 ms trước đó), bịt mic khi bot phát, bấm vào bot để ngắt; nút giữ-để-nói là dự phòng | agent |
+| `server.py` | WebSocket (`/ws` học viên, `/ws-admin` quản trị) + phục vụ hai trang | lõi |
+| `giaotrinh.json` | ~10 nút bài tiếng Anh du lịch — nay chỉ là **hạt giống**, nạp vào kho thành sản phẩm `EN-DL` lần chạy đầu | agent |
+| `du_lieu/san_pham/*.json` | sản phẩm: master prompt + giáo trình + trạng thái | tự sinh |
+| `du_lieu/tien_do/*.json` | tiến độ từng học viên (ngoài git) | tự sinh |
+| `index.html` | một trang, hands-free: màn chọn bài, rồi VAD năng lượng ở trình duyệt gác đường lên (có tiếng mới gửi, kèm đệm 400 ms trước đó), bịt mic khi bot phát, bấm vào bot để ngắt; nút giữ-để-nói là dự phòng | agent |
+| `admin.html` | trang quản trị: sản phẩm, master prompt, sinh bài, sửa nút, xuất bản, tiến độ | agent |
 | `bench/` | đo model từng chặng, kết quả ở `bench/KET-QUA.md` | agent |
 | `log/phien-*.txt` | log từng bước cốt lõi của một phiên, để soi concept | tự sinh |
 | `cache/` | audio đã tổng hợp, khoá theo hash chữ | tự sinh |
@@ -35,7 +59,8 @@ Client → server:
 
 | message | ý |
 |---|---|
-| `{"type":"bat_dau"}` | bắt đầu (hoặc bắt đầu lại) bài học; thêm `"tiep":true` để mở lại đúng nút đang học sau khi tạm nghỉ |
+| `{"type":"ds_hoc"}` | xin danh sách bài **đã xuất bản** cho màn chọn |
+| `{"type":"bat_dau","san_pham":"EN-NH","hoc_vien":"Bé An"}` | bắt đầu (hoặc bắt đầu lại) bài học; thêm `"tiep":true` để mở lại đúng nút đang học sau khi tạm nghỉ (lấy từ `du_lieu/tien_do/` nếu tab đã đóng) |
 | **binary** | một KHỐI PCM16 mono 16 kHz thô (~85 ms), đẩy liên tục trong lúc giữ nút — server chuyển thẳng sang kênh nghe dần |
 | `{"type":"het_noi"}` | thả nút: chốt lượt. Chữ tạm đã khớp câu mục tiêu thì trả lời ngay, không chờ chữ cuối |
 | `{"type":"huy_noi"}` | tiếng quá ngắn, bỏ lượt |
@@ -57,6 +82,25 @@ Server → client:
 | `bot` với `nhanh:"nhac"` + MP3 | im 10 s sau khi bot nói xong: nhắc, đọc lại câu mục tiêu |
 | `bot` với `nhanh:"tam_nghi"` + MP3, rồi `{"type":"tam_nghi"}` | im 30 s: đóng phiên, trình duyệt hiện nút "Mở phiên học mới" |
 | `{"type":"ket_thuc"}` | hết bài |
+
+## Giao thức admin (`ws://127.0.0.1:8877/ws-admin`)
+
+Admin đi qua WebSocket chứ không phải REST vì `websockets.http11.Request` **không có trường
+`body`** — thư viện chỉ đọc request line và headers, nên POST không lấy được thân request.
+
+| client → server | server → client |
+|---|---|
+| `{"type":"ds"}` | `{"type":"ds","ds":[…]}` — mọi sản phẩm |
+| `{"type":"doc","ma":"EN-NH"}` | `{"type":"doc","sp":{…}}` — kèm giáo trình |
+| `{"type":"luu","sp":{ma,ten,master_prompt,so_nut}}` | `da_luu` |
+| `{"type":"sinh","ma":"EN-NH"}` | `dang` (đang gọi LLM) rồi `da_sinh` hoặc `loi` |
+| `{"type":"sua_nut","ma":…,"i":0,"nut":{…}}` hoặc `{"ten":…,"ket":…}` | `da_luu` hoặc `loi` |
+| `{"type":"xuat_ban","ma":…,"bat":true}` | `da_luu` hoặc `loi` |
+| `{"type":"xoa","ma":…}` | `ds` |
+| `{"type":"tien_do"}` hoặc `{"type":"tien_do","ma":…}` | `{"type":"tien_do","ds":[…]}` |
+
+`sua_nut` và `xuat_ban` đều chạy qua `soan.kiem()` — **sửa tay cũng không phá được giáo
+trình**, cùng một cổng chặn với lúc sinh.
 
 ## Định dạng `giaotrinh.json`
 

@@ -52,6 +52,24 @@
     padding:20px 26px; font-size:19px; font-weight:600; background:#34c759;
     box-shadow:0 8px 28px rgba(0,0,0,.18);
   }
+  /* màn chọn: ai học, học sản phẩm nào — che cả trang tới khi chọn xong */
+  #chon {
+    position:fixed; inset:0; z-index:20; background:var(--nen);
+    display:flex; flex-direction:column; padding:22px 18px calc(18px + env(safe-area-inset-bottom));
+    overflow-y:auto;
+  }
+  #chon h2 { margin:0 0 4px; font-size:19px; }
+  #chon p { margin:0 0 18px; color:var(--mo); font-size:14px; }
+  #chon label { display:block; font-size:12px; color:var(--mo); font-weight:600;
+                text-transform:uppercase; letter-spacing:.03em; margin-bottom:6px; }
+  #ten_hv { width:100%; padding:13px; font:inherit; border:1px solid var(--vien);
+            border-radius:12px; background:var(--the); margin-bottom:20px; }
+  .sp_the {
+    display:block; width:100%; text-align:left; background:var(--the); color:var(--chu);
+    border:1px solid var(--vien); border-radius:14px; padding:14px; margin-bottom:9px;
+  }
+  .sp_the b { display:block; font-size:16px; font-weight:600; margin-bottom:2px; }
+  .sp_the span { font-size:13px; color:var(--mo); }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -75,6 +93,15 @@
 </footer>
 
 <button id="tiep" hidden>Mở phiên học mới</button>
+
+<div id="chon">
+  <h2>Bắt đầu học</h2>
+  <p id="chon_tt">Đang tải danh sách bài học…</p>
+  <label for="ten_hv">Tên của bạn</label>
+  <input id="ten_hv" type="text" autocomplete="off" placeholder="Ví dụ: Bé An">
+  <label>Chọn bài học</label>
+  <div id="ds_sp"></div>
+</div>
 
 <audio id="au" playsinline></audio>
 
@@ -106,6 +133,8 @@
   var eNgat = $("ngat");
   var eMic = $("mic"), eBatDau = $("batdau"), eGo = $("go"), eLai = $("lai"), eNoiLai = $("noilai");
   var eTiep = $("tiep");
+  var eChon = $("chon"), eChonTT = $("chon_tt"), eTenHV = $("ten_hv"), eDsSp = $("ds_sp");
+  var maSP = null, hocVien = "";
   var au = $("au");
 
   var ws = null, batDauRoi = false, dangPhat = false, het = false, nghi = false;
@@ -200,6 +229,46 @@
     eNoiLai.hidden = mo;
   }
 
+  // ---------- màn chọn bài học ----------
+  function escHtml(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function veDsSp(ds) {
+    if (!ds.length) {
+      eChonTT.textContent = "Chưa có bài học nào được xuất bản. Vào trang /admin để tạo.";
+      eDsSp.innerHTML = "";
+      return;
+    }
+    eChonTT.textContent = "Chọn bài rồi bắt đầu nói. Mic mở suốt buổi, không phải bấm.";
+    var h = "";
+    ds.forEach(function (d) {
+      h += '<button class="sp_the" data-ma="' + escHtml(d.ma) + '"><b>' + escHtml(d.ten || d.ma)
+        + "</b><span>" + d.so_nut + " nút</span></button>";
+    });
+    eDsSp.innerHTML = h;
+    [].forEach.call(eDsSp.querySelectorAll(".sp_the"), function (b) {
+      b.onclick = function () { chonXong(b.dataset.ma, b.querySelector("b").textContent); };
+    });
+  }
+
+  function chonXong(ma, ten) {
+    maSP = ma;
+    hocVien = (eTenHV.value || "").trim();
+    try { localStorage.setItem("hv", hocVien); } catch (e) {}
+    eTen.textContent = ten;
+    eChon.hidden = true;
+    trangThai("Bấm Bắt đầu để học.");
+  }
+
+  /** Lệnh mở phiên — luôn mang theo học viên và sản phẩm đã chọn. */
+  function khoiTao(tiep) {
+    return { type: "bat_dau", san_pham: maSP, hoc_vien: hocVien, tiep: !!tiep };
+  }
+
+  try { eTenHV.value = localStorage.getItem("hv") || ""; } catch (e) {}
+
   // ---------- kết nối ----------
   function noi() {
     var giao = location.protocol === "https:" ? "wss:" : "ws:";
@@ -211,7 +280,8 @@
     ws.onopen = function () {
       trangThai(batDauRoi ? "Đã kết nối lại" : "Đã kết nối. Bấm Bắt đầu để học.");
       capNhat();
-      if (batDauRoi) { guiJson({ type: "bat_dau" }); }
+      if (batDauRoi) { guiJson(khoiTao(false)); }
+      else { guiJson({ type: "ds_hoc" }); }
     };
 
     ws.onmessage = function (ev) {
@@ -219,6 +289,8 @@
       var m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.ten) { eTen.textContent = m.ten; }
+
+      if (m.type === "ds_hoc") { veDsSp(m.ds || []); return; }
 
       if (m.type === "bot") {
         // `nhanh` có thể là "nhac" (bot nhắc) hay "tam_nghi" — cả hai vẫn là một lượt bot nói
@@ -599,7 +671,7 @@
     batDauRoi = true;
     eBatDau.hidden = true;
     eMic.hidden = false;
-    guiJson({ type: "bat_dau" });
+    guiJson(khoiTao(false));
     moGhi();                       // mic mở suốt phiên từ đây
     trangThai("Đang bắt đầu bài học...");
     capNhat();
@@ -613,7 +685,7 @@
     nghi = false;
     het = false;
     eTiep.hidden = true;
-    guiJson({ type: "bat_dau", tiep: true });   // server mở lại đúng nút đang học
+    guiJson(khoiTao(true));                     // server mở lại đúng nút đang học
     moGhi();
     trangThai("Đang mở lại bài học...");
     capNhat();
