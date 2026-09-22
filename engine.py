@@ -164,6 +164,12 @@ Chỉ chữ thuần để đưa vào máy đọc, không markdown, không emoji.
 # ---------------------------------------------------------------- phiên
 
 NHAC_SAU, TAM_NGHI_SAU = 10, 30      # giây im lặng sau khi bot nói xong → nhắc → tạm nghỉ
+
+# Hedge cho chặng phân loại: Jev chưa về sau bao nhiêu ms thì bắn thêm đường dự phòng.
+# Đo 22/09: Jev trung vị 420 ms, chậm nhất 642 ms → 900 ms nghĩa là đường hai gần như không
+# bao giờ chạy, chỉ cứu đúng những lượt Jev thật sự treo.
+HEDGE_MS = 900
+DUA_THANG: dict[str, int] = {}       # đường nào thắng bao nhiêu lần, để biết có đáng giữ cả hai
 TAM_NGHI = "Mình tạm nghỉ một chút nhé. Khi nào sẵn sàng, bạn bấm Mở phiên học mới để học tiếp."
 
 
@@ -336,6 +342,66 @@ class Phien:
                 return ti_le
         return None
 
+    async def _phan_loai_dua(self, nut, noi):
+        """Jev là đường chính; **quá `HEDGE_MS` mà chưa về thì bắn thêm** flash-lite song song
+        và lấy cái nào xong trước (FR-BOT-062: phải có dự phòng khi mô hình chính chậm hoặc lỗi).
+
+        Đây là *hedged request*, không phải chạy đua mù: đo 22/09 Jev trung vị 420 ms, nên
+        đường thứ hai hầu như không bao giờ được bắn — chỉ tốn thêm tiền đúng những lượt Jev
+        thật sự chậm. Chạy đua vô điều kiện sẽ tốn gấp đôi số lệnh để đổi lấy gần như không gì.
+
+        Trả (nhãn, cách, ms) hoặc (None, …) nếu cả hai đường đều không cho nhãn dùng được.
+        """
+        t0 = time.monotonic()
+        state = {"cau_muc_tieu": nut["muc_tieu"],
+                 "cach_noi_khac_van_dung": nut.get("chap_nhan", []),
+                 "nguoi_hoc_vua_noi": noi}
+
+        async def duong_jev():
+            nhan, tin = await models.jev_chon(state, TIEU_CHI, HUONG_DAN)
+            if nhan not in NHAN:
+                raise ValueError(f"Jev trả nhãn lạ «{nhan}»")
+            return "jev", nhan, tin
+
+        async def duong_llm():
+            raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi), max_tokens=64)
+            r = raw.strip().lower().replace(" ", "_")
+            nhan = next((n for n in NHAN if r.startswith(n)), None)
+            if not nhan:
+                raise ValueError(f"LLM trả chữ lạ «{raw}»")
+            return "llm", nhan, None
+
+        tasks = {asyncio.create_task(duong_jev())}
+        loi = []
+        han = HEDGE_MS / 1000
+        while tasks:
+            xong, cho = await asyncio.wait(tasks, timeout=han, return_when=asyncio.FIRST_COMPLETED)
+            if not xong and han is not None:             # Jev chậm → bắn thêm đường dự phòng
+                self.log("DUA", nut["id"], f"Jev chưa về sau {HEDGE_MS} ms",
+                         f"bắn thêm {models.CLASSIFY_MODEL}")
+                tasks = cho | {asyncio.create_task(duong_llm())}
+                han = None                                # từ giờ chờ tới khi có cái đầu tiên
+                continue
+            tasks = cho
+            for t in xong:
+                try:
+                    ten, nhan, tin = t.result()
+                except Exception as e:
+                    loi.append(repr(e))
+                    continue
+                for k in tasks:
+                    k.cancel()
+                ms = (time.monotonic() - t0) * 1000
+                DUA_THANG[ten] = DUA_THANG.get(ten, 0) + 1
+                cach = f"{ten}(tin cậy {tin:.2f})" if isinstance(tin, (int, float)) else ten
+                if len(DUA_THANG) > 1 or DUA_THANG.get("llm"):
+                    cach += f" [thắng: {' · '.join(f'{k}={v}' for k, v in DUA_THANG.items())}]"
+                return nhan, cach, ms
+        if loi:
+            self.log("LOI", nut["id"], "mọi đường phân loại hỏng", "; ".join(loi[:2]),
+                     f"→ rơi về {models.CLASSIFY_MODEL}")
+        return None, "", 0.0
+
     async def phan_loai(self, noi: str):
         """→ (nhãn, cách, ms). Khớp chuỗi trước: 0 ms, 0 đồng."""
         nut = self.nut()
@@ -345,24 +411,23 @@ class Phien:
         if not LATIN.search(noi):
             # STT từng trả «तुम हटवा» cho một tiếng ồn → LLM chấm "sai" oan. Không Latin = không nghe rõ.
             return "lac_de", "chữ không Latin, coi là không nghe rõ", 0.0
-        t0 = time.monotonic()
-        try:
-            nhan, tin = await models.jev_chon(
-                {"cau_muc_tieu": nut["muc_tieu"],
-                 "cach_noi_khac_van_dung": nut.get("chap_nhan", []),
-                 "nguoi_hoc_vua_noi": noi},
-                TIEU_CHI, HUONG_DAN)
-            ms = (time.monotonic() - t0) * 1000
-            if nhan in NHAN:
-                # Ghi `confidence` để sau này biết có đáng leo thang lên model lớn không.
-                # Đo 22/09: 18/18 ca đúng, nên chưa leo thang; nhưng vài ca `lac_de` chỉ 0,63.
-                return nhan, f"jev(tin cậy {tin:.2f})" if isinstance(tin, (int, float)) else "jev", ms
-            self.log("LOI", nut["id"], f"Jev trả nhãn lạ «{nhan}»", "→ rơi về LLM")
-        except Exception as e:
-            self.log("LOI", nut["id"], f"Jev hỏng: {e!r}", f"→ rơi về {models.CLASSIFY_MODEL}")
+        nhan, cach, ms = await self._phan_loai_dua(nut, noi)
+        if nhan:
+            return nhan, cach, ms
 
         t0 = time.monotonic()
-        raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi), max_tokens=64)
+        try:
+            raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi), max_tokens=64)
+        except Exception as e:
+            # Mọi model đều hỏng. FR-BOT-062: dùng phản hồi dự phòng an toàn chứ đừng để
+            # lượt học bay mất. `lac_de` là nhãn an toàn nhất — audio đã sinh sẵn, và bot
+            # chỉ kéo người học về bài, không mắng ai và không khen oan.
+            ms = (time.monotonic() - t0) * 1000
+            self.log("LOI", nut["id"], f"mọi đường phân loại hỏng: {e!r}",
+                     "→ dùng lac_de (dự phòng an toàn)")
+            kho.them_canh_bao("al_b09", "Suy giảm hiệu năng",
+                              f"mọi model phân loại đều lỗi: {e}", self.hoc_vien, self.ma_sp, nut["id"])
+            return "lac_de", "du_phong_an_toan", ms
         ms = (time.monotonic() - t0) * 1000
         # So 3 chữ đầu: "lac_de" từng bị cắt thành "lac" khi max_tokens quá nhỏ, và mọi
         # chữ lạ đều rơi về `khac` (đường đầy đủ) — an toàn nhưng chậm, nên phải soát log.

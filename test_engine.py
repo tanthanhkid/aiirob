@@ -303,3 +303,46 @@ def test_lech_chu_de_chi_bao_MOT_lan_moi_buoi():
     p.soi_canh_bao(GT["nut"][0], "lac_de", 100)
     p.soi_canh_bao(GT["nut"][0], "lac_de", 100)
     assert sum(1 for c in kho.ds_canh_bao() if c["ma"] == "al_b01") == 1
+
+
+# ---------------------------------------------------------------- chạy đua / hedge
+
+def test_jev_nhanh_thi_khong_ban_duong_hai(monkeypatch):
+    """Jev trung vị 420 ms nên đường hai gần như không bao giờ chạy — đừng tốn gấp đôi lệnh."""
+    goi_llm = []
+    async def llm_dem(*a, **kw):
+        goi_llm.append(1)
+        return "khac"
+    monkeypatch.setattr(models, "llm", llm_dem)
+    NHAN_GIA[0] = "doi_cau"
+    nhan, cach, _ = chay(phien().phan_loai("Đổi câu khác đi"))
+    assert nhan == "doi_cau" and "jev" in cach
+    assert not goi_llm, "Jev về kịp thì không được gọi LLM"
+
+
+def test_jev_treo_thi_duong_hai_cuu_duoc(monkeypatch):
+    async def jev_treo(*a, **kw):
+        await asyncio.sleep(30)
+    monkeypatch.setattr(models, "jev_chon", jev_treo)
+    monkeypatch.setattr(engine, "HEDGE_MS", 50)          # rút ngắn để test chạy nhanh
+    async def llm_nhanh(model, prompt, json_out=False, max_tokens=400):
+        return "nghe_lai"
+    monkeypatch.setattr(models, "llm", llm_nhanh)
+    nhan, cach, _ = chay(phien().phan_loai("Nói lại giùm tôi"))
+    assert nhan == "nghe_lai" and "llm" in cach
+
+
+def test_moi_duong_hong_thi_dung_du_phong_an_toan(monkeypatch):
+    """FR-BOT-062: mọi model lỗi thì dùng phản hồi dự phòng an toàn, đừng để lượt bay mất.
+
+    `lac_de` là nhãn an toàn nhất: audio đã sinh sẵn, bot chỉ kéo về bài — không mắng ai
+    vì nói sai, cũng không khen oan.
+    """
+    async def hong(*a, **kw):
+        raise RuntimeError("sập")
+    monkeypatch.setattr(models, "jev_chon", hong)
+    monkeypatch.setattr(models, "llm", hong)
+    monkeypatch.setattr(engine, "HEDGE_MS", 50)
+    nhan, cach, _ = chay(phien(hoc_vien="Bé An", ma_sp="EN-X").phan_loai("Cho hỏi một câu"))
+    assert nhan == "lac_de" and cach == "du_phong_an_toan"
+    assert any(c["ma"] == "al_b09" for c in kho.ds_canh_bao()), "phải bắn cảnh báo hiệu năng"
