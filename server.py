@@ -22,6 +22,7 @@ import kho
 import models
 import nghe
 import soan
+import xep_loai
 
 HERE = pathlib.Path(__file__).parent
 _args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -63,6 +64,7 @@ class KetNoi:
         self.nut_cu = 0                 # nút đang học lúc tạm nghỉ, để mở lại đúng chỗ
         self.dang_luot = False          # lượt đang được xử lý → bỏ het_noi tới muộn
         self.ma_sp = self.hoc_vien = None
+        self.xl = None                  # phiên kiểm tra xếp loại, nếu đang làm
 
     async def gui(self, *msgs):
         for m in msgs:
@@ -126,6 +128,18 @@ class KetNoi:
         finally:
             self.dang_luot = False
 
+    async def _xl_hoi(self, nhan_truoc=None, buoc=None):
+        """Câu hỏi kế của bài xếp loại, kèm audio (dùng lại cache TTS như buổi học thường)."""
+        nut = self.xl.nhiem_vu_ke()
+        sp = self.xl.bac_hien_tai()
+        dan = {"len": "Tốt lắm, mình thử câu khó hơn nhé. ",
+               "xuong": "Mình thử câu dễ hơn nhé. ",
+               "xac_nhan": "Mình xác nhận thêm một lượt nữa nhé. "}.get(buoc, "")
+        text = dan + nut["bot"]
+        mp3 = await engine.tts_cache(text, self.xl.log, f"xl/{nut['id']}")
+        return ({"type": "xep_loai_hoi", "text": text, "nut": nut["id"], "bac": sp["ten"],
+                 "vong": self.xl.vong, "nhan_truoc": nhan_truoc}, mp3)
+
     async def chu_tam(self, t):
         """Chữ tạm về trong lúc bé còn nói. Khớp câu mục tiêu rồi thì kết lượt NGAY —
         đây là lớp kết thúc mà chỉ concept này có: không chờ lặng 800 ms, không chờ thả nút."""
@@ -152,6 +166,36 @@ class KetNoi:
             await self.gui({"type": "ds_hoc", "ds": ds,
                             "siet": kho.doc_cau_hinh().get("siet_quyen", False)})
             return
+        # ---- kiểm tra xếp loại (FR-ADM-060…065) ---------------------------
+        if loai == "xep_loai_mo":
+            self.hoc_vien = m.get("hoc_vien") or self.hoc_vien
+            self.xl = xep_loai.PhienXepLoai(self.hoc_vien, engine.Log())
+            if not self.xl.co_bai():
+                return await self.gui({"type": "trang_thai",
+                                       "text": "Chưa có bài nào xuất bản để xếp loại"})
+            self.xl.mo_vong()
+            return await self.gui(*await self._xl_hoi())
+
+        if loai == "xep_loai_noi":
+            if not getattr(self, "xl", None) or self.xl.xong:
+                return await self.gui({"type": "trang_thai", "text": "Chưa mở bài xếp loại"})
+            nut = self.xl.nhiem_vu_ke()
+            # Chấm bằng CHÍNH bộ chấm của buổi học: khớp chuỗi trước, không khớp thì Jev.
+            # Dùng bộ chấm khác là hai chỗ chấm theo hai luật, và lệch sẽ không ai thấy.
+            p = engine.Phien.__new__(engine.Phien)
+            p.log, p.nut_ds, p.i = self.xl.log, [nut], 0
+            p.hoc_vien = p.ma_sp = None
+            nhan, cach, ms = await p.phan_loai(m.get("text") or "")
+            self.xl.log("XEP_LOAI", nut["id"], f"«{m.get('text')}»", nhan, cach, f"{ms:.0f} ms")
+            buoc = self.xl.cham(nhan == "dung")
+            if buoc == "tiep":
+                return await self.gui(*await self._xl_hoi(nhan))
+            if buoc in ("len", "xuong", "xac_nhan"):
+                self.xl.mo_vong()
+                return await self.gui(*await self._xl_hoi(nhan, buoc))
+            kl = self.xl.ket_luan()
+            return await self.gui({"type": "xep_loai_xong", "ket_luan": kl})
+
         if loai == "bat_dau":
             self.thoi_canh()
             if self.tai is not None:
@@ -266,7 +310,7 @@ class Admin:
                     f"Đã có sản phẩm mã «{sp['ma']}» ({cu.get('ten') or 'chưa đặt tên'}). "
                     "Chọn mã khác, hoặc mở sản phẩm đó ra sửa."})
             cu = cu or {}
-            cu.update({k: sp[k] for k in ("ma", "ten", "master_prompt", "so_nut") if k in sp})
+            cu.update({k: sp[k] for k in ("ma", "ten", "master_prompt", "so_nut", "bac") if k in sp})
             await self.gui({"type": "da_luu", "sp": kho.ghi_sp(cu)})
 
         elif loai == "sinh":
