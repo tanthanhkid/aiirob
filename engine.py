@@ -182,6 +182,7 @@ class Phien:
         self.lan_sai = 0
         self.hoc_vien, self.ma_sp = hoc_vien, ma_sp
         self.lich_su = []              # mọi lượt trong buổi, để chấm cuối bài có dẫn chứng
+        self._da_bao_b01 = False       # cảnh báo lệch chủ đề: một buổi báo một lần
         self.nhanh: dict[int, asyncio.Task] = {}   # i → task trả {nhãn: (chữ, mp3)}
         self.log("BAT_DAU", gt.get("ten", "?"), f"{len(self.nut_ds)} nút",
                  f"sản phẩm={ma_sp}", f"học viên={hoc_vien or '(không ghi tên)'}",
@@ -199,6 +200,37 @@ class Phien:
 
     def ghi_tien_do(self, xong=False, luot=None):
         kho.ghi_td(self.hoc_vien, self.ma_sp, self.i, xong, luot, log=self.log)
+
+    def soi_canh_bao(self, nut, nhan, tong_ms):
+        """Ba cảnh báo của FRD mục 3.10, đo từ chính dữ liệu lượt vừa xong.
+
+        AL-B01 lệch chủ đề · AL-B06 lặp lại/treo · AL-B09 suy giảm hiệu năng. Chỉ những
+        loại mà dữ liệu ĐÃ CÓ SẴN — cái nào phải đo thêm thì để lại chứ không đoán.
+        """
+        ng = kho.nguong()
+        nut_id = nut["id"]          # nút của LƯỢT VỪA XỬ LÝ — `self.i` có thể đã vượt cuối bài
+
+        if tong_ms > ng["al_b09_tre_ms"]:
+            cb = kho.them_canh_bao("al_b09", "Suy giảm hiệu năng",
+                                   f"một lượt mất {tong_ms:.0f} ms, vượt ngưỡng {ng['al_b09_tre_ms']} ms",
+                                   self.hoc_vien, self.ma_sp, nut_id)
+            self.log("CANH_BAO", cb["ma"], cb["muc"], cb["chi_tiet"])
+
+        if nhan == "sai" and self.lan_sai >= ng["al_b06_sai_lien_tiep"]:
+            cb = kho.them_canh_bao("al_b06", "Lặp lại / treo hội thoại",
+                                   f"sai {self.lan_sai} lần liên tiếp ở cùng nút {nut_id}",
+                                   self.hoc_vien, self.ma_sp, nut_id)
+            self.log("CANH_BAO", cb["ma"], cb["muc"], cb["chi_tiet"])
+
+        lech = [l for l in self.lich_su if l["nhan"] in ("lac_de", "khac")]
+        n = len(self.lich_su)
+        if n >= 4 and (len(lech) / n > ng["al_b01_lech_ti_le"]
+                       or len(lech) > ng["al_b01_lech_so_lan"]) and not self._da_bao_b01:
+            self._da_bao_b01 = True          # một buổi báo một lần, đừng làm ngập hàng đợi
+            cb = kho.them_canh_bao("al_b01", "Lệch chủ đề vượt ngưỡng",
+                                   f"{len(lech)}/{n} lượt lệch ({len(lech) / n:.0%}) trong buổi",
+                                   self.hoc_vien, self.ma_sp, nut_id)
+            self.log("CANH_BAO", cb["ma"], cb["muc"], cb["chi_tiet"])
 
     async def cham_buoi(self):
         """Chấm cả buổi theo rubric, cuối bài. Ngoài đường nóng — người học đã nghe lời kết.
@@ -414,6 +446,7 @@ class Phien:
         # Student State: năng lực + lỗi hay mắc + hàng đợi Leitner. Lỗi ghi theo
         # `loi_thuong_gap` của nút — đây là giới hạn đã biết của concept (nhánh `sai` sinh
         # TRƯỚC khi biết sai chỗ nào), không phải lỗi thật vừa xảy ra.
+        self.soi_canh_bao(nut, nhan, tong)
         kho.cap_nhat_hoc(self.hoc_vien, self.ma_sp, nut["id"], nhan,
                          loi_mac=(nut.get("loi_thuong_gap") or [None])[0] if nhan == "sai" else None,
                          log=self.log)

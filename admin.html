@@ -70,6 +70,7 @@
     <button id="tSp" class="on">Sản phẩm</button>
     <button id="tTd">Tiến độ</button>
     <button id="tQu">Quyền</button>
+    <button id="tCb">Cảnh báo</button>
     <a href="/" target="_blank"><button>Mở trang học viên ↗</button></a>
   </div>
 </header>
@@ -156,6 +157,26 @@
 
       <div id="bangQu"></div>
     </div>
+
+    <div id="khungCb" hidden>
+      <div class="the">
+        <h3>Ngưỡng kích hoạt <span class="mo">— FRD mục 3.10, ba loại mà dữ liệu đã có sẵn</span></h3>
+        <div class="hang">
+          <label style="text-transform:none">AL-B01 tỷ lệ lệch</label>
+          <input id="ngLech" type="number" step="0.05" min="0" max="1" style="flex:0 0 90px">
+          <label style="text-transform:none">AL-B06 sai liên tiếp</label>
+          <input id="ngSai" type="number" min="2" style="flex:0 0 80px">
+          <label style="text-transform:none">AL-B09 trễ (ms)</label>
+          <input id="ngTre" type="number" min="500" step="500" style="flex:0 0 100px">
+          <button class="chinh" id="bNguong">Lưu ngưỡng</button>
+        </div>
+      </div>
+      <div class="hang" style="margin-bottom:11px">
+        <b>Hàng đợi cảnh báo</b><span style="flex:1"></span>
+        <button id="bLamMoiCb">Làm mới</button>
+      </div>
+      <div id="bangCb"></div>
+    </div>
   </section>
 </main>
 
@@ -207,6 +228,7 @@
     else if (m.type === "loi") { bao(m.text, "loi"); khoa(false); }
     else if (m.type === "tien_do") { veTd(m.ds); }
     else if (m.type === "quyen_ds") { veQuyen(m); if (m.text) bao(m.text, "ok"); }
+    else if (m.type === "canh_bao_ds") { veCb(m); if (m.text) bao(m.text, "ok"); }
     else if (m.type === "thu_bot") {
       var phu = m.do ? (m.nhanh + " · " + (m.do.trung ? "audio sinh sẵn" : "đường đầy đủ")
         + " · " + m.do.cach + " · " + m.do.tong_ms + " ms") : m.nut;
@@ -447,21 +469,63 @@
     guiWs({ type: "quyen_ghi", hoc_vien: hv, quyen: q });
   };
 
+  // ---------- cảnh báo ----------
+  var MUC_MAU = { nghiem_trong: "#b60205", cao: "#d93f0b", trung_binh: "#a35200", thap: "#8a8a8e" };
+
+  function veCb(m) {
+    if (m.nguong) {
+      $("ngLech").value = m.nguong.al_b01_lech_ti_le;
+      $("ngSai").value = m.nguong.al_b06_sai_lien_tiep;
+      $("ngTre").value = m.nguong.al_b09_tre_ms;
+    }
+    var ds = m.ds || [];
+    if (!ds.length) { $("bangCb").innerHTML = '<div class="mo">Chưa có cảnh báo nào.</div>'; return; }
+    var h = "<table><tr><th>Mã</th><th>Cảnh báo</th><th>Chi tiết</th><th>Học viên</th>"
+      + "<th>Lúc</th><th>Trạng thái</th></tr>";
+    ds.forEach(function (c, i) {
+      h += "<tr><td><span class=ma>" + esc(c.ma) + "</span></td>"
+        + '<td><b style="color:' + (MUC_MAU[c.muc] || "#000") + '">' + esc(c.ten) + "</b><br>"
+        + '<span class=mo>' + esc(c.muc) + "</span></td>"
+        + "<td>" + esc(c.chi_tiet) + (c.nut ? ' <span class=ma>' + esc(c.nut) + "</span>" : "") + "</td>"
+        + "<td>" + esc(c.hoc_vien || "—") + "<br><span class=mo>" + esc(c.san_pham || "") + "</span></td>"
+        + "<td class=mo>" + esc(c.luc) + "</td>"
+        + "<td>" + (c.trang_thai === "moi"
+            ? '<button data-cb="' + i + '">Đã xử lý</button>'
+            : "<span class=mo>" + esc(c.trang_thai) + "</span>") + "</td></tr>";
+    });
+    $("bangCb").innerHTML = h + "</table>";
+    [].forEach.call($("bangCb").querySelectorAll("[data-cb]"), function (b) {
+      b.onclick = function () { guiWs({ type: "canh_bao_dong", i: +b.dataset.cb }); };
+    });
+  }
+
+  $("bLamMoiCb").onclick = function () { guiWs({ type: "canh_bao_ds" }); };
+  $("bNguong").onclick = function () {
+    guiWs({ type: "nguong_ghi", nguong: {
+      al_b01_lech_ti_le: parseFloat($("ngLech").value),
+      al_b06_sai_lien_tiep: parseInt($("ngSai").value, 10),
+      al_b09_tre_ms: parseInt($("ngTre").value, 10) } });
+  };
+
   function doiTab(t) {
     tab = t;
     $("tSp").className = t === "sp" ? "on" : "";
     $("tTd").className = t === "td" ? "on" : "";
     $("tQu").className = t === "qu" ? "on" : "";
+    $("tCb").className = t === "cb" ? "on" : "";
     $("khungSp").hidden = t !== "sp";
     $("khungTd").hidden = t !== "td";
     $("khungQu").hidden = t !== "qu";
+    $("khungCb").hidden = t !== "cb";
     $("ds").hidden = t !== "sp";
     if (t === "td") guiWs({ type: "tien_do" });
     if (t === "qu") guiWs({ type: "quyen_ds" });
+    if (t === "cb") guiWs({ type: "canh_bao_ds" });
   }
   $("tSp").onclick = function () { doiTab("sp"); };
   $("tTd").onclick = function () { doiTab("td"); };
   $("tQu").onclick = function () { doiTab("qu"); };
+  $("tCb").onclick = function () { doiTab("cb"); };
 
   noi();
 })();

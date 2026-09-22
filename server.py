@@ -347,6 +347,22 @@ class Admin:
                             "san_pham": [d["ma"] for d in kho.ds_san_pham()],
                             "text": f"Đã lưu quyền cho «{m['hoc_vien']}»"})
 
+        # ---- cảnh báo (FRD mục 3.10) --------------------------------------
+        elif loai == "canh_bao_ds":
+            await self.gui({"type": "canh_bao_ds", "ds": kho.ds_canh_bao(),
+                            "nguong": kho.nguong()})
+
+        elif loai == "canh_bao_dong":
+            kho.dong_canh_bao(int(m["i"]), m.get("trang_thai") or "da_xu_ly")
+            await self.gui({"type": "canh_bao_ds", "ds": kho.ds_canh_bao(),
+                            "nguong": kho.nguong(), "text": "Đã cập nhật cảnh báo"})
+
+        elif loai == "nguong_ghi":
+            c = kho.ghi_cau_hinh({"nguong": {**(kho.doc_cau_hinh().get("nguong") or {}), **m["nguong"]}})
+            self.log("NGUONG", json.dumps(m["nguong"], ensure_ascii=False))
+            await self.gui({"type": "canh_bao_ds", "ds": kho.ds_canh_bao(),
+                            "nguong": kho.nguong(), "text": "Đã lưu ngưỡng"})
+
         elif loai == "siet_quyen":
             c = kho.ghi_cau_hinh({"siet_quyen": bool(m.get("bat"))})
             self.log("QUYEN", "siết quyền", "BẬT" if c["siet_quyen"] else "tắt")

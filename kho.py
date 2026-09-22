@@ -324,6 +324,65 @@ def co_quyen(hv: str, ma: str) -> tuple[bool, str]:
     return False, f"«{hv}» chưa được cấp quyền dùng sản phẩm này"
 
 
+# ---------------------------------------------------------------- cảnh báo (FRD mục 3.10)
+
+# Ba loại đáng làm trước vì DỮ LIỆU ĐÃ CÓ SẴN trong log từng lượt.
+NGUONG_MAC_DINH = {
+    "al_b01_lech_ti_le": 0.20,    # tỷ lệ lượt off-topic trong một buổi (mặc định 20% theo FRD)
+    "al_b01_lech_so_lan": 3,      # hoặc phải chuyển hướng quá 3 lần
+    "al_b06_sai_lien_tiep": 4,    # lặp lại / treo: sai liên tiếp ở CÙNG một nút
+    "al_b09_tre_ms": 3000,        # suy giảm hiệu năng: một lượt vượt ngưỡng này
+}
+MUC = {"al_b01": "trung_binh", "al_b06": "trung_binh", "al_b09": "cao"}
+
+
+def nguong() -> dict:
+    return {**NGUONG_MAC_DINH, **(doc_cau_hinh().get("nguong") or {})}
+
+
+def them_canh_bao(ma_al: str, ten: str, chi_tiet: str, hv=None, sp=None, nut=None) -> dict:
+    _mkdir()
+    p = DU_LIEU / "canh_bao.json"
+    try:
+        ds = json.loads(p.read_text()) if p.exists() else []
+    except Exception:
+        ds = []
+    cb = {"ma": ma_al, "ten": ten, "muc": MUC.get(ma_al, "thap"), "chi_tiet": chi_tiet,
+          "hoc_vien": hv, "san_pham": sp, "nut": nut,
+          "trang_thai": "moi", "luc": bay_gio()}
+    ds.append(cb)
+    _ghi_json_list(p, ds[-500:])            # giữ 500 bản ghi gần nhất, POC không cần hơn
+    return cb
+
+
+def ds_canh_bao() -> list[dict]:
+    p = DU_LIEU / "canh_bao.json"
+    try:
+        return list(reversed(json.loads(p.read_text()))) if p.exists() else []
+    except Exception:
+        return []
+
+
+def dong_canh_bao(i: int, trang_thai="da_xu_ly"):
+    """`i` là chỉ số trong danh sách ĐÃ ĐẢO (mới nhất trước), đúng thứ tự admin thấy."""
+    p = DU_LIEU / "canh_bao.json"
+    try:
+        ds = json.loads(p.read_text())
+    except Exception:
+        return
+    j = len(ds) - 1 - i
+    if 0 <= j < len(ds):
+        ds[j]["trang_thai"] = trang_thai
+        ds[j]["xu_ly_luc"] = bay_gio()
+        _ghi_json_list(p, ds)
+
+
+def _ghi_json_list(p: pathlib.Path, ds: list):
+    tam = p.with_suffix(p.suffix + ".tam")
+    tam.write_text(json.dumps(ds, ensure_ascii=False, indent=1))
+    os.replace(tam, p)
+
+
 # ---------------------------------------------------------------- seed
 
 def seed():

@@ -273,3 +273,33 @@ def test_thu_hoi_quyen_giua_phien_thi_con_quyen_thanh_False():
     assert p.con_quyen()[0] is True
     kho.ghi_quyen("Bé An", [])                      # CSKH thu hồi giữa buổi
     assert p.con_quyen()[0] is False
+
+
+# ---------------------------------------------------------------- cảnh báo
+
+def test_tre_qua_nguong_thi_sinh_al_b09():
+    p = phien(hoc_vien="Bé An", ma_sp="EN-X")
+    p.soi_canh_bao(GT["nut"][0], "dung", 9999)
+    assert any(c["ma"] == "al_b09" for c in kho.ds_canh_bao())
+
+
+def test_tre_duoi_nguong_thi_khong_sinh_gi():
+    p = phien(hoc_vien="Bé An", ma_sp="EN-X")
+    p.soi_canh_bao(GT["nut"][0], "dung", 100)
+    assert not kho.ds_canh_bao()
+
+
+def test_sai_lien_tiep_qua_nguong_thi_sinh_al_b06():
+    p = phien(hoc_vien="Bé An", ma_sp="EN-X")
+    p.lan_sai = kho.NGUONG_MAC_DINH["al_b06_sai_lien_tiep"]
+    p.soi_canh_bao(GT["nut"][0], "sai", 100)
+    assert any(c["ma"] == "al_b06" for c in kho.ds_canh_bao())
+
+
+def test_lech_chu_de_chi_bao_MOT_lan_moi_buoi():
+    """Báo mỗi lượt là làm ngập hàng đợi, đúng rủi ro FRD nêu ở mục 9.4."""
+    p = phien(hoc_vien="Bé An", ma_sp="EN-X")
+    p.lich_su = [{"nhan": "lac_de", "nguoi": "x"}] * 4
+    p.soi_canh_bao(GT["nut"][0], "lac_de", 100)
+    p.soi_canh_bao(GT["nut"][0], "lac_de", 100)
+    assert sum(1 for c in kho.ds_canh_bao() if c["ma"] == "al_b01") == 1

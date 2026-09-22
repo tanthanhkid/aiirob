@@ -257,3 +257,34 @@ def test_ghi_diem_noi_them_vao_lich_su():
     kho.ghi_diem("Bé An", "EN-X", {"tong": 80, "dat": True})
     d = kho.doc_td("Bé An", "EN-X")
     assert len(d["diem"]) == 2 and d["diem"][-1]["tong"] == 80 and d["diem"][0]["luc"]
+
+
+# ---------------------------------------------------------------- cảnh báo
+
+def test_them_va_doc_canh_bao():
+    kho.them_canh_bao("al_b01", "Lệch chủ đề", "3/6 lượt", "Bé An", "EN-X", "n01")
+    ds = kho.ds_canh_bao()
+    assert len(ds) == 1 and ds[0]["muc"] == "trung_binh" and ds[0]["trang_thai"] == "moi"
+
+
+def test_canh_bao_moi_nhat_dung_truoc():
+    kho.them_canh_bao("al_b01", "cũ", "x")
+    kho.them_canh_bao("al_b09", "mới", "y")
+    assert kho.ds_canh_bao()[0]["ten"] == "mới"
+
+
+def test_dong_canh_bao_theo_chi_so_da_dao():
+    """Admin thấy danh sách mới-nhất-trước, nên chỉ số phải khớp thứ tự đó."""
+    kho.them_canh_bao("al_b01", "cũ", "x")
+    kho.them_canh_bao("al_b09", "mới", "y")
+    kho.dong_canh_bao(0)
+    ds = kho.ds_canh_bao()
+    assert ds[0]["ten"] == "mới" and ds[0]["trang_thai"] == "da_xu_ly"
+    assert ds[1]["trang_thai"] == "moi", "không được đóng nhầm cái khác"
+
+
+def test_nguong_lay_mac_dinh_roi_bi_ghi_de():
+    assert kho.nguong()["al_b09_tre_ms"] == kho.NGUONG_MAC_DINH["al_b09_tre_ms"]
+    kho.ghi_cau_hinh({"nguong": {"al_b09_tre_ms": 999}})
+    assert kho.nguong()["al_b09_tre_ms"] == 999
+    assert kho.nguong()["al_b06_sai_lien_tiep"] == kho.NGUONG_MAC_DINH["al_b06_sai_lien_tiep"]
