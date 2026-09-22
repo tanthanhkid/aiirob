@@ -20,7 +20,12 @@ do admin tạo ra.
 .venv/bin/python server.py
 #   học viên → http://127.0.0.1:8877/
 #   admin    → http://127.0.0.1:8877/admin
+
+.venv/bin/python server.py --lan     # mở ra cả mạng LAN (xem cảnh báo bên dưới)
 ```
+
+**Mặc định chỉ máy này nghe được.** `/ws-admin` có lệnh `xoa` không hoàn tác được và
+không có xác thực, nên muốn người khác trong mạng vào thì phải nêu rõ bằng `--lan`.
 
 ## Hai vai
 

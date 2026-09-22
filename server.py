@@ -23,7 +23,13 @@ import nghe
 import soan
 
 HERE = pathlib.Path(__file__).parent
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8877
+_args = [a for a in sys.argv[1:] if not a.startswith("--")]
+PORT = int(_args[0]) if _args else 8877
+
+# Mặc định CHỈ máy này. `/ws-admin` có lệnh `xoa` không hoàn tác được và không có xác thực,
+# nên bind 0.0.0.0 phải là việc người chạy nêu rõ, không phải mặc định lặng lẽ.
+MO_LAN = "--lan" in sys.argv
+HOST = "0.0.0.0" if MO_LAN else "127.0.0.1"
 
 
 def _html(ten):
@@ -298,10 +304,12 @@ async def vao(ws):
 
 async def main():
     kho.seed()
-    async with serve(vao, "0.0.0.0", PORT, process_request=trang,
+    async with serve(vao, HOST, PORT, process_request=trang,
                      max_size=20 * 1024 * 1024):
         print(f"học viên: http://127.0.0.1:{PORT}/      admin: http://127.0.0.1:{PORT}/admin")
-        print(f"(log: log/phien-*.txt · dữ liệu: du_lieu/)")
+        print("⚠ ĐANG MỞ RA CẢ MẠNG LAN (--lan): /admin không có xác thực, ai cùng mạng cũng xoá được sản phẩm"
+              if MO_LAN else f"chỉ máy này nghe được (thêm --lan để mở ra mạng LAN)")
+        print("(log: log/phien-*.txt · dữ liệu: du_lieu/)")
         await asyncio.Future()
 
 

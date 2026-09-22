@@ -48,10 +48,14 @@ người sẽ đè tiến độ của nhau mà không báo gì.
 ## Chạy và dừng
 
 ```sh
-.venv/bin/python server.py
+.venv/bin/python server.py           # chỉ 127.0.0.1
+.venv/bin/python server.py --lan     # mở ra mạng LAN
 #   học viên → http://127.0.0.1:8877/
 #   admin    → http://127.0.0.1:8877/admin
 ```
+
+**Mặc định bind `127.0.0.1`, không phải `0.0.0.0`.** `/admin` và `/ws-admin` không có xác
+thực và lệnh `xoa` không hoàn tác được — mở ra LAN phải là việc người chạy nêu rõ.
 
 **Cổng 8877, không phải 8765** — 8765 đã có process khác trên máy giữ.
 
