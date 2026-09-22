@@ -27,6 +27,18 @@ do admin tạo ra.
 **Mặc định chỉ máy này nghe được.** `/ws-admin` có lệnh `xoa` không hoàn tác được và
 không có xác thực, nên muốn người khác trong mạng vào thì phải nêu rõ bằng `--lan`.
 
+## Test
+
+```sh
+.venv/bin/python -m pytest -q        # 57 test, ~0,15 s, KHÔNG gọi API nào
+```
+
+`test_engine.py` thay `models.llm`, `models.jev_chon`, `models.tts` bằng hàm giả — cái đang
+kiểm là **máy trạng thái** (cổng khớp chuỗi, chuyển nút, đếm lần sai, đường lui khi Jev
+hỏng), không phải chất lượng model. Kịch bản nhiều lượt phải đi qua `kich_ban()`: gọi
+`asyncio.run` nhiều lần là mỗi lượt một event loop mới, task `suy_doan` của lượt trước bị
+huỷ và lượt sau chết với `CancelledError`.
+
 ## Hai vai
 
 **Admin** (`/admin`): tạo sản phẩm → viết Master Prompt → **Sinh bài** (`google/gemini-3.8-flash`

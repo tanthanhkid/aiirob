@@ -1,0 +1,160 @@
+"""Test `kho.py` — vòng đời sản phẩm và tiến độ. KHÔNG gọi API nào.
+
+Mỗi test chạy trên thư mục tạm riêng: `du_lieu/` thật có sản phẩm đang dùng, test mà ghi
+vào đó là vừa bẩn dữ liệu vừa cho kết quả phụ thuộc thứ tự chạy.
+"""
+import json
+import pathlib
+
+import pytest
+
+import kho
+
+
+@pytest.fixture(autouse=True)
+def kho_tam(tmp_path, monkeypatch):
+    monkeypatch.setattr(kho, "DU_LIEU", tmp_path)
+    monkeypatch.setattr(kho, "SAN_PHAM", tmp_path / "san_pham")
+    monkeypatch.setattr(kho, "TIEN_DO", tmp_path / "tien_do")
+    kho._mkdir()
+    return tmp_path
+
+
+def sp(ma="EN-X", **kw):
+    d = {"ma": ma, "ten": "Bài thử", "master_prompt": "prompt", "so_nut": 2,
+         "giaotrinh": {"ten": "t", "ket": "k", "nut": [{"id": "n01"}, {"id": "n02"}]}}
+    d.update(kw)
+    return d
+
+
+# ---------------------------------------------------------------- tên file
+
+def test_ten_ascii_giu_nguyen():
+    assert kho.an_toan("EN-NH") == "EN-NH"
+
+
+def test_ten_co_dau_khong_dung_nhau():
+    """«Bé An» và «Bê Ăn» cùng lọc về B-An; thiếu băm là hai người đè tiến độ của nhau."""
+    assert kho.an_toan("Bé An") != kho.an_toan("Bê Ăn")
+
+
+def test_ten_rong_van_ra_ten_file():
+    assert kho.an_toan("") and kho.an_toan("   ")
+
+
+def test_ten_on_dinh_qua_nhieu_lan_goi():
+    assert kho.an_toan("Bé An") == kho.an_toan("Bé An")
+
+
+# ---------------------------------------------------------------- sản phẩm
+
+def test_ghi_roi_doc_lai_ra_dung():
+    kho.ghi_sp(sp())
+    assert kho.doc_sp("EN-X")["ten"] == "Bài thử"
+
+
+def test_doc_san_pham_khong_co_tra_none():
+    assert kho.doc_sp("KHONG-CO") is None
+
+
+def test_mac_dinh_la_nhap():
+    kho.ghi_sp({"ma": "EN-Y", "ten": "x", "master_prompt": "", "so_nut": 2})
+    assert kho.doc_sp("EN-Y")["trang_thai"] == kho.NHAP
+
+
+def test_chi_xuat_ban_loc_dung():
+    kho.ghi_sp(sp("EN-A", trang_thai=kho.XUAT_BAN))
+    kho.ghi_sp(sp("EN-B", trang_thai=kho.NHAP))
+    ma = [d["ma"] for d in kho.ds_san_pham(chi_xuat_ban=True)]
+    assert ma == ["EN-A"]
+
+
+def test_ghi_nguyen_tu_khong_de_lai_file_tam():
+    kho.ghi_sp(sp())
+    assert not list(kho.SAN_PHAM.glob("*.tam"))
+
+
+def test_file_hong_hien_ra_chu_khong_bien_mat():
+    """Bỏ qua im lặng thì sản phẩm biến mất khỏi danh sách mà không ai biết vì sao."""
+    kho.ghi_sp(sp("EN-OK"))
+    (kho.SAN_PHAM / "EN-HONG.json").write_text('{"ma": "EN-HONG", "ten": "cụt gi')
+    ds = {d["ma"]: d for d in kho.ds_san_pham()}
+    assert "EN-OK" in ds, "sản phẩm lành phải còn"
+    assert "FILE HỎNG" in ds["EN-HONG"]["ten"]
+
+
+def test_doc_sp_file_hong_thi_bao_loi_co_ten_file():
+    (kho.SAN_PHAM / "EN-HONG.json").write_text("{khong phai json")
+    with pytest.raises(ValueError, match="EN-HONG"):
+        kho.doc_sp("EN-HONG")
+
+
+# ---------------------------------------------------------------- tiến độ
+
+def test_tien_do_ghi_va_doc():
+    kho.ghi_sp(sp())
+    kho.ghi_td("Bé An", "EN-X", 3, False, {"nut": "n03", "nhan": "dung"})
+    d = kho.doc_td("Bé An", "EN-X")
+    assert d["nut_i"] == 3 and len(d["luot"]) == 1
+
+
+def test_thieu_ten_thi_khong_ghi_nhung_co_bao():
+    """Trước đây `return` lặng lẽ: học xong cả bài rồi mất sạch mà không đâu có một dòng nào."""
+    kho.ghi_sp(sp())
+    da_bao = []
+    kho.ghi_td("", "EN-X", 1, False, log=lambda *a: da_bao.append(a))
+    assert not kho.ds_td("EN-X")
+    assert da_bao, "phải ghi log khi bỏ qua"
+
+
+def test_hai_ten_gan_giong_khong_de_tien_do_cua_nhau():
+    kho.ghi_sp(sp())
+    kho.ghi_td("Bé An", "EN-X", 1, False)
+    kho.ghi_td("Bê Ăn", "EN-X", 7, False)
+    assert kho.doc_td("Bé An", "EN-X")["nut_i"] == 1
+
+
+def test_xoa_san_pham_don_kem_tien_do():
+    kho.ghi_sp(sp())
+    kho.ghi_td("Bé Một", "EN-X", 1, False)
+    kho.ghi_td("Bé Hai", "EN-X", 2, False)
+    co, n = kho.xoa_sp("EN-X")
+    assert co and n == 2
+    assert not kho.ds_td("EN-X")
+
+
+def test_xoa_san_pham_khong_dung_toi_san_pham_khac():
+    kho.ghi_sp(sp("EN-A")); kho.ghi_sp(sp("EN-B"))
+    kho.ghi_td("Bé An", "EN-A", 1, False)
+    kho.ghi_td("Bé An", "EN-B", 1, False)
+    kho.xoa_sp("EN-A")
+    assert len(kho.ds_td("EN-B")) == 1
+
+
+def test_tien_do_mo_coi_bi_loc_khoi_danh_sach():
+    """Lưới an toàn cho file sản phẩm bị xoá bằng tay."""
+    kho.ghi_td("Bé Ba", "EN-MA", 1, False)
+    assert not [d for d in kho.ds_td() if d["san_pham"] == "EN-MA"]
+
+
+def test_ds_td_kem_luot_gan_nhat():
+    kho.ghi_sp(sp())
+    kho.ghi_td("Bé An", "EN-X", 1, False, {"nut": "n01", "nhan": "sai"})
+    kho.ghi_td("Bé An", "EN-X", 2, False, {"nut": "n02", "nhan": "dung"})
+    d = kho.ds_td("EN-X")[0]
+    assert d["so_luot"] == 2 and d["cuoi"]["nhan"] == "dung"
+
+
+# ---------------------------------------------------------------- seed
+
+def test_seed_nap_giaotrinh_thanh_san_pham_da_xuat_ban():
+    kho.seed()
+    d = kho.doc_sp("EN-DL")
+    assert d and d["trang_thai"] == kho.XUAT_BAN and d["giaotrinh"]["nut"]
+
+
+def test_seed_khong_de_len_kho_da_co():
+    kho.ghi_sp(sp("EN-X", ten="giữ nguyên"))
+    kho.seed()
+    assert kho.doc_sp("EN-X")["ten"] == "giữ nguyên"
+    assert kho.doc_sp("EN-DL") is None, "kho đã có thì seed không chạy"
