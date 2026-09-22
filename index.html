@@ -87,6 +87,7 @@
   <button id="ngat" hidden>■ Ngắt lời bot</button>
   <input id="go" type="text" autocomplete="off" autocapitalize="off" placeholder="Hoặc gõ câu trả lời rồi bấm Enter">
   <div class="hang">
+    <button id="doibai" class="nho">Đổi bài</button>
     <button id="lai" class="nho">Bắt đầu lại</button>
     <button id="noilai" class="nho" hidden>Kết nối lại</button>
   </div>
@@ -687,6 +688,32 @@
     capNhat();
   }
 
+  /** Về màn chọn bài: đóng phiên hiện tại cho gọn, ĐỪNG để mic mở sau lưng. */
+  function doiBai() {
+    het = true;                    // chặn VAD gửi tiếp
+    nghi = false;
+    epNut = false;
+    micTT = "tat";                 // đủ để chặn đường gửi; `proc` vẫn chạy cho sàn nhiễu bám
+    boTam();
+    try { au.pause(); } catch (e) {}
+    clearTimeout(hanPhat); clearTimeout(hanBot); clearTimeout(hanThem);
+    dangPhat = false; dangKeu = false; choThem = false;
+    hangDoi.length = 0;
+    batDauRoi = false;
+    eHT.innerHTML = "";
+    bongTam = null; bongBot = null;
+    eTiep.hidden = true;
+    eBatDau.hidden = false;
+    eMic.hidden = true;
+    eNgat.hidden = true;
+    maSP = null;
+    eChon.hidden = false;
+    guiJson({ type: "ds_hoc" });   // danh sách có thể đã đổi từ lúc vào học
+    trangThai("Chọn bài để học");
+    capNhat();
+  }
+
+  $("doibai").addEventListener("click", doiBai);
   eBatDau.addEventListener("click", khoiDong);
   eLai.addEventListener("click", khoiDong);
   eNoiLai.addEventListener("click", function () { trangThai("Đang kết nối lại..."); noi(); });
