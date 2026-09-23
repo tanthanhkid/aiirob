@@ -21,6 +21,7 @@ import time
 
 import giai_doan
 import kho
+import luat
 import models
 
 HERE = pathlib.Path(__file__).parent
@@ -190,6 +191,10 @@ class Phien:
         self.lan_sai = 0
         self.hoc_vien, self.ma_sp = hoc_vien, ma_sp
         self.ban = ban                 # bản giáo trình đã ghim cho học viên này
+        # Luật rẽ nhánh: bộ luật của sản phẩm, hoặc bộ mặc định. Bộ đếm lặp sống theo buổi.
+        self.luat = luat.BoLuat(gt.get("luat"), log=self.log)
+        self._chen_ve = None           # đang ôn bù thì đây là nút phải quay lại sau khi xong
+        self._ke_ghi_de: dict[int, int] = {}   # nút ôn bù → nút thật sự đi tiếp sau nó
         self.lich_su = []              # mọi lượt trong buổi, để chấm cuối bài có dẫn chứng
         self._da_bao_b01 = False       # cảnh báo lệch chủ đề: một buổi báo một lần
         # Máy trạng thái 8 giai đoạn — CHỈ bật khi giáo trình thật có khai `giai_doan`.
@@ -216,11 +221,57 @@ class Phien:
         return self.nut_ds[self.i]
 
     def cau_ke(self, i):
-        """Lời bot mở nút i+1, hoặc lời kết nếu hết bài."""
-        return self.nut_ds[i + 1]["bot"] if i + 1 < len(self.nut_ds) else self.gt["ket"]
+        """Lời bot mở nút đi tiếp sau nút i, hoặc lời kết nếu hết bài.
+
+        Thường là nút i+1. Nhưng nút ÔN BÙ nằm lùi về sau, nên nút kế của nó không phải nút
+        bên cạnh — không ghi đè thì nhánh `dung` sinh sẵn đọc lời mở của nút i+1 rồi hệ thống
+        nhảy đi chỗ khác: bot mời học viên nói câu 2 xong lại hỏi câu 3. Người học nghe thấy
+        ngay, mà log thì trông hoàn toàn bình thường.
+        """
+        j = self._ke_ghi_de.get(i, i + 1)
+        return self.nut_ds[j]["bot"] if j < len(self.nut_ds) else self.gt["ket"]
 
     def ghi_tien_do(self, xong=False, luot=None):
         kho.ghi_td(self.hoc_vien, self.ma_sp, self.i, xong, luot, log=self.log)
+
+    def _re_nhanh(self, nut, sai_truoc: int):
+        """Hỏi bộ luật xem có chèn nút ôn bù không. Gọi SAU khi con trỏ đã nhích.
+
+        Chèn = quay lại một nút đã đi qua, không dựng nút mới: `self.nhanh` đánh khoá theo
+        chỉ số nên chèn giữa `nut_ds` là mọi nhánh sinh sẵn trỏ nhầm nút. Quay lại nút cũ
+        còn được thêm một thứ: 4 audio của nó đã nằm trong cache, ôn bù ra tiếng ngay.
+
+        S7 không bị đụng tới: luật chỉ THÊM một lượt, không bao giờ bỏ qua nút nào.
+        """
+        tt = luat.trang_thai(self.lich_su, sai_truoc,
+                             len(kho.den_han_on(self.hoc_vien, self.ma_sp)))
+        r = self.luat.hoi(tt)
+        if not r:
+            return
+        j = luat.nut_yeu_nhat(self.lich_su, self.nut_ds)
+        if j is None or j >= len(self.nut_ds):
+            return
+        ma, nut_on = r.get("ma") or "?", self.nut_ds[j]["id"]
+        if not self.luat.duoc_chen(ma, nut_on, r.get("max_lap")):
+            if r.get("leo_thang"):
+                cb = kho.them_canh_bao("al_b19", "Chạm trần lặp ôn bù",
+                                       f"luật «{ma}» đã chèn hết lượt cho nút {nut_on}, "
+                                       "học viên vẫn chưa vững", self.hoc_vien, self.ma_sp, nut_on)
+                self.log("CANH_BAO", cb["ma"], cb["muc"], cb["chi_tiet"])
+            return
+        dk = r["dieu_kien"]
+        self.log("LUAT", ma, f"{dk['truong']}={tt.get(dk['truong'])}",
+                 f"→ ôn bù nút {nut_on} (lần {self.luat.so_lan(ma, nut_on)}/{r.get('max_lap')})")
+        self._chen_ve = self.i          # nơi phải quay lại; có thể là len(nut_ds) = lời kết
+        # Nhánh đã sinh sẵn cho nút j đọc lời mở của nút j+1 — sai chỗ khi j là nút ôn bù.
+        # Vứt đi và sinh lại NGAY, tức là sinh trong lúc người học còn đang nghe lời khen
+        # của nút vừa xong: vẫn đúng cửa sổ suy đoán, vẫn 0 ms khi tới lượt.
+        self._ke_ghi_de[j] = self._chen_ve
+        t = self.nhanh.pop(j, None)
+        if t is not None and not t.done():
+            t.cancel()
+        self.i = j
+        self.suy_doan(j)
 
     def soi_canh_bao(self, nut, nhan, tong_ms):
         """Ba cảnh báo của FRD mục 3.10, đo từ chính dữ liệu lượt vừa xong.
@@ -505,14 +556,31 @@ class Phien:
         self.log("TRA_LOI", nut["id"], nhan, "audio SINH SẴN" if trung else "đường đầy đủ",
                  f"TỔNG {tong:.0f} ms", f"«{text[:80]}»")
 
+        # Ghi lượt vào lịch sử TRƯỚC khi hỏi luật: luật chấm trên trạng thái ĐÃ GỒM lượt vừa
+        # rồi. Hỏi trước khi ghi thì tỉ lệ sai của buổi luôn trễ một lượt, và lượt cuối —
+        # lượt quyết định — không bao giờ được tính.
+        ban_ghi = {"luc": kho.bay_gio(), "nut": nut["id"], "nguoi": noi,
+                   "nhan": nhan, "trung": trung, "tong_ms": round(tong)}
+        self.lich_su.append(ban_ghi)
+
         ket_thuc = False
         if nhan in ("dung", "doi_cau"):
+            sai_truoc = self.lan_sai       # giữ lại: `_re_nhanh` cần biết đã sai mấy lần MỚI đúng
             self.lan_sai = 0
-            if self.dp is not None:
-                ke = self.dp.xong_nut()      # bot KHÔNG tự quyết nhảy giai đoạn
-                self.i = ke if ke is not None else len(self.nut_ds)
+            if self._chen_ve is not None:
+                # Vừa xong nút ôn bù. KHÔNG hỏi `xong_nut()` lần nữa — bộ điều phối đã nhích
+                # con trỏ từ trước khi rẽ, hỏi thêm lần nữa là nhảy cóc mất một nút.
+                self._ke_ghi_de.pop(self.i, None)
+                self.i, self._chen_ve = self._chen_ve, None
+                self.log("LUAT", "xong ôn bù", f"quay lại nút thứ {self.i + 1}"
+                         if self.i < len(self.nut_ds) else "quay lại lời kết")
             else:
-                self.i += 1
+                if self.dp is not None:
+                    ke = self.dp.xong_nut()      # bot KHÔNG tự quyết nhảy giai đoạn
+                    self.i = ke if ke is not None else len(self.nut_ds)
+                else:
+                    self.i += 1
+                self._re_nhanh(nut, sai_truoc)
             if self.i < len(self.nut_ds):
                 self.suy_doan(self.i)          # chạy ngầm trong lúc người học nghe khen + yêu cầu mới
                 ke = self.nut_ds[self.i]
@@ -523,9 +591,6 @@ class Phien:
         elif nhan == "sai":
             self.lan_sai += 1
 
-        ban_ghi = {"luc": kho.bay_gio(), "nut": nut["id"], "nguoi": noi,
-                   "nhan": nhan, "trung": trung, "tong_ms": round(tong)}
-        self.lich_su.append(ban_ghi)
         self.ghi_tien_do(ket_thuc, ban_ghi)
         # Student State: năng lực + lỗi hay mắc + hàng đợi Leitner. Lỗi ghi theo
         # `loi_thuong_gap` của nút — đây là giới hạn đã biết của concept (nhánh `sai` sinh
