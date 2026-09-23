@@ -19,6 +19,7 @@ from websockets.http11 import Response
 
 import engine
 import kho
+import khoi
 import models
 import nghe
 import soan
@@ -333,21 +334,30 @@ class Admin:
                     f"Đã có sản phẩm mã «{sp['ma']}» ({cu.get('ten') or 'chưa đặt tên'}). "
                     "Chọn mã khác, hoặc mở sản phẩm đó ra sửa."})
             cu = cu or {}
-            cu.update({k: sp[k] for k in ("ma", "ten", "master_prompt", "so_nut", "bac") if k in sp})
+            if "khoi" in sp:
+                loi = khoi.kiem(sp["khoi"] or [], cap="L2")
+                if loi:
+                    return await self.gui({"type": "loi", "text": "Khối L2 không hợp lệ:\n"
+                                                                 + "\n".join("• " + e for e in loi)})
+            cu.update({k: sp[k] for k in ("ma", "ten", "master_prompt", "so_nut", "bac",
+                                          "nhom", "khoi") if k in sp})
             await self.gui({"type": "da_luu", "sp": kho.ghi_sp(cu)})
 
         elif loai == "sinh":
             sp = kho.doc_sp(m["ma"])
             if not sp:
                 return await self.gui({"type": "loi", "text": "Không có sản phẩm này"})
-            if not (sp.get("master_prompt") or "").strip():
+            hn, chu = kho.khoi_cho(sp)
+            if not hn:
                 return await self.gui({"type": "loi", "text": "Master prompt còn trống"})
             await self.gui({"type": "dang", "text": f"Đang sinh bài bằng {models.SOAN_MODEL} qua OpenRouter…"})
             t0 = time.monotonic()
             self.log("SINH", sp["ma"], f"{sp.get('so_nut')} nút",
-                     f"master prompt {len(sp['master_prompt'])} chữ", models.SOAN_MODEL)
+                     f"{len(hn)} khối (nhóm {sp.get('nhom') or '—'})", models.SOAN_MODEL)
+            for c in chu:
+                self.log("KHOI", c)
             try:
-                gt = await soan.sinh(sp["master_prompt"], int(sp.get("so_nut") or 8), log=self.log,
+                gt = await soan.sinh(hn, int(sp.get("so_nut") or 8), log=self.log,
                                      bao=lambda t: self.gui({"type": "dang", "text": t}))
             except Exception as e:
                 self.log("SINH", sp["ma"], f"HỎNG sau {(time.monotonic() - t0) * 1000:.0f} ms",
@@ -398,6 +408,32 @@ class Admin:
             await self.gui({"type": "ds", "ds": kho.ds_san_pham(),
                             "text": f"Đã xoá «{m['ma']}»" + (f" và {n} bản ghi tiến độ" if n else "")
                                     if co else f"Không có sản phẩm «{m['ma']}»"})
+
+        # ---- Master Prompt tầng nhóm (L1) ---------------------------------
+        elif loai == "nhom_ds":
+            await self.gui({"type": "nhom_ds", "ds": kho.ds_nhom()})
+
+        elif loai == "nhom_doc":
+            nh = kho.doc_nhom(m["ma"])
+            if not nh:
+                return await self.gui({"type": "loi", "text": f"Không có nhóm «{m['ma']}»"})
+            await self.gui({"type": "nhom", "nhom": nh})
+
+        elif loai == "nhom_luu":
+            nh = m["nhom"]
+            loi = khoi.kiem(nh.get("khoi") or [], cap="L1")
+            if loi:
+                return await self.gui({"type": "loi", "text": "Bộ khối không hợp lệ:\n"
+                                                             + "\n".join("• " + e for e in loi)})
+            await self.gui({"type": "nhom", "nhom": kho.ghi_nhom(nh), "text": "Đã lưu nhóm"})
+
+        elif loai == "khoi_xem":
+            sp = kho.doc_sp(m["ma"])
+            if not sp:
+                return await self.gui({"type": "loi", "text": "Không có sản phẩm này"})
+            hn, chu = kho.khoi_cho(sp)
+            await self.gui({"type": "khoi_xem", "ma": sp["ma"], "khoi": hn, "chu": chu,
+                            "van": khoi.thanh_van(hn)})
 
         elif loai == "tien_do":
             await self.gui({"type": "tien_do", "ds": kho.ds_td(m.get("ma"))})
