@@ -16,6 +16,7 @@ def kho_tam(tmp_path, monkeypatch):
     monkeypatch.setattr(kho, "DU_LIEU", tmp_path)
     monkeypatch.setattr(kho, "SAN_PHAM", tmp_path / "san_pham")
     monkeypatch.setattr(kho, "TIEN_DO", tmp_path / "tien_do")
+    monkeypatch.setattr(kho, "BAN", tmp_path / "ban")
     kho._mkdir()
     return tmp_path
 
@@ -288,3 +289,109 @@ def test_nguong_lay_mac_dinh_roi_bi_ghi_de():
     kho.ghi_cau_hinh({"nguong": {"al_b09_tre_ms": 999}})
     assert kho.nguong()["al_b09_tre_ms"] == 999
     assert kho.nguong()["al_b06_sai_lien_tiep"] == kho.NGUONG_MAC_DINH["al_b06_sai_lien_tiep"]
+
+
+# ---------------------------------------------------------------- ghim bản (#21)
+
+def gt_ban(nhan: str):
+    """Giáo trình 3 nút, nội dung mang dấu để biết đang đọc bản nào."""
+    return {"ten": f"bài {nhan}", "ket": "xong",
+            "nut": [{"id": f"n0{i}", "bot": f"{nhan}-{i}", "muc_tieu": f"{nhan}-{i}",
+                     "tinh_huong": "t", "chap_nhan": [], "loi_thuong_gap": []}
+                    for i in (1, 2, 3)]}
+
+
+def test_xuat_ban_danh_so_va_chup_anh():
+    kho.ghi_sp(sp("EN-B", giaotrinh=gt_ban("A")))
+    d = kho.xuat_ban("EN-B")
+    assert d["ban"] == 1 and d["trang_thai"] == kho.XUAT_BAN
+    assert kho.doc_ban("EN-B", 1)["giaotrinh"]["ten"] == "bài A"
+
+    d["giaotrinh"] = gt_ban("B")
+    kho.ghi_sp(d)
+    assert kho.xuat_ban("EN-B")["ban"] == 2
+    # Ảnh chụp cũ BẤT BIẾN: xuất bản lần hai không được đụng vào bản 1.
+    assert kho.doc_ban("EN-B", 1)["giaotrinh"]["ten"] == "bài A"
+    assert kho.doc_ban("EN-B", 2)["giaotrinh"]["ten"] == "bài B"
+
+
+def test_hoc_vien_dang_hoc_do_khong_bi_doi_bai():
+    """Đúng kịch bản 4 bước của issue #21."""
+    kho.ghi_sp(sp("EN-B", giaotrinh=gt_ban("A")))
+    kho.xuat_ban("EN-B")
+
+    gt, ban, co_moi = kho.giao_trinh_cho("be-an", "EN-B")      # 1. vào học
+    kho.ghim_ban("be-an", "EN-B", ban)
+    assert gt["ten"] == "bài A" and ban == 1 and not co_moi
+    kho.ghi_td("be-an", "EN-B", nut_i=2, xong=False)
+
+    d = kho.doc_sp("EN-B")                                      # 2+3. sinh lại rồi xuất bản
+    d["giaotrinh"] = gt_ban("B")
+    kho.ghi_sp(d)
+    kho.xuat_ban("EN-B")
+
+    gt2, ban2, co_moi2 = kho.giao_trinh_cho("be-an", "EN-B")    # 4. vào tiếp
+    assert gt2["ten"] == "bài A", "học viên đang học dở bị đổi bài giữa chừng"
+    assert ban2 == 1 and co_moi2
+    assert kho.doc_td("be-an", "EN-B")["nut_i"] == 2
+
+    # Người vào SAU thì nhận bản mới — ghim không được đóng băng cả sản phẩm.
+    gt3, ban3, _ = kho.giao_trinh_cho("be-binh", "EN-B")
+    assert gt3["ten"] == "bài B" and ban3 == 2
+
+
+def test_hoc_xong_roi_thi_len_ban_moi():
+    kho.ghi_sp(sp("EN-B", giaotrinh=gt_ban("A")))
+    kho.xuat_ban("EN-B")
+    kho.ghim_ban("be-an", "EN-B", 1)
+    kho.ghi_td("be-an", "EN-B", nut_i=2, xong=True)
+
+    d = kho.doc_sp("EN-B"); d["giaotrinh"] = gt_ban("B"); kho.ghi_sp(d)
+    kho.xuat_ban("EN-B")
+
+    gt, ban, _ = kho.giao_trinh_cho("be-an", "EN-B")
+    assert gt["ten"] == "bài B" and ban == 2
+    kho.ghim_ban("be-an", "EN-B", ban)
+    td = kho.doc_td("be-an", "EN-B")
+    assert td["ban"] == 2 and td["nut_i"] == 0 and not td["xong"], "sang bản mới phải học lại từ đầu"
+
+
+def test_san_pham_cu_khong_co_ban_van_chay():
+    """Sản phẩm sinh trước 23/09: không có `ban`, không có ảnh chụp nào."""
+    kho.ghi_sp(sp("EN-CU", giaotrinh=gt_ban("A"), trang_thai=kho.XUAT_BAN))
+    gt, ban, _ = kho.giao_trinh_cho("be-an", "EN-CU")
+    assert ban == 1 and gt["ten"] == "bài A"
+    assert kho.doc_ban("EN-CU", 1) is not None, "phải tự chụp thành bản 1, không để học viên trôi nổi"
+    assert kho.doc_sp("EN-CU")["ban"] == 1
+
+
+def test_mat_anh_chup_thi_bao_chu_khong_im():
+    kho.ghi_sp(sp("EN-B", giaotrinh=gt_ban("A")))
+    kho.xuat_ban("EN-B")
+    kho.ghim_ban("be-an", "EN-B", 1)
+    kho.ghi_td("be-an", "EN-B", nut_i=1, xong=False)
+    d = kho.doc_sp("EN-B"); d["giaotrinh"] = gt_ban("B"); kho.ghi_sp(d)
+    kho.xuat_ban("EN-B")
+    (kho.BAN / "EN-B__1.json").unlink()               # ảnh chụp bị xoá tay
+
+    gt, ban, co_moi = kho.giao_trinh_cho("be-an", "EN-B")
+    assert gt["ten"] == "bài B" and co_moi, "mất ảnh chụp thì rơi về bản sống NHƯNG phải báo"
+
+
+def test_ds_td_chi_ra_ai_dang_o_ban_cu():
+    kho.ghi_sp(sp("EN-B", giaotrinh=gt_ban("A")))
+    kho.xuat_ban("EN-B")
+    kho.ghim_ban("be-an", "EN-B", 1)
+    kho.ghi_td("be-an", "EN-B", nut_i=1, xong=False)
+    d = kho.doc_sp("EN-B"); d["giaotrinh"] = gt_ban("B"); kho.ghi_sp(d)
+    kho.xuat_ban("EN-B")
+
+    r = [x for x in kho.ds_td("EN-B") if x["hoc_vien"] == "be-an"][0]
+    assert r["ban"] == 1 and r["ban_moi"] == 2
+
+
+def test_xoa_sp_don_luon_anh_chup():
+    kho.ghi_sp(sp("EN-B", giaotrinh=gt_ban("A")))
+    kho.xuat_ban("EN-B")
+    kho.xoa_sp("EN-B")
+    assert not list(kho.BAN.glob("EN-B__*.json"))

@@ -14,6 +14,7 @@ HERE = pathlib.Path(__file__).parent
 DU_LIEU = HERE / "du_lieu"
 SAN_PHAM = DU_LIEU / "san_pham"
 TIEN_DO = DU_LIEU / "tien_do"
+BAN = DU_LIEU / "ban"          # ảnh chụp bất biến của giáo trình mỗi lần xuất bản
 
 NHAP, XUAT_BAN = "nhap", "xuat_ban"
 
@@ -21,6 +22,7 @@ NHAP, XUAT_BAN = "nhap", "xuat_ban"
 def _mkdir():
     SAN_PHAM.mkdir(parents=True, exist_ok=True)
     TIEN_DO.mkdir(parents=True, exist_ok=True)
+    BAN.mkdir(parents=True, exist_ok=True)
     (DU_LIEU / "quyen").mkdir(parents=True, exist_ok=True)
 
 
@@ -112,7 +114,105 @@ def xoa_sp(ma: str) -> tuple[bool, int]:
     for q in TIEN_DO.glob(f"*__{an_toan(ma)}.json"):
         q.unlink()
         n += 1
+    for q in BAN.glob(f"{an_toan(ma)}__*.json"):
+        q.unlink()               # ảnh chụp cũng là rác nếu sản phẩm không còn
     return co, n
+
+
+# ---------------------------------------------------------------- bản đã xuất bản
+
+def _p_ban(ma: str, n: int) -> pathlib.Path:
+    return BAN / f"{an_toan(ma)}__{n}.json"
+
+
+def doc_ban(ma: str, n: int) -> dict | None:
+    """Ảnh chụp giáo trình của bản `n`, hoặc None nếu không có."""
+    _mkdir()
+    p = _p_ban(ma, n)
+    if not p.exists():
+        return None
+    try:
+        return json.loads(p.read_text())
+    except Exception:
+        return None            # ảnh chụp hỏng thì coi như không có, người gọi rơi về bản sống
+
+
+def _chup_ban(sp: dict, n: int) -> dict:
+    d = {"ma": sp["ma"], "ban": n, "luc": bay_gio(), "giaotrinh": sp["giaotrinh"]}
+    _ghi_json(_p_ban(sp["ma"], n), d)
+    return d
+
+
+def bao_dam_ban(sp: dict) -> int:
+    """Số bản hiện hành của một sản phẩm ĐÃ XUẤT BẢN, tự vá cho sản phẩm cũ.
+
+    Sản phẩm sinh trước 23/09 không có trường `ban` và không có ảnh chụp nào. Nếu chỉ trả 0
+    thì học viên đang học chúng vẫn không được ghim gì cả — tức lỗi này còn nguyên với đúng
+    những người đang học dở. Nên gặp sản phẩm đã xuất bản mà chưa đánh số thì **chụp ngay
+    nội dung hiện tại thành bản 1**, rồi mọi thứ về sau đi đúng đường.
+    """
+    n = sp.get("ban") or 0
+    if n:
+        if not _p_ban(sp["ma"], n).exists():
+            _chup_ban(sp, n)          # file ảnh chụp bị xoá tay: dựng lại từ bản sống
+        return n
+    if sp.get("trang_thai") != XUAT_BAN or not (sp.get("giaotrinh") or {}).get("nut"):
+        return 0
+    sp["ban"] = 1
+    _chup_ban(sp, 1)
+    ghi_sp(sp)
+    return 1
+
+
+def xuat_ban(ma: str) -> dict:
+    """Xuất bản: tăng số bản, chụp ảnh bất biến, rồi mới bật trạng thái.
+
+    Ảnh chụp phải nằm trên đĩa TRƯỚC khi sản phẩm mang số bản mới — ngược lại thì có một
+    khoảnh khắc sản phẩm khai `ban = 3` mà không có bản 3 nào, và học viên vào đúng lúc đó
+    bị ghim vào một con số trỏ đi đâu không biết.
+    """
+    sp = doc_sp(ma)
+    if not sp:
+        raise ValueError(f"Không có sản phẩm «{ma}»")
+    n = (sp.get("ban") or 0) + 1
+    _chup_ban(sp, n)
+    sp["ban"], sp["trang_thai"] = n, XUAT_BAN
+    return ghi_sp(sp)
+
+
+def giao_trinh_cho(hv: str, ma: str) -> tuple[dict | None, int, bool]:
+    """Giáo trình mà học viên này phải nhận → (giáo trình, số bản, có bản mới hơn không).
+
+    Đây là chỗ thực thi luật ghim: đang học dở thì nhận đúng bản đã ghim, dù admin đã xuất
+    bản bản mới. Học xong rồi mới được nhấc lên bản mới nhất.
+    """
+    sp = doc_sp(ma)
+    if not sp or not (sp.get("giaotrinh") or {}).get("nut"):
+        return None, 0, False
+    moi = bao_dam_ban(sp)
+    td = doc_td(hv, ma) if hv else {}
+    ghim = td.get("ban") or 0
+    if not ghim or td.get("xong") or ghim >= moi:
+        return sp["giaotrinh"], moi, False
+    anh = doc_ban(ma, ghim)
+    if not anh:
+        # Ảnh chụp mất (xoá tay, đĩa hỏng). Rơi về bản sống là đúng — nhưng người gọi phải
+        # biết để nói ra, vì đây chính là tình huống bài đổi dưới chân người học.
+        return sp["giaotrinh"], moi, True
+    return anh["giaotrinh"], ghim, True
+
+
+def ghim_ban(hv: str, ma: str, n: int):
+    """Ghi số bản vào tiến độ. Chỉ ghi khi CHƯA ghim, hoặc khi học viên đã học xong bản cũ."""
+    if not hv or not ma or not n:
+        return
+    d = doc_td(hv, ma)
+    if d.get("ban") and not d.get("xong"):
+        return
+    d["ban"], d["sua_luc"] = n, bay_gio()
+    if d.get("xong"):                 # sang bản mới là học lại từ đầu, không giữ cờ xong cũ
+        d["xong"], d["nut_i"] = False, 0
+    _ghi_json(_p_td(hv, ma), d)
 
 
 # ---------------------------------------------------------------- tiến độ
@@ -125,7 +225,7 @@ def _td_rong() -> dict:
     """Bản ghi tiến độ rỗng. Phải là HÀM, không phải hằng số: list và dict trong một hằng
     số là đối tượng dùng chung, `append` vào đó sửa luôn hằng số cho mọi lần gọi sau —
     bộ test bắt được đúng cái này (số lượt cộng dồn giữa các test)."""
-    return {"nut_i": 0, "xong": False, "luot": [],
+    return {"nut_i": 0, "xong": False, "ban": 0, "luot": [],
             # Student State (tầng L4 của mô hình prompt 6 tầng trong FRD mục 2.3)
             "nang_luc": {},      # mã nút → dang_luyen|da_dat|can_on
             "loi_hay_mac": {},   # mô tả lỗi → số lần mắc
@@ -224,6 +324,13 @@ def ds_td(ma: str | None = None) -> list[dict]:
     """
     _mkdir()
     con = {p.stem for p in SAN_PHAM.glob("*.json")}
+    ban_moi = {}                 # mã sản phẩm → số bản hiện hành, để chỉ ra ai đang ở bản cũ
+    for q in SAN_PHAM.glob("*.json"):
+        try:
+            sp = json.loads(q.read_text())
+            ban_moi[sp.get("ma")] = sp.get("ban") or 0
+        except Exception:
+            continue
     out = []
     for p in TIEN_DO.glob("*.json"):
         try:
@@ -243,7 +350,9 @@ def ds_td(ma: str | None = None) -> list[dict]:
                     "diem": diem[-1] if diem else None, "so_lan_cham": len(diem),
                     "da_dat": sum(1 for v in (d.get("nang_luc") or {}).values() if v == "da_dat"),
                     "loi_hay_mac": d.get("loi_hay_mac") or {},
-                    "on_tap": len(on), "sua_luc": d.get("sua_luc", "")})
+                    "on_tap": len(on), "sua_luc": d.get("sua_luc", ""),
+                    "ban": d.get("ban", 0),
+                    "ban_moi": ban_moi.get(d.get("san_pham"), 0)})
     return sorted(out, key=lambda d: d.get("sua_luc", ""), reverse=True)
 
 

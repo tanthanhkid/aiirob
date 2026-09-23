@@ -182,13 +182,14 @@ class Phien:
     `du_lieu/san_pham/` có giáo trình riêng, do admin sinh ra từ master prompt.
     """
 
-    def __init__(self, gt: dict, bat_dau_tu=0, hoc_vien=None, ma_sp=None):
+    def __init__(self, gt: dict, bat_dau_tu=0, hoc_vien=None, ma_sp=None, ban=0):
         self.log = Log()
         self.gt = gt
         self.nut_ds = gt["nut"]
         self.i = bat_dau_tu
         self.lan_sai = 0
         self.hoc_vien, self.ma_sp = hoc_vien, ma_sp
+        self.ban = ban                 # bản giáo trình đã ghim cho học viên này
         self.lich_su = []              # mọi lượt trong buổi, để chấm cuối bài có dẫn chứng
         self._da_bao_b01 = False       # cảnh báo lệch chủ đề: một buổi báo một lần
         # Máy trạng thái 8 giai đoạn — CHỈ bật khi giáo trình thật có khai `giai_doan`.
@@ -205,7 +206,7 @@ class Phien:
                      " → ".join(f"{g}({len(v)})" for g, v in giai_doan.xep(self.nut_ds).items() if v))
         self.nhanh: dict[int, asyncio.Task] = {}   # i → task trả {nhãn: (chữ, mp3)}
         self.log("BAT_DAU", gt.get("ten", "?"), f"{len(self.nut_ds)} nút",
-                 f"sản phẩm={ma_sp}", f"học viên={hoc_vien or '(không ghi tên)'}",
+                 f"sản phẩm={ma_sp}" + (f" bản {ban}" if ban else ""), f"học viên={hoc_vien or '(không ghi tên)'}",
                  "STT=gemini-3.5-transcribe-live (nghe dần)",
                  f"phân loại={models.PHAN_LOAI_MODEL} (lui về {models.CLASSIFY_MODEL})",
                  f"sinh={models.GEN_MODEL}",
