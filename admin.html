@@ -128,6 +128,7 @@
           <button class="chinh" id="bLuu">Lưu</button>
           <button id="bSinh">Sinh bài từ Master Prompt</button>
           <button id="bThu">Chạy thử</button>
+          <button id="bHamNong">Hâm nóng cache</button>
           <button class="luc" id="bXb">Xuất bản</button>
           <button id="bHuyXb" hidden>Gỡ xuất bản</button>
           <span style="flex:1"></span>
@@ -254,7 +255,7 @@
   function nhan(m) {
     if (m.type === "ds") { dsSp = m.ds; veDs(); if (m.text) bao(m.text, "ok"); }
     else if (m.type === "doc") { sp = m.sp; veSp(); }
-    else if (m.type === "da_luu") { sp = m.sp; veSp(); bao("Đã lưu.", "ok"); guiWs({ type: "ds" }); khoa(false); }
+    else if (m.type === "da_luu") { sp = m.sp; veSp(); bao(m.text || "Đã lưu.", "ok"); guiWs({ type: "ds" }); khoa(false); }
     else if (m.type === "da_sinh") {
       sp = m.sp; veSp(); khoa(false);
       bao("Đã sinh " + (sp.giaotrinh.nut || []).length + " nút. Soát lại rồi bấm Xuất bản.", "ok");
@@ -346,6 +347,11 @@
         + '<textarea data-i="' + i + '" data-k="chap_nhan" rows="3">' + esc((n.chap_nhan || []).join("\n")) + "</textarea></div>"
         + '<div class="cot"><label>Lỗi thường gặp (mỗi dòng một lỗi)</label>'
         + '<textarea data-i="' + i + '" data-k="loi_thuong_gap" rows="3">' + esc((n.loi_thuong_gap || []).join("\n")) + "</textarea></div>"
+        + '<div class="cot"><label>Ngữ liệu — mỗi dòng: <code>từ | nghĩa | /phiên âm/</code></label>'
+        + '<textarea data-i="' + i + '" data-k="ngu_lieu" rows="3">'
+        + esc((n.ngu_lieu || []).map(function (m) {
+            return [m.noi_dung || "", m.nghia || "", m.phien_am || ""].join(" | ").replace(/( \| )+$/, "");
+          }).join("\n")) + "</textarea></div>"
         + '<div class="hang"><button data-luu="' + i + '">Lưu nút ' + esc(n.id) + "</button></div></div>";
     });
     $("gt").innerHTML = h;
@@ -364,9 +370,16 @@
     var n = {};
     [].forEach.call($("gt").querySelectorAll('[data-i="' + i + '"]'), function (e) {
       var k = e.dataset.k;
-      n[k] = (k === "chap_nhan" || k === "loi_thuong_gap")
-        ? e.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean)
-        : e.value.trim();
+      if (k === "chap_nhan" || k === "loi_thuong_gap") {
+        n[k] = e.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+      } else if (k === "ngu_lieu") {
+        n[k] = e.value.split("\n").map(function (d) {
+          var c = d.split("|").map(function (x) { return x.trim(); });
+          return c[0] ? { noi_dung: c[0], nghia: c[1] || "", phien_am: c[2] || "" } : null;
+        }).filter(Boolean);
+      } else {
+        n[k] = e.value.trim();
+      }
     });
     guiWs({ type: "sua_nut", ma: sp.ma, i: i, nut: n });
   }
@@ -551,6 +564,7 @@
     guiWs({ type: "thu_noi", text: t });
   };
 
+  $("bHamNong").onclick = function () { if (sp) { khoa(true); guiWs({ type: "ham_nong", ma: sp.ma }); } };
   $("bXb").onclick = function () { guiWs({ type: "xuat_ban", ma: sp.ma, bat: true }); };
   $("bHuyXb").onclick = function () { guiWs({ type: "xuat_ban", ma: sp.ma, bat: false }); };
   $("bXoa").onclick = function () {

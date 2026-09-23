@@ -48,7 +48,8 @@ Trả về JSON đúng cấu trúc này, không thêm khoá nào khác:
    "bot": "lời bot NÓI ra: dựng tình huống bằng tiếng Việt rồi mời học viên nói câu mẫu",
    "muc_tieu": "câu mẫu học viên phải nói",
    "chap_nhan": ["cách nói khác vẫn tính là đúng", "..."],
-   "loi_thuong_gap": ["lỗi người Việt hay mắc ở câu này", "..."]
+   "loi_thuong_gap": ["lỗi người Việt hay mắc ở câu này", "..."],
+   "ngu_lieu": [{{"noi_dung": "từ hoặc cụm trong câu mẫu", "nghia": "nghĩa tiếng Việt", "phien_am": "/fəˈnetɪk/"}}]
   }}
  ]
 }}
@@ -65,7 +66,10 @@ RÀNG BUỘC BẮT BUỘC — sai một điều là cả giáo trình bị từ 
 7. Các nút xếp theo một mạch tình huống có thật, độ khó tăng dần.
 8. Chỉ chữ thuần để đưa vào máy đọc: không markdown, không emoji, không xuống dòng trong
    một giá trị chuỗi.
-9. `giai_doan` gán theo khuôn mẫu buổi học, ĐÚNG THỨ TỰ này và không được đảo:
+9. `ngu_lieu`: 3-6 từ hoặc cụm CÓ THẬT trong `muc_tieu` của nút này, mỗi mục có `noi_dung`,
+   `nghia` (tiếng Việt) và `phien_am` (IPA). Đây là từ vựng của nút, KHÔNG phải câu mẫu —
+   không chép nguyên `muc_tieu` vào đây, và không dùng dấu ba chấm.
+10. `giai_doan` gán theo khuôn mẫu buổi học, ĐÚNG THỨ TỰ này và không được đảo:
    S2 (gợi nhớ, 0-1 nút đầu) → S4 (giới thiệu ngữ liệu mới, 1 nút) →
    S5 (luyện có hướng dẫn, phần lớn các nút) → S6 (tình huống mở hơn, 0-1 nút) →
    S7 (kiểm tra nắm bài, ĐÚNG 1 nút CUỐI CÙNG, bắt buộc phải có).
@@ -112,6 +116,16 @@ def kiem(gt) -> list[str]:
             v_ = n.get(k)
             if not isinstance(v_, list) or not all(isinstance(x, str) for x in v_):
                 loi.append(f"{v}: `{k}` phải là danh sách chuỗi")
+        # Ngữ liệu là TUỲ CHỌN (bài sinh trước 23/09 không có) — khai rồi thì phải đúng kiểu.
+        nl = n.get("ngu_lieu")
+        if nl is not None:
+            if not isinstance(nl, list):
+                loi.append(f"{v}: `ngu_lieu` phải là danh sách")
+            else:
+                for m_ in nl:
+                    if not isinstance(m_, dict) or not (m_.get("noi_dung") or "").strip():
+                        loi.append(f"{v}: mỗi mục `ngu_lieu` phải là object có `noi_dung` không rỗng")
+                        break
         gd = (n.get("giai_doan") or "").strip().upper()
         if gd and gd not in giai_doan.THU_TU:
             loi.append(f"{v}: `giai_doan` «{gd}» không thuộc {'/'.join(giai_doan.THU_TU)}")

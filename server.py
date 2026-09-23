@@ -416,6 +416,19 @@ class Admin:
                             "text": f"Đã xoá «{m['ma']}»" + (f" và {n} bản ghi tiến độ" if n else "")
                                     if co else f"Không có sản phẩm «{m['ma']}»"})
 
+        elif loai == "ham_nong":
+            sp = kho.doc_sp(m["ma"])
+            if not sp or not (sp.get("giaotrinh") or {}).get("nut"):
+                return await self.gui({"type": "loi", "text": "Chưa có giáo trình để hâm nóng"})
+            await self.gui({"type": "dang", "text": "Đang tổng hợp trước lời mở của từng nút…"})
+            try:
+                kq = await engine.ham_nong(sp["giaotrinh"], self.log)
+            except Exception as e:
+                return await self.gui({"type": "loi", "text": f"Hâm nóng hỏng: {e}"})
+            await self.gui({"type": "da_luu", "sp": sp,
+                            "text": f"Hâm nóng xong: {kq['tong']} câu, {kq['da_co']} đã có sẵn, "
+                                    f"{kq['moi']} vừa tổng hợp ({kq['ms']} ms)."})
+
         # ---- luật rẽ nhánh (theo sản phẩm) --------------------------------
         elif loai == "luat_doc":
             sp = kho.doc_sp(m["ma"])
