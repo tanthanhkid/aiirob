@@ -11,10 +11,18 @@ hỏng theo kiểu im lặng, chỉ thấy chậm chứ không thấy lỗi. Nê
 import json
 
 import giai_doan
+import khoi
 import models
 
 
-def prompt_soan(master: str, so_nut: int, loi_lan_truoc: list[str] | None = None) -> str:
+def prompt_soan(master, so_nut: int, loi_lan_truoc: list[str] | None = None) -> str:
+    """`master` là bộ khối đã hợp nhất (danh sách) hoặc chuỗi cũ — nhận cả hai.
+
+    Nhận cả hai vì sản phẩm sinh trước 23/09 giữ master prompt dạng chuỗi, và bắt chúng đổi
+    dạng trước khi sinh được bài là biến một việc tuỳ chọn thành một cuộc di cư.
+    """
+    if isinstance(master, list):
+        master = khoi.thanh_van(master)
     vet = ""
     if loi_lan_truoc:
         vet = ("\n\nBẢN TRƯỚC BẠN TRẢ VỀ BỊ TỪ CHỐI vì các lỗi sau. Sửa hết rồi trả lại bản đầy đủ:\n"
@@ -119,7 +127,7 @@ def kiem(gt) -> list[str]:
     return loi
 
 
-async def sinh(master: str, so_nut: int, log=print, bao=None) -> dict:
+async def sinh(master, so_nut: int, log=print, bao=None) -> dict:
     """Master prompt → giáo trình đã qua kiểm. Hỏng thì raise, KHÔNG trả bản lỗi.
 
     Thử lại đúng một lần, kèm danh sách lỗi vào prompt — LLM sửa được lỗi schema rất tốt

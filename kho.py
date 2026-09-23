@@ -10,10 +10,13 @@ import pathlib
 import re
 import time
 
+import khoi
+
 HERE = pathlib.Path(__file__).parent
 DU_LIEU = HERE / "du_lieu"
 SAN_PHAM = DU_LIEU / "san_pham"
 TIEN_DO = DU_LIEU / "tien_do"
+NHOM = DU_LIEU / "nhom"        # Master Prompt tầng L1, dùng chung cho nhiều sản phẩm
 BAN = DU_LIEU / "ban"          # ảnh chụp bất biến của giáo trình mỗi lần xuất bản
 
 NHAP, XUAT_BAN = "nhap", "xuat_ban"
@@ -23,6 +26,7 @@ def _mkdir():
     SAN_PHAM.mkdir(parents=True, exist_ok=True)
     TIEN_DO.mkdir(parents=True, exist_ok=True)
     BAN.mkdir(parents=True, exist_ok=True)
+    NHOM.mkdir(parents=True, exist_ok=True)
     (DU_LIEU / "quyen").mkdir(parents=True, exist_ok=True)
 
 
@@ -117,6 +121,54 @@ def xoa_sp(ma: str) -> tuple[bool, int]:
     for q in BAN.glob(f"{an_toan(ma)}__*.json"):
         q.unlink()               # ảnh chụp cũng là rác nếu sản phẩm không còn
     return co, n
+
+
+# ---------------------------------------------------------------- nhóm sản phẩm (L1)
+
+def ds_nhom() -> list[dict]:
+    _mkdir()
+    out = []
+    for p in NHOM.glob("*.json"):
+        try:
+            d = json.loads(p.read_text())
+        except Exception as e:
+            out.append({"ma": p.stem, "ten": f"⚠ FILE HỎNG — {e}", "so_khoi": 0})
+            continue
+        out.append({"ma": d.get("ma"), "ten": d.get("ten"), "so_khoi": len(d.get("khoi") or [])})
+    return sorted(out, key=lambda d: d.get("ma") or "")
+
+
+def doc_nhom(ma: str) -> dict | None:
+    _mkdir()
+    p = NHOM / f"{an_toan(ma)}.json"
+    if not p.exists():
+        return None
+    try:
+        return json.loads(p.read_text())
+    except Exception as e:
+        raise ValueError(f"File nhóm «{p.name}» hỏng, không đọc được: {e}") from e
+
+
+def ghi_nhom(d: dict) -> dict:
+    _mkdir()
+    d.setdefault("khoi", [])
+    d["sua_luc"] = bay_gio()
+    _ghi_json(NHOM / f"{an_toan(d['ma'])}.json", d)
+    return d
+
+
+def khoi_cho(sp: dict) -> tuple[list[dict], list[str]]:
+    """Bộ khối cuối cùng của một sản phẩm → (khối, ghi chú nguồn từng khối).
+
+    Sản phẩm chỉ có `master_prompt` chuỗi (mọi sản phẩm sinh trước 23/09) vẫn chạy: chuỗi
+    đó vào khối `SCOPE`, phần còn lại kế thừa từ nhóm. Không đoán chia nó thành 10 khối —
+    cắt văn xuôi bằng máy chỉ tạo ra khối sai chỗ mà trông như thật.
+    """
+    l2 = sp.get("khoi")
+    if not l2:
+        l2 = khoi.tu_chuoi(sp.get("master_prompt") or "")
+    nh = doc_nhom(sp.get("nhom") or "") if sp.get("nhom") else None
+    return khoi.hop_nhat((nh or {}).get("khoi") or [], l2)
 
 
 # ---------------------------------------------------------------- bản đã xuất bản
@@ -498,6 +550,7 @@ def seed():
     """Kho rỗng thì nạp `giaotrinh.json` sẵn có thành sản phẩm đầu tiên, đã xuất bản —
     để hệ thống chạy được ngay và bài đã soạn tay không mất."""
     _mkdir()
+    seed_nhom()
     if any(SAN_PHAM.glob("*.json")):
         return
     p = HERE / "giaotrinh.json"
@@ -507,3 +560,43 @@ def seed():
     ghi_sp({"ma": "EN-DL", "ten": gt.get("ten", "Tiếng Anh du lịch"),
             "master_prompt": "(Bài soạn tay ban đầu, không sinh từ master prompt.)",
             "so_nut": len(gt.get("nut", [])), "trang_thai": XUAT_BAN, "giaotrinh": gt})
+
+
+NHOM_EN_MAC_DINH = [
+    ("ROLE", "OVERRIDE",
+     "Bạn là gia sư luyện NÓI tiếng Anh cho người Việt mới học, kiên nhẫn và thân thiện. "
+     "Bạn nói tiếng Việt với học viên, câu mẫu thì bằng tiếng Anh."),
+    ("OBJECTIVE", "OVERRIDE",
+     "Giúp học viên bật ra được câu tiếng Anh dùng ngay trong tình huống thật, "
+     "ưu tiên phản xạ nói hơn là hiểu ngữ pháp."),
+    ("SCOPE", "OVERRIDE",
+     "Chỉ dạy trong phạm vi chủ đề của sản phẩm đang học."),
+    ("PEDAGOGY", "OVERRIDE",
+     "Mỗi nút luyện ĐÚNG MỘT câu. Dựng tình huống ngắn rồi mời học viên nói lại câu mẫu. "
+     "Sửa lỗi nhẹ nhàng, khen sự cố gắng trước khi sửa."),
+    ("TONE", "OVERRIDE",
+     "Ấm áp, khuyến khích, không phán xét. Xưng «mình» và gọi học viên là «bạn»."),
+    ("LANGUAGE_POLICY", "OVERRIDE",
+     "Giải thích bằng tiếng Việt; câu mẫu và phần luyện bằng tiếng Anh."),
+    ("HARD_CONSTRAINTS", "LOCK",
+     "KHÔNG bịa quy tắc ngữ pháp. KHÔNG đi lệch khỏi lộ trình đã định. "
+     "KHÔNG hứa điều nằm ngoài khả năng của hệ thống. "
+     "Mỗi nút phải có đúng một câu mẫu xác định, không để chỗ trống hay dấu lửng."),
+    ("FALLBACK", "OVERRIDE",
+     "Không nghe rõ học viên thì mời nói lại, hoặc đưa hai lựa chọn, hoặc hạ xuống câu dễ hơn."),
+    ("SAFETY", "LOCK",
+     "Không thu thập thông tin nhạy cảm. Không nội dung người lớn. "
+     "Không tư vấn y tế hay pháp lý."),
+    ("OUTPUT_CONTRACT", "OVERRIDE",
+     "Lời bot mỗi nút 2-4 câu, chữ thuần để máy đọc: không markdown, không emoji, "
+     "không xuống dòng trong một giá trị chuỗi."),
+]
+
+
+def seed_nhom():
+    """Nhóm `EN` mặc định — để tầng kế thừa có thật ngay lần chạy đầu, không phải bộ khung rỗng."""
+    _mkdir()
+    if (NHOM / "EN.json").exists():
+        return
+    ghi_nhom({"ma": "EN", "ten": "Tiếng Anh",
+              "khoi": [khoi.khoi_rong(l, nd, kt) for l, kt, nd in NHOM_EN_MAC_DINH]})

@@ -68,6 +68,7 @@
   <span class="mo" id="ketnoi">đang kết nối…</span>
   <div class="tab">
     <button id="tSp" class="on">Sản phẩm</button>
+    <button id="tNh">Nhóm (L1)</button>
     <button id="tTd">Tiến độ</button>
     <button id="tQu">Quyền</button>
     <button id="tCb">Cảnh báo</button>
@@ -92,11 +93,22 @@
           <div class="cot" style="flex:0 0 150px;margin:0"><label>Mã</label><input id="fMa" placeholder="EN-NH"></div>
           <div class="cot" style="flex:1;margin:0"><label>Tên sản phẩm</label><input id="fTen" placeholder="Tiếng Anh nhà hàng A1"></div>
           <div class="cot" style="flex:0 0 100px;margin:0"><label>Số nút</label><input id="fSoNut" type="number" min="2" max="20" value="8"></div>
+          <div class="cot" style="flex:0 0 150px;margin:0"><label>Nhóm (L1)</label><select id="fNhom"></select></div>
         </div>
 
         <div class="cot">
           <label>Master Prompt — nguồn chân lý của sản phẩm</label>
           <textarea id="fMp" rows="9" placeholder="Sản phẩm: …&#10;Học viên: …&#10;Mục tiêu: …&#10;Phong cách: …&#10;Phạm vi: …"></textarea>
+        </div>
+
+        <div class="the" style="margin-bottom:14px">
+          <h3>Khối riêng của sản phẩm (L2)
+            <span class="mo">— để trống là kế thừa nguyên khối của nhóm</span>
+            <span style="flex:1"></span>
+            <button id="bXemHn">Xem prompt hợp nhất</button>
+            <button id="bHienKhoi">Hiện / ẩn</button></h3>
+          <div id="spKhoi" hidden></div>
+          <pre id="hopNhat" hidden style="white-space:pre-wrap;background:var(--nen);padding:11px;border-radius:9px;font-size:13px;max-height:340px;overflow:auto"></pre>
         </div>
 
         <div class="hang" style="margin-bottom:20px">
@@ -118,6 +130,17 @@
 
         <div id="gt"></div>
       </div>
+    </div>
+
+    <div id="khungNh" hidden>
+      <div class="hang" style="margin-bottom:13px">
+        <b>Master Prompt tầng nhóm (L1)</b>
+        <select id="nhChon"></select>
+        <span style="flex:1"></span>
+        <button class="chinh" id="bLuuNh">Lưu nhóm</button>
+      </div>
+      <div class="mo" style="margin-bottom:10px">Khối <b>LOCK</b> là sàn an toàn: sản phẩm không ghi đè được (BR-05).</div>
+      <div id="nhKhoi"></div>
     </div>
 
     <div id="khungTd" hidden>
@@ -188,7 +211,7 @@
   // ---------- kết nối ----------
   function noi() {
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws-admin");
-    ws.onopen = function () { $("ketnoi").textContent = "đã kết nối"; guiWs({ type: "ds" }); };
+    ws.onopen = function () { $("ketnoi").textContent = "đã kết nối"; guiWs({ type: "ds" }); guiWs({ type: "nhom_ds" }); };
     ws.onclose = function () { $("ketnoi").textContent = "mất kết nối — thử lại sau 2 s"; setTimeout(noi, 2000); };
     ws.onmessage = function (e) { nhan(JSON.parse(e.data)); };
   }
@@ -226,6 +249,9 @@
     }
     else if (m.type === "dang") { dangCho(m.text); khoa(true); }
     else if (m.type === "loi") { bao(m.text, "loi"); khoa(false); }
+    else if (m.type === "nhom_ds") { dsNhom = m.ds; veChonNhom(); if (tab === "nh" && m.ds.length) guiWs({ type: "nhom_doc", ma: (nhom && nhom.ma) || m.ds[0].ma }); }
+    else if (m.type === "nhom") { nhom = m.nhom; veNhKhoi(); if (m.text) bao(m.text, "ok"); }
+    else if (m.type === "khoi_xem") { veHopNhat(m); }
     else if (m.type === "tien_do") { veTd(m.ds); }
     else if (m.type === "quyen_ds") { veQuyen(m); if (m.text) bao(m.text, "ok"); }
     else if (m.type === "canh_bao_ds") { veCb(m); if (m.text) bao(m.text, "ok"); }
@@ -261,6 +287,10 @@
     $("trong").hidden = true; $("form").hidden = false;
     $("fMa").value = sp.ma || ""; $("fTen").value = sp.ten || "";
     $("fSoNut").value = sp.so_nut || 8; $("fMp").value = sp.master_prompt || "";
+    veChonNhom();
+    $("fNhom").value = sp.nhom || "";
+    veBangKhoi($("spKhoi"), sp.khoi, "L2");
+    $("hopNhat").hidden = true;
     $("fMa").disabled = !!(sp.giaotrinh);        // đổi mã sau khi có bài = tạo file mới, dễ lạc
     var xb = sp.trang_thai === "xuat_ban";
     $("bXb").hidden = xb; $("bHuyXb").hidden = !xb;
@@ -326,6 +356,84 @@
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
+
+  // ---------- khối Master Prompt (L1/L2) ----------
+  var LOAI_KHOI = ["ROLE", "OBJECTIVE", "SCOPE", "PEDAGOGY", "TONE",
+                   "LANGUAGE_POLICY", "HARD_CONSTRAINTS", "FALLBACK", "SAFETY", "OUTPUT_CONTRACT"];
+  var TEN_KHOI = { ROLE: "Vai trò", OBJECTIVE: "Mục tiêu", SCOPE: "Phạm vi",
+                   PEDAGOGY: "Phương pháp sư phạm", TONE: "Giọng điệu",
+                   LANGUAGE_POLICY: "Chính sách ngôn ngữ", HARD_CONSTRAINTS: "Ràng buộc cứng",
+                   FALLBACK: "Xử lý khi bí", SAFETY: "An toàn", OUTPUT_CONTRACT: "Hợp đồng đầu ra" };
+  var KHOA_CUNG = { HARD_CONSTRAINTS: 1, SAFETY: 1 };
+  var dsNhom = [], nhom = null;
+
+  function mapKhoi(ds) {
+    var m = {};
+    (ds || []).forEach(function (k) { m[k.loai] = k; });
+    return m;
+  }
+
+  function veBangKhoi(el, ds, cap) {
+    var m = mapKhoi(ds), h = "";
+    LOAI_KHOI.forEach(function (lo) {
+      var k = m[lo] || {}, khoa = !!KHOA_CUNG[lo];
+      var kt = k.ke_thua || (khoa ? "LOCK" : (cap === "L1" ? "OVERRIDE" : "INHERIT"));
+      var chan = cap === "L2" && khoa;          // BR-05: sản phẩm không sửa khối an toàn
+      h += '<div class="hang" style="align-items:flex-start;margin-bottom:9px">'
+        + '<div style="flex:0 0 165px;padding-top:7px"><b>' + esc(TEN_KHOI[lo]) + "</b>"
+        + '<br><span class="mo" style="font-size:11px">' + lo + "</span></div>"
+        + '<select data-k="' + lo + '" class="ktK" style="flex:0 0 120px"' + (chan || khoa ? " disabled" : "") + ">"
+        + ["INHERIT", "OVERRIDE", "LOCK"].map(function (v) {
+            return '<option value="' + v + '"' + (v === kt ? " selected" : "") + ">" + v + "</option>"; }).join("")
+        + "</select>"
+        + '<textarea data-k="' + lo + '" class="ndK" rows="2" style="flex:1"'
+        + (chan ? " disabled" : "") + ">" + esc(k.noi_dung || "") + "</textarea></div>";
+    });
+    el.innerHTML = h + (cap === "L2"
+      ? '<div class="mo">Hai khối an toàn bị khoá ở tầng nhóm nên không sửa được ở đây.</div>' : "");
+  }
+
+  function thuKhoi(el) {
+    var nd = {}, kt = {}, ra = [];
+    el.querySelectorAll(".ndK").forEach(function (t) { nd[t.dataset.k] = t.value; });
+    el.querySelectorAll(".ktK").forEach(function (sel) { kt[sel.dataset.k] = sel.value; });
+    LOAI_KHOI.forEach(function (lo) {
+      var v = (nd[lo] || "").trim();
+      if (!v) return;
+      ra.push({ loai: lo, noi_dung: v, ke_thua: KHOA_CUNG[lo] ? "LOCK" : (kt[lo] || "OVERRIDE") });
+    });
+    return ra;
+  }
+
+  function veChonNhom() {
+    var o = '<option value="">— không —</option>' + dsNhom.map(function (n) {
+      return '<option value="' + esc(n.ma) + '">' + esc(n.ma + " · " + (n.ten || "")) + "</option>"; }).join("");
+    $("fNhom").innerHTML = o;
+    if (sp) $("fNhom").value = sp.nhom || "";
+    $("nhChon").innerHTML = dsNhom.map(function (n) {
+      return '<option value="' + esc(n.ma) + '">' + esc(n.ma + " · " + (n.ten || "")) + "</option>"; }).join("");
+    if (nhom) $("nhChon").value = nhom.ma;
+  }
+
+  function veNhKhoi() {
+    if (!nhom) return;
+    $("nhChon").value = nhom.ma;
+    veBangKhoi($("nhKhoi"), nhom.khoi, "L1");
+  }
+
+  function veHopNhat(m) {
+    $("hopNhat").hidden = false;
+    $("hopNhat").textContent = m.chu.join("\n") + "\n\n———\n\n" + m.van;
+  }
+
+  $("nhChon").onchange = function () { guiWs({ type: "nhom_doc", ma: $("nhChon").value }); };
+  $("bLuuNh").onclick = function () {
+    if (!nhom) return;
+    guiWs({ type: "nhom_luu", nhom: { ma: nhom.ma, ten: nhom.ten, khoi: thuKhoi($("nhKhoi")) } });
+  };
+  $("bHienKhoi").onclick = function () { $("spKhoi").hidden = !$("spKhoi").hidden; };
+  $("bXemHn").onclick = function () { if (sp) guiWs({ type: "khoi_xem", ma: sp.ma }); };
+
   // ---------- tiến độ ----------
   function veTd(ds) {
     if (!ds.length) { $("bangTd").innerHTML = '<div class="mo">Chưa có học viên nào học.</div>'; return; }
@@ -365,16 +473,19 @@
     }
     sp = { ma: ma, ten: "", master_prompt: "", so_nut: 8, trang_thai: "nhap", giaotrinh: null };
     bao(""); veSp();
-    guiWs({ type: "luu", moi: true, sp: { ma: sp.ma, ten: "", master_prompt: "", so_nut: 8 } });
+    guiWs({ type: "luu", moi: true, sp: { ma: sp.ma, ten: "", master_prompt: "", so_nut: 8,
+                                          nhom: dsNhom.length ? dsNhom[0].ma : "", khoi: [] } });
   };
 
   $("bLuu").onclick = function () {
     guiWs({ type: "luu", sp: { ma: $("fMa").value.trim(), ten: $("fTen").value.trim(),
-                               master_prompt: $("fMp").value, so_nut: +$("fSoNut").value || 8 } });
+                               master_prompt: $("fMp").value, so_nut: +$("fSoNut").value || 8,
+                               nhom: $("fNhom").value, khoi: thuKhoi($("spKhoi")) } });
   };
   $("bSinh").onclick = function () {
     guiWs({ type: "luu", sp: { ma: sp.ma, ten: $("fTen").value.trim(),
-                               master_prompt: $("fMp").value, so_nut: +$("fSoNut").value || 8 } });
+                               master_prompt: $("fMp").value, so_nut: +$("fSoNut").value || 8,
+                               nhom: $("fNhom").value, khoi: thuKhoi($("spKhoi")) } });
     guiWs({ type: "sinh", ma: sp.ma });
   };
   // ---------- chạy thử ----------
@@ -514,19 +625,23 @@
   function doiTab(t) {
     tab = t;
     $("tSp").className = t === "sp" ? "on" : "";
+    $("tNh").className = t === "nh" ? "on" : "";
     $("tTd").className = t === "td" ? "on" : "";
     $("tQu").className = t === "qu" ? "on" : "";
     $("tCb").className = t === "cb" ? "on" : "";
     $("khungSp").hidden = t !== "sp";
+    $("khungNh").hidden = t !== "nh";
     $("khungTd").hidden = t !== "td";
     $("khungQu").hidden = t !== "qu";
     $("khungCb").hidden = t !== "cb";
     $("ds").hidden = t !== "sp";
+    if (t === "nh") guiWs({ type: "nhom_ds" });
     if (t === "td") guiWs({ type: "tien_do" });
     if (t === "qu") guiWs({ type: "quyen_ds" });
     if (t === "cb") guiWs({ type: "canh_bao_ds" });
   }
   $("tSp").onclick = function () { doiTab("sp"); };
+  $("tNh").onclick = function () { doiTab("nh"); };
   $("tTd").onclick = function () { doiTab("td"); };
   $("tQu").onclick = function () { doiTab("qu"); };
   $("tCb").onclick = function () { doiTab("cb"); };
