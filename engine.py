@@ -68,13 +68,51 @@ async def tts_cache(text: str, log: Log, ten: str):
     return mp3
 
 
+async def ham_nong(gt: dict, log: Log) -> dict:
+    """Tổng hợp trước mọi câu bot ĐỌC CHẮC CHẮN của một giáo trình.
+
+    Chỉ hâm những câu chắc chắn đọc: lời mở từng nút và lời kết. KHÔNG hâm 3 nhánh đáp —
+    chúng do LLM sinh ra mỗi lần một khác, nên đoán trước chữ để TTS là tổng hợp một câu
+    không ai nghe, tức đốt tiền vào chỗ cache không bao giờ trúng.
+
+    TTS chiếm ~66% chi phí một phiên, và người học ĐẦU TIÊN của một bài mới đang trả toàn
+    bộ khoản đó trên đường nóng. Đẩy nó về lúc admin bấm nút là đổi chỗ chứ không phải giảm
+    — nhưng đổi sang chỗ không ai phải chờ.
+    """
+    cau = [n["bot"] for n in gt.get("nut", []) if (n.get("bot") or "").strip()]
+    if (gt.get("ket") or "").strip():
+        cau.append(gt["ket"])
+    co = sum(1 for c in cau if (CACHE / (hashlib.sha1(c.encode()).hexdigest()[:16] + ".mp3")).exists())
+    log("HAM_NONG", f"{len(cau)} câu", f"{co} đã có sẵn", f"{len(cau) - co} phải tổng hợp")
+    t0 = time.monotonic()
+    await asyncio.gather(*(tts_cache(c, log, "ham_nong") for c in cau))
+    ms = (time.monotonic() - t0) * 1000
+    log("HAM_NONG", "xong", f"{ms:.0f} ms")
+    return {"tong": len(cau), "da_co": co, "moi": len(cau) - co, "ms": round(ms)}
+
+
 # ---------------------------------------------------------------- prompt
+
+def dong_ngu_lieu(nut) -> str:
+    """Ngữ liệu của nút thành một dòng cho prompt. Không có thì trả chuỗi rỗng.
+
+    Đưa phiên âm vào đây để lời sửa của nhánh `sai` nói được «đọc là /θriː/» thay vì chỉ
+    lặp lại câu mẫu. Nhánh `sai` vẫn sinh TRƯỚC khi biết người học sai chỗ nào — ngữ liệu
+    không xoá được giới hạn đó, chỉ làm lời sửa cụ thể hơn.
+    """
+    nl = [m for m in (nut.get("ngu_lieu") or []) if isinstance(m, dict) and (m.get("noi_dung") or "").strip()]
+    if not nl:
+        return ""
+    return "\nTừ vựng của nút này: " + "; ".join(
+        f"{m['noi_dung']}" + (f" {m['phien_am']}" if m.get("phien_am") else "")
+        + (f" = {m['nghia']}" if m.get("nghia") else "") for m in nl[:8])
+
 
 def prompt_sinh(nut):
     return f"""Bạn là giáo viên tiếng Anh du lịch vui vẻ, nói tiếng Việt với người mới học, qua giọng nói.
 Bot vừa nói: "{nut['bot']}"
 Câu mục tiêu người học phải nói: "{nut['muc_tieu']}"
-Lỗi người Việt thường gặp ở câu này: {"; ".join(nut.get('loi_thuong_gap', []))}
+Lỗi người Việt thường gặp ở câu này: {"; ".join(nut.get('loi_thuong_gap', []))}{dong_ngu_lieu(nut)}
 
 Viết SẴN 3 lời bot sẽ nói ngay sau khi người học phản ứng. Trả JSON đúng 3 khoá:
 "dung": một câu khen ngắn, tự nhiên, tối đa 8 từ, KHÔNG nhắc lại câu mẫu.
@@ -157,7 +195,7 @@ Chỉ chữ thuần, không markdown. Dẫn chứng phải lấy từ diễn bi�
 
 def prompt_du_phong(nut, noi):
     return f"""Bạn là giáo viên tiếng Anh du lịch vui vẻ, nói tiếng Việt với người mới học, qua giọng nói.
-Bài đang học: "{nut['bot']}" — câu mục tiêu: "{nut['muc_tieu']}".
+Bài đang học: "{nut['bot']}" — câu mục tiêu: "{nut['muc_tieu']}".{dong_ngu_lieu(nut)}
 Người học vừa nói: "{noi}"
 Trả lời đúng điều họ hỏi trong 1-2 câu ngắn, rồi kéo về bài: đọc lại câu mẫu tiếng Anh và mời nói lại.
 Chỉ chữ thuần để đưa vào máy đọc, không markdown, không emoji."""
