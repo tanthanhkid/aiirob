@@ -97,7 +97,7 @@
         </div>
 
         <div class="cot">
-          <label>Master Prompt — nguồn chân lý của sản phẩm</label>
+          <label>Master Prompt — vào khối <b>SCOPE</b> <span class="mo" id="mpTt"></span></label>
           <textarea id="fMp" rows="9" placeholder="Sản phẩm: …&#10;Học viên: …&#10;Mục tiêu: …&#10;Phong cách: …&#10;Phạm vi: …"></textarea>
         </div>
 
@@ -311,6 +311,12 @@
     veChonNhom();
     $("fNhom").value = sp.nhom || "";
     veBangKhoi($("spKhoi"), sp.khoi, "L2");
+    var coScope = (sp.khoi || []).some(function (k) {
+      return k.loai === "SCOPE" && (k.noi_dung || "").trim();
+    });
+    $("mpTt").textContent = coScope
+      ? "— đang BỊ THAY bởi khối SCOPE riêng bên dưới, ô này không vào prompt"
+      : "— đang được dùng";
     $("hopNhat").hidden = true;
     $("fMa").disabled = !!(sp.giaotrinh);        // đổi mã sau khi có bài = tạo file mới, dễ lạc
     var xb = sp.trang_thai === "xuat_ban";

@@ -164,9 +164,13 @@ def khoi_cho(sp: dict) -> tuple[list[dict], list[str]]:
     đó vào khối `SCOPE`, phần còn lại kế thừa từ nhóm. Không đoán chia nó thành 10 khối —
     cắt văn xuôi bằng máy chỉ tạo ra khối sai chỗ mà trông như thật.
     """
-    l2 = sp.get("khoi")
-    if not l2:
-        l2 = khoi.tu_chuoi(sp.get("master_prompt") or "")
+    l2 = list(sp.get("khoi") or [])
+    # Chuỗi cũ chỉ nhường chỗ khi có khối SCOPE THẬT SỰ thay nó. Trước đây chỉ cần `khoi`
+    # không rỗng là chuỗi bị bỏ — mà `/admin` vẫn hiện ô Master Prompt to đùng, nên admin
+    # thêm một khối TONE rồi sửa ô đó cả buổi mà bài sinh ra không đổi gì.
+    if not any((k.get("loai") or "").upper() == "SCOPE"
+               and (k.get("noi_dung") or "").strip() for k in l2 if isinstance(k, dict)):
+        l2 += khoi.tu_chuoi(sp.get("master_prompt") or "")
     nh = doc_nhom(sp.get("nhom") or "") if sp.get("nhom") else None
     return khoi.hop_nhat((nh or {}).get("khoi") or [], l2)
 
