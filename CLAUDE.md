@@ -45,6 +45,50 @@ vô dụng; master prompt dài vài nghìn chữ nên query string cũng không 
 `an_toan()` gắn băm khi tên bị lọc: "Bé An" và "Bê Ăn" đều về `B-An` nếu chỉ lọc ASCII, hai
 người sẽ đè tiến độ của nhau mà không báo gì.
 
+## Tầng cấu hình theo schema AiiLab (23/09/2026)
+
+Gói `csdl_seedData` (ALP-SCHEMA-001, Postgres, 20 bảng nhóm A) được lấy làm **tầng trên**
+của `kho.py`, không phải bản thay thế. Lý do nằm ở một số đo: grep cả gói tìm
+`expected_answer` / `target_sentence` / `correct_answer` ra **0 kết quả**. Schema giả định
+một bot ỨNG BIẾN (`stage_transition_rules` đếm lượt, `off_topic_budget_turns`,
+`min_student_speech_ratio`); POC giả định bot ĐỌC KỊCH BẢN, mỗi nút một `muc_tieu` biết
+trước. **Bỏ `muc_tieu` là mất `KHOP_TAM`, mất `audio SINH SẴN`, mất 0 ms** — cái giá đó
+không nằm ở đâu trong tài liệu vì tài liệu chưa bao giờ giả định có thứ đó.
+
+Cũng đừng kỳ vọng seed cắm vào là có bài: `session_stages.content` của seed là
+`'Configured content for S3 — topic: Family Members'`. Nó chứng minh schema round-trip,
+không chứa nội dung dạy được.
+
+Bốn thứ đã lấy:
+
+- **Ghim bản** (`enrollments.pinned_config`). Xuất bản = chụp ảnh bất biến vào
+  `du_lieu/ban/<ma>__<n>.json` **rồi mới** tăng `ban` — ngược thứ tự thì có một khoảnh khắc
+  sản phẩm khai `ban = 3` mà chưa có bản 3. Tiến độ ghim số bản tới khi học xong. Sản phẩm
+  cũ chưa có `ban` được chụp thành bản 1 ở lần đọc đầu.
+- **10 khối Master Prompt** (`khoi.py`) với `INHERIT`/`OVERRIDE`/`LOCK`. **BR-05**:
+  `HARD_CONSTRAINTS` và `SAFETY` bắt buộc `LOCK`, cấp sản phẩm ghi đè thì bị bỏ qua **kèm
+  một dòng nói rõ** — nuốt im lặng thì admin tưởng mình vừa đổi được luật an toàn. Master
+  prompt dạng chuỗi cũ vào khối `SCOPE`; cố ý KHÔNG cắt văn xuôi thành 10 khối bằng máy.
+- **Luật rẽ nhánh** (`luat.py`). `CHEN_ON` **quay lại một nút đã có**, không dựng nút mới:
+  `Phien.nhanh` đánh khoá theo CHỈ SỐ nên chèn giữa `nut_ds` là mọi nhánh sinh sẵn trỏ nhầm
+  nút. Quay lại còn được thêm: 4 audio nút cũ đã trong cache nên ôn bù ra tiếng ngay.
+- **Ngữ liệu** (`ngu_lieu` mỗi nút) + nút **Hâm nóng cache**. Đo EN-NH: 3 câu mới 3792 ms,
+  lần hai 2 ms.
+
+Hai bẫy đã cắn khi làm, cả hai do test bắt chứ không phải nhìn ra:
+
+- **`cau_ke` của nút ôn bù đọc lời mở nút BÊN CẠNH** trong khi hệ thống nhảy về chỗ khác:
+  bot mời nói câu 2 xong lại hỏi câu 3. Người học nghe thấy ngay, log trông bình thường.
+  Sửa bằng `_ke_ghi_de`, và sinh lại nhánh ngay lúc người học còn nghe lời khen ⇒ vẫn 0 ms.
+- **Trần lặp đếm nhầm trục.** Đếm theo nút VỪA XONG thì mỗi nút chỉ kích được một lần trong
+  đời, trần không bao giờ chạm tới — có mặt trong mã mà vô tác dụng, tệ hơn không có vì nhìn
+  vào tưởng đã được bảo vệ. Phải đếm theo nút ĐƯỢC CHÈN.
+
+Ba thứ cố ý KHÔNG lấy: Postgres (JSON soi bằng mắt được là lý do `kho.py` tồn tại), bộ
+versioning đầy đủ (~10 bảng cho quy trình duyệt nhiều người; admin đang là một người), và
+`session_stages` làm đơn vị điều khiển (`giai_doan.py` gán giai đoạn cho TỪNG NÚT, mịn hơn;
+schema trả quyền quyết định lại cho bot — đúng thứ FR-BOT-020 cấm).
+
 ## Máy trạng thái 8 giai đoạn — BẬT THEO GIÁO TRÌNH, không bật toàn cục
 
 `giai_doan.py` dựng khuôn mẫu S1→S8 của FRD (mục 3.5.2, 5.4). Nhưng nó **chỉ bật khi giáo
