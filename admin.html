@@ -111,6 +111,19 @@
           <pre id="hopNhat" hidden style="white-space:pre-wrap;background:var(--nen);padding:11px;border-radius:9px;font-size:13px;max-height:340px;overflow:auto"></pre>
         </div>
 
+        <div class="the" style="margin-bottom:14px">
+          <h3>Luật rẽ nhánh
+            <span class="mo">— chèn nút ôn bù khi học viên yếu; `max_lap` là trần lặp bắt buộc</span>
+            <span style="flex:1"></span>
+            <button id="bDocLuat">Nạp</button>
+            <button id="bLuuLuat">Lưu luật</button>
+            <button id="bHienLuat">Hiện / ẩn</button></h3>
+          <div id="khungLuat" hidden>
+            <div class="mo" id="luatTt" style="margin-bottom:6px"></div>
+            <textarea id="fLuat" rows="10" spellcheck="false" style="font-family:ui-monospace,monospace;font-size:12.5px"></textarea>
+          </div>
+        </div>
+
         <div class="hang" style="margin-bottom:20px">
           <button class="chinh" id="bLuu">Lưu</button>
           <button id="bSinh">Sinh bài từ Master Prompt</button>
@@ -252,6 +265,13 @@
     else if (m.type === "nhom_ds") { dsNhom = m.ds; veChonNhom(); if (tab === "nh" && m.ds.length) guiWs({ type: "nhom_doc", ma: (nhom && nhom.ma) || m.ds[0].ma }); }
     else if (m.type === "nhom") { nhom = m.nhom; veNhKhoi(); if (m.text) bao(m.text, "ok"); }
     else if (m.type === "khoi_xem") { veHopNhat(m); }
+    else if (m.type === "luat") {
+      $("khungLuat").hidden = false;
+      $("fLuat").value = JSON.stringify(m.ds, null, 1);
+      $("luatTt").textContent = m.mac_dinh ? "Đang dùng bộ luật MẶC ĐỊNH — lưu để gắn riêng cho sản phẩm này."
+                                           : "Bộ luật riêng của " + m.ma + ".";
+      if (m.text) bao(m.text, "ok");
+    }
     else if (m.type === "tien_do") { veTd(m.ds); }
     else if (m.type === "quyen_ds") { veQuyen(m); if (m.text) bao(m.text, "ok"); }
     else if (m.type === "canh_bao_ds") { veCb(m); if (m.text) bao(m.text, "ok"); }
@@ -433,6 +453,15 @@
   };
   $("bHienKhoi").onclick = function () { $("spKhoi").hidden = !$("spKhoi").hidden; };
   $("bXemHn").onclick = function () { if (sp) guiWs({ type: "khoi_xem", ma: sp.ma }); };
+  $("bHienLuat").onclick = function () { $("khungLuat").hidden = !$("khungLuat").hidden; };
+  $("bDocLuat").onclick = function () { if (sp) guiWs({ type: "luat_doc", ma: sp.ma }); };
+  $("bLuuLuat").onclick = function () {
+    if (!sp) return;
+    var ds;
+    try { ds = JSON.parse($("fLuat").value); }
+    catch (e) { return bao("JSON của bộ luật không đọc được: " + e.message, "loi"); }
+    guiWs({ type: "luat_ghi", ma: sp.ma, ds: ds });
+  };
 
   // ---------- tiến độ ----------
   function veTd(ds) {

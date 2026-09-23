@@ -20,6 +20,7 @@ from websockets.http11 import Response
 import engine
 import kho
 import khoi
+import luat
 import models
 import nghe
 import soan
@@ -365,6 +366,12 @@ class Admin:
                 return await self.gui({"type": "loi", "text": str(e)})
             self.log("SINH", sp["ma"], f"xong {(time.monotonic() - t0) * 1000:.0f} ms",
                      f"{len(gt.get('nut', []))} nút", f"«{gt.get('ten', '')}»")
+            # Bộ luật rẽ nhánh là thứ admin chỉnh tay, không phải thứ LLM sinh ra — sinh
+            # lại bài mà nuốt mất nó là mất công chỉnh mà không báo một dòng nào.
+            cu_luat = (sp.get("giaotrinh") or {}).get("luat")
+            if cu_luat is not None:
+                gt["luat"] = cu_luat
+                self.log("SINH", sp["ma"], f"giữ lại bộ luật rẽ nhánh ({len(cu_luat)} luật)")
             sp["giaotrinh"] = gt
             sp["trang_thai"] = kho.NHAP          # sinh lại thì về nháp, phải xuất bản lại
             await self.gui({"type": "da_sinh", "sp": kho.ghi_sp(sp)})
@@ -408,6 +415,29 @@ class Admin:
             await self.gui({"type": "ds", "ds": kho.ds_san_pham(),
                             "text": f"Đã xoá «{m['ma']}»" + (f" và {n} bản ghi tiến độ" if n else "")
                                     if co else f"Không có sản phẩm «{m['ma']}»"})
+
+        # ---- luật rẽ nhánh (theo sản phẩm) --------------------------------
+        elif loai == "luat_doc":
+            sp = kho.doc_sp(m["ma"])
+            if not sp:
+                return await self.gui({"type": "loi", "text": "Không có sản phẩm này"})
+            ds = (sp.get("giaotrinh") or {}).get("luat")
+            await self.gui({"type": "luat", "ma": sp["ma"], "ds": ds or luat.LUAT_MAC_DINH,
+                            "mac_dinh": ds is None})
+
+        elif loai == "luat_ghi":
+            sp = kho.doc_sp(m["ma"])
+            if not sp or not (sp.get("giaotrinh") or {}).get("nut"):
+                return await self.gui({"type": "loi", "text": "Chưa có giáo trình để gắn luật"})
+            ds = m.get("ds")
+            loi = luat.kiem(ds or [])
+            if loi:
+                return await self.gui({"type": "loi", "text": "Bộ luật không hợp lệ:\n"
+                                                             + "\n".join("• " + e for e in loi)})
+            sp["giaotrinh"]["luat"] = ds
+            kho.ghi_sp(sp)
+            await self.gui({"type": "luat", "ma": sp["ma"], "ds": ds, "mac_dinh": False,
+                            "text": "Đã lưu bộ luật"})
 
         # ---- Master Prompt tầng nhóm (L1) ---------------------------------
         elif loai == "nhom_ds":
