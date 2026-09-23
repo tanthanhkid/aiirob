@@ -235,11 +235,22 @@ class KetNoi:
             # Kẹp: bài có thể đã được sinh lại NGẮN hơn tiến độ đã lưu → lùi về nút cuối
             # còn hơn nổ IndexError giữa phiên. Nhưng phải NÓI RA, cả trong log lẫn cho
             # người học — im lặng thì tiến độ trong kho lệch với thực tế mà không ai biết.
-            so_nut = len(sp["giaotrinh"]["nut"])
+            # Ghim bản: đang học dở thì nhận đúng bản đã ghim, kể cả khi admin vừa xuất
+            # bản bản mới. Không có nó thì nút thứ 3 hôm nay là bài khác hôm qua, im lặng.
+            gt, ban, co_moi = kho.giao_trinh_cho(self.hoc_vien, self.ma_sp)
+            if not gt:
+                await self.gui({"type": "trang_thai", "text": "Sản phẩm không có giáo trình dùng được"})
+                return
+            kho.ghim_ban(self.hoc_vien, self.ma_sp, ban)
+            so_nut = len(gt["nut"])
             tu = max(0, min(self.nut_cu, so_nut - 1)) if tiep else 0
             bi_kep = tiep and self.nut_cu > tu
-            self.phien = engine.Phien(sp["giaotrinh"], bat_dau_tu=tu,
-                                      hoc_vien=self.hoc_vien, ma_sp=self.ma_sp)
+            self.phien = engine.Phien(gt, bat_dau_tu=tu,
+                                      hoc_vien=self.hoc_vien, ma_sp=self.ma_sp, ban=ban)
+            if co_moi:
+                self.phien.log("BAN", f"giữ bản {ban}",
+                               f"sản phẩm đã có bản {sp.get('ban')}",
+                               "học viên đang học dở nên không đổi bài giữa chừng")
             if bi_kep:
                 self.phien.log("KEP", f"bài còn {so_nut} nút",
                                f"tiến độ cũ ở nút thứ {self.nut_cu + 1} → lùi về nút thứ {tu + 1}",
@@ -375,8 +386,12 @@ class Admin:
             if loi:
                 return await self.gui({"type": "loi", "text": "Giáo trình không hợp lệ:\n"
                                                              + "\n".join("• " + e for e in loi)})
-            sp["trang_thai"] = kho.XUAT_BAN if m.get("bat", True) else kho.NHAP
-            await self.gui({"type": "da_luu", "sp": kho.ghi_sp(sp)})
+            if m.get("bat", True):
+                sp = kho.xuat_ban(sp["ma"])       # tăng số bản + chụp ảnh bất biến
+            else:
+                sp["trang_thai"] = kho.NHAP
+                sp = kho.ghi_sp(sp)
+            await self.gui({"type": "da_luu", "sp": sp})
 
         elif loai == "xoa":
             co, n = kho.xoa_sp(m["ma"])
