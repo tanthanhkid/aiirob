@@ -114,3 +114,31 @@ def test_khong_co_nhom_thi_van_chay():
 def test_prompt_soan_nhan_ca_chuoi_lan_khoi():
     assert "abc" in soan.prompt_soan("abc", 3)
     assert "abc" in soan.prompt_soan([k("SCOPE", "abc", "OVERRIDE")], 3)
+
+
+def test_chuoi_cu_khong_bi_nuot_khi_co_khoi_khac(monkeypatch):
+    """#29 — thêm một khối TONE không được làm ô Master Prompt hết tác dụng."""
+    kho.seed_nhom()
+    kho.ghi_sp({"ma": "EN-M", "ten": "m", "nhom": "EN", "so_nut": 3,
+                "master_prompt": "Dạy tiếng Anh sân bay.",
+                "khoi": [k("TONE", "vui vẻ hơn", "OVERRIDE")]})
+    van = khoi.thanh_van(kho.khoi_cho(kho.doc_sp("EN-M"))[0])
+    assert "Dạy tiếng Anh sân bay." in van
+    assert "vui vẻ hơn" in van
+
+
+def test_khoi_SCOPE_that_su_thi_chuoi_cu_nhuong():
+    kho.seed_nhom()
+    kho.ghi_sp({"ma": "EN-M", "ten": "m", "nhom": "EN", "so_nut": 3,
+                "master_prompt": "CHUỖI CŨ",
+                "khoi": [k("SCOPE", "phạm vi mới", "OVERRIDE")]})
+    van = khoi.thanh_van(kho.khoi_cho(kho.doc_sp("EN-M"))[0])
+    assert "CHUỖI CŨ" not in van and "phạm vi mới" in van
+
+
+def test_khoi_SCOPE_rong_thi_van_lay_chuoi_cu():
+    kho.seed_nhom()
+    kho.ghi_sp({"ma": "EN-M", "ten": "m", "nhom": "EN", "so_nut": 3,
+                "master_prompt": "CHUỖI CŨ",
+                "khoi": [k("SCOPE", "   ", "OVERRIDE")]})
+    assert "CHUỖI CŨ" in khoi.thanh_van(kho.khoi_cho(kho.doc_sp("EN-M"))[0])
