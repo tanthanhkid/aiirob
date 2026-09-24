@@ -1,0 +1,9 @@
+# Vercel chỉ phục vụ tĩnh hai trang + token + bảng thiết kế. Server WebSocket (Python),
+# dữ liệu, log, cache audio và mọi thứ đụng tới khoá API KHÔNG được lên.
+*
+!index.html
+!admin.html
+!tokens.css
+!vercel.json
+!docs
+!docs/**
