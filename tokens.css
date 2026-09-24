@@ -1,0 +1,67 @@
+/* AiiLab Design System v1 — token chung cho học viên (index.html) và admin (admin.html).
+   Nguồn: issue #31 và docs/design-system/*.svg. Platform giữ ngôn ngữ hình ảnh; chủ đề chỉ
+   đổi lớp accent (--acc*) qua thuộc tính data-subject — không đổi chrome, không đổi semantic. */
+:root {
+  /* brand */
+  --navy: #0B1F3B;
+  --indigo: #6C5CE7;
+  --indigo-soft: #EEEAFE;
+  --coral: #FF6B5F;
+  --teal: #14B8A6;
+  --mustard: #FBBF24;
+  --lavender: #8B7CF6;
+  --sky: #32B8E6;
+
+  /* neutral */
+  --bg: #FFF9F1;
+  --surface: #FFFFFF;
+  --surface-2: #F8FAFC;
+  --surface-3: #F2F4F7;
+  --line: #E9EAF0;
+  --line-2: #D0D5DD;
+  --ink: #0B1F3B;
+  --ink-2: #475467;
+  --muted: #667085;
+  --faint: #98A2B3;
+
+  /* semantic — feedback grammar, không dùng theo cảm tính */
+  --ok: #1B8C69;        --ok-bg: #E9F8F2;      --ok-mark: #20B486;
+  --warn: #A66508;      --warn-bg: #FFF4E5;    --warn-mark: #FBBF24;
+  --err: #D94D4D;       --err-bg: #FDECEC;     --err-mark: #FF6B5F;
+  --sys: #6C5CE7;       --sys-bg: #EEEAFE;
+
+  /* subject accent (mặc định: platform indigo) */
+  --acc: var(--indigo);
+  --acc-bg: var(--indigo-soft);
+  --acc-ink: #FFFFFF;
+
+  /* type */
+  --font: "Nunito", ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 18px; --fs-xl: 22px; --fs-2xl: 28px;
+
+  /* spacing 4/8/12/16/24/32 */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+
+  /* radius */
+  --r-ctl: 12px; --r-card: 20px; --r-hero: 28px; --r-pill: 999px;
+
+  /* shadow nhẹ */
+  --sh-1: 0 1px 2px rgba(11, 31, 59, .06);
+  --sh-2: 0 4px 16px rgba(11, 31, 59, .08);
+
+  --focus: 0 0 0 3px rgba(108, 92, 231, .35);
+  --tap: 44px;
+  --dur: 160ms;
+}
+
+[data-subject="du-lich"]    { --acc: #32B8E6; --acc-bg: #E8F4FF; }
+[data-subject="lap-trinh"]  { --acc: #7C3AED; --acc-bg: #F1EAFE; }
+[data-subject="ai"]         { --acc: #C026D3; --acc-bg: #FBE8FD; }
+[data-subject="tieng-anh"]  { --acc: #F97316; --acc-bg: #FFF1E6; }
+[data-subject="toan"]       { --acc: #EAB308; --acc-bg: #FEF9E1; --acc-ink: #0B1F3B; }
+[data-subject="ky-nang"]    { --acc: #16A34A; --acc-bg: #E7F7EC; }
+[data-subject="khoa-hoc"]   { --acc: #6366F1; --acc-bg: #ECEDFE; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0ms; }
+}

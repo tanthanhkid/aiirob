@@ -36,9 +36,9 @@ MO_LAN = "--lan" in sys.argv
 HOST = "0.0.0.0" if MO_LAN else "127.0.0.1"
 
 
-def _html(ten):
+def _html(ten, kieu="text/html"):
     body = (HERE / ten).read_bytes()
-    return Response(HTTPStatus.OK, "OK", Headers({"Content-Type": "text/html; charset=utf-8",
+    return Response(HTTPStatus.OK, "OK", Headers({"Content-Type": f"{kieu}; charset=utf-8",
                                                   "Content-Length": str(len(body)),
                                                   "Cache-Control": "no-store"}), body)
 
@@ -51,6 +51,8 @@ def trang(conn, request):
         return _html("index.html")
     if duong == "/admin":
         return _html("admin.html")
+    if duong == "/tokens.css":
+        return _html("tokens.css", "text/css")
     body = b"khong co trang nay"
     return Response(HTTPStatus.NOT_FOUND, "Not Found",
                     Headers({"Content-Type": "text/plain; charset=utf-8",
