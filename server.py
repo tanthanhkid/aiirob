@@ -23,6 +23,7 @@ import khoi
 import luat
 import models
 import nghe
+import so_lieu
 import soan
 import xep_loai
 
@@ -179,9 +180,14 @@ class KetNoi:
             hv = m.get("hoc_vien") or self.hoc_vien
             ds = [d for d in kho.ds_san_pham(chi_xuat_ban=True)
                   if kho.co_quyen(hv, d["ma"])[0]]       # lớp 1/3: giao diện
+            for d in ds:                                 # B2 (#33): nút đến hạn ôn hôm nay
+                d["on_hom_nay"] = so_lieu.on_hom_nay(hv, d["ma"])
             await self.gui({"type": "ds_hoc", "ds": ds,
                             "siet": kho.doc_cau_hinh().get("siet_quyen", False)})
             return
+        if loai == "hanh_trinh":                         # B1 (#33): học viên nhìn lại mình
+            hv = m.get("hoc_vien") or self.hoc_vien
+            return await self.gui({"type": "hanh_trinh", **so_lieu.hanh_trinh(hv)})
         # ---- kiểm tra xếp loại (FR-ADM-060…065) ---------------------------
         if loai == "xep_loai_mo":
             self.hoc_vien = m.get("hoc_vien") or self.hoc_vien
@@ -241,6 +247,23 @@ class KetNoi:
             # người học — im lặng thì tiến độ trong kho lệch với thực tế mà không ai biết.
             # Ghim bản: đang học dở thì nhận đúng bản đã ghim, kể cả khi admin vừa xuất
             # bản bản mới. Không có nó thì nút thứ 3 hôm nay là bài khác hôm qua, im lặng.
+            if m.get("on"):
+                # B2 (#33): buổi ôn chỉ gồm nút đến hạn. Không ghim bản, không đụng nút đang
+                # học của bài chính — xem `Phien.on_tap`.
+                gt = so_lieu.gt_on(self.hoc_vien, self.ma_sp)
+                if not gt:
+                    await self.gui({"type": "trang_thai", "text": "Hôm nay bài này chưa có câu nào đến hạn ôn"})
+                    return
+                ban = kho.doc_td(self.hoc_vien, self.ma_sp).get("ban") or 0
+                self.nut_cu = 0
+                self.phien = engine.Phien(gt, hoc_vien=self.hoc_vien, ma_sp=self.ma_sp,
+                                          ban=ban, on_tap=True)
+                self.phien.log("ON_TAP", f"{len(gt['nut'])} nút đến hạn",
+                               ", ".join(n["id"] for n in gt["nut"]))
+                self.tai = nghe.NgheLive(self.phien.log, on_tam=self.chu_tam, on_tieng=self.thoi_canh)
+                asyncio.create_task(self.tai.mo())
+                await self.gui({"type": "on_tap", "so_nut": len(gt["nut"])}, *await self.phien.bat_dau())
+                return
             gt, ban, co_moi = kho.giao_trinh_cho(self.hoc_vien, self.ma_sp)
             if not gt:
                 await self.gui({"type": "trang_thai", "text": "Sản phẩm không có giáo trình dùng được"})
@@ -536,6 +559,24 @@ class Admin:
             bot, _mp3 = await self.thu.bat_dau()
             await self.gui({"type": "thu_bot", "text": bot["text"], "nut": bot["nut"],
                             "nhanh": "mo_bai"})
+
+        # ---- số đo sau buổi học (#33) --------------------------------------
+        elif loai == "suc_khoe":                    # A1: sức khoẻ từng nút, theo từng bản
+            await self.gui({"type": "suc_khoe", **so_lieu.suc_khoe(m["ma"])})
+
+        elif loai == "cham_oan":                    # A2: hàng chờ câu có thể bị chấm oan
+            await self.gui({"type": "cham_oan", **so_lieu.cham_oan(m["ma"])})
+
+        elif loai == "chap_nhan_them":              # A2: nới đúng một câu ở đúng một nút
+            sp = so_lieu.chap_nhan_them(m["ma"], m["nut"], m["cau"], soan.kiem)
+            self.log("CHAP_NHAN", m["ma"], m["nut"], f"«{m['cau']}»", "thêm từ hàng chờ chấm oan")
+            await self.gui({"type": "da_luu", "sp": sp})
+            await self.gui({"type": "cham_oan", **so_lieu.cham_oan(m["ma"])})
+
+        elif loai == "bo_qua_oan":                  # A2: admin xác nhận là sai thật
+            so_lieu.bo_qua_oan(m["ma"], m["khoa"])
+            self.log("CHAP_NHAN", m["ma"], "bỏ qua", m["khoa"])
+            await self.gui({"type": "cham_oan", **so_lieu.cham_oan(m["ma"])})
 
         elif loai == "thu_noi":
             if not self.thu:

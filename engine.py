@@ -221,7 +221,7 @@ class Phien:
     `du_lieu/san_pham/` có giáo trình riêng, do admin sinh ra từ master prompt.
     """
 
-    def __init__(self, gt: dict, bat_dau_tu=0, hoc_vien=None, ma_sp=None, ban=0):
+    def __init__(self, gt: dict, bat_dau_tu=0, hoc_vien=None, ma_sp=None, ban=0, on_tap=False):
         self.log = Log()
         self.gt = gt
         self.nut_ds = gt["nut"]
@@ -229,6 +229,11 @@ class Phien:
         self.lan_sai = 0
         self.hoc_vien, self.ma_sp = hoc_vien, ma_sp
         self.ban = ban                 # bản giáo trình đã ghim cho học viên này
+        # Buổi ôn (#33 B2): giáo trình rút gọn chỉ gồm nút đến hạn. Vẫn ghi lượt và Leitner,
+        # nhưng KHÔNG đụng vị trí đang học (`nut_i`/`xong`) của bài chính và không chấm rubric —
+        # chỉ số nút trong buổi ôn không phải chỉ số nút của bài, ghi vào là học viên mở lại
+        # bài chính thì nhảy sai chỗ.
+        self.on_tap = on_tap
         # Luật rẽ nhánh: bộ luật của sản phẩm, hoặc bộ mặc định. Bộ đếm lặp sống theo buổi.
         self.luat = luat.BoLuat(gt.get("luat"), log=self.log)
         self._chen_ve = None           # đang ôn bù thì đây là nút phải quay lại sau khi xong
@@ -270,6 +275,10 @@ class Phien:
         return self.nut_ds[j]["bot"] if j < len(self.nut_ds) else self.gt["ket"]
 
     def ghi_tien_do(self, xong=False, luot=None):
+        if self.on_tap:
+            if luot:
+                kho.them_luot(self.hoc_vien, self.ma_sp, luot)
+            return
         kho.ghi_td(self.hoc_vien, self.ma_sp, self.i, xong, luot, log=self.log)
 
     def _re_nhanh(self, nut, sai_truoc: int):
@@ -349,7 +358,7 @@ class Phien:
         buổi học: học xong rồi, điểm chỉ là báo cáo.
         """
         lich_su = [l for l in self.lich_su if l.get("nguoi")]
-        if not lich_su:
+        if not lich_su or self.on_tap:          # buổi ôn không phải một buổi học: không chấm rubric
             return None
         rubric = self.gt.get("rubric") or RUBRIC_MAC_DINH
         t0 = time.monotonic()
@@ -597,8 +606,16 @@ class Phien:
         # Ghi lượt vào lịch sử TRƯỚC khi hỏi luật: luật chấm trên trạng thái ĐÃ GỒM lượt vừa
         # rồi. Hỏi trước khi ghi thì tỉ lệ sai của buổi luôn trễ một lượt, và lượt cuối —
         # lượt quyết định — không bao giờ được tính.
+        # `ban`, `cach`, `on_bu`, `on_tap` là cho số đo sau buổi (so_lieu.py, #33): tỉ lệ trúng
+        # theo từng BẢN, hàng chờ chấm oan cần tin cậy của Jev, và lượt ôn bù không được tính
+        # như một lần thử đầu.
         ban_ghi = {"luc": kho.bay_gio(), "nut": nut["id"], "nguoi": noi,
-                   "nhan": nhan, "trung": trung, "tong_ms": round(tong)}
+                   "nhan": nhan, "trung": trung, "tong_ms": round(tong),
+                   "ban": self.ban, "cach": cach}
+        if self._chen_ve is not None:
+            ban_ghi["on_bu"] = True
+        if self.on_tap:
+            ban_ghi["on_tap"] = True
         self.lich_su.append(ban_ghi)
 
         ket_thuc = False

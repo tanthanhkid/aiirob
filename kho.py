@@ -372,6 +372,16 @@ def ghi_td(hv: str, ma: str, nut_i: int, xong: bool, luot: dict | None = None, l
     _ghi_json(_p_td(hv, ma), d)
 
 
+def them_luot(hv: str, ma: str, luot: dict):
+    """Nối một lượt vào lịch sử mà KHÔNG đụng vị trí đang học — cho buổi ôn."""
+    if not hv or not ma:
+        return
+    d = doc_td(hv, ma)
+    d["luot"].append(luot)
+    d["sua_luc"] = bay_gio()
+    _ghi_json(_p_td(hv, ma), d)
+
+
 def ds_td(ma: str | None = None) -> list[dict]:
     """Tiến độ mọi học viên (của một sản phẩm, hoặc tất cả). Kèm lượt gần nhất.
 
