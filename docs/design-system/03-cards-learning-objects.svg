@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900">
   <rect width="1400" height="900" fill="#FFF9F1"/>
   <rect x="28" y="28" width="1344" height="844" rx="28" fill="#FFFFFF" stroke="#E9E2D8"/>
-  <text x="64" y="82" font-family="Arial,sans-serif" font-size="34" font-weight="700" fill="#0B1F3B">03 · Cards & Learning Objects</text>
+  <text x="64" y="82" font-family="Arial,sans-serif" font-size="34" font-weight="700" fill="#0B1F3B">03 · Cards &amp; Learning Objects</text>
   <text x="64" y="116" font-family="Arial,sans-serif" font-size="17" fill="#667085">A card hierarchy that stays consistent even when subjects and lesson formats change.</text>
   <rect x="64" y="160" width="608" height="235" rx="22" fill="#FFFFFF" stroke="#E9EAF0"/>
   <rect x="82" y="178" width="12" height="12" rx="6" fill="#14B8A6"/>
