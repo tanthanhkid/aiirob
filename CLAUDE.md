@@ -89,6 +89,24 @@ versioning đầy đủ (~10 bảng cho quy trình duyệt nhiều người; adm
 `session_stages` làm đơn vị điều khiển (`giai_doan.py` gán giai đoạn cho TỪNG NÚT, mịn hơn;
 schema trả quyền quyết định lại cho bot — đúng thứ FR-BOT-020 cấm).
 
+## Số đo sau buổi học (`so_lieu.py`, #33)
+
+Bốn thứ, **không cái nào nằm trên đường nóng**: sức khoẻ từng nút (A1), hàng chờ chấm oan
+(A2), Hành trình của tôi (B1), Ôn hôm nay (B2).
+
+- **Nguồn là `du_lieu/tien_do/*.json`, KHÔNG phải `log/`.** Log là văn bản cho người soi,
+  đổi chữ một dòng `self.log` là số liệu vỡ lặng lẽ. Vì vậy mỗi lượt nay ghi thêm `ban`,
+  `cach` (có `tin cậy` của Jev), `on_bu`, `on_tap`. Lượt cũ không có `ban` được quy về bản
+  đang ghim trong tiến độ.
+- **Hàng chờ chấm oan** = lượt `sai`/`lac_de` giống câu mẫu 0,80–0,93 (trên 0,93 khớp chuỗi
+  đã tha), hoặc Jev tin < 0,60. "Chấp nhận" thêm vào `chap_nhan` của **đúng một nút**, đi qua
+  `soan.kiem` như `sua_nut`. "Sai thật" ghi vào `du_lieu/cham_oan_bo_qua.json`.
+- **Buổi ôn (`bat_dau` + `on:true`) KHÔNG đụng `nut_i`/`xong` của bài chính.** Chỉ số nút
+  trong giáo trình rút gọn không phải chỉ số của bài; ghi vào là mở lại bài chính nhảy sai
+  chỗ. Buổi ôn cũng không chấm rubric, bỏ `giai_doan` (không thì BR-12 báo "thiếu S7" oan),
+  và đặt `"luat": []` — **danh sách rỗng, không phải thiếu khoá**: thiếu khoá thì `BoLuat`
+  lấy `LUAT_MAC_DINH` và chèn ôn bù vào buổi ôn.
+
 ## Máy trạng thái 8 giai đoạn — BẬT THEO GIÁO TRÌNH, không bật toàn cục
 
 `giai_doan.py` dựng khuôn mẫu S1→S8 của FRD (mục 3.5.2, 5.4). Nhưng nó **chỉ bật khi giáo

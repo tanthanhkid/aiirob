@@ -330,6 +330,68 @@
     color: var(--muted); font-size: var(--fs-sm); max-width: 300px;
   }
 
+  /* ---------- B2 (#33): "Hôm nay cần ôn" trên màn chọn ---------- */
+  .tag.on { background: var(--warn-bg); color: var(--warn-ink); }
+  .on-the { padding: var(--s5); display: grid; gap: var(--s4); border-color: var(--warn-mark); background: linear-gradient(180deg, var(--warn-bg), var(--surface) 70%); }
+  .on-dau { display: flex; gap: var(--s3); align-items: flex-start; }
+  .on-dau .tt-bieu { background: var(--surface); color: var(--warn-ink); flex: none; }
+  .on-dau h2 { font-size: var(--fs-xl); font-weight: 900; line-height: 1.25; }
+  .on-dau p { color: var(--ink-2); font-size: var(--fs-sm); }
+  .on-ds { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+  .on-muc { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; justify-content: space-between; padding: var(--s3) var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-ctl); }
+  .on-muc > div { flex: 1 1 220px; min-width: 0; display: grid; gap: 2px; }
+  .on-muc b { font-weight: 800; overflow-wrap: anywhere; }
+  .on-cau { list-style: none; margin: 0; padding: 0; color: var(--ink-2); font-size: var(--fs-sm); }
+  .on-cau li { overflow-wrap: anywhere; }
+  .on-cau .con { color: var(--muted); }
+  .on-muc .btn { flex: 0 0 auto; }
+  @media (max-width: 479px) { .on-muc .btn { width: 100%; } }
+
+  /* ---------- B1 (#33): "Hành trình của tôi" ---------- */
+  .trang.xem-ht .chi-ds { display: none !important; }
+  #ht_mo[aria-pressed="true"] { background: var(--sys-bg); color: var(--sys-ink); }
+  .ht-dau { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+  .ht-dau h2 { font-size: var(--fs-xl); font-weight: 900; flex: 1; min-width: 180px; }
+  .ht-dau h2:focus { outline: none; }
+  #ht_tt { color: var(--ink-2); font-size: var(--fs-sm); }
+  #ht_tt:empty { display: none; }
+  .ht-so { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); list-style: none; margin: 0; padding: 0; }
+  .ht-so li { padding: var(--s3); text-align: center; display: grid; gap: 2px; }
+  .ht-so b { font-size: var(--fs-2xl); font-weight: 900; line-height: 1.1; color: var(--navy); }
+  .ht-so span { font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
+  .ht-luoi { display: grid; gap: var(--s4); grid-template-columns: 1fr; }
+  @media (min-width: 760px) { .ht-luoi { grid-template-columns: repeat(2, 1fr); } }
+  .ht-sp { padding: var(--s4); display: grid; gap: var(--s4); align-content: start; border-top: 4px solid var(--acc); }
+  .ht-sp h3 { font-size: var(--fs-lg); font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+  .ht-sp h4 { margin: 0 0 var(--s2); font-size: var(--fs-sm); font-weight: 900; color: var(--ink-2); }
+  .ht-the { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag.xong { background: var(--ok-bg); color: var(--ok-ink); }
+  .ht-tien { display: grid; gap: 6px; font-size: var(--fs-sm); font-weight: 700; color: var(--ink-2); }
+  .ht-tien .thanh { display: block; height: 10px; border-radius: 5px; background: var(--surface-3); overflow: hidden; }
+  .ht-tien .thanh i { display: block; height: 100%; background: var(--acc); border-radius: 5px; }
+  .ht-diem svg { display: block; width: 100%; max-width: 320px; height: 56px; }
+  .ht-diem .cot.dat { fill: var(--ok-mark); }
+  .ht-diem .cot.chua { fill: var(--warn-mark); }
+  .ht-diem .nen { stroke: var(--line-2); stroke-width: 1; }
+  .ht-chu-giai { display: flex; gap: var(--s3); font-size: var(--fs-xs); color: var(--ink-2); margin-top: 4px; }
+  .ht-chu-giai i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .ht-chu-giai .dat i { background: var(--ok-mark); }
+  .ht-chu-giai .chua i { background: var(--warn-mark); }
+  .ht-gan { font-size: var(--fs-sm); margin-top: var(--s2); }
+  .ht-gan .ok { color: var(--ok-ink); font-weight: 900; }
+  .ht-gan .warn { color: var(--warn-ink); font-weight: 900; }
+  .ht-nx { font-size: var(--fs-sm); color: var(--ink); background: var(--surface-2); border-left: 4px solid var(--lavender); padding: var(--s2) var(--s3); border-radius: 6px; margin-top: var(--s2); }
+  .ht-loi { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-sm); }
+  .ht-loi li { display: flex; gap: var(--s2); align-items: baseline; justify-content: space-between; }
+  .ht-loi li span:first-child { overflow-wrap: anywhere; min-width: 0; }
+  .ht-tu { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+  .ht-tu li { padding: 4px 10px; border-radius: var(--r-pill); background: var(--acc-bg); font-size: var(--fs-sm); line-height: 1.35; overflow-wrap: anywhere; max-width: 100%; }
+  .ht-tu b { font-weight: 800; }
+  .ht-tu i { font-style: normal; color: var(--ink-2); }
+  .ht-on { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; padding: var(--s3); border-radius: var(--r-ctl); background: var(--warn-bg); border: 1px solid var(--warn-mark); }
+  .ht-on b { color: var(--warn-ink); font-weight: 900; }
+  .ht-trong { color: var(--muted); font-size: var(--fs-sm); }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
     .bong.dangnoi { box-shadow: 0 0 0 4px var(--sys-bg); }
@@ -344,8 +406,11 @@
   <header class="topbar">
     <span class="brand"><span class="logo" aria-hidden="true">A<i></i></span>AiiLab</span>
     <span class="gian"></span>
+    <button id="ht_mo" class="btn ghost nho" type="button" aria-pressed="false" aria-controls="ht">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19l5-6 4 3 7-9"/><path d="M4 5v14h16"/></svg>Hành trình của tôi
+    </button>
   </header>
-  <main class="trang">
+  <main class="trang" id="trang_chon">
     <section class="hero" aria-labelledby="chao">
       <div>
         <h1 id="chao">Xin chào! 👋</h1>
@@ -358,15 +423,30 @@
       </div>
     </section>
 
-    <p id="chon_tt" role="status" aria-live="polite">Đang tải danh sách bài học…</p>
+    <p id="chon_tt" class="chi-ds" role="status" aria-live="polite">Đang tải danh sách bài học…</p>
     <div id="may_cho"></div>
 
-    <section class="muc" id="gan_day" hidden aria-labelledby="gan_day_tieu">
+    <!-- B1 (#33): Hành trình của tôi — thay các mục danh sách khi mở -->
+    <section class="muc" id="ht" hidden aria-labelledby="ht_tieu">
+      <div class="ht-dau">
+        <button id="ht_ve" class="btn secondary nho" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Về bài học
+        </button>
+        <h2 id="ht_tieu" tabindex="-1">Hành trình của tôi</h2>
+      </div>
+      <p id="ht_tt" role="status" aria-live="polite"></p>
+      <div id="ht_than"></div>
+    </section>
+
+    <!-- B2 (#33): Hôm nay cần ôn — chỉ hiện khi có câu đến hạn -->
+    <section class="card on-the chi-ds" id="on_khu" hidden aria-labelledby="on_tieu"></section>
+
+    <section class="muc chi-ds" id="gan_day" hidden aria-labelledby="gan_day_tieu">
       <h2 id="gan_day_tieu">Tiếp tục học</h2>
       <div id="gan_day_the"></div>
     </section>
 
-    <section class="muc" id="ds_khu" aria-labelledby="ds_tieu">
+    <section class="muc chi-ds" id="ds_khu" aria-labelledby="ds_tieu">
       <h2 id="ds_tieu">Bài học của bạn</h2>
       <div id="ds_sp" class="luoi">
         <div class="card lc xuong" aria-hidden="true"><div class="lc-anh"></div><div class="lc-than"><div class="vach ngan"></div><div class="vach"></div><div class="vach nut"></div></div></div>
@@ -374,7 +454,7 @@
       </div>
     </section>
 
-    <section class="muc" id="xl_khu" hidden aria-labelledby="xl_tieu">
+    <section class="muc chi-ds" id="xl_khu" hidden aria-labelledby="xl_tieu">
       <h2 id="xl_tieu">Chưa biết bắt đầu từ đâu?</h2>
       <div class="card qc">
         <div class="qc-hinh" aria-hidden="true">
@@ -515,6 +595,13 @@
   var dsCuoi = [], soNut = 0, nutXa = 0;   // danh sách bài vừa nhận · số nút bài đang học · nút xa nhất đã tới
   var dangXuLy = false, loiMic = false, daRot = false, tone = "";
   var xl = false;                          // đang làm bài kiểm tra xếp loại (Quiz), không phải buổi học
+  // B2 (#33) buổi ôn tập: onTap = phiên này là buổi ôn (bat_dau mang on:true) ·
+  // onCho = đã gửi bat_dau ôn mà chưa nhận `on_tap` ⇒ `trang_thai` lúc này là lời TỪ CHỐI mở buổi.
+  // Buổi ôn KHÔNG ghi `aiilab_sp`: "Tiếp tục học" luôn trỏ bài chính.
+  var onTap = false, onCho = false, onSoNut = 0, onXong = 0;
+  var htMo = false, tbChon = "";           // B1: đang mở Hành trình · lời nhắn một lần cho màn chọn
+  var eTrangChon = $("trang_chon"), eHtKhu = $("ht"), eHtMo = $("ht_mo"), eHtTT = $("ht_tt"), eHtThan = $("ht_than");
+  var eOnKhu = $("on_khu");
   // Trang tĩnh (Vercel, file://) không có máy chủ Python đi kèm ⇒ cho người dùng tự nhập địa chỉ.
   var TINH = /\.vercel\.app$/i.test(location.hostname) || location.protocol === "file:";
 
@@ -601,7 +688,10 @@
   var daMoTien = false;
   function veTien(nut, nhanh) {
     var so = /(\d+)\s*$/.exec(String(nut || ""));
-    if (so && soNut) {
+    if (onTap) {
+      // buổi ôn chỉ gồm vài nút rời của bài gốc, id giữ nguyên (n03, n07…) ⇒ đếm theo câu đã qua
+      if (nhanh === "dung" || nhanh === "doi_cau") { onXong++; nutXa = Math.min(onXong, soNut); }
+    } else if (so && soNut) {
       var xong = (nhanh === "dung" || nhanh === "doi_cau") ? +so[1] : +so[1] - 1;
       nutXa = Math.max(nutXa, Math.min(xong, soNut));
       daMoTien = true;
@@ -793,7 +883,9 @@
       + '<div class="lc-than"><div class="lc-the">'
       + (cd ? '<span class="tag chude">' + escHtml(cd[1]) + "</span>" : "")
       + (cap ? '<span class="tag">' + escHtml(cap) + "</span>" : "")
-      + '<span class="tag">Luyện nói</span></div>'
+      + '<span class="tag">Luyện nói</span>'
+      + ((d.on_hom_nay || []).length ? '<span class="tag on">↻ ' + d.on_hom_nay.length + " câu cần ôn</span>" : "")
+      + "</div>"
       + "<h3>" + escHtml(ten) + "</h3>"
       + '<p class="meta">' + escHtml(d.so_nut) + " phần · nói theo tình huống</p>"
       + '<button class="btn primary sp_the" type="button" data-ma="' + escHtml(d.ma) + '" data-ten="' + escHtml(ten)
@@ -802,8 +894,37 @@
     return h;
   }
 
+  /** Nút "Ôn ngay" dùng chung cho thẻ ôn trên màn chọn và Hành trình (bắt bằng uỷ quyền trên #chon). */
+  function nutOn(ma, ten, n, lon) {
+    return '<button class="btn primary nho on_nut" type="button" data-ma="' + escHtml(ma) + '" data-ten="' + escHtml(ten)
+      + '" data-n="' + (n | 0) + '" aria-label="' + escHtml("Ôn ngay " + n + " câu: " + ten) + '">'
+      + "Ôn ngay (" + (n | 0) + " câu)</button>";
+  }
+
+  /** B2: thẻ "Hôm nay cần ôn N câu" — tổng các sản phẩm, vài câu mục tiêu, một nút ôn mỗi sản phẩm. */
+  function veOn(ds) {
+    var co = (ds || []).filter(function (d) { return (d.on_hom_nay || []).length; });
+    if (!co.length) { eOnKhu.hidden = true; eOnKhu.innerHTML = ""; return; }
+    var tong = co.reduce(function (s, d) { return s + d.on_hom_nay.length; }, 0);
+    var h = '<div class="on-dau"><div class="tt-bieu" aria-hidden="true">'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/></svg></div>'
+      + '<div><h2 id="on_tieu">Hôm nay cần ôn ' + tong + " câu</h2>"
+      + "<p>Nhắc lại đúng lúc để nhớ lâu. Buổi ôn chỉ vài phút và không chấm điểm.</p></div></div>"
+      + '<ul class="on-ds">';
+    co.forEach(function (d) {
+      var ten = d.ten || d.ma, cau = d.on_hom_nay, n = cau.length;
+      h += '<li class="on-muc"><div><b>' + escHtml(ten) + '</b><ul class="on-cau">';
+      cau.slice(0, 3).forEach(function (c) { h += "<li>«" + escHtml(c.muc_tieu || c.id) + "»</li>"; });
+      if (n > 3) { h += '<li class="con">và ' + (n - 3) + " câu nữa</li>"; }
+      h += "</ul></div>" + nutOn(d.ma, ten, n) + "</li>";
+    });
+    eOnKhu.innerHTML = h + "</ul>";
+    eOnKhu.hidden = false;
+  }
+
   function veDsSp(ds) {
     dsCuoi = ds || [];
+    veOn(dsCuoi);
     eXlKhu.hidden = !ds.length;
     $("ds_khu").hidden = false;
     if (!ds.length) {
@@ -814,7 +935,8 @@
       eGanDay.hidden = true;
       return;
     }
-    eChonTT.textContent = "Chọn bài rồi bắt đầu nói. Mic mở suốt buổi, không phải bấm.";
+    eChonTT.textContent = tbChon || "Chọn bài rồi bắt đầu nói. Mic mở suốt buổi, không phải bấm.";
+    tbChon = "";
     var cuoi = null;
     try { cuoi = localStorage.getItem("aiilab_sp"); } catch (e) {}
     var gan = null, h = "";
@@ -850,6 +972,7 @@
     var t = canTen();
     if (!t) { return; }
     xl = false;
+    onTap = false; onCho = false;
     maSP = ma;
     hocVien = t;
     try { localStorage.setItem("hv", hocVien); localStorage.setItem("aiilab_sp", ma); } catch (e) {}
@@ -868,6 +991,191 @@
     trangThai("Bấm Bắt đầu để học.");
     capNhat();
   }
+
+  function tenOn(n) { return "Buổi ôn tập · " + (n | 0) + " câu"; }
+
+  /** B2: mở buổi ôn các câu đến hạn. Cú bấm "Ôn ngay" là cử chỉ người dùng ⇒ mở luôn
+   *  (khoá phát tiếng + mic), không bắt bấm Bắt đầu thêm lần nữa. KHÔNG ghi `aiilab_sp`. */
+  function batDauOn(ma, ten, n) {
+    var t = canTen();
+    if (!t) { if (htMo) { eHtTT.textContent = "Nhập tên trước đã."; } return; }
+    xl = false;
+    onTap = true; onCho = false;
+    onSoNut = n | 0; onXong = 0;
+    maSP = ma;
+    hocVien = t;
+    try { localStorage.setItem("hv", hocVien); } catch (e) {}
+    eTen.textContent = tenOn(onSoNut);
+    $("tag_kieu").textContent = "Ôn tập";
+    var cd = chuDe(ma, ten);
+    datChuDe(eHoc, cd);
+    eTagHoc.hidden = !cd;
+    eTagHoc.textContent = cd ? cd[1] : "";
+    soNut = onSoNut;
+    nutXa = 0; daMoTien = false;
+    veTien(null);
+    eChon.hidden = true;
+    if (ws && ws.readyState === 1) {
+      khoiDong();
+      trangThai("Đang mở buổi ôn tập…");
+    } else {
+      coach(null);
+      trangThai("Chưa kết nối — nối xong thì bấm Bắt đầu để ôn.");
+      capNhat();
+    }
+    coach("sys", tenOn(onSoNut) + " — " + ten, "Nhắc lại các câu đến hạn hôm nay. Buổi ôn không chấm điểm.", "↻");
+  }
+
+  /** Server từ chối mở buổi ôn (vd. "chưa có câu nào đến hạn"): về màn chọn và nói rõ lý do. */
+  function onBiTuChoi(text) {
+    tbChon = text;
+    doiBai();
+    eChonTT.textContent = text;
+    if (htMo) { eHtTT.textContent = text; }
+  }
+
+  // ---------- B1: Hành trình của tôi ----------
+  function ngayVN(s) {
+    var m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ""));
+    return m ? m[3] + "/" + m[2] + "/" + m[1] : "";
+  }
+
+  function moHT() {
+    htMo = true;
+    eTrangChon.classList.add("xem-ht");
+    eHtKhu.hidden = false;
+    eHtMo.setAttribute("aria-pressed", "true");
+    xinHT();
+    try { eHtKhu.querySelector("#ht_tieu").focus(); } catch (e) {}
+  }
+
+  function dongHT() {
+    htMo = false;
+    eTrangChon.classList.remove("xem-ht");
+    eHtKhu.hidden = true;
+    eHtMo.setAttribute("aria-pressed", "false");
+    eHtMo.focus();
+  }
+
+  function trongHT(tieu, chu, nutTen) {
+    eHtThan.innerHTML = '<div class="card tt-the"><div class="tt-bieu" aria-hidden="true">'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19l5-6 4 3 7-9"/><path d="M4 5v14h16"/></svg>'
+      + "</div><h2>" + escHtml(tieu) + "</h2><p>" + escHtml(chu) + "</p>"
+      + (nutTen ? '<button class="btn primary nho" type="button" id="ht_nhap_ten">Nhập tên</button>' : "")
+      + "</div>";
+    var b = $("ht_nhap_ten");
+    if (b) { b.onclick = function () { eTenHV.focus(); }; }
+  }
+
+  function xinHT() {
+    var t = (eTenHV.value || "").trim();
+    eHtTT.textContent = "";
+    if (!t) {
+      trongHT("Nhập tên để xem hành trình", "Hành trình học được lưu theo tên — nhập tên ở ô phía trên.", true);
+      return;
+    }
+    if (!ws || ws.readyState !== 1) {
+      trongHT("Chưa nối máy chủ", "Nối được máy chủ thì hành trình sẽ hiện ở đây.");
+      return;
+    }
+    eHtTT.textContent = "Đang tải hành trình của " + t + "…";
+    guiJson({ type: "hanh_trinh", hoc_vien: t });
+  }
+
+  /** Cột điểm các buổi: SVG nhỏ, màu theo đạt/chưa đạt, kèm nhãn chữ cho trình đọc màn hình. */
+  function svgDiem(diem) {
+    var ds = diem.slice(-12), W = 20, H = 48, rong = ds.length * W;
+    var nhan = ds.map(function (d) { return (Number(d.tong) || 0) + " " + (d.dat ? "đạt" : "chưa đạt"); }).join(", ");
+    var h = '<svg viewBox="0 0 ' + Math.max(rong, W) + " " + (H + 2) + '" preserveAspectRatio="xMinYMax meet" role="img" aria-label="'
+      + escHtml("Điểm " + ds.length + " buổi gần nhất trên 100: " + nhan) + '">';
+    ds.forEach(function (d, i) {
+      var v = Math.max(0, Math.min(100, Number(d.tong) || 0)), cao = Math.max(2, v / 100 * H);
+      h += '<rect class="cot ' + (d.dat ? "dat" : "chua") + '" x="' + (i * W + 3) + '" y="' + (H - cao) + '" width="' + (W - 6)
+        + '" height="' + cao + '" rx="3"><title>' + escHtml(v + "/100 · " + (d.dat ? "đạt" : "chưa đạt") + (ngayVN(d.luc) ? " · " + ngayVN(d.luc) : "")) + "</title></rect>";
+    });
+    return h + '<line class="nen" x1="0" x2="' + Math.max(rong, W) + '" y1="' + (H + 1) + '" y2="' + (H + 1) + '"/></svg>';
+  }
+
+  function theHT(s) {
+    var cd = chuDe(s.ma, s.ten), ten = s.ten || s.ma, so = s.so_nut | 0, dat = Math.min(s.da_dat | 0, so || (s.da_dat | 0));
+    var pt = so ? Math.round(dat / so * 100) : 0;
+    var h = '<article class="card ht-sp"' + (cd ? ' data-subject="' + cd[0] + '"' : "") + ">"
+      + "<div><h3>" + escHtml(ten) + '</h3><div class="ht-the">'
+      + (cd ? '<span class="tag chude">' + escHtml(cd[1]) + "</span>" : "")
+      + (s.xong ? '<span class="tag xong">✓ Đã học xong</span>' : '<span class="tag">Đang học</span>')
+      + (s.xuat_ban ? "" : '<span class="tag">Bài đã tạm gỡ</span>')
+      + '<span class="tag">' + (s.so_luot | 0) + " lượt nói</span></div></div>"
+      + '<div class="ht-tien"><span>Đã đạt ' + dat + "/" + so + " câu</span>"
+      + '<span class="thanh" role="progressbar" aria-label="' + escHtml("Tiến độ " + ten) + '" aria-valuemin="0" aria-valuemax="' + so
+      + '" aria-valuenow="' + dat + '"><i style="width:' + pt + '%"></i></span></div>';
+
+    var diem = s.diem || [];
+    h += '<div class="ht-diem"><h4>Điểm các buổi</h4>';
+    if (diem.length) {
+      var g = diem[diem.length - 1];
+      h += svgDiem(diem)
+        + '<div class="ht-chu-giai" aria-hidden="true"><span class="dat"><i></i>Đạt</span><span class="chua"><i></i>Chưa đạt</span></div>'
+        + '<p class="ht-gan">Gần nhất: <b>' + escHtml(Number(g.tong) || 0) + "/100</b> — "
+        + '<span class="' + (g.dat ? "ok" : "warn") + '">' + (g.dat ? "đạt" : "chưa đạt") + "</span>"
+        + (ngayVN(g.luc) ? " · " + ngayVN(g.luc) : "") + (diem.length > 1 ? " · " + diem.length + " buổi đã chấm" : "") + "</p>"
+        + (g.nhan_xet ? '<p class="ht-nx">' + escHtml(g.nhan_xet) + "</p>" : "");
+    } else {
+      h += '<p class="ht-trong">Chưa có buổi nào được chấm — học hết một bài để có điểm.</p>';
+    }
+    h += "</div>";
+
+    var loi = s.loi_hay_mac || [];
+    if (loi.length) {
+      h += '<div><h4>Lỗi hay mắc</h4><ul class="ht-loi">';
+      loi.forEach(function (l) {
+        var lo = String(l.loi || "").trim().replace(/[.。]+$/, "");
+        lo = lo.charAt(0).toLowerCase() + lo.slice(1);   // "Quên âm đuôi…" → "Bạn hay: quên âm đuôi…"
+        h += "<li><span>Bạn hay: " + escHtml(lo) + '</span><span class="tag on">' + (l.so_lan | 0) + " lần</span></li>";
+      });
+      h += "</ul></div>";
+    }
+
+    var tu = s.tu_da_hoc || [];
+    if (tu.length) {
+      h += '<div><h4>Từ đã học (' + tu.length + ')</h4><ul class="ht-tu">';
+      tu.forEach(function (w) {
+        h += "<li><b>" + escHtml(w.noi_dung) + "</b>"
+          + (w.phien_am ? " <i>" + escHtml(w.phien_am) + "</i>" : "")
+          + (w.nghia ? " · " + escHtml(w.nghia) : "") + "</li>";
+      });
+      h += "</ul></div>";
+    }
+
+    if ((s.den_han | 0) > 0) {
+      h += '<div class="ht-on"><b>' + (s.den_han | 0) + " câu đến hạn ôn</b>"
+        + (s.xuat_ban ? nutOn(s.ma, ten, s.den_han | 0) : '<span class="ht-trong">Bài đang tạm gỡ, chưa ôn được</span>') + "</div>";
+    }
+    return h + "</article>";
+  }
+
+  function veHT(m) {
+    eHtTT.textContent = "";
+    var sp = m.sp || [];
+    if (!sp.length) {
+      trongHT("Chưa có hành trình nào", "Học một bài là hành trình của " + (m.hoc_vien || "bạn") + " bắt đầu từ đây.");
+      return;
+    }
+    var h = '<ul class="ht-so" aria-label="Tổng quan">'
+      + '<li class="card"><b>' + (m.ngay_hoc | 0) + "</b><span>ngày học</span></li>"
+      + '<li class="card"><b>' + (m.chuoi_ngay | 0) + "</b><span>ngày liên tiếp</span></li>"
+      + '<li class="card"><b>' + (m.tong_luot | 0) + "</b><span>lượt nói</span></li></ul>"
+      + '<div class="ht-luoi">';
+    sp.forEach(function (s) { h += theHT(s); });
+    eHtThan.innerHTML = h + "</div>";
+  }
+
+  eHtMo.addEventListener("click", function () { if (htMo) { dongHT(); } else { moHT(); } });
+  $("ht_ve").addEventListener("click", dongHT);
+  // "Ôn ngay" ở cả thẻ ôn lẫn Hành trình
+  eChon.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest(".on_nut") : null;
+    if (b) { batDauOn(b.dataset.ma, b.dataset.ten, +b.dataset.n || 0); }
+  });
 
   // ---------- kiểm tra xếp loại (Quiz): hỏi bằng giọng, trả lời bằng chữ ----------
   // Server chỉ nhận câu trả lời dạng chữ (`xep_loai_noi`), nên mic không mở ở chế độ này.
@@ -931,7 +1239,9 @@
 
   /** Lệnh mở phiên — luôn mang theo học viên và sản phẩm đã chọn. */
   function khoiTao(tiep) {
-    return { type: "bat_dau", san_pham: maSP, hoc_vien: hocVien, tiep: !!tiep };
+    var o = { type: "bat_dau", san_pham: maSP, hoc_vien: hocVien, tiep: !!tiep };
+    if (onTap) { o.on = true; }               // B2: buổi ôn — server bỏ qua `tiep`, luôn mở lại từ câu ôn đầu
+    return o;
   }
 
   try { eTenHV.value = localStorage.getItem("hv") || ""; } catch (e) {}
@@ -945,6 +1255,7 @@
     clearTimeout(hanTen);
     hanTen = setTimeout(function () {
       guiJson({ type: "ds_hoc", hoc_vien: (eTenHV.value || "").trim() });
+      if (htMo) { xinHT(); }                    // hành trình cũng theo tên
     }, 600);
   });
 
@@ -993,17 +1304,41 @@
       daRot = false;
       trangThai(batDauRoi ? "Đã kết nối lại" : "Đã kết nối. Bấm Bắt đầu để học.");
       capNhat();
-      if (batDauRoi) { guiJson(khoiTao(false)); }
-      else { guiJson({ type: "ds_hoc", hoc_vien: (eTenHV.value || "").trim() }); }
+      if (batDauRoi) { onCho = onTap; guiJson(khoiTao(false)); }
+      else {
+        guiJson({ type: "ds_hoc", hoc_vien: (eTenHV.value || "").trim() });
+        if (htMo) { xinHT(); }
+      }
     };
 
     ws.onmessage = function (ev) {
       if (typeof ev.data !== "string") { phat(ev.data); return; }
       var m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.ten) { eTen.textContent = m.ten; }
+      if (m.ten && !onTap) { eTen.textContent = m.ten; }   // buổi ôn giữ nhãn "Buổi ôn tập · N câu"
 
       if (m.type === "ds_hoc") { veDsSp(m.ds || []); return; }
+
+      if (m.type === "hanh_trinh") {
+        // bỏ trả lời cũ nếu tên đã đổi trong lúc chờ
+        if (htMo && (m.hoc_vien || "") === (eTenHV.value || "").trim()) { veHT(m); }
+        return;
+      }
+
+      if (m.type === "on_tap") {
+        onCho = false;
+        onSoNut = m.so_nut | 0; onXong = 0;
+        soNut = onSoNut; nutXa = 0; daMoTien = true;
+        eTen.textContent = tenOn(onSoNut);
+        $("tag_kieu").textContent = "Ôn tập";
+        veTien(null);
+        return;
+      }
+
+      if (m.type === "trang_thai" && onTap && onCho) {   // lời từ chối mở buổi ôn
+        onBiTuChoi(m.text || "Chưa mở được buổi ôn");
+        return;
+      }
 
       if (m.type === "diem") { veDiem(m.diem); return; }
 
@@ -1099,7 +1434,17 @@
         het = true;
         dangXuLy = false;
         if (soNut) { nutXa = soNut; veTien(null); }
-        coach("dung", "Hoàn thành bài học!", "Giỏi lắm. Kết quả chấm sẽ hiện trong hội thoại.", "★");
+        if (onTap) {
+          // buổi ôn không chấm (server không gửi `diem`); về danh sách thì số câu đến hạn tự làm mới
+          coach("dung", "Xong buổi ôn tập!", "Đã nhắc lại " + onSoNut + " câu. Buổi ôn không chấm điểm.", "★");
+          var w = thePhanHoi("ok", "Xong " + tenOn(onSoNut).toLowerCase(), "Các câu vừa ôn sẽ hẹn lại vào ngày khác.");
+          var bv = document.createElement("button");
+          bv.className = "btn secondary nho"; bv.type = "button"; bv.textContent = "Về danh sách bài";
+          bv.onclick = doiBai;
+          w.appendChild(bv);
+        } else {
+          coach("dung", "Hoàn thành bài học!", "Giỏi lắm. Kết quả chấm sẽ hiện trong hội thoại.", "★");
+        }
         micTT = "tat";
         epNut = false;
         trangThai("Hết bài 🎉");
@@ -1418,6 +1763,7 @@
     het = false;
     nghi = false;
     dangXuLy = false;
+    onCho = onTap; onXong = 0;     // buổi ôn: chờ `on_tap` — trang_thai trước đó là lời từ chối
     nutXa = 0; daMoTien = false;
     veTien(null);
     coach(null);
@@ -1453,6 +1799,8 @@
     het = true;                    // chặn VAD gửi tiếp
     nghi = false;
     xl = false;
+    onTap = false; onCho = false;
+    $("tag_kieu").textContent = "Luyện nói";
     dangXuLy = false;
     coach(null);
     epNut = false;
@@ -1472,7 +1820,8 @@
     maSP = null;
     chao();
     eChon.hidden = false;
-    guiJson({ type: "ds_hoc", hoc_vien: hocVien });   // danh sách có thể đã đổi từ lúc vào học
+    guiJson({ type: "ds_hoc", hoc_vien: hocVien });   // danh sách có thể đã đổi từ lúc vào học (và số câu đến hạn ôn)
+    if (htMo) { xinHT(); }
     trangThai("Chọn bài để học");
     capNhat();
   }
@@ -1487,6 +1836,7 @@
     nghi = false;
     het = false;
     eTiep.hidden = true;
+    onCho = onTap;
     guiJson(khoiTao(true));                     // server mở lại đúng nút đang học
     moGhi();
     trangThai("Đang mở lại bài học...");
