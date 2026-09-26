@@ -135,7 +135,8 @@ chỗ này, và ghi rõ nó đánh đổi gì.
 ChatGPT dạy theo master prompt + từng nút của sản phẩm đó. Chi tiết ở `chatgpt/README.md`.
 **Concept suy đoán trước không đi theo**: ChatGPT tự nghe/nghĩ/nói, không có chỗ sinh sẵn.
 
-- **Project Vercel RIÊNG, root = `chatgpt/`.** `vercel.json` ở gốc repo là của design system;
+- **Production: https://aiirob.aiilab.vn** (DNS Cloudflare, CNAME DNS-only → Vercel).
+- **Project Vercel RIÊNG `dulich-chatgpt`, root = `chatgpt/`.** `vercel.json` ở gốc repo là của design system;
   `.vercelignore` gốc là danh sách cho phép nên `chatgpt/` vốn không lên site đó.
 - **Vercel không ghi được file** ⇒ bài đi bằng ảnh chụp (`chatgpt/xuat.py` → `du_lieu/san_pham.json`,
   phải chạy lại + deploy lại mỗi lần xuất bản), tiến độ đi Redis. Thiếu Redis trên Vercel thì
