@@ -13,7 +13,7 @@ main{max-width:440px;margin:0 auto;padding:32px 16px}
 .the{background:var(--the);border:1px solid var(--vien);border-radius:14px;padding:24px}
 h1{font-size:22px;margin:0 0 4px}p.phu{color:var(--mo);margin:0 0 20px;font-size:14px}
 label{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
-input[type=text],input[type=password]{width:100%;padding:11px 12px;border:1px solid var(--vien);border-radius:10px;background:var(--nen);color:var(--chu);font-size:16px}
+input[type=text]{width:100%;padding:11px 12px;border:1px solid var(--vien);border-radius:10px;background:var(--nen);color:var(--chu);font-size:16px}
 fieldset{border:0;padding:0;margin:0}legend{font-weight:600;font-size:14px;margin:16px 0 6px;padding:0}
 .sp{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--vien);border-radius:10px;margin-bottom:8px;cursor:pointer}
 .sp:has(input:checked){border-color:var(--chinh);box-shadow:0 0 0 1px var(--chinh)}
@@ -21,6 +21,8 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:600;font-size:14px;margi
 button{width:100%;margin-top:20px;padding:12px;border:0;border-radius:10px;background:var(--chinh);color:var(--chinh-chu);font-size:16px;font-weight:600;cursor:pointer}
 .loi{background:var(--loi-nen);color:var(--loi);padding:10px 12px;border-radius:10px;font-size:14px;margin-bottom:8px}
 .cuoi{color:var(--mo);font-size:12px;margin-top:16px;text-align:center}
+.chao{margin:0 0 4px}
+#ma{letter-spacing:.12em;text-transform:uppercase;font-family:ui-monospace,Menlo,monospace}
 """
 
 
@@ -37,26 +39,43 @@ def _khung(than: str) -> str:
             f'<body><main><div class="the">{than}</div></main></body></html>')
 
 
-def dang_nhap(y: dict, ds_sp: list[dict], ten="", chon="", loi="") -> str:
-    an = "".join(f'<input type="hidden" name="{TEN_FORM.get(k, k)}" value="{_e(y.get(k))}">' for k in GIU)
-    if not chon and len(ds_sp) == 1:
-        chon = ds_sp[0]["ma"]
+def _an(y: dict) -> str:
+    return "".join(f'<input type="hidden" name="{TEN_FORM.get(k, k)}" value="{_e(y.get(k))}">' for k in GIU)
+
+
+def _tieu_de(y: dict) -> str:
+    return (f'<h1>{_e(os.environ.get("TEN_TRO_LY", "Luyện nói dulich"))}</h1>'
+            f'<p class="phu">Kết nối với {_e(y.get("ten_client") or "ChatGPT")}.</p>')
+
+
+def nhap_ma(y: dict, loi="") -> str:
+    """Bước 1: mã học viên do admin cấp. Mã là danh tính — khỏi gõ tên."""
+    than = (_tieu_de(y)
+            + (f'<div class="loi" role="alert">{_e(loi)}</div>' if loi else "")
+            + f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="ma">'
+            '<label for="ma">Mã học viên</label>'
+            '<input id="ma" name="ma" type="text" required maxlength="20" autocomplete="off" '
+            'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH">'
+            '<button type="submit">Tiếp tục</button></form>'
+            '<p class="cuoi">Chưa có mã? Hỏi người phụ trách lớp học của bạn.</p>')
+    return _khung(than)
+
+
+def chon_bai(y: dict, hv: str, ds_sp: list[dict], phien: str, loi="") -> str:
+    """Bước 2: chọn MỘT bài. ChatGPT sẽ dạy đúng bài này cho tới khi kết nối lại."""
+    chon = ds_sp[0]["ma"] if len(ds_sp) == 1 else ""
     the_sp = "".join(
         f'<label class="sp"><input type="radio" name="san_pham" value="{_e(s["ma"])}" required'
         f'{" checked" if s["ma"] == chon else ""}><span><b>{_e(s["ten"])}</b>'
         f'<small>{s["so_nut"]} câu luyện nói</small></span></label>' for s in ds_sp)
-    than = (f'<h1>{_e(os.environ.get("TEN_TRO_LY", "Luyện nói dulich"))}</h1>'
-            f'<p class="phu">Kết nối với {_e(y.get("ten_client") or "ChatGPT")}. Chọn bài bạn muốn luyện, '
-            f'ChatGPT sẽ dạy theo đúng bài đó.</p>'
+    than = (_tieu_de(y)
+            + f'<p class="chao">Xin chào, <b>{_e(hv)}</b>. Chọn bài bạn muốn luyện:</p>'
             + (f'<div class="loi" role="alert">{_e(loi)}</div>' if loi else "")
-            + f'<form method="post" action="/authorize">{an}'
-            f'<label for="ten">Tên học viên</label>'
-            f'<input id="ten" name="ten" type="text" required maxlength="60" autocomplete="name" value="{_e(ten)}">'
-            f'<label for="ma">Mã truy cập</label>'
-            f'<input id="ma" name="ma" type="password" required autocomplete="off">'
-            f'<fieldset><legend>Bài học</legend>'
-            + (the_sp or '<p class="loi">Chưa có bài nào được xuất bản.</p>')
-            + '</fieldset><button type="submit">Vào học</button></form>'
+            + f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="chon">'
+            f'<input type="hidden" name="phien" value="{_e(phien)}">'
+            '<fieldset><legend>Bài học</legend>'
+            + (the_sp or '<p class="loi">Bạn chưa được cấp bài nào. Hỏi người phụ trách lớp học.</p>')
+            + '</fieldset>' + ('<button type="submit">Vào học</button>' if the_sp else "") + '</form>'
             '<p class="cuoi">Muốn đổi bài: ngắt kết nối plugin trong ChatGPT rồi kết nối lại.</p>')
     return _khung(than)
 

@@ -1,29 +1,20 @@
 # Checklist thao tác tay (Claude Code không làm được mấy bước này)
 
-## A. Deploy server — ĐÃ XONG 26/09/2026
+## A. Server — ĐÃ XONG 26/09/2026
 
-Production: **https://aiirob.aiilab.vn** (project Vercel `dulich-chatgpt`, team tanthanhkids-projects).
-DNS ở Cloudflare zone `aiilab.vn`: CNAME `aiirob` → `cname.vercel-dns.com` (DNS only, không proxy —
-bật proxy cam là Vercel không cấp được chứng chỉ), và TXT `_vercel.aiilab.vn` để xác minh.
-Redis: Upstash `dulich-chatgpt-kv` qua Vercel Marketplace. Đã smoke test trọn luồng CIMD + DCR.
+Server là backend chung `server.py` ở **https://aiirob.aiilab.vn** (project Vercel `dulich`,
+region sin1, Redis Upstash `dulich-kv` ở sin1). DNS Cloudflare zone `aiilab.vn`: CNAME `aiirob`
+→ `cname.vercel-dns.com` (DNS only) + TXT `_vercel.aiilab.vn` để xác minh.
 
-Các bước gốc, giữ lại để dựng lại khi cần:
-1. Chốt tên miền, ví dụ `aiirob.aiilab.vn` → trỏ DNS về Vercel.
-2. Tạo project Vercel **riêng**, root = `chatgpt/` (repo gốc đã có project Vercel cho design system).
-3. Nối Redis Upstash từ Vercel Marketplace vào project đó (bơm `KV_REST_API_URL`, `KV_REST_API_TOKEN`).
-4. Đặt env: `BASE_URL=https://aiirob.aiilab.vn`, `BI_MAT` (`openssl rand -hex 32`), `MA_TRUY_CAP`, `TEN_TRO_LY`.
-5. `.venv/bin/python chatgpt/xuat.py && cd chatgpt && vercel deploy --prod`.
-6. Kiểm từ Internet:
-   - `https://aiirob.aiilab.vn/healthz` → `ok`
-   - `https://aiirob.aiilab.vn/.well-known/oauth-protected-resource` → JSON, `resource` = `…/mcp`
-   - `POST https://aiirob.aiilab.vn/mcp` không token → `401` kèm `WWW-Authenticate`
+Trước khi cho học viên dùng: vào `/admin` → **Quyền truy cập** → **Mã học viên** → tạo mã cho
+từng người, gửi riêng cho họ.
 
 ## B. Trong ChatGPT (Thanh / admin workspace)
 1. Bật developer mode: Settings → Security and login → Developer mode. Workspace chặn thì admin
    bật ở Workspace Settings → Permissions & Roles.
 2. https://chatgpt.com/plugins → **+** → URL `https://aiirob.aiilab.vn/mcp`, chọn OAuth. Nếu được hỏi
    CIMD hay DCR: cả hai đều chạy; server chỉ nhận redirect về `https://chatgpt.com/...`.
-3. Trình duyệt mở trang đăng nhập của mình → gõ tên, mã, chọn bài → quay về ChatGPT.
+3. Trình duyệt mở trang đăng nhập → nhập mã học viên → chọn bài → quay về ChatGPT.
 4. Copy ID trên URL trang quản lý (dạng `plugin_asdk_app_…`) gửi Claude Code, hoặc tự chạy:
    `sh chatgpt/scripts/dong_goi_plugin.sh plugin_asdk_app_…` → `chatgpt/dist/luyen-noi-dulich.zip`.
 5. Admin → Plugins → Add → Upload plugin → chọn file zip. (Hoặc plugin cá nhân → **Publish**.)

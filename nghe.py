@@ -16,8 +16,10 @@ import websockets
 import keys
 
 MODEL = "gemini-3.5-transcribe-live"
+# Khoá đi qua header, không nằm trong URL: URL hiện ra trong log và trong thông báo lỗi
+# (kênh đóng bất thường là in cả địa chỉ), tức khoá lọt vào log production.
 URL = ("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage."
-       f"v1beta.GenerativeService.BidiGenerateContent?key={keys.load()['google']}")
+       "v1beta.GenerativeService.BidiGenerateContent")
 
 
 class NgheLive:
@@ -41,7 +43,8 @@ class NgheLive:
         return " ".join([*self.cuoi, self.tam]).strip()
 
     async def mo(self):
-        self.ws = await websockets.connect(URL, max_size=None)
+        self.ws = await websockets.connect(URL, max_size=None,
+                                           additional_headers={"x-goog-api-key": keys.load()["google"]})
         await self.ws.send(json.dumps({"setup": {"model": f"models/{MODEL}",
                                                  "generationConfig": {"responseModalities": ["TEXT"]},
                                                  "inputAudioTranscription": {}}}))

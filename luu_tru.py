@@ -1,0 +1,198 @@
+"""Tầng lưu dưới `kho.py`: file JSON trên đĩa, hoặc Redis (Upstash REST) khi chạy trên Vercel.
+
+Chọn bằng `DULICH_KHO=redis` (cần `KV_REST_API_URL` + `KV_REST_API_TOKEN`). Mặc định là file,
+để chạy máy và chạy test y như trước — JSON soi được bằng mắt vẫn là lý do `kho.py` tồn tại.
+
+`kho.py` vẫn nghĩ bằng ĐƯỜNG DẪN (`du_lieu/san_pham/EN-DL.json`). Ở chế độ Redis, đường dẫn
+tương đối so với `DU_LIEU` thành khoá `dl:san_pham/EN-DL.json`, và mỗi thư mục có một tập
+chỉ mục `dl-idx:san_pham` để liệt kê — Redis không có `glob` rẻ (KEYS quét cả kho).
+Nhờ vậy chuyển đi đâu cũng chỉ là đổi một biến môi trường: Redis nào nói REST kiểu Upstash
+cũng được, hoặc quay về đĩa.
+
+Gọi ĐỒNG BỘ: `kho` được gọi từ khắp nơi (engine, so_lieu, test), đổi sang async là đụng mọi
+chỗ gọi. Redis cùng region với function (Singapore) nên mỗi lệnh vài ms.
+"""
+import fnmatch
+import json
+import os
+import pathlib
+import threading
+import time
+
+import httpx
+
+
+def che_do() -> str:
+    return "redis" if os.environ.get("DULICH_KHO") == "redis" else "tep"
+
+
+class LoiLuu(RuntimeError):
+    pass
+
+
+class _Redis:
+    def __init__(self):
+        url = os.environ.get("KV_REST_API_URL") or os.environ.get("UPSTASH_REDIS_REST_URL")
+        tok = os.environ.get("KV_REST_API_TOKEN") or os.environ.get("UPSTASH_REDIS_REST_TOKEN")
+        if not (url and tok):
+            raise LoiLuu("DULICH_KHO=redis nhưng thiếu KV_REST_API_URL / KV_REST_API_TOKEN")
+        self.url = url.rstrip("/")
+        self.c = httpx.Client(timeout=8, headers={"Authorization": f"Bearer {tok}"})
+
+    def lenh(self, *args):
+        r = self.c.post(self.url, json=[str(a) for a in args])
+        d = r.json() if r.content else {}
+        if r.status_code != 200 or "error" in d:
+            raise LoiLuu(f"Redis {args[0]} hỏng: {r.status_code} {d.get('error', '')}")
+        return d.get("result")
+
+    def ong(self, *lenh_ds):
+        """Pipeline: nhiều lệnh một vòng mạng."""
+        r = self.c.post(self.url + "/pipeline", json=[[str(a) for a in l] for l in lenh_ds])
+        if r.status_code != 200:
+            raise LoiLuu(f"Redis pipeline hỏng: {r.status_code}")
+        out = []
+        for x in r.json():
+            if "error" in x:
+                raise LoiLuu(f"Redis hỏng: {x['error']}")
+            out.append(x.get("result"))
+        return out
+
+
+_R: dict = {}
+_KHOA = threading.Lock()
+
+
+def redis() -> _Redis:
+    with _KHOA:
+        if "r" not in _R:
+            _R["r"] = _Redis()
+        return _R["r"]
+
+
+# ---------------------------------------------------------------- tệp JSON (kho.py)
+
+def _rel(p: pathlib.Path, goc: pathlib.Path) -> str:
+    return pathlib.PurePath(p).relative_to(goc).as_posix()
+
+
+def _thu_muc(rel: str) -> str:
+    return rel.rsplit("/", 1)[0] if "/" in rel else ""
+
+
+def doc(p: pathlib.Path, goc: pathlib.Path) -> str | None:
+    if che_do() == "tep":
+        return p.read_text() if p.exists() else None
+    return redis().lenh("GET", "dl:" + _rel(p, goc))
+
+
+def doc_nhieu(ps: list[pathlib.Path], goc: pathlib.Path) -> list[str | None]:
+    if che_do() == "tep":
+        return [doc(p, goc) for p in ps]
+    if not ps:
+        return []
+    return redis().lenh("MGET", *["dl:" + _rel(p, goc) for p in ps])
+
+
+def ghi(p: pathlib.Path, goc: pathlib.Path, s: str):
+    if che_do() == "tep":
+        # Ghi nguyên tử: file tạm cùng thư mục rồi `os.replace` — chết giữa chừng thì
+        # không để lại JSON cụt (xem `kho._ghi_json`).
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tam = p.with_suffix(p.suffix + ".tam")
+        tam.write_text(s)
+        os.replace(tam, p)
+        return
+    rel = _rel(p, goc)
+    redis().ong(["SET", "dl:" + rel, s], ["SADD", "dl-idx:" + _thu_muc(rel), rel.rsplit("/", 1)[-1]])
+
+
+def xoa(p: pathlib.Path, goc: pathlib.Path) -> bool:
+    if che_do() == "tep":
+        if p.exists():
+            p.unlink()
+            return True
+        return False
+    rel = _rel(p, goc)
+    n, _ = redis().ong(["DEL", "dl:" + rel], ["SREM", "dl-idx:" + _thu_muc(rel), rel.rsplit("/", 1)[-1]])
+    return bool(n)
+
+
+def co(p: pathlib.Path, goc: pathlib.Path) -> bool:
+    if che_do() == "tep":
+        return p.exists()
+    return bool(redis().lenh("EXISTS", "dl:" + _rel(p, goc)))
+
+
+def ds(thu_muc: pathlib.Path, goc: pathlib.Path, mau: str = "*.json") -> list[pathlib.Path]:
+    if che_do() == "tep":
+        return sorted(thu_muc.glob(mau)) if thu_muc.exists() else []
+    rel = _rel(thu_muc, goc) if pathlib.PurePath(thu_muc) != pathlib.PurePath(goc) else ""
+    ten = redis().lenh("SMEMBERS", "dl-idx:" + rel) or []
+    return [thu_muc / t for t in sorted(ten) if fnmatch.fnmatch(t, mau)]
+
+
+# ---------------------------------------------------------------- audio (engine.tts_cache)
+
+def doc_bin(ten: str) -> bytes | None:
+    import base64
+    v = redis().lenh("GET", "tts:" + ten)
+    return base64.b64decode(v) if v else None
+
+
+def ghi_bin(ten: str, b: bytes):
+    import base64
+    redis().lenh("SET", "tts:" + ten, base64.b64encode(b).decode())
+
+
+def co_bin(ten: str) -> bool:
+    return bool(redis().lenh("EXISTS", "tts:" + ten))
+
+
+# ---------------------------------------------------------------- bộ đếm có hạn (OAuth)
+
+_TEP_DEM = pathlib.Path(os.environ.get("DULICH_DEM") or pathlib.Path(__file__).parent / "du_lieu" / "_dem")
+
+
+def _p_dem(khoa: str) -> pathlib.Path:
+    return _TEP_DEM / (khoa.replace(":", "__").replace("/", "_") + ".json")
+
+
+def _doc_dem(khoa: str):
+    p = _p_dem(khoa)
+    if not p.exists():
+        return None
+    v = json.loads(p.read_text())
+    if v["het"] < time.time():
+        p.unlink(missing_ok=True)
+        return None
+    return v
+
+
+def dat_neu_chua(khoa: str, ttl: int) -> bool:
+    """SET NX có hạn: True nếu khoá chưa từng có. Mã OAuth chỉ đổi được một lần nhờ nó."""
+    if che_do() == "redis":
+        return redis().lenh("SET", "he:" + khoa, "1", "NX", "EX", ttl) == "OK"
+    if _doc_dem(khoa):
+        return False
+    _TEP_DEM.mkdir(parents=True, exist_ok=True)
+    _p_dem(khoa).write_text(json.dumps({"v": 1, "het": time.time() + ttl}))
+    return True
+
+
+def dem(khoa: str, ttl: int) -> int:
+    if che_do() == "redis":
+        n, _ = redis().ong(["INCR", "he:" + khoa], ["EXPIRE", "he:" + khoa, ttl, "NX"])
+        return int(n)
+    v = _doc_dem(khoa)
+    n = (v["v"] if v else 0) + 1
+    _TEP_DEM.mkdir(parents=True, exist_ok=True)
+    _p_dem(khoa).write_text(json.dumps({"v": n, "het": v["het"] if v else time.time() + ttl}))
+    return n
+
+
+def doc_so(khoa: str) -> int:
+    if che_do() == "redis":
+        return int(redis().lenh("GET", "he:" + khoa) or 0)
+    v = _doc_dem(khoa)
+    return int(v["v"]) if v else 0

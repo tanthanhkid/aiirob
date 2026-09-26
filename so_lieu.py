@@ -56,9 +56,9 @@ def tin_cay(cach: str | None):
 
 def _moi_td(ma: str | None = None):
     kho._mkdir()
-    for p in kho.TIEN_DO.glob("*.json"):
+    for _p, chu in kho._doc_het(kho.TIEN_DO):      # qua tầng lưu: ở Redis không có tệp nào
         try:
-            d = json.loads(p.read_text())
+            d = json.loads(chu)
         except Exception:
             continue
         if ma and d.get("san_pham") != ma:
@@ -132,9 +132,9 @@ def _p_bo_qua():
 
 def _doc_bo_qua() -> dict:
     p = _p_bo_qua()
-    if p.exists():
+    if kho._co(p):
         try:
-            return json.loads(p.read_text())
+            return json.loads(kho._doc(p))
         except Exception:
             pass
     return {}

@@ -1,29 +1,34 @@
-"""Các tool MCP. Danh tính (học viên + sản phẩm) lấy từ token, KHÔNG BAO GIỜ từ tham số
-model điền: tham số model điền được thì học viên này đọc được tiến độ học viên kia.
+"""Tool MCP cho plugin ChatGPT — đọc và ghi THẲNG `kho`, cùng dữ liệu với trang học viên.
+
+Danh tính (học viên + sản phẩm) lấy từ token, KHÔNG BAO GIỜ từ tham số model điền: tham số
+model điền được thì học viên này đọc được tiến độ học viên kia.
 
 Tách chấm và lưu làm hai tool, vì chúng khác nhau ở chỗ quan trọng nhất với giọng nói:
 `check_answer` không đổi gì nên là tool ĐỌC — ChatGPT gọi mỗi lượt mà không bắt bấm duyệt.
 `save_progress` ghi nên là tool GHI, và tool ghi thì ChatGPT có thể đòi bấm duyệt trên màn
-hình (Voice không duyệt bằng giọng được). Nếu ghi ngay trong mỗi lần chấm, học viên phải
-chạm màn hình sau từng câu nói — giết luôn cái lý do dùng Voice. Đổi lại: bỏ ngang giữa bài
-mà không kịp gọi `save_progress` thì mất các lượt của buổi đó.
+hình (Voice không duyệt bằng giọng được). Ghi ngay trong mỗi lần chấm là bắt học viên chạm
+màn hình sau từng câu. Đổi lại: bỏ ngang mà chưa kịp `save_progress` thì mất lượt của buổi.
+
+Tiến độ ghi đúng kiểu bản web (`nut_i`, `luot`, năng lực, Leitner) với `cach: "chatgpt"`, nên
+/admin thấy học viên ChatGPT trong Tiến độ, Hành trình, sức khoẻ nút, chấm oan như mọi người.
 """
 import contextvars
+import difflib
 import hashlib
-import re
-import time
 from typing import Annotated
 
 from mcp.server.mcpserver import MCPServer
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
-import bai
-import cham
+import engine
+import kho
 import oauth
-from luu import luu
 
 NGUOI: contextvars.ContextVar[dict] = contextvars.ContextVar("nguoi")
+
+NGUONG = 0.93          # trùng `engine.Phien.khop_chuoi`: từ đây trở lên là đúng
+GAN_DUNG = 0.80        # trùng `so_lieu`: 0,80–0,93 là vùng "chấm oan" — động viên, cho nói lại
 
 CACH_DAY = """Bạn là giáo viên luyện nói, dạy theo kịch bản của sản phẩm này. Thứ tự ưu tiên: yêu cầu trực tiếp của học viên, rồi master_prompt, rồi các quy tắc dưới đây.
 1. Dạy lần lượt từ nut[vi_tri]. Mỗi câu: nói lời `bot` của nút (được rút gọn, nhưng phải giữ NGUYÊN VĂN `muc_tieu`), rồi dừng lại chờ học viên nói.
@@ -37,31 +42,30 @@ CACH_DAY = """Bạn là giáo viên luyện nói, dạy theo kịch bản của 
 HUONG_DAN = ("Luyện nói theo bài học đã chọn lúc đăng nhập. Bắt đầu bằng start_lesson, làm theo "
              "trường cach_day trong kết quả, chấm từng câu bằng check_answer, cuối buổi gọi save_progress.")
 
-mcp = MCPServer(name="luyen-noi-dulich", instructions=HUONG_DAN, version="0.1.0")
+mcp = MCPServer(name="luyen-noi-dulich", instructions=HUONG_DAN, version="0.2.0")
 
 OAUTH = [{"type": "oauth2", "scopes": [oauth.PHAM_VI]}]
 DOC = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 GHI = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
+TRUONG_NUT = ("id", "tinh_huong", "bot", "muc_tieu", "chap_nhan", "loi_thuong_gap", "ngu_lieu")
 
 
 # ---------------------------------------------------------------- tiện ích
 
-def an_toan(s: str) -> str:
-    """Chép từ `kho.an_toan` để khoá tiến độ trùng với trang web (test so hai bản)."""
-    goc = (s or "").strip()
-    sach = re.sub(r"[^A-Za-z0-9_-]+", "-", goc).strip("-")[:40]
-    if sach == goc:
-        return sach or "khong-ten"
-    return f"{sach or 'x'}-{hashlib.sha1(goc.encode()).hexdigest()[:6]}"
-
-
-def bay_gio() -> str:
-    # Vercel chạy giờ UTC; tiến độ trên máy admin ghi giờ Việt Nam — giữ cùng một múi
-    return time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(time.time() + 7 * 3600))
-
-
-def _khoa_td(n: dict) -> str:
-    return f"td:{an_toan(n['hv'])}:{n['sp']}"
+def cham(noi: str, nut: dict) -> dict:
+    """Luật chấm của `engine.Phien.khop_chuoi`, cộng điểm gần đúng. NGHIÊM: cùng nghĩa mà khác
+    từ khoá là sai; muốn nới một câu thì thêm vào `chap_nhan` của nút."""
+    c = engine.chuan(noi or "")
+    diem = 0.0
+    for mau in [nut.get("muc_tieu", ""), *(nut.get("chap_nhan") or [])]:
+        m = engine.chuan(mau)
+        if not m:
+            continue
+        ti_le = difflib.SequenceMatcher(None, c, m).ratio()
+        if m in c or ti_le >= NGUONG:
+            return {"ket_qua": "dung", "diem": round(ti_le, 2), "gan_dung": False}
+        diem = max(diem, ti_le)
+    return {"ket_qua": "sai", "diem": round(diem, 2), "gan_dung": diem >= GAN_DUNG}
 
 
 def _chu(s: str) -> list[TextContent]:
@@ -78,15 +82,38 @@ def _loi(s: str, dang_nhap_lai=False) -> CallToolResult:
 
 
 def _ngu_canh():
-    """→ (người, sản phẩm) hoặc CallToolResult lỗi."""
+    """→ ((người, sản phẩm, giáo trình, bản), None) hoặc (None, CallToolResult lỗi)."""
     n = NGUOI.get(None)
     if not n:
         return None, _loi("Chưa đăng nhập.", dang_nhap_lai=True)
-    sp = bai.doc(n["sp"])
-    if not sp:
-        return None, _loi("Bài học đã chọn không còn được xuất bản. Kết nối lại để chọn bài khác.",
+    if not oauth.ma_con_hieu_luc(n["mm"], n["hv"]):
+        return None, _loi("Mã học viên không còn dùng được. Kết nối lại bằng mã mới.", dang_nhap_lai=True)
+    sp = kho.doc_sp(n["sp"])
+    duoc, _ = kho.co_quyen(n["hv"], n["sp"])
+    if not sp or sp.get("trang_thai") != kho.XUAT_BAN or not duoc:
+        return None, _loi("Bài học đã chọn không còn dùng được. Kết nối lại để chọn bài khác.",
                           dang_nhap_lai=True)
-    return (n, sp), None
+    gt, ban, _ = kho.giao_trinh_cho(n["hv"], n["sp"])
+    if not gt:
+        return None, _loi("Bài học chưa có nội dung.", dang_nhap_lai=True)
+    return (n, sp, gt, ban), None
+
+
+def _nut(gt: dict, nut_id: str) -> tuple[int, dict | None]:
+    for i, x in enumerate(gt["nut"]):
+        if x["id"] == nut_id:
+            return i, x
+    return -1, None
+
+
+def _vi_tri(td: dict, ban: int, so_nut: int) -> tuple[int, bool]:
+    """Vị trí học tiếp theo con trỏ `nut_i` của bản web. Khác bản, hoặc bản này đã xong →
+    học lại từ đầu (luật `kho.ghim_ban`)."""
+    if td.get("ban") != ban:
+        return 0, False
+    if td.get("xong"):
+        return 0, True
+    return max(0, min(td.get("nut_i", 0), so_nut - 1)), False
 
 
 # ---------------------------------------------------------------- kiểu dữ liệu
@@ -108,6 +135,10 @@ class Nut(BaseModel):
     ngu_lieu: list[str] = Field(default_factory=list)
 
 
+def _n(x: dict) -> Nut:
+    return Nut(**{k: x[k] for k in TRUONG_NUT if x.get(k)})
+
+
 class SanPham(BaseModel):
     ma: str
     ten: str
@@ -120,8 +151,7 @@ class BaiHoc(BaseModel):
     master_prompt: str = Field(description="Course-specific teaching persona and scope written by the admin.")
     cach_day: str = Field(description="How to run the lesson. Follow it.")
     nut: list[Nut]
-    vi_tri: int = Field(description="Index in nut to start from (first item not yet passed).")
-    da_dat: list[str] = Field(description="Item ids already passed in earlier sessions.")
+    vi_tri: int = Field(description="Index in nut to start from.")
     da_xong_truoc_do: bool = Field(description="True if the learner already finished this version; restart from 0.")
     ket: str = Field(description="Closing line to say after the last item.")
 
@@ -147,7 +177,6 @@ class DaLuu(BaseModel):
     da_luu: bool
     trung_lap: bool = Field(description="True if this idempotency_key was already saved; nothing re-recorded.")
     so_luot_moi: int
-    da_dat: list[str]
     tong_nut: int
     vi_tri_tiep: int
     xong: bool
@@ -166,11 +195,11 @@ def get_profile() -> Annotated[CallToolResult, HoSo]:
     n = NGUOI.get(None)
     if not n:
         return _loi("Chưa đăng nhập.", dang_nhap_lai=True)
-    sp = bai.doc(n["sp"])
+    sp = kho.doc_sp(n["sp"])
     # id theo CẶP học viên + sản phẩm: danh tính của kết nối gồm cả bài đã chọn, nên nối hai
     # bài là hai "tài khoản" mà ChatGPT phân biệt được, chứ không phải một hồ sơ bị đè
-    ho_so = {"id": "hv_" + hashlib.sha256(f"{an_toan(n['hv'])}|{n['sp']}".encode()).hexdigest()[:20],
-             "name": n["hv"], "nickname": f"{n['hv']} — {sp['ten'] if sp else n['sp']}"}
+    ho_so = {"id": "hv_" + hashlib.sha256(f"{kho.an_toan(n['hv'])}|{n['sp']}".encode()).hexdigest()[:20],
+             "name": n["hv"], "nickname": f"{n['hv']} — {(sp or {}).get('ten') or n['sp']}"}
     return CallToolResult(content=_chu(HoSo(**ho_so).model_dump_json()), structured_content=ho_so)
 
 
@@ -183,25 +212,25 @@ def get_profile() -> Annotated[CallToolResult, HoSo]:
     meta={"securitySchemes": OAUTH, "openai/toolInvocation/invoking": "Đang mở bài học…",
           "openai/toolInvocation/invoked": "Đã mở bài học"},
 )
-async def start_lesson() -> Annotated[CallToolResult, BaiHoc]:
+def start_lesson() -> Annotated[CallToolResult, BaiHoc]:
     nc, loi = _ngu_canh()
     if loi:
         return loi
-    n, sp = nc
-    td = await luu().doc(_khoa_td(n)) or {}
-    ban = bai.chon_ban(sp, td)
-    gt = bai.giao_trinh(sp, ban)
-    cung_ban = td.get("ban") == ban
-    xong_truoc = bool(cung_ban and td.get("xong"))
-    da_dat = [] if xong_truoc or not cung_ban else [i for i in td.get("da_dat", []) if bai.nut(gt, i)[1]]
-    vi_tri = next((i for i, x in enumerate(gt["nut"]) if x["id"] not in da_dat), 0)
-    kq = BaiHoc(san_pham=SanPham(ma=sp["ma"], ten=sp["ten"]), ban=ban, ten_bai=gt["ten"],
-                master_prompt=sp["master_prompt"], cach_day=CACH_DAY, nut=[Nut(**x) for x in gt["nut"]],
-                vi_tri=vi_tri, da_dat=da_dat, da_xong_truoc_do=xong_truoc, ket=gt.get("ket", ""))
-    tom = (f"Bài «{gt['ten']}», {len(gt['nut'])} câu. "
-           + (f"Học tiếp từ câu {vi_tri + 1}." if da_dat else "Bắt đầu từ câu 1.")
+    n, sp, gt, ban = nc
+    vi_tri, xong_truoc = _vi_tri(kho.doc_td(n["hv"], n["sp"]), ban, len(gt["nut"]))
+    kq = BaiHoc(san_pham=SanPham(ma=sp["ma"], ten=sp.get("ten") or sp["ma"]), ban=ban,
+                ten_bai=gt.get("ten", ""), master_prompt=khoi_van(sp), cach_day=CACH_DAY,
+                nut=[_n(x) for x in gt["nut"]], vi_tri=vi_tri, da_xong_truoc_do=xong_truoc,
+                ket=gt.get("ket", ""))
+    tom = (f"Bài «{gt.get('ten', '')}», {len(gt['nut'])} câu. "
+           + (f"Học tiếp từ câu {vi_tri + 1}." if vi_tri else "Bắt đầu từ câu 1.")
            + " Dạy theo trường cach_day.")
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
+
+
+def khoi_van(sp: dict) -> str:
+    import khoi
+    return khoi.thanh_van(kho.khoi_cho(sp)[0])
 
 
 @mcp.tool(
@@ -212,23 +241,22 @@ async def start_lesson() -> Annotated[CallToolResult, BaiHoc]:
     annotations=DOC,
     meta={"securitySchemes": OAUTH},
 )
-async def check_answer(
+def check_answer(
     node_id: Annotated[str, Field(max_length=40, description="Id of the item the learner is answering, from start_lesson.")],
     learner_said: Annotated[str, Field(max_length=300, description="Exactly what the learner said, uncorrected.")],
 ) -> Annotated[CallToolResult, KetQua]:
     nc, loi = _ngu_canh()
     if loi:
         return loi
-    n, sp = nc
-    gt = bai.giao_trinh(sp, bai.chon_ban(sp, await luu().doc(_khoa_td(n))))
-    i, nut = bai.nut(gt, node_id)
+    _n_, _sp, gt, _ban = nc
+    i, nut = _nut(gt, node_id)
     if not nut:
         return _loi(f"Không có câu «{node_id}» trong bài này. Gọi lại start_lesson để lấy danh sách câu.")
-    c = cham.cham(learner_said, nut)
+    c = cham(learner_said, nut)
     ke = gt["nut"][i + 1] if c["ket_qua"] == "dung" and i + 1 < len(gt["nut"]) else None
     kq = KetQua(node_id=node_id, **c, muc_tieu=nut["muc_tieu"], chap_nhan=nut.get("chap_nhan", []),
                 loi_thuong_gap=nut.get("loi_thuong_gap", []) if c["ket_qua"] == "sai" else [],
-                nut_ke=Nut(**ke) if ke else None, het_bai=c["ket_qua"] == "dung" and ke is None)
+                nut_ke=_n(ke) if ke else None, het_bai=c["ket_qua"] == "dung" and ke is None)
     tom = ("Đúng." if c["ket_qua"] == "dung" else "Gần đúng." if c["gan_dung"] else "Chưa đúng.") \
         + (" Hết bài." if kq.het_bai else "")
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
@@ -243,47 +271,33 @@ async def check_answer(
     meta={"securitySchemes": OAUTH, "openai/toolInvocation/invoking": "Đang lưu tiến độ…",
           "openai/toolInvocation/invoked": "Đã lưu tiến độ"},
 )
-async def save_progress(
+def save_progress(
     idempotency_key: Annotated[str, Field(min_length=8, max_length=80, description="Random id for this save; reuse it when retrying the same save.")],
     attempts: Annotated[list[LuotNoi], Field(max_length=80, description="Every graded attempt this session, in order.")],
 ) -> Annotated[CallToolResult, DaLuu]:
     nc, loi = _ngu_canh()
     if loi:
         return loi
-    n, sp = nc
-    k = _khoa_td(n)
-    td = await luu().doc(k) or {"hoc_vien": n["hv"], "san_pham": n["sp"], "luot": [], "da_dat": [], "khoa": []}
-    ban = bai.chon_ban(sp, td)
-    gt = bai.giao_trinh(sp, ban)
-    trung = idempotency_key in td.get("khoa", [])
-    moi = 0
-    if not trung:
-        if td.get("ban") != ban or td.get("xong"):
-            # sang bản mới, hoặc học lại bản đã xong: làm lại từ đầu (luật `kho.ghim_ban`)
-            td["da_dat"], td["xong"] = [], False
-        td["ban"] = ban
-        dat = set(td.get("da_dat", []))
-        for a in attempts:
-            _, nut = bai.nut(gt, a.node_id)
-            if not nut:
-                continue
-            c = cham.cham(a.learner_said, nut)       # chấm lại, không tin nhãn model tự ghi
-            td.setdefault("luot", []).append({"luc": bay_gio(), "nut": a.node_id, "nhan": c["ket_qua"],
-                                              "nguoi": a.learner_said, "cach": "chatgpt", "ban": ban,
-                                              "giong": c["diem"]})
-            if c["ket_qua"] == "dung":
-                dat.add(a.node_id)
-            moi += 1
-        td["luot"] = td["luot"][-500:]
-        # Suy vị trí từ TẬP câu đã đạt, không cộng con trỏ: model gửi trùng hay lộn thứ tự
-        # thì con trỏ cộng dồn trôi đi, còn tập thì không
-        td["da_dat"] = [x["id"] for x in gt["nut"] if x["id"] in dat]
-        td["xong"] = len(td["da_dat"]) == len(gt["nut"])
-        td["khoa"] = (td.get("khoa", []) + [idempotency_key])[-50:]
-        td["sua_luc"] = bay_gio()
-        await luu().ghi(k, td)
-    vi_tri = next((i for i, x in enumerate(gt["nut"]) if x["id"] not in td.get("da_dat", [])), len(gt["nut"]))
-    kq = DaLuu(da_luu=True, trung_lap=trung, so_luot_moi=moi, da_dat=td.get("da_dat", []),
-               tong_nut=len(gt["nut"]), vi_tri_tiep=vi_tri, xong=bool(td.get("xong")))
-    tom = f"Đã lưu. Đạt {len(kq.da_dat)}/{kq.tong_nut} câu." + (" Xong cả bài." if kq.xong else "")
+    n, _sp, gt, ban = nc
+    td = kho.doc_td(n["hv"], n["sp"])
+    vi_tri, _ = _vi_tri(td, ban, len(gt["nut"]))
+    luot, xa_nhat = [], -1
+    for a in attempts:
+        i, nut = _nut(gt, a.node_id)
+        if not nut:
+            continue
+        c = cham(a.learner_said, nut)          # chấm lại, không tin nhãn model tự ghi
+        luot.append({"luc": kho.bay_gio(), "nut": a.node_id, "nguoi": a.learner_said, "nhan": c["ket_qua"],
+                     "ban": ban, "cach": "chatgpt", "giong": c["diem"]})
+        if c["ket_qua"] == "dung":
+            xa_nhat = max(xa_nhat, i)
+    # Con trỏ chỉ tiến, không lùi: model gửi lượt lộn thứ tự hay ôn lại câu cũ thì học viên
+    # vẫn giữ chỗ xa nhất đã tới — cùng nghĩa với `nut_i` của bản web
+    nut_i = max(vi_tri, xa_nhat + 1)
+    xong = nut_i >= len(gt["nut"])
+    td, trung = kho.ghi_loat(n["hv"], n["sp"], ban, luot, nut_i, xong, khoa=idempotency_key)
+    tiep, xong = _vi_tri(td, ban, len(gt["nut"]))
+    kq = DaLuu(da_luu=True, trung_lap=trung, so_luot_moi=0 if trung else len(luot),
+               tong_nut=len(gt["nut"]), vi_tri_tiep=tiep, xong=xong)
+    tom = "Đã lưu." + (" Xong cả bài." if xong else f" Lần sau học tiếp từ câu {tiep + 1}.")
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))

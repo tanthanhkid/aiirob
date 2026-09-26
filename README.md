@@ -62,7 +62,12 @@ nóng hội thoại vẫn gọi thẳng Google (nhanh hơn ~2×, đo ở `bench/
 | `xep_loai.py` | Placement Test thích ứng: bắt đầu bậc giữa, lên/xuống theo kết quả | lõi |
 | `models.py` | gọi API REST: `llm` (phân loại + sinh nhánh), `llm_soan` (OpenRouter), `tts` | lõi |
 | `nghe.py` | kênh nghe DẦN qua Gemini Live (`gemini-3.5-transcribe-live`): chữ tạm mỗi ~500 ms, chữ cuối ~320 ms sau khi hết audio | lõi |
-| `server.py` | WebSocket (`/ws` học viên, `/ws-admin` quản trị) + phục vụ hai trang | lõi |
+| `server.py` | backend DUY NHẤT, ứng dụng ASGI (Starlette): hai trang, `/ws` học viên, `/ws-admin` quản trị (có mật khẩu), `/mcp` + OAuth cho plugin ChatGPT. Chạy bằng uvicorn trên máy, hoặc trên Vercel qua `api/index.py` | lõi |
+| `luu_tru.py` | tầng lưu dưới `kho.py`: file JSON (mặc định) hoặc Redis REST (`DULICH_KHO=redis`) | lõi |
+| `oauth.py`, `trang_oauth.py` | máy chủ OAuth 2.1 tự làm cho ChatGPT: nhập mã học viên → chọn bài | lõi |
+| `mcp_hoc.py` | tool MCP: `start_lesson`, `check_answer`, `save_progress`, `get_profile` — đọc ghi thẳng `kho` | lõi |
+| `chatgpt/` | gói plugin để upload vào ChatGPT (skill, icon, `.app.json`) + tài liệu | agent |
+| `scripts/day_len_redis.py` | đẩy `du_lieu/` + `cache/` lên Redis khi dựng kho ở chỗ mới | agent |
 | `giaotrinh.json` | ~10 nút bài tiếng Anh du lịch — nay chỉ là **hạt giống**, nạp vào kho thành sản phẩm `EN-DL` lần chạy đầu | agent |
 | `du_lieu/san_pham/*.json` | sản phẩm: master prompt + giáo trình + trạng thái | tự sinh |
 | `du_lieu/tien_do/*.json` | tiến độ từng học viên (ngoài git) | tự sinh |
@@ -78,8 +83,8 @@ Client → server:
 
 | message | ý |
 |---|---|
-| `{"type":"ds_hoc"}` | xin danh sách bài **đã xuất bản** cho màn chọn |
-| `{"type":"bat_dau","san_pham":"EN-NH","hoc_vien":"Bé An"}` | bắt đầu (hoặc bắt đầu lại) bài học; thêm `"tiep":true` để mở lại đúng nút đang học sau khi tạm nghỉ (lấy từ `du_lieu/tien_do/` nếu tab đã đóng) |
+| `{"type":"ds_hoc","ma_moi":"ABCD-EFGH"}` | xin danh sách bài **đã xuất bản** cho màn chọn. **Danh tính là mã học viên** do admin cấp, không phải tên tự gõ; server trả kèm tên (`hoc_vien`). Mã sai → `can_ma`; sai 5 lần trên một kết nối → đóng với mã 4429 |
+| `{"type":"bat_dau","san_pham":"EN-NH","ma_moi":"…"}` | bắt đầu (hoặc bắt đầu lại) bài học; thêm `"tiep":true` để mở lại đúng nút đang học (lấy từ kho nếu tab đã đóng); thêm `"noi_lai":true` khi trình duyệt tự nối lại sau khi bị cắt kết nối — server dựng lại phiên nhưng KHÔNG đọc lại câu yêu cầu, chỉ gửi `noi_lai` |
 | **binary** | một KHỐI PCM16 mono 16 kHz thô (~85 ms), đẩy liên tục trong lúc giữ nút — server chuyển thẳng sang kênh nghe dần |
 | `{"type":"het_noi"}` | thả nút: chốt lượt. Chữ tạm đã khớp câu mục tiêu thì trả lời ngay, không chờ chữ cuối |
 | `{"type":"huy_noi"}` | tiếng quá ngắn, bỏ lượt |
@@ -101,11 +106,15 @@ Server → client:
 | `bot` với `nhanh:"nhac"` + MP3 | im 10 s sau khi bot nói xong: nhắc, đọc lại câu mục tiêu |
 | `bot` với `nhanh:"tam_nghi"` + MP3, rồi `{"type":"tam_nghi"}` | im 30 s: đóng phiên, trình duyệt hiện nút "Mở phiên học mới" |
 | `{"type":"ket_thuc"}` | hết bài |
+| `{"type":"can_ma","text":"…","sai":true}` | chưa có mã / mã không dùng được (thông điệp cố ý chung chung) |
+| `{"type":"noi_lai","nut":"n03"}` | đã nối lại sau khi bị cắt; trình duyệt tiếp tục trạng thái mic đang có |
 
 ## Giao thức admin (`ws://127.0.0.1:8877/ws-admin`)
 
-Admin đi qua WebSocket chứ không phải REST vì `websockets.http11.Request` **không có trường
-`body`** — thư viện chỉ đọc request line và headers, nên POST không lấy được thân request.
+Admin đi qua WebSocket (lịch sử: thư viện `websockets` cũ không đọc được thân POST). Nay đã là
+Starlette nhưng giữ giao thức để không phải viết lại `admin.html`. Cần đăng nhập: `/admin` hỏi
+mật khẩu `ADMIN_MAT_KHAU` → cookie HttpOnly SameSite=Strict; WebSocket thiếu cookie hoặc sai
+Origin bị đóng với mã 4401.
 
 | client → server | server → client |
 |---|---|
@@ -117,6 +126,9 @@ Admin đi qua WebSocket chứ không phải REST vì `websockets.http11.Request`
 | `{"type":"xuat_ban","ma":…,"bat":true}` | `da_luu` hoặc `loi` |
 | `{"type":"xoa","ma":…}` | `ds` |
 | `{"type":"tien_do"}` hoặc `{"type":"tien_do","ma":…}` | `{"type":"tien_do","ds":[…]}` |
+| `{"type":"ma_ds"}` | `{"type":"ma_ds","ds":[…]}` — mọi mã học viên |
+| `{"type":"ma_tao","hoc_vien":"Bé An","ghi_chu":"…"}` | `ma_ds` kèm `moi` (mã vừa tạo) |
+| `{"type":"ma_trang_thai","ma":"…","trang_thai":"thu_hoi\|hoat_dong"}` | `ma_ds` |
 
 `sua_nut` và `xuat_ban` đều chạy qua `soan.kiem()` — **sửa tay cũng không phá được giáo
 trình**, cùng một cổng chặn với lúc sinh.

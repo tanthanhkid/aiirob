@@ -1,18 +1,16 @@
-"""Máy chủ OAuth 2.1 tự làm, đủ cho ChatGPT theo MCP authorization spec.
+"""Máy chủ OAuth 2.1 tự làm cho plugin ChatGPT, theo MCP authorization spec.
 
 Vì sao tự làm thay vì Auth0: bước đăng nhập phải CHỌN SẢN PHẨM, mà trang đó là của mình
-thì chèn gì cũng được; qua Auth0 phải đi đường Post-Login Action redirect sang trang khác
-rồi quay lại. Đổi lại, tự làm thì phải tự giữ đúng từng luật dưới đây — mỗi luật là một chỗ
+thì chèn gì cũng được. Đổi lại phải tự giữ đúng từng luật dưới đây — mỗi luật là một chỗ
 ChatGPT từ chối kết nối mà không giải thích nhiều.
 
-KHÔNG TRẠNG THÁI: client_id (DCR), mã uỷ quyền, access token, refresh token đều là JWT ký
-HMAC bằng `BI_MAT`, mỗi loại một `typ` riêng để không đem loại này dùng thay loại kia.
-Serverless thì không có RAM chung giữa các lần gọi, nên cái gì cần nhớ phải nằm trong chính
-token. Chỗ duy nhất cần lưu là "mã uỷ quyền này đã đổi chưa" và bộ đếm dò mã → `luu.py`.
+KHÔNG TRẠNG THÁI: client_id (DCR), phiên chọn bài, mã uỷ quyền, access/refresh token đều là
+JWT ký HMAC bằng `BI_MAT`, mỗi loại một `typ` riêng để không đem loại này dùng thay loại
+kia. Chỗ cần lưu chỉ là "mã uỷ quyền này đổi chưa" và bộ đếm dò mã → `luu_tru`.
 
-Danh tính = tên học viên + mã truy cập dùng chung (`MA_TRUY_CAP`). Không xác minh được ai
-là ai: người có mã gõ tên người khác là thấy tiến độ người đó — y như trang web dulich-mvp
-hiện nay. Muốn chặt hơn thì phải có IdP thật; ghi rõ ở `docs/chatgpt-plugin.md`.
+Danh tính = MÃ MỜI do admin cấp (`kho.hv_tu_ma`). Token mang tên học viên và dấu băm của mã;
+mỗi lần gọi tool, server kiểm lại mã còn hiệu lực — thu hồi ở /admin là có tác dụng trong
+vòng `NHO_MA` giây, không phải đợi token hết hạn.
 """
 import base64
 import hashlib
@@ -27,16 +25,18 @@ import jwt
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
-import bai
-import trang
-from luu import luu
+import kho
+import luu_tru
+import trang_oauth as trang
 
 PHAM_VI = "hoc"
 SONG_MA = 300               # mã uỷ quyền: 5 phút
+SONG_CHON = 900             # từ lúc nhập mã tới lúc chọn bài
 SONG_ACCESS = 3600
 SONG_REFRESH = 90 * 86400
 SONG_CLIENT = 10 * 365 * 86400   # client DCR phải sống suốt đời kết nối, không thì ChatGPT báo invalid_client
 SAI_TOI_DA, KHOA_GIAY = 5, 15 * 60
+NHO_MA = 60                 # giây giữ kết quả "mã còn hiệu lực" trong RAM
 
 
 # ---------------------------------------------------------------- cấu hình
@@ -53,25 +53,34 @@ def resource() -> str:
     return goc() + "/mcp"
 
 
-def _bi_mat() -> str:
+def bi_mat() -> str:
     s = os.environ.get("BI_MAT", "")
     if len(s) < 32:
         raise RuntimeError("BI_MAT phải dài ít nhất 32 ký tự")
     return s
 
 
-def _ma_hop_le(ma: str) -> bool:
-    ds = [m.strip() for m in os.environ.get("MA_TRUY_CAP", "").split(",") if m.strip()]
-    ma = (ma or "").strip()
-    # so từng mã bằng compare_digest, và KHÔNG dừng sớm khi trúng — dừng sớm lộ thời gian
-    trung = False
-    for m in ds:
-        trung |= hmac.compare_digest(m.encode(), ma.encode())
-    return bool(ds) and trung
-
-
 def cung_resource(r: str | None) -> bool:
     return (r or "").rstrip("/") == resource().rstrip("/")
+
+
+def dau_ma(ma: str) -> str:
+    """Dấu HMAC của mã mời — để token nhận ra mã mà không mang chính mã (mã không hết hạn,
+    token lộ thì chỉ lộ một giờ, còn lộ mã là lộ vĩnh viễn)."""
+    return hmac.new(bi_mat().encode(), kho.chuan_ma(ma).encode(), hashlib.sha256).hexdigest()[:24]
+
+
+_MA_RAM: dict[str, tuple[float, bool]] = {}
+
+
+def ma_con_hieu_luc(dau: str, hv: str) -> bool:
+    hit = _MA_RAM.get(dau)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    ok = any(d.get("trang_thai") == "hoat_dong" and d.get("hoc_vien") == hv and dau_ma(d["ma"]) == dau
+             for d in kho.ds_ma_moi())
+    _MA_RAM[dau] = (time.time() + NHO_MA, ok)
+    return ok
 
 
 # ---------------------------------------------------------------- JWT
@@ -82,12 +91,12 @@ def ky(noi_dung: dict, typ: str, song: int, aud: str | None = None) -> str:
          "jti": secrets.token_urlsafe(9)}
     if aud:
         d["aud"] = aud
-    return jwt.encode(d, _bi_mat(), algorithm="HS256")
+    return jwt.encode(d, bi_mat(), algorithm="HS256")
 
 
 def doc(token: str, typ: str, aud: str | None = None) -> dict | None:
     try:
-        d = jwt.decode(token, _bi_mat(), algorithms=["HS256"], issuer=issuer(), audience=aud,
+        d = jwt.decode(token, bi_mat(), algorithms=["HS256"], issuer=issuer(), audience=aud,
                        options={"require": ["exp", "iat", "iss", "typ"], "verify_aud": aud is not None})
     except jwt.PyJWTError:
         return None
@@ -156,8 +165,7 @@ async def dang_ky(req: Request) -> Response:
     if not ru or not all(isinstance(u, str) and redirect_duoc_phep(u) for u in ru):
         return JSONResponse({"error": "invalid_redirect_uri",
                              "error_description": "redirect_uri không được phép"}, 400)
-    xin = m.get("token_endpoint_auth_method") or "none"
-    if xin != "none":
+    if (m.get("token_endpoint_auth_method") or "none") != "none":
         return JSONResponse({"error": "invalid_client_metadata",
                              "error_description": "chỉ hỗ trợ token_endpoint_auth_method=none (public client + PKCE)"}, 400)
     ten = str(m.get("client_name") or "")[:80]
@@ -226,16 +234,16 @@ async def _kiem_yeu_cau(q) -> dict:
             "scope": q.get("scope") or PHAM_VI, "ten_client": client["ten"]}
 
 
+def _ve(ru: str, tham: dict) -> Response:
+    noi = "&" if "?" in ru else "?"
+    return RedirectResponse(ru + noi + urllib.parse.urlencode(tham), 302)
+
+
 def _loi_redirect(y: dict, loi: str, mo_ta: str) -> Response:
     tham = {"error": loi, "error_description": mo_ta, "iss": issuer()}
     if y.get("state"):
         tham["state"] = y["state"]
     return _ve(y["redirect_uri"], tham)
-
-
-def _ve(ru: str, tham: dict) -> Response:
-    noi = "&" if "?" in ru else "?"
-    return RedirectResponse(ru + noi + urllib.parse.urlencode(tham), 302)
 
 
 def _loi_giao_thuc(y: dict) -> tuple[str, str] | None:
@@ -248,6 +256,24 @@ def _loi_giao_thuc(y: dict) -> tuple[str, str] | None:
     return None
 
 
+def ds_bai_cho(hv: str) -> list[dict]:
+    """Bài đã xuất bản mà học viên này được học — cùng luật với màn chọn bài trên web."""
+    return [{"ma": d["ma"], "ten": d.get("ten") or d["ma"], "so_nut": d.get("so_nut", 0)}
+            for d in kho.ds_san_pham(chi_xuat_ban=True) if kho.co_quyen(hv, d["ma"])[0]]
+
+
+def ip_cua(req: Request) -> str:
+    return (req.headers.get("x-forwarded-for") or (req.client.host if req.client else "")).split(",")[0].strip()
+
+
+def bi_khoa(ip: str) -> bool:
+    return luu_tru.doc_so(f"sai_ma:ip:{bam(ip)}") >= SAI_TOI_DA
+
+
+def ghi_sai(ip: str):
+    luu_tru.dem(f"sai_ma:ip:{bam(ip)}", KHOA_GIAY)
+
+
 async def uy_quyen(req: Request) -> Response:
     q = req.query_params if req.method == "GET" else await req.form()
     try:
@@ -257,29 +283,37 @@ async def uy_quyen(req: Request) -> Response:
     if loi := _loi_giao_thuc(y):
         return _loi_redirect(y, *loi)
     if req.method == "GET":
-        return HTMLResponse(trang.dang_nhap(y, bai.ds_san_pham()))
+        return HTMLResponse(trang.nhap_ma(y))
 
-    # --- POST: học viên bấm "Vào học"
-    ten = " ".join(str(q.get("ten", "")).split())[:60]
-    ma_sp = str(q.get("san_pham", ""))
-    ip = (req.headers.get("x-forwarded-for") or (req.client.host if req.client else "")).split(",")[0].strip()
-    kho_dem = [f"sai:ip:{bam(ip)}", f"sai:ten:{bam(ten.lower())}"]
-    if any([await luu().doc_so(k) >= SAI_TOI_DA for k in kho_dem]):
-        return HTMLResponse(trang.dang_nhap(y, bai.ds_san_pham(), ten=ten, chon=ma_sp,
-                                            loi="Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."), 429)
-    if not ten or not bai.doc(ma_sp) or not _ma_hop_le(str(q.get("ma", ""))):
-        if ten and bai.doc(ma_sp):          # chỉ đếm lần sai MÃ, gõ thiếu tên thì không phạt
-            for k in kho_dem:
-                await luu().dem(k, KHOA_GIAY)
-        # Lỗi chung chung: nói rõ "mã sai" hay "tên chưa có" là giúp người dò mã
-        return HTMLResponse(trang.dang_nhap(y, bai.ds_san_pham(), ten=ten, chon=ma_sp,
-                                            loi="Chưa vào được. Kiểm tra lại tên, mã truy cập và bài đã chọn."), 400)
-    code = ky({"hv": ten, "sp": ma_sp, "cid": bam(y["client_id"]), "ru": y["redirect_uri"],
-               "cc": y["code_challenge"], "res": y["resource"], "scope": PHAM_VI}, "code", SONG_MA)
-    tham = {"code": code, "iss": issuer()}
-    if y["state"]:
-        tham["state"] = y["state"]
-    return _ve(y["redirect_uri"], tham)
+    ip = ip_cua(req)
+    if q.get("buoc") == "chon":
+        # Bước 2: đã qua mã, giờ chọn bài. `phien` là JWT ký ở bước 1 nên không giả được.
+        ph = doc(str(q.get("phien", "")), "chon")
+        if not ph or ph["cid"] != bam(y["client_id"]):
+            return HTMLResponse(trang.nhap_ma(y, loi="Phiên đăng nhập đã hết hạn. Nhập lại mã nhé."), 400)
+        ds = ds_bai_cho(ph["hv"])
+        ma_sp = str(q.get("san_pham", ""))
+        if ma_sp not in {d["ma"] for d in ds}:
+            return HTMLResponse(trang.chon_bai(y, ph["hv"], ds, str(q.get("phien")), loi="Chọn một bài trong danh sách."), 400)
+        code = ky({"hv": ph["hv"], "mm": ph["mm"], "sp": ma_sp, "cid": bam(y["client_id"]),
+                   "ru": y["redirect_uri"], "cc": y["code_challenge"], "res": y["resource"],
+                   "scope": PHAM_VI}, "code", SONG_MA)
+        tham = {"code": code, "iss": issuer()}
+        if y["state"]:
+            tham["state"] = y["state"]
+        return _ve(y["redirect_uri"], tham)
+
+    # Bước 1: nhập mã mời
+    if bi_khoa(ip):
+        return HTMLResponse(trang.nhap_ma(y, loi="Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."), 429)
+    ma = str(q.get("ma", ""))
+    hv, ly_do = kho.hv_tu_ma(ma)
+    if not hv:
+        ghi_sai(ip)
+        return HTMLResponse(trang.nhap_ma(y, loi=ly_do), 400)
+    ds = ds_bai_cho(hv)
+    phien = ky({"hv": hv, "mm": dau_ma(ma), "cid": bam(y["client_id"])}, "chon", SONG_CHON)
+    return HTMLResponse(trang.chon_bai(y, hv, ds, phien))
 
 
 # ---------------------------------------------------------------- /token
@@ -289,8 +323,8 @@ def _loi_token(loi: str, mo_ta: str, ma=400) -> Response:
                         headers={"Cache-Control": "no-store"})
 
 
-def _cap(hv: str, sp: str, cid_bam: str) -> Response:
-    ton = {"hv": hv, "sp": sp, "cid": cid_bam, "scope": PHAM_VI}
+def _cap(m: dict) -> Response:
+    ton = {k: m[k] for k in ("hv", "mm", "sp", "cid")} | {"scope": PHAM_VI}
     return JSONResponse({"access_token": ky(ton, "access", SONG_ACCESS, aud=resource()),
                          "token_type": "Bearer", "expires_in": SONG_ACCESS, "scope": PHAM_VI,
                          "refresh_token": ky(ton, "refresh", SONG_REFRESH)},
@@ -318,15 +352,17 @@ async def doi_token(req: Request) -> Response:
             return _loi_token("invalid_grant", "PKCE không khớp")
         if f.get("resource") and not cung_resource(f.get("resource")):
             return _loi_token("invalid_target", "resource không phải máy chủ này")
-        if not await luu().dat_neu_chua(f"ma_da_dung:{m['jti']}", SONG_MA + 60):
+        if not luu_tru.dat_neu_chua(f"ma_da_dung:{m['jti']}", SONG_MA + 60):
             return _loi_token("invalid_grant", "mã đã được dùng")
-        return _cap(m["hv"], m["sp"], m["cid"])
+        return _cap(m)
 
     if kieu == "refresh_token":
         r = doc(f.get("refresh_token", ""), "refresh")
         if not r or r["cid"] != bam(cid):
             return _loi_token("invalid_grant", "refresh token không hợp lệ")
-        return _cap(r["hv"], r["sp"], r["cid"])
+        if not ma_con_hieu_luc(r["mm"], r["hv"]):
+            return _loi_token("invalid_grant", "mã học viên đã bị thu hồi")
+        return _cap(r)
 
     return _loi_token("unsupported_grant_type", "chỉ hỗ trợ authorization_code và refresh_token")
 
@@ -335,4 +371,3 @@ def xac_thuc_bearer(tieu_de: str | None) -> dict | None:
     if not (tieu_de or "").lower().startswith("bearer "):
         return None
     return doc(tieu_de[7:].strip(), "access", aud=resource())
-

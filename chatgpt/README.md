@@ -1,68 +1,51 @@
 # Plugin ChatGPT — luyện nói theo bài đã chọn
 
-Học viên mở ChatGPT (web, iOS, Android, cả Voice), kết nối plugin. Ở bước đăng nhập OAuth
-họ gõ **tên + mã truy cập** và **chọn một sản phẩm** (bài đã xuất bản trong `/admin`). Từ đó
-ChatGPT dạy đúng bài đó: master prompt của sản phẩm, từng câu mẫu, chấm nghiêm như bản
-giọng nói, nhớ học tới đâu.
+Học viên mở ChatGPT (web, iOS, Android, cả Voice), kết nối plugin. Trang đăng nhập OAuth hỏi
+**mã học viên** (admin cấp ở /admin → Quyền truy cập), rồi cho **chọn một bài** trong số bài
+người đó được học. Từ đó ChatGPT dạy đúng bài đó: master prompt của sản phẩm, từng câu mẫu,
+chấm nghiêm như bản giọng nói, và nhớ học tới đâu — **cùng tiến độ với trang web**.
+
+Server không nằm ở thư mục này: nó là chính backend `server.py` ở gốc repo (route `/mcp`,
+`/authorize`, `/token`, `/register`, `/.well-known/...`), đang chạy ở **https://aiirob.aiilab.vn**.
+Thư mục này chỉ giữ **gói plugin** để upload vào ChatGPT và tài liệu.
 
 ```
 ChatGPT ── skill luyen-noi (plugin/skills) ── gọi tool qua MCP, Bearer token của học viên
    │
    ▼
-Vercel: app.py ─ /authorize (trang chọn bài) /token /register ─ OAuth tự làm, không trạng thái
-              └ /mcp ─ start_lesson · check_answer · save_progress · get_profile
-                         │                              │
-                  du_lieu/san_pham.json          Redis (Upstash): tiến độ,
-                  (ảnh chụp do xuat.py sinh)     mã đã dùng, đếm dò mã
+server.py ─ /authorize: mã học viên → chọn bài ─ OAuth tự làm (oauth.py), không trạng thái
+          └ /mcp: start_lesson · check_answer · save_progress · get_profile (mcp_hoc.py)
+                        │
+                     kho.py ── Redis (Vercel) hoặc du_lieu/ (máy) ── CÙNG kho với trang web
 ```
 
-**Concept suy đoán trước của dulich-mvp KHÔNG đi theo sang đây.** ChatGPT tự nghe, tự nghĩ,
-tự nói; không có chỗ nào để sinh sẵn nhánh hay audio. Thứ đi theo là nội dung (master prompt,
-`muc_tieu`, `chap_nhan`, `loi_thuong_gap`), luật chấm nghiêm, và luật ghim bản.
+**Concept suy đoán trước KHÔNG đi theo sang đây.** ChatGPT tự nghe, tự nghĩ, tự nói; không có
+chỗ nào để sinh sẵn nhánh hay audio. Thứ đi theo là nội dung (master prompt, `muc_tieu`,
+`chap_nhan`, `loi_thuong_gap`), luật chấm nghiêm, và luật ghim bản.
 
-## Chạy trên máy
+## Đóng gói plugin
 
 ```sh
-.venv/bin/pip install -r chatgpt/requirements.txt
-.venv/bin/python chatgpt/xuat.py                     # chụp bài đã xuất bản → chatgpt/du_lieu/
-cd chatgpt && BASE_URL=http://localhost:8878 BI_MAT=$(openssl rand -hex 32) \
-  MA_TRUY_CAP=THU-123 CHO_LOCALHOST=1 ../.venv/bin/uvicorn app:app --port 8878
+sh chatgpt/scripts/dong_goi_plugin.sh        # → chatgpt/dist/luyen-noi-dulich.zip
 ```
 
-Test: `.venv/bin/python -m pytest -q chatgpt/` (đi trọn luồng OAuth như ChatGPT rồi gọi MCP).
+ID app đã ghi sẵn trong `plugin/.app.json` (`asdk_app_6ab78213b2a08191b5157dd8caca432c`). Đăng
+ký lại server trong ChatGPT thì truyền ID mới: `sh … plugin_asdk_app_…` (script tự bỏ `plugin_`).
 
-MCP Inspector (cần `CHO_LOCALHOST=1` để redirect về localhost được chấp nhận):
-`npx @modelcontextprotocol/inspector` → Streamable HTTP → `http://localhost:8878/mcp` → tab Auth.
-
-## Biến môi trường
-
-| biến | bắt buộc | ý nghĩa |
-|---|---|---|
-| `BASE_URL` | ✔ | gốc HTTPS công khai, không có `/` cuối. Issuer = nó, resource = nó + `/mcp` |
-| `BI_MAT` | ✔ | khoá ký HMAC, ≥ 32 ký tự. **Đổi là mọi kết nối ChatGPT phải kết nối lại** (client_id DCR cũng là JWT ký bằng nó) |
-| `MA_TRUY_CAP` | ✔ | mã truy cập, nhiều mã cách nhau dấu phẩy. Để trống = không ai vào được |
-| `KV_REST_API_URL` + `KV_REST_API_TOKEN` | ✔ trên Vercel | Redis Upstash từ Vercel Marketplace. Thiếu trên Vercel thì tool lưu **nổ**, không lùi về file |
-| `TEN_TRO_LY` | | tên hiện trên trang đăng nhập |
-| `CHO_LOCALHOST` | | `1` = chấp nhận redirect về localhost (MCP Inspector). **Không bật trên production** |
-
-## Khi admin xuất bản bài mới
-
-Vercel chỉ đọc được file, và chỉ nhận thư mục `chatgpt/`. Nên:
+## Thử trên máy
 
 ```sh
-.venv/bin/python chatgpt/xuat.py && (cd chatgpt && vercel deploy --prod)
+BASE_URL=http://localhost:8877 BI_MAT=$(openssl rand -hex 32) CHO_LOCALHOST=1 \
+  .venv/bin/python server.py
 ```
 
-Không làm bước này thì học viên ChatGPT vẫn thấy bài cũ. Người đang học dở bản cũ vẫn học
-tiếp bản cũ (ảnh chụp gói mọi bản), học xong mới lên bản mới.
+`CHO_LOCALHOST=1` để MCP Inspector (redirect về localhost) được chấp nhận — **không bật trên
+production**. Test: `.venv/bin/python -m pytest -q test_chatgpt.py` (đi trọn luồng OAuth như
+ChatGPT rồi gọi MCP, kiểm tiến độ ghi vào đúng kho /admin đọc).
 
 ## Những gì cố ý chưa có
 
-- **Danh tính thật.** Tên + mã dùng chung: người có mã gõ tên người khác là thấy tiến độ người
-  đó — y như trang web hiện nay. Workspace Enterprise muốn chặn theo tên miền email thì phải
-  có IdP (OIDC + UserInfo `email_verified`), xem `docs/checklist.md`.
-- **Tiến độ ChatGPT chưa về `/admin`.** Nằm ở Redis, khoá `td:<hv>:<ma>`, cùng định dạng lượt
-  (`nut`, `nhan`, `nguoi`, `cach: "chatgpt"`, `ban`) với `du_lieu/tien_do/` để sau này kéo về
-  gộp được. Chưa viết script kéo.
-- **Siết quyền theo sản phẩm** (`kho.co_quyen`) chưa áp dụng: ai có mã truy cập cũng chọn được
-  mọi bài đã xuất bản.
+- **Chặn theo tên miền email của workspace Enterprise**: cần IdP thật (OIDC + UserInfo
+  `email_verified`). Mã học viên không mang email.
+- **Nộp Plugin Directory công khai**: cần danh tính đã xác minh trên OpenAI Platform, trang
+  privacy/terms. Hiện chỉ dùng trong workspace hoặc developer mode.

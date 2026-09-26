@@ -16,3 +16,7 @@ du_lieu/cham_oan_bo_qua.json
 chatgpt/.luu/
 chatgpt/dist/
 chatgpt/.vercel/
+.vercel
+.env*
+du_lieu/ma_moi/
+du_lieu/_dem/

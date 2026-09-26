@@ -12,6 +12,7 @@ Vòng đời một nút bài học `i`:
 Mọi bước ghi vào `log/phien-*.txt` để soi concept có chạy đúng không.
 """
 import asyncio
+import collections
 import difflib
 import hashlib
 import json
@@ -22,13 +23,20 @@ import time
 import giai_doan
 import kho
 import luat
+import luu_tru
 import models
 
 HERE = pathlib.Path(__file__).parent
 CACHE = HERE / "cache"
 LOG_DIR = HERE / "log"
-CACHE.mkdir(exist_ok=True)
-LOG_DIR.mkdir(exist_ok=True)
+if luu_tru.che_do() == "tep":        # Redis (Vercel): filesystem chỉ đọc, audio và dữ liệu nằm ở Redis
+    CACHE.mkdir(exist_ok=True)
+    LOG_DIR.mkdir(exist_ok=True)
+
+# Audio vừa dùng giữ lại trong RAM của tiến trình: một buổi học đọc lại cùng vài câu
+# (nhắc, nghe lại, lời mở nút) và mỗi lần kéo từ Redis là ~100 KB qua mạng.
+_MP3_RAM: "collections.OrderedDict[str, bytes]" = collections.OrderedDict()
+MP3_RAM_TOI_DA = 200
 
 NHAN = ("dung", "sai", "lac_de", "doi_cau", "nghe_lai", "khac")
 DOI_CAU = "Được rồi, mình đổi câu khác nhé."
@@ -42,28 +50,71 @@ def chuan(s: str) -> str:
 
 
 class Log:
+    """In ra stdout, và ghi thêm `log/*.txt` khi chạy file. Trên Vercel chỉ còn stdout —
+    xem bằng `vercel logs`; đừng dựa vào log cho số liệu (số liệu đọc từ tiến độ)."""
+
     def __init__(self, ten=None):
-        LOG_DIR.mkdir(exist_ok=True)
-        self.path = LOG_DIR / (ten or time.strftime("phien-%Y%m%d-%H%M%S.txt"))
-        self.f = self.path.open("a")
+        self.f = None
+        if luu_tru.che_do() == "tep":
+            LOG_DIR.mkdir(exist_ok=True)
+            self.path = LOG_DIR / (ten or time.strftime("phien-%Y%m%d-%H%M%S.txt"))
+            self.f = self.path.open("a")
 
     def __call__(self, buoc: str, *chi_tiet):
         line = f"{time.strftime('%H:%M:%S')}.{int(time.time() * 1000) % 1000:03d} | {buoc:<10} | " \
                + " | ".join(str(c) for c in chi_tiet)
         print(line, flush=True)
-        self.f.write(line + "\n")
-        self.f.flush()
+        if self.f:
+            self.f.write(line + "\n")
+            self.f.flush()
+
+
+def _ten_mp3(text: str) -> str:
+    return hashlib.sha1(text.encode()).hexdigest()[:16] + ".mp3"
+
+
+def _co_mp3(text: str) -> bool:
+    if luu_tru.che_do() == "tep":
+        return (CACHE / _ten_mp3(text)).exists()
+    return _ten_mp3(text) in _MP3_RAM or luu_tru.co_bin(_ten_mp3(text))
+
+
+async def _doc_mp3(ten: str) -> bytes | None:
+    if luu_tru.che_do() == "tep":
+        p = CACHE / ten
+        return p.read_bytes() if p.exists() else None
+    if ten in _MP3_RAM:
+        _MP3_RAM.move_to_end(ten)
+        return _MP3_RAM[ten]
+    b = await asyncio.to_thread(luu_tru.doc_bin, ten)     # đừng chặn vòng sự kiện của cả phiên
+    if b:
+        _nho_mp3(ten, b)
+    return b
+
+
+def _nho_mp3(ten: str, b: bytes):
+    _MP3_RAM[ten] = b
+    while len(_MP3_RAM) > MP3_RAM_TOI_DA:
+        _MP3_RAM.popitem(last=False)
+
+
+async def _ghi_mp3(ten: str, b: bytes):
+    if luu_tru.che_do() == "tep":
+        (CACHE / ten).write_bytes(b)
+        return
+    _nho_mp3(ten, b)
+    await asyncio.to_thread(luu_tru.ghi_bin, ten, b)
 
 
 async def tts_cache(text: str, log: Log, ten: str):
-    """MP3 cho một câu; câu đã gặp thì lấy từ đĩa (0 ms, 0 đồng)."""
-    p = CACHE / (hashlib.sha1(text.encode()).hexdigest()[:16] + ".mp3")
-    if p.exists():
-        log("TTS_CACHE", ten, f"{len(text)} chữ", "đã có trên đĩa")
-        return p.read_bytes()
+    """MP3 cho một câu; câu đã gặp thì lấy từ cache (0 ms TTS, 0 đồng)."""
+    cu = await _doc_mp3(_ten_mp3(text))
+    if cu:
+        log("TTS_CACHE", ten, f"{len(text)} chữ", "đã có sẵn")
+        return cu
     t0 = time.monotonic()
     mp3 = await models.tts(text)
-    p.write_bytes(mp3)
+    await _ghi_mp3(_ten_mp3(text), mp3)
     log("TTS", ten, f"{len(text)} chữ", f"{(time.monotonic() - t0) * 1000:.0f} ms", f"{len(mp3) // 1024} KB")
     return mp3
 
@@ -82,7 +133,7 @@ async def ham_nong(gt: dict, log: Log) -> dict:
     cau = [n["bot"] for n in gt.get("nut", []) if (n.get("bot") or "").strip()]
     if (gt.get("ket") or "").strip():
         cau.append(gt["ket"])
-    co = sum(1 for c in cau if (CACHE / (hashlib.sha1(c.encode()).hexdigest()[:16] + ".mp3")).exists())
+    co = sum(1 for c in cau if _co_mp3(c))
     log("HAM_NONG", f"{len(cau)} câu", f"{co} đã có sẵn", f"{len(cau) - co} phải tổng hợp")
     t0 = time.monotonic()
     await asyncio.gather(*(tts_cache(c, log, "ham_nong") for c in cau))

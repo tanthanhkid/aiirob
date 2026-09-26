@@ -395,3 +395,18 @@ def test_xoa_sp_don_luon_anh_chup():
     kho.xuat_ban("EN-B")
     kho.xoa_sp("EN-B")
     assert not list(kho.BAN.glob("EN-B__*.json"))
+
+
+def test_ma_moi_mot_ma_mot_nguoi_thu_hoi_duoc(kho_tam):
+    d = kho.tao_ma_moi("  Bé   An ", "lớp tối")
+    assert d["hoc_vien"] == "Bé An" and len(kho.chuan_ma(d["ma"])) == 8 and "-" in d["ma"]
+    assert not set(kho.chuan_ma(d["ma"])) & set("01OI")
+    # gõ thường, thiếu gạch, thừa khoảng trắng vẫn nhận
+    assert kho.hv_tu_ma(" " + d["ma"].lower().replace("-", " ") + " ")[0] == "Bé An"
+    assert kho.hv_tu_ma("ZZZZ-ZZZZ")[0] is None
+    kho.dat_trang_thai_ma(d["ma"], "thu_hoi")
+    hv, ly_do = kho.hv_tu_ma(d["ma"])
+    assert hv is None and "thu hồi" not in ly_do          # không xác nhận cho người dò
+    kho.dat_trang_thai_ma(d["ma"], "hoat_dong")
+    assert kho.hv_tu_ma(d["ma"])[0] == "Bé An"
+    assert [x["ma"] for x in kho.ds_ma_moi()] == [d["ma"]]

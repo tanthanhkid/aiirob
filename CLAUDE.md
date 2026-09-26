@@ -129,33 +129,69 @@ chỗ này, và ghi rõ nó đánh đổi gì.
 `soan.py` gán giai đoạn khi sinh bài, và `kiem()` chặn hai lỗi mới: giai đoạn **đảo thứ tự**
 (bộ điều phối đi tuần tự nên đảo là kẹt), và **thiếu S7** khi đã khai giai đoạn.
 
-## Plugin ChatGPT (`chatgpt/`, 26/09/2026)
+## Một backend, đặt trên Vercel (26/09/2026)
 
-Đưa bài học sang ChatGPT: học viên chọn sản phẩm **ngay trên trang đăng nhập OAuth**, rồi
-ChatGPT dạy theo master prompt + từng nút của sản phẩm đó. Chi tiết ở `chatgpt/README.md`.
-**Concept suy đoán trước không đi theo**: ChatGPT tự nghe/nghĩ/nói, không có chỗ sinh sẵn.
+Thanh chốt: **chỉ một backend, nằm trên Vercel, viết sao cho chuyển đi đâu cũng được.**
+`server.py` là một ứng dụng ASGI (Starlette) phục vụ cùng lúc trang học viên, `/admin`, `/ws`,
+`/ws-admin`, và `/mcp` + OAuth cho plugin ChatGPT. Chạy máy bằng uvicorn, lên Vercel qua
+`api/index.py`. Chuyển chỗ = đổi biến môi trường, không đổi mã.
 
-- **Production: https://aiirob.aiilab.vn** (DNS Cloudflare, CNAME DNS-only → Vercel).
-- **Project Vercel RIÊNG `dulich-chatgpt`, root = `chatgpt/`.** `vercel.json` ở gốc repo là của design system;
-  `.vercelignore` gốc là danh sách cho phép nên `chatgpt/` vốn không lên site đó.
-- **Vercel không ghi được file** ⇒ bài đi bằng ảnh chụp (`chatgpt/xuat.py` → `du_lieu/san_pham.json`,
-  phải chạy lại + deploy lại mỗi lần xuất bản), tiến độ đi Redis. Thiếu Redis trên Vercel thì
-  `luu.py` nổ chứ không lùi về `/tmp`: lùi về đó là "lưu thành công" rồi mất ở instance khác.
-- **OAuth tự làm, không trạng thái**: client_id DCR, mã, token đều là JWT ký `BI_MAT`. Đổi
-  `BI_MAT` là mọi kết nối ChatGPT phải nối lại. Khai `authorization_response_iss_parameter_supported`
-  thì mọi phản hồi `/authorize`, kể cả lỗi, phải có `iss`.
+**Production: https://aiirob.aiilab.vn** — project Vercel `dulich` (team tanthanhkids-projects,
+gói **Hobby**), region `sin1`. DNS ở Cloudflare zone `aiilab.vn`: CNAME `aiirob` →
+`cname.vercel-dns.com`, **DNS only** (bật proxy cam là Vercel không cấp được chứng chỉ).
+
+| biến | ý |
+|---|---|
+| `DULICH_KHO=redis` + `KV_REST_API_URL/TOKEN` | kho ở Redis (Upstash `dulich-kv`, **sin1**). Không đặt = file JSON như cũ |
+| `OPENAI_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY` | `keys.py` đọc env TRƯỚC hai file trên máy Thanh |
+| `ADMIN_MAT_KHAU` | mật khẩu /admin. Kho Redis mà không đặt thì /admin ĐÓNG hẳn |
+| `BASE_URL`, `BI_MAT` | OAuth cho ChatGPT. Thiếu thì không có route `/mcp` |
+
+Đo từ trong Vercel: `GET /admin/do` (cần đăng nhập admin) — Redis, TTS, LLM từ chính chỗ chạy.
+Số đo 26/09 sau khi dời Redis về sin1: Redis 2 ms, mở bài 364 ms, câu đúng **TỔNG 0 ms** với
+nhịp người thật (script trả lời sau 8 s thì `CHO` ~460 ms — xem bẫy "bộ đo trả lời TỨC THÌ").
+
+**Danh tính = mã học viên** (`kho.tao_ma_moi`, tab Quyền truy cập ở /admin): một mã một người,
+không hết hạn, thu hồi được. Trang web và ChatGPT dùng CÙNG mã, CÙNG tiến độ — học câu 1 trên
+web thì mở ChatGPT nó học tiếp câu 2. Mã chỉ trả lời "đây là ai"; được học bài nào vẫn do
+`co_quyen`. `du_lieu/ma_moi/` ngoài git: đó là chính các mã.
+
+Cạm bẫy đã cắn khi dời lên:
+
+- **Redis "ở Singapore" mà PING 220 ms.** Tra IP endpoint Upstash ra Singapore, nhưng đó chỉ
+  là cửa vào gần nhất: `metadata.primaryRegion` là **iad1** — Vercel tạo theo region mặc định.
+  Mỗi thao tác kho 220 ms ⇒ mở bài 4 s, câu đúng 15 s. Tạo Redis phải `-m primaryRegion=sin1`,
+  và kiểm bằng API `v1/storage/stores`, **đừng suy region từ IP**.
+- **httpx log INFO in nguyên URL, mà Gemini nhận khoá qua `?key=`** ⇒ khoá API nằm trong log
+  Vercel. Trên máy không lộ vì logging chưa bật INFO. Nay khoá đi header `x-goog-api-key` (cả
+  REST lẫn Live), và `server.py` chặn logger `httpx`/`httpcore` ở WARNING.
+- **Hobby cắt WebSocket sau 300 s.** Trình duyệt tự nối lại (giãn 1→15 s) và gửi `bat_dau` +
+  `tiep` + `noi_lai`: server dựng lại phiên nhưng KHÔNG đọc lại câu yêu cầu. Trước đây nối lại
+  gửi `tiep:false` ⇒ mở lại từ **nút 0** — ít gặp khi chạy máy, gặp mỗi 5 phút trên Vercel.
+- **Vào qua `api/index.py` + rewrite trong `vercel.json`.** Để Vercel tự dò thì preset "Other"
+  không nhận: build READY mà mọi đường 404. Deploy xong chờ vài giây mới curl — alias chưa lan
+  cũng trả đúng trang 404 đó.
+- **`sys.argv` đọc lúc import làm vỡ mọi nơi nhập module** (pytest `-q` thành số cổng). Đọc
+  trong `main()`.
+- `kho.py` KHÔNG gọi thẳng `Path.exists/read_text/unlink/glob` nữa — đi qua `_co/_doc/_xoa/_ds`,
+  vì ở Redis đường dẫn chỉ là tên khoá. Liệt kê thư mục dùng tập chỉ mục `dl-idx:<thư mục>`
+  và `_doc_het` (một lệnh MGET) — đọc từng tệp là N vòng mạng mỗi lần mở bảng Tiến độ.
+
+Plugin ChatGPT (gói ở `chatgpt/`, chi tiết `chatgpt/README.md`):
+
+- **Concept suy đoán trước không đi theo**: ChatGPT tự nghe/nghĩ/nói. Đi theo là nội dung, luật
+  chấm nghiêm (`mcp_hoc.cham` = luật `engine.Phien.khop_chuoi`, test so hai bên) và luật ghim bản.
+- **OAuth tự làm, không trạng thái**: client_id DCR, phiên chọn bài, mã, token đều là JWT ký
+  `BI_MAT`. Đổi `BI_MAT` là mọi kết nối ChatGPT phải nối lại. Khai
+  `authorization_response_iss_parameter_supported` thì mọi phản hồi `/authorize`, kể cả lỗi, phải
+  có `iss`. Header `WWW-Authenticate` phải ASCII (chữ có dấu làm Starlette nổ lúc trả 401).
 - **`.app.json` dùng `asdk_app_…`**, không phải `plugin_asdk_app_…` trên URL ChatGPT (mẫu thật
-  `openai/plugins`: Notion, Linear). `dong_goi_plugin.sh` tự bỏ tiền tố.
+  `openai/plugins`). ID đã đăng ký: `asdk_app_6ab78213b2a08191b5157dd8caca432c`.
 - **Chấm (`check_answer`, tool ĐỌC) tách khỏi lưu (`save_progress`, tool GHI)**: tool ghi có thể bị
-  ChatGPT đòi bấm duyệt, mà Voice không duyệt bằng giọng được — ghi trong mỗi lần chấm là
-  bắt học viên chạm màn hình sau từng câu.
-- **Vào qua `api/index.py` + rewrite trong `chatgpt/vercel.json`.** Để Vercel tự dò `app.py` thì
-  preset "Other" không nhận: build READY mà mọi đường 404. Deploy xong chờ vài giây mới curl —
-  alias chưa lan cũng trả đúng trang 404 đó, dễ tưởng hỏng.
-- `cham.py` và `cong_cu.an_toan` là BẢN CHÉP của `engine.chuan` / `kho.an_toan`; test so hai bản.
-- Header `WWW-Authenticate` phải ASCII: chữ có dấu làm Starlette nổ lúc trả 401.
+  đòi bấm duyệt, mà Voice không duyệt bằng giọng được.
 - SDK `mcp` 2.x có hai nhánh giao thức (handshake ≤ 2025-11-25 và 2026-07-28 không trạng thái);
-  test đi cả hai bằng client của SDK.
+  test đi cả hai bằng client của SDK. `/mcp` dựng session manager TRONG từng request — serverless
+  không bảo đảm lifespan.
 
 ## Chạy và dừng
 
@@ -166,8 +202,12 @@ ChatGPT dạy theo master prompt + từng nút của sản phẩm đó. Chi ti�
 #   admin    → http://127.0.0.1:8877/admin
 ```
 
-**Mặc định bind `127.0.0.1`, không phải `0.0.0.0`.** `/admin` và `/ws-admin` không có xác
-thực và lệnh `xoa` không hoàn tác được — mở ra LAN phải là việc người chạy nêu rõ.
+**Mặc định bind `127.0.0.1`, không phải `0.0.0.0`.** Chạy máy mà không đặt `ADMIN_MAT_KHAU`
+thì `/admin` không có mật khẩu, và lệnh `xoa` không hoàn tác được — mở ra LAN phải là việc
+người chạy nêu rõ.
+
+Deploy lên Vercel: `vercel deploy --prod` ở gốc repo. Dựng kho Redis ở chỗ mới:
+`DULICH_KHO=redis KV_REST_API_URL=… KV_REST_API_TOKEN=… .venv/bin/python scripts/day_len_redis.py --audio`.
 
 **Cổng 8877, không phải 8765** — 8765 đã có process khác trên máy giữ.
 
@@ -249,13 +289,17 @@ Các bước log, theo thứ tự thường gặp:
 
 ## Khoá API
 
-`keys.py` đọc **hai** nguồn, không có nguồn nào khác:
+`keys.py` đọc theo thứ tự, nguồn trước thắng:
 
+- **biến môi trường** `OPENAI_API_KEY` / `GOOGLE_API_KEY` / `OPENROUTER_API_KEY` — Vercel, VPS.
+  (Trước 26/09 KHÔNG đọc env: lên máy không có hai file dưới là mọi lệnh LLM nhận khoá `None`.)
 - `~/.voicelab-keys.env` — dùng `GOOGLE_API_KEY` (Gemini: nghe dần, phân loại, sinh nhánh).
 - `~/OFFLINE_FILES/Code/IOS/VoiceDemo/VoiceLab/Resources/DefaultKeys.plist` — khoá `openai`
-  và `openrouter`. Chỉ điền vào khi biến môi trường tương ứng chưa có.
+  và `openrouter`.
 
-**Không in khoá ra log, ra terminal, hay vào file báo cáo.**
+**Không in khoá ra log, ra terminal, hay vào file báo cáo.** Khoá Google đi header
+`x-goog-api-key`, KHÔNG để trong URL: URL hiện trong log httpx và trong `repr()` của exception
+(xem mục "Một backend, đặt trên Vercel").
 
 ## Phân loại: 6 nhãn, và cổng tất định đứng TRƯỚC LLM
 

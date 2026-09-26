@@ -1,70 +1,113 @@
-"""WebSocket + trang tĩnh trên cùng một cổng. Giao thức: README.md.
+"""Backend duy nhất của dulich-mvp: một ứng dụng ASGI (Starlette) chạy được ở mọi nơi.
 
-Hai kênh ws: `/ws` cho học viên (hội thoại), `/ws-admin` cho trang quản trị.
-Admin đi qua WebSocket chứ không phải REST vì `websockets.http11.Request` KHÔNG có trường
-`body` — thư viện chỉ đọc request line và headers, nên POST không lấy được thân request.
-Master prompt dài vài nghìn chữ nên nhét vào query string cũng không xong.
+    .venv/bin/python server.py            # uvicorn, chỉ 127.0.0.1:8877
+    .venv/bin/python server.py --lan      # mở ra mạng LAN
+    Vercel: api/index.py nhập `app` từ đây (xem vercel.json)
+
+Trên cùng một cổng:
+- `/`, `/admin`, `/tokens.css` — hai trang tĩnh
+- `/ws` học viên (hội thoại giọng nói), `/ws-admin` trang quản trị (cần đăng nhập)
+- `/mcp` + OAuth (`/authorize`, `/token`, `/register`, `/.well-known/...`) cho plugin ChatGPT
+
+Admin vẫn đi qua WebSocket như trước (giao thức ở README.md) — đổi sang REST là viết lại cả
+`admin.html` mà không thêm được gì.
+
+Chuyển đi đâu thì chỉ đổi biến môi trường: `DULICH_KHO=redis` + `KV_REST_API_*` cho dữ liệu,
+khoá API qua `OPENAI_API_KEY`/`GOOGLE_API_KEY`/`OPENROUTER_API_KEY`, `BASE_URL`/`BI_MAT` cho
+OAuth, `ADMIN_MAT_KHAU` cho /admin.
 """
 import asyncio
+import hmac
 import json
+import os
 import pathlib
 import sys
 import time
-from http import HTTPStatus
 
-from websockets.asyncio.server import serve
-from websockets.datastructures import Headers
-from websockets.exceptions import ConnectionClosed
-from websockets.http11 import Response
+# Giờ Việt Nam cho mọi `time.localtime` (ngày ôn Leitner, `bay_gio`): Vercel chạy UTC, và
+# lệch 7 tiếng là câu "đến hạn ôn hôm nay" đổi ngày lúc 7 giờ sáng.
+os.environ.setdefault("TZ", "Asia/Ho_Chi_Minh")
+if hasattr(time, "tzset"):
+    time.tzset()
 
-import engine
-import kho
-import khoi
-import luat
-import models
-import nghe
-import so_lieu
-import soan
-import xep_loai
+# httpx ghi mỗi request ở mức INFO KÈM NGUYÊN URL — mà Gemini nhận khoá qua `?key=…`, nên
+# khoá API lọt vào log. Trên máy không thấy vì logging chưa bật INFO; Vercel thì bật, và
+# khoá đã nằm trong log production như thế. Chặn ở WARNING cho cả httpx lẫn httpcore.
+import logging  # noqa: E402
+for _ten in ("httpx", "httpcore"):
+    logging.getLogger(_ten).setLevel(logging.WARNING)
+
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager  # noqa: E402
+from mcp.server.transport_security import TransportSecuritySettings  # noqa: E402
+from starlette.applications import Starlette  # noqa: E402
+from starlette.requests import Request  # noqa: E402
+from starlette.responses import (HTMLResponse, JSONResponse, PlainTextResponse,  # noqa: E402
+                                 RedirectResponse, Response)
+from starlette.routing import Route, WebSocketRoute  # noqa: E402
+from starlette.websockets import WebSocket, WebSocketDisconnect  # noqa: E402
+
+import engine  # noqa: E402
+import kho  # noqa: E402
+import khoi  # noqa: E402
+import luat  # noqa: E402
+import luu_tru  # noqa: E402
+import models  # noqa: E402
+import nghe  # noqa: E402
+import so_lieu  # noqa: E402
+import soan  # noqa: E402
+import xep_loai  # noqa: E402
 
 HERE = pathlib.Path(__file__).parent
-_args = [a for a in sys.argv[1:] if not a.startswith("--")]
-PORT = int(_args[0]) if _args else 8877
-
-# Mặc định CHỈ máy này. `/ws-admin` có lệnh `xoa` không hoàn tác được và không có xác thực,
-# nên bind 0.0.0.0 phải là việc người chạy nêu rõ, không phải mặc định lặng lẽ.
-MO_LAN = "--lan" in sys.argv
-HOST = "0.0.0.0" if MO_LAN else "127.0.0.1"
+SAI_MA_MOT_KET_NOI = 5        # nhập sai mã học viên bấy nhiêu lần trên một kết nối thì đóng
 
 
-def _html(ten, kieu="text/html"):
-    body = (HERE / ten).read_bytes()
-    return Response(HTTPStatus.OK, "OK", Headers({"Content-Type": f"{kieu}; charset=utf-8",
-                                                  "Content-Length": str(len(body)),
-                                                  "Cache-Control": "no-store"}), body)
+class ConnectionClosed(Exception):
+    """Trình duyệt đã đóng kết nối. Tên giữ như của thư viện `websockets` cũ để phần xử lý
+    lượt bên dưới không phải đổi."""
 
 
-def trang(conn, request):
-    duong = request.path.split("?")[0].rstrip("/") or "/"
-    if duong.startswith("/ws"):
-        return None                                   # nâng cấp lên WebSocket
-    if duong == "/":
-        return _html("index.html")
-    if duong == "/admin":
-        return _html("admin.html")
-    if duong == "/tokens.css":
-        return _html("tokens.css", "text/css")
-    body = b"khong co trang nay"
-    return Response(HTTPStatus.NOT_FOUND, "Not Found",
-                    Headers({"Content-Type": "text/plain; charset=utf-8",
-                             "Content-Length": str(len(body))}), body)
+class WsBoc:
+    """Bọc WebSocket của Starlette thành đúng giao diện mà KetNoi/Admin đã dùng với thư viện
+    `websockets`: `await send(str|bytes)` và `async for msg in ws`."""
+
+    def __init__(self, ws: WebSocket):
+        self.ws = ws
+
+    async def send(self, m):
+        try:
+            if isinstance(m, (bytes, bytearray)):
+                await self.ws.send_bytes(bytes(m))
+            else:
+                await self.ws.send_text(m)
+        except (WebSocketDisconnect, RuntimeError) as e:
+            raise ConnectionClosed() from e
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        try:
+            msg = await self.ws.receive()
+        except (WebSocketDisconnect, RuntimeError):
+            raise StopAsyncIteration
+        if msg["type"] == "websocket.disconnect":
+            raise StopAsyncIteration
+        return msg["bytes"] if msg.get("bytes") is not None else msg.get("text")
+
+
+def ip_cua(scope) -> str:
+    h = dict(scope.get("headers") or [])
+    xff = h.get(b"x-forwarded-for", b"").decode("latin-1")
+    return (xff or (scope.get("client") or ("", 0))[0] or "").split(",")[0].strip()
 
 
 class KetNoi:
     """Một trình duyệt = một phiên học + một kênh nghe + một bộ canh im lặng."""
 
-    def __init__(self, ws):
+    def __init__(self, ws, ip=""):
         self.ws = ws
+        self.ip = ip
+        self.sai_ma = 0
         self.phien = self.tai = self.canh = None
         self.nut_cu = 0                 # nút đang học lúc tạm nghỉ, để mở lại đúng chỗ
         self.dang_luot = False          # lượt đang được xử lý → bỏ het_noi tới muộn
@@ -74,6 +117,37 @@ class KetNoi:
     async def gui(self, *msgs):
         for m in msgs:
             await self.ws.send(m if isinstance(m, bytes) else json.dumps(m))
+
+    async def xac_danh(self, m) -> str | None:
+        """Học viên là ai → tên, hoặc None (đã báo lỗi cho trình duyệt).
+
+        Danh tính đến từ MÃ HỌC VIÊN do admin cấp, không phải tên trình duyệt tự khai: tên tự
+        khai thì ai cũng xem và ghi đè được tiến độ người khác, và trang đã lên Internet thì
+        ai cũng đốt được tiền LLM/TTS. `CHO_TEN_TU_DO=1` giữ lối cũ, CHỈ cho chạy máy/bench.
+        """
+        if os.environ.get("CHO_TEN_TU_DO") == "1" and m.get("hoc_vien") and not m.get("ma_moi"):
+            self.hoc_vien = m["hoc_vien"]
+            return self.hoc_vien
+        ma = m.get("ma_moi")
+        if not ma:
+            if self.hoc_vien:
+                return self.hoc_vien
+            await self.gui({"type": "can_ma", "text": "Nhập mã học viên để bắt đầu."})
+            return None
+        import oauth
+        if oauth.bi_khoa(self.ip):
+            await self.gui({"type": "can_ma", "text": "Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."})
+            return None
+        hv, ly_do = kho.hv_tu_ma(ma)
+        if not hv:
+            oauth.ghi_sai(self.ip)
+            self.sai_ma += 1
+            await self.gui({"type": "can_ma", "text": ly_do, "sai": True})
+            if self.sai_ma >= SAI_MA_MOT_KET_NOI:
+                await self.ws.ws.close(code=4429)
+            return None
+        self.hoc_vien = hv
+        return hv
 
     # ---- canh im lặng ------------------------------------------------------
 
@@ -177,20 +251,25 @@ class KetNoi:
         m = json.loads(msg)
         loai = m.get("type")
         if loai == "ds_hoc":                             # màn chọn: chỉ sản phẩm ĐÃ XUẤT BẢN
-            hv = m.get("hoc_vien") or self.hoc_vien
+            hv = await self.xac_danh(m)
+            if not hv:
+                return
             ds = [d for d in kho.ds_san_pham(chi_xuat_ban=True)
                   if kho.co_quyen(hv, d["ma"])[0]]       # lớp 1/3: giao diện
             for d in ds:                                 # B2 (#33): nút đến hạn ôn hôm nay
                 d["on_hom_nay"] = so_lieu.on_hom_nay(hv, d["ma"])
-            await self.gui({"type": "ds_hoc", "ds": ds,
+            await self.gui({"type": "ds_hoc", "ds": ds, "hoc_vien": hv,
                             "siet": kho.doc_cau_hinh().get("siet_quyen", False)})
             return
         if loai == "hanh_trinh":                         # B1 (#33): học viên nhìn lại mình
-            hv = m.get("hoc_vien") or self.hoc_vien
+            hv = await self.xac_danh(m)
+            if not hv:
+                return
             return await self.gui({"type": "hanh_trinh", **so_lieu.hanh_trinh(hv)})
         # ---- kiểm tra xếp loại (FR-ADM-060…065) ---------------------------
         if loai == "xep_loai_mo":
-            self.hoc_vien = m.get("hoc_vien") or self.hoc_vien
+            if not await self.xac_danh(m):
+                return
             self.xl = xep_loai.PhienXepLoai(self.hoc_vien, engine.Log())
             if not self.xl.co_bai():
                 return await self.gui({"type": "trang_thai",
@@ -225,7 +304,8 @@ class KetNoi:
             if self.phien is not None:
                 self.nut_cu = self.phien.i
             self.ma_sp = m.get("san_pham") or self.ma_sp
-            self.hoc_vien = m.get("hoc_vien") or self.hoc_vien
+            if not await self.xac_danh(m):
+                return
             sp = kho.doc_sp(self.ma_sp) if self.ma_sp else None
             if not sp or not (sp.get("giaotrinh") or {}).get("nut"):
                 await self.gui({"type": "trang_thai", "text": "Sản phẩm không có giáo trình dùng được"})
@@ -287,7 +367,16 @@ class KetNoi:
                                         f"mình học tiếp từ phần {tu + 1} nhé"})
             self.tai = nghe.NgheLive(self.phien.log, on_tam=self.chu_tam, on_tieng=self.thoi_canh)
             asyncio.create_task(self.tai.mo())           # mở kênh nghe trong lúc bot chào
-            await self.gui(*await self.phien.bat_dau())
+            bot, mp3 = await self.phien.bat_dau()
+            if m.get("noi_lai"):
+                # Kết nối bị cắt giữa buổi (Vercel đóng WebSocket sau thời lượng tối đa của
+                # function) rồi trình duyệt tự nối lại: dựng lại phiên và các nhánh sinh sẵn,
+                # nhưng KHÔNG đọc lại câu yêu cầu — người học vừa nghe nó xong, đọc lại là
+                # bot tự nhiên lặp lời mỗi 5 phút.
+                self.phien.log("NOI_LAI", bot["nut"], "kết nối bị cắt, nối lại im lặng")
+                await self.gui({"type": "noi_lai", "nut": bot["nut"]})
+            else:
+                await self.gui(bot, mp3)
         elif self.phien is None:
             return
         elif loai == "het_noi":
@@ -522,6 +611,28 @@ class Admin:
                             "san_pham": [d["ma"] for d in kho.ds_san_pham()],
                             "text": f"Đã lưu quyền cho «{m['hoc_vien']}»"})
 
+        # ---- mã học viên (danh tính, dùng cho cả web lẫn ChatGPT) ---------
+        elif loai == "ma_ds":
+            await self.gui({"type": "ma_ds", "ds": kho.ds_ma_moi()})
+
+        elif loai == "ma_tao":
+            try:
+                d = kho.tao_ma_moi(m.get("hoc_vien") or "", m.get("ghi_chu") or "")
+            except ValueError as e:
+                return await self.gui({"type": "loi", "text": str(e)})
+            self.log("MA_MOI", "tạo", d["hoc_vien"])          # không ghi chính mã vào log
+            await self.gui({"type": "ma_ds", "ds": kho.ds_ma_moi(), "moi": d,
+                            "text": f"Đã tạo mã cho «{d['hoc_vien']}»: {d['ma']}"})
+
+        elif loai == "ma_trang_thai":
+            d = kho.dat_trang_thai_ma(m.get("ma") or "", m.get("trang_thai") or "")
+            if not d:
+                return await self.gui({"type": "loi", "text": "Không có mã này"})
+            self.log("MA_MOI", d["trang_thai"], d["hoc_vien"])
+            await self.gui({"type": "ma_ds", "ds": kho.ds_ma_moi(),
+                            "text": ("Đã thu hồi mã của «" if d["trang_thai"] == "thu_hoi" else "Đã mở lại mã của «")
+                                    + d["hoc_vien"] + "»"})
+
         # ---- cảnh báo (FRD mục 3.10) --------------------------------------
         elif loai == "canh_bao_ds":
             await self.gui({"type": "canh_bao_ds", "ds": kho.ds_canh_bao(),
@@ -605,23 +716,226 @@ class Admin:
                 await self.gui({"type": "loi", "text": f"Lỗi: {e}"})
 
 
-async def vao(ws):
-    if ws.request.path.split("?")[0].rstrip("/") == "/ws-admin":
-        await Admin(ws).chay()
-    else:
-        await KetNoi(ws).chay()
+# ---------------------------------------------------------------- đăng nhập admin
+#
+# `/ws-admin` có lệnh `xoa` không hoàn tác được, nên lên Internet là phải có cửa. Một mật khẩu
+# (`ADMIN_MAT_KHAU`) → cookie ký HMAC, HttpOnly, SameSite=Strict: trang khác không kích được
+# WebSocket admin bằng cookie của mình (Strict thì trình duyệt không gửi cookie khi bị trang
+# lạ dẫn tới). Chạy máy mà không đặt mật khẩu thì /admin mở như trước; trên Redis (Vercel)
+# mà không đặt thì /admin đóng hẳn, không có chuyện "quên đặt nên mở toang".
+
+COOKIE_ADMIN = "dulich_admin"
+SONG_ADMIN = 12 * 3600
 
 
-async def main():
+def _ky_admin() -> str:
+    import oauth
+    return oauth.ky({"vai": "admin"}, "admin", SONG_ADMIN)
+
+
+def admin_mo(cookie: str | None) -> bool:
+    mk = os.environ.get("ADMIN_MAT_KHAU")
+    if not mk:
+        return luu_tru.che_do() == "tep"
+    import oauth
+    return bool(cookie) and oauth.doc(cookie, "admin") is not None
+
+
+def _html(ten, kieu="text/html"):
+    return Response((HERE / ten).read_bytes(),
+                    headers={"Cache-Control": "no-store", "Content-Type": f"{kieu}; charset=utf-8"})
+
+
+def trang_dang_nhap_admin(loi="") -> str:
+    import trang_oauth
+    return trang_oauth._khung(
+        "<h1>Quản trị dulich</h1>"
+        + (f'<div class="loi" role="alert">{trang_oauth._e(loi)}</div>' if loi else "")
+        + '<form method="post" action="/admin/dang-nhap"><label for="mk">Mật khẩu</label>'
+          '<input id="mk" name="mk" type="password" required autocomplete="current-password" '
+          'style="width:100%;padding:11px 12px;border:1px solid var(--vien);border-radius:10px;'
+          'background:var(--nen);color:var(--chu);font-size:16px">'
+          '<button type="submit">Vào trang quản trị</button></form>')
+
+
+async def trang_admin(req: Request):
+    if admin_mo(req.cookies.get(COOKIE_ADMIN)):
+        return _html("admin.html")
+    if not os.environ.get("ADMIN_MAT_KHAU"):
+        return PlainTextResponse("Trang quản trị chưa bật: đặt ADMIN_MAT_KHAU.", 403)
+    return HTMLResponse(trang_dang_nhap_admin())
+
+
+async def dang_nhap_admin(req: Request):
+    import oauth
+    mk = os.environ.get("ADMIN_MAT_KHAU")
+    if not mk:
+        return RedirectResponse("/admin", 303)
+    ip = ip_cua(req.scope)
+    if oauth.bi_khoa("admin:" + ip):
+        return HTMLResponse(trang_dang_nhap_admin("Sai nhiều lần. Chờ 15 phút rồi thử lại."), 429)
+    f = await req.form()
+    if not hmac.compare_digest(str(f.get("mk", "")).encode(), mk.encode()):
+        oauth.ghi_sai("admin:" + ip)
+        return HTMLResponse(trang_dang_nhap_admin("Sai mật khẩu."), 401)
+    r = RedirectResponse("/admin", 303)
+    r.set_cookie(COOKIE_ADMIN, _ky_admin(), max_age=SONG_ADMIN, httponly=True,
+                 secure=req.url.scheme == "https", samesite="strict", path="/")
+    return r
+
+
+async def do_duong(req: Request):
+    """GET /admin/do — đo từng chặng từ CHÍNH chỗ backend đang chạy (Redis nhỏ/lớn, TTS, LLM).
+    Số đo trên máy dev không nói gì về Vercel: khác region, khác mạng, khác CPU."""
+    if not admin_mo(req.cookies.get(COOKIE_ADMIN)):
+        return PlainTextResponse("Cần đăng nhập /admin", 401)
+    import random
+    kq = {"kho": luu_tru.che_do()}
+
+    def do(ten, f):
+        t = time.monotonic()
+        try:
+            f()
+            kq[ten] = round((time.monotonic() - t) * 1000)
+        except Exception as e:
+            kq[ten] = f"lỗi: {type(e).__name__}"
+
+    if luu_tru.che_do() == "redis":
+        r = luu_tru.redis()
+        do("redis_ping_ms", lambda: r.lenh("PING"))
+        do("redis_ping2_ms", lambda: r.lenh("PING"))
+        khoi = "x" * 150_000
+        do("redis_set_150kb_ms", lambda: r.lenh("SET", "do:thu", khoi, "EX", 60))
+        do("redis_get_150kb_ms", lambda: r.lenh("GET", "do:thu"))
+        do("ds_san_pham_ms", kho.ds_san_pham)
+    t = time.monotonic()
+    try:
+        await models.tts(f"Thử đo tốc độ lần {random.randint(1, 10**6)}.")
+        kq["tts_openai_ms"] = round((time.monotonic() - t) * 1000)
+    except Exception as e:
+        kq["tts_openai_ms"] = f"lỗi: {type(e).__name__}"
+    t = time.monotonic()
+    try:
+        await models.llm(models.GEN_MODEL, "Trả lời một từ: chào", max_tokens=600)
+        kq["llm_gen_ms"] = round((time.monotonic() - t) * 1000)
+    except Exception as e:
+        kq["llm_gen_ms"] = f"lỗi: {type(e).__name__}"
+    kq["vung"] = os.environ.get("VERCEL_REGION", "")
+    return JSONResponse(kq)
+
+
+# ---------------------------------------------------------------- WebSocket
+
+def _cung_nguon(ws: WebSocket) -> bool:
+    """Origin phải trùng host: chặn trang lạ mở WebSocket tới đây bằng trình duyệt nạn nhân."""
+    o = ws.headers.get("origin")
+    if not o:
+        return True                      # client không phải trình duyệt (bench, test)
+    from urllib.parse import urlsplit
+    return urlsplit(o).netloc == ws.headers.get("host")
+
+
+async def ws_hoc(ws: WebSocket):
+    await ws.accept()
+    kn = KetNoi(WsBoc(ws), ip_cua(ws.scope))
+    await kn.chay()
+
+
+async def ws_admin(ws: WebSocket):
+    if not _cung_nguon(ws) or not admin_mo(ws.cookies.get(COOKIE_ADMIN)):
+        await ws.close(code=4401)        # admin.html thấy 4401 thì chuyển sang trang đăng nhập
+        return
+    await ws.accept()
+    await Admin(WsBoc(ws)).chay()
+
+
+# ---------------------------------------------------------------- MCP (plugin ChatGPT)
+
+class McpApp:
+    """Lớp chứ không phải hàm: Starlette coi hàm là endpoint nhận `Request`, còn đối tượng gọi
+    được thì coi là ứng dụng ASGI. Không dùng `Mount("/mcp")` vì Mount chuyển hướng `/mcp` →
+    `/mcp/` bằng 307, mà client MCP POST vào đúng `/mcp`.
+
+    Chạy STATELESS và dựng bộ quản lý phiên NGAY TRONG từng request, không nhờ lifespan:
+    serverless không bảo đảm lifespan chạy, thiếu nó SDK báo "Task group is not initialized"."""
+
+    async def __call__(self, scope, receive, send):
+        import mcp_hoc
+        import oauth
+        tieu_de = dict(scope.get("headers") or []).get(b"authorization", b"").decode("latin-1")
+        nguoi = oauth.xac_thuc_bearer(tieu_de)
+        if not nguoi:
+            loi = ("invalid_token", "Token expired or invalid") if tieu_de else (None, None)
+            await JSONResponse({"error": loi[0] or "unauthorized"}, 401,
+                               headers={"WWW-Authenticate": oauth.thach_thuc(*loi)})(scope, receive, send)
+            return
+        t0 = time.monotonic()
+        tok = mcp_hoc.NGUOI.set({k: nguoi[k] for k in ("hv", "sp", "mm")})
+        try:
+            # Chặn DNS rebinding của SDK kiểm Host theo danh sách; đứng sau tên miền riêng thì
+            # Host là tên miền đó, còn bảo vệ thật đã là Bearer token ở trên.
+            mgr = StreamableHTTPSessionManager(
+                app=mcp_hoc.mcp._lowlevel_server, json_response=True, stateless=True,
+                security_settings=TransportSecuritySettings(enable_dns_rebinding_protection=False))
+            async with mgr.run():
+                await mgr.handle_request(scope, receive, send)
+        finally:
+            mcp_hoc.NGUOI.reset(tok)
+            # Log có cấu trúc, KHÔNG có nội dung câu nói hay tên thật — chỉ băm
+            print(json.dumps({"su_kien": "mcp", "hv": oauth.bam("hv:" + nguoi["hv"])[:10], "sp": nguoi["sp"],
+                              "ms": int((time.monotonic() - t0) * 1000)}), flush=True)
+
+
+# ---------------------------------------------------------------- ứng dụng
+
+def _tuyen():
+    t = [
+        Route("/", lambda r: _html("index.html")),
+        Route("/admin", trang_admin),
+        Route("/admin/dang-nhap", dang_nhap_admin, methods=["POST"]),
+        Route("/admin/do", do_duong),
+        Route("/tokens.css", lambda r: _html("tokens.css", "text/css")),
+        Route("/healthz", lambda r: PlainTextResponse("ok")),
+        WebSocketRoute("/ws", ws_hoc),
+        WebSocketRoute("/ws-admin", ws_admin),
+    ]
+    # Plugin ChatGPT chỉ bật khi có cấu hình OAuth — chạy máy để dạy thử thì không cần
+    if os.environ.get("BASE_URL") and os.environ.get("BI_MAT"):
+        import oauth
+        t += [
+            Route("/.well-known/oauth-protected-resource", oauth.metadata_resource),
+            Route("/.well-known/oauth-protected-resource/mcp", oauth.metadata_resource),  # RFC 9728 kiểu nối đuôi
+            Route("/.well-known/oauth-authorization-server", oauth.metadata_as),
+            Route("/register", oauth.dang_ky, methods=["POST"]),
+            Route("/authorize", oauth.uy_quyen, methods=["GET", "POST"]),
+            Route("/token", oauth.doi_token, methods=["POST"]),
+            Route("/mcp", McpApp(), methods=["GET", "POST", "DELETE"]),
+        ]
+    return t
+
+
+def tao_app() -> Starlette:
     kho.seed()
-    async with serve(vao, HOST, PORT, process_request=trang,
-                     max_size=20 * 1024 * 1024):
-        print(f"học viên: http://127.0.0.1:{PORT}/      admin: http://127.0.0.1:{PORT}/admin")
-        print("⚠ ĐANG MỞ RA CẢ MẠNG LAN (--lan): /admin không có xác thực, ai cùng mạng cũng xoá được sản phẩm"
-              if MO_LAN else f"chỉ máy này nghe được (thêm --lan để mở ra mạng LAN)")
-        print("(log: log/phien-*.txt · dữ liệu: du_lieu/)")
-        await asyncio.Future()
+    return Starlette(routes=_tuyen())
+
+
+app = tao_app()
+
+
+def main():
+    import uvicorn
+    # Đọc dòng lệnh Ở ĐÂY, không phải lúc import: Vercel và pytest cũng nhập module này
+    args = [a for a in sys.argv[1:] if not a.startswith("-")]
+    PORT = int(args[0]) if args else 8877
+    MO_LAN = "--lan" in sys.argv                 # mặc định CHỈ máy này; mở LAN phải nêu rõ
+    HOST = "0.0.0.0" if MO_LAN else "127.0.0.1"
+    print(f"học viên: http://127.0.0.1:{PORT}/      admin: http://127.0.0.1:{PORT}/admin")
+    print("⚠ ĐANG MỞ RA CẢ MẠNG LAN (--lan)" + ("" if os.environ.get("ADMIN_MAT_KHAU") else
+          ": /admin KHÔNG có mật khẩu, ai cùng mạng cũng xoá được sản phẩm") if MO_LAN
+          else "chỉ máy này nghe được (thêm --lan để mở ra mạng LAN)")
+    print(f"(kho: {luu_tru.che_do()} · log: log/phien-*.txt)")
+    uvicorn.run(app, host=HOST, port=PORT, ws_max_size=20 * 1024 * 1024, log_level="warning")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

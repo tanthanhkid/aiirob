@@ -1,9 +1,13 @@
-# Vercel chỉ phục vụ tĩnh hai trang + token + bảng thiết kế. Server WebSocket (Python),
-# dữ liệu, log, cache audio và mọi thứ đụng tới khoá API KHÔNG được lên.
-*
-!index.html
-!admin.html
-!tokens.css
-!vercel.json
-!docs
-!docs/**
+# Backend lên Vercel: mã Python + hai trang + token + giáo trình gốc để seed.
+# Dữ liệu thật nằm ở Redis, KHÔNG gói `du_lieu/` (có tiến độ học viên), `cache/`, `log/`.
+du_lieu/
+cache/
+log/
+bench/
+docs/
+chatgpt/
+.venv/
+__pycache__/
+test_*.py
+*.md
+.env*

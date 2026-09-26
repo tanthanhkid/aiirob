@@ -274,6 +274,9 @@
   .siet { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
   .siet.bat #quTT { color: var(--ok-ink); font-weight: 700; }
   td .thu-hoi { margin-left: var(--s1); }
+  .ma-moi { margin: var(--s2) 0; padding: var(--s2); border: 1px solid var(--line); border-radius: 10px; }
+  .ma-moi .ma-to { font: 600 22px/1.2 ui-monospace, Menlo, monospace; letter-spacing: .12em; }
+  .ma-chu { font-family: ui-monospace, Menlo, monospace; letter-spacing: .08em; }
   .quyen-dong { display: flex; align-items: center; gap: var(--s1); margin: 2px 0; flex-wrap: wrap; }
 
   /* ---------- số đo sau buổi học (#33) ---------- */
@@ -576,9 +579,25 @@
         </div>
 
         <div class="the">
+          <div class="the-dau"><h3>Mã học viên</h3></div>
+          <div class="ghi-chu">
+            <span>Mỗi học viên một mã, không hết hạn. Học viên nhập mã trên trang học và khi kết nối
+            plugin ChatGPT — mã là danh tính, không còn tự gõ tên. Thu hồi là chặn ngay (ChatGPT
+            trong vòng 1 phút); tiến độ vẫn giữ, mở lại mã là học tiếp.</span>
+          </div>
+          <div class="dong-form">
+            <div><label for="maHv">Học viên</label><input id="maHv" placeholder="Tên hiển thị, ví dụ Bé An" maxlength="60"></div>
+            <div><label for="maGc">Ghi chú</label><input id="maGc" placeholder="Lớp, số điện thoại… (tuỳ chọn)" maxlength="200"></div>
+            <button class="chinh" id="bTaoMa">Tạo mã</button>
+          </div>
+          <div id="maMoi" class="ma-moi" hidden></div>
+          <div id="bangMa"><div class="trong-tt"><b>Chưa có mã nào</b></div></div>
+        </div>
+
+        <div class="the">
           <div class="the-dau"><h3>Cấp quyền cho học viên</h3></div>
           <div class="dong-form">
-            <div><label for="quHv">Học viên</label><input id="quHv" placeholder="Tên học viên (đúng như học viên gõ)"></div>
+            <div><label for="quHv">Học viên</label><input id="quHv" placeholder="Tên học viên (đúng như lúc tạo mã)"></div>
             <div><label for="quMa">Sản phẩm</label><select id="quMa"><option value="tat_ca">— tất cả sản phẩm —</option></select></div>
             <div><label for="quDen">Tới ngày</label><input id="quDen" type="date"></div>
             <button class="chinh" id="bCap">Cấp quyền</button>
@@ -688,7 +707,11 @@
       guiWs({ type: "ds" }); guiWs({ type: "nhom_ds" });
       if (tab !== "sp") doiTab(tab);
     };
-    w.onclose = function () { if (ws === w) matNoi(); };
+    w.onclose = function (ev) {
+      // 4401 = chưa đăng nhập / phiên admin hết hạn: về trang đăng nhập, đừng thử lại mãi
+      if (ev && ev.code === 4401) { location.href = "/admin"; return; }
+      if (ws === w) matNoi();
+    };
     w.onerror = function () {};
     w.onmessage = function (e) { if (ws === w) nhan(JSON.parse(e.data)); };
   }
@@ -718,7 +741,7 @@
   $("fCd").onsubmit = function (e) { e.preventDefault(); datMayChu($("cdUrl").value); };
   $("cdMacDinh").onclick = function () { $("cdUrl").value = ""; $("svUrl").value = ""; datMayChu(""); };
 
-  var DOC = { ds: 1, doc: 1, nhom_ds: 1, nhom_doc: 1, tien_do: 1, quyen_ds: 1, canh_bao_ds: 1, suc_khoe: 1, cham_oan: 1 };
+  var DOC = { ds: 1, doc: 1, nhom_ds: 1, nhom_doc: 1, tien_do: 1, quyen_ds: 1, canh_bao_ds: 1, suc_khoe: 1, cham_oan: 1, ma_ds: 1 };
   function guiWs(d) {
     if (ws && ws.readyState === 1) { ws.send(JSON.stringify(d)); return; }
     if (!DOC[d.type]) bao("Chưa nối máy chủ — lệnh chưa được gửi. Nhập địa chỉ máy chủ ở khung phía trên.", "loi");
@@ -780,6 +803,7 @@
     }
     else if (m.type === "tien_do") { veTd(m.ds); }
     else if (m.type === "quyen_ds") { veQuyen(m); if (m.text) bao(m.text, "ok"); }
+    else if (m.type === "ma_ds") { veMa(m); if (m.text) bao(m.text, "ok"); }
     else if (m.type === "canh_bao_ds") { veCb(m); if (m.text) bao(m.text, "ok"); }
     else if (m.type === "thu_bot") {
       var phu = m.do ? (m.nhanh + " · " + (m.do.trung ? "audio sinh sẵn" : "đường đầy đủ")
@@ -1258,6 +1282,39 @@
     guiWs({ type: "quyen_ghi", hoc_vien: hv, quyen: q });
   };
 
+  // ---------- mã học viên ----------
+  function veMa(m) {
+    if (m.moi) {
+      $("maMoi").hidden = false;
+      $("maMoi").innerHTML = "Mã của <b>" + esc(m.moi.hoc_vien) + '</b>: <div class="ma-to">' + esc(m.moi.ma)
+        + '</div><button class="nho" id="bChepMa">Chép mã</button> <span class="mo">Gửi riêng cho học viên — ai có mã là vào được tiến độ của người đó.</span>';
+      $("bChepMa").onclick = function () {
+        try { navigator.clipboard.writeText(m.moi.ma); bao("Đã chép mã", "ok"); } catch (e) {}
+      };
+      $("maHv").value = ""; $("maGc").value = "";
+    }
+    var ds = m.ds || [];
+    if (!ds.length) { $("bangMa").innerHTML = '<div class="trong-tt"><b>Chưa có mã nào</b></div>'; return; }
+    var h = '<div class="bang"><table><thead><tr><th>Học viên</th><th>Mã</th><th>Trạng thái</th><th>Tạo lúc</th><th></th></tr></thead><tbody>';
+    ds.forEach(function (d) {
+      var mo = d.trang_thai === "hoat_dong";
+      h += "<tr><td><b>" + esc(d.hoc_vien) + "</b>" + (d.ghi_chu ? '<div class="mo">' + esc(d.ghi_chu) + "</div>" : "")
+        + '</td><td class="ma-chu">' + esc(d.ma) + "</td><td>" + (mo ? "đang dùng" : "<b>đã thu hồi</b>")
+        + "</td><td>" + esc(d.tao_luc || "") + "</td><td>"
+        + '<button class="nho' + (mo ? " do" : "") + '" data-ma="' + esc(d.ma) + '" data-tt="' + (mo ? "thu_hoi" : "hoat_dong") + '">'
+        + (mo ? "Thu hồi" : "Mở lại") + "</button></td></tr>";
+    });
+    $("bangMa").innerHTML = h + "</tbody></table></div>";
+    [].forEach.call($("bangMa").querySelectorAll("[data-ma]"), function (b) {
+      b.onclick = function () { guiWs({ type: "ma_trang_thai", ma: b.dataset.ma, trang_thai: b.dataset.tt }); };
+    });
+  }
+  $("bTaoMa").onclick = function () {
+    var hv = $("maHv").value.trim();
+    if (!hv) { bao("Nhập tên học viên đã", "loi"); return; }
+    guiWs({ type: "ma_tao", hoc_vien: hv, ghi_chu: $("maGc").value.trim() });
+  };
+
   // ---------- cảnh báo ----------
   function veCb(m) {
     if (m.nguong) {
@@ -1520,7 +1577,7 @@
     $("ds").hidden = t !== "sp";
     if (t === "nh") guiWs({ type: "nhom_ds" });
     if (t === "td") guiWs({ type: "tien_do" });
-    if (t === "qu") guiWs({ type: "quyen_ds" });
+    if (t === "qu") { guiWs({ type: "quyen_ds" }); guiWs({ type: "ma_ds" }); }
     if (t === "cb") guiWs({ type: "canh_bao_ds" });
     if (t === "sk") { veSkChon(); skNap(); }
     if (t === "cd") { try { $("cdUrl").value = localStorage.getItem("aiilab_server") || ""; } catch (e) {} }
