@@ -148,6 +148,9 @@ ChatGPT dạy theo master prompt + từng nút của sản phẩm đó. Chi ti�
 - **Chấm (`check_answer`, tool ĐỌC) tách khỏi lưu (`save_progress`, tool GHI)**: tool ghi có thể bị
   ChatGPT đòi bấm duyệt, mà Voice không duyệt bằng giọng được — ghi trong mỗi lần chấm là
   bắt học viên chạm màn hình sau từng câu.
+- **Vào qua `api/index.py` + rewrite trong `chatgpt/vercel.json`.** Để Vercel tự dò `app.py` thì
+  preset "Other" không nhận: build READY mà mọi đường 404. Deploy xong chờ vài giây mới curl —
+  alias chưa lan cũng trả đúng trang 404 đó, dễ tưởng hỏng.
 - `cham.py` và `cong_cu.an_toan` là BẢN CHÉP của `engine.chuan` / `kho.an_toan`; test so hai bản.
 - Header `WWW-Authenticate` phải ASCII: chữ có dấu làm Starlette nổ lúc trả 401.
 - SDK `mcp` 2.x có hai nhánh giao thức (handshake ≤ 2025-11-25 và 2026-07-28 không trạng thái);

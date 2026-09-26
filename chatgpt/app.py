@@ -1,4 +1,4 @@
-"""Điểm vào ASGI — Vercel tìm biến `app` trong file này. Chạy trên máy:
+"""Ứng dụng ASGI. Trên Vercel đi qua `api/index.py` (xem đó vì sao). Chạy trên máy:
 
     cd chatgpt && ../.venv/bin/uvicorn app:app --port 8878
 

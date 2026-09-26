@@ -8,3 +8,4 @@ xuat.py
 __pycache__/
 .venv/
 docs/
+.env*
