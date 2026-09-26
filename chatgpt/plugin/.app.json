@@ -1,0 +1,7 @@
+{
+  "apps": {
+    "luyen-noi-dulich": {
+      "id": "{{ASDK_APP_ID}}"
+    }
+  }
+}

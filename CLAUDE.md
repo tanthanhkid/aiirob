@@ -129,6 +129,30 @@ chỗ này, và ghi rõ nó đánh đổi gì.
 `soan.py` gán giai đoạn khi sinh bài, và `kiem()` chặn hai lỗi mới: giai đoạn **đảo thứ tự**
 (bộ điều phối đi tuần tự nên đảo là kẹt), và **thiếu S7** khi đã khai giai đoạn.
 
+## Plugin ChatGPT (`chatgpt/`, 26/09/2026)
+
+Đưa bài học sang ChatGPT: học viên chọn sản phẩm **ngay trên trang đăng nhập OAuth**, rồi
+ChatGPT dạy theo master prompt + từng nút của sản phẩm đó. Chi tiết ở `chatgpt/README.md`.
+**Concept suy đoán trước không đi theo**: ChatGPT tự nghe/nghĩ/nói, không có chỗ sinh sẵn.
+
+- **Project Vercel RIÊNG, root = `chatgpt/`.** `vercel.json` ở gốc repo là của design system;
+  `.vercelignore` gốc là danh sách cho phép nên `chatgpt/` vốn không lên site đó.
+- **Vercel không ghi được file** ⇒ bài đi bằng ảnh chụp (`chatgpt/xuat.py` → `du_lieu/san_pham.json`,
+  phải chạy lại + deploy lại mỗi lần xuất bản), tiến độ đi Redis. Thiếu Redis trên Vercel thì
+  `luu.py` nổ chứ không lùi về `/tmp`: lùi về đó là "lưu thành công" rồi mất ở instance khác.
+- **OAuth tự làm, không trạng thái**: client_id DCR, mã, token đều là JWT ký `BI_MAT`. Đổi
+  `BI_MAT` là mọi kết nối ChatGPT phải nối lại. Khai `authorization_response_iss_parameter_supported`
+  thì mọi phản hồi `/authorize`, kể cả lỗi, phải có `iss`.
+- **`.app.json` dùng `asdk_app_…`**, không phải `plugin_asdk_app_…` trên URL ChatGPT (mẫu thật
+  `openai/plugins`: Notion, Linear). `dong_goi_plugin.sh` tự bỏ tiền tố.
+- **Chấm (`check_answer`, tool ĐỌC) tách khỏi lưu (`save_progress`, tool GHI)**: tool ghi có thể bị
+  ChatGPT đòi bấm duyệt, mà Voice không duyệt bằng giọng được — ghi trong mỗi lần chấm là
+  bắt học viên chạm màn hình sau từng câu.
+- `cham.py` và `cong_cu.an_toan` là BẢN CHÉP của `engine.chuan` / `kho.an_toan`; test so hai bản.
+- Header `WWW-Authenticate` phải ASCII: chữ có dấu làm Starlette nổ lúc trả 401.
+- SDK `mcp` 2.x có hai nhánh giao thức (handshake ≤ 2025-11-25 và 2026-07-28 không trạng thái);
+  test đi cả hai bằng client của SDK.
+
 ## Chạy và dừng
 
 ```sh
