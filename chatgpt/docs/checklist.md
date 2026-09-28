@@ -14,7 +14,8 @@ từng người, gửi riêng cho họ.
    bật ở Workspace Settings → Permissions & Roles.
 2. https://chatgpt.com/plugins → **+** → URL `https://aiirob.aiilab.vn/mcp`, chọn OAuth. Nếu được hỏi
    CIMD hay DCR: cả hai đều chạy; server chỉ nhận redirect về `https://chatgpt.com/...`.
-3. Trình duyệt mở trang đăng nhập → nhập mã học viên → chọn bài → quay về ChatGPT.
+3. Trình duyệt mở trang đăng nhập → nhập mã học viên (gõ đủ 8 ký tự là hiện tên), hoặc bấm
+   "Tiếp tục với tên …" nếu trình duyệt đã nhớ → quay về ChatGPT. Bài chọn trong cuộc trò chuyện.
 4. Copy ID trên URL trang quản lý (dạng `plugin_asdk_app_…`) gửi Claude Code, hoặc tự chạy:
    `sh chatgpt/scripts/dong_goi_plugin.sh plugin_asdk_app_…` → `chatgpt/dist/luyen-noi-dulich.zip`.
 5. Admin → Plugins → Add → Upload plugin → chọn file zip. (Hoặc plugin cá nhân → **Publish**.)

@@ -1,14 +1,19 @@
 """Máy chủ OAuth 2.1 tự làm cho plugin ChatGPT, theo MCP authorization spec.
 
-Vì sao tự làm thay vì Auth0: bước đăng nhập phải CHỌN SẢN PHẨM, mà trang đó là của mình
-thì chèn gì cũng được. Đổi lại phải tự giữ đúng từng luật dưới đây — mỗi luật là một chỗ
-ChatGPT từ chối kết nối mà không giải thích nhiều.
+Vì sao tự làm thay vì Auth0: danh tính là MÃ HỌC VIÊN do admin cấp, không phải tài khoản
+Google/email — học viên chưa có email trong hệ thống. Đổi lại phải tự giữ đúng từng luật
+dưới đây — mỗi luật là một chỗ ChatGPT từ chối kết nối mà không giải thích nhiều.
 
-KHÔNG TRẠNG THÁI: client_id (DCR), phiên chọn bài, mã uỷ quyền, access/refresh token đều là
+Đăng nhập CHỈ hỏi "bạn là ai" (#35). Học bài nào thì chọn trong cuộc trò chuyện (tool
+`list_lessons`), nên đổi bài không phải ngắt kết nối plugin. Trình duyệt đã từng vào học
+(link riêng `/v/<mã>` hoặc gõ mã trên web) thì có cookie `dulich_hv`, và trang đăng nhập chỉ
+còn một nút "Tiếp tục".
+
+KHÔNG TRẠNG THÁI: client_id (DCR), cookie nhớ người, mã uỷ quyền, access/refresh token đều là
 JWT ký HMAC bằng `BI_MAT`, mỗi loại một `typ` riêng để không đem loại này dùng thay loại
 kia. Chỗ cần lưu chỉ là "mã uỷ quyền này đổi chưa" và bộ đếm dò mã → `luu_tru`.
 
-Danh tính = MÃ MỜI do admin cấp (`kho.hv_tu_ma`). Token mang tên học viên và dấu băm của mã;
+Danh tính = MÃ HỌC VIÊN (`kho.hv_tu_ma`). Token mang ID học viên và dấu băm của mã;
 mỗi lần gọi tool, server kiểm lại mã còn hiệu lực — thu hồi ở /admin là có tác dụng trong
 vòng `NHO_MA` giây, không phải đợi token hết hạn.
 """
@@ -31,7 +36,8 @@ import trang_oauth as trang
 
 PHAM_VI = "hoc"
 SONG_MA = 300               # mã uỷ quyền: 5 phút
-SONG_CHON = 900             # từ lúc nhập mã tới lúc chọn bài
+SONG_NHO = 365 * 86400      # cookie nhớ người trên trình duyệt
+COOKIE_NHO = "dulich_hv"
 SONG_ACCESS = 3600
 SONG_REFRESH = 90 * 86400
 SONG_CLIENT = 10 * 365 * 86400   # client DCR phải sống suốt đời kết nối, không thì ChatGPT báo invalid_client
@@ -74,12 +80,15 @@ _MA_RAM: dict[str, tuple[float, bool]] = {}
 
 
 def ma_con_hieu_luc(dau: str, hv: str) -> bool:
-    hit = _MA_RAM.get(dau)
+    """Mã trong token còn là mã HIỆN TẠI của học viên này không. Một lệnh GET (bản ghi học
+    viên), không quét danh sách mã; đổi mã hay khoá mã ở /admin là sai ở đây."""
+    k = f"{hv}|{dau}"
+    hit = _MA_RAM.get(k)
     if hit and hit[0] > time.time():
         return hit[1]
-    ok = any(d.get("trang_thai") == "hoat_dong" and d.get("hoc_vien") == hv and dau_ma(d["ma"]) == dau
-             for d in kho.ds_ma_moi())
-    _MA_RAM[dau] = (time.time() + NHO_MA, ok)
+    d = kho.doc_hv(hv)
+    ok = bool(d and d.get("trang_thai") == "hoat_dong" and d.get("ma") and dau_ma(d["ma"]) == dau)
+    _MA_RAM[k] = (time.time() + NHO_MA, ok)
     return ok
 
 
@@ -256,12 +265,6 @@ def _loi_giao_thuc(y: dict) -> tuple[str, str] | None:
     return None
 
 
-def ds_bai_cho(hv: str) -> list[dict]:
-    """Bài đã xuất bản mà học viên này được học — cùng luật với màn chọn bài trên web."""
-    return [{"ma": d["ma"], "ten": d.get("ten") or d["ma"], "so_nut": d.get("so_nut", 0)}
-            for d in kho.ds_san_pham(chi_xuat_ban=True) if kho.co_quyen(hv, d["ma"])[0]]
-
-
 def ip_cua(req: Request) -> str:
     return (req.headers.get("x-forwarded-for") or (req.client.host if req.client else "")).split(",")[0].strip()
 
@@ -274,6 +277,62 @@ def ghi_sai(ip: str):
     luu_tru.dem(f"sai_ma:ip:{bam(ip)}", KHOA_GIAY)
 
 
+# ---------------------------------------------------------------- nhớ người trên trình duyệt
+
+def nguoi_nho(req: Request) -> dict | None:
+    """Cookie `dulich_hv` → {hv, mm, ten} nếu mã trong đó vẫn là mã hiện tại của người đó."""
+    d = doc(req.cookies.get(COOKIE_NHO, ""), "nho")
+    if not d or not ma_con_hieu_luc(d["mm"], d["hv"]):
+        return None
+    return {"hv": d["hv"], "mm": d["mm"], "ten": kho.ten_hv(d["hv"])}
+
+
+def dat_nho(resp: Response, hv: str, mm: str) -> Response:
+    """Cookie chỉ mang ID + dấu băm của mã, không mang chính mã. SameSite=Lax để còn đi theo
+    lượt mở trang /authorize từ chatgpt.com (điều hướng cấp cao nhất)."""
+    resp.set_cookie(COOKIE_NHO, ky({"hv": hv, "mm": mm}, "nho", SONG_NHO), max_age=SONG_NHO,
+                    httponly=True, samesite="lax", secure=goc().startswith("https://"), path="/")
+    return resp
+
+
+async def kiem_ma(req: Request) -> Response:
+    """POST /ma/kiem — trang đăng nhập gõ đủ 8 ký tự là hỏi ngay: đúng thì hiện tên, sai thì
+    báo trước khi bấm. Tính vào cùng bộ đếm dò mã với /authorize (5 lần sai / 15 phút / IP)."""
+    ip = ip_cua(req)
+    if bi_khoa(ip):
+        return JSONResponse({"loi": "Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."}, 429)
+    f = await req.form()
+    hv, ly_do = kho.hv_tu_ma(str(f.get("ma", "")))
+    if not hv:
+        ghi_sai(ip)
+        return JSONResponse({"loi": ly_do}, 200)
+    return JSONResponse({"ten": kho.ten_hv(hv)}, headers={"Cache-Control": "no-store"})
+
+
+async def nho_ma(req: Request) -> Response:
+    """POST /nho-ma — trang học viên gọi sau khi mã đúng, để lần kết nối ChatGPT trên CÙNG
+    trình duyệt khỏi gõ lại mã."""
+    ip = ip_cua(req)
+    if bi_khoa(ip):
+        return JSONResponse({"ok": False}, 429)
+    f = await req.form()
+    ma = str(f.get("ma", ""))
+    hv, _ = kho.hv_tu_ma(ma)
+    if not hv:
+        ghi_sai(ip)
+        return JSONResponse({"ok": False})
+    return dat_nho(JSONResponse({"ok": True}), hv, dau_ma(ma))
+
+
+def _cap_code(y: dict, hv: str, mm: str) -> Response:
+    code = ky({"hv": hv, "mm": mm, "cid": bam(y["client_id"]), "ru": y["redirect_uri"],
+               "cc": y["code_challenge"], "res": y["resource"], "scope": PHAM_VI}, "code", SONG_MA)
+    tham = {"code": code, "iss": issuer()}
+    if y["state"]:
+        tham["state"] = y["state"]
+    return dat_nho(_ve(y["redirect_uri"], tham), hv, mm)
+
+
 async def uy_quyen(req: Request) -> Response:
     q = req.query_params if req.method == "GET" else await req.form()
     try:
@@ -282,28 +341,17 @@ async def uy_quyen(req: Request) -> Response:
         return HTMLResponse(trang.loi(str(e)), 400)
     if loi := _loi_giao_thuc(y):
         return _loi_redirect(y, *loi)
+    nho = nguoi_nho(req)
     if req.method == "GET":
-        return HTMLResponse(trang.nhap_ma(y))
+        return HTMLResponse(trang.nhap_ma(y, nho=nho))
+
+    if q.get("buoc") == "nho":
+        # Một nút "Tiếp tục với tên …": danh tính lấy lại từ cookie ở ĐÂY, không tin form
+        if not nho:
+            return HTMLResponse(trang.nhap_ma(y, loi="Không nhận ra bạn nữa. Nhập mã học viên nhé."), 400)
+        return _cap_code(y, nho["hv"], nho["mm"])
 
     ip = ip_cua(req)
-    if q.get("buoc") == "chon":
-        # Bước 2: đã qua mã, giờ chọn bài. `phien` là JWT ký ở bước 1 nên không giả được.
-        ph = doc(str(q.get("phien", "")), "chon")
-        if not ph or ph["cid"] != bam(y["client_id"]):
-            return HTMLResponse(trang.nhap_ma(y, loi="Phiên đăng nhập đã hết hạn. Nhập lại mã nhé."), 400)
-        ds = ds_bai_cho(ph["hv"])
-        ma_sp = str(q.get("san_pham", ""))
-        if ma_sp not in {d["ma"] for d in ds}:
-            return HTMLResponse(trang.chon_bai(y, ph["hv"], ds, str(q.get("phien")), loi="Chọn một bài trong danh sách."), 400)
-        code = ky({"hv": ph["hv"], "mm": ph["mm"], "sp": ma_sp, "cid": bam(y["client_id"]),
-                   "ru": y["redirect_uri"], "cc": y["code_challenge"], "res": y["resource"],
-                   "scope": PHAM_VI}, "code", SONG_MA)
-        tham = {"code": code, "iss": issuer()}
-        if y["state"]:
-            tham["state"] = y["state"]
-        return _ve(y["redirect_uri"], tham)
-
-    # Bước 1: nhập mã mời
     if bi_khoa(ip):
         return HTMLResponse(trang.nhap_ma(y, loi="Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."), 429)
     ma = str(q.get("ma", ""))
@@ -311,9 +359,7 @@ async def uy_quyen(req: Request) -> Response:
     if not hv:
         ghi_sai(ip)
         return HTMLResponse(trang.nhap_ma(y, loi=ly_do), 400)
-    ds = ds_bai_cho(hv)
-    phien = ky({"hv": hv, "mm": dau_ma(ma), "cid": bam(y["client_id"])}, "chon", SONG_CHON)
-    return HTMLResponse(trang.chon_bai(y, hv, ds, phien))
+    return _cap_code(y, hv, dau_ma(ma))
 
 
 # ---------------------------------------------------------------- /token
@@ -324,7 +370,7 @@ def _loi_token(loi: str, mo_ta: str, ma=400) -> Response:
 
 
 def _cap(m: dict) -> Response:
-    ton = {k: m[k] for k in ("hv", "mm", "sp", "cid")} | {"scope": PHAM_VI}
+    ton = {k: m[k] for k in ("hv", "mm", "cid")} | {"scope": PHAM_VI}
     return JSONResponse({"access_token": ky(ton, "access", SONG_ACCESS, aud=resource()),
                          "token_type": "Bearer", "expires_in": SONG_ACCESS, "scope": PHAM_VI,
                          "refresh_token": ky(ton, "refresh", SONG_REFRESH)},

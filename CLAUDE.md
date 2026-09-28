@@ -151,10 +151,27 @@ gói **Hobby**), region `sin1`. DNS ở Cloudflare zone `aiilab.vn`: CNAME `aiir
 Số đo 26/09 sau khi dời Redis về sin1: Redis 2 ms, mở bài 364 ms, câu đúng **TỔNG 0 ms** với
 nhịp người thật (script trả lời sau 8 s thì `CHO` ~460 ms — xem bẫy "bộ đo trả lời TỨC THÌ").
 
-**Danh tính = mã học viên** (`kho.tao_ma_moi`, tab Quyền truy cập ở /admin): một mã một người,
-không hết hạn, thu hồi được. Trang web và ChatGPT dùng CÙNG mã, CÙNG tiến độ — học câu 1 trên
-web thì mở ChatGPT nó học tiếp câu 2. Mã chỉ trả lời "đây là ai"; được học bài nào vẫn do
-`co_quyen`. `du_lieu/ma_moi/` ngoài git: đó là chính các mã.
+**Danh tính = học viên có ID** (`kho.tao_hv`, bảng Học viên ở /admin → Quyền truy cập, #35):
+`hoc_vien/<id>.json` = {id, ten, ma, trang_thai}. Quyền và tiến độ khoá theo **ID, không theo
+tên**; tên chỉ để hiển thị. Một người đúng một mã (mã là một trường), `ma_moi/<MÃ>.json` chỉ là
+chỉ mục mã → ID. Đổi mã thì mã cũ chết, tiến độ ở nguyên. Trang web và ChatGPT dùng CÙNG mã,
+CÙNG tiến độ — học câu 1 trên web thì mở ChatGPT nó học tiếp câu 2. Mã chỉ trả lời "đây là ai";
+được học bài nào vẫn do `co_quyen`. `du_lieu/hoc_vien/` và `du_lieu/ma_moi/` ngoài git: chứa mã.
+
+Vì sao có ID (28/09): trước đó khoá là **cái tên admin gõ tay ở ba chỗ riêng** — lúc tạo mã,
+lúc cấp quyền, và thành tên file tiến độ. "Be An" ở một chỗ, "Bé An" ở chỗ khác là hai người:
+mã vẫn vào được, tiến độ cũ và quyền không đi theo, không một dòng lỗi. Dữ liệu thật đã lệch
+đúng kiểu đó (5 người có tiến độ mà không có quyền, 2 người ngược lại). Người cũ được chuyển
+bằng `kho.chuyen_hv()` với **ID = `an_toan(tên)` = tên file đang có**, nên không đổi tên file
+nào; chạy một lần trong `seed()` (cờ `du_lieu/_chuyen_hv.json`) vì quét hết tiến độ ở mỗi lần
+khởi động lạnh là đọc cả lịch sử lượt. Tiến độ ghi trước đó còn mang TÊN trong trường
+`hoc_vien` — `ds_td` quy về ID bằng `an_toan`, đừng đọc trường đó như ID.
+
+Link riêng `/v/<mã>` chuyển về `/#ma=<mã>` (trang học tự điền rồi xoá khỏi thanh địa chỉ). Mã
+đúng thì trình duyệt được đặt cookie `dulich_hv` (JWT ID + dấu băm mã, không mang mã), nên lần
+kết nối ChatGPT trên cùng trình duyệt chỉ còn nút "Tiếp tục". **Chưa đo**: trình duyệt đăng nhập
+trong app ChatGPT iOS/Android có dùng chung cookie với Safari/Chrome không — không thì học viên
+gõ mã một lần, có `/ma/kiem` hiện tên ngay khi gõ đủ 8 ký tự.
 
 Cạm bẫy đã cắn khi dời lên:
 
@@ -181,7 +198,12 @@ Plugin ChatGPT (gói ở `chatgpt/`, chi tiết `chatgpt/README.md`):
 
 - **Concept suy đoán trước không đi theo**: ChatGPT tự nghe/nghĩ/nói. Đi theo là nội dung, luật
   chấm nghiêm (`mcp_hoc.cham` = luật `engine.Phien.khop_chuoi`, test so hai bên) và luật ghim bản.
-- **OAuth tự làm, không trạng thái**: client_id DCR, phiên chọn bài, mã, token đều là JWT ký
+- **Đăng nhập chỉ hỏi "ai", bài là tham số `lesson` của tool** (#35). Trước đó bài bị chốt
+  trong token ở bước OAuth thứ hai: đổi bài = ngắt kết nối plugin, và `get_profile` lấy id từ
+  `tên|bài` nên một người học hai bài thành hai hồ sơ. Tham số do model điền nhưng không mở cửa
+  nào: mỗi lần gọi server kiểm lại `co_quyen` + đã xuất bản. Bài sai/không được học là lỗi THƯỜNG
+  (gọi `list_lessons`), chỉ lỗi danh tính mới kèm thách thức đăng nhập lại.
+- **OAuth tự làm, không trạng thái**: client_id DCR, cookie nhớ người, mã, token đều là JWT ký
   `BI_MAT`. Đổi `BI_MAT` là mọi kết nối ChatGPT phải nối lại. Khai
   `authorization_response_iss_parameter_supported` thì mọi phản hồi `/authorize`, kể cả lỗi, phải
   có `iss`. Header `WWW-Authenticate` phải ASCII (chữ có dấu làm Starlette nổ lúc trả 401).

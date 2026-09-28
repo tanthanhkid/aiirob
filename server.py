@@ -258,7 +258,7 @@ class KetNoi:
                   if kho.co_quyen(hv, d["ma"])[0]]       # lớp 1/3: giao diện
             for d in ds:                                 # B2 (#33): nút đến hạn ôn hôm nay
                 d["on_hom_nay"] = so_lieu.on_hom_nay(hv, d["ma"])
-            await self.gui({"type": "ds_hoc", "ds": ds, "hoc_vien": hv,
+            await self.gui({"type": "ds_hoc", "ds": ds, "hoc_vien": kho.ten_hv(hv),
                             "siet": kho.doc_cau_hinh().get("siet_quyen", False)})
             return
         if loai == "hanh_trinh":                         # B1 (#33): học viên nhìn lại mình
@@ -429,6 +429,15 @@ class Admin:
     async def gui(self, d):
         await self.ws.send(json.dumps(d))
 
+    async def gui_hv(self, text=None, **them):
+        """Bảng Học viên đầy đủ: người + mã + quyền + tiến độ, cộng cấu hình siết quyền."""
+        d = {"type": "hv_ds", "ds": kho.bang_hv(), "cau_hinh": kho.doc_cau_hinh(),
+             "san_pham": [{"ma": x["ma"], "ten": x.get("ten") or x["ma"], "so_nut": x.get("so_nut", 0)}
+                          for x in kho.ds_san_pham()], **them}
+        if text:
+            d["text"] = text
+        await self.gui(d)
+
     async def xu_ly(self, m):
         loai = m.get("type")
         if loai == "ds":
@@ -595,43 +604,57 @@ class Admin:
         elif loai == "tien_do":
             await self.gui({"type": "tien_do", "ds": kho.ds_td(m.get("ma"))})
 
-        # ---- quyền sử dụng (FR-ADM-080…083) -------------------------------
-        elif loai == "quyen_ds":
-            await self.gui({"type": "quyen_ds", "ds": kho.ds_quyen(),
-                            "cau_hinh": kho.doc_cau_hinh(),
-                            "san_pham": [d["ma"] for d in kho.ds_san_pham()]})
+        # ---- học viên: danh tính + mã + quyền (#35) ------------------------
+        # Mọi lệnh ở đây nhận ID học viên, KHÔNG nhận tên: tên gõ tay là thứ làm một người
+        # thành hai. Tên chỉ vào đúng hai chỗ — `hv_tao` và `hv_sua`.
+        elif loai == "hv_ds":
+            await self.gui_hv()
 
-        elif loai == "quyen_ghi":
-            if not (m.get("hoc_vien") or "").strip():
-                return await self.gui({"type": "loi", "text": "Thiếu tên học viên"})
-            kho.ghi_quyen(m["hoc_vien"], m.get("quyen") or [])
-            self.log("QUYEN", m["hoc_vien"], f"{len(m.get('quyen') or [])} quyền")
-            await self.gui({"type": "quyen_ds", "ds": kho.ds_quyen(),
-                            "cau_hinh": kho.doc_cau_hinh(),
-                            "san_pham": [d["ma"] for d in kho.ds_san_pham()],
-                            "text": f"Đã lưu quyền cho «{m['hoc_vien']}»"})
-
-        # ---- mã học viên (danh tính, dùng cho cả web lẫn ChatGPT) ---------
-        elif loai == "ma_ds":
-            await self.gui({"type": "ma_ds", "ds": kho.ds_ma_moi()})
-
-        elif loai == "ma_tao":
+        elif loai == "hv_tao":
+            ten = " ".join((m.get("ten") or "").split())
+            trung = [] if m.get("ep") else kho.tim_trung(ten)
+            if trung:              # gần trùng người đã có: hỏi lại, đừng lặng lẽ tạo người thứ hai
+                return await self.gui({"type": "hv_trung", "ten": ten, "ghi_chu": m.get("ghi_chu") or "",
+                                       "trung": [{"id": d["id"], "ten": d["ten"]} for d in trung]})
             try:
-                d = kho.tao_ma_moi(m.get("hoc_vien") or "", m.get("ghi_chu") or "")
+                d = kho.tao_hv(ten, m.get("ghi_chu") or "")
             except ValueError as e:
                 return await self.gui({"type": "loi", "text": str(e)})
-            self.log("MA_MOI", "tạo", d["hoc_vien"])          # không ghi chính mã vào log
-            await self.gui({"type": "ma_ds", "ds": kho.ds_ma_moi(), "moi": d,
-                            "text": f"Đã tạo mã cho «{d['hoc_vien']}»: {d['ma']}"})
+            self.log("HOC_VIEN", "tạo", d["id"])            # không ghi chính mã vào log
+            await self.gui_hv(f"Đã thêm «{d['ten']}»", moi=d)
 
-        elif loai == "ma_trang_thai":
-            d = kho.dat_trang_thai_ma(m.get("ma") or "", m.get("trang_thai") or "")
+        elif loai == "hv_sua":
+            try:
+                d = kho.sua_hv(m.get("hv") or "", ten=m.get("ten"), ghi_chu=m.get("ghi_chu"))
+            except ValueError as e:
+                return await self.gui({"type": "loi", "text": str(e)})
             if not d:
-                return await self.gui({"type": "loi", "text": "Không có mã này"})
-            self.log("MA_MOI", d["trang_thai"], d["hoc_vien"])
-            await self.gui({"type": "ma_ds", "ds": kho.ds_ma_moi(),
-                            "text": ("Đã thu hồi mã của «" if d["trang_thai"] == "thu_hoi" else "Đã mở lại mã của «")
-                                    + d["hoc_vien"] + "»"})
+                return await self.gui({"type": "loi", "text": "Không có học viên này"})
+            self.log("HOC_VIEN", "sửa", d["id"])
+            await self.gui_hv(f"Đã lưu «{d['ten']}»")
+
+        elif loai == "hv_doi_ma":
+            d = kho.doi_ma(m.get("hv") or "")
+            if not d:
+                return await self.gui({"type": "loi", "text": "Không có học viên này"})
+            self.log("HOC_VIEN", "đổi mã", d["id"])
+            await self.gui_hv(f"Đã đổi mã cho «{d['ten']}». Mã cũ không dùng được nữa.", moi=d)
+
+        elif loai == "hv_trang_thai":
+            d = kho.dat_trang_thai_hv(m.get("hv") or "", m.get("trang_thai") or "")
+            if not d:
+                return await self.gui({"type": "loi", "text": "Không có học viên này"})
+            self.log("HOC_VIEN", d["trang_thai"], d["id"])
+            await self.gui_hv(("Đã khoá mã của «" if d["trang_thai"] == "thu_hoi" else "Đã mở lại mã của «")
+                              + d["ten"] + "»")
+
+        elif loai == "quyen_ghi":
+            d = kho.doc_hv(m.get("hv") or "")
+            if not d:
+                return await self.gui({"type": "loi", "text": "Không có học viên này"})
+            kho.ghi_quyen(d["id"], m.get("quyen") or [])
+            self.log("QUYEN", d["id"], f"{len(m.get('quyen') or [])} quyền")
+            await self.gui_hv(f"Đã lưu quyền cho «{d['ten']}»")
 
         # ---- cảnh báo (FRD mục 3.10) --------------------------------------
         elif loai == "canh_bao_ds":
@@ -652,10 +675,8 @@ class Admin:
         elif loai == "siet_quyen":
             c = kho.ghi_cau_hinh({"siet_quyen": bool(m.get("bat"))})
             self.log("QUYEN", "siết quyền", "BẬT" if c["siet_quyen"] else "tắt")
-            await self.gui({"type": "quyen_ds", "ds": kho.ds_quyen(), "cau_hinh": c,
-                            "san_pham": [d["ma"] for d in kho.ds_san_pham()],
-                            "text": ("Đã BẬT siết quyền — học viên chỉ vào được bài đã cấp"
-                                     if c["siet_quyen"] else "Đã tắt siết quyền — ai cũng học được")})
+            await self.gui_hv("Đã BẬT siết quyền — học viên chỉ vào được bài đã cấp"
+                              if c["siet_quyen"] else "Đã tắt siết quyền — ai cũng học được")
 
         # ---- chạy thử (FR-ADM-025) ----------------------------------------
         # Trước đây muốn thử bài phải XUẤT BẢN rồi mở tab học viên — tức học viên thật có
@@ -849,6 +870,12 @@ async def ws_admin(ws: WebSocket):
     await Admin(WsBoc(ws)).chay()
 
 
+def link_rieng(req):
+    """`/v/<mã>` — link riêng admin gửi học viên. Mã đi sang phần `#` để trang học tự điền:
+    phần sau `#` không tới máy chủ nên không nằm lại trong log truy cập lần thứ hai."""
+    return RedirectResponse("/#ma=" + kho.chuan_ma(req.path_params["ma"])[:8], 302)
+
+
 # ---------------------------------------------------------------- MCP (plugin ChatGPT)
 
 class McpApp:
@@ -870,7 +897,7 @@ class McpApp:
                                headers={"WWW-Authenticate": oauth.thach_thuc(*loi)})(scope, receive, send)
             return
         t0 = time.monotonic()
-        tok = mcp_hoc.NGUOI.set({k: nguoi[k] for k in ("hv", "sp", "mm")})
+        tok = mcp_hoc.NGUOI.set({k: nguoi[k] for k in ("hv", "mm")})
         try:
             # Chặn DNS rebinding của SDK kiểm Host theo danh sách; đứng sau tên miền riêng thì
             # Host là tên miền đó, còn bảo vệ thật đã là Bearer token ở trên.
@@ -882,7 +909,7 @@ class McpApp:
         finally:
             mcp_hoc.NGUOI.reset(tok)
             # Log có cấu trúc, KHÔNG có nội dung câu nói hay tên thật — chỉ băm
-            print(json.dumps({"su_kien": "mcp", "hv": oauth.bam("hv:" + nguoi["hv"])[:10], "sp": nguoi["sp"],
+            print(json.dumps({"su_kien": "mcp", "hv": oauth.bam("hv:" + nguoi["hv"])[:10],
                               "ms": int((time.monotonic() - t0) * 1000)}), flush=True)
 
 
@@ -892,6 +919,7 @@ def _tuyen():
     t = [
         Route("/", lambda r: _html("index.html")),
         Route("/admin", trang_admin),
+        Route("/v/{ma}", link_rieng),
         Route("/admin/dang-nhap", dang_nhap_admin, methods=["POST"]),
         Route("/admin/do", do_duong),
         Route("/tokens.css", lambda r: _html("tokens.css", "text/css")),
@@ -908,6 +936,8 @@ def _tuyen():
             Route("/.well-known/oauth-authorization-server", oauth.metadata_as),
             Route("/register", oauth.dang_ky, methods=["POST"]),
             Route("/authorize", oauth.uy_quyen, methods=["GET", "POST"]),
+            Route("/ma/kiem", oauth.kiem_ma, methods=["POST"]),
+            Route("/nho-ma", oauth.nho_ma, methods=["POST"]),
             Route("/token", oauth.doi_token, methods=["POST"]),
             Route("/mcp", McpApp(), methods=["GET", "POST", "DELETE"]),
         ]

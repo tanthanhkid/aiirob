@@ -397,16 +397,58 @@ def test_xoa_sp_don_luon_anh_chup():
     assert not list(kho.BAN.glob("EN-B__*.json"))
 
 
-def test_ma_moi_mot_ma_mot_nguoi_thu_hoi_duoc(kho_tam):
-    d = kho.tao_ma_moi("  Bé   An ", "lớp tối")
-    assert d["hoc_vien"] == "Bé An" and len(kho.chuan_ma(d["ma"])) == 8 and "-" in d["ma"]
+def test_hoc_vien_co_id_ma_khoa_duoc(kho_tam):
+    d = kho.tao_hv("  Bé   An ", "lớp tối")
+    hv = d["id"]
+    assert d["ten"] == "Bé An" and hv.startswith("hv-") and len(kho.chuan_ma(d["ma"])) == 8 and "-" in d["ma"]
     assert not set(kho.chuan_ma(d["ma"])) & set("01OI")
     # gõ thường, thiếu gạch, thừa khoảng trắng vẫn nhận
-    assert kho.hv_tu_ma(" " + d["ma"].lower().replace("-", " ") + " ")[0] == "Bé An"
+    assert kho.hv_tu_ma(" " + d["ma"].lower().replace("-", " ") + " ")[0] == hv
     assert kho.hv_tu_ma("ZZZZ-ZZZZ")[0] is None
-    kho.dat_trang_thai_ma(d["ma"], "thu_hoi")
-    hv, ly_do = kho.hv_tu_ma(d["ma"])
-    assert hv is None and "thu hồi" not in ly_do          # không xác nhận cho người dò
-    kho.dat_trang_thai_ma(d["ma"], "hoat_dong")
-    assert kho.hv_tu_ma(d["ma"])[0] == "Bé An"
-    assert [x["ma"] for x in kho.ds_ma_moi()] == [d["ma"]]
+    kho.dat_trang_thai_hv(hv, "thu_hoi")
+    ra, ly_do = kho.hv_tu_ma(d["ma"])
+    assert ra is None and "thu hồi" not in ly_do          # không xác nhận cho người dò
+    kho.dat_trang_thai_hv(hv, "hoat_dong")
+    assert kho.hv_tu_ma(d["ma"])[0] == hv
+    assert [x["id"] for x in kho.ds_hv()] == [hv]
+
+
+def test_sua_ten_doi_ma_khong_mat_tien_do_va_quyen(kho_tam):
+    """Chỗ hỏng của #35: trước đây tên là khoá, sửa tên = thành người khác."""
+    kho.ghi_sp(sp())
+    d = kho.tao_hv("Be An")
+    hv, ma_cu = d["id"], d["ma"]
+    kho.ghi_td(hv, "EN-X", 1, False, luot={"nut": "n01", "nhan": "dung"})
+    kho.ghi_quyen(hv, [{"pham_vi": "san_pham", "ma": "EN-X"}])
+    kho.sua_hv(hv, ten="Bé An")
+    ma_moi = kho.doi_ma(hv)["ma"]
+    assert ma_moi != ma_cu
+    assert kho.hv_tu_ma(ma_cu)[0] is None and kho.hv_tu_ma(ma_moi)[0] == hv
+    assert kho.doc_td(hv, "EN-X")["nut_i"] == 1 and kho.doc_quyen(hv)["quyen"]
+    assert [(x["hoc_vien"], x["ten"]) for x in kho.ds_td()] == [(hv, "Bé An")]
+    b = kho.bang_hv()[0]
+    assert b["ten"] == "Bé An" and b["quyen"][0]["ma"] == "EN-X" and b["tien_do"][0]["nut_i"] == 1
+
+
+def test_tim_trung_bo_dau_hoa_thuong(kho_tam):
+    kho.tao_hv("Bé Ánh Đào")
+    assert [d["ten"] for d in kho.tim_trung("be  anh dao")] == ["Bé Ánh Đào"]
+    assert kho.tim_trung("Bé Anh") == [] and kho.tim_trung("") == []
+
+
+def test_chuyen_nguoi_cu_khong_doi_ten_file(kho_tam):
+    """Tiến độ và quyền ghi trước #35 mang TÊN; ID của người đó = an_toan(tên) = tên file."""
+    kho.ghi_sp(sp())
+    kho.ghi_td("Bé GĐ", "EN-X", 2, False)
+    kho.ghi_td("ken", "EN-X", 1, False)
+    kho.ghi_quyen("Bé Lạ", [{"pham_vi": "san_pham", "ma": "EN-X"}])
+    truoc = sorted(p.name for p in kho.TIEN_DO.iterdir())
+    moi = kho.chuyen_hv()
+    assert sorted((d["id"], d["ten"]) for d in moi) == sorted(
+        [(kho.an_toan("Bé GĐ"), "Bé GĐ"), ("ken", "ken"), (kho.an_toan("Bé Lạ"), "Bé Lạ")])
+    assert sorted(p.name for p in kho.TIEN_DO.iterdir()) == truoc
+    assert kho.chuyen_hv() == []                               # chạy lại vô hại
+    hv = kho.an_toan("Bé GĐ")
+    assert kho.doc_td(hv, "EN-X")["nut_i"] == 2                 # tiến độ cũ mở được bằng ID
+    assert {x["ten"] for x in kho.ds_td()} == {"Bé GĐ", "ken"}
+    assert kho.co_quyen(kho.an_toan("Bé Lạ"), "EN-X")[0]

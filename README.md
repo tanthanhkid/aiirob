@@ -45,7 +45,7 @@ huỷ và lượt sau chết với `CancelledError`.
 qua OpenRouter, ~19 s cho 5 nút) → soát và sửa tay từng nút → **Xuất bản**. Tab *Tiến độ* xem
 học viên đang ở nút nào, lượt gần nhất ra nhãn gì, mất bao nhiêu ms.
 
-**Học viên** (`/`): nhập tên → chọn bài đã xuất bản → học hands-free như cũ. Bài ở trạng thái
+**Học viên** (`/`): mở link riêng `/v/<mã>` (hoặc nhập mã học viên) → chọn bài đã xuất bản → học hands-free như cũ. Bài ở trạng thái
 `nhap` không hiện ra ở đây.
 
 Sinh bài đi qua OpenRouter vì nó **nằm ngoài đường nóng** — admin bấm nút rồi ngồi chờ. Đường
@@ -64,7 +64,7 @@ nóng hội thoại vẫn gọi thẳng Google (nhanh hơn ~2×, đo ở `bench/
 | `nghe.py` | kênh nghe DẦN qua Gemini Live (`gemini-3.5-transcribe-live`): chữ tạm mỗi ~500 ms, chữ cuối ~320 ms sau khi hết audio | lõi |
 | `server.py` | backend DUY NHẤT, ứng dụng ASGI (Starlette): hai trang, `/ws` học viên, `/ws-admin` quản trị (có mật khẩu), `/mcp` + OAuth cho plugin ChatGPT. Chạy bằng uvicorn trên máy, hoặc trên Vercel qua `api/index.py` | lõi |
 | `luu_tru.py` | tầng lưu dưới `kho.py`: file JSON (mặc định) hoặc Redis REST (`DULICH_KHO=redis`) | lõi |
-| `oauth.py`, `trang_oauth.py` | máy chủ OAuth 2.1 tự làm cho ChatGPT: nhập mã học viên → chọn bài | lõi |
+| `oauth.py`, `trang_oauth.py` | máy chủ OAuth 2.1 tự làm cho ChatGPT: một màn nhập mã (hoặc một nút nếu trình duyệt đã nhớ người); bài chọn trong ChatGPT | lõi |
 | `mcp_hoc.py` | tool MCP: `start_lesson`, `check_answer`, `save_progress`, `get_profile` — đọc ghi thẳng `kho` | lõi |
 | `chatgpt/` | gói plugin để upload vào ChatGPT (skill, icon, `.app.json`) + tài liệu | agent |
 | `scripts/day_len_redis.py` | đẩy `du_lieu/` + `cache/` lên Redis khi dựng kho ở chỗ mới | agent |
@@ -126,9 +126,12 @@ Origin bị đóng với mã 4401.
 | `{"type":"xuat_ban","ma":…,"bat":true}` | `da_luu` hoặc `loi` |
 | `{"type":"xoa","ma":…}` | `ds` |
 | `{"type":"tien_do"}` hoặc `{"type":"tien_do","ma":…}` | `{"type":"tien_do","ds":[…]}` |
-| `{"type":"ma_ds"}` | `{"type":"ma_ds","ds":[…]}` — mọi mã học viên |
-| `{"type":"ma_tao","hoc_vien":"Bé An","ghi_chu":"…"}` | `ma_ds` kèm `moi` (mã vừa tạo) |
-| `{"type":"ma_trang_thai","ma":"…","trang_thai":"thu_hoi\|hoat_dong"}` | `ma_ds` |
+| `{"type":"hv_ds"}` | `{"type":"hv_ds","ds":[…],"san_pham":[…],"cau_hinh":{…}}` — mọi học viên kèm mã, quyền, tiến độ |
+| `{"type":"hv_tao","ten":"Bé An","ghi_chu":"…","ep":false}` | `hv_ds` kèm `moi`; tên gần trùng người đã có (bỏ dấu, hoa thường) thì `hv_trung` — gửi lại với `ep:true` để vẫn tạo |
+| `{"type":"hv_sua","hv":"<id>","ten":"…"}` | `hv_ds` — đổi tên không đụng mã, quyền, tiến độ |
+| `{"type":"hv_doi_ma","hv":"<id>"}` | `hv_ds` kèm `moi` — mã cũ chết ngay |
+| `{"type":"hv_trang_thai","hv":"<id>","trang_thai":"thu_hoi\|hoat_dong"}` | `hv_ds` |
+| `{"type":"quyen_ghi","hv":"<id>","quyen":[…]}` | `hv_ds` — ID lạ thì `loi`, không tạo quyền mồ côi |
 
 `sua_nut` và `xuat_ban` đều chạy qua `soan.kiem()` — **sửa tay cũng không phá được giáo
 trình**, cùng một cổng chặn với lúc sinh.

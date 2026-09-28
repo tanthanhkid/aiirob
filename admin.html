@@ -276,7 +276,14 @@
   td .thu-hoi { margin-left: var(--s1); }
   .ma-moi { margin: var(--s2) 0; padding: var(--s2); border: 1px solid var(--line); border-radius: 10px; }
   .ma-moi .ma-to { font: 600 22px/1.2 ui-monospace, Menlo, monospace; letter-spacing: .12em; }
-  .ma-chu { font-family: ui-monospace, Menlo, monospace; letter-spacing: .08em; }
+  .ma-chu { font-family: ui-monospace, Menlo, monospace; letter-spacing: .08em; white-space: nowrap; }
+  .hv-trung { border-color: var(--warn-mark); background: var(--warn-bg); color: var(--warn-ink); }
+  .chip-q { font: inherit; font-size: 12px; border: 1px solid var(--line); background: transparent; color: inherit;
+            border-radius: 99px; padding: 1px 9px; margin: 0 4px 4px 0; cursor: pointer; white-space: nowrap; }
+  .chip-q.on { border-color: var(--ok-ink); color: var(--ok-ink); font-weight: 600; }
+  .chip-q[disabled] { cursor: default; opacity: .75; }
+  .hv-khoa td { opacity: .6; }
+  tr.sang td { background: color-mix(in srgb, var(--ok-ink) 10%, transparent); }
   .quyen-dong { display: flex; align-items: center; gap: var(--s1); margin: 2px 0; flex-wrap: wrap; }
 
   /* ---------- số đo sau buổi học (#33) ---------- */
@@ -579,32 +586,26 @@
         </div>
 
         <div class="the">
-          <div class="the-dau"><h3>Mã học viên</h3></div>
+          <div class="the-dau"><h3>Học viên</h3></div>
           <div class="ghi-chu">
-            <span>Mỗi học viên một mã, không hết hạn. Học viên nhập mã trên trang học và khi kết nối
-            plugin ChatGPT — mã là danh tính, không còn tự gõ tên. Thu hồi là chặn ngay (ChatGPT
-            trong vòng 1 phút); tiến độ vẫn giữ, mở lại mã là học tiếp.</span>
+            <span>Mỗi học viên một mã, dùng chung cho trang học và ChatGPT. Gửi <b>link riêng</b> thì học
+            viên khỏi gõ mã. Tên chỉ để hiển thị: sửa tên không mất gì. Đổi mã thì mã cũ hết dùng, tiến
+            độ vẫn giữ. Bấm vào tên bài để cấp hoặc bỏ quyền.</span>
           </div>
           <div class="dong-form">
-            <div><label for="maHv">Học viên</label><input id="maHv" placeholder="Tên hiển thị, ví dụ Bé An" maxlength="60"></div>
-            <div><label for="maGc">Ghi chú</label><input id="maGc" placeholder="Lớp, số điện thoại… (tuỳ chọn)" maxlength="200"></div>
-            <button class="chinh" id="bTaoMa">Tạo mã</button>
+            <div><label for="hvTen">Tên</label><input id="hvTen" placeholder="Ví dụ Bé An" maxlength="60"></div>
+            <div><label for="hvGc">Ghi chú</label><input id="hvGc" placeholder="Lớp, số điện thoại… (tuỳ chọn)" maxlength="200"></div>
+            <button class="chinh" id="bThemHv">Thêm học viên</button>
           </div>
+          <div id="hvTrung" class="ma-moi hv-trung" role="alert" hidden></div>
           <div id="maMoi" class="ma-moi" hidden></div>
-          <div id="bangMa"><div class="trong-tt"><b>Chưa có mã nào</b></div></div>
-        </div>
-
-        <div class="the">
-          <div class="the-dau"><h3>Cấp quyền cho học viên</h3></div>
-          <div class="dong-form">
-            <div><label for="quHv">Học viên</label><input id="quHv" placeholder="Tên học viên (đúng như lúc tạo mã)"></div>
-            <div><label for="quMa">Sản phẩm</label><select id="quMa"><option value="tat_ca">— tất cả sản phẩm —</option></select></div>
-            <div><label for="quDen">Tới ngày</label><input id="quDen" type="date"></div>
-            <button class="chinh" id="bCap">Cấp quyền</button>
+          <div class="bang-cc">
+            <div class="tim"><svg aria-hidden="true"><use href="#i-tim"/></svg>
+              <input id="hvTim" type="search" placeholder="Tìm học viên, mã, bài…" aria-label="Tìm học viên"></div>
+            <span class="mo" id="hvLoc"></span>
           </div>
+          <div id="bangHv"><div class="trong-tt"><b>Chưa có học viên nào</b></div></div>
         </div>
-
-        <div id="bangQu"><div class="the trong-tt"><b>Chưa cấp quyền cho ai</b></div></div>
       </div>
 
       <!-- ===================== SỨC KHOẺ BÀI (#33 A1 + A2) ===================== -->
@@ -741,7 +742,7 @@
   $("fCd").onsubmit = function (e) { e.preventDefault(); datMayChu($("cdUrl").value); };
   $("cdMacDinh").onclick = function () { $("cdUrl").value = ""; $("svUrl").value = ""; datMayChu(""); };
 
-  var DOC = { ds: 1, doc: 1, nhom_ds: 1, nhom_doc: 1, tien_do: 1, quyen_ds: 1, canh_bao_ds: 1, suc_khoe: 1, cham_oan: 1, ma_ds: 1 };
+  var DOC = { ds: 1, doc: 1, nhom_ds: 1, nhom_doc: 1, tien_do: 1, hv_ds: 1, canh_bao_ds: 1, suc_khoe: 1, cham_oan: 1 };
   function guiWs(d) {
     if (ws && ws.readyState === 1) { ws.send(JSON.stringify(d)); return; }
     if (!DOC[d.type]) bao("Chưa nối máy chủ — lệnh chưa được gửi. Nhập địa chỉ máy chủ ở khung phía trên.", "loi");
@@ -802,8 +803,8 @@
       if (m.text) bao(m.text, "ok");
     }
     else if (m.type === "tien_do") { veTd(m.ds); }
-    else if (m.type === "quyen_ds") { veQuyen(m); if (m.text) bao(m.text, "ok"); }
-    else if (m.type === "ma_ds") { veMa(m); if (m.text) bao(m.text, "ok"); }
+    else if (m.type === "hv_ds") { veHv(m); if (m.text) bao(m.text, "ok"); }
+    else if (m.type === "hv_trung") { veTrung(m); }
     else if (m.type === "canh_bao_ds") { veCb(m); if (m.text) bao(m.text, "ok"); }
     else if (m.type === "thu_bot") {
       var phu = m.do ? (m.nhanh + " · " + (m.do.trung ? "audio sinh sẵn" : "đường đầy đủ")
@@ -1124,7 +1125,7 @@
     ds.forEach(function (d) {
       var c = d.cuoi;
       var cu = d.ban && d.ban_moi && d.ban < d.ban_moi;
-      h += "<tr><td><b>" + esc(d.hoc_vien) + "</b></td><td><span class='ma'>" + esc(d.san_pham) + "</span></td>"
+      h += "<tr><td><b>" + esc(d.ten || d.hoc_vien) + "</b></td><td><span class='ma'>" + esc(d.san_pham) + "</span></td>"
         + "<td>" + (d.ban ? (cu
             ? "<b>" + d.ban + "</b> <span class='nh dg tron'>mới: " + d.ban_moi + "</span>"
             : String(d.ban)) : "—") + "</td>"
@@ -1228,91 +1229,133 @@
   };
   $("bLamMoiTd").onclick = function () { guiWs({ type: "tien_do" }); };
 
-  // ---------- quyền ----------
-  var quyenDs = [], siet = false;
+  // ---------- học viên: danh tính + mã + quyền (#35) ----------
+  // Mọi lệnh gửi ID học viên (`hv`), không gửi tên. Tên chỉ gõ ở "Thêm học viên" và "Sửa tên".
+  var hvDs = [], spDs = [], siet = false;
 
-  function veQuyen(m) {
+  function linkHv(ma) { return location.origin + "/v/" + String(ma || "").replace(/-/g, ""); }
+  function chep(chu, bao_ok) {
+    try { navigator.clipboard.writeText(chu).then(function () { bao(bao_ok, "ok"); }, function () { bao(chu, "ok"); }); }
+    catch (e) { bao(chu, "ok"); }
+  }
+  function conHan(q) { return !q.den_ngay || q.den_ngay >= new Date().toISOString().slice(0, 10); }
+  function dangMo(q) { return (q.trang_thai || "hoat_dong") === "hoat_dong" && conHan(q); }
+
+  function veHv(m) {
     if (m.cau_hinh) siet = !!m.cau_hinh.siet_quyen;
-    if (m.ds) quyenDs = m.ds;
+    if (m.ds) hvDs = m.ds;
+    if (m.san_pham) spDs = m.san_pham;
     $("bSiet").textContent = siet ? "Tắt siết quyền" : "BẬT siết quyền";
     $("bSiet").className = siet ? "" : "chinh";
     $("sietKhung").className = "siet" + (siet ? " bat" : "");
     $("quTT").textContent = siet
       ? "Đang SIẾT — học viên chỉ vào được bài đã cấp quyền"
-      : "Đang tắt — ai cũng học được mọi bài đã xuất bản";
-    if (m.san_pham) {
-      $("quMa").innerHTML = '<option value="tat_ca">— tất cả sản phẩm —</option>'
-        + m.san_pham.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + "</option>"; }).join("");
-    }
-    if (!quyenDs.length) {
-      $("bangQu").innerHTML = '<div class="the trong-tt"><b>Chưa cấp quyền cho ai</b></div>';
-      return;
-    }
-    var h = '<div class="bang"><table><thead><tr><th>Học viên</th><th>Quyền</th></tr></thead><tbody>';
-    quyenDs.forEach(function (d) {
-      h += "<tr><td><b>" + esc(d.hoc_vien) + "</b></td><td>"
-        + (d.quyen || []).map(function (q, i) {
-            return '<div class="quyen-dong"><span class="ma">' + esc(q.pham_vi === "tat_ca" ? "tất cả" : q.ma)
-              + (q.den_ngay ? " · tới " + esc(q.den_ngay) : "") + "</span>"
-              + '<button data-hv="' + esc(d.hoc_vien) + '" data-i="' + i
-              + '" class="do nho thu-hoi">Thu hồi</button></div>';
-          }).join("")
-        + "</td></tr>";
-    });
-    $("bangQu").innerHTML = h + "</tbody></table></div>";
-    [].forEach.call($("bangQu").querySelectorAll("[data-hv]"), function (b) {
-      b.onclick = function () {
-        var d = quyenDs.filter(function (x) { return x.hoc_vien === b.dataset.hv; })[0];
-        var q = (d.quyen || []).slice();
-        q.splice(+b.dataset.i, 1);
-        guiWs({ type: "quyen_ghi", hoc_vien: b.dataset.hv, quyen: q });
-      };
-    });
-  }
-
-  $("bSiet").onclick = function () { guiWs({ type: "siet_quyen", bat: !siet }); };
-  $("bCap").onclick = function () {
-    var hv = $("quHv").value.trim();
-    if (!hv) { bao("Nhập tên học viên đã", "loi"); return; }
-    var ma = $("quMa").value;
-    var d = quyenDs.filter(function (x) { return x.hoc_vien === hv; })[0];
-    var q = d ? (d.quyen || []).slice() : [];
-    q.push({ pham_vi: ma === "tat_ca" ? "tat_ca" : "san_pham", ma: ma === "tat_ca" ? null : ma,
-             den_ngay: $("quDen").value || null, trang_thai: "hoat_dong" });
-    guiWs({ type: "quyen_ghi", hoc_vien: hv, quyen: q });
-  };
-
-  // ---------- mã học viên ----------
-  function veMa(m) {
+      : "Đang tắt — ai cũng học được mọi bài đã xuất bản (quyền vẫn ghi, bật lên là có hiệu lực)";
+    $("hvTrung").hidden = true;
     if (m.moi) {
+      var d = m.moi;
       $("maMoi").hidden = false;
-      $("maMoi").innerHTML = "Mã của <b>" + esc(m.moi.hoc_vien) + '</b>: <div class="ma-to">' + esc(m.moi.ma)
-        + '</div><button class="nho" id="bChepMa">Chép mã</button> <span class="mo">Gửi riêng cho học viên — ai có mã là vào được tiến độ của người đó.</span>';
-      $("bChepMa").onclick = function () {
-        try { navigator.clipboard.writeText(m.moi.ma); bao("Đã chép mã", "ok"); } catch (e) {}
-      };
-      $("maHv").value = ""; $("maGc").value = "";
+      $("maMoi").innerHTML = "Mã của <b>" + esc(d.ten) + '</b>: <div class="ma-to">' + esc(d.ma) + "</div>"
+        + '<div class="mo">' + esc(linkHv(d.ma)) + "</div>"
+        + '<button class="nho chinh" id="bChepLinkMoi">Chép link</button> <button class="nho" id="bChepMaMoi">Chép mã</button>'
+        + ' <span class="mo">Gửi riêng cho học viên — ai có link hoặc mã là vào được tiến độ của người đó.</span>';
+      $("bChepLinkMoi").onclick = function () { chep(linkHv(d.ma), "Đã chép link"); };
+      $("bChepMaMoi").onclick = function () { chep(d.ma, "Đã chép mã"); };
+      $("hvTen").value = ""; $("hvGc").value = "";
     }
-    var ds = m.ds || [];
-    if (!ds.length) { $("bangMa").innerHTML = '<div class="trong-tt"><b>Chưa có mã nào</b></div>'; return; }
-    var h = '<div class="bang"><table><thead><tr><th>Học viên</th><th>Mã</th><th>Trạng thái</th><th>Tạo lúc</th><th></th></tr></thead><tbody>';
-    ds.forEach(function (d) {
+    if (!hvDs.length) { $("bangHv").innerHTML = '<div class="trong-tt"><b>Chưa có học viên nào</b></div>'; $("hvLoc").textContent = ""; return; }
+    var tenSp = {};
+    spDs.forEach(function (x) { tenSp[x.ma] = x; });
+    var h = '<div class="bang"><table><thead><tr><th>Học viên</th><th>Mã</th><th>Được học</th><th>Tiến độ</th><th></th></tr></thead><tbody>';
+    hvDs.forEach(function (d) {
       var mo = d.trang_thai === "hoat_dong";
-      h += "<tr><td><b>" + esc(d.hoc_vien) + "</b>" + (d.ghi_chu ? '<div class="mo">' + esc(d.ghi_chu) + "</div>" : "")
-        + '</td><td class="ma-chu">' + esc(d.ma) + "</td><td>" + (mo ? "đang dùng" : "<b>đã thu hồi</b>")
-        + "</td><td>" + esc(d.tao_luc || "") + "</td><td>"
-        + '<button class="nho' + (mo ? " do" : "") + '" data-ma="' + esc(d.ma) + '" data-tt="' + (mo ? "thu_hoi" : "hoat_dong") + '">'
-        + (mo ? "Thu hồi" : "Mở lại") + "</button></td></tr>";
+      var q = d.quyen || [];
+      var tatCa = q.some(function (x) { return x.pham_vi === "tat_ca" && dangMo(x); });
+      var chips = '<button class="chip-q' + (tatCa ? " on" : "") + '" data-q="tat_ca" data-hv="' + esc(d.id) + '">tất cả</button>';
+      spDs.forEach(function (sp) {
+        var r = q.filter(function (x) { return x.pham_vi !== "tat_ca" && x.ma === sp.ma; });
+        var on = r.some(dangMo), het = !on && r.length && r.some(function (x) { return !conHan(x); });
+        chips += '<button class="chip-q' + (on || tatCa ? " on" : "") + '" data-q="' + esc(sp.ma) + '" data-hv="' + esc(d.id) + '"'
+          + (tatCa ? " disabled" : "") + ' title="' + esc(sp.ten) + '">' + esc(sp.ma)
+          + (on && r[0].den_ngay ? " · tới " + esc(r[0].den_ngay) : het ? " · hết hạn" : "") + "</button>";
+      });
+      var td = (d.tien_do || []).map(function (t) {
+        var n = (tenSp[t.san_pham] || {}).so_nut || 0;
+        return '<div><span class="ma">' + esc(t.san_pham) + "</span> " + (t.xong ? "xong" : (t.nut_i || 0) + (n ? "/" + n : "")) + "</div>";
+      }).join("") || '<span class="mo">chưa học</span>';
+      h += '<tr data-dong="' + esc(d.id) + '"' + (mo ? "" : ' class="hv-khoa"') + "><td><b>" + esc(d.ten) + "</b>"
+        + (d.ghi_chu ? '<div class="mo">' + esc(d.ghi_chu) + "</div>" : "")
+        + (mo ? "" : '<div class="mo"><b>đã khoá mã</b></div>')
+        + '<div><button class="nho" data-sua="' + esc(d.id) + '">Sửa tên</button></div></td>'
+        + '<td><span class="ma-chu">' + esc(d.ma || "—") + "</span><div>"
+        + '<button class="nho" data-link="' + esc(d.ma || "") + '">Chép link</button> '
+        + '<button class="nho" data-doi="' + esc(d.id) + '">Đổi mã</button></div></td>'
+        + "<td>" + chips + "</td><td>" + td + "</td><td>"
+        + '<button class="nho' + (mo ? " do" : "") + '" data-tt="' + (mo ? "thu_hoi" : "hoat_dong") + '" data-hv="' + esc(d.id) + '">'
+        + (mo ? "Khoá mã" : "Mở lại") + "</button></td></tr>";
     });
-    $("bangMa").innerHTML = h + "</tbody></table></div>";
-    [].forEach.call($("bangMa").querySelectorAll("[data-ma]"), function (b) {
-      b.onclick = function () { guiWs({ type: "ma_trang_thai", ma: b.dataset.ma, trang_thai: b.dataset.tt }); };
+    $("bangHv").innerHTML = h + "</tbody></table></div>";
+    var theoId = {};
+    hvDs.forEach(function (d) { theoId[d.id] = d; });
+    [].forEach.call($("bangHv").querySelectorAll("[data-q]"), function (b) {
+      b.onclick = function () {
+        var d = theoId[b.dataset.hv], k = b.dataset.q, q = (d.quyen || []).slice();
+        var laTatCa = k === "tat_ca";
+        var cua = function (x) { return laTatCa ? x.pham_vi === "tat_ca" : x.pham_vi !== "tat_ca" && x.ma === k; };
+        var dangCo = q.some(function (x) { return cua(x) && dangMo(x); });
+        q = q.filter(function (x) { return !cua(x); });          // bỏ cả bản hết hạn cũ của đúng bài đó
+        if (!dangCo) q.push({ pham_vi: laTatCa ? "tat_ca" : "san_pham", ma: laTatCa ? null : k, trang_thai: "hoat_dong" });
+        guiWs({ type: "quyen_ghi", hv: d.id, quyen: q });
+      };
     });
+    [].forEach.call($("bangHv").querySelectorAll("[data-sua]"), function (b) {
+      b.onclick = function () {
+        var d = theoId[b.dataset.sua];
+        var t = prompt("Tên mới cho " + d.ten + " (tiến độ và mã giữ nguyên):", d.ten);
+        if (t && t.trim() && t.trim() !== d.ten) guiWs({ type: "hv_sua", hv: d.id, ten: t.trim() });
+      };
+    });
+    [].forEach.call($("bangHv").querySelectorAll("[data-link]"), function (b) {
+      b.onclick = function () { if (b.dataset.link) chep(linkHv(b.dataset.link), "Đã chép link"); };
+    });
+    [].forEach.call($("bangHv").querySelectorAll("[data-doi]"), function (b) {
+      b.onclick = function () {
+        var d = theoId[b.dataset.doi];
+        if (confirm("Đổi mã của " + d.ten + "? Mã và link cũ hết dùng ngay, kết nối ChatGPT phải đăng nhập lại. Tiến độ giữ nguyên."))
+          guiWs({ type: "hv_doi_ma", hv: d.id });
+      };
+    });
+    [].forEach.call($("bangHv").querySelectorAll("[data-tt]"), function (b) {
+      b.onclick = function () { guiWs({ type: "hv_trang_thai", hv: b.dataset.hv, trang_thai: b.dataset.tt }); };
+    });
+    $("hvTim").oninput();
   }
-  $("bTaoMa").onclick = function () {
-    var hv = $("maHv").value.trim();
-    if (!hv) { bao("Nhập tên học viên đã", "loi"); return; }
-    guiWs({ type: "ma_tao", hoc_vien: hv, ghi_chu: $("maGc").value.trim() });
+
+  function veTrung(m) {
+    var ds = m.trung || [];
+    $("hvTrung").hidden = false;
+    $("hvTrung").innerHTML = "Đã có " + ds.map(function (d) { return "<b>" + esc(d.ten) + "</b>"; }).join(", ")
+      + ". Có phải cùng một người không?"
+      + '<div style="margin-top:6px"><button class="nho" id="bXemTrung">Xem người đã có</button> '
+      + '<button class="nho" id="bVanTao">Không, tạo người mới</button></div>';
+    $("bXemTrung").onclick = function () {
+      $("hvTrung").hidden = true;
+      $("hvTim").value = ""; $("hvTim").oninput();
+      var tr = $("bangHv").querySelector('[data-dong="' + (window.CSS && CSS.escape ? CSS.escape(ds[0].id) : ds[0].id) + '"]');
+      if (tr) { tr.classList.add("sang"); tr.scrollIntoView({ block: "center" }); setTimeout(function () { tr.classList.remove("sang"); }, 2500); }
+    };
+    $("bVanTao").onclick = function () { guiWs({ type: "hv_tao", ten: m.ten, ghi_chu: m.ghi_chu, ep: true }); };
+  }
+
+  $("hvTim").oninput = function () {
+    var r = locBang("bangHv", $("hvTim").value);
+    $("hvLoc").textContent = r.tong ? (r.n === r.tong ? r.tong + " học viên" : r.n + " / " + r.tong + " học viên") : "";
+  };
+  $("bSiet").onclick = function () { guiWs({ type: "siet_quyen", bat: !siet }); };
+  $("bThemHv").onclick = function () {
+    var t = $("hvTen").value.trim();
+    if (!t) { bao("Nhập tên học viên đã", "loi"); return; }
+    guiWs({ type: "hv_tao", ten: t, ghi_chu: $("hvGc").value.trim() });
   };
 
   // ---------- cảnh báo ----------
@@ -1332,7 +1375,7 @@
         + '<td><b class="muc-' + muc + '">' + esc(c.ten) + "</b><br>"
         + '<span class=mo>' + esc(c.muc) + "</span></td>"
         + "<td>" + esc(c.chi_tiet) + (c.nut ? ' <span class=ma>' + esc(c.nut) + "</span>" : "") + "</td>"
-        + "<td>" + esc(c.hoc_vien || "—") + "<br><span class=mo>" + esc(c.san_pham || "") + "</span></td>"
+        + "<td>" + esc(c.ten_hv || c.hoc_vien || "—") + "<br><span class=mo>" + esc(c.san_pham || "") + "</span></td>"
         + "<td class=mo>" + esc(c.luc) + "</td>"
         + "<td>" + (c.trang_thai === "moi"
             ? '<button class="nho" data-cb="' + i + '">Đã xử lý</button>'
@@ -1577,7 +1620,7 @@
     $("ds").hidden = t !== "sp";
     if (t === "nh") guiWs({ type: "nhom_ds" });
     if (t === "td") guiWs({ type: "tien_do" });
-    if (t === "qu") { guiWs({ type: "quyen_ds" }); guiWs({ type: "ma_ds" }); }
+    if (t === "qu") { guiWs({ type: "hv_ds" }); }
     if (t === "cb") guiWs({ type: "canh_bao_ds" });
     if (t === "sk") { veSkChon(); skNap(); }
     if (t === "cd") { try { $("cdUrl").value = localStorage.getItem("aiilab_server") || ""; } catch (e) {} }

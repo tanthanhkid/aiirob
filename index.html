@@ -1264,7 +1264,26 @@
   }
 
   try { eTenHV.value = localStorage.getItem("aiilab_ma") || ""; } catch (e) {}
+  // Link riêng `/v/<mã>` (#35) chuyển về đây với `#ma=<mã>`: điền sẵn, nhớ lại, rồi xoá khỏi
+  // thanh địa chỉ để mã không nằm trong lịch sử trình duyệt hay trong ảnh chụp màn hình.
+  (function () {
+    var k = /(?:^#|&)ma=([A-Za-z0-9-]{8,9})/.exec(location.hash || "");
+    if (!k) return;
+    var c = k[1].toUpperCase().replace(/[^A-Z0-9]/g, "");
+    eTenHV.value = c.slice(0, 4) + "-" + c.slice(4);
+    try { localStorage.setItem("aiilab_ma", eTenHV.value); } catch (e) {}
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  })();
   chao();
+
+  // Mã đúng thì xin máy chủ đặt cookie nhớ người: lần kết nối ChatGPT trên CÙNG trình duyệt
+  // chỉ còn một nút "Tiếp tục". Máy chủ không bật plugin ChatGPT thì 404, bỏ qua.
+  var daNho = "";
+  function nhoNguoi(ma) {
+    if (TINH || !ma || ma === daNho) return;
+    daNho = ma;
+    try { fetch("/nho-ma", { method: "POST", body: new URLSearchParams({ ma: ma }), credentials: "same-origin" }).catch(function () {}); } catch (e) {}
+  }
 
   // Danh sách bài phụ thuộc QUYỀN của người này, nên đổi tên là phải xin lại.
   var hanTen = null;
@@ -1345,6 +1364,7 @@
 
       if (m.type === "ds_hoc") {
         tenHV = m.hoc_vien || ""; chao();
+        nhoNguoi(maHV());
         eTenHV.classList.remove("loi"); eTenHV.removeAttribute("aria-invalid");
         veDsSp(m.ds || []); return;
       }

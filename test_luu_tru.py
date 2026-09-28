@@ -105,7 +105,7 @@ def test_san_pham_ban_tien_do_qua_redis(rg):
     kho.cap_nhat_hoc("Bé An", "EN-R", "n01", "dung")
     td = kho.doc_td("Bé An", "EN-R")
     assert td["nut_i"] == 1 and td["ban"] == 1 and td["nang_luc"]["n01"] == "da_dat"
-    assert [d["hoc_vien"] for d in kho.ds_td("EN-R")] == ["Bé An"]
+    assert [d["ten"] for d in kho.ds_td("EN-R")] == ["Bé An"]
     # sửa rồi xuất bản lại: học viên đang học dở vẫn ở bản 1
     sp = kho.doc_sp("EN-R")
     sp["giaotrinh"]["ten"] = "Bài mới"
@@ -115,6 +115,14 @@ def test_san_pham_ban_tien_do_qua_redis(rg):
     co, n = kho.xoa_sp("EN-R")
     assert co and n == 1 and kho.doc_sp("EN-R") is None and not kho.ds_td("EN-R")
     assert "EN-R" not in [d["ma"] for d in kho.ds_san_pham()]
+
+
+def test_hoc_vien_va_ma_qua_redis(rg):
+    d = kho.tao_hv("Bé An")
+    assert kho.hv_tu_ma(d["ma"])[0] == d["id"]
+    moi = kho.doi_ma(d["id"])["ma"]
+    assert kho.hv_tu_ma(d["ma"])[0] is None and kho.hv_tu_ma(moi)[0] == d["id"]
+    assert [x["ten"] for x in kho.ds_hv()] == ["Bé An"] and kho.bang_ten() == {d["id"]: "Bé An"}
 
 
 def test_quyen_canh_bao_cau_hinh_qua_redis(rg):

@@ -180,6 +180,9 @@ def cham_oan(ma: str) -> dict:
             if td.get("hoc_vien") not in m["hoc_vien"]:
                 m["hoc_vien"].append(td.get("hoc_vien"))
             m["cuoi"] = max(m["cuoi"], l.get("luc", ""))
+    ten = kho.bang_ten()
+    for m in gom.values():            # ID → tên để admin đọc; tiến độ trước #35 mang sẵn tên
+        m["hoc_vien"] = [ten.get(kho.an_toan(h or ""), h) for h in m["hoc_vien"]]
     ds = sorted(gom.values(), key=lambda m: (-m["so_lan"], -m["gan"]))
     return {"ma": ma, "nguong": {"gan_tu": GAN_TU, "gan_den": GAN_DEN, "tin_thap": TIN_THAP},
             "ds": ds}
@@ -275,7 +278,7 @@ def hanh_trinh(hv: str) -> dict:
                     "loi_hay_mac": [{"loi": k, "so_lan": v} for k, v in loi],
                     "tu_da_hoc": tu, "den_han": len(den_han), "sua_luc": td.get("sua_luc", "")})
     out.sort(key=lambda d: d["sua_luc"], reverse=True)
-    return {"hoc_vien": hv, "sp": out, "ngay_hoc": len(ngay), "chuoi_ngay": _chuoi_ngay(ngay),
+    return {"hoc_vien": kho.ten_hv(hv), "sp": out, "ngay_hoc": len(ngay), "chuoi_ngay": _chuoi_ngay(ngay),
             "tong_luot": tong}
 
 

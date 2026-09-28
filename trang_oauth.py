@@ -1,4 +1,4 @@
-"""HTML của trang đăng nhập OAuth: tên + mã truy cập + chọn sản phẩm."""
+"""HTML của trang đăng nhập OAuth: MỘT màn — mã học viên, hoặc một nút nếu trình duyệt đã nhớ người."""
 import html
 import os
 
@@ -14,10 +14,9 @@ main{max-width:440px;margin:0 auto;padding:32px 16px}
 h1{font-size:22px;margin:0 0 4px}p.phu{color:var(--mo);margin:0 0 20px;font-size:14px}
 label{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
 input[type=text]{width:100%;padding:11px 12px;border:1px solid var(--vien);border-radius:10px;background:var(--nen);color:var(--chu);font-size:16px}
-fieldset{border:0;padding:0;margin:0}legend{font-weight:600;font-size:14px;margin:16px 0 6px;padding:0}
-.sp{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--vien);border-radius:10px;margin-bottom:8px;cursor:pointer}
-.sp:has(input:checked){border-color:var(--chinh);box-shadow:0 0 0 1px var(--chinh)}
-.sp input{margin-top:4px}.sp b{display:block}.sp small{color:var(--mo)}
+.kq{min-height:22px;margin-top:8px;font-size:14px;color:var(--mo)}.kq.dung{color:var(--chinh);font-weight:600}.kq.sai{color:var(--loi);font-weight:600}
+details{margin-top:18px}summary{cursor:pointer;color:var(--mo);font-size:14px}
+button.phu{background:transparent;color:var(--chu);border:1px solid var(--vien)}
 button{width:100%;margin-top:20px;padding:12px;border:0;border-radius:10px;background:var(--chinh);color:var(--chinh-chu);font-size:16px;font-weight:600;cursor:pointer}
 .loi{background:var(--loi-nen);color:var(--loi);padding:10px 12px;border-radius:10px;font-size:14px;margin-bottom:8px}
 .cuoi{color:var(--mo);font-size:12px;margin-top:16px;text-align:center}
@@ -48,36 +47,45 @@ def _tieu_de(y: dict) -> str:
             f'<p class="phu">Kết nối với {_e(y.get("ten_client") or "ChatGPT")}.</p>')
 
 
-def nhap_ma(y: dict, loi="") -> str:
-    """Bước 1: mã học viên do admin cấp. Mã là danh tính — khỏi gõ tên."""
-    than = (_tieu_de(y)
-            + (f'<div class="loi" role="alert">{_e(loi)}</div>' if loi else "")
-            + f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="ma">'
+JS_KIEM = """
+(function(){var o=document.getElementById('ma'),kq=document.getElementById('kq');if(!o)return;
+var CHU='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',cuoi='';
+function ve(){var c=o.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+var h=c.length>4?c.slice(0,4)+'-'+c.slice(4):c;if(o.value!==h)o.value=h;
+if(c.length<8){kq.className='kq';kq.textContent=c.length?'Còn '+(8-c.length)+' ký tự':'';cuoi='';return;}
+for(var i=0;i<8;i++){if(CHU.indexOf(c[i])<0){kq.className='kq sai';
+kq.textContent='Mã không có chữ '+c[i]+(c[i]=='0'||c[i]=='O'?' (mã không dùng 0 và O)':c[i]=='1'||c[i]=='I'?' (mã không dùng 1 và I)':'');return;}}
+if(c===cuoi)return;cuoi=c;kq.className='kq';kq.textContent='Đang kiểm…';
+fetch('/ma/kiem',{method:'POST',body:new URLSearchParams({ma:c})}).then(function(r){return r.json()}).then(function(d){
+if(c!==cuoi)return;if(d.ten){kq.className='kq dung';kq.textContent='✓ '+d.ten;}
+else{kq.className='kq sai';kq.textContent=d.loi||'Mã không đúng';}}).catch(function(){kq.className='kq';kq.textContent='';});}
+o.addEventListener('input',ve);ve();})();
+"""
+
+
+def _form_ma(y: dict) -> str:
+    return (f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="ma">'
             '<label for="ma">Mã học viên</label>'
             '<input id="ma" name="ma" type="text" required maxlength="20" autocomplete="off" '
-            'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH">'
-            '<button type="submit">Tiếp tục</button></form>'
-            '<p class="cuoi">Chưa có mã? Hỏi người phụ trách lớp học của bạn.</p>')
-    return _khung(than)
+            'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" inputmode="text">'
+            '<div id="kq" class="kq" aria-live="polite"></div>'
+            '<button type="submit">Tiếp tục</button></form>')
 
 
-def chon_bai(y: dict, hv: str, ds_sp: list[dict], phien: str, loi="") -> str:
-    """Bước 2: chọn MỘT bài. ChatGPT sẽ dạy đúng bài này cho tới khi kết nối lại."""
-    chon = ds_sp[0]["ma"] if len(ds_sp) == 1 else ""
-    the_sp = "".join(
-        f'<label class="sp"><input type="radio" name="san_pham" value="{_e(s["ma"])}" required'
-        f'{" checked" if s["ma"] == chon else ""}><span><b>{_e(s["ten"])}</b>'
-        f'<small>{s["so_nut"]} câu luyện nói</small></span></label>' for s in ds_sp)
-    than = (_tieu_de(y)
-            + f'<p class="chao">Xin chào, <b>{_e(hv)}</b>. Chọn bài bạn muốn luyện:</p>'
-            + (f'<div class="loi" role="alert">{_e(loi)}</div>' if loi else "")
-            + f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="chon">'
-            f'<input type="hidden" name="phien" value="{_e(phien)}">'
-            '<fieldset><legend>Bài học</legend>'
-            + (the_sp or '<p class="loi">Bạn chưa được cấp bài nào. Hỏi người phụ trách lớp học.</p>')
-            + '</fieldset>' + ('<button type="submit">Vào học</button>' if the_sp else "") + '</form>'
-            '<p class="cuoi">Muốn đổi bài: ngắt kết nối plugin trong ChatGPT rồi kết nối lại.</p>')
-    return _khung(than)
+def nhap_ma(y: dict, loi="", nho: dict | None = None) -> str:
+    """Màn đăng nhập duy nhất. `nho` = người trình duyệt này đã từng vào học (cookie): một nút
+    là xong, ô mã lui vào "Không phải bạn?". Bài học chọn sau, ngay trong ChatGPT."""
+    bao = f'<div class="loi" role="alert">{_e(loi)}</div>' if loi else ""
+    if nho:
+        than = (_tieu_de(y) + bao
+                + f'<p class="chao">Xin chào, <b>{_e(nho["ten"])}</b>.</p>'
+                + f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="nho">'
+                f'<button type="submit">Tiếp tục với tên {_e(nho["ten"])}</button></form>'
+                + '<details><summary>Không phải bạn? Nhập mã khác</summary>' + _form_ma(y) + '</details>')
+    else:
+        than = (_tieu_de(y) + bao + _form_ma(y)
+                + '<p class="cuoi">Mã có trong tin nhắn hoặc link người phụ trách lớp gửi bạn.</p>')
+    return _khung(than + f"<script>{JS_KIEM}</script>")
 
 
 def loi(thong_diep: str) -> str:
