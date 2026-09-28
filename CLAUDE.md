@@ -209,6 +209,13 @@ Plugin ChatGPT (gói ở `chatgpt/`, chi tiết `chatgpt/README.md`):
   có `iss`. Header `WWW-Authenticate` phải ASCII (chữ có dấu làm Starlette nổ lúc trả 401).
 - **`.app.json` dùng `asdk_app_…`**, không phải `plugin_asdk_app_…` trên URL ChatGPT (mẫu thật
   `openai/plugins`). ID đã đăng ký: `asdk_app_6ab78213b2a08191b5157dd8caca432c`.
+- **ChatGPT chụp danh sách tool lúc đăng ký app và KHÔNG tự cập nhật.** Thêm tool hay đổi tham
+  số ở server thì phải vào Settings → Plugins → AiiRob → **Refresh tools**. Không làm thì model
+  vẫn gọi tool cũ và còn nói thẳng "AiiRob chưa có công cụ xem danh sách bài" (28/09, khi thêm
+  `list_lessons`). Kiểm bằng `GET /backend-api/aip/connectors/<app id>?include_actions=true`.
+- **Upload new version đòi tên gói TRÙNG tên plugin đã đăng ký**: `dev-6ab78213b2a08191b5157dd8caca432c`
+  (ChatGPT tự đặt khi tạo app ở developer mode), không phải tên mình chọn. Sai tên thì báo
+  `Plugin upload name must match the existing plugin`. Tên hiển thị trên ChatGPT là "AiiRob".
 - **Chấm (`check_answer`, tool ĐỌC) tách khỏi lưu (`save_progress`, tool GHI)**: tool ghi có thể bị
   đòi bấm duyệt, mà Voice không duyệt bằng giọng được.
 - SDK `mcp` 2.x có hai nhánh giao thức (handshake ≤ 2025-11-25 và 2026-07-28 không trạng thái);
