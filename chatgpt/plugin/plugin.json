@@ -1,23 +1,24 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "luyen-noi-dulich",
-  "version": "0.1.0",
-  "description": "Luyện nói tiếng Anh theo bài học đã chọn, dạy bằng tiếng Việt.",
+  "name": "dev-6ab78213b2a08191b5157dd8caca432c",
+  "version": "1.1.0",
+  "description": "Luyện nói tiếng Anh theo các bài bạn được học, dạy bằng tiếng Việt.",
   "author": { "name": "AiiLab" },
   "keywords": ["tieng-anh", "luyen-noi", "hoc"],
   "extensions": {
     "com.openai": {
       "apps": "./.app.json",
       "interface": {
-        "displayName": "Luyện nói dulich",
-        "shortDescription": "Luyện nói tiếng Anh theo bài đã chọn",
-        "longDescription": "Chọn một bài học lúc kết nối. ChatGPT dạy theo đúng kịch bản của bài: đọc từng câu mẫu, chấm câu bạn nói, sửa lỗi thường gặp và nhớ bạn học tới đâu.",
+        "displayName": "AiiRob",
+        "shortDescription": "Luyện nói tiếng Anh theo bài của bạn",
+        "longDescription": "Kết nối bằng mã học viên. Chọn hoặc đổi bài ngay trong cuộc trò chuyện. ChatGPT dạy theo đúng kịch bản của bài: đọc từng câu mẫu, chấm câu bạn nói, sửa lỗi thường gặp và nhớ bạn học tới đâu, cùng tiến độ với trang web.",
         "developerName": "AiiLab",
         "category": "Education",
         "capabilities": ["Read", "Write"],
         "defaultPrompt": [
           "Bắt đầu bài luyện nói của tôi",
-          "Học tiếp bài hôm trước"
+          "Học tiếp bài hôm trước",
+          "Mình được học những bài nào?"
         ],
         "brandColor": "#0F7A5C",
         "composerIcon": "./assets/icon.png",
