@@ -67,7 +67,7 @@ Mọi chuỗi đã ở đúng ngôn ngữ học viên. Chuỗi là chữ thuần
 | `tinh_so` | `don_vi?` | số (`11236000`). Widget hiểu cả `11.236.000`, `11,236,000` |
 | `sap_xep` | `muc[]` = {`id`, `noi_dung`} (đã xáo) | `["b","a","c"]` |
 | `ghep_cap` | `trai[]`, `phai[]` = {`id`, `noi_dung`}; nhiều `trai` có thể cùng một `phai` | `{"t1":"p2","t2":"p1"}` |
-| `dien_cho_trong` | `de` có `___` đánh dấu chỗ trống | `"chữ học viên gõ"` |
+| `dien_cho_trong` | `de` có ĐÚNG MỘT `___` (cổng kịch bản chặn đề có hai chỗ trống) | `"chữ học viên gõ"` |
 
 ## Biểu thức của `mo_phong`
 
@@ -110,7 +110,15 @@ Hiện kết quả theo `lang`: `vi` → `11.236.000`, `en` → `11,236,000`, k�
   "thong_diep": "Checkpoint C1: correct." }   // câu ngắn widget gửi bằng ui/message
 ```
 
-`report_content` (qua `tools/call`): `{ "page_id": "...", "ly_do": "…", "block_index": 2 }`.
+`report_content` (qua `tools/call`): `{ "page_id": "...", "ly_do": "…", "block_index": 2 }` — báo cả trang thì bỏ `block_index`.
+
+Khoá chống nộp đôi: nộp lại CÙNG câu trả lời sau lỗi mạng thì dùng lại `idempotency_key` cũ; server đã trả
+lời rồi thì lần sau lấy khoá mới.
+
+`ui/update-model-context` gửi `{ structuredContent: { page_id, su_kien: [...] } }`, mỗi sự kiện
+`{ loai, khoi, luc, … }` (loai: dien_khuyet, tinh_huong, mo_phong, the_lat, diem_kiem), tối đa 30 sự kiện gần nhất.
+
+Widget không dùng `<form>`: host có thể dựng iframe thiếu `allow-forms`, khi đó submit bị chặn im lặng.
 
 ## Giao thức MCP Apps widget phải nói (bản 2026-01-26)
 

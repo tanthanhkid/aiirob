@@ -1,0 +1,275 @@
+[
+  {
+    "trang": {
+      "id": "pg_tc02vi01",
+      "lesson": "TC-CB",
+      "node_id": "n02",
+      "lang": "vi",
+      "tieu_de": "Lãi kép",
+      "khoa": "Tài chính cá nhân cơ bản",
+      "linh_vuc": "tai_chinh",
+      "phuong_phap": { "ma": "vi_du_mau", "ten": "Ví dụ mẫu rồi luyện tập" },
+      "thuat_ngu": [
+        { "goc": "lãi kép", "dich": "lãi kép" },
+        { "goc": "lãi đơn", "dich": "lãi đơn" },
+        { "goc": "tiền gốc", "dich": "tiền gốc" },
+        { "goc": "lãi suất", "dich": "lãi suất" }
+      ],
+      "da_dat": [],
+      "blocks": [
+        {
+          "type": "giai_thich",
+          "tieu_de": "Lãi kép là gì?",
+          "noi_dung": "Lãi kép là cách tính lãi mà tiền lãi của mỗi kỳ được cộng vào tiền gốc, rồi kỳ sau tính lãi trên tổng mới đó. Nói gọn: lãi cũng sinh ra lãi.\nCông thức: A = P × (1 + r)^n. Trong đó P là tiền gốc, r là lãi suất mỗi kỳ viết dạng thập phân (6% = 0,06), n là số kỳ ghép lãi.\nLãi đơn thì khác: mỗi kỳ chỉ tính lãi trên tiền gốc ban đầu. Thời gian càng dài, khoảng cách giữa hai cách tính càng lớn.",
+          "nguon": ["K1"]
+        },
+        {
+          "type": "buoc_giai",
+          "de": "Gửi tiết kiệm 5.000.000 đ, lãi suất 8%/năm, ghép lãi hằng năm, không rút. Sau 2 năm có bao nhiêu tiền?",
+          "buoc": [
+            "Xác định: P = 5.000.000 đ, r = 8% = 0,08, n = 2 năm.",
+            "Hết năm 1: 5.000.000 × 1,08 = 5.400.000 đ (lãi 400.000 đ).",
+            "Hết năm 2: lãi tính trên 5.400.000 đ, nên 5.400.000 × 1,08 = 5.832.000 đ (lãi 432.000 đ).",
+            "Kiểm bằng công thức: 5.000.000 × 1,08² = 5.000.000 × 1,1664 = 5.832.000 đ."
+          ],
+          "ket_luan": "Sau 2 năm có 5.832.000 đ. Tiền lãi 832.000 đ, nhiều hơn lãi đơn (800.000 đ) đúng 32.000 đ — phần lãi sinh ra từ lãi năm đầu.",
+          "nguon": ["K1", "K2"]
+        },
+        {
+          "type": "dien_khuyet",
+          "id": "L1",
+          "de": "Gửi 20.000.000 đ, lãi suất 5%/năm, ghép lãi hằng năm. Sau 2 năm số dư là bao nhiêu đồng?",
+          "dap_an": 22050000,
+          "sai_so": 0,
+          "goi_y": "Nhân tiền gốc với 1,05 hai lần: 20.000.000 × 1,05 × 1,05.",
+          "nguon": ["K1"]
+        },
+        {
+          "type": "dien_khuyet",
+          "id": "L2",
+          "de": "Cách tính lãi chỉ dựa trên tiền gốc ban đầu, không cộng lãi vào gốc, gọi là gì?",
+          "dap_an": "lãi đơn",
+          "goi_y": "Ngược với lãi kép.",
+          "nguon": ["K2"]
+        },
+        {
+          "type": "diem_kiem",
+          "ref": "C1",
+          "loai": "tinh_so",
+          "de": "Gửi 10.000.000 đ, lãi suất 6%/năm, ghép lãi hằng năm, không rút. Sau 2 năm số dư là bao nhiêu?",
+          "don_vi": "đ"
+        },
+        {
+          "type": "diem_kiem",
+          "ref": "C2",
+          "loai": "trac_nghiem",
+          "de": "Cùng tiền gốc, cùng lãi suất dương, cùng thời gian trên một năm: vì sao lãi kép cho số dư lớn hơn lãi đơn?",
+          "nhieu_dap_an": false,
+          "lua_chon": [
+            { "id": "a", "noi_dung": "Vì ngân hàng áp lãi suất cao hơn cho lãi kép." },
+            { "id": "b", "noi_dung": "Vì tiền lãi của các kỳ trước cũng được tính lãi ở các kỳ sau." },
+            { "id": "c", "noi_dung": "Vì lãi kép bị trừ thuế ít hơn." },
+            { "id": "d", "noi_dung": "Vì lãi kép chỉ áp dụng cho khoản gửi lớn." }
+          ]
+        }
+      ]
+    },
+    "canh_bao": []
+  },
+  {
+    "trang": {
+      "id": "pg_tc02en01",
+      "lesson": "TC-CB",
+      "node_id": "n02",
+      "lang": "en",
+      "tieu_de": "Compound interest",
+      "khoa": "Tài chính cá nhân cơ bản",
+      "linh_vuc": "tai_chinh",
+      "phuong_phap": { "ma": "mo_phong", "ten": "Simulate, then explain" },
+      "thuat_ngu": [
+        { "goc": "lãi kép", "dich": "compound interest" },
+        { "goc": "lãi đơn", "dich": "simple interest" },
+        { "goc": "tiền gốc", "dich": "principal" },
+        { "goc": "lãi suất", "dich": "interest rate" }
+      ],
+      "da_dat": ["C1"],
+      "blocks": [
+        {
+          "type": "giai_thich",
+          "tieu_de": "Interest on interest",
+          "noi_dung": "With compound interest, the interest earned each period is added to the principal, so the next period earns interest on a bigger amount. With simple interest, every period earns interest on the original principal only.\nBalance after n years: compound = P × (1 + r)^n, simple = P × (1 + r × n), where r is the yearly interest rate as a decimal.",
+          "nguon": ["K1", "K2"]
+        },
+        {
+          "type": "mo_phong",
+          "ref": "M1",
+          "tieu_de": "Compound vs. simple interest",
+          "loi_dan": "Drag the sliders. Watch how the gap between the two balances changes as the years go up.",
+          "bien": [
+            { "ten": "P", "nhan": "Principal", "min": 1000000, "max": 100000000, "buoc": 1000000, "gia_tri": 10000000, "don_vi": "VND" },
+            { "ten": "r", "nhan": "Interest rate per year", "min": 0, "max": 15, "buoc": 0.5, "gia_tri": 6, "don_vi": "%" },
+            { "ten": "n", "nhan": "Years", "min": 1, "max": 30, "buoc": 1, "gia_tri": 2, "don_vi": "years" }
+          ],
+          "ket_qua": [
+            { "id": "kep", "nhan": "Balance with compound interest", "bieu_thuc": "P*(1+r/100)^n", "don_vi": "VND", "lam_tron": 0 },
+            { "id": "don", "nhan": "Balance with simple interest", "bieu_thuc": "P*(1+r/100*n)", "don_vi": "VND", "lam_tron": 0 }
+          ]
+        },
+        {
+          "type": "suy_ngam",
+          "cau_hoi": "Set the years to 2, then to 20. In your own words: why does the gap between the two balances grow faster than the number of years?"
+        },
+        {
+          "type": "hoi_dap",
+          "cau_hoi": "If the interest rate were 0%, which balance would be larger?",
+          "goi_y": ["The compound one", "The simple one", "They would be equal"]
+        },
+        {
+          "type": "diem_kiem",
+          "ref": "C2",
+          "loai": "trac_nghiem",
+          "de": "Same principal, same positive interest rate, more than one year: why does compound interest end with a larger balance than simple interest?",
+          "nhieu_dap_an": false,
+          "lua_chon": [
+            { "id": "a", "noi_dung": "Banks give a higher rate to compound interest." },
+            { "id": "b", "noi_dung": "Interest from earlier periods also earns interest in later periods." },
+            { "id": "c", "noi_dung": "Compound interest is taxed less." },
+            { "id": "d", "noi_dung": "Compound interest only applies to large deposits." }
+          ]
+        }
+      ]
+    },
+    "canh_bao": ["Checkpoint C1 is already passed; this page only includes C2."]
+  },
+  {
+    "trang": {
+      "id": "pg_yt01vi01",
+      "lesson": "YT-HA",
+      "node_id": "n01",
+      "lang": "vi",
+      "tieu_de": "Đọc chỉ số huyết áp",
+      "khoa": "Tự theo dõi sức khoẻ tại nhà",
+      "linh_vuc": "y_te",
+      "phuong_phap": { "ma": "tinh_huong", "ten": "Học qua tình huống" },
+      "thuat_ngu": [
+        { "goc": "huyết áp tâm thu", "dich": "tâm thu" },
+        { "goc": "huyết áp tâm trương", "dich": "tâm trương" },
+        { "goc": "tăng huyết áp", "dich": "tăng huyết áp" }
+      ],
+      "da_dat": ["C1"],
+      "blocks": [
+        {
+          "type": "thong_bao",
+          "noi_dung": "Bạn đang mở lại nút này. Điểm kiểm đã đạt vẫn được giữ; làm lại không làm mất kết quả cũ."
+        },
+        {
+          "type": "an_toan",
+          "server": true,
+          "noi_dung": "Nội dung chỉ để học, không thay cho chẩn đoán của bác sĩ. Nếu huyết áp từ 180/110 mmHg trở lên kèm đau ngực, khó thở, đau đầu dữ dội, yếu hoặc tê một bên người, nói khó hay nhìn mờ, hãy gọi cấp cứu 115 ngay."
+        },
+        {
+          "type": "giai_thich",
+          "tieu_de": "Hai con số của huyết áp",
+          "noi_dung": "Kết quả đo huyết áp gồm hai số, ví dụ 128/82 mmHg. Số trên là huyết áp tâm thu: áp lực trong động mạch khi tim co bóp. Số dưới là huyết áp tâm trương: áp lực khi tim giãn ra giữa hai nhịp.\nĐơn vị là milimét thuỷ ngân (mmHg). Một lần đo cao chưa đủ để kết luận tăng huyết áp: cần đo lại đúng cách, nhiều lần, vào nhiều thời điểm.",
+          "nguon": ["K1"]
+        },
+        {
+          "type": "bang",
+          "tieu_de": "Phân loại huyết áp đo tại phòng khám (ESC/ESH 2018)",
+          "cot": ["Phân loại", "Tâm thu (mmHg)", "", "Tâm trương (mmHg)"],
+          "dong": [
+            ["Tối ưu", "< 120", "và", "< 80"],
+            ["Bình thường", "120–129", "và/hoặc", "80–84"],
+            ["Bình thường cao", "130–139", "và/hoặc", "85–89"],
+            ["Tăng huyết áp độ 1", "140–159", "và/hoặc", "90–99"],
+            ["Tăng huyết áp độ 2", "160–179", "và/hoặc", "100–109"],
+            ["Tăng huyết áp độ 3", "≥ 180", "và/hoặc", "≥ 110"],
+            ["Tăng huyết áp tâm thu đơn độc", "≥ 140", "và", "< 90"]
+          ],
+          "nguon": ["K2"]
+        },
+        {
+          "type": "giai_thich",
+          "tieu_de": "Khi hai số rơi vào hai nhóm khác nhau",
+          "noi_dung": "Xếp loại theo số nằm ở nhóm CAO hơn. Ví dụ 135/95 mmHg: tâm thu 135 thuộc nhóm bình thường cao, tâm trương 95 thuộc độ 1, nên xếp tăng huyết áp độ 1.",
+          "nguon": ["K2"]
+        },
+        {
+          "type": "tinh_huong",
+          "mo_ta": "Bà Lan, 62 tuổi, vừa leo cầu thang lên tầng 3 thì tự đo huyết áp ở nhà: máy báo 152/94 mmHg. Bà không thấy khó chịu gì. Bà nên làm gì?",
+          "lua_chon": [
+            { "noi_dung": "Uống ngay một viên thuốc hạ áp của chồng cho chắc.", "hop_ly": false, "phan_hoi": "Thuốc hạ áp phải do bác sĩ kê cho từng người; dùng thuốc của người khác có thể gây tụt huyết áp hoặc tương tác với thuốc đang dùng." },
+            { "noi_dung": "Ngồi nghỉ yên tĩnh ít nhất 5 phút, rồi đo lại 2 lần cách nhau 1–2 phút và ghi lại kết quả.", "hop_ly": true, "phan_hoi": "Vận động ngay trước khi đo làm huyết áp tăng tạm thời. Nếu nhiều lần đo đúng cách ở nhà vẫn từ 135/85 mmHg trở lên, bà nên đi khám." },
+            { "noi_dung": "Kết luận mình bị tăng huyết áp độ 1 và tự ăn nhạt từ hôm nay.", "hop_ly": false, "phan_hoi": "Ăn nhạt là thói quen tốt, nhưng một lần đo ngay sau khi gắng sức chưa đủ để chẩn đoán. Cần đo lại đúng cách, và đi khám nếu vẫn cao." },
+            { "noi_dung": "Gọi cấp cứu 115 ngay.", "hop_ly": false, "phan_hoi": "Chưa cần. Chỉ số này chưa ở mức nguy hiểm và bà không có dấu hiệu báo động. Gọi 115 khi huyết áp rất cao kèm đau ngực, khó thở, yếu liệt hay nói khó." }
+          ],
+          "nguon": ["K3"]
+        },
+        {
+          "type": "the_lat",
+          "the": [
+            { "mat_truoc": "120–129 / 80–84 mmHg", "mat_sau": "Bình thường" },
+            { "mat_truoc": "130–139 / 85–89 mmHg", "mat_sau": "Bình thường cao" },
+            { "mat_truoc": "140–159 / 90–99 mmHg", "mat_sau": "Tăng huyết áp độ 1" },
+            { "mat_truoc": "≥ 180 / ≥ 110 mmHg", "mat_sau": "Tăng huyết áp độ 3" }
+          ]
+        },
+        {
+          "type": "diem_kiem",
+          "ref": "C1",
+          "loai": "sap_xep",
+          "de": "Sắp xếp các nhóm từ thấp đến cao theo phân loại ESC/ESH 2018.",
+          "muc": [
+            { "id": "d", "noi_dung": "Tăng huyết áp độ 1" },
+            { "id": "a", "noi_dung": "Tối ưu" },
+            { "id": "c", "noi_dung": "Bình thường cao" },
+            { "id": "e", "noi_dung": "Tăng huyết áp độ 2" },
+            { "id": "b", "noi_dung": "Bình thường" }
+          ]
+        },
+        {
+          "type": "diem_kiem",
+          "ref": "C2",
+          "loai": "ghep_cap",
+          "de": "Ghép mỗi kết quả đo với nhóm đúng.",
+          "trai": [
+            { "id": "t1", "noi_dung": "118/76 mmHg" },
+            { "id": "t2", "noi_dung": "126/83 mmHg" },
+            { "id": "t3", "noi_dung": "132/86 mmHg" },
+            { "id": "t4", "noi_dung": "135/95 mmHg" },
+            { "id": "t5", "noi_dung": "145/92 mmHg" },
+            { "id": "t6", "noi_dung": "165/98 mmHg" }
+          ],
+          "phai": [
+            { "id": "p1", "noi_dung": "Tối ưu" },
+            { "id": "p2", "noi_dung": "Bình thường" },
+            { "id": "p3", "noi_dung": "Bình thường cao" },
+            { "id": "p4", "noi_dung": "Tăng huyết áp độ 1" },
+            { "id": "p5", "noi_dung": "Tăng huyết áp độ 2" }
+          ]
+        },
+        {
+          "type": "diem_kiem",
+          "ref": "C3",
+          "loai": "dien_cho_trong",
+          "de": "Khi tâm thu và tâm trương rơi vào hai nhóm khác nhau, ta xếp loại theo nhóm ___ hơn."
+        },
+        {
+          "type": "diem_kiem",
+          "ref": "C4",
+          "loai": "trac_nghiem",
+          "de": "Những việc nào giúp đo huyết áp tại nhà chính xác hơn?",
+          "nhieu_dap_an": true,
+          "lua_chon": [
+            { "id": "a", "noi_dung": "Ngồi nghỉ yên tĩnh 5 phút trước khi đo." },
+            { "id": "b", "noi_dung": "Đo ngay sau khi uống cà phê cho tỉnh táo." },
+            { "id": "c", "noi_dung": "Đặt băng quấn ngang mức tim, cánh tay tựa lên bàn." },
+            { "id": "d", "noi_dung": "Vừa đo vừa nói chuyện điện thoại." },
+            { "id": "e", "noi_dung": "Đo 2 lần cách nhau 1–2 phút và ghi lại cả hai." }
+          ]
+        }
+      ]
+    },
+    "canh_bao": []
+  }
+]
