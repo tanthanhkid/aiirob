@@ -58,9 +58,14 @@ def _chan_cuoi(s: str, mau: str) -> bool:
     return re.search(r"(?<![\d.,])" + re.escape(mau) + r"(?![\d])", s) is not None
 
 
-def kiem_trang(sp: dict, buoc: dict, lang: str, blocks: list[dict], hv_da_dat: list[str]) -> tuple[dict | None, list[str], list[str]]:
+def kiem_trang(sp: dict, buoc: dict, lang: str, blocks: list[dict], hv_da_dat: list[str],
+               canh_bao_thuat_ngu: bool = True) -> tuple[dict | None, list[str], list[str]]:
     """→ (trang đã điền cho widget | None, lỗi, cảnh báo). Có lỗi thì trang là None và ChatGPT
-    nhận danh sách lỗi để tự sửa rồi gửi lại."""
+    nhận danh sách lỗi để tự sửa rồi gửi lại.
+
+    `canh_bao_thuat_ngu=False` cho trang xem thử MÁY dựng ở /admin: nó in nguyên kiến thức gốc
+    bằng ngôn ngữ nguồn (ChatGPT mới là bên dịch lời giảng), nên cảnh báo "thuật ngữ nên viết là…"
+    ở đó là cảnh báo oan."""
     nguon = kien_thuc.nguon_cua(sp)
     nut = buoc["nut"]
     pp = phuong_phap.doc(buoc["pp"]) or phuong_phap.doc("vi_du_mau")
@@ -160,7 +165,7 @@ def kiem_trang(sp: dict, buoc: dict, lang: str, blocks: list[dict], hv_da_dat: l
 
     # thuật ngữ: học bằng ngôn ngữ khác nguồn mà vẫn để nguyên thuật ngữ gốc
     duyet = kien_thuc.da_duyet(sp, lang)
-    if lang != nguon and duyet:
+    if lang != nguon and duyet and canh_bao_thuat_ngu:
         toan_van = " ".join(s for b in blocks for s in _chu_trong(b)).casefold()
         for t in kien_thuc.thuat_ngu_theo(nut, lang, nguon):
             if t["goc"].casefold() in toan_van and t["dich"].casefold() not in toan_van:

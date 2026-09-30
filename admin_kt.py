@@ -90,7 +90,7 @@ def trang_xem_thu(sp: dict, gt: dict, node_id: str, lang: str, pp_ma: str | None
     blocks = blocks[-toi_da:] if len(blocks) > toi_da else blocks
     buoc = {"i": i, "tong": len(gt["nut"]), "nut": nut, "pp": pp_ma, "pp_ds": ds_pp, "da_dat": [],
             "on_tap": False, "xong_khoa": False, "doi_pp": 0}
-    return cong_kiem.kiem_trang(sp, buoc, lang, blocks, [])
+    return cong_kiem.kiem_trang(sp, buoc, lang, blocks, [], canh_bao_thuat_ngu=False)
 
 
 async def xu_ly(a, m: dict):
