@@ -49,6 +49,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect  # noqa: E402
 import engine  # noqa: E402
 import kho  # noqa: E402
 import khoi  # noqa: E402
+import kien_thuc  # noqa: E402
 import luat  # noqa: E402
 import luu_tru  # noqa: E402
 import models  # noqa: E402
@@ -254,8 +255,9 @@ class KetNoi:
             hv = await self.xac_danh(m)
             if not hv:
                 return
+            # Kịch bản kiến thức chỉ học qua ChatGPT: engine giọng nói cần câu mẫu `muc_tieu`
             ds = [d for d in kho.ds_san_pham(chi_xuat_ban=True)
-                  if kho.co_quyen(hv, d["ma"])[0]]       # lớp 1/3: giao diện
+                  if d.get("kieu") != "kien_thuc" and kho.co_quyen(hv, d["ma"])[0]]   # lớp 1/3: giao diện
             for d in ds:                                 # B2 (#33): nút đến hạn ôn hôm nay
                 d["on_hom_nay"] = so_lieu.on_hom_nay(hv, d["ma"])
             await self.gui({"type": "ds_hoc", "ds": ds, "hoc_vien": kho.ten_hv(hv),
@@ -312,6 +314,9 @@ class KetNoi:
                 return
             if sp.get("trang_thai") != kho.XUAT_BAN:
                 await self.gui({"type": "trang_thai", "text": "Sản phẩm chưa xuất bản"})
+                return
+            if kien_thuc.la_kien_thuc(sp):
+                await self.gui({"type": "trang_thai", "text": "Khoá kiến thức này học qua ChatGPT (plugin AiiRob), chưa học bằng giọng trên web"})
                 return
             # Lớp 2/3: dịch vụ. BR-02 nói rõ «không chỉ ẩn ở giao diện» — gõ tay vào
             # WebSocket cũng phải bị chặn ở đây.

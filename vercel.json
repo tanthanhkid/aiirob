@@ -5,7 +5,7 @@
   "functions": {
     "api/index.py": {
       "maxDuration": 300,
-      "includeFiles": "{*.py,*.html,*.css,giaotrinh.json}"
+      "includeFiles": "{*.py,*.html,*.css,giaotrinh.json,widget/hoc.html,mau_kien_thuc/*.json}"
     }
   }
 }

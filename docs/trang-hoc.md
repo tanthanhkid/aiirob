@@ -1,0 +1,131 @@
+# Hợp đồng trang học: server ↔ widget ↔ ChatGPT
+
+Tài liệu này là **hợp đồng** giữa ba bên, sửa một bên thì sửa ở đây trước:
+
+- `mcp_hoc.py` + `cong_kiem.py` (server): nhận trang ChatGPT soạn, kiểm, điền, trả về.
+- `widget/hoc.html` (widget): ChatGPT vẽ trong iframe, theo giao thức MCP Apps.
+- ChatGPT: soạn trang JSON theo bảng khối của phương pháp, gọi `render_page`.
+
+## Luồng
+
+1. ChatGPT gọi `get_step(lesson, lang)` → biết nút đang mở, kiến thức gốc (K1, K2…), phương pháp
+   và các khối được dùng, mã điểm kiểm, thuật ngữ, định nghĩa mô phỏng.
+2. ChatGPT gọi `render_page(lesson, node_id, lang, blocks)`. Tool này gắn
+   `_meta.ui.resourceUri = "ui://aiirob/hoc-v1.html"`. Server chạy cổng kiểm; qua thì trả
+   `structuredContent` dạng dưới đây, ChatGPT vẽ widget và gửi kết quả vào widget bằng
+   `ui/notifications/tool-result`.
+3. Học viên làm bài. Widget gọi `submit_checkpoint` (tool chỉ widget thấy) qua `tools/call`.
+4. Widget báo cho ChatGPT bằng `ui/update-model-context` (các thao tác luyện tập) và
+   `ui/message` (sau khi nộp điểm kiểm, hoặc khi học viên gửi câu trả lời tự luận).
+
+## `structuredContent` của `render_page`
+
+```jsonc
+{
+  "trang": {
+    "id": "pg_ab12cd34",               // mã trang, widget gửi kèm khi nộp và khi báo lỗi
+    "lesson": "TC-CB",
+    "node_id": "n02",
+    "lang": "en",                      // ngôn ngữ học viên; chữ cố định của widget theo đây (vi, en; khác → en)
+    "tieu_de": "Compound interest",    // tên nút theo lang
+    "khoa": "Tài chính cá nhân cơ bản",
+    "linh_vuc": "tai_chinh",           // tai_chinh | y_te | khac → màu nhấn
+    "phuong_phap": { "ma": "vi_du_mau", "ten": "Worked example, then practice" },
+    "thuat_ngu": [ { "goc": "lãi kép", "dich": "compound interest" } ],  // tô sáng `dich` trong chữ
+    "da_dat": ["C1"],                  // điểm kiểm của nút này học viên đã qua
+    "blocks": [ /* xem bảng khối */ ]
+  },
+  "canh_bao": ["..."]                  // cho ChatGPT đọc; widget không cần hiện
+}
+```
+
+## Bảng khối (`blocks[]`)
+
+Mọi chuỗi đã ở đúng ngôn ngữ học viên. Chuỗi là chữ thuần, không HTML; widget phải chèn bằng
+`textContent`, không bao giờ `innerHTML` với dữ liệu.
+
+| `type` | Trường | Widget làm gì |
+|---|---|---|
+| `an_toan` | `noi_dung`, `server: true` | Khung lưu ý an toàn ở đầu trang, luôn hiện, không đóng được |
+| `thong_bao` | `noi_dung` | Dòng thông báo của hệ thống (ví dụ điểm kiểm chưa có bản dịch) |
+| `giai_thich` | `tieu_de?`, `noi_dung`, `nguon[]` | Đoạn giải thích. `noi_dung` có thể có xuống dòng `\n` → tách đoạn |
+| `bang` | `tieu_de?`, `cot[]`, `dong[][]`, `nguon[]` | Bảng, cuộn ngang khi hẹp |
+| `buoc_giai` | `de`, `buoc[]`, `ket_luan?`, `nguon[]` | Lời giải từng bước (danh sách có số) |
+| `dien_khuyet` | `id`, `de`, `dap_an` (số hoặc chữ), `sai_so?`, `goi_y?`, `nguon[]` | Luyện tập: ô nhập + nút Kiểm, **chấm ngay trong widget** (không tính điểm). Sai thì hiện `goi_y` |
+| `mo_phong` | `ref`, `tieu_de?`, `loi_dan?`, `bien[]`, `ket_qua[]` | Thanh trượt cho từng biến, tính lại `ket_qua` mỗi lần kéo (xem "Biểu thức") |
+| `tinh_huong` | `mo_ta`, `lua_chon[]` = {`noi_dung`, `hop_ly`, `phan_hoi`}, `nguon[]` | Chọn một phương án → hiện `phan_hoi`, tô hợp lý / chưa hợp lý. Luyện tập |
+| `suy_ngam` | `cau_hoi` | Ô viết + nút gửi → `ui/message` với câu học viên viết |
+| `hoi_dap` | `cau_hoi`, `goi_y[]?` | Câu hỏi gợi mở; các `goi_y` là nút trả lời nhanh → `ui/message` |
+| `the_lat` | `the[]` = {`mat_truoc`, `mat_sau`} | Thẻ lật, chạm để lật |
+| `diem_kiem` | `ref`, `loai`, `de`, … theo `loai` | Điểm kiểm, nút Nộp → `submit_checkpoint`. Đã có trong `da_dat` thì hiện "đã đạt" nhưng vẫn cho làm lại |
+
+`diem_kiem` theo `loai` (KHÔNG có đáp án — đáp án chỉ nằm ở server):
+
+| `loai` | Trường thêm | `answer` gửi lên |
+|---|---|---|
+| `trac_nghiem` | `lua_chon[]` = {`id`, `noi_dung`}, `nhieu_dap_an` | `"a"`, hoặc `["a","c"]` khi `nhieu_dap_an` |
+| `tinh_so` | `don_vi?` | số (`11236000`). Widget hiểu cả `11.236.000`, `11,236,000` |
+| `sap_xep` | `muc[]` = {`id`, `noi_dung`} (đã xáo) | `["b","a","c"]` |
+| `ghep_cap` | `trai[]`, `phai[]` = {`id`, `noi_dung`}; nhiều `trai` có thể cùng một `phai` | `{"t1":"p2","t2":"p1"}` |
+| `dien_cho_trong` | `de` có `___` đánh dấu chỗ trống | `"chữ học viên gõ"` |
+
+## Biểu thức của `mo_phong`
+
+`bien[]` = {`ten`, `nhan`, `min`, `max`, `buoc`, `gia_tri`, `don_vi?`}.
+`ket_qua[]` = {`id`, `nhan`, `bieu_thuc`, `don_vi?`, `lam_tron?` (số chữ số thập phân, mặc định 0)}.
+
+Ngữ pháp (server và widget PHẢI giống hệt, cấm `eval` / `new Function`):
+
+```
+bieu_thuc := hang (('+' | '-') hang)*
+hang      := dau (('*' | '/') dau)*
+dau       := '-' dau | luy           // dấu trừ đứng trước luỹ thừa: -2^2 = -4
+luy       := goc ('^' dau)?          // ^ kết hợp phải: 2^3^2 = 512; cho phép 2^-1
+goc       := so | ten_bien | '(' bieu_thuc ')'
+so        := chữ số, có thể có '.' thập phân
+ten_bien  := [A-Za-z_][A-Za-z0-9_]*
+```
+
+Hiện kết quả theo `lang`: `vi` → `11.236.000`, `en` → `11,236,000`, kèm `don_vi`. Có từ hai
+`ket_qua` trở lên thì vẽ thêm thanh so sánh độ dài.
+
+## Tool widget gọi
+
+`submit_checkpoint` (qua `tools/call`):
+
+```json
+{ "lesson": "TC-CB", "node_id": "n02", "checkpoint_id": "C1", "answer": 11236000,
+  "lang": "en", "page_id": "pg_ab12cd34", "idempotency_key": "<ngẫu nhiên, ≥ 8 ký tự>" }
+```
+
+`structuredContent` trả về:
+
+```jsonc
+{ "dung": true, "diem": 1.0,
+  "phan_hoi": "…",                 // lời giải thích của kịch bản theo lang, có thể null
+  "da_dat": ["C1"],
+  "nut_xong": false,
+  "hanh_dong": "o_lai",            // o_lai | doi_phuong_phap | sang_nut | xong_khoa
+  "buoc_ke": null,                 // hoặc { "node_id": "n03", "tieu_de": "…" }
+  "thong_diep": "Checkpoint C1: correct." }   // câu ngắn widget gửi bằng ui/message
+```
+
+`report_content` (qua `tools/call`): `{ "page_id": "...", "ly_do": "…", "block_index": 2 }`.
+
+## Giao thức MCP Apps widget phải nói (bản 2026-01-26)
+
+JSON-RPC 2.0 qua `window.parent.postMessage(msg, "*")`, nghe `message`.
+
+- Khởi động: request `ui/initialize` với
+  `{ appInfo: { name: "aiirob-hoc", version: "1" }, appCapabilities: {}, protocolVersion: "2026-01-26" }`.
+  Kết quả có `hostContext` (`theme`, `locale`, `styles.variables`, `containerDimensions`…).
+  Xong thì gửi notification `ui/notifications/initialized`.
+- Nhận: `ui/notifications/tool-input` (`{arguments}`), `ui/notifications/tool-result`
+  (một `CallToolResult`: đọc `structuredContent.trang`), `ui/notifications/host-context-changed`
+  (gộp vào context hiện có), request `ui/resource-teardown` (trả `{}`).
+- Gửi: request `tools/call` `{ name, arguments }`; request `ui/message`
+  `{ role: "user", content: [{ type: "text", text }] }`; request `ui/update-model-context`
+  `{ structuredContent: {...} }` (mỗi lần gửi ĐÈ lần trước, nên gửi trạng thái cộng dồn);
+  notification `ui/notifications/size-changed` `{ width, height }` mỗi khi cỡ nội dung đổi.
+- Dự phòng ChatGPT cũ: có `window.openai` thì đọc `window.openai.toolOutput`, gọi
+  `window.openai.callTool(name, args)`, `window.openai.sendFollowUpMessage({ prompt })`.

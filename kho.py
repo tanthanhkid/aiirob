@@ -11,6 +11,7 @@ import re
 import time
 
 import khoi
+import kien_thuc
 import luu_tru
 
 HERE = pathlib.Path(__file__).parent
@@ -111,7 +112,11 @@ def ds_san_pham(chi_xuat_ban=False) -> list[dict]:
             continue
         gt = d.get("giaotrinh") or {}
         out.append({"ma": d.get("ma"), "ten": d.get("ten"), "trang_thai": d.get("trang_thai", NHAP),
-                    "so_nut": len(gt.get("nut", [])), "sua_luc": d.get("sua_luc", "")})
+                    "so_nut": len(gt.get("nut", [])), "sua_luc": d.get("sua_luc", ""),
+                    # bài luyện nói (kịch bản bản 1) hay kịch bản kiến thức: web giọng nói chỉ chạy được loại đầu
+                    "kieu": "kien_thuc" if kien_thuc.la_kien_thuc(d) else "noi",
+                    "linh_vuc": d.get("linh_vuc"), "ngon_ngu_nguon": d.get("ngon_ngu_nguon"),
+                    "ngon_ngu_ho_tro": d.get("ngon_ngu_ho_tro") or []})
     return sorted(out, key=lambda d: d.get("sua_luc", ""), reverse=True)
 
 
@@ -394,6 +399,31 @@ def ghi_loat(hv: str, ma: str, ban: int, luot_ds: list[dict], nut_i: int, xong: 
         d["khoa_da_ghi"] = (d.get("khoa_da_ghi", []) + [khoa])[-50:]
     _ghi_json(_p_td(hv, ma), d)
     return d, False
+
+
+def sua_td(hv: str, ma: str, ban: int, ham, khoa: str | None = None):
+    """Đọc–sửa–ghi tiến độ trong MỘT lượt → (kết quả của `ham(d)`, trùng?).
+
+    Cùng luật ghim bản với `ghi_loat`: sang bản mới hay học lại sau khi xong thì về đầu.
+    `khoa` là idempotency key: widget hay ChatGPT gửi lại cùng khoá thì trả đúng kết quả
+    lần đầu, không nộp lần hai — nộp hai lần là cộng hai lần sai liên tiếp, đủ để luật đổi
+    phương pháp kích oan.
+    """
+    d = doc_td(hv, ma)
+    da_co = d.get("ket_qua_khoa") or {}
+    if khoa and khoa in da_co:
+        return da_co[khoa], True
+    if not d.get("ban") or d.get("xong") or d.get("ban") == ban:
+        if d.get("ban") != ban:
+            d["xong"], d["nut_i"], d["kt"] = False, 0, {}
+        d["ban"] = ban
+    kq = ham(d)
+    if khoa:
+        da_co[khoa] = kq
+        d["ket_qua_khoa"] = dict(list(da_co.items())[-30:])
+    d["sua_luc"] = bay_gio()
+    _ghi_json(_p_td(hv, ma), d)
+    return kq, False
 
 
 def den_han_on(hv: str, ma: str) -> list[str]:
@@ -831,7 +861,8 @@ def seed():
     if not _co(DU_LIEU / "_chuyen_hv.json"):
         chuyen_hv()
         _ghi_json(DU_LIEU / "_chuyen_hv.json", {"luc": bay_gio()})
-    if any(_ds(SAN_PHAM, "*.json")):
+    seed_kien_thuc()
+    if any(p.stem not in ("TC-CB", "YT-01") for p in _ds(SAN_PHAM, "*.json")):
         return
     goc = HERE / "giaotrinh.json"          # tệp gói trong repo: luôn đọc từ đĩa, kể cả khi kho ở Redis
     if not goc.exists():
@@ -880,3 +911,86 @@ def seed_nhom():
         return
     ghi_nhom({"ma": "EN", "ten": "Tiếng Anh",
               "khoi": [khoi.khoi_rong(l, nd, kt) for l, kt, nd in NHOM_EN_MAC_DINH]})
+
+
+MAU_KT = HERE / "mau_kien_thuc"
+
+
+def seed_kien_thuc():
+    """Hai khoá kiến thức mẫu (TC-CB, YT-01) và nhóm TC, YT — nạp ĐÚNG MỘT LẦN (cờ
+    `_seed_kt.json`): admin xoá khoá mẫu thì nó không tự mọc lại ở lần khởi động lạnh sau.
+    Tệp mẫu nằm trong repo nên đọc từ đĩa, kể cả khi kho ở Redis."""
+    if _co(DU_LIEU / "_seed_kt.json") or not MAU_KT.exists():
+        return
+    for nh in json.loads((MAU_KT / "nhom.json").read_text()):
+        if not _co(NHOM / f"{an_toan(nh['ma'])}.json"):
+            ghi_nhom({"ma": nh["ma"], "ten": nh["ten"],
+                      "khoi": [khoi.khoi_rong(l, nd, kt) for l, kt, nd in nh["khoi"]]})
+    for p in sorted(MAU_KT.glob("*.json")):
+        if p.name == "nhom.json":
+            continue
+        d = json.loads(p.read_text())
+        if doc_sp(d["ma"]):
+            continue
+        d["so_nut"] = len(d["giaotrinh"]["nut"])
+        ghi_sp(d)
+        xuat_ban(d["ma"])
+    _ghi_json(DU_LIEU / "_seed_kt.json", {"luc": bay_gio()})
+
+
+# ---------------------------------------------------------------- trang ChatGPT dựng (kịch bản kiến thức)
+#
+# Mọi trang qua cổng kiểm đều được lưu: cổng kiểm không đọc được từng câu giải thích có trung
+# thành với kiến thức gốc hay không, nên admin phải duyệt được MẪU — và học viên bấm "Báo nội
+# dung sai" thì phải biết đúng trang nào, khối nào.
+
+def _trang_dir() -> pathlib.Path:          # hàm, không phải hằng: test đổi DU_LIEU lúc chạy
+    return DU_LIEU / "trang"
+
+
+def _bao_loi_dir() -> pathlib.Path:
+    return DU_LIEU / "bao_loi"
+
+
+def ghi_trang(d: dict) -> dict:
+    d = {**d, "luc": bay_gio()}
+    _ghi_json(_trang_dir() / f"{an_toan(d['id'])}.json", d)
+    return d
+
+
+def doc_trang(trang_id: str) -> dict | None:
+    p = _trang_dir() / f"{an_toan(trang_id)}.json"
+    if not trang_id or not _co(p):
+        return None
+    try:
+        return json.loads(_doc(p))
+    except Exception:
+        return None
+
+
+def bao_loi_trang(trang_id: str, hv: str, ly_do: str, khoi_so: int | None = None) -> dict | None:
+    """Học viên báo nội dung sai → gắn vào trang và vào hàng duyệt của admin."""
+    d = doc_trang(trang_id)
+    if not d:
+        return None
+    muc = {"luc": bay_gio(), "hv": hv, "ly_do": (ly_do or "")[:500], "khoi": khoi_so, "trang_thai": "moi"}
+    d.setdefault("bao_loi", []).append(muc)
+    _ghi_json(_trang_dir() / f"{an_toan(trang_id)}.json", d)
+    _ghi_json(_bao_loi_dir() / f"{an_toan(trang_id)}.json", {"trang": trang_id, "lesson": d.get("lesson"),
+                                                     "node_id": d.get("node_id"), "so": len(d["bao_loi"]),
+                                                     "moi_nhat": muc["luc"]})
+    return muc
+
+
+def ds_bao_loi() -> list[dict]:
+    out = []
+    for _, chu in _doc_het(_bao_loi_dir()):
+        try:
+            out.append(json.loads(chu))
+        except Exception:
+            continue
+    return sorted(out, key=lambda x: x.get("moi_nhat", ""), reverse=True)
+
+
+def xong_bao_loi(trang_id: str) -> bool:
+    return _xoa(_bao_loi_dir() / f"{an_toan(trang_id)}.json")

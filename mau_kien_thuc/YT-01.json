@@ -1,0 +1,149 @@
+{
+ "ma": "YT-01",
+ "ten": "Đọc chỉ số sức khoẻ cơ bản",
+ "kieu": "kien_thuc",
+ "nhom": "YT",
+ "linh_vuc": "y_te",
+ "ngon_ngu_nguon": "vi",
+ "ngon_ngu_ho_tro": ["vi", "en"],
+ "phuong_phap_mac_dinh": "vi_du_mau",
+ "diem_kiem_chua_dich": "chan",
+ "doi_tuong": "Người dân muốn tự đọc hiểu các chỉ số đo ở nhà",
+ "master_prompt": "Khoá giúp người dân đọc hiểu ba chỉ số thường gặp: huyết áp, BMI, đường huyết lúc đói. Dạy cách xếp nhóm theo đúng hướng dẫn mà khoá chọn, không chẩn đoán cho ai.",
+ "an_toan": {
+  "vi": "Nội dung để học, không thay cho chẩn đoán hay chỉ định của bác sĩ. Có triệu chứng nặng như đau ngực, khó thở, yếu liệt, lú lẫn: gọi cấp cứu 115 ngay.",
+  "en": "For learning only, not a substitute for a doctor's diagnosis or advice. Severe symptoms such as chest pain, shortness of breath, weakness or confusion: call emergency services (115 in Vietnam) right away."
+ },
+ "giaotrinh": {
+  "ten": "Đọc chỉ số sức khoẻ cơ bản",
+  "ket": {
+   "vi": "Bạn đã xong khoá: đọc được huyết áp, BMI và đường huyết lúc đói theo đúng hướng dẫn. Kết quả bất thường thì mang số đo tới bác sĩ.",
+   "en": "You have finished the course: you can read blood pressure, BMI and fasting blood glucose by the course guidelines. If a result looks abnormal, take your readings to a doctor."
+  },
+  "nut": [
+   {
+    "id": "n01",
+    "ten": {"vi": "Đọc chỉ số huyết áp", "en": "Reading blood pressure"},
+    "muc_tieu_hoc": "Xếp được một chỉ số huyết áp vào đúng nhóm theo phân loại ESC/ESH 2018.",
+    "kien_thuc": [
+     {"id": "K1", "noi_dung": "Huyết áp ghi dạng huyết áp tâm thu / huyết áp tâm trương, đơn vị mmHg. Ví dụ 120/80 mmHg."},
+     {"id": "K2", "noi_dung": "Phân loại ESC/ESH 2018: tối ưu <120 và <80; bình thường 120–129 và/hoặc 80–84; bình thường cao 130–139 và/hoặc 85–89; tăng huyết áp độ 1: 140–159 và/hoặc 90–99; độ 2: 160–179 và/hoặc 100–109; độ 3: từ 180 và/hoặc từ 110.", "nguon": "ESC/ESH 2018 Guidelines for the management of arterial hypertension"},
+     {"id": "K3", "noi_dung": "Hai chỉ số rơi vào hai nhóm khác nhau thì xếp theo nhóm cao hơn."},
+     {"id": "K4", "noi_dung": "Chẩn đoán tăng huyết áp cần đo nhiều lần, ở nhiều thời điểm, và do nhân viên y tế kết luận. Một lần đo tại nhà không đủ."}
+    ],
+    "thuat_ngu": [
+     {"goc": "huyết áp tâm thu", "dich": {"en": "systolic blood pressure"}},
+     {"goc": "huyết áp tâm trương", "dich": {"en": "diastolic blood pressure"}},
+     {"goc": "tăng huyết áp", "dich": {"en": "hypertension"}},
+     {"goc": "bình thường cao", "dich": {"en": "high-normal"}}
+    ],
+    "gioi_han": "Không chẩn đoán cho người cụ thể, không kê thuốc hay liều. Chỉ dạy theo phân loại ESC/ESH 2018 của khoá, kể cả khi hướng dẫn khác xếp khác.",
+    "phuong_phap": ["tinh_huong", "vi_du_mau", "on_gian_cach"],
+    "diem_kiem": [
+     {"id": "C1", "loai": "trac_nghiem",
+      "de": {"vi": "Theo ESC/ESH 2018, chỉ số 142/88 mmHg thuộc nhóm nào?", "en": "Under ESC/ESH 2018, which category is a reading of 142/88 mmHg?"},
+      "lua_chon": [
+       {"id": "a", "noi_dung": {"vi": "Bình thường cao", "en": "High-normal"}},
+       {"id": "b", "noi_dung": {"vi": "Tăng huyết áp độ 1", "en": "Grade 1 hypertension"}},
+       {"id": "c", "noi_dung": {"vi": "Tăng huyết áp độ 2", "en": "Grade 2 hypertension"}},
+       {"id": "d", "noi_dung": {"vi": "Tăng huyết áp độ 3", "en": "Grade 3 hypertension"}}
+      ],
+      "dap_an": "b",
+      "giai_thich": {"vi": "Tâm thu 142 thuộc 140–159 (độ 1), tâm trương 88 thuộc 85–89 (bình thường cao). Lấy nhóm cao hơn: độ 1.", "en": "Systolic 142 falls in 140–159 (grade 1), diastolic 88 in 85–89 (high-normal). Take the higher one: grade 1."}},
+     {"id": "C2", "loai": "ghep_cap",
+      "de": {"vi": "Ghép mỗi chỉ số với nhóm đúng theo ESC/ESH 2018.", "en": "Match each reading to its ESC/ESH 2018 category."},
+      "trai": [
+       {"id": "t1", "noi_dung": {"vi": "118/76 mmHg", "en": "118/76 mmHg"}},
+       {"id": "t2", "noi_dung": {"vi": "126/82 mmHg", "en": "126/82 mmHg"}},
+       {"id": "t3", "noi_dung": {"vi": "134/88 mmHg", "en": "134/88 mmHg"}},
+       {"id": "t4", "noi_dung": {"vi": "150/95 mmHg", "en": "150/95 mmHg"}}
+      ],
+      "phai": [
+       {"id": "p1", "noi_dung": {"vi": "Tối ưu", "en": "Optimal"}},
+       {"id": "p2", "noi_dung": {"vi": "Bình thường", "en": "Normal"}},
+       {"id": "p3", "noi_dung": {"vi": "Bình thường cao", "en": "High-normal"}},
+       {"id": "p4", "noi_dung": {"vi": "Tăng huyết áp độ 1", "en": "Grade 1 hypertension"}}
+      ],
+      "dap_an": {"t1": "p1", "t2": "p2", "t3": "p3", "t4": "p4"}}
+    ]
+   },
+   {
+    "id": "n02",
+    "ten": {"vi": "Chỉ số khối cơ thể (BMI)", "en": "Body mass index (BMI)"},
+    "muc_tieu_hoc": "Tính được BMI từ cân nặng và chiều cao, và xếp nhóm theo phân loại cho người trưởng thành châu Á.",
+    "kien_thuc": [
+     {"id": "K1", "noi_dung": "BMI = cân nặng (kg) chia cho bình phương chiều cao (m). Ví dụ 60 kg, cao 1,60 m: 60 / (1,6 × 1,6) ≈ 23,4."},
+     {"id": "K2", "noi_dung": "Phân loại BMI cho người trưởng thành châu Á: dưới 18,5 thiếu cân; 18,5–22,9 bình thường; 23–24,9 thừa cân; từ 25 trở lên béo phì.", "nguon": "WHO khu vực Tây Thái Bình Dương, IASO, IOTF (2000) — The Asia-Pacific perspective: redefining obesity and its treatment"},
+     {"id": "K3", "noi_dung": "BMI không phân biệt cơ với mỡ, và không dùng để đánh giá trẻ em hay phụ nữ mang thai."}
+    ],
+    "thuat_ngu": [
+     {"goc": "chỉ số khối cơ thể", "dich": {"en": "body mass index"}},
+     {"goc": "thừa cân", "dich": {"en": "overweight"}},
+     {"goc": "béo phì", "dich": {"en": "obesity"}}
+    ],
+    "gioi_han": "Không đưa chế độ ăn hay thuốc giảm cân cho người cụ thể.",
+    "phuong_phap": ["mo_phong", "vi_du_mau"],
+    "mo_phong": [
+     {"id": "bmi", "tieu_de": {"vi": "Tính BMI", "en": "BMI calculator"},
+      "bien": [
+       {"ten": "W", "nhan": {"vi": "Cân nặng (kg)", "en": "Weight (kg)"}, "min": 30, "max": 150, "buoc": 1, "mac_dinh": 60},
+       {"ten": "H", "nhan": {"vi": "Chiều cao (cm)", "en": "Height (cm)"}, "min": 130, "max": 200, "buoc": 1, "mac_dinh": 160}
+      ],
+      "ket_qua": [
+       {"id": "bmi", "nhan": {"vi": "BMI", "en": "BMI"}, "bieu_thuc": "W/(H/100)^2", "lam_tron": 1}
+      ]}
+    ],
+    "diem_kiem": [
+     {"id": "C1", "loai": "tinh_so",
+      "de": {"vi": "Cao 1,60 m, nặng 64 kg. BMI là bao nhiêu? (làm tròn một chữ số thập phân)", "en": "Height 1.60 m, weight 64 kg. What is the BMI? (round to one decimal place)"},
+      "dap_an": 25.0, "sai_so": 0.1,
+      "giai_thich": {"vi": "64 / (1,6 × 1,6) = 64 / 2,56 = 25,0.", "en": "64 / (1.6 × 1.6) = 64 / 2.56 = 25.0."}},
+     {"id": "C2", "loai": "trac_nghiem",
+      "de": {"vi": "Theo phân loại cho người trưởng thành châu Á, BMI 24 thuộc nhóm nào?", "en": "Under the classification for Asian adults, which group is a BMI of 24?"},
+      "lua_chon": [
+       {"id": "a", "noi_dung": {"vi": "Bình thường", "en": "Normal"}},
+       {"id": "b", "noi_dung": {"vi": "Thừa cân", "en": "Overweight"}},
+       {"id": "c", "noi_dung": {"vi": "Béo phì", "en": "Obesity"}},
+       {"id": "d", "noi_dung": {"vi": "Thiếu cân", "en": "Underweight"}}
+      ],
+      "dap_an": "b"}
+    ]
+   },
+   {
+    "id": "n03",
+    "ten": {"vi": "Đường huyết lúc đói", "en": "Fasting blood glucose"},
+    "muc_tieu_hoc": "Đổi được đơn vị đường huyết và xếp một kết quả đường huyết lúc đói vào đúng nhóm theo ADA.",
+    "kien_thuc": [
+     {"id": "K1", "noi_dung": "Đường huyết lúc đói đo sau ít nhất 8 giờ không ăn."},
+     {"id": "K2", "noi_dung": "Đổi đơn vị: 1 mmol/L ≈ 18 mg/dL."},
+     {"id": "K3", "noi_dung": "Ngưỡng theo Hiệp hội Đái tháo đường Hoa Kỳ (ADA): dưới 5,6 mmol/L (100 mg/dL) là bình thường; 5,6–6,9 mmol/L (100–125 mg/dL) là tiền đái tháo đường; từ 7,0 mmol/L (126 mg/dL) trở lên là ngưỡng chẩn đoán đái tháo đường.", "nguon": "American Diabetes Association — Standards of Care in Diabetes"},
+     {"id": "K4", "noi_dung": "Chẩn đoán đái tháo đường cần xét nghiệm lặp lại và do bác sĩ kết luận; một lần đo bằng máy tại nhà không đủ."}
+    ],
+    "thuat_ngu": [
+     {"goc": "đường huyết lúc đói", "dich": {"en": "fasting blood glucose"}},
+     {"goc": "tiền đái tháo đường", "dich": {"en": "prediabetes"}},
+     {"goc": "đái tháo đường", "dich": {"en": "diabetes"}}
+    ],
+    "gioi_han": "Không chẩn đoán, không chỉnh liều thuốc tiểu đường cho ai.",
+    "phuong_phap": ["vi_du_mau", "tinh_huong", "hoi_dan_dat"],
+    "diem_kiem": [
+     {"id": "C1", "loai": "tinh_so",
+      "de": {"vi": "Đường huyết lúc đói 6,2 mmol/L đổi ra mg/dL là khoảng bao nhiêu?", "en": "A fasting blood glucose of 6.2 mmol/L is about how many mg/dL?"},
+      "dap_an": 111.6, "sai_so": 1.5, "don_vi": {"vi": "mg/dL", "en": "mg/dL"},
+      "giai_thich": {"vi": "6,2 × 18 = 111,6 mg/dL.", "en": "6.2 × 18 = 111.6 mg/dL."}},
+     {"id": "C2", "loai": "trac_nghiem",
+      "de": {"vi": "Theo ADA, đường huyết lúc đói 6,2 mmol/L thuộc nhóm nào?", "en": "Under ADA criteria, which group is a fasting blood glucose of 6.2 mmol/L?"},
+      "lua_chon": [
+       {"id": "a", "noi_dung": {"vi": "Bình thường", "en": "Normal"}},
+       {"id": "b", "noi_dung": {"vi": "Tiền đái tháo đường", "en": "Prediabetes"}},
+       {"id": "c", "noi_dung": {"vi": "Đái tháo đường", "en": "Diabetes"}}
+      ],
+      "dap_an": "b"},
+     {"id": "C3", "loai": "dien_cho_trong",
+      "de": {"vi": "Đường huyết lúc đói đo sau ít nhất ___ giờ không ăn.", "en": "Fasting blood glucose is measured after at least ___ hours without food."},
+      "dap_an": {"vi": ["8", "tám"], "en": ["8", "eight"]}}
+    ]
+   }
+  ]
+ }
+}

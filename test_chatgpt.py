@@ -38,6 +38,7 @@ def ung_dung(tmp_path, monkeypatch):
     monkeypatch.setenv("ADMIN_MAT_KHAU", "mat-khau-admin")
     for k in ("DULICH_KHO", "CHO_LOCALHOST", "CHO_TEN_TU_DO"):
         monkeypatch.delenv(k, raising=False)
+    kho._ghi_json(tmp_path / "_seed_kt.json", {})     # bộ test này chỉ về bài luyện nói; khoá kiến thức ở test_kien_thuc.py
     kho.ghi_sp({"ma": "EN-T", "ten": "Bài thử", "master_prompt": "Nhà hàng.", "giaotrinh": GT1})
     kho.xuat_ban("EN-T")
     sp = kho.doc_sp("EN-T")
@@ -268,7 +269,9 @@ def test_buoi_hoc_ghi_vao_kho_chung(ung_dung):
                                                  "clientInfo": {"name": "t", "version": "1"}})
             assert "start_lesson" in r.json()["result"]["instructions"]
             ten = [t["name"] for t in (await goi(c, tok, "tools/list")).json()["result"]["tools"]]
-            assert ten == ["get_profile", "list_lessons", "start_lesson", "check_answer", "save_progress"]
+            # năm tool cũ giữ nguyên tên (kết nối đang có không hỏng) + ba tool của khoá kiến thức
+            assert {"get_profile", "list_lessons", "start_lesson", "check_answer", "save_progress",
+                    "get_step", "render_page", "submit_checkpoint", "report_content"} == set(ten)
             p = (await tool(c, tok, "get_profile"))["structuredContent"]
             assert p["name"] == "Bé An"
             hv = kho.hv_tu_ma(ma)[0]

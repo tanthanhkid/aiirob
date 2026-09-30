@@ -93,9 +93,12 @@ GT = {"ten": "Bài", "ket": "Hết", "nut": [{"id": "n01", "bot": "Nói: Hi.", "
 
 
 def test_san_pham_ban_tien_do_qua_redis(rg):
-    kho.seed()                                        # nạp giaotrinh.json từ ĐĨA vào Redis
-    assert [d["ma"] for d in kho.ds_san_pham()] == ["EN-DL"]
-    assert kho.doc_nhom("EN")["khoi"]
+    kho.seed()                                        # nạp giaotrinh.json + khoá kiến thức mẫu từ ĐĨA vào Redis
+    assert {d["ma"] for d in kho.ds_san_pham()} == {"EN-DL", "TC-CB", "YT-01"}
+    assert kho.doc_nhom("EN")["khoi"] and kho.doc_nhom("YT")["khoi"]
+    assert kho.doc_sp("TC-CB")["ban"] == 1 and kho.doc_ban("YT-01", 1)["giaotrinh"]["nut"]
+    kho.seed()                                        # lần khởi động lạnh thứ hai: không nạp lại
+    assert len(kho.ds_san_pham()) == 3
     kho.ghi_sp({"ma": "EN-R", "ten": "Redis", "giaotrinh": GT})
     kho.xuat_ban("EN-R")
     gt, ban, _ = kho.giao_trinh_cho("Bé An", "EN-R")
