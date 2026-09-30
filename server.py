@@ -21,6 +21,7 @@ import hmac
 import json
 import os
 import pathlib
+import re
 import sys
 import time
 
@@ -48,6 +49,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect  # noqa: E402
 
 import engine  # noqa: E402
 import kho  # noqa: E402
+import admin_kt  # noqa: E402
 import khoi  # noqa: E402
 import kien_thuc  # noqa: E402
 import luat  # noqa: E402
@@ -445,6 +447,8 @@ class Admin:
 
     async def xu_ly(self, m):
         loai = m.get("type")
+        if admin_kt.la_lenh(loai):                    # khoá kiến thức, lớp, giáo viên, phương pháp, duyệt trang
+            return await admin_kt.xu_ly(self, m)
         if loai == "ds":
             await self.gui({"type": "ds", "ds": kho.ds_san_pham()})
 
@@ -455,6 +459,12 @@ class Admin:
             sp = m["sp"]
             if not (sp.get("ma") or "").strip():
                 return await self.gui({"type": "loi", "text": "Thiếu mã sản phẩm"})
+            # Ô mã từng nhận "tài chính" (dấu cách, chữ có dấu, tên để trống): mã là thứ học viên
+            # và ChatGPT truyền qua lại, phải gõ lại được
+            if m.get("moi") and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{1,19}", sp["ma"].strip()):
+                return await self.gui({"type": "loi", "text": "Mã sản phẩm: 2–20 ký tự, chỉ chữ không dấu, số, - và _ (vd. TC-CB)"})
+            if m.get("moi") and not (sp.get("ten") or "").strip():
+                return await self.gui({"type": "loi", "text": "Thiếu tên sản phẩm"})
             cu = kho.doc_sp(sp["ma"])
             if m.get("moi") and cu:
                 # Tạo mới trùng mã từng ĐÈ MẤT tên và master prompt của bản đang xuất bản,
@@ -469,13 +479,23 @@ class Admin:
                     return await self.gui({"type": "loi", "text": "Khối L2 không hợp lệ:\n"
                                                                  + "\n".join("• " + e for e in loi)})
             cu.update({k: sp[k] for k in ("ma", "ten", "master_prompt", "so_nut", "bac",
-                                          "nhom", "khoi") if k in sp})
+                                          "nhom", "khoi", "kieu", "linh_vuc", "ngon_ngu_nguon",
+                                          "phuong_phap_mac_dinh", "diem_kiem_chua_dich", "an_toan",
+                                          "doi_tuong", "tai_lieu") if k in sp})
+            if cu.get("kieu") == "kien_thuc":
+                if cu.get("linh_vuc") and cu["linh_vuc"] not in kien_thuc.LINH_VUC:
+                    return await self.gui({"type": "loi", "text": f"Lĩnh vực: {', '.join(kien_thuc.LINH_VUC)}"})
+                if cu.get("diem_kiem_chua_dich") and cu["diem_kiem_chua_dich"] not in kien_thuc.CHINH_SACH_CHUA_DICH:
+                    return await self.gui({"type": "loi", "text": "Chính sách chưa dịch: chan hoặc hien_nguon"})
+                cu.setdefault("ngon_ngu_ho_tro", [kien_thuc.nguon_cua(cu)])
             await self.gui({"type": "da_luu", "sp": kho.ghi_sp(cu)})
 
         elif loai == "sinh":
             sp = kho.doc_sp(m["ma"])
             if not sp:
                 return await self.gui({"type": "loi", "text": "Không có sản phẩm này"})
+            if sp.get("kieu") == "kien_thuc":
+                return await admin_kt.xu_ly(self, {**m, "type": "kt_sinh"})
             hn, chu = kho.khoi_cho(sp)
             if not hn:
                 return await self.gui({"type": "loi", "text": "Master prompt còn trống"})
@@ -517,7 +537,8 @@ class Admin:
             for k in ("ten", "ket"):              # sửa tên bài / lời kết
                 if k in m:
                     gt[k] = m[k]
-            loi = soan.kiem(gt)
+            loi = (kien_thuc.kiem(gt, kien_thuc.nguon_cua(sp)) if kien_thuc.la_kien_thuc(sp)
+                   else soan.kiem(gt))
             if loi:                               # cùng cổng chặn với lúc sinh: sửa tay cũng không được phá
                 return await self.gui({"type": "loi", "text": "Sửa xong nhưng giáo trình không hợp lệ:\n"
                                                              + "\n".join("• " + e for e in loi)})
@@ -527,7 +548,8 @@ class Admin:
             sp = kho.doc_sp(m["ma"])
             if not sp or not (sp.get("giaotrinh") or {}).get("nut"):
                 return await self.gui({"type": "loi", "text": "Chưa có giáo trình để xuất bản"})
-            loi = soan.kiem(sp["giaotrinh"])
+            loi = (kien_thuc.kiem(sp["giaotrinh"], kien_thuc.nguon_cua(sp)) if kien_thuc.la_kien_thuc(sp)
+                   else soan.kiem(sp["giaotrinh"]))
             if loi:
                 return await self.gui({"type": "loi", "text": "Giáo trình không hợp lệ:\n"
                                                              + "\n".join("• " + e for e in loi)})
@@ -881,6 +903,53 @@ def link_rieng(req):
     return RedirectResponse("/#ma=" + kho.chuan_ma(req.path_params["ma"])[:8], 302)
 
 
+# ---------------------------------------------------------------- trang phụ: pháp lý, giáo viên, xem thử widget
+
+COOKIE_GV = "dulich_gv"
+SONG_GV = 12 * 3600
+
+
+async def trang_widget_admin(req: Request):
+    """Widget học cho khung "Xem thử" ở /admin — cùng tệp ChatGPT nhận, admin đóng vai host."""
+    if not admin_mo(req.cookies.get(COOKIE_ADMIN)):
+        return PlainTextResponse("Cần đăng nhập /admin", 401)
+    return _html("widget/hoc.html")
+
+
+def _gv_tu_cookie(req: Request) -> dict | None:
+    import oauth
+    d = oauth.doc(req.cookies.get(COOKIE_GV, ""), "gv")
+    gv = kho.doc_gv(d["gv"]) if d else None
+    return gv if gv and gv.get("trang_thai") == "hoat_dong" else None
+
+
+async def trang_giao_vien(req: Request):
+    import oauth
+    import trang_phu
+    if req.method == "GET":
+        gv = _gv_tu_cookie(req)
+        return HTMLResponse(trang_phu.gv_trang(gv) if gv else trang_phu.gv_dang_nhap(),
+                            headers={"Cache-Control": "no-store"})
+    ip = "gv:" + oauth.ip_cua(req)
+    if oauth.bi_khoa(ip):
+        return HTMLResponse(trang_phu.gv_dang_nhap("Sai nhiều lần. Chờ 15 phút rồi thử lại."), 429)
+    f = await req.form()
+    gv = kho.doc_gv(str(f.get("ma", "")))
+    if not gv or gv.get("trang_thai") != "hoat_dong":
+        oauth.ghi_sai(ip)
+        return HTMLResponse(trang_phu.gv_dang_nhap("Mã giáo viên không đúng."), 401)
+    r = RedirectResponse("/giao-vien", 303)
+    r.set_cookie(COOKIE_GV, oauth.ky({"gv": kho.chuan_ma(gv["ma"])}, "gv", SONG_GV), max_age=SONG_GV,
+                 httponly=True, samesite="strict", secure=oauth.goc().startswith("https://"), path="/giao-vien")
+    return r
+
+
+async def thoat_giao_vien(req: Request):
+    r = RedirectResponse("/giao-vien", 303)
+    r.delete_cookie(COOKIE_GV, path="/giao-vien")
+    return r
+
+
 # ---------------------------------------------------------------- MCP (plugin ChatGPT)
 
 class McpApp:
@@ -929,6 +998,9 @@ def _tuyen():
         Route("/admin/do", do_duong),
         Route("/tokens.css", lambda r: _html("tokens.css", "text/css")),
         Route("/healthz", lambda r: PlainTextResponse("ok")),
+        Route("/quyen-rieng-tu", lambda r: HTMLResponse(__import__("trang_phu").QUYEN_RIENG_TU)),
+        Route("/dieu-khoan", lambda r: HTMLResponse(__import__("trang_phu").DIEU_KHOAN)),
+        Route("/admin/widget", trang_widget_admin),
         WebSocketRoute("/ws", ws_hoc),
         WebSocketRoute("/ws-admin", ws_admin),
     ]
@@ -945,6 +1017,9 @@ def _tuyen():
             Route("/nho-ma", oauth.nho_ma, methods=["POST"]),
             Route("/token", oauth.doi_token, methods=["POST"]),
             Route("/mcp", McpApp(), methods=["GET", "POST", "DELETE"]),
+            # giáo viên dùng cùng khoá ký BI_MAT nên chỉ bật khi đã cấu hình OAuth
+            Route("/giao-vien", trang_giao_vien, methods=["GET", "POST"]),
+            Route("/giao-vien/thoat", thoat_giao_vien),
         ]
     return t
 

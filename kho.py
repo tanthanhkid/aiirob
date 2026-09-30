@@ -955,7 +955,27 @@ def _bao_loi_dir() -> pathlib.Path:
 def ghi_trang(d: dict) -> dict:
     d = {**d, "luc": bay_gio()}
     _ghi_json(_trang_dir() / f"{an_toan(d['id'])}.json", d)
+    # Danh sách 200 trang gần nhất để admin duyệt mẫu mà không phải đọc hết kho trang
+    # (MGET cả nghìn trang mỗi lần mở bảng là quá nặng). Hai trang ghi cùng lúc có thể làm rơi
+    # một dòng khỏi danh sách — chấp nhận được: trang vẫn nằm nguyên trong kho.
+    p = DU_LIEU / "trang_gan_day.json"
+    try:
+        ds = json.loads(_doc(p)) if _co(p) else []
+    except Exception:
+        ds = []
+    ds.insert(0, {"id": d["id"], "luc": d["luc"], "lesson": d.get("lesson"), "node_id": d.get("node_id"),
+                  "lang": d.get("lang"), "phuong_phap": d.get("phuong_phap"), "so_khoi": len(d.get("blocks") or []),
+                  "canh_bao": len(d.get("canh_bao") or [])})
+    _ghi_json_list(p, ds[:200])
     return d
+
+
+def trang_gan_day() -> list[dict]:
+    p = DU_LIEU / "trang_gan_day.json"
+    try:
+        return json.loads(_doc(p)) if _co(p) else []
+    except Exception:
+        return []
 
 
 def doc_trang(trang_id: str) -> dict | None:
@@ -994,3 +1014,180 @@ def ds_bao_loi() -> list[dict]:
 
 def xong_bao_loi(trang_id: str) -> bool:
     return _xoa(_bao_loi_dir() / f"{an_toan(trang_id)}.json")
+
+
+# ---------------------------------------------------------------- lớp và mã lớp (L2)
+#
+# Trước đây admin phải tạo tay TỪNG học viên. Lớp gom một bộ khoá, số chỗ và hạn dùng dưới MỘT
+# mã lớp: học viên tự nhập mã lớp + tên ở trang đăng nhập → được tạo ID, cấp quyền các khoá của
+# lớp, và nhận mã cá nhân như mọi người. Mã lớp chỉ là cửa vào; sau đó danh tính vẫn là ID.
+# Chỗ ngồi đếm bằng bộ đếm nguyên tử (`luu_tru.dem`), không phải đọc–cộng–ghi: hai người bấm
+# cùng lúc vào chỗ cuối cùng thì chỉ một người vào.
+
+def _p_lop(ma: str) -> pathlib.Path:
+    return DU_LIEU / "lop" / f"{chuan_ma(ma)}.json"
+
+
+def doc_lop(ma: str) -> dict | None:
+    p = _p_lop(ma)
+    if not chuan_ma(ma) or not _co(p):
+        return None
+    try:
+        d = json.loads(_doc(p))
+    except Exception:
+        return None
+    d["da_dung"] = luu_tru.doc_so(f"lop_cho:{chuan_ma(ma)}")
+    return d
+
+
+def ds_lop() -> list[dict]:
+    out = []
+    for p, chu in _doc_het(DU_LIEU / "lop"):
+        try:
+            d = json.loads(chu)
+        except Exception:
+            continue
+        d["da_dung"] = luu_tru.doc_so(f"lop_cho:{p.stem}")
+        out.append(d)
+    return sorted(out, key=lambda d: d.get("tao_luc", ""), reverse=True)
+
+
+def _kiem_lop(ten, bai, so_cho, han) -> str:
+    ten = _gon(ten or "")[:80]
+    if not ten:
+        raise ValueError("Thiếu tên lớp")
+    if bai != "tat_ca" and (not isinstance(bai, list) or not bai):
+        raise ValueError("Lớp cần ít nhất một khoá, hoặc «tat_ca»")
+    if not isinstance(so_cho, int) or not 1 <= so_cho <= 5000:
+        raise ValueError("Số chỗ từ 1 đến 5000")
+    if han and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", han):
+        raise ValueError("Hạn dùng dạng YYYY-MM-DD")
+    return ten
+
+
+def tao_lop(ten: str, bai, so_cho: int, han: str = "", giao_vien: list[str] | None = None) -> dict:
+    ten = _kiem_lop(ten, bai, so_cho, han)
+    import secrets
+    for _ in range(20):
+        ma = "".join(secrets.choice(CHU_MA) for _ in range(8))
+        if not _co(_p_lop(ma)) and not _co(_p_mm(ma)):     # không trùng cả mã cá nhân: gõ nhầm ô vẫn không lẫn người
+            break
+    else:
+        raise RuntimeError("không sinh được mã lớp")
+    d = {"ma": hien_ma(ma), "ten": ten, "bai": bai, "so_cho": so_cho, "han": han or "",
+         "trang_thai": "hoat_dong", "giao_vien": giao_vien or [], "tao_luc": bay_gio()}
+    _ghi_json(_p_lop(ma), d)
+    return {**d, "da_dung": 0}
+
+
+def sua_lop(ma: str, **doi) -> dict | None:
+    d = doc_lop(ma)
+    if not d:
+        return None
+    d.pop("da_dung", None)
+    for k in ("ten", "bai", "so_cho", "han", "trang_thai", "giao_vien"):
+        if k in doi and doi[k] is not None:
+            d[k] = doi[k]
+    _kiem_lop(d["ten"], d["bai"], d["so_cho"], d["han"])
+    if d["trang_thai"] not in ("hoat_dong", "dong"):
+        raise ValueError("trạng thái lớp: hoat_dong hoặc dong")
+    d["sua_luc"] = bay_gio()
+    _ghi_json(_p_lop(ma), d)
+    return doc_lop(ma)
+
+
+def vao_lop(ma_lop: str, ten: str) -> tuple[dict | None, str]:
+    """Học viên tự vào lớp → (bản ghi học viên có mã cá nhân | None, lý do)."""
+    lop = doc_lop(ma_lop)
+    if not lop:
+        return None, "Mã lớp không đúng"
+    if lop.get("trang_thai") != "hoat_dong":
+        return None, "Lớp đã đóng đăng ký"
+    if lop.get("han") and lop["han"] < time.strftime("%Y-%m-%d"):
+        return None, "Mã lớp đã hết hạn"
+    if not _gon(ten or ""):
+        return None, "Cần nhập tên của bạn"
+    so = luu_tru.dem(f"lop_cho:{chuan_ma(ma_lop)}", 10 * 365 * 86400)
+    if so > lop["so_cho"]:
+        return None, "Lớp đã đủ chỗ"
+    hv = tao_hv(ten, ghi_chu=f"tự vào lớp {lop['ten']} ({lop['ma']})")
+    hv["lop"] = [lop["ma"]]
+    _ghi_json(_p_hv(hv["id"]), hv)
+    if lop["bai"] == "tat_ca":
+        q = [{"pham_vi": "tat_ca", "trang_thai": "hoat_dong", "nguon": f"lop:{lop['ma']}"}]
+    else:
+        q = [{"ma": m, "trang_thai": "hoat_dong", "nguon": f"lop:{lop['ma']}"} for m in lop["bai"]]
+    ghi_quyen(hv["id"], q)
+    return hv, ""
+
+
+def hv_cua_lop(ma_lop: str) -> list[dict]:
+    m = hien_ma(chuan_ma(ma_lop))
+    return [d for d in ds_hv() if m in (d.get("lop") or [])]
+
+
+def dat_ngon_ngu_hv(hv: str, lang: str):
+    """L4: nhớ ngôn ngữ học viên hay dùng. Chỉ ghi khi đổi — mỗi get_step một lần ghi là phí."""
+    d = doc_hv(hv)
+    if d and lang and d.get("ngon_ngu") != lang:
+        d["ngon_ngu"] = lang
+        _ghi_json(_p_hv(hv), d)
+
+
+# ---------------------------------------------------------------- giáo viên (L3)
+#
+# Giáo viên KHÔNG vào /admin (một mật khẩu chung, có quyền xoá). Họ có mã riêng, xem được tiến
+# độ và hàng báo lỗi của đúng các lớp được giao, ở trang /giao-vien — chỉ đọc.
+
+def _p_gv(ma: str) -> pathlib.Path:
+    return DU_LIEU / "giao_vien" / f"{chuan_ma(ma)}.json"
+
+
+def tao_gv(ten: str) -> dict:
+    ten = _gon(ten or "")[:60]
+    if not ten:
+        raise ValueError("Thiếu tên giáo viên")
+    import secrets
+    for _ in range(20):
+        ma = "".join(secrets.choice(CHU_MA) for _ in range(10))
+        if not _co(_p_gv(ma)):
+            break
+    d = {"ma": ma[:5] + "-" + ma[5:], "ten": ten, "trang_thai": "hoat_dong", "tao_luc": bay_gio()}
+    _ghi_json(_p_gv(ma), d)
+    return d
+
+
+def doc_gv(ma: str) -> dict | None:
+    p = _p_gv(ma)
+    if not chuan_ma(ma) or not _co(p):
+        return None
+    try:
+        return json.loads(_doc(p))
+    except Exception:
+        return None
+
+
+def ds_gv() -> list[dict]:
+    out = []
+    for _p, chu in _doc_het(DU_LIEU / "giao_vien"):
+        try:
+            out.append(json.loads(chu))
+        except Exception:
+            continue
+    return sorted(out, key=lambda d: d.get("ten", ""))
+
+
+def dat_trang_thai_gv(ma: str, trang_thai: str) -> dict | None:
+    d = doc_gv(ma)
+    if not d:
+        return None
+    d["trang_thai"] = trang_thai
+    _ghi_json(_p_gv(ma), d)
+    return d
+
+
+def lop_cua_gv(ma_gv: str) -> list[dict]:
+    m = doc_gv(ma_gv)
+    if not m:
+        return []
+    return [l for l in ds_lop() if m["ma"] in (l.get("giao_vien") or [])]

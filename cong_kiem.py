@@ -159,7 +159,8 @@ def kiem_trang(sp: dict, buoc: dict, lang: str, blocks: list[dict], hv_da_dat: l
         loi.append(f"trang dài {tong_chu} ký tự, tối đa {TOI_DA_CHU_CA_TRANG} — tách thành hai trang")
 
     # thuật ngữ: học bằng ngôn ngữ khác nguồn mà vẫn để nguyên thuật ngữ gốc
-    if lang != nguon:
+    duyet = kien_thuc.da_duyet(sp, lang)
+    if lang != nguon and duyet:
         toan_van = " ".join(s for b in blocks for s in _chu_trong(b)).casefold()
         for t in kien_thuc.thuat_ngu_theo(nut, lang, nguon):
             if t["goc"].casefold() in toan_van and t["dich"].casefold() not in toan_van:
@@ -169,7 +170,7 @@ def kiem_trang(sp: dict, buoc: dict, lang: str, blocks: list[dict], hv_da_dat: l
 
     ra = []
     if sp.get("an_toan"):
-        an = kien_thuc.chu(sp["an_toan"], lang, nguon)
+        an = kien_thuc.chu(sp["an_toan"], lang, nguon) if duyet else None
         if an is None:
             an = kien_thuc.chu_hoac_nguon(sp["an_toan"], nguon, nguon)
             canh_bao.append(f"khối an toàn chưa có bản dịch đã duyệt sang «{lang}», đang hiện bằng «{nguon}»")
@@ -178,7 +179,7 @@ def kiem_trang(sp: dict, buoc: dict, lang: str, blocks: list[dict], hv_da_dat: l
         t = b["type"]
         if t == "diem_kiem":
             d = dk_theo[b["ref"]]
-            if kien_thuc.dk_du_ban_dich(d, lang, nguon):
+            if duyet and kien_thuc.dk_du_ban_dich(d, lang, nguon):
                 ra.append({"type": "diem_kiem", **kien_thuc.dk_cho_hoc_vien(d, lang, nguon)})
             elif chinh_sach == "hien_nguon" and d.get("loai") != "dien_cho_trong":
                 ra.append({"type": "thong_bao", "noi_dung": _chua_dich(lang, nguon, hien=True)})
@@ -203,11 +204,11 @@ def kiem_trang(sp: dict, buoc: dict, lang: str, blocks: list[dict], hv_da_dat: l
     trang = {
         "id": "pg_" + secrets.token_hex(6),
         "lesson": sp["ma"], "node_id": nut["id"], "lang": lang,
-        "tieu_de": kien_thuc.chu_hoac_nguon(nut.get("ten"), lang, nguon),
+        "tieu_de": kien_thuc.chu_hoac_nguon(nut.get("ten"), lang if duyet else nguon, nguon),
         "khoa": sp.get("ten") or sp["ma"],
         "linh_vuc": sp.get("linh_vuc") if sp.get("linh_vuc") in kien_thuc.LINH_VUC else "khac",
         "phuong_phap": {"ma": pp["ma"], "ten": phuong_phap.ten(pp, lang)},
-        "thuat_ngu": kien_thuc.thuat_ngu_theo(nut, lang, nguon),
+        "thuat_ngu": kien_thuc.thuat_ngu_theo(nut, lang, nguon) if duyet else [],
         "da_dat": list(hv_da_dat),
         "blocks": ra,
     }

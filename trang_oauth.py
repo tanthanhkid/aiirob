@@ -30,7 +30,7 @@ def _e(s) -> str:
 
 
 def _khung(than: str) -> str:
-    ten = _e(os.environ.get("TEN_TRO_LY", "Luyện nói dulich"))
+    ten = _e(os.environ.get("TEN_TRO_LY", "AiiRob"))
     return (f'<!doctype html><html lang="vi"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<meta name="referrer" content="no-referrer">'
@@ -43,7 +43,7 @@ def _an(y: dict) -> str:
 
 
 def _tieu_de(y: dict) -> str:
-    return (f'<h1>{_e(os.environ.get("TEN_TRO_LY", "Luyện nói dulich"))}</h1>'
+    return (f'<h1>{_e(os.environ.get("TEN_TRO_LY", "AiiRob"))}</h1>'
             f'<p class="phu">Kết nối với {_e(y.get("ten_client") or "ChatGPT")}.</p>')
 
 
@@ -72,7 +72,33 @@ def _form_ma(y: dict) -> str:
             '<button type="submit">Tiếp tục</button></form>')
 
 
-def nhap_ma(y: dict, loi="", nho: dict | None = None) -> str:
+def _form_lop(y: dict, mo: bool) -> str:
+    return (f'<details{" open" if mo else ""}><summary>Lần đầu vào học? Nhập mã lớp</summary>'
+            f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="lop">'
+            '<label for="ma_lop">Mã lớp</label>'
+            '<input id="ma_lop" name="ma_lop" type="text" required maxlength="20" autocomplete="off" '
+            'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH">'
+            '<label for="ten">Tên của bạn</label>'
+            '<input id="ten" name="ten" type="text" required maxlength="60" autocomplete="name">'
+            '<button type="submit" class="phu">Vào lớp</button></form></details>')
+
+
+def _chan_trang() -> str:
+    return ('<p class="cuoi"><a href="/quyen-rieng-tu" target="_blank" rel="noopener">Quyền riêng tư</a> · '
+            '<a href="/dieu-khoan" target="_blank" rel="noopener">Điều khoản</a></p>')
+
+
+def da_vao_lop(ten: str, ma: str, url_tiep: str) -> str:
+    """Màn sau khi tự vào lớp: cho học viên chép mã cá nhân rồi mới quay về ChatGPT."""
+    return _khung(f'<h1>Chào {_e(ten)}, bạn đã vào lớp</h1>'
+                  '<p class="phu">Đây là mã học viên của riêng bạn. Lưu lại: lần sau đăng nhập ở máy khác sẽ cần.</p>'
+                  f'<p style="font:700 28px ui-monospace,Menlo,monospace;letter-spacing:.12em;text-align:center;margin:18px 0">{_e(ma)}</p>'
+                  f'<a href="{_e(url_tiep)}" style="display:block;text-align:center;margin-top:20px;padding:12px;border-radius:10px;'
+                  'background:var(--chinh);color:var(--chinh-chu);font-weight:600;text-decoration:none">Tiếp tục về ChatGPT</a>'
+                  + _chan_trang())
+
+
+def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_lop: bool = False) -> str:
     """Màn đăng nhập duy nhất. `nho` = người trình duyệt này đã từng vào học (cookie): một nút
     là xong, ô mã lui vào "Không phải bạn?". Bài học chọn sau, ngay trong ChatGPT."""
     bao = f'<div class="loi" role="alert">{_e(loi)}</div>' if loi else ""
@@ -81,11 +107,12 @@ def nhap_ma(y: dict, loi="", nho: dict | None = None) -> str:
                 + f'<p class="chao">Xin chào, <b>{_e(nho["ten"])}</b>.</p>'
                 + f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="nho">'
                 f'<button type="submit">Tiếp tục với tên {_e(nho["ten"])}</button></form>'
-                + '<details><summary>Không phải bạn? Nhập mã khác</summary>' + _form_ma(y) + '</details>')
+                + '<details><summary>Không phải bạn? Nhập mã khác</summary>' + _form_ma(y) + '</details>'
+                + _form_lop(y, mo_lop))
     else:
-        than = (_tieu_de(y) + bao + _form_ma(y)
+        than = (_tieu_de(y) + bao + _form_ma(y) + _form_lop(y, mo_lop)
                 + '<p class="cuoi">Mã có trong tin nhắn hoặc link người phụ trách lớp gửi bạn.</p>')
-    return _khung(than + f"<script>{JS_KIEM}</script>")
+    return _khung(than + _chan_trang() + f"<script>{JS_KIEM}</script>")
 
 
 def loi(thong_diep: str) -> str:

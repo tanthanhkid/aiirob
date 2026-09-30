@@ -250,6 +250,32 @@ def test_token_dung_lai_refresh_thu_hoi(ung_dung):
     chay(f())
 
 
+def test_refresh_xoay_vong_va_dung_lai_thi_thu_hoi_ca_ho(ung_dung, monkeypatch):
+    """L1: mỗi lần refresh cấp refresh mới. Dùng lại cái cũ trong ân hạn (ChatGPT gửi lại do
+    lỗi mạng) vẫn được; quá ân hạn thì thu hồi CẢ HỌ, kể cả refresh mới nhất."""
+    import oauth
+
+    async def f():
+        async with khach(ung_dung) as c:
+            tok, cid, _, _ = await lay_token(c, ma_cua("Xoay Vòng"))
+            a = tok["refresh_token"]
+
+            async def doi(rt):
+                return await c.post("/token", data={"grant_type": "refresh_token", "refresh_token": rt, "client_id": cid})
+            r1 = await doi(a)
+            b = r1.json()["refresh_token"]
+            assert r1.status_code == 200 and b != a
+            assert (await doi(a)).status_code == 200                  # dùng lại trong ân hạn: cho qua
+            monkeypatch.setattr(oauth, "AN_HAN_REFRESH", 0)           # từ đây ân hạn hết ngay
+            r2 = await doi(b)
+            cc = r2.json()["refresh_token"]
+            assert r2.status_code == 200
+            r = await doi(b)                                           # b dùng lại quá ân hạn
+            assert r.status_code == 400 and "thu hồi" in r.json()["error_description"]
+            assert (await doi(cc)).status_code == 400                  # cả họ chết theo
+    chay(f())
+
+
 def test_token_sai_aud_bi_tu_choi(ung_dung):
     import oauth
     tok = oauth.ky({"hv": "An", "mm": "x", "cid": "x"}, "access", 60, aud="https://khac.example/mcp")

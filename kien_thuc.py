@@ -47,6 +47,12 @@ def ho_tro_cua(sp: dict) -> list[str]:
     return ds if n in ds else [n, *ds]
 
 
+def da_duyet(sp: dict, lang: str) -> bool:
+    """Ngôn ngữ đã được admin DUYỆT bản dịch chưa. Bản dịch nháp (LLM dịch, chưa ai đọc) có
+    thể nằm sẵn trong kịch bản, nhưng không được chạm tới học viên: đề dịch sai là chấm oan."""
+    return lang == nguon_cua(sp) or lang in (sp.get("ngon_ngu_ho_tro") or [])
+
+
 def chuan_lang(lang: str | None, sp: dict) -> str:
     """`en-US` → `en`. Trống thì lấy ngôn ngữ nguồn."""
     l = (lang or "").strip().lower().replace("_", "-").split("-")[0]
@@ -216,8 +222,8 @@ def _kiem_dk(d: dict, nid: str, nguon: str) -> list[str]:
             loi.append(f"{ten}: đáp án trỏ tới mục phải không có")
     elif loai == "dien_cho_trong":
         cac_de = _cac_chu(d.get("de"))
-        if not cac_de or any("___" not in s for s in cac_de):
-            loi.append(f"{ten}: đề điền chỗ trống phải có «___» ở mọi ngôn ngữ")
+        if not cac_de or any(s.count("___") != 1 for s in cac_de):
+            loi.append(f"{ten}: đề điền chỗ trống phải có ĐÚNG MỘT «___» ở mọi ngôn ngữ (widget và server chấm một chỗ trống)")
         nhan = da.get(nguon) if isinstance(da, dict) else da
         if not isinstance(nhan, list) or not nhan or not all(isinstance(s, str) and s.strip() for s in nhan):
             loi.append(f"{ten}: đáp án điền chỗ trống là danh sách chữ chấp nhận (theo ngôn ngữ)")

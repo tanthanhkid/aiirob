@@ -324,13 +324,17 @@ async def nho_ma(req: Request) -> Response:
     return dat_nho(JSONResponse({"ok": True}), hv, dau_ma(ma))
 
 
-def _cap_code(y: dict, hv: str, mm: str) -> Response:
+def _tham_code(y: dict, hv: str, mm: str) -> dict:
     code = ky({"hv": hv, "mm": mm, "cid": bam(y["client_id"]), "ru": y["redirect_uri"],
                "cc": y["code_challenge"], "res": y["resource"], "scope": PHAM_VI}, "code", SONG_MA)
     tham = {"code": code, "iss": issuer()}
     if y["state"]:
         tham["state"] = y["state"]
-    return dat_nho(_ve(y["redirect_uri"], tham), hv, mm)
+    return tham
+
+
+def _cap_code(y: dict, hv: str, mm: str) -> Response:
+    return dat_nho(_ve(y["redirect_uri"], _tham_code(y, hv, mm)), hv, mm)
 
 
 async def uy_quyen(req: Request) -> Response:
@@ -354,6 +358,19 @@ async def uy_quyen(req: Request) -> Response:
     ip = ip_cua(req)
     if bi_khoa(ip):
         return HTMLResponse(trang.nhap_ma(y, loi="Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."), 429)
+    if q.get("buoc") == "lop":
+        # L2: tự vào lớp bằng mã lớp. Tính vào CÙNG bộ đếm dò mã — mã lớp cũng là thứ đoán được.
+        hv_moi, ly_do = kho.vao_lop(str(q.get("ma_lop", "")), str(q.get("ten", "")))
+        if not hv_moi:
+            if ly_do == "Mã lớp không đúng":
+                ghi_sai(ip)
+            return HTMLResponse(trang.nhap_ma(y, loi=ly_do, mo_lop=True), 400)
+        mm = dau_ma(hv_moi["ma"])
+        url = y["redirect_uri"] + ("&" if "?" in y["redirect_uri"] else "?") + urllib.parse.urlencode(_tham_code(y, hv_moi["id"], mm))
+        # Không chuyển thẳng về ChatGPT: học viên phải THẤY mã cá nhân một lần, không thì lần sau
+        # (trình duyệt khác, trang web) họ không có gì để đăng nhập.
+        return dat_nho(HTMLResponse(trang.da_vao_lop(hv_moi["ten"], hv_moi["ma"], url),
+                                    headers={"Cache-Control": "no-store"}), hv_moi["id"], mm)
     ma = str(q.get("ma", ""))
     hv, ly_do = kho.hv_tu_ma(ma)
     if not hv:
@@ -369,8 +386,17 @@ def _loi_token(loi: str, mo_ta: str, ma=400) -> Response:
                         headers={"Cache-Control": "no-store"})
 
 
+AN_HAN_REFRESH = 60         # giây: ChatGPT gửi lại cùng refresh (lỗi mạng, hai tab) thì chưa coi là bị đánh cắp
+
+
 def _cap(m: dict) -> Response:
-    ton = {k: m[k] for k in ("hv", "mm", "cid")} | {"scope": PHAM_VI}
+    """Cấp access + refresh. `fam` là HỌ token: sinh ở lần đổi mã uỷ quyền, đi theo mọi lần
+    refresh sau. Refresh xoay vòng — mỗi lần dùng cấp cái mới — và một refresh cũ bị dùng
+    lại quá `AN_HAN_REFRESH` giây thì thu hồi CẢ HỌ (OAuth 2.1 §4.3.1): kẻ lấy được một
+    refresh token chỉ dùng được đến lần chủ thật refresh kế tiếp, rồi cả hai cùng bị đá ra —
+    chủ thật nhập lại mã là xong, kẻ kia thì hết đường."""
+    ton = {k: m[k] for k in ("hv", "mm", "cid")} | {"scope": PHAM_VI,
+                                                   "fam": m.get("fam") or secrets.token_urlsafe(9)}
     return JSONResponse({"access_token": ky(ton, "access", SONG_ACCESS, aud=resource()),
                          "token_type": "Bearer", "expires_in": SONG_ACCESS, "scope": PHAM_VI,
                          "refresh_token": ky(ton, "refresh", SONG_REFRESH)},
@@ -408,6 +434,17 @@ async def doi_token(req: Request) -> Response:
             return _loi_token("invalid_grant", "refresh token không hợp lệ")
         if not ma_con_hieu_luc(r["mm"], r["hv"]):
             return _loi_token("invalid_grant", "mã học viên đã bị thu hồi")
+        fam = r.get("fam")
+        if fam:                                     # token cấp trước khi có xoay vòng không mang fam: vẫn nhận
+            if luu_tru.doc_so(f"rt_ho_thu_hoi:{fam}"):
+                return _loi_token("invalid_grant", "phiên đăng nhập đã bị thu hồi, kết nối lại bằng mã học viên")
+            if luu_tru.dem(f"rt_da_dung:{r['jti']}", SONG_REFRESH + 60) > 1:
+                # dùng lại: trong ân hạn thì cho (dat_neu_chua trả False = khoá ân hạn còn), quá thì thu hồi cả họ
+                if luu_tru.dat_neu_chua(f"rt_an_han:{r['jti']}", AN_HAN_REFRESH):
+                    luu_tru.dem(f"rt_ho_thu_hoi:{fam}", SONG_REFRESH + 60)
+                    return _loi_token("invalid_grant", "refresh token đã dùng rồi — phiên bị thu hồi để an toàn")
+            else:
+                luu_tru.dat_neu_chua(f"rt_an_han:{r['jti']}", AN_HAN_REFRESH)
         return _cap(r)
 
     return _loi_token("unsupported_grant_type", "chỉ hỗ trợ authorization_code và refresh_token")

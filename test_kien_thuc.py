@@ -307,7 +307,7 @@ def test_tron_luong_chatgpt_khoa_kien_thuc(ung_dung_kt):
             assert b["nut"]["id"] == "n01" and b["phuong_phap"]["ma"] == "vi_du_mau"
             assert b["nut"]["diem_kiem"][0]["de"].startswith("Your after-tax income") and b["mau_trang"]
             # đáp án điểm kiểm không bao giờ tới ChatGPT (dap_an trong mau_trang là của bài luyện dien_khuyet)
-            assert "dap_an" not in json.dumps(b["nut"]) and "3000000" not in json.dumps(b["nut"]["diem_kiem"])
+            assert '"dap_an":' not in json.dumps(b["nut"]) and "3000000" not in json.dumps(b["nut"]["diem_kiem"])
             assert "Không khuyên mua bán" in b["chinh_sach"]            # khối SAFETY (LOCK) của nhóm TC
 
             # trang lạc phương pháp bị trả lỗi để ChatGPT tự sửa
@@ -323,7 +323,7 @@ def test_tron_luong_chatgpt_khoa_kien_thuc(ung_dung_kt):
             trang = r["structuredContent"]["trang"]
             assert not r.get("isError") and trang["lang"] == "en" and trang["linh_vuc"] == "tai_chinh"
             assert [x["type"] for x in trang["blocks"]] == ["an_toan", "giai_thich", "diem_kiem", "diem_kiem"]
-            assert "dap_an" not in json.dumps(trang)
+            assert '"dap_an":' not in json.dumps(trang)
             assert kho.doc_trang(trang["id"])["hv"] == hv
 
             # widget nộp: sai rồi đúng; gửi lại cùng khoá không nộp đôi

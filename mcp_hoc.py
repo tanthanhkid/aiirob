@@ -236,6 +236,7 @@ class Bai(BaseModel):
 class DsBai(BaseModel):
     hoc_vien: str
     bai: list[Bai] = Field(description="Most recently practised first.")
+    ngon_ngu_ua_dung: str | None = Field(default=None, description="Language this learner last studied in; teach in it unless they switch.")
 
 
 class MucLuc(BaseModel):
@@ -441,9 +442,10 @@ def _tdiep(lang: str) -> dict:
 
 def _nut_cho_chatgpt(sp: dict, nut: dict, lang: str, da_dat: list[str]) -> dict:
     nguon = kien_thuc.nguon_cua(sp)
+    duyet = kien_thuc.da_duyet(sp, lang)
     dk = []
     for d in nut.get("diem_kiem", []):
-        co = kien_thuc.dk_du_ban_dich(d, lang, nguon)
+        co = duyet and kien_thuc.dk_du_ban_dich(d, lang, nguon)
         x = kien_thuc.dk_cho_hoc_vien(d, lang if co else nguon, nguon)
         x["co_ban_dich"] = co
         dk.append(x)
@@ -455,9 +457,10 @@ def _nut_cho_chatgpt(sp: dict, nut: dict, lang: str, da_dat: list[str]) -> dict:
         "kien_thuc": [{"id": k["id"], "noi_dung": kien_thuc.chu_hoac_nguon(k.get("noi_dung"), lang, nguon),
                        **({"nguon": k["nguon"]} if k.get("nguon") else {})} for k in nut.get("kien_thuc", [])],
         "ngon_ngu_kien_thuc": nguon,
-        "thuat_ngu": kien_thuc.thuat_ngu_theo(nut, lang, nguon),
+        "thuat_ngu": kien_thuc.thuat_ngu_theo(nut, lang, nguon) if duyet else [],
+        "ngon_ngu_da_duyet": duyet,
         "gioi_han": kien_thuc.chu_hoac_nguon(nut.get("gioi_han"), lang, nguon),
-        "mo_phong": [kien_thuc.mo_phong_cho_hoc_vien(m, lang, nguon) for m in nut.get("mo_phong", []) or []],
+        "mo_phong": [kien_thuc.mo_phong_cho_hoc_vien(m, lang if duyet else nguon, nguon) for m in nut.get("mo_phong", []) or []],
         "diem_kiem": dk,
         "da_dat": da_dat,
     }
@@ -678,7 +681,8 @@ def list_lessons() -> Annotated[CallToolResult, DsBai]:
     if loi:
         return loi
     ds = ds_bai(n["hv"])
-    kq = DsBai(hoc_vien=kho.ten_hv(n["hv"]), bai=[Bai(**{k: d[k] for k in Bai.model_fields}) for d in ds])
+    kq = DsBai(hoc_vien=kho.ten_hv(n["hv"]), bai=[Bai(**{k: d[k] for k in Bai.model_fields}) for d in ds],
+               ngon_ngu_ua_dung=(kho.doc_hv(n["hv"]) or {}).get("ngon_ngu"))
     tom = ("; ".join(f"{d['ten']} ({d['ma']})" + (" — đã xong" if d["xong"] else
                                                    f" — đang ở phần {d['nut_i'] + 1}/{d['so_nut']}" if d["da_hoc"] else "")
                      for d in ds) or "Chưa được cấp bài nào.")
@@ -756,9 +760,11 @@ def get_step(
         b = _buoc_kt(n, sp, gt, ban, lang, node_id)
     except ValueError as e:
         return _loi(f"{e}.")
+    kho.dat_ngon_ngu_hv(n["hv"], lang)              # L4: lần sau list_lessons báo ngôn ngữ này
     pp = phuong_phap.doc(b["pp"])
     nut = b["nut"]
-    an = kien_thuc.chu_hoac_nguon(sp.get("an_toan"), lang, nguon) if sp.get("an_toan") else None
+    lang_duyet = lang if kien_thuc.da_duyet(sp, lang) else nguon
+    an = kien_thuc.chu_hoac_nguon(sp.get("an_toan"), lang_duyet, nguon) if sp.get("an_toan") else None
     kq = Buoc(
         san_pham=SanPham(ma=sp["ma"], ten=sp.get("ten") or sp["ma"]), ban=ban, lang=lang,
         linh_vuc=sp.get("linh_vuc") or "khac", vi_tri={"i": b["i"], "tong": b["tong"]},
