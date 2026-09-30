@@ -31,6 +31,13 @@ lại (workspace mới, đăng ký lại) và cho việc cập nhật.
 7. KHÔNG gửi lên Plugin Directory công khai.
 8. Thử theo `test-prompts.md`, cả chat lẫn Voice (Settings → Voice → Live).
 
+**Việc còn phải làm cho bản khoá kiến thức (30/09)**
+1. Deploy nhánh `hoc-kien-thuc` lên Vercel.
+2. Settings → Plugins → AiiRob → **Refresh tools**: tool mới `get_step`, `render_page`, `submit_checkpoint`,
+   `report_content`, tham số mới ở `start_lesson`, `check_answer`, `save_progress`.
+3. **Upload new version** gói 1.2.0 (`chatgpt/dist/luyen-noi-dulich.zip`, skill `hoc-theo-khoa`).
+4. Thử theo mục "Khoá kiến thức" của `test-prompts.md`, cả web, iOS và Voice.
+
 **Khi đổi thứ gì đó**
 - **Đổi tool hay tham số tool ở server** (`mcp_hoc.py`): deploy xong vào Settings → Plugins →
   AiiRob → **Refresh tools**. ChatGPT chụp danh sách tool lúc đăng ký và không tự cập nhật; bỏ

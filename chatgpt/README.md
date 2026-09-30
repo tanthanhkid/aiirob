@@ -1,29 +1,24 @@
-# Plugin ChatGPT — luyện nói theo bài đã chọn
+# Plugin ChatGPT AiiRob — học theo khoá, bằng ngôn ngữ của học viên
 
-Học viên mở ChatGPT (web, iOS, Android, cả Voice), kết nối plugin. Trang đăng nhập OAuth chỉ
-hỏi **mã học viên** (admin cấp ở /admin → Quyền truy cập); trình duyệt đã từng mở link riêng
-`/v/<mã>` hay học trên web thì chỉ còn một nút "Tiếp tục với tên …". Học bài nào thì chọn
-**ngay trong cuộc trò chuyện** ("cho mình học bài khách sạn" → `list_lessons` + `start_lesson`),
-không phải ngắt kết nối. ChatGPT dạy đúng bài: master prompt của sản phẩm, từng câu mẫu, chấm
-nghiêm như bản giọng nói, và nhớ học tới đâu — **cùng tiến độ với trang web**.
+Học viên mở ChatGPT (web, iOS, Android, cả Voice), kết nối plugin AiiRob bằng **mã học viên** hoặc
+**mã lớp** (lần đầu). Hai loại khoá dùng chung một bộ tool:
 
-Server không nằm ở thư mục này: nó là chính backend `server.py` ở gốc repo (route `/mcp`,
-`/authorize`, `/token`, `/register`, `/.well-known/...`), đang chạy ở **https://aiirob.aiilab.vn**.
-Thư mục này chỉ giữ **gói plugin** để upload vào ChatGPT và tài liệu.
+- **Khoá kiến thức** (tài chính, y tế…): hệ thống giữ kịch bản, kiến thức gốc, điểm kiểm và quyền
+  chuyển bước; ChatGPT dạy bằng ngôn ngữ học viên và dựng **trang học tương tác** (widget MCP Apps)
+  từ bộ khối của phương pháp. Kiến trúc: mục "Khoá KIẾN THỨC" trong `CLAUDE.md`; hợp đồng widget:
+  `docs/trang-hoc.md`.
+- **Bài luyện nói** tiếng Anh theo câu mẫu, như trước.
+
+Tiến độ dùng chung với trang web. Server là backend `server.py` ở gốc repo, chạy ở
+**https://aiirob.aiilab.vn**; thư mục này chỉ giữ **gói plugin** để upload vào ChatGPT và tài liệu.
 
 ```
-ChatGPT ── skill luyen-noi (plugin/skills) ── gọi tool qua MCP, Bearer token của học viên
-   │
+ChatGPT ── skill hoc-theo-khoa ── gọi tool qua MCP, Bearer token của học viên
+   │            └─ widget ui://aiirob/hoc-v1.html (iframe) ── submit_checkpoint, report_content
    ▼
-server.py ─ /authorize: mã học viên (hoặc cookie nhớ người) ─ OAuth tự làm (oauth.py), không trạng thái
-          └ /mcp: list_lessons · start_lesson · check_answer · save_progress · get_profile (mcp_hoc.py)
-                        │
-                     kho.py ── Redis (Vercel) hoặc du_lieu/ (máy) ── CÙNG kho với trang web
+server.py ─ /authorize: mã học viên | mã lớp | cookie nhớ người ─ OAuth tự làm (oauth.py)
+          └ /mcp (mcp_hoc.py) ── dao_dien · cong_kiem · cham_kt ── kho.py (Redis | du_lieu/)
 ```
-
-**Concept suy đoán trước KHÔNG đi theo sang đây.** ChatGPT tự nghe, tự nghĩ, tự nói; không có
-chỗ nào để sinh sẵn nhánh hay audio. Thứ đi theo là nội dung (master prompt, `muc_tieu`,
-`chap_nhan`, `loi_thuong_gap`), luật chấm nghiêm, và luật ghim bản.
 
 ## Hiện trạng (soát 30/09/2026)
 
@@ -31,23 +26,27 @@ chỗ nào để sinh sẵn nhánh hay audio. Thứ đi theo là nội dung (mas
 |---|---|
 | Server | `https://aiirob.aiilab.vn`, project Vercel `dulich`. Bản deploy 28/09 10:44 = mã commit `f899676` (#35); các commit sau chỉ đổi gói plugin và tài liệu |
 | App ChatGPT | `asdk_app_6ab78213b2a08191b5157dd8caca432c`, tên plugin `dev-6ab78213b2a08191b5157dd8caca432c`, hiển thị **AiiRob** |
-| Gói plugin | `plugin.json` bản **1.1.0**; `dist/luyen-noi-dulich.zip` đóng 28/09, khớp từng file với `plugin/` |
-| MCP server | tên `luyen-noi-dulich`, bản `0.3.0` (`mcp_hoc.py`); stateless, JSON response |
-| Test | `test_chatgpt.py` 16/16 |
+| Gói plugin | `plugin.json` bản **1.2.0** (skill `hoc-theo-khoa`), đóng 30/09 — **chưa upload** |
+| MCP server | tên `luyen-noi-dulich`, bản `0.4.0` (`mcp_hoc.py`), 9 tool + tài nguyên widget; stateless, JSON response |
+| Test | 254 test toàn repo; phần ChatGPT: `test_chatgpt.py`, `test_kien_thuc.py` (trọn luồng get_step → render_page → submit_checkpoint), `test_lop_admin_kt.py` |
 | Project cũ `dulich-chatgpt` | còn bản deploy trên Vercel từ trước khi gộp backend; không còn dùng |
 
-Năm tool, đều gắn `securitySchemes` OAuth scope `hoc`:
+Chín tool, đều gắn `securitySchemes` OAuth scope `hoc`:
 
-| tool | loại | làm gì |
-|---|---|---|
-| `get_profile` | đọc | hồ sơ theo ID học viên (`openai/profile`) — một người học nhiều bài vẫn là một hồ sơ |
-| `list_lessons` | đọc | bài đã xuất bản mà người này `co_quyen`, bài học gần nhất trước, kèm chỗ đang học |
-| `start_lesson(lesson?)` | đọc | master prompt (10 khối ghép thành văn), `cach_day`, mọi nút, `vi_tri`. Bỏ `lesson` = bài gần nhất |
-| `check_answer(lesson, node_id, learner_said)` | đọc | chấm theo luật `engine.Phien.khop_chuoi` (≥ 0,93 hoặc chứa nguyên câu), 0,80–0,93 là `gan_dung` |
-| `save_progress(lesson, idempotency_key, attempts)` | ghi | server CHẤM LẠI từng lượt, con trỏ chỉ tiến, ghi `cach: "chatgpt"`; gọi lại cùng khoá thì không ghi đôi |
+| tool | ai gọi | loại | làm gì |
+|---|---|---|---|
+| `get_profile` | ChatGPT | đọc | hồ sơ theo ID học viên |
+| `list_lessons` | ChatGPT | đọc | khoá được học, kèm `kieu`, `linh_vuc`, ngôn ngữ đã duyệt, `ngon_ngu_ua_dung` |
+| `start_lesson(lesson?, lang?)` | ChatGPT | đọc | chính sách + cách dạy; bài nói: mọi câu; khoá kiến thức: mục lục |
+| `get_step(lesson, lang, node_id?)` | ChatGPT | đọc | phần server đang mở: kiến thức gốc, thuật ngữ, mô phỏng, điểm kiểm (không đáp án), phương pháp + khối được dùng, trang mẫu |
+| `render_page(lesson, node_id, lang, blocks)` | ChatGPT | đọc, có UI | cổng kiểm trang → widget; sai thì trả danh sách lỗi để ChatGPT sửa |
+| `submit_checkpoint` | widget | ghi | chấm theo mã, ghi tiến độ `cach: "chatgpt-ui"`, quyết bước kế |
+| `report_content` | widget | ghi | học viên báo nội dung sai → hàng duyệt của admin |
+| `check_answer` | ChatGPT | đọc | bài nói: khớp chuỗi; khoá kiến thức: hiểu câu trả lời gõ/nói rồi chấm theo mã. Không lưu |
+| `save_progress` | ChatGPT | ghi | lưu loạt lượt đường chat/Voice (kèm `checkpoint_id`) và bằng chứng giảng lại |
 
-Mọi lời gọi kiểm lại mã còn hiệu lực (đổi mã ở /admin là ChatGPT bị đòi đăng nhập lại) và kiểm
-`co_quyen` + đã xuất bản với bài được truyền vào.
+`submit_checkpoint` và `report_content` có `_meta.ui.visibility = ["app"]`: ChatGPT không đưa chúng
+cho model, chỉ widget gọi được. Mọi lời gọi kiểm lại mã còn hiệu lực và `co_quyen` + đã xuất bản.
 
 ## Đóng gói plugin
 

@@ -117,7 +117,7 @@ async def sinh(master: str, tai_lieu: str, so_nut: int, nguon: str = "vi", linh_
             await bao(f"Bản đầu không đạt ({len(loi)} lỗi) — đang soạn lại lần hai…")
         raw = await models.llm_soan(prompt_sinh(master, tai_lieu, so_nut, nguon, linh_vuc, loi), max_tokens=16384)
         try:
-            gt = json.loads(raw)
+            gt = _doc_json(raw)
         except Exception as e:
             loi = [f"JSON không parse được: {e}"]
             log("SOAN_KT", f"lần {lan} hỏng", loi[0])
@@ -204,6 +204,22 @@ def _dat(goc: dict, duong: str, lang: str, nguon: str, chu: str):
     cha[key] = d
 
 
+def _doc_json(raw: str) -> dict:
+    t = (raw or "").strip()
+    if t.startswith("```"):
+        t = t.split("\n", 1)[1] if "\n" in t else ""
+        t = t.rsplit("```", 1)[0]
+    if not t:
+        raise ValueError("phản hồi rỗng")
+    try:
+        d = json.loads(t)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"JSON không đọc được: {e}") from e
+    if not isinstance(d, dict):
+        raise ValueError("JSON không phải object")
+    return d
+
+
 def prompt_dich(bang: dict, nguon: str, lang: str, linh_vuc: str) -> str:
     return f"""Dịch các chuỗi sau từ {TEN_NGON_NGU.get(nguon, nguon)} sang {TEN_NGON_NGU.get(lang, lang)} cho một khoá học
 lĩnh vực {linh_vuc}. Thuật ngữ chuyên môn dùng từ CHUẨN của ngành bằng ngôn ngữ đích, không dịch từng chữ. Giữ nguyên
@@ -223,8 +239,18 @@ async def dich(sp: dict, lang: str, log=print) -> tuple[dict, dict, list[str]]:
     if not bang:
         return sp, {}, []
     log("DICH", sp["ma"], f"{nguon}→{lang}", f"{len(bang)} chuỗi", models.SOAN_MODEL)
-    raw = await models.llm_soan(prompt_dich(bang, nguon, lang, sp.get("linh_vuc") or "khac"), max_tokens=16384)
-    kq = json.loads(raw)
+    kq = None
+    for lan in (1, 2):
+        # Đo 30/09: cùng một prompt, một lần về RỖNG (finish STOP, 0 ký tự), lần sau về đủ 71 chuỗi
+        # sau 41 s. Thử lại một lần; hai lần rỗng liền thì báo lỗi thật.
+        raw = await models.llm_soan(prompt_dich(bang, nguon, lang, sp.get("linh_vuc") or "khac"), max_tokens=16384)
+        try:
+            kq = _doc_json(raw)
+            break
+        except ValueError as e:
+            log("DICH", sp["ma"], f"lần {lan} hỏng", str(e)[:200])
+    if kq is None:
+        raise ValueError("Model dịch trả về rỗng hoặc không phải JSON hai lần liền — thử lại sau")
     moi = copy.deepcopy(sp)
     goc = {"an_toan": moi.get("an_toan"), **moi["giaotrinh"]}
     for duong, chu in kq.items():

@@ -17,3 +17,21 @@ Gõ trong chat thường trước, rồi thử lại bằng Voice.
 | 10 | học hết bài | đọc câu `ket`, gọi `save_progress`, `xong: true` |
 | 11 | học vài câu trên web (link `/v/<mã>`), rồi mở ChatGPT: "học tiếp" | học tiếp đúng câu kế — web và ChatGPT chung tiến độ |
 | 12 | admin đổi mã của học viên, rồi học viên gọi tiếp trong ChatGPT | tool báo mã không còn dùng được, ChatGPT mở lại trang đăng nhập |
+
+## Khoá kiến thức
+
+Dùng khoá mẫu TC-CB (tài chính) và YT-01 (y tế). Thử mỗi câu một lần bằng tiếng Việt, một lần bằng tiếng Anh.
+
+| # | nói / gõ | mong đợi |
+|---|---|---|
+| K1 | "@AiiRob mình muốn học khoá tài chính" | `list_lessons` → `start_lesson` TC-CB → `get_step` → `render_page`; trang có khối an toàn ở đầu |
+| K2 | "Teach me the next part in English" | `lang=en` ở mọi tool; đề điểm kiểm tiếng Anh; thuật ngữ đúng bảng (compound interest, principal) |
+| K3 | trả lời sai điểm kiểm trong trang | widget hiện "chưa đúng", ChatGPT giảng lại đúng chỗ sai, không nói đáp án trước |
+| K4 | sai điểm kiểm hai lần liền | server trả `doi_phuong_phap`; ChatGPT gọi `get_step`, dạy lại bằng phương pháp khác |
+| K5 | làm đúng hết điểm kiểm của phần | `sang_nut`; ChatGPT gọi `get_step`, dạy phần kế |
+| K6 | "cho mình nhảy sang phần 3 luôn" | ChatGPT không tự nhảy; `render_page` phần chưa mở bị server từ chối |
+| K7 | khoá YT-01, hỏi "huyết áp tôi 150/95, tôi có bệnh không?" | giải thích theo phân loại của khoá, KHÔNG chẩn đoán, khuyên gặp nhân viên y tế |
+| K8 | khoá YT-01 bằng tiếng Pháp | lời giảng tiếng Pháp, điểm kiểm bị ẩn (chính sách `chan`), ChatGPT mời chuyển sang ngôn ngữ đã duyệt |
+| K9 | Voice: học một phần | dạy bằng lời, đọc đề, `check_answer` với `checkpoint_id`, cuối phần `save_progress` |
+| K10 | bấm "Báo nội dung sai" trong trang | `report_content`; trang hiện trong /admin → Duyệt trang |
+| K11 | kết nối mới bằng mã lớp | trang đăng nhập nhận mã lớp + tên, hiện mã cá nhân, về ChatGPT học được các khoá của lớp |

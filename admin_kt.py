@@ -18,7 +18,7 @@ Hợp đồng lệnh (vào → ra):
   lop_hv {ma}                                → lop_hv {ma, ds}      học viên + tiến độ (so_lieu_kt.tien_do_lop)
   gv_tao {ten} · gv_trang_thai {ma, trang_thai} → lop_ds {…}
   trang_ds                                   → trang_ds {ds}        200 trang gần nhất
-  trang_doc {id}                             → trang_doc {trang}
+  trang_doc {id}                             → trang_doc {trang, trang_day_du}   bản đã điền để vẽ lại trong widget
   bao_loi_ds                                 → bao_loi_ds {ds}
   bao_loi_xong {trang}                       → bao_loi_ds {ds, text}
 """
@@ -255,10 +255,24 @@ async def xu_ly(a, m: dict):
         return await a.gui({"type": "trang_ds", "ds": kho.trang_gan_day()})
     if loai == "trang_doc":
         t = kho.doc_trang(m.get("id") or "")
+        day_du = None
         if t:
             t = {**t, "hv_ten": kho.ten_hv(t.get("hv") or "")}
             t.pop("hv", None)                         # đủ để duyệt nội dung; khỏi đưa ID đi xa hơn cần
-        return await a.gui({"type": "trang_doc", "trang": t})
+            # dựng lại bản đã điền (đề điểm kiểm, mô phỏng, khối an toàn) để khung xem thử vẽ đúng
+            # trang học viên đã thấy — theo đúng bản kịch bản học viên được ghim lúc đó
+            sp = kho.doc_sp(t.get("lesson") or "")
+            anh = kho.doc_ban(t.get("lesson") or "", t.get("ban") or 0) if sp else None
+            gt = (anh or {}).get("giaotrinh") or (sp or {}).get("giaotrinh")
+            if sp and gt:
+                i, nut = kien_thuc.nut_theo_id(gt, t.get("node_id") or "")
+                if nut:
+                    buoc = {"i": i, "tong": len(gt["nut"]), "nut": nut, "pp": t.get("phuong_phap") or "vi_du_mau",
+                            "pp_ds": [], "da_dat": [], "on_tap": False, "xong_khoa": False, "doi_pp": 0}
+                    day_du, _loi, _cb = cong_kiem.kiem_trang(sp, buoc, t.get("lang") or "vi", t.get("blocks") or [], [])
+                    if day_du:
+                        day_du["id"] = t["id"]
+        return await a.gui({"type": "trang_doc", "trang": t, "trang_day_du": day_du})
     if loai == "bao_loi_ds":
         return await a.gui({"type": "bao_loi_ds", "ds": kho.ds_bao_loi()})
     if loai == "bao_loi_xong":

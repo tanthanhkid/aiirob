@@ -205,3 +205,25 @@ def test_soan_kt_dat_ban_dich_dung_cho(ung_dung_kt):
     sp["an_toan"] = goc.pop("an_toan")
     sp["giaotrinh"] = goc
     assert kien_thuc.thieu_ban_dich(sp, sp["giaotrinh"], "ja") == []
+
+
+def test_dich_thu_lai_khi_model_tra_rong(monkeypatch):
+    """Đo 30/09: cùng prompt, một lần model về rỗng, lần sau về đủ. Rỗng hai lần mới báo lỗi."""
+    import models
+    lan = {"n": 0}
+
+    async def llm(prompt, max_tokens=8192):
+        lan["n"] += 1
+        if lan["n"] == 1:
+            return ""
+        bang = json.loads(prompt[prompt.index("{"):])
+        return "```json\n" + json.dumps({k: "x" for k in bang}) + "\n```"
+    monkeypatch.setattr(models, "llm_soan", llm)
+    moi, bang, thieu = asyncio.run(soan_kt.dich(copy.deepcopy(TC), "de", log=lambda *a: None))
+    assert lan["n"] == 2 and bang and thieu == []
+
+    async def rong(prompt, max_tokens=8192):
+        return ""
+    monkeypatch.setattr(models, "llm_soan", rong)
+    with pytest.raises(ValueError, match="hai lần"):
+        asyncio.run(soan_kt.dich(copy.deepcopy(TC), "de", log=lambda *a: None))

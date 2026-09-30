@@ -222,6 +222,66 @@ Plugin ChatGPT (gói ở `chatgpt/`, chi tiết `chatgpt/README.md`):
   test đi cả hai bằng client của SDK. `/mcp` dựng session manager TRONG từng request — serverless
   không bảo đảm lifespan.
 
+## Khoá KIẾN THỨC đa ngôn ngữ (30/09/2026, nhánh `hoc-kien-thuc`)
+
+Thanh chốt hướng: **môn học là kiến thức chuyên môn (tài chính, y tế…), ngôn ngữ là ngôn ngữ DẠY**,
+không phải ngôn ngữ cần học. Phương pháp học cấu hình được trên hệ thống; ChatGPT đọc kịch bản +
+phương pháp rồi tự dựng trang học tương tác (widget MCP Apps), nhưng không ra khỏi kịch bản. Luyện
+nói tiếng Anh chỉ còn là MỘT phương pháp (`luyen_noi`), chạy như cũ. Kế hoạch có bản thử bấm được:
+https://claude.ai/artifact/KbJ3MjJcuXQu2ST2tqGRSp. Hợp đồng server ↔ widget: `docs/trang-hoc.md`.
+
+**Chia việc, và đó là toàn bộ thiết kế:** hệ thống quyết HỌC GÌ, KHI NÀO (`dao_dien.py`: nút nào
+mở, qua nút khi nào, đổi phương pháp khi sai 2 lần liền); ChatGPT quyết DẠY THẾ NÀO (ghép trang từ
+bộ khối của phương pháp). Server không gọi LLM khi học viên đang học.
+
+| module | việc |
+|---|---|
+| `kien_thuc.py` | schema kịch bản bản 2 + cổng `kiem()`; chữ nhiều ngôn ngữ `{vi, en}` |
+| `cham_kt.py` | chấm điểm kiểm theo MÃ (độc lập ngôn ngữ); `hieu()` đọc "chọn B", "11 triệu 236 nghìn" |
+| `phuong_phap.py` | 8 phương pháp trong mã; bản admin sửa trong kho thắng |
+| `cong_kiem.py` | cổng kiểm trang `render_page` |
+| `soan_kt.py` | LLM soạn kịch bản từ master prompt + TÀI LIỆU NGUỒN; dịch nháp phần phải duyệt |
+| `admin_kt.py` | lệnh /ws-admin mới (hợp đồng ở docstring) |
+| `so_lieu_kt.py` | số đo theo phần / phương pháp / ngôn ngữ, gắn cờ `it_mau` dưới 5 |
+| `widget/hoc.html` | widget MỘT file, URI `ui://aiirob/hoc-v1.html` (URI là khoá cache của ChatGPT) |
+
+Luật đã khoá bằng test:
+
+- **Đáp án điểm kiểm không bao giờ xuống widget, cũng không tới ChatGPT.** Trang chỉ mang `ref`,
+  server điền đề. Test soi khoá `"dap_an":` — đừng soi chuỗi con `dap_an`, `nhieu_dap_an` khớp nhầm.
+- **Bản dịch chỉ tới học viên khi admin DUYỆT** (`ngon_ngu_ho_tro`). LLM dịch nháp nằm sẵn trong
+  kịch bản vẫn bị bỏ qua. Điểm kiểm ở ngôn ngữ chưa duyệt: `chan` (ẩn — khoá y tế) hoặc `hien_nguon`
+  (hiện đề đã duyệt bằng tiếng gốc). KHÔNG BAO GIỜ để ChatGPT tự dịch đề rồi chấm theo bản đó.
+- Cổng trang chặn được: khối lạc phương pháp, nút chưa mở, `nguon` sai, đáp án số chép vào lời giảng,
+  bài luyện trùng số điểm kiểm, mô phỏng tự chế. **Không** chặn được từng câu giải thích sai kiến thức
+  — giảm bằng lưu mọi trang (`du_lieu/trang/`), hàng báo lỗi, admin duyệt mẫu.
+- Mô phỏng: công thức do admin khai, ChatGPT chỉ tham chiếu `ref`. `bieu_thuc.py` và widget cùng MỘT
+  ngữ pháp (`-2^2 = -4`), so chéo 32/32 ca bằng `node widget/test_bieu_thuc.mjs`.
+- Web giọng nói không nhận khoá kiến thức (engine cần `muc_tieu`).
+
+Login (L1–L5): refresh token xoay vòng theo họ `fam` (dùng lại quá 60 s ân hạn → thu hồi cả họ);
+mã lớp tự đăng ký ở trang OAuth (chỗ đếm nguyên tử); `/giao-vien` chỉ đọc, không hiện mã học viên;
+nhớ `ngon_ngu` học viên; `/quyen-rieng-tu`, `/dieu-khoan` viết theo đúng dữ liệu mã đang lưu.
+
+Số đo 30/09 (`google/gemini-3.8-flash` qua OpenRouter): **soạn** khoá 3 nút BHXH tự nguyện từ tài
+liệu nguồn **36 s, đạt ngay lần đầu**; **dịch** 71 chuỗi vi→ja **41 s, ~$0,028** (4.724/6.899 token
+là token nghĩ). Cùng prompt dịch có lần về RỖNG (finish STOP, 0 ký tự) → `dich` thử lại một lần.
+
+Bẫy cắn hôm nay:
+
+- **`import server` chạy `tao_app()` → `kho.seed()` vào kho THẬT** trước khi test kịp đổi đường dẫn.
+  Bốn fixture cũ chỉ đổi `DU_LIEU/SAN_PHAM/TIEN_DO` nên seed ghi nhóm TC/YT ra `du_lieu/nhom/`. Fixture
+  phải đổi đủ `DU_LIEU, SAN_PHAM, TIEN_DO, BAN, NHOM`; đường dẫn mới trong `kho` thì viết thành HÀM
+  của `DU_LIEU` (như `_trang_dir()`), đừng thành hằng lúc import.
+- **`includeFiles` mẫu `*.html` không đi vào thư mục con** (glob không có `**` — SUY RA từ luật glob,
+  kiểm lại sau deploy bằng `resources/read` của widget) → `widget/hoc.html`, `mau_kien_thuc/*.json`
+  khai tên riêng trong `vercel.json`.
+- **Widget không dùng `<form>`**: host có thể dựng iframe thiếu `allow-forms`, submit bị chặn im lặng.
+- **Test gửi lệnh ws-admin lạ không tiền tố → treo vĩnh viễn**: nhánh lệnh cũ không trả lời lệnh lạ,
+  `receive_json` chờ mãi, pytest không có timeout.
+- **ChatGPT chưa thử thật** (widget trong Voice / iOS, tool ghi từ widget có bị đòi duyệt không,
+  `client_supports_apps` trên `/mcp` stateless). Thiết kế đã chừa đường lui cho cả ba — xem kế hoạch.
+
 ## Chạy và dừng
 
 ```sh
