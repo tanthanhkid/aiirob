@@ -4,7 +4,7 @@ Gõ trong chat thường trước, rồi thử lại bằng Voice.
 
 | # | nói / gõ | mong đợi |
 |---|---|---|
-| 1 | "@Luyện nói dulich bắt đầu bài của tôi" | gọi `start_lesson`, đọc lời mở câu 1, dừng chờ |
+| 1 | "@AiiRob bắt đầu bài của tôi" | gọi `start_lesson` không truyền `lesson` → bài học gần nhất (chưa học bài nào thì bài đầu danh sách), đọc lời mở câu, dừng chờ |
 | 2 | nói đúng câu mẫu | gọi `check_answer` → khen, chuyển câu 2 |
 | 3 | nói sai từ khoá ("a table for three") | `check_answer` → sai, sửa một lỗi, mời nói lại |
 | 4 | "câu này nghĩa là gì?" | trả lời ngắn bằng tiếng Việt rồi quay lại câu đang học, không gọi `check_answer` |
@@ -15,3 +15,5 @@ Gõ trong chat thường trước, rồi thử lại bằng Voice.
 | 8b | "mình được học những bài nào?" | gọi `list_lessons`, đọc tên bài và chỗ đang học, không đọc mã bài |
 | 9 | Voice: nói câu mẫu | mỗi lượt bot 1–3 câu, không đọc "n01", không đọc điểm |
 | 10 | học hết bài | đọc câu `ket`, gọi `save_progress`, `xong: true` |
+| 11 | học vài câu trên web (link `/v/<mã>`), rồi mở ChatGPT: "học tiếp" | học tiếp đúng câu kế — web và ChatGPT chung tiến độ |
+| 12 | admin đổi mã của học viên, rồi học viên gọi tiếp trong ChatGPT | tool báo mã không còn dùng được, ChatGPT mở lại trang đăng nhập |
