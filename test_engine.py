@@ -33,6 +33,8 @@ def khong_ra_mang(tmp_path, monkeypatch):
     monkeypatch.setattr(kho, "DU_LIEU", tmp_path)
     monkeypatch.setattr(kho, "SAN_PHAM", tmp_path / "san_pham")
     monkeypatch.setattr(kho, "TIEN_DO", tmp_path / "tien_do")
+    monkeypatch.setattr(kho, "BAN", tmp_path / "ban")
+    monkeypatch.setattr(kho, "NHOM", tmp_path / "nhom")      # thiếu dòng này thì seed ghi nhóm vào kho THẬT
     monkeypatch.setattr(engine, "CACHE", tmp_path / "cache")
     monkeypatch.setattr(engine, "LOG_DIR", tmp_path / "log")
     (tmp_path / "cache").mkdir(); (tmp_path / "log").mkdir()

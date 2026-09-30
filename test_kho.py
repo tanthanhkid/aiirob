@@ -16,6 +16,7 @@ def kho_tam(tmp_path, monkeypatch):
     monkeypatch.setattr(kho, "DU_LIEU", tmp_path)
     monkeypatch.setattr(kho, "SAN_PHAM", tmp_path / "san_pham")
     monkeypatch.setattr(kho, "TIEN_DO", tmp_path / "tien_do")
+    monkeypatch.setattr(kho, "NHOM", tmp_path / "nhom")      # thiếu dòng này thì seed ghi nhóm vào kho THẬT
     monkeypatch.setattr(kho, "BAN", tmp_path / "ban")
     kho._mkdir()
     return tmp_path
