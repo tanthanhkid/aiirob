@@ -83,6 +83,7 @@ def test_giao_vien_chi_xem_lop_duoc_giao_khong_thay_ma(ung_dung_kt):
         assert "Lớp y tế" in t and "Ông Tư" in t and "Lớp khác" not in t and hv["ma"] not in t
         kho.dat_trang_thai_gv(gv["ma"], "khoa")
         assert "Mã giáo viên" in tc.get("/giao-vien").text                  # khoá là mất quyền ngay
+        assert tc.get("/healthz/tep").json() == {"widget": True, "mau_kien_thuc": 3, "giaotrinh": True}
         for duong, chu in [("/quyen-rieng-tu", "Upstash"), ("/dieu-khoan", "115")]:
             r = tc.get(duong)
             assert r.status_code == 200 and chu in r.text

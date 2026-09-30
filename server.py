@@ -998,6 +998,11 @@ def _tuyen():
         Route("/admin/do", do_duong),
         Route("/tokens.css", lambda r: _html("tokens.css", "text/css")),
         Route("/healthz", lambda r: PlainTextResponse("ok")),
+        # Vercel có gói đủ tệp ngoài thư mục gốc không (includeFiles): chỉ báo có/không, không lộ nội dung
+        Route("/healthz/tep", lambda r: JSONResponse({
+            "widget": (HERE / "widget" / "hoc.html").exists(),
+            "mau_kien_thuc": len(list((HERE / "mau_kien_thuc").glob("*.json"))),
+            "giaotrinh": (HERE / "giaotrinh.json").exists()})),
         Route("/quyen-rieng-tu", lambda r: HTMLResponse(__import__("trang_phu").QUYEN_RIENG_TU)),
         Route("/dieu-khoan", lambda r: HTMLResponse(__import__("trang_phu").DIEU_KHOAN)),
         Route("/admin/widget", trang_widget_admin),
