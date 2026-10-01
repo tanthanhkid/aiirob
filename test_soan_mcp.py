@@ -240,3 +240,21 @@ def test_phien_ban_bo_qua_ban_dich():
     c = copy.deepcopy(a)
     c["giaotrinh"]["nut"][0]["ten"] = "B"
     assert tham_dinh.phien_ban(a) != tham_dinh.phien_ban(c)
+
+
+def test_khoa_la_bi_chan():
+    import mcp_soan
+    gt = copy.deepcopy(KICH_BAN)
+    assert mcp_soan.khoa_la(gt) == []                                       # kịch bản mẫu sạch
+    gt["nut"][0]["diem_kiem"][0]["giải_thich"] = "vì sao"
+    loi = mcp_soan.khoa_la(gt)
+    assert len(loi) == 1 and "giai_thich" in loi[0]
+
+
+def test_tinh_so_don_vi_co_he_so():
+    import cham_kt
+    dk = {"loai": "tinh_so", "dap_an": 115, "sai_so": 0.5, "don_vi": {"vi": "triệu đồng", "en": "million VND"}}
+    for noi in ("115", "115 million", "115 triệu", "115.000.000", "khoảng 115 tr"):
+        assert cham_kt.cham(dk, cham_kt.hieu(dk, noi, "en", "vi")[0])["dung"], noi
+    assert not cham_kt.cham(dk, cham_kt.hieu(dk, "116 million", "en", "vi")[0])["dung"]
+    assert not cham_kt.cham({"loai": "tinh_so", "dap_an": 115, "don_vi": "đồng"}, 115e6)["dung"]

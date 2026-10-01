@@ -154,10 +154,46 @@ def _ra_soat_ngon_ngu(sp: dict) -> list[str]:
     return rut
 
 
+KHOA_HOP_LE = {
+    "kich_ban": {"ten", "ket", "nut", "luat"},
+    "nut": {"id", "ten", "muc_tieu_hoc", "kien_thuc", "thuat_ngu", "gioi_han", "phuong_phap", "mo_phong", "diem_kiem"},
+    "kien_thuc": {"id", "noi_dung", "nguon"},
+    "diem_kiem": {"id", "loai", "de", "lua_chon", "dap_an", "dap_an_khac", "giai_thich", "sai_so", "sai_so_phan_tram",
+                  "don_vi", "muc", "trai", "phai"},
+    "mo_phong": {"id", "tieu_de", "bien", "ket_qua"},
+}
+
+
+def khoa_la(gt) -> list[str]:
+    """Khoá không có trong schema. `kien_thuc.kiem` cho qua (kịch bản sửa tay có thể mang thêm
+    trường), nhưng LLM gõ `giải_thich` thay `giai_thich` thì học viên làm đúng mà không được nghe
+    vì sao — và không ai thấy. Gặp thật 01/10 ở lần Claude Code soạn thử đầu tiên."""
+    import difflib
+    loi = []
+
+    def soi(d, loai, cho):
+        if not isinstance(d, dict):
+            return
+        for k in d:
+            if k not in KHOA_HOP_LE[loai]:
+                goi_y = difflib.get_close_matches(k, KHOA_HOP_LE[loai], 1, 0.6)
+                loi.append(f"{cho}: khoá lạ «{k}»" + (f" (ý là «{goi_y[0]}»?)" if goi_y else ""))
+
+    soi(gt, "kich_ban", "kịch bản")
+    for n in (gt.get("nut") or []) if isinstance(gt, dict) else []:
+        nid = n.get("id", "?") if isinstance(n, dict) else "?"
+        soi(n, "nut", nid)
+        for loai in ("kien_thuc", "diem_kiem", "mo_phong"):
+            for x in (n.get(loai) or []) if isinstance(n, dict) else []:
+                soi(x, loai, f"{nid}.{x.get('id', '?') if isinstance(x, dict) else '?'}")
+    return loi
+
+
 def _kiem_kich_ban(sp: dict, gt) -> list[str]:
     if kien_thuc.la_kien_thuc(sp):
         import soan_kt
-        return kien_thuc.kiem(gt, kien_thuc.nguon_cua(sp), phuong_phap.ma_co()) + soan_kt._kiem_them(gt)
+        return (kien_thuc.kiem(gt, kien_thuc.nguon_cua(sp), phuong_phap.ma_co()) + soan_kt._kiem_them(gt)
+                + khoa_la(gt))
     import soan
     return soan.kiem(gt)
 
@@ -287,7 +323,12 @@ def get_course(course: Annotated[str, Field(max_length=40, description="Course c
 
 
 def _ma_tu_ten(ten: str) -> str:
-    goc = re.sub(r"[^A-Za-z0-9]+", "-", kho.khong_dau(ten or "")).strip("-").upper()[:16] or "KHOA"
+    goc, tu_ds = "", re.sub(r"[^A-Za-z0-9]+", " ", kho.khong_dau(ten or "")).upper().split()
+    for tu in tu_ds:
+        if len(goc) + len(tu) + bool(goc) > 16:          # cắt theo TỪ: "LAI-KEP-CHO-NGUO" khó đọc lại qua điện thoại
+            break
+        goc = f"{goc}-{tu}" if goc else tu
+    goc = goc or (tu_ds[0][:16] if tu_ds else "KHOA")
     ma, i = goc, 2
     while kho.doc_sp(ma):
         ma, i = f"{goc[:14]}-{i}", i + 1

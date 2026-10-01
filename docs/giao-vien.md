@@ -1,0 +1,157 @@
+# Chế độ giáo viên: soạn khoá bằng ChatGPT hoặc Claude Code (#40)
+
+Giáo viên soạn khoá bằng **LLM của chính họ** (gói ChatGPT, hoặc Claude Code). Server AiiRob không
+gọi LLM nào trong lúc soạn. Server giữ bốn việc sau:
+
+- **Cổng:** mọi lần lưu đi qua cùng cổng với /admin (`kien_thuc.kiem`, `soan.kiem`). Kịch bản hỏng
+  không lưu được; LLM nhận lại danh sách lỗi để sửa.
+- **Quyền:** danh tính lấy từ token. Mỗi giáo viên chỉ sửa được khoá mình tạo, trừ khi có `sua_tat_ca`.
+- **Thẩm định:** chỉ xuất bản được khi có một lần thẩm định "đạt" đúng phiên bản nội dung hiện tại.
+- **Học thử:** giáo viên học chính khoá nháp của mình, trên học viên thử của riêng họ.
+
+/admin web đổi vai: chỉ để **xem và chỉnh tay**. Các nút soạn và dịch bằng LLM đã tắt; muốn bật lại
+thì đặt `ADMIN_DUNG_LLM=1`.
+
+## Cửa vào
+
+| | học viên | giáo viên |
+|---|---|---|
+| MCP | `/mcp` | `/mcp-soan` |
+| phạm vi OAuth | `hoc` | `soan` |
+| đăng nhập | mã học viên / mã lớp | mã giáo viên (`ABCDE-FGHJK`) |
+| client được phép | ChatGPT | ChatGPT, client loopback (Claude Code), khoá API |
+| metadata | `/.well-known/oauth-protected-resource` | `/.well-known/oauth-protected-resource/mcp-soan` |
+
+Token mang `aud` là đúng resource đã xin, nên token học viên không mở được `/mcp-soan`, và token giáo
+viên cũng không mở được `/mcp`.
+
+Redirect loopback (`http://localhost:*`) **chỉ** dùng được cho resource soạn bài. Học viên không có lý
+do dùng client loopback, và nếu mở cho họ thì có thêm một đường dụ học viên đăng nhập vào app lạ.
+
+### ChatGPT
+
+Settings → Apps & Connectors → Create (developer mode), URL `https://aiirob.aiilab.vn/mcp-soan`, chọn
+xác thực OAuth. Màn đăng nhập sẽ hỏi mã giáo viên.
+
+Đây là một app **riêng**, không phải app AiiRob của học viên. Nhờ vậy học viên không thấy tool soạn bài.
+
+### Claude Code
+
+```sh
+# cách 1 — đăng nhập bằng trình duyệt (OAuth + loopback)
+claude mcp add --transport http aiirob-soan https://aiirob.aiilab.vn/mcp-soan
+#   rồi gõ /mcp trong Claude Code → Authenticate → nhập mã giáo viên
+
+# cách 2 — khoá API, cho agent chạy không có trình duyệt
+claude mcp add --transport http aiirob-soan https://aiirob.aiilab.vn/mcp-soan \
+  --header "Authorization: Bearer <khoá>"
+```
+
+Có hai chỗ tạo khoá API: giáo viên tự tạo ở `/giao-vien` (nút "Tạo khoá API"), hoặc admin tạo ở tab
+Lớp · Giáo viên. Khoá là JWT `typ=gv_api` sống 1 năm. Server chỉ lưu `jti` vào bản ghi giáo viên, nên
+thu hồi khoá là xoá `jti`. Khi đổi trạng thái giáo viên sang khoá, mọi khoá API và token của người đó
+chết trong vòng `NHO_MA` (60 s).
+
+## Quyền (`kho.QUYEN_GV`)
+
+| quyền | cho phép |
+|---|---|
+| `soan` | tạo khoá mới, sửa khoá mình tạo (mặc định) |
+| `dich` | lưu bản dịch (mặc định). Học viên chưa thấy bản dịch cho tới khi ngôn ngữ được duyệt |
+| `duyet_dich` | duyệt ngôn ngữ cho khoá mình sửa được |
+| `xuat_ban` | tự xuất bản sau khi thẩm định đạt. Không có quyền này thì `publish_course` chỉ đưa khoá vào hàng chờ admin (`cho_duyet`) |
+| `sua_tat_ca` | sửa mọi khoá, kể cả khoá người khác tạo |
+
+Giáo viên không có `soan` cũng không có `sua_tat_ca` thì không đăng nhập được `/mcp-soan` (bị chặn
+ngay ở màn OAuth, mã 403). Họ vẫn vào được `/giao-vien` để xem lớp.
+
+## Tool của `/mcp-soan`
+
+Có 15 tool soạn bài, cộng 9 tool học viên chạy ở chế độ học thử.
+
+| tool | loại | việc |
+|---|---|---|
+| `get_authoring_guide(kind, source_language, field)` | đọc | schema kịch bản, thư viện phương pháp, bộ tiêu chí thẩm định, quyền |
+| `list_courses` | đọc | khoá sửa được, cộng các khoá đã xuất bản (chỉ xem) |
+| `get_course(course)` | đọc | toàn bộ khoá **kèm đáp án**, `rev`, phiên bản, độ phủ bản dịch, tiến độ học thử, lý do bị trả lại |
+| `create_course(...)` | ghi | khoá nháp mới, `tac_gia` = giáo viên |
+| `update_course_info(...)` | ghi | tên, master prompt, tài liệu nguồn, đối tượng, khối an toàn, chính sách chưa dịch |
+| `save_course(course, script, expected_rev?)` | ghi | lưu cả kịch bản qua cổng |
+| `save_node(course, node, expected_rev?)` | ghi | thêm hoặc thay một nút |
+| `get_translation_todo(course, lang)` | đọc | `{đường_dẫn: chữ gốc}` còn phải dịch, kèm luật dịch |
+| `save_translation(course, lang, strings)` | ghi | ghi bản dịch, ngôn ngữ về trạng thái chờ duyệt |
+| `approve_language(course, lang, approve)` | ghi | cần `duyet_dich` |
+| `start_preview(course, reset)` | ghi | chuẩn bị học thử; sau đó dùng `start_lesson` / `get_step` / `render_page` |
+| `review_course(course)` | đọc | gói thẩm định: kịch bản kèm đáp án, tài liệu nguồn, kiểm tự động, tiêu chí, phiên bản |
+| `submit_review(course, version, verdict, criteria, issues, summary)` | ghi | nộp kết quả thẩm định |
+| `publish_course(course, note)` | ghi | xuất bản, hoặc đưa vào hàng chờ |
+| `get_course_feedback(course)` | đọc | số đo học viên thật và các báo lỗi nội dung |
+
+### Luật khi lưu
+
+- **`expected_rev`:** mỗi lần ghi tăng `rev` lên 1. Nếu `rev` hiện tại khác `rev` client gửi kèm thì
+  server từ chối, để hai cửa sổ không đè lên nhau.
+- **Giữ bản dịch:** LLM thường gửi lại kịch bản chỉ có tiếng nguồn. `mcp_soan.giu_ban_dich` giữ bản
+  dịch ở những chữ nguồn không đổi, và bỏ bản dịch ở chữ đã đổi (vì nó không còn đúng). Danh sách đối
+  tượng ghép theo `id`; thuật ngữ ghép theo `goc`.
+- **Ngôn ngữ đã duyệt:** nếu sau khi sửa ngôn ngữ đó thiếu bản dịch cho phần mới, nó bị rút khỏi
+  `ngon_ngu_ho_tro` và người soạn được báo.
+- **Khoá đang xuất bản** bị sửa thì về **nháp**, giống luật cũ của /admin:
+  - học viên mới không mở được khoá cho tới khi xuất bản lại;
+  - học viên đang học dở vẫn học bản đã ghim.
+
+  Đây là chỗ thô nhất của thiết kế hiện tại. Muốn sửa khoá mà không gỡ nó xuống thì phải tách
+  "bản nháp" khỏi "bản sống" trong `kho`, việc này chưa làm.
+
+## Thẩm định (`tham_dinh.py`)
+
+Bài tự chấm thì kết quả dễ đẹp. Bộ tiêu chí thẩm định là **cố định**, không để model tự nghĩ ra. Có 10
+tiêu chí, 6 tiêu chí bắt buộc:
+- `dung_nguon`, `dap_an_dung`, `suy_ra_duoc`, `de_ro_rang`, `an_toan`, `muc_tieu_khop`.
+
+`submit_review` bị từ chối khi gặp một trong các trường hợp sau:
+- sai phiên bản;
+- thiếu tiêu chí;
+- bằng chứng ngắn dưới 15 ký tự;
+- kết luận "đạt" mà một tiêu chí bắt buộc chưa đạt, hoặc còn vấn đề `nghiem_trong`.
+
+**Phiên bản** là băm của bản chiếu kịch bản **về ngôn ngữ nguồn**:
+- sửa một chữ thì thẩm định cũ hết hiệu lực;
+- thêm bản dịch thì không bị thẩm định lại, vì bản dịch có cổng riêng là duyệt ngôn ngữ.
+
+**Kiểm tự động** chạy cả khi đã thẩm định đạt. Kết quả "đạt" mà máy còn thấy lỗi thì vẫn không xuất
+bản được. Máy bắt chắc được các lỗi sau:
+- cổng schema;
+- đáp án `tinh_so` hoặc `dien_cho_trong` nằm sẵn trong đề;
+- hai lựa chọn giống hệt nhau;
+- công thức mô phỏng không tính ra số ở giá trị mặc định;
+- gán phương pháp `mo_phong` cho nút không khai mô phỏng.
+
+Hướng dẫn trong `review_course` yêu cầu:
+- mở cuộc trò chuyện **mới** để thẩm định;
+- tự giải từng điểm kiểm trước khi nhìn đáp án;
+- ghi bằng chứng cụ thể cho từng tiêu chí.
+
+Server không biết lần thẩm định có diễn ra trong cuộc trò chuyện mới hay không. Đó là giới hạn thật.
+Người đỡ ở khâu này là admin, ở hàng chờ duyệt, khi giáo viên chưa có quyền `xuat_ban`.
+
+## Học thử
+
+Ở `/mcp-soan`, các tool học viên chạy với `NGUOI = {hv: "thu-<id giáo viên>", thu: <id giáo viên>}`:
+
+- **Khoá học được:** khoá nháp mình sửa được học trên **bản sống**. Số bản giả là
+  `10^7 + băm(phiên bản)`, nên sửa nội dung xong thì học thử lại từ đầu.
+- **Ngôn ngữ:** mọi ngôn ngữ đã dịch đủ đều coi như đã duyệt. Giáo viên thử được bản dịch trước khi
+  bấm duyệt.
+- **Tiến độ:** nằm ở học viên `thu-…`. `so_lieu.py` và `so_lieu_kt.py` bỏ qua học viên này, nên số
+  liệu thật không bị bẩn.
+
+## Admin
+
+Tab **Chờ duyệt** là hàng chờ `cho_duyet`. Mỗi khoá có thẩm định lần cuối, kiểm tự động, ghi chú của
+giáo viên. Admin có hai lựa chọn:
+- **Xuất bản:** lệnh `xuat_ban` có sẵn.
+- **Trả lại:** `kt_tra_lai` kèm lý do. Khoá về nháp, giáo viên thấy lý do trong `get_course`.
+
+Tab **Lớp · Giáo viên** có thêm: quyền từng giáo viên, khoá API (tạo, thu hồi), lệnh `claude mcp add`
+để chép.

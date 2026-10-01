@@ -34,6 +34,17 @@ _NHAN = [  # (mẫu, hệ số) — dài trước ngắn
 ]
 
 
+def _he_don_vi(don_vi) -> float | None:
+    """Hệ số đã nằm sẵn trong đơn vị của đáp án ("triệu đồng", {"en": "million VND"}) → 1e6."""
+    ds = don_vi.values() if isinstance(don_vi, dict) else [don_vi]
+    for x in ds:
+        t = unicodedata.normalize("NFKC", str(x or "")).lower()
+        for mau, he in _NHAN:
+            if re.search(rf"(?<![a-zà-ỹ])(?:{mau})(?![a-zà-ỹ])", t):
+                return he
+    return None
+
+
 def _so_don(s: str) -> float | None:
     """'11.236.000' / '11,236,000' / '11236000' / '11,5' / '11.5' → số."""
     s = s.strip().replace(" ", "")
@@ -96,6 +107,11 @@ def cham(dk: dict, tra_loi, lang: str = "vi", nguon: str = "vi") -> dict:
         if dk.get("sai_so_phan_tram"):
             ss = max(ss, abs(float(da)) * float(dk["sai_so_phan_tram"]) / 100)
         ok = abs(v - float(da)) <= ss + 1e-9
+        he = _he_don_vi(dk.get("don_vi"))
+        if not ok and he:
+            # Đáp án 115 với đơn vị "triệu đồng": học viên nói "115 million" (đọc ra 1,15e8) hay gõ
+            # đủ "115.000.000" đều là đúng. Gặp thật 01/10 khi Claude Code học thử bằng tiếng Anh.
+            ok = abs(v / he - float(da)) <= ss + 1e-9
         return {"dung": ok, "diem": 1.0 if ok else 0.0, "ly_do": "" if ok else "số chưa đúng"}
     if loai == "sap_xep":
         if not isinstance(tra_loi, list):

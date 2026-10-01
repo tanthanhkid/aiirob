@@ -282,6 +282,40 @@ Bẫy cắn hôm nay:
 - **ChatGPT chưa thử thật** (widget trong Voice / iOS, tool ghi từ widget có bị đòi duyệt không,
   `client_supports_apps` trên `/mcp` stateless). Thiết kế đã chừa đường lui cho cả ba — xem kế hoạch.
 
+## Chế độ giáo viên: soạn bài bằng LLM của giáo viên (01/10/2026, #40)
+
+Thanh chốt: **giáo viên soạn khoá bằng ChatGPT / Claude Code của chính họ**, server không tốn token
+OpenRouter; **/admin chỉ để xem và chỉnh tay** (nút sinh/dịch LLM tắt, bật lại `ADMIN_DUNG_LLM=1`).
+Chi tiết, bảng tool, luật: `docs/giao-vien.md`.
+
+- **Cửa riêng `/mcp-soan`** (`mcp_soan.py`), phạm vi OAuth `soan`, đăng nhập bằng MÃ GIÁO VIÊN.
+  Token mang `aud` = resource đã xin ⇒ token học viên không mở được cửa soạn và ngược lại. App ChatGPT
+  soạn bài là app RIÊNG, để học viên không thấy tool soạn.
+- **Claude Code**: OAuth qua redirect loopback (chỉ mở cho resource soạn bài) hoặc **khoá API**
+  (`typ=gv_api`, chỉ lưu `jti` để thu hồi; tạo ở `/giao-vien` hoặc /admin).
+- **Giáo viên có `id`** (`giao_vien_id/<id>` → mã): token không được mang chính mã, mà file giáo viên
+  khoá theo mã. Bản ghi cũ được vá id + quyền ở lần đọc đầu (`_bao_dam_gv`).
+- **Quyền** `soan, dich, duyet_dich, xuat_ban, sua_tat_ca`; mặc định `soan, dich`. Sửa được = khoá mình
+  tạo (`tac_gia`) hoặc có `sua_tat_ca`. Không `xuat_ban` ⇒ `publish_course` vào hàng chờ `cho_duyet`.
+- **Thẩm định** (`tham_dinh.py`): bộ tiêu chí CỐ ĐỊNH (6 bắt buộc), gắn PHIÊN BẢN = băm bản chiếu về
+  ngôn ngữ nguồn — sửa một chữ là thẩm định cũ hết hạn, thêm bản dịch thì không. Kiểm tự động chạy
+  lại lúc xuất bản. Server KHÔNG biết thẩm định có ở cuộc trò chuyện mới không — đỡ bằng hàng chờ admin.
+- **Học thử**: tool học viên gắn thêm vào `/mcp-soan` với `NGUOI.thu` = id giáo viên, học viên
+  `thu-<id>`; học bản SỐNG của khoá nháp, số bản giả `10^7 + băm`. `so_lieu*.py` bỏ qua `thu-*`.
+- Gắn tool học viên vào server thứ hai: `MCPServer(tools=[Tool…], extensions=[mcp_hoc.apps])` —
+  object `Apps` dùng lại được cho nhiều server; KHÔNG chép lại các tool của apps (đã có trong
+  `_tool_manager` của server đầu, chép là trùng).
+
+Bẫy cắn hôm nay:
+
+- **LLM lưu lại kịch bản chỉ gửi chữ tiếng nguồn ⇒ xoá sạch bản dịch.** `giu_ban_dich` giữ bản dịch
+  ở chữ nguồn KHÔNG đổi (ghép theo `id`, thuật ngữ theo `goc`); ngôn ngữ đã duyệt mà thiếu phần mới thì
+  rút duyệt và báo.
+- **Đặt lại tiến độ học thử bằng `_td_rong()` trơn thì mất `hoc_vien`/`san_pham`** — bản ghi vẫn chạy
+  nhưng bảng Tiến độ và số đo không gom được. Ghi kèm hai khoá đó.
+- `mau_trang` của `get_step` có `"dap_an"` của bài luyện TRONG trang (khối `dien_khuyet`) — không phải
+  lộ đáp án điểm kiểm. Test soi `"dap_an":` phải soi trong `nut`, đừng soi cả gói.
+
 ## Chạy và dừng
 
 ```sh
