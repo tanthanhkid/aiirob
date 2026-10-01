@@ -103,6 +103,11 @@ def ap_nop(sp: dict, gt: dict, d: dict, ban: int, nut_id: str, dk_id: str, dung:
         tt["sai_lien"] = tt.get("sai_lien", 0) + 1
         kho._ap_hoc(d, nut_id, "sai")
 
+    if dung:
+        # Đúng mà nút chưa xong: học viên làm TIẾP điểm kiểm còn lại trên CÙNG trang. Trước 01/10
+        # chỗ này trả `o_lai`, ChatGPT hiểu là "giảng lại" và dựng trang mới sau MỖI câu đúng —
+        # học viên nộp lại câu đã đạt, vòng lặp không dứt (gặp thật khi giáo viên học thử).
+        hanh_dong = "lam_tiep"
     if nut_xong(nut, tt):
         if not xong_nut_truoc:
             kho._ap_hoc(d, nut_id, "dung")

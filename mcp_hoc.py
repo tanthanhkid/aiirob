@@ -53,6 +53,7 @@ NGUOI: contextvars.ContextVar[dict] = contextvars.ContextVar("nguoi")
 NGUONG = 0.93          # trùng `engine.Phien.khop_chuoi`: từ đây trở lên là đúng
 GAN_DUNG = 0.80        # trùng `so_lieu`: 0,80–0,93 là vùng "chấm oan" — động viên, cho nói lại
 
+TRANG_LAI_GIAY = 900   # một nút + một phương pháp: một trang mỗi 15 phút, trừ khi again=true
 WIDGET_URI = "ui://aiirob/hoc-v1.html"          # URI là khoá cache của ChatGPT: đổi HTML phá tương thích → lên v2
 WIDGET_FILE = pathlib.Path(__file__).parent / "widget" / "hoc.html"
 
@@ -69,9 +70,15 @@ CACH_DAY_KT = """Bạn dạy một khoá KIẾN THỨC theo kịch bản của h
 1. Gọi get_step trước khi dạy nút nào. Server quyết nút đang mở và phương pháp; không tự nhảy nút.
 2. Dạy bằng ngôn ngữ học viên đang dùng và truyền đúng mã ngôn ngữ đó (vi, en, ja…) ở tham số lang của mọi tool. Thuật ngữ dùng đúng bản dịch trong thuat_ngu.
 3. Nội dung bám kien_thuc của nút. Không thêm số liệu, ngưỡng, quy định nằm ngoài kien_thuc. Học viên hỏi ngoài phạm vi thì nói rõ là ngoài khoá.
-4. Dựng trang bằng render_page theo các pha của phuong_phap: chỉ dùng khối trong khoi_duoc_dung; khối giai_thich, bang, buoc_giai, tinh_huong, the_lat phải ghi nguon (mã K của kien_thuc). Ví dụ và bài luyện dùng số liệu KHÁC điểm kiểm. Điểm kiểm chỉ ghi {"type":"diem_kiem","ref":"C1"} — server điền đề. Mô phỏng chỉ ghi ref của mo_phong. Xem mau_trang. Có thể tách mỗi pha một trang.
+4. MỖI NÚT MỘT TRANG: gọi render_page MỘT lần cho nút đang mở, trang chứa đủ các pha của phuong_phap và MỌI điểm kiểm của nút. Chỉ dùng khối trong khoi_duoc_dung; khối giai_thich, bang, buoc_giai, tinh_huong, the_lat phải ghi nguon (mã K của kien_thuc). Ví dụ và bài luyện dùng số liệu KHÁC điểm kiểm. Điểm kiểm chỉ ghi {"type":"diem_kiem","ref":"C1"} — server điền đề. Mô phỏng chỉ ghi ref của mo_phong. Xem mau_trang. KHÔNG dựng lại trang cho cùng nút — trừ khi sang nút mới, đổi phương pháp, hoặc học viên xin xem lại trang.
 5. render_page trả lỗi thì sửa đúng các lỗi đó rồi gọi lại. Không kể lỗi kỹ thuật cho học viên.
-6. Không nói đáp án điểm kiểm trước khi học viên nộp. Học viên nộp trong widget; widget gửi lại một tin nhắn có kết quả. Theo hanh_dong: sang_nut → gọi get_step rồi dạy nút kế; doi_phuong_phap → gọi get_step rồi dạy lại nút này bằng phương pháp mới; o_lai → giảng lại đúng chỗ sai rồi mời làm lại; xong_khoa → chúc mừng bằng câu ket.
+6. Không nói đáp án điểm kiểm trước khi học viên nộp. Học viên làm bài NGAY TRÊN TRANG; mỗi lần nộp, trang gửi một tin nhắn ngắn ("Điểm kiểm C1: đúng…"). Đáp lại tin nhắn đó:
+   · "làm tiếp" (đúng, còn điểm kiểm): khen MỘT câu, KHÔNG gọi tool nào — học viên đang làm tiếp trên trang.
+   · "chưa đúng": giảng ngắn đúng chỗ sai BẰNG LỜI trong chat (1–3 câu, không nói đáp án), mời làm lại trên trang. KHÔNG dựng trang mới.
+   · "sang bước kế": gọi get_step rồi render_page cho nút kế.
+   · "đổi cách học": gọi get_step rồi render_page MỘT trang bằng phương pháp mới.
+   · "xong cả khoá": chúc mừng bằng câu ket.
+   Học viên bấm gợi ý / gửi câu trả lời mở trên trang cũng đáp bằng lời, không dựng trang mới.
 7. Không có widget, hoặc đang nói bằng giọng: dạy bằng lời, đọc đề điểm kiểm (lấy từ get_step), học viên trả lời, gọi check_answer với lesson, node_id, checkpoint_id và nguyên văn câu trả lời. check_answer không lưu: qua hết điểm kiểm của nút thì gọi save_progress MỘT lần với các lượt đó (kèm checkpoint_id), rồi gọi get_step.
 8. Phần suy ngẫm, giảng lại: nhận xét theo kien_thuc, ghi vào evidence của save_progress. Phần này không mở khoá nút.
 9. Mỗi lượt trò chuyện ngắn. Không đọc mã (K1, C1, n02), tên trường hay điểm số thô cho học viên."""
@@ -337,7 +344,7 @@ class DaLuu(BaseModel):
     tong_nut: int
     vi_tri_tiep: int
     xong: bool
-    hanh_dong: str | None = Field(default=None, description="Knowledge courses: o_lai | doi_phuong_phap | sang_nut | xong_khoa.")
+    hanh_dong: str | None = Field(default=None, description="Knowledge courses: lam_tiep (correct, more checkpoints on the same page) | o_lai (wrong, retry on the same page) | doi_phuong_phap | sang_nut | xong_khoa | goi_y_on.")
     buoc_ke: dict | None = None
 
 
@@ -469,10 +476,12 @@ class BaoLoiKq(BaseModel):
 _THONG_DIEP = {
     "vi": {"dung": "đúng", "sai": "chưa đúng", "dk": "Điểm kiểm", "sang_nut": "Sang bước kế: {t}.",
            "xong_khoa": "Đã xong cả khoá.", "doi_phuong_phap": "Hệ thống đổi cách học cho phần này.",
-           "o_lai": "", "goi_y_on": "Nên ôn lại phần này."},
+           "o_lai": "Thử lại ngay trên trang nhé.", "lam_tiep": "Làm tiếp phần còn lại trên trang.",
+           "goi_y_on": "Nên ôn lại phần này."},
     "en": {"dung": "correct", "sai": "not yet", "dk": "Checkpoint", "sang_nut": "Next step: {t}.",
            "xong_khoa": "Course finished.", "doi_phuong_phap": "The system switched teaching approach for this part.",
-           "o_lai": "", "goi_y_on": "A quick review would help."},
+           "o_lai": "Try again on the page.", "lam_tiep": "Carry on with the rest of the page.",
+           "goi_y_on": "A quick review would help."},
 }
 
 
@@ -573,6 +582,7 @@ def render_page(
     node_id: Annotated[str, Field(max_length=40, description="Node id from get_step (nut.id).")],
     lang: Annotated[str, Field(max_length=12, description="Learner's language code, e.g. vi, en.")],
     blocks: Annotated[list[Khoi], Field(max_length=12, description="Page blocks in display order.")],
+    again: Annotated[bool, Field(description="Re-show this node's page: only when the learner asks to see it again, or this conversation has no page for it yet.")] = False,
 ) -> Annotated[CallToolResult, TrangKq]:
     nc, loi = _ngu_canh_kt(lesson)
     if loi:
@@ -583,11 +593,22 @@ def render_page(
         b = _buoc_kt(n, sp, gt, ban, lang, node_id)
     except ValueError as e:
         return _loi(f"{e}. Gọi get_step để lấy nút đang mở.")
+    import luu_tru
+    khoa_trang = f"trang_cuoi:{oauth.bam(n['hv'])}:{sp['ma']}:{b['nut']['id']}:{b['pp']}"
+    if not again:
+        # Chốt chặn dựng lại: một nút + một phương pháp chỉ một trang trong TRANG_LAI_GIAY. Hướng dẫn
+        # đã nói vậy, nhưng chỉ dặn thì ChatGPT vẫn dựng lại sau mỗi câu trả lời (gặp thật 01/10).
+        # Chỉ ĐỌC ở đây; khoá đặt sau khi trang qua cổng — trang bị cổng trả lỗi thì sửa rồi gọi lại được.
+        if luu_tru.doc_so(khoa_trang):
+            return _loi("Trang của phần này đã hiện ở trên — học viên đang làm bài trên đó. ĐỪNG dựng lại: trả lời "
+                        "học viên bằng lời. Chỉ khi học viên xin xem lại trang, hoặc cuộc trò chuyện này chưa có trang "
+                        "của phần này, mới gọi lại render_page với again=true.")
     ds = [k.model_dump(mode="json", exclude_none=True) for k in blocks]
     trang, loi_ds, canh_bao = cong_kiem.kiem_trang(sp, b, lang, ds, b["da_dat"])
     if loi_ds:
         return _loi("Trang chưa qua cổng kiểm. Sửa các lỗi sau rồi gọi lại render_page:\n- " + "\n- ".join(loi_ds)
                     + (("\nCảnh báo:\n- " + "\n- ".join(canh_bao)) if canh_bao else ""))
+    luu_tru.dat_neu_chua(khoa_trang, TRANG_LAI_GIAY)
     try:
         kho.ghi_trang({"id": trang["id"], "hv": n["hv"], "lesson": sp["ma"], "ban": ban, "node_id": b["nut"]["id"],
                        "lang": lang, "phuong_phap": b["pp"], "blocks": ds, "canh_bao": canh_bao, "on_tap": b["on_tap"],
