@@ -427,7 +427,7 @@ def test_admin_can_dang_nhap(ung_dung):
     from starlette.testclient import TestClient
     from starlette.websockets import WebSocketDisconnect
     with TestClient(ung_dung, base_url="https://testserver") as tc:
-        assert "Mật khẩu" in tc.get("/admin").text
+        assert "/admin/dang-nhap" in tc.get("/admin").text
         with pytest.raises(WebSocketDisconnect) as e, tc.websocket_connect("/ws-admin") as ws:
             ws.receive_json()
         assert e.value.code == 4401
@@ -435,7 +435,7 @@ def test_admin_can_dang_nhap(ung_dung):
         r = tc.post("/admin/dang-nhap", data={"mk": "mat-khau-admin"}, follow_redirects=False)
         assert r.status_code == 303
         assert "samesite=strict" in r.headers["set-cookie"].lower() and "httponly" in r.headers["set-cookie"].lower()
-        assert "<html" in tc.get("/admin").text.lower() and "Mật khẩu" not in tc.get("/admin").text
+        assert "<html" in tc.get("/admin").text.lower() and "/admin/dang-nhap" not in tc.get("/admin").text
         # cookie Secure chỉ đi qua wss:// — y như trình duyệt thật trên https
         with tc.websocket_connect("wss://testserver/ws-admin") as ws:
             ws.send_json({"type": "hv_tao", "ten": "Chị Lan"})
