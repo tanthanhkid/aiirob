@@ -22,6 +22,7 @@ NHOM = DU_LIEU / "nhom"        # Master Prompt tầng L1, dùng chung cho nhiề
 BAN = DU_LIEU / "ban"          # ảnh chụp bất biến của giáo trình mỗi lần xuất bản
 
 NHAP, XUAT_BAN = "nhap", "xuat_ban"
+CHO_DUYET = "cho_duyet"        # #40: giáo viên gửi lên, admin xuất bản hoặc trả lại
 
 
 def _mkdir():
@@ -116,7 +117,11 @@ def ds_san_pham(chi_xuat_ban=False) -> list[dict]:
                     # bài luyện nói (kịch bản bản 1) hay kịch bản kiến thức: web giọng nói chỉ chạy được loại đầu
                     "kieu": "kien_thuc" if kien_thuc.la_kien_thuc(d) else "noi",
                     "linh_vuc": d.get("linh_vuc"), "ngon_ngu_nguon": d.get("ngon_ngu_nguon"),
-                    "ngon_ngu_ho_tro": d.get("ngon_ngu_ho_tro") or []})
+                    "ngon_ngu_ho_tro": d.get("ngon_ngu_ho_tro") or [],
+                    # #40: ai soạn, và lần thẩm định cuối (không kèm chi tiết cho nhẹ)
+                    "tac_gia": d.get("tac_gia"), "tac_gia_ten": d.get("tac_gia_ten"),
+                    "tham_dinh": {k: (d.get("tham_dinh") or [{}])[-1].get(k)
+                                  for k in ("ket_luan", "phien_ban", "luc")} if d.get("tham_dinh") else None})
     return sorted(out, key=lambda d: d.get("sua_luc", ""), reverse=True)
 
 
@@ -1134,16 +1139,59 @@ def dat_ngon_ngu_hv(hv: str, lang: str):
         _ghi_json(_p_hv(hv), d)
 
 
-# ---------------------------------------------------------------- giáo viên (L3)
+# ---------------------------------------------------------------- giáo viên (L3, #40)
 #
-# Giáo viên KHÔNG vào /admin (một mật khẩu chung, có quyền xoá). Họ có mã riêng, xem được tiến
-# độ và hàng báo lỗi của đúng các lớp được giao, ở trang /giao-vien — chỉ đọc.
+# Giáo viên KHÔNG vào /admin (một mật khẩu chung, có quyền xoá). Họ có mã riêng, dùng ở hai chỗ:
+#   · /giao-vien (web, chỉ đọc): tiến độ + báo lỗi của các lớp được giao, tạo khoá cho Claude Code;
+#   · /mcp-soan (ChatGPT hoặc Claude Code): SOẠN khoá bằng LLM của chính giáo viên (#40) — server
+#     không tốn token OpenRouter nào. Được làm gì do `quyen` quyết (QUYEN_GV), kiểm ở MỌI tool.
+#
+# File vẫn khoá theo MÃ (như trước), cộng một `id` ổn định để token mang: token không được mang
+# chính mã (mã không hết hạn), mà dấu HMAC của mã thì không đảo ngược ra tên file được.
+# `giao_vien_id/<id>.json` = {"ma": …} là chỉ mục id → mã.
+
+QUYEN_GV = {
+    "soan": "Tạo khoá mới, sửa khoá mình tạo",
+    "dich": "Thêm bản dịch (chưa tới học viên khi chưa duyệt)",
+    "duyet_dich": "Duyệt ngôn ngữ cho khoá mình sửa được",
+    "xuat_ban": "Tự xuất bản sau khi thẩm định đạt (không qua hàng chờ admin)",
+    "sua_tat_ca": "Sửa mọi khoá, không chỉ khoá mình tạo",
+}
+QUYEN_GV_MAC_DINH = ["soan", "dich"]
+
 
 def _p_gv(ma: str) -> pathlib.Path:
     return DU_LIEU / "giao_vien" / f"{chuan_ma(ma)}.json"
 
 
-def tao_gv(ten: str) -> dict:
+def _p_gv_id(gv_id: str) -> pathlib.Path:
+    return DU_LIEU / "giao_vien_id" / f"{an_toan(gv_id)}.json"
+
+
+def _id_gv_moi() -> str:
+    import secrets
+    while True:
+        i = "gv-" + "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(8))
+        if not _co(_p_gv_id(i)):
+            return i
+
+
+def _bao_dam_gv(d: dict) -> dict:
+    """Giáo viên tạo trước #40 chưa có id/quyền: vá ở lần đọc đầu rồi ghi lại."""
+    doi = False
+    if not d.get("id"):
+        d["id"] = _id_gv_moi()
+        _ghi_json(_p_gv_id(d["id"]), {"ma": d["ma"]})
+        doi = True
+    if "quyen" not in d:
+        d["quyen"] = list(QUYEN_GV_MAC_DINH)
+        doi = True
+    if doi:
+        _ghi_json(_p_gv(d["ma"]), d)
+    return d
+
+
+def tao_gv(ten: str, quyen: list[str] | None = None) -> dict:
     ten = _gon(ten or "")[:60]
     if not ten:
         raise ValueError("Thiếu tên giáo viên")
@@ -1152,9 +1200,19 @@ def tao_gv(ten: str) -> dict:
         ma = "".join(secrets.choice(CHU_MA) for _ in range(10))
         if not _co(_p_gv(ma)):
             break
-    d = {"ma": ma[:5] + "-" + ma[5:], "ten": ten, "trang_thai": "hoat_dong", "tao_luc": bay_gio()}
+    gv_id = _id_gv_moi()
+    d = {"id": gv_id, "ma": ma[:5] + "-" + ma[5:], "ten": ten, "trang_thai": "hoat_dong", "tao_luc": bay_gio(),
+         "quyen": _chuan_quyen(quyen if quyen is not None else QUYEN_GV_MAC_DINH)}
+    _ghi_json(_p_gv_id(gv_id), {"ma": d["ma"]})
     _ghi_json(_p_gv(ma), d)
     return d
+
+
+def _chuan_quyen(ds) -> list[str]:
+    la = [q for q in (ds or []) if q not in QUYEN_GV]
+    if la:
+        raise ValueError(f"Quyền không có: {', '.join(map(str, la))}. Có: {', '.join(QUYEN_GV)}")
+    return [q for q in QUYEN_GV if q in ds]
 
 
 def doc_gv(ma: str) -> dict | None:
@@ -1162,16 +1220,27 @@ def doc_gv(ma: str) -> dict | None:
     if not chuan_ma(ma) or not _co(p):
         return None
     try:
-        return json.loads(_doc(p))
+        return _bao_dam_gv(json.loads(_doc(p)))
     except Exception:
         return None
+
+
+def doc_gv_id(gv_id: str) -> dict | None:
+    if not gv_id or not _co(_p_gv_id(gv_id)):
+        return None
+    try:
+        ma = json.loads(_doc(_p_gv_id(gv_id)))["ma"]
+    except Exception:
+        return None
+    d = doc_gv(ma)
+    return d if d and d.get("id") == gv_id else None
 
 
 def ds_gv() -> list[dict]:
     out = []
     for _p, chu in _doc_het(DU_LIEU / "giao_vien"):
         try:
-            out.append(json.loads(chu))
+            out.append(_bao_dam_gv(json.loads(chu)))
         except Exception:
             continue
     return sorted(out, key=lambda d: d.get("ten", ""))
@@ -1184,6 +1253,58 @@ def dat_trang_thai_gv(ma: str, trang_thai: str) -> dict | None:
     d["trang_thai"] = trang_thai
     _ghi_json(_p_gv(ma), d)
     return d
+
+
+def dat_quyen_gv(ma: str, quyen: list[str]) -> dict | None:
+    d = doc_gv(ma)
+    if not d:
+        return None
+    d["quyen"] = _chuan_quyen(quyen)
+    _ghi_json(_p_gv(ma), d)
+    return d
+
+
+def gv_co_quyen(gv: dict | None, quyen: str) -> bool:
+    return bool(gv and gv.get("trang_thai") == "hoat_dong" and quyen in (gv.get("quyen") or []))
+
+
+def gv_sua_duoc(gv: dict | None, sp: dict | None) -> bool:
+    """Sửa được khoá này không: khoá mình tạo (cần `soan`), hoặc mọi khoá (cần `sua_tat_ca`)."""
+    if not gv or not sp or gv.get("trang_thai") != "hoat_dong":
+        return False
+    if gv_co_quyen(gv, "sua_tat_ca"):
+        return True
+    return gv_co_quyen(gv, "soan") and sp.get("tac_gia") == gv.get("id")
+
+
+def them_khoa_api(ma: str, jti: str, nhan: str) -> dict | None:
+    """Ghi nhận một khoá API (cho Claude Code) — chỉ lưu jti, không lưu khoá. Thu hồi = xoá jti."""
+    d = doc_gv(ma)
+    if not d:
+        return None
+    d["khoa_api"] = (d.get("khoa_api") or [])[-4:] + [{"jti": jti, "nhan": _gon(nhan)[:40], "luc": bay_gio()}]
+    _ghi_json(_p_gv(ma), d)
+    return d
+
+
+def thu_hoi_khoa_api(ma: str, jti: str | None = None) -> dict | None:
+    d = doc_gv(ma)
+    if not d:
+        return None
+    d["khoa_api"] = [k for k in d.get("khoa_api") or [] if jti and k["jti"] != jti]
+    _ghi_json(_p_gv(ma), d)
+    return d
+
+
+def hv_thu_cua_gv(gv: dict) -> dict:
+    """Học viên THỬ gắn với giáo viên (#40: "học thử trên user của họ"): tiến độ học thử nằm ở
+    đây, không lẫn vào học viên thật. Tạo ở lần đầu cần."""
+    hv_id = "thu-" + gv["id"]
+    d = doc_hv(hv_id)
+    if d:
+        return d
+    return tao_hv(f"{gv['ten']} (học thử)", ghi_chu="Học viên thử của giáo viên — không tính số liệu thật",
+                  hv_id=hv_id)
 
 
 def lop_cua_gv(ma_gv: str) -> list[dict]:

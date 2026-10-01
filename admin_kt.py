@@ -5,10 +5,17 @@ tiền tố trong `TIEN_TO`. Mỗi lệnh trả lời MỘT gói có `type` cố
 
 Hợp đồng lệnh (vào → ra):
 
+VAI TRÒ MỚI (#40): /admin là chỗ XEM và CHỈNH TAY. Soạn và dịch bằng LLM đã chuyển sang ChatGPT /
+Claude Code của giáo viên qua `/mcp-soan` (`mcp_soan.py`), nên `kt_sinh`, `kt_dich` và `sinh` (bài luyện
+nói) trả lỗi trừ khi đặt `ADMIN_DUNG_LLM=1`.
+
   kt_kich_ban_luu {ma, giaotrinh}            → da_luu {sp}          sửa tay cả kịch bản, qua cổng kien_thuc.kiem
-  kt_sinh {ma, tai_lieu?}                    → da_sinh {sp}         LLM soạn từ master prompt + tài liệu nguồn
+  kt_sinh {ma, tai_lieu?}                    → da_sinh {sp}         (tắt mặc định) LLM soạn từ master prompt + tài liệu nguồn
   kt_thieu_dich {ma, lang}                   → kt_thieu_dich {ma, lang, thieu[]}
-  kt_dich {ma, lang}                         → da_luu {sp, text}    LLM dịch nháp, ngôn ngữ về «chờ duyệt»
+  kt_dich {ma, lang}                         → da_luu {sp, text}    (tắt mặc định) LLM dịch nháp, ngôn ngữ về «chờ duyệt»
+  kt_cho_duyet                               → kt_cho_duyet {ds}    khoá giáo viên gửi lên chờ xuất bản (#40)
+  kt_tham_dinh {ma}                          → kt_tham_dinh {ma, phien_ban, trang_thai, lich_su, kiem_tu_dong}
+  kt_tra_lai {ma, ly_do}                     → kt_cho_duyet {ds, text}   trả khoá chờ duyệt về nháp kèm lý do
   kt_duyet_ngon_ngu {ma, lang, duyet}        → da_luu {sp, text}    duyệt → vào ngon_ngu_ho_tro (phải xuất bản lại)
   kt_xem_thu {ma, node_id, lang, pp?}        → kt_xem_thu {trang, loi[], canh_bao[]}   trang tự dựng, không LLM
   kt_so_lieu {ma}                            → kt_so_lieu {...so_lieu_kt.tong_hop}
@@ -16,12 +23,15 @@ Hợp đồng lệnh (vào → ra):
   pp_ghi {pp}  · pp_xoa {ma}                 → pp_ds {ds, khoi, text}
   lop_ds · lop_tao {ten, bai, so_cho, han, giao_vien} · lop_sua {ma, …} → lop_ds {ds, gv, san_pham, text}
   lop_hv {ma}                                → lop_hv {ma, ds}      học viên + tiến độ (so_lieu_kt.tien_do_lop)
-  gv_tao {ten} · gv_trang_thai {ma, trang_thai} → lop_ds {…}
+  gv_tao {ten, quyen?} · gv_trang_thai {ma, trang_thai} · gv_quyen {ma, quyen[]} → lop_ds {…}
+  gv_khoa_api {ma, nhan?}                    → lop_ds {…, khoa_moi}  khoá API cho Claude Code, hiện MỘT lần
+  gv_thu_hoi_api {ma, jti?}                  → lop_ds {…}           thu hồi một khoá (hoặc tất cả khi không có jti)
   trang_ds                                   → trang_ds {ds}        200 trang gần nhất
   trang_doc {id}                             → trang_doc {trang, trang_day_du}   bản đã điền để vẽ lại trong widget
   bao_loi_ds                                 → bao_loi_ds {ds}
   bao_loi_xong {trang}                       → bao_loi_ds {ds, text}
 """
+import os
 import time
 
 import cong_kiem
@@ -31,8 +41,18 @@ import models
 import phuong_phap
 import so_lieu_kt
 import soan_kt
+import tham_dinh
 
 TIEN_TO = ("kt_", "pp_", "lop_", "gv_", "trang_", "bao_loi_")
+
+
+def dung_llm() -> bool:
+    """/admin còn được gọi LLM soạn/dịch không. Mặc định KHÔNG (#40)."""
+    return os.environ.get("ADMIN_DUNG_LLM") == "1"
+
+
+TAT_LLM = ("Soạn và dịch bằng AI đã chuyển sang ChatGPT / Claude Code của giáo viên (cổng /mcp-soan), "
+           "không tốn token của hệ thống. Ở đây chỉ xem và chỉnh tay. Cần bật lại: đặt ADMIN_DUNG_LLM=1.")
 
 
 def la_lenh(loai: str) -> bool:
@@ -43,13 +63,28 @@ def _loi_ds(ds) -> str:
     return "\n".join("• " + e for e in ds)
 
 
-async def _gui_lop(a, text=None):
-    d = {"type": "lop_ds", "ds": kho.ds_lop(), "gv": kho.ds_gv(),
+async def _gui_lop(a, text=None, **them):
+    d = {"type": "lop_ds", "ds": kho.ds_lop(), "gv": kho.ds_gv(), "quyen_gv": kho.QUYEN_GV, **them,
          "san_pham": [{"ma": x["ma"], "ten": x.get("ten") or x["ma"], "kieu": x.get("kieu")}
                       for x in kho.ds_san_pham()]}
     if text:
         d["text"] = text
     await a.gui(d)
+
+
+async def _gui_cho_duyet(a, text=None):
+    ds = []
+    for d in kho.ds_san_pham():
+        if d.get("trang_thai") != kho.CHO_DUYET:
+            continue
+        sp = kho.doc_sp(d["ma"]) or {}
+        tt = tham_dinh.trang_thai(sp) if (sp.get("giaotrinh") or {}).get("nut") else {"dat": False, "ly_do": "chưa có kịch bản"}
+        ds.append({**d, "gui_duyet": sp.get("gui_duyet"), "tham_dinh_dat": tt["dat"], "tham_dinh_ly_do": tt["ly_do"],
+                   "tham_dinh_cuoi": tt.get("lan_cuoi")})
+    out = {"type": "kt_cho_duyet", "ds": ds}
+    if text:
+        out["text"] = text
+    await a.gui(out)
 
 
 async def _gui_pp(a, text=None):
@@ -110,6 +145,33 @@ async def xu_ly(a, m: dict):
         sp["trang_thai"] = kho.NHAP
         a.log("KT", sp["ma"], "sửa tay kịch bản", f"{len(gt['nut'])} nút")
         return await a.gui({"type": "da_luu", "sp": kho.ghi_sp(sp), "text": "Đã lưu kịch bản (về nháp, xuất bản lại để học viên thấy)"})
+
+    if loai in ("kt_sinh", "kt_dich") and not dung_llm():
+        return await a.gui({"type": "loi", "text": TAT_LLM})
+
+    if loai == "kt_cho_duyet":
+        return await _gui_cho_duyet(a)
+    if loai == "kt_tham_dinh":
+        sp = kho.doc_sp(m.get("ma") or "")
+        if not sp or not (sp.get("giaotrinh") or {}).get("nut"):
+            return await a.gui({"type": "loi", "text": "Khoá chưa có kịch bản"})
+        loi, canh = tham_dinh.kiem_tu_dong(sp)
+        return await a.gui({"type": "kt_tham_dinh", "ma": sp["ma"], "phien_ban": tham_dinh.phien_ban(sp),
+                            "trang_thai": tham_dinh.trang_thai(sp), "lich_su": sp.get("tham_dinh") or [],
+                            "kiem_tu_dong": {"loi": loi, "canh_bao": canh}, "tieu_chi": tham_dinh.TIEU_CHI,
+                            "gui_duyet": sp.get("gui_duyet"), "tra_lai": sp.get("tra_lai")})
+    if loai == "kt_tra_lai":
+        sp = kho.doc_sp(m.get("ma") or "")
+        if not sp:
+            return await a.gui({"type": "loi", "text": "Không có khoá này"})
+        ly_do = (m.get("ly_do") or "").strip()
+        if not ly_do:
+            return await a.gui({"type": "loi", "text": "Ghi lý do trả lại để giáo viên biết sửa gì"})
+        sp["trang_thai"] = kho.NHAP
+        sp["tra_lai"] = {"ly_do": ly_do[:1000], "luc": kho.bay_gio()}
+        kho.ghi_sp(sp)
+        a.log("KT", sp["ma"], "trả lại", ly_do[:80])
+        return await _gui_cho_duyet(a, f"Đã trả «{sp['ma']}» về nháp. Giáo viên thấy lý do trong get_course.")
 
     if loai == "kt_sinh":
         sp = kho.doc_sp(m.get("ma") or "")
@@ -237,9 +299,35 @@ async def xu_ly(a, m: dict):
         return await _gui_lop(a, f"Đã lưu lớp «{d['ten']}»")
     if loai == "lop_hv":
         return await a.gui({"type": "lop_hv", "ma": m.get("ma"), "ds": so_lieu_kt.tien_do_lop(m.get("ma") or "")})
+    if loai == "gv_quyen":
+        try:
+            d = kho.dat_quyen_gv(m.get("ma") or "", m.get("quyen") or [])
+        except ValueError as e:
+            return await a.gui({"type": "loi", "text": str(e)})
+        if not d:
+            return await a.gui({"type": "loi", "text": "Không có giáo viên này"})
+        a.log("GIAO_VIEN", "quyền", d["ten"], ",".join(d["quyen"]) or "không")
+        return await _gui_lop(a, f"Đã lưu quyền của «{d['ten']}»")
+    if loai == "gv_khoa_api":
+        import oauth
+        gv = kho.doc_gv(m.get("ma") or "")
+        if not gv:
+            return await a.gui({"type": "loi", "text": "Không có giáo viên này"})
+        try:
+            khoa = oauth.cap_khoa_api(gv, m.get("nhan") or "Claude Code")
+        except (KeyError, RuntimeError) as e:          # chạy máy chưa cấu hình BASE_URL/BI_MAT
+            return await a.gui({"type": "loi", "text": f"Chưa cấu hình OAuth (BASE_URL, BI_MAT): {e}"})
+        a.log("GIAO_VIEN", "tạo khoá API", gv["ten"])     # không ghi khoá vào log
+        return await _gui_lop(a, f"Đã tạo khoá API cho «{gv['ten']}». Chép ngay — không hiện lại.",
+                              khoa_moi={"ma": gv["ma"], "khoa": khoa, "url": oauth.resource_soan()})
+    if loai == "gv_thu_hoi_api":
+        d = kho.thu_hoi_khoa_api(m.get("ma") or "", m.get("jti"))
+        if not d:
+            return await a.gui({"type": "loi", "text": "Không có giáo viên này"})
+        return await _gui_lop(a, f"Đã thu hồi khoá API của «{d['ten']}»")
     if loai == "gv_tao":
         try:
-            d = kho.tao_gv(m.get("ten") or "")
+            d = kho.tao_gv(m.get("ten") or "", m.get("quyen"))
         except ValueError as e:
             return await a.gui({"type": "loi", "text": str(e)})
         a.log("GIAO_VIEN", "tạo", d["ten"])

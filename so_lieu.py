@@ -63,6 +63,8 @@ def _moi_td(ma: str | None = None):
             continue
         if ma and d.get("san_pham") != ma:
             continue
+        if kho.an_toan(d.get("hoc_vien") or "").startswith("thu-"):   # học thử của giáo viên (#40)
+            continue
         yield d
 
 

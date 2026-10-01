@@ -153,7 +153,12 @@ def test_redirect_la_bi_tu_choi(ung_dung):
     async def f():
         async with khach(ung_dung) as c:
             assert (await dang_ky(c, "https://evil.example/cb")).status_code == 400
-            assert (await dang_ky(c, "http://localhost:6274/oauth/callback")).status_code == 400
+            # loopback đăng ký được (Claude Code, #40) nhưng KHÔNG xin được resource học viên
+            lb = "http://localhost:6274/oauth/callback"
+            cid_lb = (await dang_ky(c, lb)).json()["client_id"]
+            _, chal = pkce()
+            r = await c.get("/authorize", params={**_q(cid_lb, chal), "redirect_uri": lb})
+            assert r.status_code == 400 and "location" not in r.headers
             cid = (await dang_ky(c)).json()["client_id"]
             _, chal = pkce()
             r = await c.get("/authorize", params={**_q(cid, chal), "redirect_uri": "https://chatgpt.com/khac"})

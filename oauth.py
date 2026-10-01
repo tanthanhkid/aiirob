@@ -13,6 +13,13 @@ KHÔNG TRẠNG THÁI: client_id (DCR), cookie nhớ người, mã uỷ quyền, 
 JWT ký HMAC bằng `BI_MAT`, mỗi loại một `typ` riêng để không đem loại này dùng thay loại
 kia. Chỗ cần lưu chỉ là "mã uỷ quyền này đổi chưa" và bộ đếm dò mã → `luu_tru`.
 
+HAI resource trên cùng một máy chủ OAuth (#40):
+  · `/mcp`      — học viên, phạm vi `hoc`, đăng nhập bằng MÃ HỌC VIÊN;
+  · `/mcp-soan` — giáo viên soạn bài, phạm vi `soan`, đăng nhập bằng MÃ GIÁO VIÊN. Thêm hai cửa:
+    redirect về loopback (Claude Code chạy OAuth qua `http://localhost:<cổng>/callback`, RFC 8252),
+    và khoá API (`typ` = `gv_api`, tạo ở /giao-vien hoặc /admin) cho agent không mở trình duyệt.
+  Token mang `aud` = đúng resource đã xin, nên token học viên không mở được cửa soạn bài và ngược lại.
+
 Danh tính = MÃ HỌC VIÊN (`kho.hv_tu_ma`). Token mang ID học viên và dấu băm của mã;
 mỗi lần gọi tool, server kiểm lại mã còn hiệu lực — thu hồi ở /admin là có tác dụng trong
 vòng `NHO_MA` giây, không phải đợi token hết hạn.
@@ -35,6 +42,7 @@ import luu_tru
 import trang_oauth as trang
 
 PHAM_VI = "hoc"
+PHAM_VI_SOAN = "soan"
 SONG_MA = 300               # mã uỷ quyền: 5 phút
 SONG_NHO = 365 * 86400      # cookie nhớ người trên trình duyệt
 COOKIE_NHO = "dulich_hv"
@@ -66,8 +74,18 @@ def bi_mat() -> str:
     return s
 
 
+def resource_soan() -> str:
+    return goc() + "/mcp-soan"
+
+
+def loai_resource(r: str | None) -> str | None:
+    """'hoc' | 'soan' | None (không phải resource của máy chủ này)."""
+    r = (r or "").rstrip("/")
+    return {resource(): "hoc", resource_soan(): "soan"}.get(r)
+
+
 def cung_resource(r: str | None) -> bool:
-    return (r or "").rstrip("/") == resource().rstrip("/")
+    return loai_resource(r) is not None
 
 
 def dau_ma(ma: str) -> str:
@@ -88,6 +106,18 @@ def ma_con_hieu_luc(dau: str, hv: str) -> bool:
         return hit[1]
     d = kho.doc_hv(hv)
     ok = bool(d and d.get("trang_thai") == "hoat_dong" and d.get("ma") and dau_ma(d["ma"]) == dau)
+    _MA_RAM[k] = (time.time() + NHO_MA, ok)
+    return ok
+
+
+def gv_con_hieu_luc(dau: str, gv_id: str) -> bool:
+    """Như `ma_con_hieu_luc`, cho giáo viên: mã trong token còn là mã của giáo viên đang hoạt động."""
+    k = f"gv|{gv_id}|{dau}"
+    hit = _MA_RAM.get(k)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    d = kho.doc_gv_id(gv_id)
+    ok = bool(d and d.get("trang_thai") == "hoat_dong" and dau_ma(d["ma"]) == dau)
     _MA_RAM[k] = (time.time() + NHO_MA, ok)
     return ok
 
@@ -118,13 +148,22 @@ def bam(s: str) -> str:
 
 # ---------------------------------------------------------------- client: DCR + CIMD
 
-def redirect_duoc_phep(uri: str) -> bool:
+def la_loopback(uri: str) -> bool:
+    p = urllib.parse.urlsplit(uri or "")
+    return p.scheme == "http" and p.hostname in ("localhost", "127.0.0.1")
+
+
+def redirect_duoc_phep(uri: str, loopback: bool = False) -> bool:
     """Chỉ trả mã về ChatGPT (và localhost khi bật `CHO_LOCALHOST=1` cho MCP Inspector).
-    Mở rộng hơn là ai cũng đăng ký được một app, dụ học viên đăng nhập rồi hốt token."""
+    Mở rộng hơn là ai cũng đăng ký được một app, dụ học viên đăng nhập rồi hốt token.
+
+    `loopback=True` (chỉ cho resource soạn bài): nhận `http://localhost:*` — Claude Code nhận mã
+    trên máy của chính giáo viên. Không mở cho học viên: học viên không có lý do dùng client
+    loopback, và mở ra là thêm đường dụ học viên đăng nhập vào một app lạ."""
     p = urllib.parse.urlsplit(uri or "")
     if p.scheme == "https" and p.hostname == "chatgpt.com":
         return True
-    if os.environ.get("CHO_LOCALHOST") == "1" and p.scheme == "http" and p.hostname in ("localhost", "127.0.0.1"):
+    if la_loopback(uri) and (loopback or os.environ.get("CHO_LOCALHOST") == "1"):
         return True
     return False
 
@@ -171,7 +210,8 @@ async def dang_ky(req: Request) -> Response:
     except Exception:
         return JSONResponse({"error": "invalid_client_metadata"}, 400)
     ru = m.get("redirect_uris") or []
-    if not ru or not all(isinstance(u, str) and redirect_duoc_phep(u) for u in ru):
+    # đăng ký nhận cả loopback (chưa biết client xin resource nào); /authorize mới chặn theo resource
+    if not ru or not all(isinstance(u, str) and redirect_duoc_phep(u, loopback=True) for u in ru):
         return JSONResponse({"error": "invalid_redirect_uri",
                              "error_description": "redirect_uri không được phép"}, 400)
     if (m.get("token_endpoint_auth_method") or "none") != "none":
@@ -204,7 +244,7 @@ def metadata_as(_req: Request) -> Response:
         # Khai true thì BẮT BUỘC trả `iss` ở MỌI phản hồi /authorize, kể cả phản hồi lỗi —
         # thiếu một chỗ là ChatGPT từ chối. Đổi lại được redirect URI cố định.
         "authorization_response_iss_parameter_supported": True,
-        "scopes_supported": [PHAM_VI],
+        "scopes_supported": [PHAM_VI, PHAM_VI_SOAN],
     })
 
 
@@ -214,10 +254,20 @@ def metadata_resource(_req: Request) -> Response:
                          "resource_name": os.environ.get("TEN_TRO_LY", "Luyện nói dulich")})
 
 
-def thach_thuc(loi: str | None = None, mo_ta: str | None = None) -> str:
+def metadata_resource_soan(_req: Request) -> Response:
+    return JSONResponse({"resource": resource_soan(), "authorization_servers": [issuer()],
+                         "scopes_supported": [PHAM_VI_SOAN], "bearer_methods_supported": ["header"],
+                         "resource_name": os.environ.get("TEN_TRO_LY", "AiiRob") + " — soạn bài"})
+
+
+def thach_thuc(loi: str | None = None, mo_ta: str | None = None, soan: bool = False) -> str:
     """Giá trị header WWW-Authenticate. `mo_ta` phải là ASCII: header HTTP mã hoá latin-1,
     chữ tiếng Việt có dấu làm Starlette nổ UnicodeEncodeError ngay lúc trả 401."""
-    s = f'Bearer resource_metadata="{goc()}/.well-known/oauth-protected-resource", scope="{PHAM_VI}"'
+    if soan:
+        s = (f'Bearer resource_metadata="{goc()}/.well-known/oauth-protected-resource/mcp-soan", '
+             f'scope="{PHAM_VI_SOAN}"')
+    else:
+        s = f'Bearer resource_metadata="{goc()}/.well-known/oauth-protected-resource", scope="{PHAM_VI}"'
     if loi:
         s += f', error="{loi}", error_description="{mo_ta or loi}"'
     return s
@@ -235,12 +285,15 @@ async def _kiem_yeu_cau(q) -> dict:
     if not client:
         raise LoiTruocRedirect("client_id không hợp lệ")
     ru = q.get("redirect_uri", "")
-    if ru not in client["redirect_uris"] or not redirect_duoc_phep(ru):
+    # Client loopback (Claude Code) chỉ được xin resource soạn bài; thiếu `resource` thì hiểu là nó
+    res = q.get("resource") or (resource_soan() if la_loopback(ru) else resource())
+    soan = loai_resource(res) == "soan"
+    if ru not in client["redirect_uris"] or not redirect_duoc_phep(ru, loopback=soan):
         raise LoiTruocRedirect("redirect_uri không khớp client")
     return {"client_id": q.get("client_id"), "redirect_uri": ru, "state": q.get("state", ""),
             "code_challenge": q.get("code_challenge", ""), "method": q.get("code_challenge_method", ""),
-            "response_type": q.get("response_type", ""), "resource": q.get("resource") or resource(),
-            "scope": q.get("scope") or PHAM_VI, "ten_client": client["ten"]}
+            "response_type": q.get("response_type", ""), "resource": res,
+            "scope": PHAM_VI_SOAN if soan else PHAM_VI, "ten_client": client["ten"]}
 
 
 def _ve(ru: str, tham: dict) -> Response:
@@ -324,9 +377,10 @@ async def nho_ma(req: Request) -> Response:
     return dat_nho(JSONResponse({"ok": True}), hv, dau_ma(ma))
 
 
-def _tham_code(y: dict, hv: str, mm: str) -> dict:
-    code = ky({"hv": hv, "mm": mm, "cid": bam(y["client_id"]), "ru": y["redirect_uri"],
-               "cc": y["code_challenge"], "res": y["resource"], "scope": PHAM_VI}, "code", SONG_MA)
+def _tham_code(y: dict, hv: str, mm: str, gv: str | None = None) -> dict:
+    ai = {"gv": gv} if gv else {"hv": hv}
+    code = ky({**ai, "mm": mm, "cid": bam(y["client_id"]), "ru": y["redirect_uri"],
+               "cc": y["code_challenge"], "res": y["resource"], "scope": y["scope"]}, "code", SONG_MA)
     tham = {"code": code, "iss": issuer()}
     if y["state"]:
         tham["state"] = y["state"]
@@ -345,6 +399,8 @@ async def uy_quyen(req: Request) -> Response:
         return HTMLResponse(trang.loi(str(e)), 400)
     if loi := _loi_giao_thuc(y):
         return _loi_redirect(y, *loi)
+    if y["scope"] == PHAM_VI_SOAN:
+        return await _uy_quyen_gv(req, q, y)
     nho = nguoi_nho(req)
     if req.method == "GET":
         return HTMLResponse(trang.nhap_ma(y, nho=nho))
@@ -379,6 +435,23 @@ async def uy_quyen(req: Request) -> Response:
     return _cap_code(y, hv, dau_ma(ma))
 
 
+async def _uy_quyen_gv(req: Request, q, y: dict) -> Response:
+    """Đăng nhập soạn bài: MÃ GIÁO VIÊN. Không nhớ cookie — soạn bài là việc ít người, ít lần,
+    và refresh token đã giữ kết nối 90 ngày."""
+    if req.method == "GET":
+        return HTMLResponse(trang.nhap_ma_gv(y))
+    ip = ip_cua(req)
+    if bi_khoa("gv:" + ip):
+        return HTMLResponse(trang.nhap_ma_gv(y, loi="Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."), 429)
+    gv = kho.doc_gv(str(q.get("ma", "")))
+    if not gv or gv.get("trang_thai") != "hoat_dong":
+        ghi_sai("gv:" + ip)
+        return HTMLResponse(trang.nhap_ma_gv(y, loi="Mã giáo viên không đúng hoặc đã bị khoá"), 400)
+    if not any(kho.gv_co_quyen(gv, x) for x in ("soan", "sua_tat_ca")):
+        return HTMLResponse(trang.nhap_ma_gv(y, loi="Mã này chưa được cấp quyền soạn bài. Nhờ quản trị viên cấp."), 403)
+    return _ve(y["redirect_uri"], _tham_code(y, "", dau_ma(gv["ma"]), gv=gv["id"]))
+
+
 # ---------------------------------------------------------------- /token
 
 def _loi_token(loi: str, mo_ta: str, ma=400) -> Response:
@@ -395,10 +468,11 @@ def _cap(m: dict) -> Response:
     lại quá `AN_HAN_REFRESH` giây thì thu hồi CẢ HỌ (OAuth 2.1 §4.3.1): kẻ lấy được một
     refresh token chỉ dùng được đến lần chủ thật refresh kế tiếp, rồi cả hai cùng bị đá ra —
     chủ thật nhập lại mã là xong, kẻ kia thì hết đường."""
-    ton = {k: m[k] for k in ("hv", "mm", "cid")} | {"scope": PHAM_VI,
-                                                   "fam": m.get("fam") or secrets.token_urlsafe(9)}
-    return JSONResponse({"access_token": ky(ton, "access", SONG_ACCESS, aud=resource()),
-                         "token_type": "Bearer", "expires_in": SONG_ACCESS, "scope": PHAM_VI,
+    soan = m.get("scope") == PHAM_VI_SOAN
+    ton = {k: m[k] for k in ("hv", "gv", "mm", "cid") if k in m} | {
+        "scope": PHAM_VI_SOAN if soan else PHAM_VI, "fam": m.get("fam") or secrets.token_urlsafe(9)}
+    return JSONResponse({"access_token": ky(ton, "access", SONG_ACCESS, aud=resource_soan() if soan else resource()),
+                         "token_type": "Bearer", "expires_in": SONG_ACCESS, "scope": ton["scope"],
                          "refresh_token": ky(ton, "refresh", SONG_REFRESH)},
                         headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
 
@@ -422,8 +496,8 @@ async def doi_token(req: Request) -> Response:
         tinh = base64.urlsafe_b64encode(hashlib.sha256(ver.encode()).digest()).rstrip(b"=").decode()
         if not ver or not hmac.compare_digest(tinh, m["cc"]):
             return _loi_token("invalid_grant", "PKCE không khớp")
-        if f.get("resource") and not cung_resource(f.get("resource")):
-            return _loi_token("invalid_target", "resource không phải máy chủ này")
+        if f.get("resource") and loai_resource(f.get("resource")) != loai_resource(m.get("res")):
+            return _loi_token("invalid_target", "resource không khớp lúc uỷ quyền")
         if not luu_tru.dat_neu_chua(f"ma_da_dung:{m['jti']}", SONG_MA + 60):
             return _loi_token("invalid_grant", "mã đã được dùng")
         return _cap(m)
@@ -432,8 +506,8 @@ async def doi_token(req: Request) -> Response:
         r = doc(f.get("refresh_token", ""), "refresh")
         if not r or r["cid"] != bam(cid):
             return _loi_token("invalid_grant", "refresh token không hợp lệ")
-        if not ma_con_hieu_luc(r["mm"], r["hv"]):
-            return _loi_token("invalid_grant", "mã học viên đã bị thu hồi")
+        if not (gv_con_hieu_luc(r["mm"], r["gv"]) if r.get("gv") else ma_con_hieu_luc(r["mm"], r.get("hv", ""))):
+            return _loi_token("invalid_grant", "mã đã bị thu hồi")
         fam = r.get("fam")
         if fam:                                     # token cấp trước khi có xoay vòng không mang fam: vẫn nhận
             if luu_tru.doc_so(f"rt_ho_thu_hoi:{fam}"):
@@ -453,4 +527,33 @@ async def doi_token(req: Request) -> Response:
 def xac_thuc_bearer(tieu_de: str | None) -> dict | None:
     if not (tieu_de or "").lower().startswith("bearer "):
         return None
-    return doc(tieu_de[7:].strip(), "access", aud=resource())
+    d = doc(tieu_de[7:].strip(), "access", aud=resource())
+    return d if d and d.get("hv") else None
+
+
+SONG_KHOA_API = 365 * 86400
+
+
+def cap_khoa_api(gv: dict, nhan: str = "Claude Code") -> str:
+    """Khoá API cho agent (Claude Code chạy không mở trình duyệt). JWT mang id giáo viên + dấu mã;
+    `jti` ghi vào bản ghi giáo viên để thu hồi được. Trả về MỘT lần, không lưu khoá."""
+    t = ky({"gv": gv["id"], "mm": dau_ma(gv["ma"])}, "gv_api", SONG_KHOA_API, aud=resource_soan())
+    kho.them_khoa_api(gv["ma"], jwt.decode(t, options={"verify_signature": False})["jti"], nhan)
+    return t
+
+
+def xac_thuc_gv(tieu_de: str | None) -> dict | None:
+    """Bearer cho /mcp-soan → {gv, mm} nếu là access token soạn bài hoặc khoá API còn hiệu lực."""
+    if not (tieu_de or "").lower().startswith("bearer "):
+        return None
+    t = tieu_de[7:].strip()
+    d = doc(t, "access", aud=resource_soan())
+    if not d:
+        d = doc(t, "gv_api", aud=resource_soan())
+        if d:
+            g = kho.doc_gv_id(d.get("gv", ""))
+            if not g or d["jti"] not in {k["jti"] for k in g.get("khoa_api") or []}:
+                return None
+    if not d or not d.get("gv") or not gv_con_hieu_luc(d["mm"], d["gv"]):
+        return None
+    return d

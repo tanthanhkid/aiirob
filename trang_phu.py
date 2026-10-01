@@ -3,10 +3,12 @@
 Trang pháp lý mô tả ĐÚNG những gì mã đang làm (dữ liệu nào, lưu ở đâu, ai xem) — đọc từ mã,
 không chép mẫu. Sửa hành vi lưu dữ liệu thì sửa cả ở đây.
 
-Trang giáo viên chỉ đọc: tiến độ của học viên trong các lớp được giao, và hàng báo lỗi của các
+Trang giáo viên: phần SOẠN BÀI (#40) — quyền, cách nối ChatGPT / Claude Code vào `/mcp-soan`,
+khoá API (hiện một lần, thu hồi được), các khoá mình đã soạn. Phần còn lại chỉ đọc: tiến độ của học viên trong các lớp được giao, và hàng báo lỗi của các
 trang học viên lớp đó đã gặp. Không hiện mã học viên (giáo viên có mã là vào học thay được).
 """
 import html
+import os
 
 import kho
 import so_lieu_kt
@@ -22,6 +24,9 @@ table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{text-align:left
 th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mo)}.cuon{overflow-x:auto}
 input{font:inherit;padding:10px 12px;border:1px solid var(--vien);border-radius:10px;background:var(--nen);color:var(--chu);width:100%;letter-spacing:.1em;text-transform:uppercase}
 button{font:inherit;font-weight:700;margin-top:12px;padding:10px 18px;border:0;border-radius:999px;background:var(--chinh);color:#fff;cursor:pointer}
+.ok{color:var(--ok);font-weight:700}code,pre{font:13.5px ui-monospace,Menlo,monospace;background:var(--nen);border:1px solid var(--vien);border-radius:8px}
+code{padding:1px 6px}pre{padding:10px 12px;white-space:pre-wrap;word-break:break-all;margin:8px 0}
+button.phu{background:transparent;color:var(--loi);border:1px solid var(--vien);margin:0;padding:4px 12px;font-size:13px}
 .ok{color:var(--ok);font-weight:700}.loi{color:var(--loi);font-weight:700}a{color:var(--chinh)}
 """
 
@@ -89,10 +94,49 @@ def gv_dang_nhap(loi: str = "") -> str:
 <button type="submit">Vào</button></form></div>""")
 
 
-def gv_trang(gv: dict) -> str:
+def _phan_soan(gv: dict, khoa_moi: str | None) -> str:
+    goc = os.environ.get("BASE_URL", "").rstrip("/")
+    url = f"{goc}/mcp-soan"
+    quyen = gv.get("quyen") or []
+    soan_duoc = any(q in quyen for q in ("soan", "sua_tat_ca"))
+    dong_q = "".join(f'<li>{"✓" if q in quyen else "—"} <b>{_e(q)}</b>: {_e(m)}</li>' for q, m in kho.QUYEN_GV.items())
+    khoa = ""
+    if khoa_moi:
+        khoa = ('<div class="the" style="border-color:var(--ok)"><b class="ok">Khoá mới — chép ngay, trang này không hiện lại.</b>'
+                '<p class="phu">Chạy trong terminal của máy có Claude Code:</p>'
+                f'<pre>claude mcp add --transport http aiirob-soan {_e(url)} --header "Authorization: Bearer {_e(khoa_moi)}"</pre></div>')
+    ds_khoa = "".join(
+        f'<tr><td>{_e(k.get("nhan"))}</td><td>{_e(k.get("luc"))}</td><td><form method="post" action="/giao-vien/khoa-api" style="margin:0">'
+        f'<input type="hidden" name="thu_hoi" value="{_e(k["jti"])}"><button class="phu" type="submit">Thu hồi</button></form></td></tr>'
+        for k in gv.get("khoa_api") or [])
+    cua_toi = [d for d in kho.ds_san_pham() if d.get("tac_gia") == gv.get("id")]
+    ds_khoa_hoc = "".join(f'<tr><td>{_e(d["ten"])}</td><td><code>{_e(d["ma"])}</code></td><td>{_e(d["trang_thai"])}</td>'
+                          f'<td>{_e((d.get("tham_dinh") or {}).get("ket_luan") or "—")}</td></tr>' for d in cua_toi)
+    return (
+        '<div class="the"><h2 style="margin-top:0">Soạn bài bằng ChatGPT hoặc Claude Code</h2>'
+        '<p>Bạn soạn khoá bằng chính tài khoản ChatGPT / Claude của mình; AiiRob kiểm kịch bản, lưu, cho học thử, '
+        'nhận thẩm định và xuất bản. Không tốn chi phí AI phía hệ thống.</p>'
+        f'<ul>{dong_q}</ul>'
+        + ('' if soan_duoc else '<p class="loi">Bạn chưa có quyền soạn. Nhờ quản trị viên cấp.</p>')
+        + f'<h3>ChatGPT</h3><p>Settings → Apps &amp; Connectors → Create (developer mode), URL MCP: <code>{_e(url)}</code>, '
+        'xác thực OAuth. Màn đăng nhập hỏi <b>mã giáo viên</b>.</p>'
+        f'<h3>Claude Code</h3><p>Cách 1 — đăng nhập bằng trình duyệt: <code>claude mcp add --transport http aiirob-soan {_e(url)}</code> '
+        'rồi gõ <code>/mcp</code> trong Claude Code để đăng nhập. Cách 2 — khoá API (agent chạy không có trình duyệt):</p>'
+        + khoa
+        + (f'<form method="post" action="/giao-vien/khoa-api"><input name="nhan" maxlength="40" placeholder="Tên máy, vd. MacBook" '
+           'style="text-transform:none;letter-spacing:0"><button type="submit">Tạo khoá API</button></form>' if soan_duoc else '')
+        + (f'<div class="cuon"><table><thead><tr><th>Khoá</th><th>Tạo lúc</th><th></th></tr></thead><tbody>{ds_khoa}</tbody></table></div>' if ds_khoa else '')
+        + (f'<h3>Khoá bạn đã tạo</h3><div class="cuon"><table><thead><tr><th>Tên</th><th>Mã</th><th>Trạng thái</th><th>Thẩm định</th></tr></thead>'
+           f'<tbody>{ds_khoa_hoc}</tbody></table></div>' if ds_khoa_hoc else '')
+        + '</div>')
+
+
+def gv_trang(gv: dict, loi: str | None = None, khoa_moi: str | None = None) -> str:
     lop_ds = kho.lop_cua_gv(gv["ma"])
     phan = [f'<h1>Chào {_e(gv["ten"])}</h1><p class="phu">{len(lop_ds)} lớp được giao. '
-            f'<a href="/giao-vien/thoat">Đăng xuất</a></p>']
+            f'<a href="/giao-vien/thoat">Đăng xuất</a></p>'
+            + (f'<p class="loi" role="alert">{_e(loi)}</p>' if loi else ''),
+            _phan_soan(gv, khoa_moi)]
     if not lop_ds:
         phan.append('<div class="the">Chưa có lớp nào được giao cho bạn. Nhờ quản trị viên gắn bạn vào lớp.</div>')
     for lop in lop_ds:

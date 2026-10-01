@@ -131,6 +131,10 @@ def test_admin_kt_du_luong(ung_dung_kt, monkeypatch):
                                                      "linh_vuc": "tai_chinh", "so_nut": 3, "master_prompt": "Tài chính nhập môn.",
                                                      "an_toan": "Để học thôi."}})
         assert m["type"] == "da_luu" and m["sp"]["ngon_ngu_ho_tro"] == ["vi"]
+        # #40: mặc định /admin không gọi LLM — soạn bằng ChatGPT/Claude Code của giáo viên
+        assert "mcp-soan" in gui({"type": "sinh", "ma": "TC-2"})["text"]
+        assert "mcp-soan" in gui({"type": "kt_dich", "ma": "TC-2", "lang": "en"})["text"]
+        monkeypatch.setenv("ADMIN_DUNG_LLM", "1")
         m = gui({"type": "sinh", "ma": "TC-2", "tai_lieu": "Quy tắc 50/30/20…"})        # sinh rẽ sang soan_kt
         assert m["type"] == "da_sinh" and m["sp"]["kieu"] == "kien_thuc" and len(m["sp"]["giaotrinh"]["nut"]) == 3
         assert gui({"type": "xuat_ban", "ma": "TC-2"})["sp"]["ban"] == 1              # cổng kien_thuc, không phải soan

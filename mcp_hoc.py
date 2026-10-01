@@ -19,6 +19,11 @@ Hai loại khoá dùng chung bộ tool:
     quyết cách dạy, cổng kiểm (`cong_kiem`) giữ trang trong kịch bản. Hợp đồng widget:
     `docs/trang-hoc.md`.
 
+HỌC THỬ (#40): cùng bộ tool này được gắn thêm vào `/mcp-soan` (`mcp_soan.py`). Ở đó NGUOI mang
+`thu` = id giáo viên và `hv` = học viên thử của giáo viên (`kho.hv_thu_cua_gv`): giáo viên học
+được cả khoá NHÁP mình sửa được, trên bản sống (chưa chụp bản), với mọi ngôn ngữ đã dịch đủ —
+tiến độ nằm ở học viên thử, không lẫn số liệu thật.
+
 Tiến độ ghi đúng kiểu bản web (`nut_i`, `luot`, năng lực, Leitner) với `cach: "chatgpt"` /
 `"chatgpt-ui"`, nên /admin thấy học viên ChatGPT trong Tiến độ, Hành trình, sức khoẻ nút.
 """
@@ -109,7 +114,8 @@ def _loi(s: str, dang_nhap_lai=False) -> CallToolResult:
     if dang_nhap_lai:
         # Hai nửa phải có cùng lúc thì ChatGPT mới mở lại trang đăng nhập: `securitySchemes`
         # trên tool VÀ thách thức này trong kết quả lỗi.
-        r.meta = {"mcp/www_authenticate": [oauth.thach_thuc("insufficient_scope", "Sign in again with your learner code")]}
+        soan = bool((NGUOI.get(None) or {}).get("thu"))
+        r.meta = {"mcp/www_authenticate": [oauth.thach_thuc("insufficient_scope", "Sign in again", soan=soan)]}
     return r
 
 
@@ -118,17 +124,46 @@ def _nguoi():
     n = NGUOI.get(None)
     if not n:
         return None, _loi("Chưa đăng nhập.", dang_nhap_lai=True)
+    if n.get("thu"):                                  # học thử: danh tính là giáo viên, đã kiểm ở cửa /mcp-soan
+        if not oauth.gv_con_hieu_luc(n["gv_mm"], n["thu"]):
+            return None, _loi("Mã giáo viên không còn dùng được.", dang_nhap_lai=True)
+        return n, None
     if not oauth.ma_con_hieu_luc(n["mm"], n["hv"]):
         return None, _loi("Mã học viên không còn dùng được. Kết nối lại bằng mã mới.", dang_nhap_lai=True)
     return n, None
 
 
-def ds_bai(hv: str) -> list[dict]:
+def _gv_thu(n: dict) -> dict | None:
+    return kho.doc_gv_id(n["thu"]) if n.get("thu") else None
+
+
+def ban_thu(sp: dict) -> int:
+    """Số bản giả cho học thử bản sống: đổi khi nội dung (ngôn ngữ nguồn) đổi, nên sửa khoá xong
+    học thử lại từ đầu; không đụng dải số bản thật (1, 2, 3…)."""
+    import tham_dinh
+    return 10 ** 7 + int(tham_dinh.phien_ban(sp)[:6], 16)
+
+
+def sp_thu(sp: dict) -> dict:
+    """Khoá nhìn từ học thử: mọi ngôn ngữ đã DỊCH ĐỦ coi như đã duyệt, để giáo viên thử bản dịch
+    trước khi bấm duyệt. Học viên thật vẫn chỉ thấy ngôn ngữ đã duyệt."""
+    gt = sp.get("giaotrinh") or {}
+    du = [l for l in (sp.get("ban_dich") or {}) if not kien_thuc.thieu_ban_dich(sp, gt, l)]
+    return {**sp, "ngon_ngu_ho_tro": list(dict.fromkeys([*(sp.get("ngon_ngu_ho_tro") or []), *du]))}
+
+
+def ds_bai(hv: str, gv: dict | None = None) -> list[dict]:
     """Bài đã xuất bản mà học viên này được học — cùng luật với màn chọn bài trên web —
-    kèm chỗ đang học. Bài học gần nhất đứng đầu."""
+    kèm chỗ đang học. Bài học gần nhất đứng đầu. Học thử (`gv`): thêm khoá nháp giáo viên sửa
+    được, và mọi khoá đã xuất bản."""
     out = []
-    for d in kho.ds_san_pham(chi_xuat_ban=True):
-        if not kho.co_quyen(hv, d["ma"])[0]:
+    for d in kho.ds_san_pham(chi_xuat_ban=not gv):
+        if gv:
+            if d.get("trang_thai") != kho.XUAT_BAN and not kho.gv_sua_duoc(gv, d):
+                continue
+            if not d.get("so_nut"):
+                continue
+        elif not kho.co_quyen(hv, d["ma"])[0]:
             continue
         td = kho.doc_td(hv, d["ma"])
         out.append({"ma": d["ma"], "ten": d.get("ten") or d["ma"], "so_nut": d.get("so_nut", 0),
@@ -146,13 +181,18 @@ def _ngu_canh(lesson: str | None):
     n, loi = _nguoi()
     if loi:
         return None, loi
+    gv = _gv_thu(n)
     if not lesson:
-        ds = ds_bai(n["hv"])
+        ds = ds_bai(n["hv"], gv)
         if not ds:
             return None, _loi("Bạn chưa được cấp bài nào. Hỏi người phụ trách lớp học.")
         lesson = ds[0]["ma"]
     sp = kho.doc_sp(lesson)
+    if gv and sp and kho.gv_sua_duoc(gv, sp) and (sp.get("giaotrinh") or {}).get("nut"):
+        # học thử bản SỐNG (kể cả nháp): không ghim bản, không qua co_quyen
+        return (n, sp_thu(sp), sp["giaotrinh"], ban_thu(sp)), None
     duoc, _ = kho.co_quyen(n["hv"], lesson)
+    duoc = duoc or bool(gv)
     if not sp or sp.get("trang_thai") != kho.XUAT_BAN or not duoc:
         return None, _loi(f"Không mở được bài «{lesson}». Gọi list_lessons để xem các bài học viên được học.")
     gt, ban, _ = kho.giao_trinh_cho(n["hv"], lesson)
@@ -550,7 +590,8 @@ def render_page(
                     + (("\nCảnh báo:\n- " + "\n- ".join(canh_bao)) if canh_bao else ""))
     try:
         kho.ghi_trang({"id": trang["id"], "hv": n["hv"], "lesson": sp["ma"], "ban": ban, "node_id": b["nut"]["id"],
-                       "lang": lang, "phuong_phap": b["pp"], "blocks": ds, "canh_bao": canh_bao, "on_tap": b["on_tap"]})
+                       "lang": lang, "phuong_phap": b["pp"], "blocks": ds, "canh_bao": canh_bao, "on_tap": b["on_tap"],
+                       **({"thu": True} if n.get("thu") else {})})
     except Exception as e:                         # lưu để duyệt là phụ; đừng làm hỏng buổi học vì nó
         canh_bao.append(f"không lưu được trang để duyệt: {e}")
     kq = TrangKq(trang=trang, canh_bao=canh_bao)
@@ -680,7 +721,7 @@ def list_lessons() -> Annotated[CallToolResult, DsBai]:
     n, loi = _nguoi()
     if loi:
         return loi
-    ds = ds_bai(n["hv"])
+    ds = ds_bai(n["hv"], _gv_thu(n))
     kq = DsBai(hoc_vien=kho.ten_hv(n["hv"]), bai=[Bai(**{k: d[k] for k in Bai.model_fields}) for d in ds],
                ngon_ngu_ua_dung=(kho.doc_hv(n["hv"]) or {}).get("ngon_ngu"))
     tom = ("; ".join(f"{d['ten']} ({d['ma']})" + (" — đã xong" if d["xong"] else

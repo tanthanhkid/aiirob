@@ -115,6 +115,21 @@ def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_lop: bool = False) -> s
     return _khung(than + _chan_trang() + f"<script>{JS_KIEM}</script>")
 
 
+def nhap_ma_gv(y: dict, loi="") -> str:
+    """Đăng nhập SOẠN BÀI (#40): ChatGPT hoặc Claude Code của giáo viên xin quyền vào /mcp-soan."""
+    bao = f'<div class="loi" role="alert">{_e(loi)}</div>' if loi else ""
+    return _khung(
+        f'<h1>{_e(os.environ.get("TEN_TRO_LY", "AiiRob"))} — soạn bài</h1>'
+        f'<p class="phu">{_e(y.get("ten_client") or "Ứng dụng")} xin quyền soạn và sửa khoá học thay bạn.</p>' + bao
+        + f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="gv">'
+        '<label for="ma">Mã giáo viên</label>'
+        '<input id="ma" name="ma" type="text" required maxlength="20" autocomplete="off" '
+        'autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK">'
+        '<button type="submit">Cho phép</button></form>'
+        '<p class="cuoi">Mã giáo viên do quản trị viên AiiRob cấp. Chỉ cho phép ứng dụng bạn vừa tự kết nối.</p>'
+        + _chan_trang())
+
+
 def loi(thong_diep: str) -> str:
     return _khung(f'<h1>Không mở được trang đăng nhập</h1><div class="loi">{_e(thong_diep)}</div>'
                   '<p class="phu">Hãy quay lại ChatGPT và kết nối lại plugin.</p>')

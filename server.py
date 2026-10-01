@@ -450,7 +450,8 @@ class Admin:
         if admin_kt.la_lenh(loai):                    # khoá kiến thức, lớp, giáo viên, phương pháp, duyệt trang
             return await admin_kt.xu_ly(self, m)
         if loai == "ds":
-            await self.gui({"type": "ds", "ds": kho.ds_san_pham()})
+            # dung_llm: /admin có còn nút soạn/dịch bằng LLM không (#40 — mặc định không)
+            await self.gui({"type": "ds", "ds": kho.ds_san_pham(), "dung_llm": admin_kt.dung_llm()})
 
         elif loai == "doc":
             await self.gui({"type": "doc", "sp": kho.doc_sp(m["ma"])})
@@ -489,6 +490,9 @@ class Admin:
                     return await self.gui({"type": "loi", "text": "Chính sách chưa dịch: chan hoặc hien_nguon"})
                 cu.setdefault("ngon_ngu_ho_tro", [kien_thuc.nguon_cua(cu)])
             await self.gui({"type": "da_luu", "sp": kho.ghi_sp(cu)})
+
+        elif loai == "sinh" and not admin_kt.dung_llm():
+            await self.gui({"type": "loi", "text": admin_kt.TAT_LLM})
 
         elif loai == "sinh":
             sp = kho.doc_sp(m["ma"])
@@ -944,6 +948,24 @@ async def trang_giao_vien(req: Request):
     return r
 
 
+async def tao_khoa_api_gv(req: Request):
+    """POST /giao-vien/khoa-api — giáo viên tự tạo khoá cho Claude Code. Hiện MỘT lần."""
+    import oauth
+    import trang_phu
+    gv = _gv_tu_cookie(req)
+    if not gv:
+        return RedirectResponse("/giao-vien", 303)
+    f = await req.form()
+    if f.get("thu_hoi"):
+        kho.thu_hoi_khoa_api(gv["ma"], str(f.get("thu_hoi")))
+        return RedirectResponse("/giao-vien", 303)
+    if not any(kho.gv_co_quyen(gv, q) for q in ("soan", "sua_tat_ca")):
+        return HTMLResponse(trang_phu.gv_trang(gv, loi="Bạn chưa có quyền soạn bài."), 403)
+    khoa = oauth.cap_khoa_api(gv, str(f.get("nhan") or "Claude Code"))
+    return HTMLResponse(trang_phu.gv_trang(kho.doc_gv(gv["ma"]), khoa_moi=khoa),
+                        headers={"Cache-Control": "no-store"})
+
+
 async def thoat_giao_vien(req: Request):
     r = RedirectResponse("/giao-vien", 303)
     r.delete_cookie(COOKIE_GV, path="/giao-vien")
@@ -953,37 +975,57 @@ async def thoat_giao_vien(req: Request):
 # ---------------------------------------------------------------- MCP (plugin ChatGPT)
 
 class McpApp:
-    """Lớp chứ không phải hàm: Starlette coi hàm là endpoint nhận `Request`, còn đối tượng gọi
+    """`soan=False`: `/mcp` của học viên. `soan=True`: `/mcp-soan` của giáo viên (#40) — token phạm vi
+    `soan` hoặc khoá API, và cùng bộ tool học viên chạy ở chế độ HỌC THỬ trên học viên thử của
+    giáo viên đó.
+
+    Lớp chứ không phải hàm: Starlette coi hàm là endpoint nhận `Request`, còn đối tượng gọi
     được thì coi là ứng dụng ASGI. Không dùng `Mount("/mcp")` vì Mount chuyển hướng `/mcp` →
     `/mcp/` bằng 307, mà client MCP POST vào đúng `/mcp`.
 
     Chạy STATELESS và dựng bộ quản lý phiên NGAY TRONG từng request, không nhờ lifespan:
     serverless không bảo đảm lifespan chạy, thiếu nó SDK báo "Task group is not initialized"."""
 
+    def __init__(self, soan: bool = False):
+        self.soan = soan
+
     async def __call__(self, scope, receive, send):
         import mcp_hoc
         import oauth
         tieu_de = dict(scope.get("headers") or []).get(b"authorization", b"").decode("latin-1")
-        nguoi = oauth.xac_thuc_bearer(tieu_de)
+        nguoi = oauth.xac_thuc_gv(tieu_de) if self.soan else oauth.xac_thuc_bearer(tieu_de)
         if not nguoi:
             loi = ("invalid_token", "Token expired or invalid") if tieu_de else (None, None)
             await JSONResponse({"error": loi[0] or "unauthorized"}, 401,
-                               headers={"WWW-Authenticate": oauth.thach_thuc(*loi)})(scope, receive, send)
+                               headers={"WWW-Authenticate": oauth.thach_thuc(*loi, soan=self.soan)})(scope, receive, send)
             return
         t0 = time.monotonic()
-        tok = mcp_hoc.NGUOI.set({k: nguoi[k] for k in ("hv", "mm")})
+        tok_gv = None
+        if self.soan:
+            import mcp_soan
+            server = mcp_soan.mcp
+            tok_gv = mcp_soan.GV.set({"gv": nguoi["gv"], "mm": nguoi["mm"],
+                                      "kenh": "khoa_api" if nguoi.get("typ") == "gv_api" else "oauth"})
+            tok = mcp_hoc.NGUOI.set({"hv": "thu-" + nguoi["gv"], "mm": "", "thu": nguoi["gv"], "gv_mm": nguoi["mm"]})
+        else:
+            server = mcp_hoc.mcp
+            tok = mcp_hoc.NGUOI.set({k: nguoi[k] for k in ("hv", "mm")})
         try:
             # Chặn DNS rebinding của SDK kiểm Host theo danh sách; đứng sau tên miền riêng thì
             # Host là tên miền đó, còn bảo vệ thật đã là Bearer token ở trên.
             mgr = StreamableHTTPSessionManager(
-                app=mcp_hoc.mcp._lowlevel_server, json_response=True, stateless=True,
+                app=server._lowlevel_server, json_response=True, stateless=True,
                 security_settings=TransportSecuritySettings(enable_dns_rebinding_protection=False))
             async with mgr.run():
                 await mgr.handle_request(scope, receive, send)
         finally:
             mcp_hoc.NGUOI.reset(tok)
+            if tok_gv is not None:
+                import mcp_soan
+                mcp_soan.GV.reset(tok_gv)
             # Log có cấu trúc, KHÔNG có nội dung câu nói hay tên thật — chỉ băm
-            print(json.dumps({"su_kien": "mcp", "hv": oauth.bam("hv:" + nguoi["hv"])[:10],
+            ai = ("gv:" + nguoi["gv"]) if self.soan else ("hv:" + nguoi["hv"])
+            print(json.dumps({"su_kien": "mcp-soan" if self.soan else "mcp", "ai": oauth.bam(ai)[:10],
                               "ms": int((time.monotonic() - t0) * 1000)}), flush=True)
 
 
@@ -1022,6 +1064,10 @@ def _tuyen():
             Route("/nho-ma", oauth.nho_ma, methods=["POST"]),
             Route("/token", oauth.doi_token, methods=["POST"]),
             Route("/mcp", McpApp(), methods=["GET", "POST", "DELETE"]),
+            # #40: soạn bài từ ChatGPT / Claude Code của giáo viên
+            Route("/.well-known/oauth-protected-resource/mcp-soan", oauth.metadata_resource_soan),
+            Route("/mcp-soan", McpApp(soan=True), methods=["GET", "POST", "DELETE"]),
+            Route("/giao-vien/khoa-api", tao_khoa_api_gv, methods=["POST"]),
             # giáo viên dùng cùng khoá ký BI_MAT nên chỉ bật khi đã cấu hình OAuth
             Route("/giao-vien", trang_giao_vien, methods=["GET", "POST"]),
             Route("/giao-vien/thoat", thoat_giao_vien),

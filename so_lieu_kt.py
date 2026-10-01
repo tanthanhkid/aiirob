@@ -30,6 +30,8 @@ def _td_tho(ma: str) -> list[dict]:
             continue
         if d.get("san_pham") == ma:
             d["hoc_vien"] = kho.an_toan(d.get("hoc_vien") or "")
+            if d["hoc_vien"].startswith("thu-"):      # học viên thử của giáo viên (#40): không phải số liệu thật
+                continue
             out.append(d)
     return out
 
