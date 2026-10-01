@@ -1,0 +1,162 @@
+{
+ "ma": "TC-CB",
+ "ten": "Tài chính cá nhân cơ bản",
+ "kieu": "kien_thuc",
+ "nhom": "TC",
+ "linh_vuc": "tai_chinh",
+ "ngon_ngu_nguon": "vi",
+ "ngon_ngu_ho_tro": ["vi", "en"],
+ "phuong_phap_mac_dinh": "vi_du_mau",
+ "diem_kiem_chua_dich": "hien_nguon",
+ "doi_tuong": "Người đi làm mới bắt đầu tự quản lý tiền",
+ "master_prompt": "Khoá nhập môn tài chính cá nhân: lập ngân sách, hiểu lãi kép, dựng quỹ dự phòng. Ví dụ dùng tiền đồng và đời sống ở Việt Nam.",
+ "an_toan": {
+  "vi": "Nội dung để học, không phải lời khuyên đầu tư dành riêng cho bạn.",
+  "en": "For learning only, not personal investment advice."
+ },
+ "giaotrinh": {
+  "ten": "Tài chính cá nhân cơ bản",
+  "ket": {
+   "vi": "Bạn đã xong khoá Tài chính cá nhân cơ bản: biết chia ngân sách, hiểu lãi kép và biết dựng quỹ dự phòng.",
+   "en": "You have finished Personal Finance Basics: you can split a budget, understand compound interest and build an emergency fund."
+  },
+  "nut": [
+   {
+    "id": "n01",
+    "ten": {"vi": "Ngân sách 50/30/20", "en": "The 50/30/20 budget"},
+    "muc_tieu_hoc": "Chia thu nhập sau thuế theo quy tắc 50/30/20, và xếp đúng một khoản chi vào nhóm nhu cầu hay mong muốn.",
+    "kien_thuc": [
+     {"id": "K1", "noi_dung": "Quy tắc 50/30/20 chia thu nhập sau thuế thành ba phần: 50% cho nhu cầu thiết yếu, 30% cho mong muốn, 20% cho tiết kiệm và trả nợ.", "nguon": "Elizabeth Warren, Amelia Warren Tyagi — All Your Worth (2005)"},
+     {"id": "K2", "noi_dung": "Nhu cầu thiết yếu là khoản phải trả để sống và đi làm: nhà ở, ăn uống cơ bản, đi lại, điện nước, bảo hiểm bắt buộc, khoản trả nợ tối thiểu."},
+     {"id": "K3", "noi_dung": "Mong muốn là khoản có thể cắt mà cuộc sống vẫn vận hành: ăn ngoài, giải trí, du lịch, mua sắm không thiết yếu."},
+     {"id": "K4", "noi_dung": "Tỉ lệ 50/30/20 là mốc tham khảo. Thu nhập thấp hoặc tiền nhà cao thì phần nhu cầu có thể vượt 50%."}
+    ],
+    "thuat_ngu": [
+     {"goc": "thu nhập sau thuế", "dich": {"en": "after-tax income"}},
+     {"goc": "nhu cầu thiết yếu", "dich": {"en": "needs"}},
+     {"goc": "mong muốn", "dich": {"en": "wants"}},
+     {"goc": "tiết kiệm", "dich": {"en": "savings"}}
+    ],
+    "gioi_han": "Không khuyên sản phẩm tài chính hay ngân hàng cụ thể.",
+    "phuong_phap": ["vi_du_mau", "mo_phong", "tinh_huong"],
+    "mo_phong": [
+     {"id": "ngan_sach", "tieu_de": {"vi": "Chia thu nhập 50/30/20", "en": "Split your income 50/30/20"},
+      "bien": [{"ten": "I", "nhan": {"vi": "Thu nhập sau thuế mỗi tháng", "en": "Monthly after-tax income"}, "min": 3000000, "max": 100000000, "buoc": 500000, "mac_dinh": 15000000, "don_vi": {"vi": "đ", "en": "VND"}}],
+      "ket_qua": [
+       {"id": "nhu_cau", "nhan": {"vi": "Nhu cầu thiết yếu (50%)", "en": "Needs (50%)"}, "bieu_thuc": "I*0.5", "don_vi": {"vi": "đ", "en": "VND"}},
+       {"id": "mong_muon", "nhan": {"vi": "Mong muốn (30%)", "en": "Wants (30%)"}, "bieu_thuc": "I*0.3", "don_vi": {"vi": "đ", "en": "VND"}},
+       {"id": "tiet_kiem", "nhan": {"vi": "Tiết kiệm và trả nợ (20%)", "en": "Savings and debt (20%)"}, "bieu_thuc": "I*0.2", "don_vi": {"vi": "đ", "en": "VND"}}
+      ]}
+    ],
+    "diem_kiem": [
+     {"id": "C1", "loai": "tinh_so",
+      "de": {"vi": "Thu nhập sau thuế 15.000.000 đ/tháng. Theo quy tắc 50/30/20, mỗi tháng nên dành bao nhiêu cho tiết kiệm và trả nợ?", "en": "Your after-tax income is 15,000,000 VND a month. Under the 50/30/20 rule, how much should go to savings and debt repayment each month?"},
+      "dap_an": 3000000, "sai_so": 0, "don_vi": {"vi": "đ", "en": "VND"},
+      "giai_thich": {"vi": "20% của 15.000.000 đ là 3.000.000 đ.", "en": "20% of 15,000,000 VND is 3,000,000 VND."}},
+     {"id": "C2", "loai": "ghep_cap",
+      "de": {"vi": "Xếp mỗi khoản chi vào đúng nhóm.", "en": "Put each expense in the right group."},
+      "trai": [
+       {"id": "t1", "noi_dung": {"vi": "Tiền thuê nhà", "en": "Rent"}},
+       {"id": "t2", "noi_dung": {"vi": "Vé xem phim cuối tuần", "en": "Weekend movie tickets"}},
+       {"id": "t3", "noi_dung": {"vi": "Hoá đơn điện", "en": "Electricity bill"}},
+       {"id": "t4", "noi_dung": {"vi": "Trà sữa mỗi chiều", "en": "Daily bubble tea"}}
+      ],
+      "phai": [
+       {"id": "p1", "noi_dung": {"vi": "Nhu cầu thiết yếu", "en": "Needs"}},
+       {"id": "p2", "noi_dung": {"vi": "Mong muốn", "en": "Wants"}}
+      ],
+      "dap_an": {"t1": "p1", "t2": "p2", "t3": "p1", "t4": "p2"},
+      "giai_thich": {"vi": "Tiền nhà và tiền điện phải trả để sống; xem phim và trà sữa cắt được mà cuộc sống vẫn vận hành.", "en": "Rent and electricity are needed to live; movies and bubble tea can be cut without breaking daily life."}}
+    ]
+   },
+   {
+    "id": "n02",
+    "ten": {"vi": "Lãi kép", "en": "Compound interest"},
+    "muc_tieu_hoc": "Tính được số tiền sau n năm theo lãi kép, và giải thích vì sao lãi kép lớn hơn lãi đơn.",
+    "kien_thuc": [
+     {"id": "K1", "noi_dung": "Lãi kép: sau mỗi kỳ, tiền lãi được cộng vào tiền gốc; kỳ sau tính lãi trên cả gốc lẫn lãi."},
+     {"id": "K2", "noi_dung": "Công thức lãi kép theo năm: A = P × (1 + r)^n, với P là tiền gốc, r là lãi suất mỗi năm, n là số năm."},
+     {"id": "K3", "noi_dung": "Lãi đơn chỉ tính lãi trên tiền gốc: A = P × (1 + r × n)."},
+     {"id": "K4", "noi_dung": "Cùng tiền gốc, cùng lãi suất, từ năm thứ hai trở đi lãi kép luôn cho nhiều tiền hơn lãi đơn, và khoảng cách lớn dần theo thời gian."}
+    ],
+    "thuat_ngu": [
+     {"goc": "lãi kép", "dich": {"en": "compound interest"}},
+     {"goc": "lãi đơn", "dich": {"en": "simple interest"}},
+     {"goc": "tiền gốc", "dich": {"en": "principal"}},
+     {"goc": "lãi suất", "dich": {"en": "interest rate"}}
+    ],
+    "gioi_han": "Không khuyên sản phẩm đầu tư hay ngân hàng cụ thể.",
+    "phuong_phap": ["mo_phong", "vi_du_mau", "tinh_huong"],
+    "mo_phong": [
+     {"id": "lai_kep", "tieu_de": {"vi": "Lãi kép và lãi đơn", "en": "Compound vs simple interest"},
+      "bien": [
+       {"ten": "P", "nhan": {"vi": "Tiền gốc", "en": "Principal"}, "min": 1000000, "max": 100000000, "buoc": 1000000, "mac_dinh": 10000000, "don_vi": {"vi": "đ", "en": "VND"}},
+       {"ten": "r", "nhan": {"vi": "Lãi suất mỗi năm (%)", "en": "Annual interest rate (%)"}, "min": 1, "max": 15, "buoc": 0.5, "mac_dinh": 6},
+       {"ten": "n", "nhan": {"vi": "Số năm", "en": "Years"}, "min": 1, "max": 30, "buoc": 1, "mac_dinh": 10}
+      ],
+      "ket_qua": [
+       {"id": "kep", "nhan": {"vi": "Lãi kép", "en": "Compound interest"}, "bieu_thuc": "P*(1+r/100)^n", "don_vi": {"vi": "đ", "en": "VND"}},
+       {"id": "don", "nhan": {"vi": "Lãi đơn", "en": "Simple interest"}, "bieu_thuc": "P*(1+r/100*n)", "don_vi": {"vi": "đ", "en": "VND"}}
+      ]}
+    ],
+    "diem_kiem": [
+     {"id": "C1", "loai": "tinh_so",
+      "de": {"vi": "Gửi 10.000.000 đ, lãi kép 6%/năm. Sau 2 năm nhận được bao nhiêu?", "en": "You deposit 10,000,000 VND at 6% compound interest per year. How much do you have after 2 years?"},
+      "dap_an": 11236000, "sai_so": 1000, "don_vi": {"vi": "đ", "en": "VND"},
+      "giai_thich": {"vi": "10.000.000 × 1,06 × 1,06 = 11.236.000 đ. Năm thứ hai có lãi trên cả 600.000 đ tiền lãi năm đầu.", "en": "10,000,000 × 1.06 × 1.06 = 11,236,000 VND. In year two you also earn interest on the 600,000 VND of year-one interest."}},
+     {"id": "C2", "loai": "trac_nghiem",
+      "de": {"vi": "Cùng tiền gốc, cùng lãi suất 6%/năm, gửi 5 năm. Tiền nhận theo lãi kép so với lãi đơn thế nào?", "en": "Same principal, same 6% annual rate, 5 years. How does compound interest compare with simple interest?"},
+      "lua_chon": [
+       {"id": "a", "noi_dung": {"vi": "Lớn hơn", "en": "Greater"}},
+       {"id": "b", "noi_dung": {"vi": "Bằng nhau", "en": "The same"}},
+       {"id": "c", "noi_dung": {"vi": "Nhỏ hơn", "en": "Smaller"}}
+      ],
+      "dap_an": "a",
+      "giai_thich": {"vi": "Từ năm thứ hai trở đi, lãi kép có thêm lãi trên lãi nên luôn lớn hơn.", "en": "From year two on, compound interest also earns on past interest, so it is always greater."}}
+    ]
+   },
+   {
+    "id": "n03",
+    "ten": {"vi": "Quỹ dự phòng khẩn cấp", "en": "Emergency fund"},
+    "muc_tieu_hoc": "Tính được quy mô quỹ dự phòng, biết để nó ở đâu, và xếp đúng thứ tự ưu tiên tài chính cơ bản.",
+    "kien_thuc": [
+     {"id": "K1", "noi_dung": "Quỹ dự phòng khẩn cấp dùng cho việc bất ngờ như mất việc, ốm đau, sửa xe; nên bằng 3–6 tháng chi phí thiết yếu."},
+     {"id": "K2", "noi_dung": "Quỹ dự phòng phải rút ra nhanh và ít rủi ro: tài khoản thanh toán hoặc tiền gửi rút trước hạn được. Không để vào cổ phiếu, tiền số hay bất động sản."},
+     {"id": "K3", "noi_dung": "Thứ tự ưu tiên của khoá này: (1) lập ngân sách, (2) quỹ dự phòng 1 tháng, (3) trả nợ lãi cao như thẻ tín dụng, (4) quỹ dự phòng đủ 3–6 tháng, (5) đầu tư dài hạn.", "nguon": "Kịch bản mẫu AiiRob, tổng hợp từ các khuyến nghị tài chính cá nhân phổ biến"}
+    ],
+    "thuat_ngu": [
+     {"goc": "quỹ dự phòng khẩn cấp", "dich": {"en": "emergency fund"}},
+     {"goc": "nợ lãi cao", "dich": {"en": "high-interest debt"}},
+     {"goc": "chi phí thiết yếu", "dich": {"en": "essential expenses"}}
+    ],
+    "gioi_han": "Không khuyên sản phẩm tài chính hay ngân hàng cụ thể.",
+    "phuong_phap": ["tinh_huong", "vi_du_mau", "hoi_dan_dat"],
+    "diem_kiem": [
+     {"id": "C1", "loai": "tinh_so",
+      "de": {"vi": "Chi phí thiết yếu 8.000.000 đ/tháng. Quỹ dự phòng tối thiểu 3 tháng là bao nhiêu?", "en": "Essential expenses are 8,000,000 VND a month. What is a minimum 3-month emergency fund?"},
+      "dap_an": 24000000, "sai_so": 0, "don_vi": {"vi": "đ", "en": "VND"},
+      "giai_thich": {"vi": "3 × 8.000.000 = 24.000.000 đ.", "en": "3 × 8,000,000 = 24,000,000 VND."}},
+     {"id": "C2", "loai": "sap_xep",
+      "de": {"vi": "Xếp các việc theo thứ tự ưu tiên của khoá.", "en": "Put these steps in the course's order of priority."},
+      "muc": [
+       {"id": "a", "noi_dung": {"vi": "Lập ngân sách", "en": "Make a budget"}},
+       {"id": "b", "noi_dung": {"vi": "Quỹ dự phòng 1 tháng", "en": "One-month emergency fund"}},
+       {"id": "c", "noi_dung": {"vi": "Trả nợ lãi cao", "en": "Pay off high-interest debt"}},
+       {"id": "d", "noi_dung": {"vi": "Quỹ dự phòng đủ 3–6 tháng", "en": "Full 3–6 month emergency fund"}},
+       {"id": "e", "noi_dung": {"vi": "Đầu tư dài hạn", "en": "Long-term investing"}}
+      ],
+      "dap_an": ["a", "b", "c", "d", "e"]},
+     {"id": "C3", "loai": "trac_nghiem",
+      "de": {"vi": "Nên để quỹ dự phòng ở đâu?", "en": "Where should an emergency fund be kept?"},
+      "lua_chon": [
+       {"id": "a", "noi_dung": {"vi": "Cổ phiếu", "en": "Stocks"}},
+       {"id": "b", "noi_dung": {"vi": "Tài khoản tiền gửi rút được ngay", "en": "A deposit account you can withdraw from at once"}},
+       {"id": "c", "noi_dung": {"vi": "Bất động sản", "en": "Real estate"}},
+       {"id": "d", "noi_dung": {"vi": "Tiền số", "en": "Crypto"}}
+      ],
+      "dap_an": "b"}
+    ]
+   }
+  ]
+ }
+}

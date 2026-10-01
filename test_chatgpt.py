@@ -1,0 +1,462 @@
+"""Backend duy nhất: OAuth + MCP cho ChatGPT, mã học viên, đăng nhập admin, hai WebSocket.
+
+Đi trọn luồng như ChatGPT đi (đăng ký client → nhập mã → đổi token → gọi tool, chọn bài
+bằng tham số `lesson`)
+trên chính `server.app`, và kiểm tiến độ ChatGPT ghi vào ĐÚNG kho mà /admin đọc."""
+import asyncio
+import base64
+import hashlib
+import re
+import secrets
+import urllib.parse
+
+import pytest
+
+import kho
+
+GOC = "https://hoc.example.test"
+RU = "https://chatgpt.com/connector_platform_oauth_redirect"
+GT1 = {"ten": "Bản cũ", "ket": "Hết.", "nut": [{"id": "n01", "tinh_huong": "chào", "bot": "Nói: Hello.",
+                                                "muc_tieu": "Hello."}]}
+GT2 = {"ten": "Bản mới", "ket": "Chúc mừng!", "nut": [
+    {"id": "n01", "tinh_huong": "vào quán", "bot": "Nói: A table for two, please.",
+     "muc_tieu": "A table for two, please.", "chap_nhan": ["Table for two, please."],
+     "loi_thuong_gap": ["Quên please."]},
+    {"id": "n02", "tinh_huong": "gọi món", "bot": "Nói: The menu, please.", "muc_tieu": "The menu, please."}]}
+
+
+@pytest.fixture
+def ung_dung(tmp_path, monkeypatch):
+    for ten, p in [("DU_LIEU", tmp_path), ("SAN_PHAM", tmp_path / "san_pham"), ("TIEN_DO", tmp_path / "tien_do"),
+                   ("BAN", tmp_path / "ban"), ("NHOM", tmp_path / "nhom")]:
+        monkeypatch.setattr(kho, ten, p)
+    monkeypatch.setenv("DULICH_DEM", str(tmp_path / "_dem"))
+    import luu_tru
+    monkeypatch.setattr(luu_tru, "_TEP_DEM", tmp_path / "_dem")
+    monkeypatch.setenv("BASE_URL", GOC)
+    monkeypatch.setenv("BI_MAT", "b" * 40)
+    monkeypatch.setenv("ADMIN_MAT_KHAU", "mat-khau-admin")
+    for k in ("DULICH_KHO", "CHO_LOCALHOST", "CHO_TEN_TU_DO"):
+        monkeypatch.delenv(k, raising=False)
+    kho._ghi_json(tmp_path / "_seed_kt.json", {})     # bộ test này chỉ về bài luyện nói; khoá kiến thức ở test_kien_thuc.py
+    kho.ghi_sp({"ma": "EN-T", "ten": "Bài thử", "master_prompt": "Nhà hàng.", "giaotrinh": GT1})
+    kho.xuat_ban("EN-T")
+    sp = kho.doc_sp("EN-T")
+    sp["giaotrinh"] = GT2
+    kho.ghi_sp(sp)
+    kho.xuat_ban("EN-T")                             # bản 2 là bản mới nhất
+    kho.ghi_sp({"ma": "EN-NHAP", "ten": "Chưa xuất bản", "giaotrinh": GT2})
+    kho.ghi_sp({"ma": "EN-KS", "ten": "Khách sạn", "giaotrinh": GT1})
+    kho.xuat_ban("EN-KS")
+    import oauth
+    oauth._MA_RAM.clear()
+    import server
+    return server.tao_app()
+
+
+def chay(coro):
+    return asyncio.run(coro)
+
+
+def khach(app):
+    import httpx
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=GOC)
+
+
+def pkce():
+    v = secrets.token_urlsafe(40)
+    return v, base64.urlsafe_b64encode(hashlib.sha256(v.encode()).digest()).rstrip(b"=").decode()
+
+
+async def dang_ky(c, ru=RU):
+    return await c.post("/register", json={"redirect_uris": [ru], "client_name": "ChatGPT",
+                                           "token_endpoint_auth_method": "none"})
+
+
+def _q(cid, chal, **them):
+    return {"response_type": "code", "client_id": cid, "redirect_uri": RU, "state": "st-1",
+            "code_challenge": chal, "code_challenge_method": "S256", "resource": GOC + "/mcp", "scope": "hoc", **them}
+
+
+def ma_cua(ten):
+    return kho.tao_hv(ten)["ma"]
+
+
+async def lay_token(c, ma):
+    cid = (await dang_ky(c)).json()["client_id"]
+    ver, chal = pkce()
+    q = _q(cid, chal)
+    r = await c.get("/authorize", params=q)
+    assert r.status_code == 200 and "Mã học viên" in r.text
+    r = await c.post("/authorize", data={**q, "buoc": "ma", "ma": ma})
+    assert r.status_code == 302, r.text               # một màn: mã đúng là cấp mã uỷ quyền luôn
+    tham = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))
+    assert tham["iss"] == GOC and tham["state"] == "st-1"
+    r = await c.post("/token", data={"grant_type": "authorization_code", "code": tham["code"], "client_id": cid,
+                                     "redirect_uri": RU, "code_verifier": ver, "resource": GOC + "/mcp"})
+    assert r.status_code == 200, r.text
+    return r.json(), cid, tham["code"], ver
+
+
+async def goi(c, tok, method, params=None):
+    h = {"Authorization": f"Bearer {tok}", "Accept": "application/json, text/event-stream"}
+    if method != "initialize":
+        h["MCP-Protocol-Version"] = "2025-06-18"
+    return await c.post("/mcp", headers=h, json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}})
+
+
+async def tool(c, tok, ten, args=None):
+    r = await goi(c, tok, "tools/call", {"name": ten, "arguments": args or {}})
+    assert r.status_code == 200, r.text
+    return r.json()["result"]
+
+
+# ---------------------------------------------------------------- chấm
+
+def test_cham_trung_luat_engine():
+    """`mcp_hoc.cham` và `engine.Phien.khop_chuoi` phải cùng kết luận đúng/sai."""
+    import engine
+    import mcp_hoc
+    nut = GT2["nut"][0]
+    p = engine.Phien.__new__(engine.Phien)
+    p.nut_ds, p.i = [nut], 0
+    for noi in ["a table for two please", "Um, table for two, please.", "A table for three, please.",
+                "hello", "", "A TABLE FOR TWO, PLEASE!!"]:
+        assert (mcp_hoc.cham(noi, nut)["ket_qua"] == "dung") == (p.khop_chuoi(noi) is not None), noi
+    g = mcp_hoc.cham("A table for three, please.", nut)
+    assert g["ket_qua"] == "sai" and g["gan_dung"]
+
+
+# ---------------------------------------------------------------- metadata + 401
+
+def test_metadata_va_401(ung_dung):
+    async def f():
+        async with khach(ung_dung) as c:
+            prm = (await c.get("/.well-known/oauth-protected-resource")).json()
+            assert prm["resource"] == GOC + "/mcp" and prm["authorization_servers"] == [GOC]
+            m = (await c.get("/.well-known/oauth-authorization-server")).json()
+            assert m["issuer"] == GOC and "S256" in m["code_challenge_methods_supported"]
+            assert m["authorization_response_iss_parameter_supported"] is True
+            r = await goi(c, "", "initialize")
+            assert r.status_code == 401
+            assert f'resource_metadata="{GOC}/.well-known/oauth-protected-resource"' in r.headers["www-authenticate"]
+            r = await goi(c, "rac", "tools/list")
+            assert r.status_code == 401 and 'error="invalid_token"' in r.headers["www-authenticate"]
+            assert (await c.get("/healthz")).text == "ok"
+            assert "<html" in (await c.get("/")).text.lower()
+    chay(f())
+
+
+# ---------------------------------------------------------------- OAuth
+
+def test_redirect_la_bi_tu_choi(ung_dung):
+    async def f():
+        async with khach(ung_dung) as c:
+            assert (await dang_ky(c, "https://evil.example/cb")).status_code == 400
+            # loopback đăng ký được (Claude Code, #40) nhưng KHÔNG xin được resource học viên
+            lb = "http://localhost:6274/oauth/callback"
+            cid_lb = (await dang_ky(c, lb)).json()["client_id"]
+            _, chal = pkce()
+            r = await c.get("/authorize", params={**_q(cid_lb, chal), "redirect_uri": lb})
+            assert r.status_code == 400 and "location" not in r.headers
+            cid = (await dang_ky(c)).json()["client_id"]
+            _, chal = pkce()
+            r = await c.get("/authorize", params={**_q(cid, chal), "redirect_uri": "https://chatgpt.com/khac"})
+            assert r.status_code == 400 and "location" not in r.headers
+    chay(f())
+
+
+def test_loi_sau_redirect_van_co_iss(ung_dung):
+    async def f():
+        async with khach(ung_dung) as c:
+            cid = (await dang_ky(c)).json()["client_id"]
+            r = await c.get("/authorize", params={**_q(cid, "x"), "code_challenge_method": "plain", "state": "s"})
+            q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))
+            assert q["error"] == "invalid_request" and q["iss"] == GOC and q["state"] == "s"
+            r = await c.get("/authorize", params={**_q(cid, "x"), "resource": "https://khac.example/mcp"})
+            assert "error=invalid_target" in r.headers["location"]
+    chay(f())
+
+
+def test_ma_sai_va_khoa_tam(ung_dung):
+    async def f():
+        ma = ma_cua("An")
+        async with khach(ung_dung) as c:
+            cid = (await dang_ky(c)).json()["client_id"]
+            _, chal = pkce()
+            q = _q(cid, chal)
+            for _ in range(5):
+                r = await c.post("/authorize", data={**q, "buoc": "ma", "ma": "ZZZZ-ZZZZ"})
+                assert r.status_code == 400 and "không đúng" in r.text
+            r = await c.post("/authorize", data={**q, "buoc": "ma", "ma": ma})
+            assert r.status_code == 429          # đúng mã cũng bị chặn khi IP đang bị khoá
+    chay(f())
+
+
+def test_nho_nguoi_va_kiem_ma(ung_dung):
+    """Mã đúng một lần thì trình duyệt được nhớ: lần sau chỉ còn nút "Tiếp tục". Cookie giả,
+    hay cookie của mã đã đổi, thì quay về ô nhập mã."""
+    async def f():
+        ma = ma_cua("Bé An")
+        async with khach(ung_dung) as c:
+            r = await c.post("/ma/kiem", data={"ma": ma.lower().replace("-", "")})
+            assert r.json() == {"ten": "Bé An"}
+            assert "loi" in (await c.post("/ma/kiem", data={"ma": "ZZZZ-ZZZZ"})).json()
+            await lay_token(c, ma)                              # đặt cookie dulich_hv
+            assert c.cookies.get("dulich_hv")
+            cid = (await dang_ky(c)).json()["client_id"]
+            _, chal = pkce()
+            q = _q(cid, chal)
+            r = await c.get("/authorize", params=q)
+            assert "Tiếp tục với tên Bé An" in r.text
+            r = await c.post("/authorize", data={**q, "buoc": "nho"})
+            assert r.status_code == 302 and "code=" in r.headers["location"]
+            # đổi mã ở /admin: cookie cũ hết giá trị
+            import oauth
+            kho.doi_ma(kho.hv_tu_ma(ma)[0] or "")
+            oauth._MA_RAM.clear()
+            assert "Tiếp tục với tên" not in (await c.get("/authorize", params=q)).text
+            assert (await c.post("/authorize", data={**q, "buoc": "nho"})).status_code == 400
+            # cookie tự ký bằng khoá khác: không nhận
+            c.cookies.set("dulich_hv", "gia.gia.gia")
+            assert (await c.post("/authorize", data={**q, "buoc": "nho"})).status_code == 400
+            # web: /nho-ma chỉ đặt cookie khi mã đúng
+            m2 = ma_cua("Chị Lan")
+            c.cookies.clear()
+            assert (await c.post("/nho-ma", data={"ma": "ZZZZ-ZZZZ"})).json()["ok"] is False
+            assert (await c.post("/nho-ma", data={"ma": m2})).json()["ok"] is True
+            assert "Tiếp tục với tên Chị Lan" in (await c.get("/authorize", params=q)).text
+            r = await c.get("/v/" + m2, follow_redirects=False)
+            assert r.status_code == 302 and r.headers["location"] == "/#ma=" + m2.replace("-", "")
+    chay(f())
+
+
+def test_token_dung_lai_refresh_thu_hoi(ung_dung):
+    async def f():
+        ma = ma_cua("An")
+        async with khach(ung_dung) as c:
+            tok, cid, code, ver = await lay_token(c, ma)
+            r = await c.post("/token", data={"grant_type": "authorization_code", "code": code, "client_id": cid,
+                                             "redirect_uri": RU, "code_verifier": ver})
+            assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
+            r = await c.post("/token", data={"grant_type": "refresh_token", "refresh_token": tok["refresh_token"],
+                                             "client_id": cid})
+            assert r.status_code == 200
+            assert (await goi(c, tok["refresh_token"], "tools/list")).status_code == 401
+            # khoá mã: refresh bị từ chối, tool đòi đăng nhập lại
+            kho.dat_trang_thai_hv(kho.hv_tu_ma(ma)[0], "thu_hoi")
+            import oauth
+            oauth._MA_RAM.clear()
+            r = await c.post("/token", data={"grant_type": "refresh_token", "refresh_token": tok["refresh_token"],
+                                             "client_id": cid})
+            assert r.status_code == 400
+            e = await tool(c, tok["access_token"], "start_lesson")
+            assert e["isError"] and "insufficient_scope" in e["_meta"]["mcp/www_authenticate"][0]
+    chay(f())
+
+
+def test_refresh_xoay_vong_va_dung_lai_thi_thu_hoi_ca_ho(ung_dung, monkeypatch):
+    """L1: mỗi lần refresh cấp refresh mới. Dùng lại cái cũ trong ân hạn (ChatGPT gửi lại do
+    lỗi mạng) vẫn được; quá ân hạn thì thu hồi CẢ HỌ, kể cả refresh mới nhất."""
+    import oauth
+
+    async def f():
+        async with khach(ung_dung) as c:
+            tok, cid, _, _ = await lay_token(c, ma_cua("Xoay Vòng"))
+            a = tok["refresh_token"]
+
+            async def doi(rt):
+                return await c.post("/token", data={"grant_type": "refresh_token", "refresh_token": rt, "client_id": cid})
+            r1 = await doi(a)
+            b = r1.json()["refresh_token"]
+            assert r1.status_code == 200 and b != a
+            assert (await doi(a)).status_code == 200                  # dùng lại trong ân hạn: cho qua
+            monkeypatch.setattr(oauth, "AN_HAN_REFRESH", 0)           # từ đây ân hạn hết ngay
+            r2 = await doi(b)
+            cc = r2.json()["refresh_token"]
+            assert r2.status_code == 200
+            r = await doi(b)                                           # b dùng lại quá ân hạn
+            assert r.status_code == 400 and "thu hồi" in r.json()["error_description"]
+            assert (await doi(cc)).status_code == 400                  # cả họ chết theo
+    chay(f())
+
+
+def test_token_sai_aud_bi_tu_choi(ung_dung):
+    import oauth
+    tok = oauth.ky({"hv": "An", "mm": "x", "cid": "x"}, "access", 60, aud="https://khac.example/mcp")
+    assert oauth.xac_thuc_bearer("Bearer " + tok) is None
+    tok = oauth.ky({"hv": "An", "mm": "x", "cid": "x"}, "access", 60, aud=GOC + "/mcp")
+    assert oauth.xac_thuc_bearer("Bearer " + tok)["hv"] == "An"
+
+
+# ---------------------------------------------------------------- MCP
+
+def test_buoi_hoc_ghi_vao_kho_chung(ung_dung):
+    async def f():
+        ma = ma_cua("Bé An")
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma))[0]["access_token"]
+            r = await goi(c, tok, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                                 "clientInfo": {"name": "t", "version": "1"}})
+            assert "start_lesson" in r.json()["result"]["instructions"]
+            ten = [t["name"] for t in (await goi(c, tok, "tools/list")).json()["result"]["tools"]]
+            # năm tool cũ giữ nguyên tên (kết nối đang có không hỏng) + ba tool của khoá kiến thức
+            assert {"get_profile", "list_lessons", "start_lesson", "check_answer", "save_progress",
+                    "get_step", "render_page", "submit_checkpoint", "report_content"} == set(ten)
+            p = (await tool(c, tok, "get_profile"))["structuredContent"]
+            assert p["name"] == "Bé An"
+            hv = kho.hv_tu_ma(ma)[0]
+            ds = (await tool(c, tok, "list_lessons"))["structuredContent"]["bai"]
+            assert {d["ma"] for d in ds} == {"EN-T", "EN-KS"}           # bài nháp không có
+
+            b = (await tool(c, tok, "start_lesson", {"lesson": "EN-T"}))["structuredContent"]
+            assert b["ban"] == 2 and b["vi_tri"] == 0 and len(b["nut"]) == 2 and "Nhà hàng" in b["master_prompt"]
+            k = await tool(c, tok, "check_answer", {"lesson": "EN-T", "node_id": "n01", "learner_said": "A table for three"})
+            assert k["structuredContent"]["ket_qua"] == "sai" and k["structuredContent"]["loi_thuong_gap"]
+            k = await tool(c, tok, "check_answer", {"lesson": "EN-T", "node_id": "n01", "learner_said": "A table for two, please"})
+            assert k["structuredContent"]["nut_ke"]["id"] == "n02"
+            assert (await tool(c, tok, "check_answer", {"lesson": "EN-T", "node_id": "n99", "learner_said": "x"}))["isError"]
+            # bài nháp / bài không có: lỗi thường, KHÔNG đòi đăng nhập lại
+            e = await tool(c, tok, "start_lesson", {"lesson": "EN-NHAP"})
+            assert e["isError"] and "_meta" not in e
+
+            luot = [{"node_id": "n01", "learner_said": "A table for three"},
+                    {"node_id": "n01", "learner_said": "A table for two, please"}]
+            s = (await tool(c, tok, "save_progress", {"lesson": "EN-T", "idempotency_key": "khoa-0001", "attempts": luot}))
+            assert s["structuredContent"]["vi_tri_tiep"] == 1
+            s = (await tool(c, tok, "save_progress", {"lesson": "EN-T", "idempotency_key": "khoa-0001", "attempts": luot}))
+            assert s["structuredContent"]["trung_lap"] is True
+
+            # tiến độ nằm trong KHO CHUNG, đúng kiểu bản web ghi → /admin thấy
+            td = kho.doc_td(hv, "EN-T")
+            assert td["nut_i"] == 1 and td["ban"] == 2 and len(td["luot"]) == 2
+            assert {l["cach"] for l in td["luot"]} == {"chatgpt"} and td["nang_luc"]["n01"] == "da_dat"
+            assert [(d["hoc_vien"], d["ten"]) for d in kho.ds_td("EN-T")] == [(hv, "Bé An")]
+            import so_lieu
+            assert so_lieu.hanh_trinh(hv)["hoc_vien"] == "Bé An"
+
+            # không truyền lesson = học tiếp bài gần nhất; list_lessons xếp bài đó lên đầu
+            assert (await tool(c, tok, "start_lesson"))["structuredContent"]["vi_tri"] == 1
+            assert (await tool(c, tok, "list_lessons"))["structuredContent"]["bai"][0]["ma"] == "EN-T"
+            # đổi bài giữa cuộc trò chuyện: không phải kết nối lại
+            b = (await tool(c, tok, "start_lesson", {"lesson": "EN-KS"}))["structuredContent"]
+            assert b["san_pham"]["ma"] == "EN-KS" and b["vi_tri"] == 0
+            s = await tool(c, tok, "save_progress", {"lesson": "EN-T", "idempotency_key": "khoa-0002",
+                                                     "attempts": [{"node_id": "n02", "learner_said": "menu"}]})
+            assert s["structuredContent"]["xong"] is False       # model khai đúng cũng vô ích: server chấm lại
+            s = await tool(c, tok, "save_progress", {"lesson": "EN-T", "idempotency_key": "khoa-0003",
+                                                     "attempts": [{"node_id": "n02", "learner_said": "The menu, please"}]})
+            assert s["structuredContent"]["xong"] is True
+            b = (await tool(c, tok, "start_lesson", {"lesson": "EN-T"}))["structuredContent"]
+            assert b["da_xong_truoc_do"] is True and b["vi_tri"] == 0
+    chay(f())
+
+
+def test_ghim_ban_cu_khi_dang_hoc_do(ung_dung):
+    async def f():
+        ma = ma_cua("An")
+        hv = kho.hv_tu_ma(ma)[0]
+        kho.ghim_ban(hv, "EN-T", 1)
+        kho.ghi_td(hv, "EN-T", 0, False)
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma))[0]["access_token"]
+            b = (await tool(c, tok, "start_lesson", {"lesson": "EN-T"}))["structuredContent"]
+            assert b["ban"] == 1 and b["ten_bai"] == "Bản cũ"
+    chay(f())
+
+
+@pytest.mark.parametrize("che_do", ["legacy", "2026-07-28"])
+def test_client_sdk_hai_the_he_giao_thuc(ung_dung, che_do):
+    """ChatGPT có thể nói giao thức handshake (≤ 2025-11-25) hoặc bản 2026 không trạng thái —
+    SDK đi hai nhánh mã khác nhau ở server, nên danh tính trong token phải tới tool ở CẢ HAI."""
+    import httpx2
+    from mcp import Client
+    from mcp.client.streamable_http import streamable_http_client
+
+    async def f():
+        ma = ma_cua("Hai Thế Hệ")
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma))[0]["access_token"]
+        hc = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=ung_dung), base_url=GOC,
+                                headers={"Authorization": f"Bearer {tok}"})
+        async with Client(streamable_http_client(GOC + "/mcp", http_client=hc), mode=che_do) as cl:
+            p = await cl.call_tool("get_profile", {})
+            assert p.structured_content["name"] == "Hai Thế Hệ"
+            k = await cl.call_tool("check_answer", {"lesson": "EN-T", "node_id": "n01", "learner_said": "Table for two, please"})
+            assert k.structured_content["ket_qua"] == "dung"
+    chay(f())
+
+
+# ---------------------------------------------------------------- web: mã học viên + admin
+
+def test_ws_hoc_can_ma(ung_dung):
+    from starlette.testclient import TestClient
+    ma = ma_cua("Bé An")
+    with TestClient(ung_dung) as tc, tc.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "ds_hoc", "hoc_vien": "Mạo Danh"})       # tên tự khai: không nhận
+        assert ws.receive_json()["type"] == "can_ma"
+        ws.send_json({"type": "ds_hoc", "ma_moi": "zzzz zzzz"})
+        m = ws.receive_json()
+        assert m["type"] == "can_ma" and m["sai"]
+        ws.send_json({"type": "ds_hoc", "ma_moi": ma.lower()})
+        m = ws.receive_json()
+        assert m["type"] == "ds_hoc" and m["hoc_vien"] == "Bé An" and {d["ma"] for d in m["ds"]} == {"EN-T", "EN-KS"}
+
+
+def test_ws_hoc_sai_ma_nhieu_lan_thi_dong(ung_dung):
+    from starlette.testclient import TestClient
+    from starlette.websockets import WebSocketDisconnect
+    with TestClient(ung_dung) as tc, tc.websocket_connect("/ws") as ws:
+        with pytest.raises(WebSocketDisconnect) as e:
+            for _ in range(10):
+                ws.send_json({"type": "ds_hoc", "ma_moi": "ZZZZ-ZZZZ"})
+                ws.receive_json()
+        assert e.value.code == 4429
+
+
+def test_admin_can_dang_nhap(ung_dung):
+    from starlette.testclient import TestClient
+    from starlette.websockets import WebSocketDisconnect
+    with TestClient(ung_dung, base_url="https://testserver") as tc:
+        assert "Mật khẩu" in tc.get("/admin").text
+        with pytest.raises(WebSocketDisconnect) as e, tc.websocket_connect("/ws-admin") as ws:
+            ws.receive_json()
+        assert e.value.code == 4401
+        assert tc.post("/admin/dang-nhap", data={"mk": "sai"}, follow_redirects=False).status_code == 401
+        r = tc.post("/admin/dang-nhap", data={"mk": "mat-khau-admin"}, follow_redirects=False)
+        assert r.status_code == 303
+        assert "samesite=strict" in r.headers["set-cookie"].lower() and "httponly" in r.headers["set-cookie"].lower()
+        assert "<html" in tc.get("/admin").text.lower() and "Mật khẩu" not in tc.get("/admin").text
+        # cookie Secure chỉ đi qua wss:// — y như trình duyệt thật trên https
+        with tc.websocket_connect("wss://testserver/ws-admin") as ws:
+            ws.send_json({"type": "hv_tao", "ten": "Chị Lan"})
+            m = ws.receive_json()
+            assert m["type"] == "hv_ds" and m["moi"]["ten"] == "Chị Lan"
+            hv = m["moi"]["id"]
+            # gõ gần trùng (không dấu, khác hoa thường): hỏi lại, không tạo người thứ hai
+            ws.send_json({"type": "hv_tao", "ten": "chi  lan"})
+            t = ws.receive_json()
+            assert t["type"] == "hv_trung" and t["trung"] == [{"id": hv, "ten": "Chị Lan"}]
+            ws.send_json({"type": "quyen_ghi", "hv": hv, "quyen": [{"pham_vi": "san_pham", "ma": "EN-T"}]})
+            d = [x for x in ws.receive_json()["ds"] if x["id"] == hv][0]
+            assert d["quyen"][0]["ma"] == "EN-T"
+            ws.send_json({"type": "hv_sua", "hv": hv, "ten": "Chị Lan (lớp tối)"})
+            assert [x["ten"] for x in ws.receive_json()["ds"] if x["id"] == hv] == ["Chị Lan (lớp tối)"]
+            assert kho.doc_quyen(hv)["quyen"]                  # sửa tên không mất quyền
+            ws.send_json({"type": "hv_trang_thai", "hv": hv, "trang_thai": "thu_hoi"})
+            assert [x["trang_thai"] for x in ws.receive_json()["ds"] if x["id"] == hv] == ["thu_hoi"]
+            ws.send_json({"type": "quyen_ghi", "hv": "khong-co", "quyen": []})
+            assert ws.receive_json()["type"] == "loi"          # tên/ID lạ: không tạo quyền mồ côi
+        # trang lạ mở WebSocket admin bằng cookie của mình: chặn theo Origin
+        with pytest.raises(WebSocketDisconnect), \
+                tc.websocket_connect("wss://testserver/ws-admin", headers={"origin": "https://evil.example"}) as ws:
+            ws.receive_json()
+
+
+def test_admin_tren_redis_ma_khong_dat_mat_khau_thi_dong(ung_dung, monkeypatch):
+    import server
+    monkeypatch.delenv("ADMIN_MAT_KHAU")
+    monkeypatch.setenv("DULICH_KHO", "redis")
+    assert server.admin_mo(None) is False
+    monkeypatch.setenv("DULICH_KHO", "tep")
+    assert server.admin_mo(None) is True           # chạy máy: như trước

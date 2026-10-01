@@ -56,12 +56,14 @@ def tin_cay(cach: str | None):
 
 def _moi_td(ma: str | None = None):
     kho._mkdir()
-    for p in kho.TIEN_DO.glob("*.json"):
+    for _p, chu in kho._doc_het(kho.TIEN_DO):      # qua tầng lưu: ở Redis không có tệp nào
         try:
-            d = json.loads(p.read_text())
+            d = json.loads(chu)
         except Exception:
             continue
         if ma and d.get("san_pham") != ma:
+            continue
+        if kho.an_toan(d.get("hoc_vien") or "").startswith("thu-"):   # học thử của giáo viên (#40)
             continue
         yield d
 
@@ -132,9 +134,9 @@ def _p_bo_qua():
 
 def _doc_bo_qua() -> dict:
     p = _p_bo_qua()
-    if p.exists():
+    if kho._co(p):
         try:
-            return json.loads(p.read_text())
+            return json.loads(kho._doc(p))
         except Exception:
             pass
     return {}
@@ -180,6 +182,9 @@ def cham_oan(ma: str) -> dict:
             if td.get("hoc_vien") not in m["hoc_vien"]:
                 m["hoc_vien"].append(td.get("hoc_vien"))
             m["cuoi"] = max(m["cuoi"], l.get("luc", ""))
+    ten = kho.bang_ten()
+    for m in gom.values():            # ID → tên để admin đọc; tiến độ trước #35 mang sẵn tên
+        m["hoc_vien"] = [ten.get(kho.an_toan(h or ""), h) for h in m["hoc_vien"]]
     ds = sorted(gom.values(), key=lambda m: (-m["so_lan"], -m["gan"]))
     return {"ma": ma, "nguong": {"gan_tu": GAN_TU, "gan_den": GAN_DEN, "tin_thap": TIN_THAP},
             "ds": ds}
@@ -275,7 +280,7 @@ def hanh_trinh(hv: str) -> dict:
                     "loi_hay_mac": [{"loi": k, "so_lan": v} for k, v in loi],
                     "tu_da_hoc": tu, "den_han": len(den_han), "sua_luc": td.get("sua_luc", "")})
     out.sort(key=lambda d: d["sua_luc"], reverse=True)
-    return {"hoc_vien": hv, "sp": out, "ngay_hoc": len(ngay), "chuoi_ngay": _chuoi_ngay(ngay),
+    return {"hoc_vien": kho.ten_hv(hv), "sp": out, "ngay_hoc": len(ngay), "chuoi_ngay": _chuoi_ngay(ngay),
             "tong_luot": tong}
 
 

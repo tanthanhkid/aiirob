@@ -129,6 +129,193 @@ chỗ này, và ghi rõ nó đánh đổi gì.
 `soan.py` gán giai đoạn khi sinh bài, và `kiem()` chặn hai lỗi mới: giai đoạn **đảo thứ tự**
 (bộ điều phối đi tuần tự nên đảo là kẹt), và **thiếu S7** khi đã khai giai đoạn.
 
+## Một backend, đặt trên Vercel (26/09/2026)
+
+Thanh chốt: **chỉ một backend, nằm trên Vercel, viết sao cho chuyển đi đâu cũng được.**
+`server.py` là một ứng dụng ASGI (Starlette) phục vụ cùng lúc trang học viên, `/admin`, `/ws`,
+`/ws-admin`, và `/mcp` + OAuth cho plugin ChatGPT. Chạy máy bằng uvicorn, lên Vercel qua
+`api/index.py`. Chuyển chỗ = đổi biến môi trường, không đổi mã.
+
+**Production: https://aiirob.aiilab.vn** — project Vercel `dulich` (team tanthanhkids-projects,
+gói **Hobby**), region `sin1`. DNS ở Cloudflare zone `aiilab.vn`: CNAME `aiirob` →
+`cname.vercel-dns.com`, **DNS only** (bật proxy cam là Vercel không cấp được chứng chỉ).
+
+| biến | ý |
+|---|---|
+| `DULICH_KHO=redis` + `KV_REST_API_URL/TOKEN` | kho ở Redis (Upstash `dulich-kv`, **sin1**). Không đặt = file JSON như cũ |
+| `OPENAI_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY` | `keys.py` đọc env TRƯỚC hai file trên máy Thanh |
+| `ADMIN_MAT_KHAU` | mật khẩu /admin. Kho Redis mà không đặt thì /admin ĐÓNG hẳn |
+| `BASE_URL`, `BI_MAT` | OAuth cho ChatGPT. Thiếu thì không có route `/mcp` |
+
+Đo từ trong Vercel: `GET /admin/do` (cần đăng nhập admin) — Redis, TTS, LLM từ chính chỗ chạy.
+Số đo 26/09 sau khi dời Redis về sin1: Redis 2 ms, mở bài 364 ms, câu đúng **TỔNG 0 ms** với
+nhịp người thật (script trả lời sau 8 s thì `CHO` ~460 ms — xem bẫy "bộ đo trả lời TỨC THÌ").
+
+**Danh tính = học viên có ID** (`kho.tao_hv`, bảng Học viên ở /admin → Quyền truy cập, #35):
+`hoc_vien/<id>.json` = {id, ten, ma, trang_thai}. Quyền và tiến độ khoá theo **ID, không theo
+tên**; tên chỉ để hiển thị. Một người đúng một mã (mã là một trường), `ma_moi/<MÃ>.json` chỉ là
+chỉ mục mã → ID. Đổi mã thì mã cũ chết, tiến độ ở nguyên. Trang web và ChatGPT dùng CÙNG mã,
+CÙNG tiến độ — học câu 1 trên web thì mở ChatGPT nó học tiếp câu 2. Mã chỉ trả lời "đây là ai";
+được học bài nào vẫn do `co_quyen`. `du_lieu/hoc_vien/` và `du_lieu/ma_moi/` ngoài git: chứa mã.
+
+Vì sao có ID (28/09): trước đó khoá là **cái tên admin gõ tay ở ba chỗ riêng** — lúc tạo mã,
+lúc cấp quyền, và thành tên file tiến độ. "Be An" ở một chỗ, "Bé An" ở chỗ khác là hai người:
+mã vẫn vào được, tiến độ cũ và quyền không đi theo, không một dòng lỗi. Dữ liệu thật đã lệch
+đúng kiểu đó (5 người có tiến độ mà không có quyền, 2 người ngược lại). Người cũ được chuyển
+bằng `kho.chuyen_hv()` với **ID = `an_toan(tên)` = tên file đang có**, nên không đổi tên file
+nào; chạy một lần trong `seed()` (cờ `du_lieu/_chuyen_hv.json`) vì quét hết tiến độ ở mỗi lần
+khởi động lạnh là đọc cả lịch sử lượt. Tiến độ ghi trước đó còn mang TÊN trong trường
+`hoc_vien` — `ds_td` quy về ID bằng `an_toan`, đừng đọc trường đó như ID.
+
+Link riêng `/v/<mã>` chuyển về `/#ma=<mã>` (trang học tự điền rồi xoá khỏi thanh địa chỉ). Mã
+đúng thì trình duyệt được đặt cookie `dulich_hv` (JWT ID + dấu băm mã, không mang mã), nên lần
+kết nối ChatGPT trên cùng trình duyệt chỉ còn nút "Tiếp tục". **Chưa đo**: trình duyệt đăng nhập
+trong app ChatGPT iOS/Android có dùng chung cookie với Safari/Chrome không — không thì học viên
+gõ mã một lần, có `/ma/kiem` hiện tên ngay khi gõ đủ 8 ký tự.
+
+Cạm bẫy đã cắn khi dời lên:
+
+- **Redis "ở Singapore" mà PING 220 ms.** Tra IP endpoint Upstash ra Singapore, nhưng đó chỉ
+  là cửa vào gần nhất: `metadata.primaryRegion` là **iad1** — Vercel tạo theo region mặc định.
+  Mỗi thao tác kho 220 ms ⇒ mở bài 4 s, câu đúng 15 s. Tạo Redis phải `-m primaryRegion=sin1`,
+  và kiểm bằng API `v1/storage/stores`, **đừng suy region từ IP**.
+- **httpx log INFO in nguyên URL, mà Gemini nhận khoá qua `?key=`** ⇒ khoá API nằm trong log
+  Vercel. Trên máy không lộ vì logging chưa bật INFO. Nay khoá đi header `x-goog-api-key` (cả
+  REST lẫn Live), và `server.py` chặn logger `httpx`/`httpcore` ở WARNING.
+- **Hobby cắt WebSocket sau 300 s.** Trình duyệt tự nối lại (giãn 1→15 s) và gửi `bat_dau` +
+  `tiep` + `noi_lai`: server dựng lại phiên nhưng KHÔNG đọc lại câu yêu cầu. Trước đây nối lại
+  gửi `tiep:false` ⇒ mở lại từ **nút 0** — ít gặp khi chạy máy, gặp mỗi 5 phút trên Vercel.
+- **Vào qua `api/index.py` + rewrite trong `vercel.json`.** Để Vercel tự dò thì preset "Other"
+  không nhận: build READY mà mọi đường 404. Deploy xong chờ vài giây mới curl — alias chưa lan
+  cũng trả đúng trang 404 đó.
+- **`sys.argv` đọc lúc import làm vỡ mọi nơi nhập module** (pytest `-q` thành số cổng). Đọc
+  trong `main()`.
+- `kho.py` KHÔNG gọi thẳng `Path.exists/read_text/unlink/glob` nữa — đi qua `_co/_doc/_xoa/_ds`,
+  vì ở Redis đường dẫn chỉ là tên khoá. Liệt kê thư mục dùng tập chỉ mục `dl-idx:<thư mục>`
+  và `_doc_het` (một lệnh MGET) — đọc từng tệp là N vòng mạng mỗi lần mở bảng Tiến độ.
+
+Plugin ChatGPT (gói ở `chatgpt/`, chi tiết `chatgpt/README.md`):
+
+- **Concept suy đoán trước không đi theo**: ChatGPT tự nghe/nghĩ/nói. Đi theo là nội dung, luật
+  chấm nghiêm (`mcp_hoc.cham` = luật `engine.Phien.khop_chuoi`, test so hai bên) và luật ghim bản.
+- **Đăng nhập chỉ hỏi "ai", bài là tham số `lesson` của tool** (#35). Trước đó bài bị chốt
+  trong token ở bước OAuth thứ hai: đổi bài = ngắt kết nối plugin, và `get_profile` lấy id từ
+  `tên|bài` nên một người học hai bài thành hai hồ sơ. Tham số do model điền nhưng không mở cửa
+  nào: mỗi lần gọi server kiểm lại `co_quyen` + đã xuất bản. Bài sai/không được học là lỗi THƯỜNG
+  (gọi `list_lessons`), chỉ lỗi danh tính mới kèm thách thức đăng nhập lại.
+- **OAuth tự làm, không trạng thái**: client_id DCR, cookie nhớ người, mã, token đều là JWT ký
+  `BI_MAT`. Đổi `BI_MAT` là mọi kết nối ChatGPT phải nối lại. Khai
+  `authorization_response_iss_parameter_supported` thì mọi phản hồi `/authorize`, kể cả lỗi, phải
+  có `iss`. Header `WWW-Authenticate` phải ASCII (chữ có dấu làm Starlette nổ lúc trả 401).
+- **`.app.json` dùng `asdk_app_…`**, không phải `plugin_asdk_app_…` trên URL ChatGPT (mẫu thật
+  `openai/plugins`). ID đã đăng ký: `asdk_app_6ab78213b2a08191b5157dd8caca432c`.
+- **ChatGPT chụp danh sách tool lúc đăng ký app và KHÔNG tự cập nhật.** Thêm tool hay đổi tham
+  số ở server thì phải vào Settings → Plugins → AiiRob → **Refresh tools**. Không làm thì model
+  vẫn gọi tool cũ và còn nói thẳng "AiiRob chưa có công cụ xem danh sách bài" (28/09, khi thêm
+  `list_lessons`). Kiểm bằng `GET /backend-api/aip/connectors/<app id>?include_actions=true`.
+- **Upload new version đòi tên gói TRÙNG tên plugin đã đăng ký**: `dev-6ab78213b2a08191b5157dd8caca432c`
+  (ChatGPT tự đặt khi tạo app ở developer mode), không phải tên mình chọn. Sai tên thì báo
+  `Plugin upload name must match the existing plugin`. Tên hiển thị trên ChatGPT là "AiiRob".
+- **Chấm (`check_answer`, tool ĐỌC) tách khỏi lưu (`save_progress`, tool GHI)**: tool ghi có thể bị
+  đòi bấm duyệt, mà Voice không duyệt bằng giọng được.
+- SDK `mcp` 2.x có hai nhánh giao thức (handshake ≤ 2025-11-25 và 2026-07-28 không trạng thái);
+  test đi cả hai bằng client của SDK. `/mcp` dựng session manager TRONG từng request — serverless
+  không bảo đảm lifespan.
+
+## Khoá KIẾN THỨC đa ngôn ngữ (30/09/2026, nhánh `hoc-kien-thuc`)
+
+Thanh chốt hướng: **môn học là kiến thức chuyên môn (tài chính, y tế…), ngôn ngữ là ngôn ngữ DẠY**,
+không phải ngôn ngữ cần học. Phương pháp học cấu hình được trên hệ thống; ChatGPT đọc kịch bản +
+phương pháp rồi tự dựng trang học tương tác (widget MCP Apps), nhưng không ra khỏi kịch bản. Luyện
+nói tiếng Anh chỉ còn là MỘT phương pháp (`luyen_noi`), chạy như cũ. Kế hoạch có bản thử bấm được:
+https://claude.ai/artifact/KbJ3MjJcuXQu2ST2tqGRSp. Hợp đồng server ↔ widget: `docs/trang-hoc.md`.
+
+**Chia việc, và đó là toàn bộ thiết kế:** hệ thống quyết HỌC GÌ, KHI NÀO (`dao_dien.py`: nút nào
+mở, qua nút khi nào, đổi phương pháp khi sai 2 lần liền); ChatGPT quyết DẠY THẾ NÀO (ghép trang từ
+bộ khối của phương pháp). Server không gọi LLM khi học viên đang học.
+
+| module | việc |
+|---|---|
+| `kien_thuc.py` | schema kịch bản bản 2 + cổng `kiem()`; chữ nhiều ngôn ngữ `{vi, en}` |
+| `cham_kt.py` | chấm điểm kiểm theo MÃ (độc lập ngôn ngữ); `hieu()` đọc "chọn B", "11 triệu 236 nghìn" |
+| `phuong_phap.py` | 8 phương pháp trong mã; bản admin sửa trong kho thắng |
+| `cong_kiem.py` | cổng kiểm trang `render_page` |
+| `soan_kt.py` | LLM soạn kịch bản từ master prompt + TÀI LIỆU NGUỒN; dịch nháp phần phải duyệt |
+| `admin_kt.py` | lệnh /ws-admin mới (hợp đồng ở docstring) |
+| `so_lieu_kt.py` | số đo theo phần / phương pháp / ngôn ngữ, gắn cờ `it_mau` dưới 5 |
+| `widget/hoc.html` | widget MỘT file, URI `ui://aiirob/hoc-v1.html` (URI là khoá cache của ChatGPT) |
+
+Luật đã khoá bằng test:
+
+- **Đáp án điểm kiểm không bao giờ xuống widget, cũng không tới ChatGPT.** Trang chỉ mang `ref`,
+  server điền đề. Test soi khoá `"dap_an":` — đừng soi chuỗi con `dap_an`, `nhieu_dap_an` khớp nhầm.
+- **Bản dịch chỉ tới học viên khi admin DUYỆT** (`ngon_ngu_ho_tro`). LLM dịch nháp nằm sẵn trong
+  kịch bản vẫn bị bỏ qua. Điểm kiểm ở ngôn ngữ chưa duyệt: `chan` (ẩn — khoá y tế) hoặc `hien_nguon`
+  (hiện đề đã duyệt bằng tiếng gốc). KHÔNG BAO GIỜ để ChatGPT tự dịch đề rồi chấm theo bản đó.
+- Cổng trang chặn được: khối lạc phương pháp, nút chưa mở, `nguon` sai, đáp án số chép vào lời giảng,
+  bài luyện trùng số điểm kiểm, mô phỏng tự chế. **Không** chặn được từng câu giải thích sai kiến thức
+  — giảm bằng lưu mọi trang (`du_lieu/trang/`), hàng báo lỗi, admin duyệt mẫu.
+- Mô phỏng: công thức do admin khai, ChatGPT chỉ tham chiếu `ref`. `bieu_thuc.py` và widget cùng MỘT
+  ngữ pháp (`-2^2 = -4`), so chéo 32/32 ca bằng `node widget/test_bieu_thuc.mjs`.
+- Web giọng nói không nhận khoá kiến thức (engine cần `muc_tieu`).
+
+Login (L1–L5): refresh token xoay vòng theo họ `fam` (dùng lại quá 60 s ân hạn → thu hồi cả họ);
+mã lớp tự đăng ký ở trang OAuth (chỗ đếm nguyên tử); `/giao-vien` chỉ đọc, không hiện mã học viên;
+nhớ `ngon_ngu` học viên; `/quyen-rieng-tu`, `/dieu-khoan` viết theo đúng dữ liệu mã đang lưu.
+
+Số đo 30/09 (`google/gemini-3.8-flash` qua OpenRouter): **soạn** khoá 3 nút BHXH tự nguyện từ tài
+liệu nguồn **36 s, đạt ngay lần đầu**; **dịch** 71 chuỗi vi→ja **41 s, ~$0,028** (4.724/6.899 token
+là token nghĩ). Cùng prompt dịch có lần về RỖNG (finish STOP, 0 ký tự) → `dich` thử lại một lần.
+
+Bẫy cắn hôm nay:
+
+- **`import server` chạy `tao_app()` → `kho.seed()` vào kho THẬT** trước khi test kịp đổi đường dẫn.
+  Bốn fixture cũ chỉ đổi `DU_LIEU/SAN_PHAM/TIEN_DO` nên seed ghi nhóm TC/YT ra `du_lieu/nhom/`. Fixture
+  phải đổi đủ `DU_LIEU, SAN_PHAM, TIEN_DO, BAN, NHOM`; đường dẫn mới trong `kho` thì viết thành HÀM
+  của `DU_LIEU` (như `_trang_dir()`), đừng thành hằng lúc import.
+- **`includeFiles` mẫu `*.html` không đi vào thư mục con** (glob không có `**` — SUY RA từ luật glob,
+  kiểm lại sau deploy bằng `resources/read` của widget) → `widget/hoc.html`, `mau_kien_thuc/*.json`
+  khai tên riêng trong `vercel.json`.
+- **Widget không dùng `<form>`**: host có thể dựng iframe thiếu `allow-forms`, submit bị chặn im lặng.
+- **Test gửi lệnh ws-admin lạ không tiền tố → treo vĩnh viễn**: nhánh lệnh cũ không trả lời lệnh lạ,
+  `receive_json` chờ mãi, pytest không có timeout.
+- **ChatGPT chưa thử thật** (widget trong Voice / iOS, tool ghi từ widget có bị đòi duyệt không,
+  `client_supports_apps` trên `/mcp` stateless). Thiết kế đã chừa đường lui cho cả ba — xem kế hoạch.
+
+## Chế độ giáo viên: soạn bài bằng LLM của giáo viên (01/10/2026, #40)
+
+Thanh chốt: **giáo viên soạn khoá bằng ChatGPT / Claude Code của chính họ**, server không tốn token
+OpenRouter; **/admin chỉ để xem và chỉnh tay** (nút sinh/dịch LLM tắt, bật lại `ADMIN_DUNG_LLM=1`).
+Chi tiết, bảng tool, luật: `docs/giao-vien.md`.
+
+- **Cửa riêng `/mcp-soan`** (`mcp_soan.py`), phạm vi OAuth `soan`, đăng nhập bằng MÃ GIÁO VIÊN.
+  Token mang `aud` = resource đã xin ⇒ token học viên không mở được cửa soạn và ngược lại. App ChatGPT
+  soạn bài là app RIÊNG, để học viên không thấy tool soạn.
+- **Claude Code**: OAuth qua redirect loopback (chỉ mở cho resource soạn bài) hoặc **khoá API**
+  (`typ=gv_api`, chỉ lưu `jti` để thu hồi; tạo ở `/giao-vien` hoặc /admin).
+- **Giáo viên có `id`** (`giao_vien_id/<id>` → mã): token không được mang chính mã, mà file giáo viên
+  khoá theo mã. Bản ghi cũ được vá id + quyền ở lần đọc đầu (`_bao_dam_gv`).
+- **Quyền** `soan, dich, duyet_dich, xuat_ban, sua_tat_ca`; mặc định `soan, dich`. Sửa được = khoá mình
+  tạo (`tac_gia`) hoặc có `sua_tat_ca`. Không `xuat_ban` ⇒ `publish_course` vào hàng chờ `cho_duyet`.
+- **Thẩm định** (`tham_dinh.py`): bộ tiêu chí CỐ ĐỊNH (6 bắt buộc), gắn PHIÊN BẢN = băm bản chiếu về
+  ngôn ngữ nguồn — sửa một chữ là thẩm định cũ hết hạn, thêm bản dịch thì không. Kiểm tự động chạy
+  lại lúc xuất bản. Server KHÔNG biết thẩm định có ở cuộc trò chuyện mới không — đỡ bằng hàng chờ admin.
+- **Học thử**: tool học viên gắn thêm vào `/mcp-soan` với `NGUOI.thu` = id giáo viên, học viên
+  `thu-<id>`; học bản SỐNG của khoá nháp, số bản giả `10^7 + băm`. `so_lieu*.py` bỏ qua `thu-*`.
+- Gắn tool học viên vào server thứ hai: `MCPServer(tools=[Tool…], extensions=[mcp_hoc.apps])` —
+  object `Apps` dùng lại được cho nhiều server; KHÔNG chép lại các tool của apps (đã có trong
+  `_tool_manager` của server đầu, chép là trùng).
+
+Bẫy cắn hôm nay:
+
+- **LLM lưu lại kịch bản chỉ gửi chữ tiếng nguồn ⇒ xoá sạch bản dịch.** `giu_ban_dich` giữ bản dịch
+  ở chữ nguồn KHÔNG đổi (ghép theo `id`, thuật ngữ theo `goc`); ngôn ngữ đã duyệt mà thiếu phần mới thì
+  rút duyệt và báo.
+- **Đặt lại tiến độ học thử bằng `_td_rong()` trơn thì mất `hoc_vien`/`san_pham`** — bản ghi vẫn chạy
+  nhưng bảng Tiến độ và số đo không gom được. Ghi kèm hai khoá đó.
+- `mau_trang` của `get_step` có `"dap_an"` của bài luyện TRONG trang (khối `dien_khuyet`) — không phải
+  lộ đáp án điểm kiểm. Test soi `"dap_an":` phải soi trong `nut`, đừng soi cả gói.
+
 ## Chạy và dừng
 
 ```sh
@@ -138,8 +325,12 @@ chỗ này, và ghi rõ nó đánh đổi gì.
 #   admin    → http://127.0.0.1:8877/admin
 ```
 
-**Mặc định bind `127.0.0.1`, không phải `0.0.0.0`.** `/admin` và `/ws-admin` không có xác
-thực và lệnh `xoa` không hoàn tác được — mở ra LAN phải là việc người chạy nêu rõ.
+**Mặc định bind `127.0.0.1`, không phải `0.0.0.0`.** Chạy máy mà không đặt `ADMIN_MAT_KHAU`
+thì `/admin` không có mật khẩu, và lệnh `xoa` không hoàn tác được — mở ra LAN phải là việc
+người chạy nêu rõ.
+
+Deploy lên Vercel: `vercel deploy --prod` ở gốc repo. Dựng kho Redis ở chỗ mới:
+`DULICH_KHO=redis KV_REST_API_URL=… KV_REST_API_TOKEN=… .venv/bin/python scripts/day_len_redis.py --audio`.
 
 **Cổng 8877, không phải 8765** — 8765 đã có process khác trên máy giữ.
 
@@ -221,13 +412,17 @@ Các bước log, theo thứ tự thường gặp:
 
 ## Khoá API
 
-`keys.py` đọc **hai** nguồn, không có nguồn nào khác:
+`keys.py` đọc theo thứ tự, nguồn trước thắng:
 
+- **biến môi trường** `OPENAI_API_KEY` / `GOOGLE_API_KEY` / `OPENROUTER_API_KEY` — Vercel, VPS.
+  (Trước 26/09 KHÔNG đọc env: lên máy không có hai file dưới là mọi lệnh LLM nhận khoá `None`.)
 - `~/.voicelab-keys.env` — dùng `GOOGLE_API_KEY` (Gemini: nghe dần, phân loại, sinh nhánh).
 - `~/OFFLINE_FILES/Code/IOS/VoiceDemo/VoiceLab/Resources/DefaultKeys.plist` — khoá `openai`
-  và `openrouter`. Chỉ điền vào khi biến môi trường tương ứng chưa có.
+  và `openrouter`.
 
-**Không in khoá ra log, ra terminal, hay vào file báo cáo.**
+**Không in khoá ra log, ra terminal, hay vào file báo cáo.** Khoá Google đi header
+`x-goog-api-key`, KHÔNG để trong URL: URL hiện trong log httpx và trong `repr()` của exception
+(xem mục "Một backend, đặt trên Vercel").
 
 ## Phân loại: 6 nhãn, và cổng tất định đứng TRƯỚC LLM
 

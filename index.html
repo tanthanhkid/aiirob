@@ -417,9 +417,9 @@
         <p>Hôm nay bạn muốn học gì nào?</p>
       </div>
       <div class="o-ten">
-        <label class="nhan" for="ten_hv">Tên của bạn</label>
-        <input id="ten_hv" class="field" type="text" autocomplete="off" placeholder="Ví dụ: Bé An" aria-describedby="ten_goi_y">
-        <p class="goi-y" id="ten_goi_y">Tiến độ học được lưu theo tên này.</p>
+        <label class="nhan" for="ten_hv">Mã học viên</label>
+        <input id="ten_hv" class="field" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="ABCD-EFGH" aria-describedby="ten_goi_y">
+        <p class="goi-y" id="ten_goi_y">Người phụ trách lớp cấp cho bạn. Tiến độ học được lưu theo mã này.</p>
       </div>
     </section>
 
@@ -583,7 +583,11 @@
   var eMic = $("mic"), eBatDau = $("batdau"), eGo = $("go"), eLai = $("lai"), eNoiLai = $("noilai");
   var eTiep = $("tiep");
   var eChon = $("chon"), eChonTT = $("chon_tt"), eTenHV = $("ten_hv"), eDsSp = $("ds_sp");
-  var maSP = null, hocVien = "";
+  var maSP = null, hocVien = "", tenHV = "";   // hocVien = MÃ học viên đã dùng; tenHV = tên server trả về
+  // Mã đủ 8 ký tự mới gửi: server đếm mỗi mã sai để chống dò, gõ dần "A", "AB"… mà gửi
+  // từng lần là tự khoá mình sau 5 phím.
+  function maHV() { return (eTenHV.value || "").trim(); }
+  function maDu() { return maHV().toUpperCase().replace(/[^A-Z0-9]/g, "").length === 8; }
   var au = $("au");
   // phần vỏ Design System v1 (chỉ hiển thị — không đổi giao thức)
   var eHoc = $("hoc"), eOrb = $("orb"), eOrbNhan = $("orb_nhan"), eChao = $("chao");
@@ -603,7 +607,8 @@
   var eTrangChon = $("trang_chon"), eHtKhu = $("ht"), eHtMo = $("ht_mo"), eHtTT = $("ht_tt"), eHtThan = $("ht_than");
   var eOnKhu = $("on_khu");
   // Trang tĩnh (Vercel, file://) không có máy chủ Python đi kèm ⇒ cho người dùng tự nhập địa chỉ.
-  var TINH = /\.vercel\.app$/i.test(location.hostname) || location.protocol === "file:";
+  // Trang nay do chính backend phục vụ (kể cả trên Vercel), nên chỉ mở file trực tiếp mới là "tĩnh"
+  var TINH = location.protocol === "file:";
 
   var ws = null, batDauRoi = false, dangPhat = false, het = false, nghi = false;
   var doCho = null, url = null, hanPhat = null, hanBot = null;
@@ -922,6 +927,20 @@
     eOnKhu.hidden = false;
   }
 
+  // Chưa có mã (hoặc mã sai): đừng để thẻ "đang tải" nằm đó mãi, và đừng báo "chưa có bài
+  // nào được xuất bản" — bài có, chỉ là chưa biết bạn là ai.
+  function canMa(text) {
+    dsCuoi = [];
+    veOn([]);
+    eXlKhu.hidden = true;
+    $("ds_khu").hidden = false;
+    eGanDay.hidden = true;
+    eChonTT.textContent = text;
+    eDsSp.innerHTML = '<div class="card tt-the"><div class="tt-bieu" aria-hidden="true">'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+      + "</div><h2>Nhập mã học viên</h2><p>Bài học của bạn sẽ hiện ở đây sau khi nhập mã ở ô phía trên.</p></div>";
+  }
+
   function veDsSp(ds) {
     dsCuoi = ds || [];
     veOn(dsCuoi);
@@ -955,9 +974,9 @@
   // Tên là KHOÁ của tiến độ. Bỏ trống thì server không ghi được gì, mà học viên chỉ
   // phát hiện khi quay lại thấy mất sạch — nên chặn ngay ở đây.
   function canTen() {
-    var t = (eTenHV.value || "").trim();
-    if (!t) {
-      eChonTT.textContent = "Nhập tên trước đã — tiến độ học được lưu theo tên.";
+    var t = maHV();
+    if (!maDu()) {
+      eChonTT.textContent = "Nhập mã học viên trước đã (8 ký tự, ví dụ ABCD-EFGH).";
       eTenHV.classList.add("loi");
       eTenHV.setAttribute("aria-invalid", "true");
       eTenHV.focus();
@@ -975,7 +994,7 @@
     onTap = false; onCho = false;
     maSP = ma;
     hocVien = t;
-    try { localStorage.setItem("hv", hocVien); localStorage.setItem("aiilab_sp", ma); } catch (e) {}
+    try { localStorage.setItem("aiilab_ma", hocVien); localStorage.setItem("aiilab_sp", ma); } catch (e) {}
     eTen.textContent = ten;
     $("tag_kieu").textContent = "Luyện nói";
     var cd = chuDe(ma, ten);
@@ -1004,7 +1023,7 @@
     onSoNut = n | 0; onXong = 0;
     maSP = ma;
     hocVien = t;
-    try { localStorage.setItem("hv", hocVien); } catch (e) {}
+    try { localStorage.setItem("aiilab_ma", hocVien); } catch (e) {}
     eTen.textContent = tenOn(onSoNut);
     $("tag_kieu").textContent = "Ôn tập";
     var cd = chuDe(ma, ten);
@@ -1068,18 +1087,18 @@
   }
 
   function xinHT() {
-    var t = (eTenHV.value || "").trim();
+    var t = maHV();
     eHtTT.textContent = "";
-    if (!t) {
-      trongHT("Nhập tên để xem hành trình", "Hành trình học được lưu theo tên — nhập tên ở ô phía trên.", true);
+    if (!maDu()) {
+      trongHT("Nhập mã để xem hành trình", "Hành trình học được lưu theo mã học viên — nhập mã ở ô phía trên.", true);
       return;
     }
     if (!ws || ws.readyState !== 1) {
       trongHT("Chưa nối máy chủ", "Nối được máy chủ thì hành trình sẽ hiện ở đây.");
       return;
     }
-    eHtTT.textContent = "Đang tải hành trình của " + t + "…";
-    guiJson({ type: "hanh_trinh", hoc_vien: t });
+    eHtTT.textContent = "Đang tải hành trình" + (tenHV ? " của " + tenHV : "") + "…";
+    guiJson({ type: "hanh_trinh", ma_moi: t });
   }
 
   /** Cột điểm các buổi: SVG nhỏ, màu theo đạt/chưa đạt, kèm nhãn chữ cho trình đọc màn hình. */
@@ -1183,7 +1202,7 @@
     var t = canTen();
     if (!t) { return; }
     hocVien = t;
-    try { localStorage.setItem("hv", hocVien); } catch (e) {}
+    try { localStorage.setItem("aiilab_ma", hocVien); } catch (e) {}
     xl = true;
     maSP = null;
     het = false; nghi = false; batDauRoi = false; dangXuLy = true;
@@ -1205,7 +1224,7 @@
     au.src = IM;                                  // mở khoá phát tiếng bằng chính cú bấm này
     var p = au.play();
     if (p && p.catch) { p.catch(function () {}); }
-    guiJson({ type: "xep_loai_mo", hoc_vien: hocVien });
+    guiJson({ type: "xep_loai_mo", ma_moi: hocVien });
     trangThai("Đang mở bài kiểm tra…");
     capNhat();
   }
@@ -1233,28 +1252,49 @@
   }
 
   function chao() {
-    var t = (eTenHV.value || "").trim();
+    var t = tenHV;
     eChao.textContent = t ? "Xin chào, " + t + "! 👋" : "Xin chào! 👋";
   }
 
   /** Lệnh mở phiên — luôn mang theo học viên và sản phẩm đã chọn. */
   function khoiTao(tiep) {
-    var o = { type: "bat_dau", san_pham: maSP, hoc_vien: hocVien, tiep: !!tiep };
+    var o = { type: "bat_dau", san_pham: maSP, ma_moi: hocVien, tiep: !!tiep };
     if (onTap) { o.on = true; }               // B2: buổi ôn — server bỏ qua `tiep`, luôn mở lại từ câu ôn đầu
     return o;
   }
 
-  try { eTenHV.value = localStorage.getItem("hv") || ""; } catch (e) {}
+  try { eTenHV.value = localStorage.getItem("aiilab_ma") || ""; } catch (e) {}
+  // Link riêng `/v/<mã>` (#35) chuyển về đây với `#ma=<mã>`: điền sẵn, nhớ lại, rồi xoá khỏi
+  // thanh địa chỉ để mã không nằm trong lịch sử trình duyệt hay trong ảnh chụp màn hình.
+  (function () {
+    var k = /(?:^#|&)ma=([A-Za-z0-9-]{8,9})/.exec(location.hash || "");
+    if (!k) return;
+    var c = k[1].toUpperCase().replace(/[^A-Z0-9]/g, "");
+    eTenHV.value = c.slice(0, 4) + "-" + c.slice(4);
+    try { localStorage.setItem("aiilab_ma", eTenHV.value); } catch (e) {}
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  })();
   chao();
+
+  // Mã đúng thì xin máy chủ đặt cookie nhớ người: lần kết nối ChatGPT trên CÙNG trình duyệt
+  // chỉ còn một nút "Tiếp tục". Máy chủ không bật plugin ChatGPT thì 404, bỏ qua.
+  var daNho = "";
+  function nhoNguoi(ma) {
+    if (TINH || !ma || ma === daNho) return;
+    daNho = ma;
+    try { fetch("/nho-ma", { method: "POST", body: new URLSearchParams({ ma: ma }), credentials: "same-origin" }).catch(function () {}); } catch (e) {}
+  }
 
   // Danh sách bài phụ thuộc QUYỀN của người này, nên đổi tên là phải xin lại.
   var hanTen = null;
   eTenHV.addEventListener("input", function () {
     chao();
-    if ((eTenHV.value || "").trim()) { eTenHV.classList.remove("loi"); eTenHV.removeAttribute("aria-invalid"); }
+    if (maHV()) { eTenHV.classList.remove("loi"); eTenHV.removeAttribute("aria-invalid"); }
+    tenHV = "";
     clearTimeout(hanTen);
     hanTen = setTimeout(function () {
-      guiJson({ type: "ds_hoc", hoc_vien: (eTenHV.value || "").trim() });
+      if (!maDu()) { return; }
+      guiJson({ type: "ds_hoc", ma_moi: maHV() });
       if (htMo) { xinHT(); }                    // hành trình cũng theo tên
     }, 600);
   });
@@ -1304,9 +1344,14 @@
       daRot = false;
       trangThai(batDauRoi ? "Đã kết nối lại" : "Đã kết nối. Bấm Bắt đầu để học.");
       capNhat();
-      if (batDauRoi) { onCho = onTap; guiJson(khoiTao(false)); }
+      treNoiLai = 1000;
+      // Đang học mà bị cắt (Vercel đóng WebSocket sau 5 phút, hoặc mạng chập chờn): học
+      // tiếp ĐÚNG nút đang dở và không bắt bot đọc lại câu yêu cầu. Trước đây gửi
+      // `tiep:false` ⇒ server mới mở lại từ nút 0.
+      if (batDauRoi) { onCho = onTap; var o = khoiTao(true); o.noi_lai = true; guiJson(o); }
       else {
-        guiJson({ type: "ds_hoc", hoc_vien: (eTenHV.value || "").trim() });
+        if (maDu()) { guiJson({ type: "ds_hoc", ma_moi: maHV() }); }
+        else { canMa("Nhập mã học viên để xem bài của bạn."); }
         if (htMo) { xinHT(); }
       }
     };
@@ -1317,11 +1362,23 @@
       try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.ten && !onTap) { eTen.textContent = m.ten; }   // buổi ôn giữ nhãn "Buổi ôn tập · N câu"
 
-      if (m.type === "ds_hoc") { veDsSp(m.ds || []); return; }
+      if (m.type === "ds_hoc") {
+        tenHV = m.hoc_vien || ""; chao();
+        nhoNguoi(maHV());
+        eTenHV.classList.remove("loi"); eTenHV.removeAttribute("aria-invalid");
+        veDsSp(m.ds || []); return;
+      }
+      if (m.type === "can_ma") {                // mã sai / chưa có: không lộ mã đó có tồn tại hay không
+        tenHV = ""; chao();
+        if (m.sai) { eTenHV.classList.add("loi"); eTenHV.setAttribute("aria-invalid", "true"); }
+        canMa(m.text || "Nhập mã học viên để bắt đầu.");
+        trangThai(m.text || "Cần mã học viên");
+        return;
+      }
 
       if (m.type === "hanh_trinh") {
         // bỏ trả lời cũ nếu tên đã đổi trong lúc chờ
-        if (htMo && (m.hoc_vien || "") === (eTenHV.value || "").trim()) { veHT(m); }
+        if (htMo) { veHT(m); }
         return;
       }
 
@@ -1394,6 +1451,12 @@
         xaSo();
         khoaCho();
         trangThai("Bot đang nói — bấm vào để ngắt");
+      } else if (m.type === "noi_lai") {
+        // bot còn đang đọc dở (audio đã tải về máy) thì để "ended" báo bot_xong như thường;
+        // không thì mở mic ngay và báo bot_xong để server đếm im lặng lại từ đầu
+        trangThai("Đã kết nối lại");
+        if (!au.paused && !au.ended) { dangPhat = true; micTT = "bot"; capNhat(); }
+        else { guiJson({ type: "bot_xong" }); moVad(); }
       } else if (m.type === "bot_them") {
         // nối vào ĐÚNG bong bóng đang nói, đừng tạo bong bóng mới
         if (bongBot) { bongBot.textContent += " " + (m.text || ""); cuon(); }
@@ -1452,8 +1515,14 @@
       }
     };
 
-    ws.onclose = function () {
+    ws.onclose = function (ev) {
       clearTimeout(hanNoi);
+      if (ev && ev.code === 4429) {             // server đóng vì nhập sai mã nhiều lần
+        eChonTT.textContent = "Nhập sai mã nhiều lần. Chờ 15 phút rồi thử lại.";
+        daRot = true; capNhat();
+        return;
+      }
+      if (!TINH) { tuNoiLai(); }
       dangPhat = false;
       dangXuLy = false;
       micTT = "tat";
@@ -1463,6 +1532,15 @@
     };
 
     ws.onerror = function () { trangThai("Lỗi kết nối"); };
+  }
+
+  // Tự nối lại, giãn dần 1 s → 15 s. Không có nó thì mỗi lần Vercel cắt kết nối, học viên
+  // phải tự bấm "Kết nối lại" giữa buổi.
+  var treNoiLai = 1000, choNoiLai = null;
+  function tuNoiLai() {
+    clearTimeout(choNoiLai);
+    choNoiLai = setTimeout(function () { if (!ws || ws.readyState > 1) { noi(); } }, treNoiLai);
+    treNoiLai = Math.min(treNoiLai * 2, 15000);
   }
 
   function guiJson(o) {
@@ -1820,7 +1898,7 @@
     maSP = null;
     chao();
     eChon.hidden = false;
-    guiJson({ type: "ds_hoc", hoc_vien: hocVien });   // danh sách có thể đã đổi từ lúc vào học (và số câu đến hạn ôn)
+    guiJson({ type: "ds_hoc", ma_moi: hocVien });   // danh sách có thể đã đổi từ lúc vào học (và số câu đến hạn ôn)
     if (htMo) { xinHT(); }
     trangThai("Chọn bài để học");
     capNhat();

@@ -11,3 +11,26 @@ du_lieu/cau_hinh.json
 du_lieu/canh_bao.json
 du_lieu/ban/
 du_lieu/cham_oan_bo_qua.json
+
+# plugin ChatGPT: dữ liệu chạy máy + gói zip
+chatgpt/.luu/
+chatgpt/dist/
+chatgpt/.vercel/
+.vercel
+.env*
+du_lieu/ma_moi/
+du_lieu/hoc_vien/
+du_lieu/_chuyen_hv.json
+du_lieu/_dem/
+du_lieu/_seed_kt.json
+du_lieu/lop/
+du_lieu/giao_vien/
+du_lieu/trang/
+du_lieu/bao_loi/
+du_lieu/trang_gan_day.json
+# seed từ mau_kien_thuc/ lúc khởi động — nguồn là mau_kien_thuc, không phải đây
+du_lieu/nhom/TC.json
+du_lieu/nhom/YT.json
+du_lieu/san_pham/TC-CB.json
+du_lieu/san_pham/YT-01.json
+du_lieu/giao_vien_id/

@@ -1,0 +1,234 @@
+"""Login hoàn thiện (mã lớp, giáo viên, ngôn ngữ ưa dùng, trang pháp lý) và lệnh admin của khoá
+kiến thức (soạn, dịch, duyệt ngôn ngữ, xem thử, phương pháp, số đo, duyệt trang)."""
+import asyncio
+import copy
+import json
+import urllib.parse
+
+import pytest
+
+import kho
+import kien_thuc
+import soan_kt
+from test_chatgpt import GOC, RU, _q, chay, dang_ky, goi, khach, lay_token, pkce, tool
+from test_kien_thuc import TC, ung_dung_kt  # noqa: F401  (fixture)
+
+
+def _admin(tc):
+    assert tc.post("/admin/dang-nhap", data={"mk": "mat-khau-admin"}, follow_redirects=False).status_code == 303
+    return tc.websocket_connect("wss://testserver/ws-admin")
+
+
+# ---------------------------------------------------------------- L2: mã lớp
+
+def test_hoc_vien_tu_vao_lop_bang_ma_lop(ung_dung_kt):
+    lop = kho.tao_lop("Lớp tài chính K1", ["TC-CB"], so_cho=2, han="2099-12-31")
+    kho.ghi_cau_hinh({"siet_quyen": True})
+
+    async def f():
+        async with khach(ung_dung_kt) as c:
+            cid = (await dang_ky(c)).json()["client_id"]
+            ver, chal = pkce()
+            q = _q(cid, chal)
+            r = await c.get("/authorize", params=q)
+            assert "Nhập mã lớp" in r.text and "/quyen-rieng-tu" in r.text
+            r = await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": "ZZZZ-ZZZZ", "ten": "An"})
+            assert r.status_code == 400 and "Mã lớp không đúng" in r.text
+            r = await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": lop["ma"].lower(), "ten": "Bé An"})
+            assert r.status_code == 200 and "bạn đã vào lớp" in r.text and "dulich_hv" in r.headers["set-cookie"]
+            hv = kho.hv_cua_lop(lop["ma"])[0]
+            assert hv["ten"] == "Bé An" and hv["ma"] in r.text                    # thấy mã cá nhân một lần
+            url = urllib.parse.unquote(r.text.split('href="')[1].split('"')[0]).replace("&amp;", "&")
+            tham = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
+            assert url.startswith(RU) and tham["state"] == "st-1" and tham["iss"] == GOC
+            r = await c.post("/token", data={"grant_type": "authorization_code", "code": tham["code"], "client_id": cid,
+                                             "redirect_uri": RU, "code_verifier": ver, "resource": GOC + "/mcp"})
+            tok = r.json()["access_token"]
+            bai = (await tool(c, tok, "list_lessons"))["structuredContent"]["bai"]
+            assert [b["ma"] for b in bai] == ["TC-CB"]                          # quyền theo lớp, siết quyền đang bật
+            # L4: học bằng tiếng Anh một lần → lần sau list_lessons nhớ
+            await tool(c, tok, "get_step", {"lesson": "TC-CB", "lang": "en-US"})
+            assert (await tool(c, tok, "list_lessons"))["structuredContent"]["ngon_ngu_ua_dung"] == "en"
+            # hết chỗ, lớp đóng
+            r = await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": lop["ma"], "ten": "Bình"})
+            assert r.status_code == 200
+            r = await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": lop["ma"], "ten": "Chi"})
+            assert r.status_code == 400 and "đủ chỗ" in r.text
+            kho.sua_lop(lop["ma"], trang_thai="dong")
+            r = await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": lop["ma"], "ten": "Dũng"})
+            assert "đóng đăng ký" in r.text
+    chay(f())
+
+
+def test_dem_cho_nguyen_tu_khi_hai_nguoi_cung_bam(ung_dung_kt):
+    lop = kho.tao_lop("Lớp một chỗ", ["TC-CB"], so_cho=1)
+    kq = [kho.vao_lop(lop["ma"], f"Người {i}") for i in range(3)]
+    assert sum(1 for hv, _ in kq if hv) == 1 and kho.doc_lop(lop["ma"])["da_dung"] == 3
+
+
+# ---------------------------------------------------------------- L3, L5: giáo viên, trang pháp lý
+
+def test_giao_vien_chi_xem_lop_duoc_giao_khong_thay_ma(ung_dung_kt):
+    from starlette.testclient import TestClient
+    gv = kho.tao_gv("Cô Hoa")
+    lop = kho.tao_lop("Lớp y tế", ["YT-01"], so_cho=10, giao_vien=[gv["ma"]])
+    kho.tao_lop("Lớp khác", ["TC-CB"], so_cho=10)
+    hv, _ = kho.vao_lop(lop["ma"], "Ông Tư")
+    with TestClient(ung_dung_kt, base_url="https://testserver") as tc:
+        assert "Mã giáo viên" in tc.get("/giao-vien").text
+        assert tc.post("/giao-vien", data={"ma": "SAI-SAI"}, follow_redirects=False).status_code == 401
+        r = tc.post("/giao-vien", data={"ma": gv["ma"].lower()}, follow_redirects=False)
+        assert r.status_code == 303 and "samesite=strict" in r.headers["set-cookie"].lower()
+        t = tc.get("/giao-vien").text
+        assert "Lớp y tế" in t and "Ông Tư" in t and "Lớp khác" not in t and hv["ma"] not in t
+        kho.dat_trang_thai_gv(gv["ma"], "khoa")
+        assert "Mã giáo viên" in tc.get("/giao-vien").text                  # khoá là mất quyền ngay
+        assert tc.get("/healthz/tep").json() == {"widget": True, "mau_kien_thuc": 3, "giaotrinh": True}
+        for duong, chu in [("/quyen-rieng-tu", "Upstash"), ("/dieu-khoan", "115")]:
+            r = tc.get(duong)
+            assert r.status_code == 200 and chu in r.text
+
+
+# ---------------------------------------------------------------- bản dịch phải được DUYỆT
+
+def test_ban_dich_chua_duyet_khong_toi_hoc_vien(ung_dung_kt):
+    sp = kho.doc_sp("TC-CB")
+    nut = sp["giaotrinh"]["nut"][1]
+    nut["diem_kiem"][0]["de"]["fr"] = "Vous déposez 10 000 000 VND…"
+    import cong_kiem
+    import dao_dien
+    b = dao_dien.buoc(sp, sp["giaotrinh"], {}, sp["ban"], None)
+    b = {**b, "nut": nut, "pp": "vi_du_mau"}
+    trang, loi, cb = cong_kiem.kiem_trang(sp, b, "fr", [{"type": "diem_kiem", "ref": "C1"}], [])
+    dk = [x for x in trang["blocks"] if x["type"] == "diem_kiem"][0]
+    assert not kien_thuc.da_duyet(sp, "fr") and dk["de"].startswith("Gửi")      # fr chưa duyệt: hiện tiếng gốc
+
+
+# ---------------------------------------------------------------- lệnh admin
+
+def test_admin_kt_du_luong(ung_dung_kt, monkeypatch):
+    from starlette.testclient import TestClient
+    import models
+
+    async def llm_gia(prompt, max_tokens=8192):
+        if "Dịch các chuỗi" in prompt:
+            bang = json.loads(prompt[prompt.index("{"):])
+            return json.dumps({k: f"[fr] {v}" for k, v in bang.items()}, ensure_ascii=False)
+        gt = copy.deepcopy(TC["giaotrinh"])
+        return json.dumps(gt, ensure_ascii=False)
+    monkeypatch.setattr(models, "llm_soan", llm_gia)
+
+    with TestClient(ung_dung_kt, base_url="https://testserver") as tc, _admin(tc) as ws:
+        def gui(d):
+            ws.send_json(d)
+            m = ws.receive_json()
+            while m.get("type") == "dang":
+                m = ws.receive_json()
+            return m
+        # ô mã sản phẩm: không nhận "tài chính"
+        assert "Mã sản phẩm" in gui({"type": "luu", "moi": True, "sp": {"ma": "tài chính", "ten": ""}})["text"]
+        m = gui({"type": "luu", "moi": True, "sp": {"ma": "TC-2", "ten": "Tài chính 2", "kieu": "kien_thuc", "nhom": "TC",
+                                                     "linh_vuc": "tai_chinh", "so_nut": 3, "master_prompt": "Tài chính nhập môn.",
+                                                     "an_toan": "Để học thôi."}})
+        assert m["type"] == "da_luu" and m["sp"]["ngon_ngu_ho_tro"] == ["vi"]
+        # #40: mặc định /admin không gọi LLM — soạn bằng ChatGPT/Claude Code của giáo viên
+        assert "mcp-soan" in gui({"type": "sinh", "ma": "TC-2"})["text"]
+        assert "mcp-soan" in gui({"type": "kt_dich", "ma": "TC-2", "lang": "en"})["text"]
+        monkeypatch.setenv("ADMIN_DUNG_LLM", "1")
+        m = gui({"type": "sinh", "ma": "TC-2", "tai_lieu": "Quy tắc 50/30/20…"})        # sinh rẽ sang soan_kt
+        assert m["type"] == "da_sinh" and m["sp"]["kieu"] == "kien_thuc" and len(m["sp"]["giaotrinh"]["nut"]) == 3
+        assert gui({"type": "xuat_ban", "ma": "TC-2"})["sp"]["ban"] == 1              # cổng kien_thuc, không phải soan
+        m = gui({"type": "kt_thieu_dich", "ma": "TC-2", "lang": "fr"})
+        assert m["thieu"]
+        m = gui({"type": "kt_duyet_ngon_ngu", "ma": "TC-2", "lang": "fr"})
+        assert m["type"] == "loi" and "chưa dịch" in m["text"]                          # thiếu bản dịch: không duyệt được
+        m = gui({"type": "kt_dich", "ma": "TC-2", "lang": "fr"})
+        assert m["type"] == "da_luu" and m["sp"]["ban_dich"]["fr"]["trang_thai"] == "cho_duyet"
+        assert "fr" not in m["sp"]["ngon_ngu_ho_tro"]                                  # dịch nháp ≠ duyệt
+        c1 = m["sp"]["giaotrinh"]["nut"][1]["diem_kiem"][0]
+        assert c1["de"]["fr"].startswith("[fr] Gửi") and c1["de"]["vi"].startswith("Gửi")
+        assert m["sp"]["an_toan"]["fr"] == "[fr] Để học thôi."
+        assert gui({"type": "kt_thieu_dich", "ma": "TC-2", "lang": "fr"})["thieu"] == []
+        m = gui({"type": "kt_duyet_ngon_ngu", "ma": "TC-2", "lang": "fr"})
+        assert "fr" in m["sp"]["ngon_ngu_ho_tro"]
+        # xem thử: trang máy dựng, qua cổng kiểm, không đáp án
+        m = gui({"type": "kt_xem_thu", "ma": "TC-2", "node_id": "n02", "lang": "fr", "pp": "mo_phong"})
+        assert m["loi"] == [] and m["trang"]["blocks"][0]["type"] == "an_toan"
+        assert any(b["type"] == "mo_phong" for b in m["trang"]["blocks"]) and '"dap_an":' not in json.dumps(m["trang"])
+        # sửa tay kịch bản hỏng → bị chặn
+        gt = copy.deepcopy(m and kho.doc_sp("TC-2")["giaotrinh"])
+        gt["nut"][0]["diem_kiem"][0]["dap_an"] = "khong-phai-so"
+        assert gui({"type": "kt_kich_ban_luu", "ma": "TC-2", "giaotrinh": gt})["type"] == "loi"
+        # phương pháp
+        m = gui({"type": "pp_ds"})
+        assert "vi_du_mau" in [d["ma"] for d in m["ds"]] and "diem_kiem" in m["khoi"]
+        m = gui({"type": "pp_ghi", "pp": {"ma": "thu", "ten": {"vi": "Thử"}, "pha": [{"ma": "a", "khoi": ["giai_thich"]}]}})
+        assert m["type"] == "loi"
+        # lớp, giáo viên
+        m = gui({"type": "gv_tao", "ten": "Thầy Nam"})
+        gv = m["gv"][0]["ma"]
+        m = gui({"type": "lop_tao", "ten": "K2", "bai": ["TC-2"], "so_cho": 30, "han": "", "giao_vien": [gv]})
+        assert m["ds"][0]["ten"] == "K2" and m["ds"][0]["giao_vien"] == [gv]
+        assert gui({"type": "lop_tao", "ten": "", "bai": [], "so_cho": 0})["type"] == "loi"
+        # số đo, trang, báo lỗi
+        m = gui({"type": "kt_so_lieu", "ma": "TC-CB"})
+        assert m["type"] == "kt_so_lieu" and len(m["nut"]) == 3
+        assert gui({"type": "trang_ds"})["type"] == "trang_ds"
+        assert gui({"type": "bao_loi_ds"})["ds"] == []
+        # widget cho khung xem thử chỉ mở khi đã đăng nhập admin
+        assert tc.get("/admin/widget").status_code == 200
+
+
+def test_so_lieu_kt_dem_lan_dau_va_theo_phuong_phap(ung_dung_kt):
+    import dao_dien
+    import so_lieu_kt
+    sp = kho.doc_sp("TC-CB")
+    gt, ban = sp["giaotrinh"], sp["ban"]
+    for i, (dung_c1, pp) in enumerate([(True, None), (False, None), (False, None)]):
+        hv = f"hv-sl-{i}"
+        kho.sua_td(hv, "TC-CB", ban, lambda d, dc=dung_c1: dao_dien.ap_nop(sp, gt, d, ban, "n01", "C1", dc, lang="vi" if i else "en", cach="thu"))
+    kho.sua_td("hv-sl-1", "TC-CB", ban, lambda d: dao_dien.ap_nop(sp, gt, d, ban, "n01", "C1", True, lang="vi", cach="thu"))
+    kq = so_lieu_kt.tong_hop("TC-CB")
+    c1 = kq["nut"][0]["diem_kiem"][0]
+    assert (c1["hv_nop"], c1["dung_lan_dau"], c1["nop"], c1["dung"]) == (3, 1, 4, 2)
+    assert c1["ti_le_dung_lan_dau"] == round(1 / 3, 3) and c1["it_mau"] is True
+    assert {x["lang"]: x["hoc_vien"] for x in kq["theo_ngon_ngu"]} == {"en": 1, "vi": 2}
+    assert kq["nut"][0]["theo_phuong_phap"][0]["phuong_phap"] == "vi_du_mau"
+
+
+def test_soan_kt_dat_ban_dich_dung_cho(ung_dung_kt):
+    sp = copy.deepcopy(TC)
+    bang = soan_kt.can_dich(sp, sp["giaotrinh"], "ja")
+    assert "an_toan" in bang and "nut.1.diem_kiem.0.de" in bang and "nut.1.thuat_ngu.0" in bang
+    assert "nut.1.mo_phong.0.bien.0.nhan" in bang
+    goc = {"an_toan": sp["an_toan"], **sp["giaotrinh"]}
+    for k in bang:
+        soan_kt._dat(goc, k, "ja", "vi", "〔ja〕")
+    n1 = goc["nut"][1]
+    assert n1["diem_kiem"][0]["de"]["ja"] == "〔ja〕" and n1["thuat_ngu"][0]["dich"]["ja"] == "〔ja〕"
+    assert goc["an_toan"]["ja"] == "〔ja〕" and n1["diem_kiem"][0]["de"]["vi"].startswith("Gửi")
+    sp["an_toan"] = goc.pop("an_toan")
+    sp["giaotrinh"] = goc
+    assert kien_thuc.thieu_ban_dich(sp, sp["giaotrinh"], "ja") == []
+
+
+def test_dich_thu_lai_khi_model_tra_rong(monkeypatch):
+    """Đo 30/09: cùng prompt, một lần model về rỗng, lần sau về đủ. Rỗng hai lần mới báo lỗi."""
+    import models
+    lan = {"n": 0}
+
+    async def llm(prompt, max_tokens=8192):
+        lan["n"] += 1
+        if lan["n"] == 1:
+            return ""
+        bang = json.loads(prompt[prompt.index("{"):])
+        return "```json\n" + json.dumps({k: "x" for k in bang}) + "\n```"
+    monkeypatch.setattr(models, "llm_soan", llm)
+    moi, bang, thieu = asyncio.run(soan_kt.dich(copy.deepcopy(TC), "de", log=lambda *a: None))
+    assert lan["n"] == 2 and bang and thieu == []
+
+    async def rong(prompt, max_tokens=8192):
+        return ""
+    monkeypatch.setattr(models, "llm_soan", rong)
+    with pytest.raises(ValueError, match="hai lần"):
+        asyncio.run(soan_kt.dich(copy.deepcopy(TC), "de", log=lambda *a: None))

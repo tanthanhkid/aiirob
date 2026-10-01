@@ -32,7 +32,7 @@ async def llm(model: str, prompt: str, json_out=False, max_tokens=400) -> str:
             cfg["responseMimeType"] = "application/json"
         r = await client.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-            params={"key": K["google"]},
+            headers={"x-goog-api-key": K["google"]},   # KHÔNG để khoá trong URL: URL lọt vào log và vào repr() của exception
             json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": cfg})
         r.raise_for_status()
         parts = r.json()["candidates"][0]["content"]["parts"]
