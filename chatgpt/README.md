@@ -48,11 +48,11 @@ Chín tool, đều gắn `securitySchemes` OAuth scope `hoc`:
 `submit_checkpoint` và `report_content` có `_meta.ui.visibility = ["app"]`: ChatGPT không đưa chúng
 cho model, chỉ widget gọi được. Mọi lời gọi kiểm lại mã còn hiệu lực và `co_quyen` + đã xuất bản.
 
-## App thứ hai: soạn bài cho giáo viên (#40)
+## Giáo viên dùng chung app này (#42; thiết kế app riêng #40 đã bỏ)
 
-Cùng server, cửa riêng `https://aiirob.aiilab.vn/mcp-soan`, phạm vi OAuth `soan`, đăng nhập bằng
-**mã giáo viên**. Tạo như một app developer mode RIÊNG trong ChatGPT của giáo viên (không phải app
-AiiRob của học viên), hoặc nối từ Claude Code. 15 tool soạn bài + 9 tool học viên ở chế độ học thử.
+Đăng nhập bằng **tài khoản + mật khẩu**; hệ thống tự nhận vai. Một bộ 25 tool cho cả hai vai, plugin
+**1.3.0** có hai skill: `hoc-theo-khoa` (học) và `soan-khoa` (giáo viên soạn, thẩm định, xuất bản).
+Đã upload + Refresh tools ngày 01/10. Claude Code vẫn nối `/mcp-soan` bằng khoá API.
 Toàn bộ: `docs/giao-vien.md`.
 
 ## Đóng gói plugin

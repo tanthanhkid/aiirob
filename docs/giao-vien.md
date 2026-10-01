@@ -1,4 +1,14 @@
-# Chế độ giáo viên: soạn khoá bằng ChatGPT hoặc Claude Code (#40)
+# Chế độ giáo viên: soạn khoá bằng ChatGPT hoặc Claude Code (#40, #42)
+
+> **#42 (01/10):** chỉ còn MỘT app AiiRob trong ChatGPT cho cả học viên lẫn giáo viên. Màn đăng nhập
+> hỏi **tên đăng nhập + mật khẩu** (`kho.tao_tk`, tab **Tài khoản** ở /admin); vai do tài khoản quyết và
+> đi trong token. `/mcp` và `/mcp-soan` phục vụ cùng một bộ 25 tool: tool soạn bài từ chối tài khoản học
+> viên (không đòi đăng nhập lại), tool học chạy ở chế độ học thử khi người dùng là giáo viên. Gọi
+> `who_am_i` để biết vai. Mã học viên / mã giáo viên / mã lớp vẫn nhận (phần gập "Có mã…"). Học viên
+> KHÔNG dùng được client loopback. Mật khẩu băm PBKDF2-SHA256 120k vòng; token mang dấu của bản băm nên
+> đổi mật khẩu hay khoá tài khoản là mọi kết nối cũ chết trong 60 s. Sai mật khẩu đếm theo IP và theo
+> tên đăng nhập (5 lần / 15 phút). Bảng "app riêng /mcp-soan" bên dưới là thiết kế #40, nay chỉ còn
+> dùng cho Claude Code.
 
 Giáo viên soạn khoá bằng **LLM của chính họ** (gói ChatGPT, hoặc Claude Code). Server AiiRob không
 gọi LLM nào trong lúc soạn. Server giữ bốn việc sau:

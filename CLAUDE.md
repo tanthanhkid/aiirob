@@ -316,6 +316,24 @@ Bẫy cắn hôm nay:
 - `mau_trang` của `get_step` có `"dap_an"` của bài luyện TRONG trang (khối `dien_khuyet`) — không phải
   lộ đáp án điểm kiểm. Test soi `"dap_an":` phải soi trong `nut`, đừng soi cả gói.
 
+## Một plugin, hai vai, tài khoản + mật khẩu (01/10/2026, #42)
+
+- Màn `/authorize` hỏi tên đăng nhập + mật khẩu; tài khoản (`du_lieu/tai_khoan/`) trỏ tới học viên
+  (`hv`) hoặc giáo viên (`gv`) sẵn có — tiến độ theo ID nên đổi kiểu đăng nhập không mất gì.
+- Token kiểu tài khoản mang `tk` + `mm` = HMAC(BI_MAT, tên + BẢN BĂM mật khẩu) ⇒ đổi mật khẩu là kết
+  nối cũ chết. Mọi chỗ kiểm danh tính đi qua `oauth.con_hieu_luc(payload)` (ba kiểu: tài khoản, mã
+  giáo viên, mã học viên) — thêm kiểu thứ tư thì sửa ĐÚNG chỗ đó.
+- `/mcp` dùng server `mcp_soan.mcp` (bộ tool hợp nhất, 25 tool) cho cả hai vai: ChatGPT chụp danh sách
+  tool lúc đăng ký nên danh sách phải CỐ ĐỊNH, không đổi theo người. Vai quyết tool nào chạy được.
+- Tool soạn bài gọi bởi học viên trả lỗi THƯỜNG, không kèm thách thức đăng nhập: kèm thách thức thì
+  ChatGPT mở lại trang đăng nhập, học viên đăng nhập lại vẫn là học viên — vòng lặp.
+- Danh tính sai giờ bị chặn NGAY Ở CỬA (401 + `invalid_token`), không đợi tới trong tool.
+- Tài khoản thử trên production: `hocvien/hocvien`, `giaovien/giaovien` (giáo viên có soan, dich,
+  duyet_dich, xuat_ban). Mật khẩu yếu cố ý để test — đổi trước khi đưa người thật vào.
+- Tạo dữ liệu production từ máy: `vercel env pull` trả RỖNG cho biến sensitive (BI_MAT, ADMIN_MAT_KHAU);
+  KV token thì có ⇒ ghi thẳng Redis bằng `kho` (`DULICH_KHO=redis`), việc cần BI_MAT thì đi qua trang
+  web thật.
+
 ## Chạy và dừng
 
 ```sh
