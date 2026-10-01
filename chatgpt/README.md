@@ -26,7 +26,7 @@ server.py ─ /authorize: mã học viên | mã lớp | cookie nhớ người �
 |---|---|
 | Server | `https://aiirob.aiilab.vn`, project Vercel `dulich`. Bản deploy 28/09 10:44 = mã commit `f899676` (#35); các commit sau chỉ đổi gói plugin và tài liệu |
 | App ChatGPT | `asdk_app_6ab78213b2a08191b5157dd8caca432c`, tên plugin `dev-6ab78213b2a08191b5157dd8caca432c`, hiển thị **AiiRob** |
-| Gói plugin | `plugin.json` bản **1.2.0** (skill `hoc-theo-khoa`), đóng 30/09 — **chưa upload** |
+| Gói plugin | `plugin.json` bản **1.2.0** (skill `hoc-theo-khoa`) — **đã upload 01/10**, cùng lúc Refresh tools (ChatGPT nhận 9 tool). Thử thật: `list_lessons` ra 5 khoá; "dạy phần đầu Tài chính bằng tiếng Anh" → `render_page` dựng widget (iframe 768×3544) |
 | MCP server | tên `luyen-noi-dulich`, bản `0.4.0` (`mcp_hoc.py`), 9 tool + tài nguyên widget; stateless, JSON response |
 | Test | 254 test toàn repo; phần ChatGPT: `test_chatgpt.py`, `test_kien_thuc.py` (trọn luồng get_step → render_page → submit_checkpoint), `test_lop_admin_kt.py` |
 | Project cũ `dulich-chatgpt` | còn bản deploy trên Vercel từ trước khi gộp backend; không còn dùng |
