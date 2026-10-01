@@ -242,7 +242,7 @@ def test_dao_dien_qua_nut_doi_phuong_phap_va_xong(kho_tam):
     assert dao_dien.buoc(sp, gt, kho.doc_td(hv, "TC-CB"), ban)["nut"]["id"] == "n01"
     with pytest.raises(ValueError, match="chưa mở"):
         nop("n02", "C1", True)                                   # ChatGPT không tự nhảy bước
-    assert nop("n01", "C1", True)["hanh_dong"] == "o_lai"         # còn C2
+    assert nop("n01", "C1", True)["hanh_dong"] == "lam_tiep"      # đúng, còn C2: làm tiếp trên cùng trang
     assert nop("n01", "C2", False)["hanh_dong"] == "o_lai"
     r = nop("n01", "C2", False)                                    # sai hai lần liền → đổi phương pháp
     assert r["hanh_dong"] == "doi_phuong_phap" and r["phuong_phap"] == "mo_phong"
@@ -325,6 +325,13 @@ def test_tron_luong_chatgpt_khoa_kien_thuc(ung_dung_kt):
             assert [x["type"] for x in trang["blocks"]] == ["an_toan", "giai_thich", "diem_kiem", "diem_kiem"]
             assert '"dap_an":' not in json.dumps(trang)
             assert kho.doc_trang(trang["id"])["hv"] == hv
+            # dựng lại cùng nút: bị chặn (lần lỗi cổng ở trên KHÔNG tính); again=true thì được
+            lai = {"lesson": "TC-CB", "node_id": "n01", "lang": "en", "blocks": [
+                {"type": "giai_thich", "noi_dung": "Split after-tax income 50/30/20.", "nguon": ["K1"]},
+                {"type": "diem_kiem", "ref": "C1"}]}
+            e = await tool(c, tok, "render_page", lai)
+            assert e["isError"] and "ĐỪNG dựng lại" in e["content"][0]["text"]
+            assert not (await tool(c, tok, "render_page", {**lai, "again": True})).get("isError")
 
             # widget nộp: sai rồi đúng; gửi lại cùng khoá không nộp đôi
             base = {"lesson": "TC-CB", "node_id": "n01", "lang": "en", "page_id": trang["id"]}
@@ -333,7 +340,7 @@ def test_tron_luong_chatgpt_khoa_kien_thuc(ung_dung_kt):
             assert k["dung"] is False and k["phan_hoi"] is None and k["thong_diep"].startswith("Checkpoint C1: not yet")
             k = (await tool(c, tok, "submit_checkpoint", {**base, "checkpoint_id": "C1", "answer": 3000000,
                                                           "idempotency_key": "nop-00002"}))["structuredContent"]
-            assert k["dung"] and k["phan_hoi"].startswith("20% of") and k["hanh_dong"] == "o_lai"
+            assert k["dung"] and k["phan_hoi"].startswith("20% of") and k["hanh_dong"] == "lam_tiep"
             k2 = (await tool(c, tok, "submit_checkpoint", {**base, "checkpoint_id": "C1", "answer": 3000000,
                                                            "idempotency_key": "nop-00002"}))["structuredContent"]
             assert k2 == k
@@ -359,7 +366,7 @@ def test_tron_luong_chatgpt_khoa_kien_thuc(ung_dung_kt):
                                                           {"node_id": "n03", "checkpoint_id": "C1", "learner_said": "24 triệu"}],
                                                       "evidence": [{"node_id": "n02", "loai": "giang_lai", "dat": True,
                                                                     "tom_tat": "Lãi được cộng vào gốc mỗi năm"}]}))["structuredContent"]
-            assert s["vi_tri_tiep"] == 2 and s["so_luot_moi"] == 3 and s["hanh_dong"] == "o_lai"
+            assert s["vi_tri_tiep"] == 2 and s["so_luot_moi"] == 3 and s["hanh_dong"] == "lam_tiep"
             td = kho.doc_td(hv, "TC-CB")
             assert td["kt"]["n03"]["dat"] == ["C1"] and td["bang_chung"][0]["loai"] == "giang_lai"
 
@@ -408,3 +415,4 @@ def test_web_giong_noi_khong_nhan_khoa_kien_thuc(ung_dung_kt):
         while m.get("type") != "trang_thai":
             m = ws.receive_json()
         assert "ChatGPT" in m["text"]
+

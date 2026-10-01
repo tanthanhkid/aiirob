@@ -105,7 +105,7 @@ Hiện kết quả theo `lang`: `vi` → `11.236.000`, `en` → `11,236,000`, k�
   "phan_hoi": "…",                 // lời giải thích của kịch bản theo lang, có thể null
   "da_dat": ["C1"],
   "nut_xong": false,
-  "hanh_dong": "o_lai",            // o_lai | doi_phuong_phap | sang_nut | xong_khoa
+  "hanh_dong": "o_lai",            // lam_tiep (đúng, còn điểm kiểm trên CÙNG trang) | o_lai (sai, làm lại trên trang) | doi_phuong_phap | sang_nut | xong_khoa | goi_y_on
   "buoc_ke": null,                 // hoặc { "node_id": "n03", "tieu_de": "…" }
   "thong_diep": "Checkpoint C1: correct." }   // câu ngắn widget gửi bằng ui/message
 ```
