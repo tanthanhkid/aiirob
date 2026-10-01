@@ -153,12 +153,14 @@ def test_redirect_la_bi_tu_choi(ung_dung):
     async def f():
         async with khach(ung_dung) as c:
             assert (await dang_ky(c, "https://evil.example/cb")).status_code == 400
-            # loopback đăng ký được (Claude Code, #40) nhưng KHÔNG xin được resource học viên
+            # loopback đăng ký được (Claude Code, #40); HỌC VIÊN đăng nhập qua loopback thì bị chặn (#42)
             lb = "http://localhost:6274/oauth/callback"
             cid_lb = (await dang_ky(c, lb)).json()["client_id"]
             _, chal = pkce()
-            r = await c.get("/authorize", params={**_q(cid_lb, chal), "redirect_uri": lb})
-            assert r.status_code == 400 and "location" not in r.headers
+            q_lb = {**_q(cid_lb, chal), "redirect_uri": lb}
+            assert (await c.get("/authorize", params=q_lb)).status_code == 200
+            r = await c.post("/authorize", data={**q_lb, "buoc": "ma", "ma": ma_cua("Học viên loopback")})
+            assert r.status_code == 403 and "location" not in r.headers
             cid = (await dang_ky(c)).json()["client_id"]
             _, chal = pkce()
             r = await c.get("/authorize", params={**_q(cid, chal), "redirect_uri": "https://chatgpt.com/khac"})
@@ -250,8 +252,9 @@ def test_token_dung_lai_refresh_thu_hoi(ung_dung):
             r = await c.post("/token", data={"grant_type": "refresh_token", "refresh_token": tok["refresh_token"],
                                              "client_id": cid})
             assert r.status_code == 400
-            e = await tool(c, tok["access_token"], "start_lesson")
-            assert e["isError"] and "insufficient_scope" in e["_meta"]["mcp/www_authenticate"][0]
+            # #42: danh tính kiểm ngay ở cửa → 401 kèm thách thức, ChatGPT mở lại trang đăng nhập
+            r = await goi(c, tok["access_token"], "tools/list")
+            assert r.status_code == 401 and 'error="invalid_token"' in r.headers["www-authenticate"]
     chay(f())
 
 
@@ -283,10 +286,14 @@ def test_refresh_xoay_vong_va_dung_lai_thi_thu_hoi_ca_ho(ung_dung, monkeypatch):
 
 def test_token_sai_aud_bi_tu_choi(ung_dung):
     import oauth
-    tok = oauth.ky({"hv": "An", "mm": "x", "cid": "x"}, "access", 60, aud="https://khac.example/mcp")
+    hv = kho.tao_hv("An")
+    ai = {"hv": hv["id"], "mm": oauth.dau_ma(hv["ma"]), "cid": "x"}
+    tok = oauth.ky(ai, "access", 60, aud="https://khac.example/mcp")
     assert oauth.xac_thuc_bearer("Bearer " + tok) is None
-    tok = oauth.ky({"hv": "An", "mm": "x", "cid": "x"}, "access", 60, aud=GOC + "/mcp")
-    assert oauth.xac_thuc_bearer("Bearer " + tok)["hv"] == "An"
+    tok = oauth.ky(ai, "access", 60, aud=GOC + "/mcp")
+    assert oauth.xac_thuc_bearer("Bearer " + tok)["hv"] == hv["id"]
+    tok = oauth.ky({**ai, "mm": "sai"}, "access", 60, aud=GOC + "/mcp")
+    assert oauth.xac_thuc_bearer("Bearer " + tok) is None          # dấu mã sai: chặn ở cửa
 
 
 # ---------------------------------------------------------------- MCP
@@ -301,8 +308,10 @@ def test_buoi_hoc_ghi_vao_kho_chung(ung_dung):
             assert "start_lesson" in r.json()["result"]["instructions"]
             ten = [t["name"] for t in (await goi(c, tok, "tools/list")).json()["result"]["tools"]]
             # năm tool cũ giữ nguyên tên (kết nối đang có không hỏng) + ba tool của khoá kiến thức
+            # #42: một bộ tool cho cả hai vai — đủ tool học + tool soạn (học viên gọi tool soạn thì bị từ chối)
             assert {"get_profile", "list_lessons", "start_lesson", "check_answer", "save_progress",
-                    "get_step", "render_page", "submit_checkpoint", "report_content"} == set(ten)
+                    "get_step", "render_page", "submit_checkpoint", "report_content",
+                    "who_am_i", "create_course", "save_course", "publish_course"} <= set(ten)
             p = (await tool(c, tok, "get_profile"))["structuredContent"]
             assert p["name"] == "Bé An"
             hv = kho.hv_tu_ma(ma)[0]

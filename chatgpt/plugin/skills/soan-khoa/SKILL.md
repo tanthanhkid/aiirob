@@ -1,0 +1,29 @@
+---
+name: soan-khoa
+description: For TEACHERS signed in to AiiRob — create, edit, translate, try out, review and publish courses. Use when who_am_i says vai = giao_vien and the user wants to write a course, fix a course, translate it, preview it, review it, or publish it ("soạn khoá", "tạo bài học", "thẩm định", "xuất bản", "học thử").
+---
+
+Chỉ dùng khi `who_am_i` trả `vai = giao_vien`. Học viên thì dùng skill `hoc-theo-khoa`.
+
+1. Gọi `get_authoring_guide` một lần trước khi soạn hay thẩm định. Schema, phương pháp, bộ tiêu chí
+   và quyền của giáo viên đều nằm trong đó.
+2. Soạn khoá:
+   - Hỏi giáo viên đủ ba thứ: chủ đề, đối tượng, và **tài liệu nguồn**. Mọi số liệu lấy từ tài liệu
+     nguồn, không lấy từ hiểu biết riêng của bạn.
+   - Tạo khoá bằng `create_course`, soạn kịch bản đúng schema rồi `save_course`.
+   - Server trả lỗi thì sửa **đúng** các lỗi đó rồi lưu lại. Không kể lỗi kỹ thuật dài dòng cho giáo viên.
+   - Sửa nhỏ thì dùng `save_node`, nhớ truyền `expected_rev` lấy từ `get_course`.
+3. Dịch: gọi `get_translation_todo`, tự dịch, rồi `save_translation`. Gọi `approve_language` chỉ khi
+   giáo viên đồng ý và có quyền `duyet_dich`.
+4. Học thử: gọi `start_preview`, rồi dạy chính giáo viên như dạy học viên, theo skill
+   `hoc-theo-khoa` (`start_lesson` → `get_step` → `render_page`).
+5. Thẩm định:
+   - Gọi `review_course` rồi làm đúng `cach_tham_dinh`: tự giải từng điểm kiểm trước khi nhìn đáp án,
+     ghi bằng chứng cụ thể cho từng tiêu chí.
+   - Nộp bằng `submit_review`. Khuyên giáo viên thẩm định trong một cuộc trò chuyện mới.
+6. Xuất bản: gọi `publish_course`. Không có quyền `xuat_ban` thì khoá vào hàng chờ admin duyệt; nói
+   rõ điều đó cho giáo viên.
+7. Cải tiến: gọi `get_course_feedback` để xem học viên thật vấp ở đâu.
+
+Không in mật khẩu, mã hay khoá API ra cuộc trò chuyện. Mỗi lần lưu, tóm tắt cho giáo viên đã đổi gì
+và bước tiếp theo.

@@ -89,9 +89,14 @@ def gv_dang_nhap(loi: str = "") -> str:
     bao = f'<p class="loi" role="alert">{_e(loi)}</p>' if loi else ""
     return _khung("Giáo viên", f"""
 <h1>Trang giáo viên</h1><p class="phu">Xem tiến độ các lớp được giao. Mã giáo viên do quản trị viên cấp.</p>
-<div class="the">{bao}<form method="post" action="/giao-vien"><label for="ma"><b>Mã giáo viên</b></label>
-<input id="ma" name="ma" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">
-<button type="submit">Vào</button></form></div>""")
+<div class="the">{bao}<form method="post" action="/giao-vien"><label for="ten_dn"><b>Tên đăng nhập</b></label>
+<input id="ten_dn" name="ten_dn" required maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" style="text-transform:none;letter-spacing:0">
+<label for="mk"><b>Mật khẩu</b></label>
+<input id="mk" name="mat_khau" type="password" required maxlength="128" autocomplete="current-password" style="text-transform:none;letter-spacing:0">
+<button type="submit">Vào</button></form>
+<details style="margin-top:14px"><summary>Có mã giáo viên?</summary><form method="post" action="/giao-vien">
+<input id="ma" name="ma" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK">
+<button type="submit">Vào bằng mã</button></form></details></div>""")
 
 
 def _phan_soan(gv: dict, khoa_moi: str | None) -> str:
@@ -118,8 +123,8 @@ def _phan_soan(gv: dict, khoa_moi: str | None) -> str:
         'nhận thẩm định và xuất bản. Không tốn chi phí AI phía hệ thống.</p>'
         f'<ul>{dong_q}</ul>'
         + ('' if soan_duoc else '<p class="loi">Bạn chưa có quyền soạn. Nhờ quản trị viên cấp.</p>')
-        + f'<h3>ChatGPT</h3><p>Settings → Apps &amp; Connectors → Create (developer mode), URL MCP: <code>{_e(url)}</code>, '
-        'xác thực OAuth. Màn đăng nhập hỏi <b>mã giáo viên</b>.</p>'
+        + '<h3>ChatGPT</h3><p>Dùng chính app <b>AiiRob</b> như học viên, đăng nhập bằng <b>tài khoản giáo viên</b>: '
+        'hệ thống tự nhận ra bạn là giáo viên và mở các tool soạn bài.</p>'
         f'<h3>Claude Code</h3><p>Cách 1 — đăng nhập bằng trình duyệt: <code>claude mcp add --transport http aiirob-soan {_e(url)}</code> '
         'rồi gõ <code>/mcp</code> trong Claude Code để đăng nhập. Cách 2 — khoá API (agent chạy không có trình duyệt):</p>'
         + khoa

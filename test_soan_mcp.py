@@ -74,10 +74,14 @@ def test_soan_bai_tron_luong(ung_dung):
             r = await rpc(c, "", "tools/list")
             assert r.status_code == 401 and "oauth-protected-resource/mcp-soan" in r.headers["www-authenticate"]
             t = (await token_gv(c, gv["ma"]))["access_token"]
-            assert (await rpc(c, t, "tools/list", duong="/mcp")).status_code == 401
+            # #42: cùng bộ tool ở cả hai đường; vai đọc từ token
+            assert (await rpc(c, t, "tools/list", duong="/mcp")).status_code == 200
             from test_chatgpt import lay_token
             t_hv = (await lay_token(c, hv_ma))[0]["access_token"]
-            assert (await rpc(c, t_hv, "tools/list")).status_code == 401
+            r = await tool(c, t_hv, "create_course", title="Lén", master_prompt="học viên thử tạo khoá")
+            assert r["isError"] and "học viên" in r["chu"] and not r.get("_meta")      # không đòi đăng nhập lại
+            assert (await tool(c, t_hv, "who_am_i"))["structuredContent"]["vai"] == "hoc_vien"
+            assert (await tool(c, t, "who_am_i"))["structuredContent"]["vai"] == "giao_vien"
             ten = {x["name"] for x in (await rpc(c, t, "tools/list")).json()["result"]["tools"]}
             assert {"create_course", "save_course", "review_course", "submit_review", "publish_course",
                     "start_preview", "get_step", "render_page", "start_lesson"} <= ten
@@ -204,19 +208,69 @@ def test_khoa_api_va_thu_hoi(ung_dung):
 
 
 def test_quyen_gv_va_khong_quyen_soan(ung_dung):
+    """Giáo viên chưa có quyền soạn vẫn đăng nhập được (học thử, xem lớp) nhưng tool soạn từ chối."""
     gv = kho.tao_gv("Chỉ xem lớp", quyen=[])
 
     async def f():
         async with khach(ung_dung) as c:
-            cid = (await dang_ky(c)).json()["client_id"]
-            _, chal = pkce()
-            q = {"response_type": "code", "client_id": cid, "redirect_uri": RU, "code_challenge": chal,
-                 "code_challenge_method": "S256", "resource": GOC + "/mcp-soan"}
-            r = await c.post("/authorize", data={**q, "buoc": "gv", "ma": gv["ma"]})
-            assert r.status_code == 403 and "quyền soạn" in r.text
+            t = (await token_gv(c, gv["ma"]))["access_token"]
+            r = await tool(c, t, "create_course", title="Không quyền", master_prompt="thử tạo khi không có quyền")
+            assert r["isError"] and "quyền soan" in r["chu"]
     chay(f())
     with pytest.raises(ValueError):
         kho.dat_quyen_gv(gv["ma"], ["bay_ba"])
+
+
+def test_dang_nhap_tai_khoan_tu_nhan_vai(ung_dung):
+    """#42: một màn đăng nhập tài khoản + mật khẩu; vai do tài khoản quyết; đổi mật khẩu là kết nối cũ chết."""
+    import oauth
+    kho.tao_tk("hocvien", "hocvien", "hoc_vien", "Học viên thử")
+    kho.tao_tk("giaovien", "giaovien", "giao_vien", "Giáo viên thử", quyen=["soan", "dich"])
+
+    async def dang_nhap(c, ten, mk, ru=RU):
+        cid = (await dang_ky(c, ru)).json()["client_id"]
+        ver, chal = pkce()
+        q = {"response_type": "code", "client_id": cid, "redirect_uri": ru, "state": "s", "code_challenge": chal,
+             "code_challenge_method": "S256", "resource": GOC + "/mcp", "scope": "hoc"}
+        r = await c.get("/authorize", params=q)
+        assert r.status_code == 200 and "Mật khẩu" in r.text
+        r = await c.post("/authorize", data={**q, "buoc": "tk", "ten_dn": ten, "mat_khau": mk})
+        if r.status_code != 302:
+            return r, None
+        code = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))["code"]
+        t = await c.post("/token", data={"grant_type": "authorization_code", "code": code, "client_id": cid,
+                                         "redirect_uri": ru, "code_verifier": ver, "resource": GOC + "/mcp"})
+        return r, t.json()
+
+    async def f():
+        async with khach(ung_dung) as c:
+            r, _ = await dang_nhap(c, "hocvien", "sai-mat-khau")
+            assert r.status_code == 400 and "Sai tên đăng nhập hoặc mật khẩu" in r.text
+            _, t_hv = await dang_nhap(c, "HocVien", "hocvien")          # tên đăng nhập không phân biệt hoa thường
+            _, t_gv = await dang_nhap(c, "giaovien", "giaovien")
+            assert (await tool(c, t_hv["access_token"], "who_am_i"))["structuredContent"]["vai"] == "hoc_vien"
+            g = (await tool(c, t_gv["access_token"], "who_am_i"))["structuredContent"]
+            assert g["vai"] == "giao_vien" and g["quyen"] == ["soan", "dich"]
+            k = await tool(c, t_gv["access_token"], "create_course", title="Khoá của giáo viên thử",
+                           master_prompt="Một khoá thử qua tài khoản mật khẩu.")
+            assert not k["isError"], k["chu"]
+            assert (await tool(c, t_hv["access_token"], "list_lessons"))["isError"] is False
+            # học viên không được dùng client loopback
+            r, _ = await dang_nhap(c, "hocvien", "hocvien", ru="http://localhost:5555/callback")
+            assert r.status_code == 403
+            # đổi mật khẩu: token cũ và refresh cũ chết
+            kho.doi_mk_tk("hocvien", "matkhaumoi")
+            oauth._MA_RAM.clear()
+            assert (await rpc(c, t_hv["access_token"], "tools/list", duong="/mcp")).status_code == 401
+            cid = None
+            assert "matkhau" not in json.dumps(kho.ds_tk())             # danh sách không lộ băm
+            # khoá tài khoản
+            kho.dat_trang_thai_tk("giaovien", "khoa")
+            oauth._MA_RAM.clear()
+            assert (await rpc(c, t_gv["access_token"], "tools/list", duong="/mcp")).status_code == 401
+            r, _ = await dang_nhap(c, "giaovien", "giaovien")
+            assert r.status_code == 400
+    chay(f())
 
 
 def test_giu_ban_dich_khi_luu_lai():

@@ -26,6 +26,10 @@ nói) trả lỗi trừ khi đặt `ADMIN_DUNG_LLM=1`.
   gv_tao {ten, quyen?} · gv_trang_thai {ma, trang_thai} · gv_quyen {ma, quyen[]} → lop_ds {…}
   gv_khoa_api {ma, nhan?}                    → lop_ds {…, khoa_moi}  khoá API cho Claude Code, hiện MỘT lần
   gv_thu_hoi_api {ma, jti?}                  → lop_ds {…}           thu hồi một khoá (hoặc tất cả khi không có jti)
+  tk_ds                                      → tk_ds {ds, quyen_gv}  tài khoản đăng nhập (#42), KHÔNG kèm băm mật khẩu
+  tk_tao {ten_dang_nhap, mat_khau, vai, ten, quyen?, noi_voi?} → tk_ds {…, text}
+  tk_doi_mk {ten_dang_nhap, mat_khau}        → tk_ds {…, text}      đặt lại mật khẩu: mọi kết nối cũ chết
+  tk_trang_thai {ten_dang_nhap, trang_thai}  → tk_ds {…, text}      hoat_dong | khoa
   trang_ds                                   → trang_ds {ds}        200 trang gần nhất
   trang_doc {id}                             → trang_doc {trang, trang_day_du}   bản đã điền để vẽ lại trong widget
   bao_loi_ds                                 → bao_loi_ds {ds}
@@ -43,7 +47,7 @@ import so_lieu_kt
 import soan_kt
 import tham_dinh
 
-TIEN_TO = ("kt_", "pp_", "lop_", "gv_", "trang_", "bao_loi_")
+TIEN_TO = ("kt_", "pp_", "lop_", "gv_", "trang_", "bao_loi_", "tk_")
 
 
 def dung_llm() -> bool:
@@ -85,6 +89,47 @@ async def _gui_cho_duyet(a, text=None):
     if text:
         out["text"] = text
     await a.gui(out)
+
+
+async def _gui_tk(a, text=None):
+    ds = []
+    for d in kho.ds_tk():
+        if d.get("hv"):
+            d["ten"] = kho.ten_hv(d["hv"])
+        elif d.get("gv"):
+            g = kho.doc_gv_id(d["gv"]) or {}
+            d["ten"], d["quyen"] = g.get("ten"), g.get("quyen") or []
+        ds.append(d)
+    out = {"type": "tk_ds", "ds": ds, "quyen_gv": kho.QUYEN_GV}
+    if text:
+        out["text"] = text
+    await a.gui(out)
+
+
+async def _xu_ly_tk(a, m, loai):
+    ten_dn = kho.chuan_ten_dn(m.get("ten_dang_nhap") or "")
+    try:
+        if loai == "tk_ds":
+            return await _gui_tk(a)
+        if loai == "tk_tao":
+            d = kho.tao_tk(ten_dn, m.get("mat_khau") or "", m.get("vai") or "", m.get("ten") or ten_dn,
+                           m.get("quyen") if m.get("vai") == "giao_vien" else None, m.get("noi_voi") or None)
+            a.log("TAI_KHOAN", "tạo", d["ten_dang_nhap"], d["vai"])      # không ghi mật khẩu
+            return await _gui_tk(a, f"Đã tạo tài khoản «{d['ten_dang_nhap']}» ({d['vai']}).")
+        if loai == "tk_doi_mk":
+            d = kho.doi_mk_tk(ten_dn, m.get("mat_khau") or "")
+            if not d:
+                return await a.gui({"type": "loi", "text": "Không có tài khoản này"})
+            a.log("TAI_KHOAN", "đổi mật khẩu", ten_dn)
+            return await _gui_tk(a, f"Đã đặt lại mật khẩu «{ten_dn}». Các kết nối cũ phải đăng nhập lại.")
+        if loai == "tk_trang_thai":
+            d = kho.dat_trang_thai_tk(ten_dn, m.get("trang_thai") or "")
+            if not d:
+                return await a.gui({"type": "loi", "text": "Không có tài khoản này / trạng thái sai"})
+            return await _gui_tk(a, f"«{ten_dn}»: {d['trang_thai']}")
+    except ValueError as e:
+        return await a.gui({"type": "loi", "text": str(e)})
+    return await a.gui({"type": "loi", "text": f"Lệnh «{loai}» không có"})
 
 
 async def _gui_pp(a, text=None):
@@ -337,6 +382,10 @@ async def xu_ly(a, m: dict):
         if not d:
             return await a.gui({"type": "loi", "text": "Không có giáo viên này"})
         return await _gui_lop(a, f"Đã cập nhật «{d['ten']}»")
+
+    # ---- tài khoản đăng nhập (#42) ----------------------------------------
+    if loai.startswith("tk_"):
+        return await _xu_ly_tk(a, m, loai)
 
     # ---- duyệt trang ChatGPT dựng, báo lỗi ------------------------------
     if loai == "trang_ds":

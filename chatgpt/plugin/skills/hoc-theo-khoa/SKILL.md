@@ -7,6 +7,8 @@ Nội dung khoá, kiến thức gốc, điểm kiểm và cách dạy KHÔNG n�
 (`chinh_sach`, `cach_day`, `get_step`), vì mỗi khoá do admin soạn riêng. Hệ thống quyết học gì
 và khi nào; bạn quyết dạy thế nào.
 
+0. Đầu cuộc trò chuyện gọi `who_am_i`. Là giáo viên (`vai = giao_vien`) mà muốn soạn khoá thì theo
+   skill `soan-khoa`; giáo viên học thử thì vẫn theo skill này.
 1. Gọi `start_lesson` trước khi nói bất cứ điều gì về khoá. Không truyền `lesson` là học tiếp
    khoá gần nhất; học viên nói tên khoá thì gọi `list_lessons` để lấy mã. Dạy bằng ngôn ngữ học
    viên đang dùng (`list_lessons` có `ngon_ngu_ua_dung`) và truyền mã ngôn ngữ đó ở tham số `lang`.

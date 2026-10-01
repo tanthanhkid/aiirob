@@ -1312,3 +1312,126 @@ def lop_cua_gv(ma_gv: str) -> list[dict]:
     if not m:
         return []
     return [l for l in ds_lop() if m["ma"] in (l.get("giao_vien") or [])]
+
+
+# ---------------------------------------------------------------- tài khoản: tên đăng nhập + mật khẩu (#42)
+#
+# Một tài khoản trỏ tới ĐÚNG MỘT danh tính sẵn có: học viên (`hv`) hoặc giáo viên (`gv`). Vai do
+# tài khoản quyết, nên lúc đăng nhập hệ thống tự biết người này học hay soạn — một plugin cho cả
+# hai. Mã học viên/mã giáo viên vẫn sống (đường lui cho người đang dùng), tiến độ theo ID nên
+# đăng nhập kiểu nào cũng ra cùng một người.
+#
+# Mật khẩu băm PBKDF2-SHA256 có muối; không lưu, không log mật khẩu. `dau_mk` (một phần băm) đi
+# vào token để đổi mật khẩu là mọi kết nối cũ chết.
+
+VAI = ("hoc_vien", "giao_vien")
+VONG_PBKDF2 = 120_000
+
+
+def chuan_ten_dn(s: str) -> str:
+    return (s or "").strip().lower()
+
+
+def _p_tk(ten_dn: str) -> pathlib.Path:
+    return DU_LIEU / "tai_khoan" / f"{an_toan(chuan_ten_dn(ten_dn))}.json"
+
+
+def bam_mat_khau(mk: str, muoi: str | None = None) -> str:
+    import secrets
+    muoi = muoi or secrets.token_hex(16)
+    h = hashlib.pbkdf2_hmac("sha256", mk.encode(), bytes.fromhex(muoi), VONG_PBKDF2).hex()
+    return f"pbkdf2${VONG_PBKDF2}${muoi}${h}"
+
+
+def _dung_mat_khau(mk: str, da_bam: str) -> bool:
+    import hmac as _hmac
+    try:
+        _, vong, muoi, h = da_bam.split("$")
+        tinh = hashlib.pbkdf2_hmac("sha256", mk.encode(), bytes.fromhex(muoi), int(vong)).hex()
+    except Exception:
+        return False
+    return _hmac.compare_digest(tinh, h)
+
+
+def doc_tk(ten_dn: str) -> dict | None:
+    p = _p_tk(ten_dn)
+    if not chuan_ten_dn(ten_dn) or not _co(p):
+        return None
+    try:
+        return json.loads(_doc(p))
+    except Exception:
+        return None
+
+
+def ds_tk() -> list[dict]:
+    out = []
+    for _p, chu in _doc_het(DU_LIEU / "tai_khoan"):
+        try:
+            d = json.loads(chu)
+        except Exception:
+            continue
+        d.pop("mat_khau", None)                    # danh sách cho admin: không bao giờ kèm băm
+        out.append(d)
+    return sorted(out, key=lambda d: d.get("ten_dang_nhap", ""))
+
+
+def _kiem_mk(mk: str) -> None:
+    if len(mk or "") < 6:
+        raise ValueError("Mật khẩu ít nhất 6 ký tự")
+
+
+def tao_tk(ten_dn: str, mat_khau: str, vai: str, ten: str, quyen: list[str] | None = None,
+           noi_voi: str | None = None) -> dict:
+    """Tài khoản mới. `noi_voi` = ID học viên / mã giáo viên SẴN CÓ để gắn vào (người cũ chuyển
+    sang đăng nhập mật khẩu mà giữ tiến độ); không có thì tạo danh tính mới."""
+    ten_dn = chuan_ten_dn(ten_dn)
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{2,31}", ten_dn):
+        raise ValueError("Tên đăng nhập: 3–32 ký tự, chữ thường không dấu, số, . _ -")
+    if vai not in VAI:
+        raise ValueError(f"Vai phải là {' hoặc '.join(VAI)}")
+    _kiem_mk(mat_khau)
+    if doc_tk(ten_dn):
+        raise ValueError(f"Đã có tài khoản «{ten_dn}»")
+    d = {"ten_dang_nhap": ten_dn, "vai": vai, "trang_thai": "hoat_dong", "tao_luc": bay_gio()}
+    if vai == "hoc_vien":
+        hv = doc_hv(noi_voi) if noi_voi else tao_hv(ten or ten_dn)
+        if not hv:
+            raise ValueError(f"Không có học viên {noi_voi}")
+        d["hv"] = hv["id"]
+    else:
+        gv = doc_gv(noi_voi) if noi_voi else tao_gv(ten or ten_dn, quyen)
+        if not gv:
+            raise ValueError(f"Không có giáo viên {noi_voi}")
+        if quyen is not None and noi_voi:
+            gv = dat_quyen_gv(gv["ma"], quyen)
+        d["gv"] = gv["id"]
+    d["mat_khau"] = bam_mat_khau(mat_khau)
+    _ghi_json(_p_tk(ten_dn), d)
+    return {k: v for k, v in d.items() if k != "mat_khau"}
+
+
+def dang_nhap_tk(ten_dn: str, mat_khau: str) -> dict | None:
+    """→ tài khoản (kèm băm, cho oauth tính dấu) nếu đúng và đang hoạt động; sai thì None."""
+    d = doc_tk(ten_dn)
+    if not d or d.get("trang_thai") != "hoat_dong" or not _dung_mat_khau(mat_khau or "", d.get("mat_khau", "")):
+        return None
+    return d
+
+
+def doi_mk_tk(ten_dn: str, mat_khau: str) -> dict | None:
+    d = doc_tk(ten_dn)
+    if not d:
+        return None
+    _kiem_mk(mat_khau)
+    d["mat_khau"], d["sua_luc"] = bam_mat_khau(mat_khau), bay_gio()
+    _ghi_json(_p_tk(ten_dn), d)
+    return {k: v for k, v in d.items() if k != "mat_khau"}
+
+
+def dat_trang_thai_tk(ten_dn: str, trang_thai: str) -> dict | None:
+    d = doc_tk(ten_dn)
+    if not d or trang_thai not in ("hoat_dong", "khoa"):
+        return None
+    d["trang_thai"], d["sua_luc"] = trang_thai, bay_gio()
+    _ghi_json(_p_tk(ten_dn), d)
+    return {k: v for k, v in d.items() if k != "mat_khau"}
