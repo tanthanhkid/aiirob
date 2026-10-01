@@ -411,6 +411,19 @@
             gap: var(--s2); margin: var(--s3) 0 0; }
   .hop-ma .ma-to { font: 700 24px/1.2 var(--mono); letter-spacing: .1em; color: var(--ink); overflow-wrap: anywhere; }
   .hop-ma b.tieu { color: var(--ok-ink); }
+  .hop-ma.canh { border-color: var(--warn-ink); background: var(--warn-bg); }
+  .hop-ma.canh b.tieu { color: var(--warn-ink); }
+  .lenh-chep { white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px/1.5 var(--mono); background: var(--surface); border: 1px solid var(--line);
+               border-radius: var(--r-ctl); padding: var(--s3); margin: 0; color: var(--ink); }
+  .gv-chi { display: grid; gap: var(--s3); padding: var(--s2) 0 var(--s3); min-width: 0; }
+  .gv-chi .tieu-nho { font-size: var(--fs-xs); font-weight: 800; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+  .gv-khoa { display: flex; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; font-size: 13px; }
+  .td-loi { margin: 0; padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; }
+  .td-loi.do li { color: var(--err-ink); }
+  .td-loi.cam li { color: var(--warn-ink); }
+  .td-van-de { display: grid; gap: var(--s2); }
+  .td-van-de > div { display: flex; gap: var(--s2) var(--s3); align-items: flex-start; flex-wrap: wrap; font-size: 13px; overflow-wrap: anywhere; }
+  .td-van-de > div > span.chu { flex: 1 1 240px; min-width: 0; }
   .chep-du-phong { position: fixed; right: var(--s4); bottom: var(--s4); z-index: 20; width: min(420px, calc(100vw - 32px));
                    background: var(--surface); border: 2px solid var(--warn-mark); border-radius: var(--r-card); padding: var(--s3) var(--s4);
                    box-shadow: var(--sh-2); display: grid; gap: var(--s2); }
@@ -504,6 +517,7 @@
     <button class="nav" id="tDb" disabled title="Chưa có — POC chưa có trang tổng quan"><svg aria-hidden="true"><use href="#i-db"/></svg>Dashboard<span class="sap">sắp có</span></button>
     <div class="nav-nhom">Nội dung</div>
     <button class="nav on" id="tSp" aria-current="page"><svg aria-hidden="true"><use href="#i-sp"/></svg>Content</button>
+    <button class="nav" id="tCho"><svg aria-hidden="true"><use href="#i-sp"/></svg>Chờ duyệt<span class="dem" id="choDem" hidden></span></button>
     <button class="nav" id="tNh"><svg aria-hidden="true"><use href="#i-nh"/></svg>Subjects · Nhóm L1</button>
     <button class="nav" id="tPp"><svg aria-hidden="true"><use href="#i-pp"/></svg>Phương pháp học</button>
     <div class="nav-nhom">Học viên</div>
@@ -589,7 +603,7 @@
             <div id="trong" class="the trong-tt">
               <div class="ic"><svg aria-hidden="true"><use href="#i-sp"/></svg></div>
               <b>Chọn một sản phẩm để sửa</b>
-              <p>Chọn ở danh sách bên trái, hoặc bấm <b style="display:inline">+ Sản phẩm mới</b>. Luồng: viết Master Prompt → Sinh bài → soát từng nút → Xuất bản.</p>
+              <p>Chọn ở danh sách bên trái, hoặc bấm <b style="display:inline">+ Sản phẩm mới</b>. Ở đây chỉ xem và chỉnh tay: giáo viên soạn bài bằng ChatGPT / Claude Code (cổng /mcp-soan) rồi gửi lên Chờ duyệt; bạn soát từng nút → Xuất bản.</p>
             </div>
 
             <div id="form" hidden>
@@ -601,11 +615,14 @@
                     <span class="nh np" id="hdTt">Nháp</span>
                     <span class="nh sy tron" id="hdBan" hidden></span>
                     <span class="nh cd" id="hdNhom" hidden></span>
+                    <span class="nh np tron" id="hdTac" hidden></span>
+                    <span class="nh tron" id="hdTd" hidden></span>
                   </div>
                   <div class="lenh" role="toolbar" aria-label="Lệnh sản phẩm">
                     <button class="chinh" id="bLuu">Lưu</button>
                     <span class="gach" aria-hidden="true"></span>
                     <button class="sys" id="bSinh"><svg width="16" height="16" aria-hidden="true"><use href="#i-sao"/></svg><span id="bSinhChu">Sinh bài từ Master Prompt</span></button>
+                    <button class="sys-nhe" id="bTd" hidden title="Xem kết quả thẩm định: kiểm tự động, tiêu chí, vấn đề, lịch sử">Thẩm định</button>
                     <button class="sys-nhe" id="bThu">Chạy thử</button>
                     <button class="sys-nhe" id="bKtXem" hidden>Xem thử trang</button>
                     <button id="bHamNong">Hâm nóng cache</button>
@@ -614,8 +631,11 @@
                     <button class="luc" id="bXb">Xuất bản</button>
                     <button id="bHuyXb" hidden>Gỡ xuất bản</button>
                   </div>
+                  <div class="ghi-chu" id="gyLlm" hidden>Soạn và dịch bằng ChatGPT / Claude Code của giáo viên (cổng /mcp-soan). Ở đây chỉ xem và chỉnh tay.</div>
                 </div>
               </div>
+
+              <div id="tdSp"></div>
 
               <div class="the">
                 <div class="the-dau"><h3>Thông tin</h3></div>
@@ -834,14 +854,23 @@
         </div>
         <div class="the">
           <div class="the-dau"><h3>Giáo viên</h3></div>
-          <div class="ghi-chu" style="margin:0 0 var(--s3)"><span>Giáo viên đăng nhập ở <a id="lienGv" href="/giao-vien" target="_blank" rel="noopener">/giao-vien</a> bằng mã riêng: chỉ XEM tiến độ và báo lỗi của các lớp được giao, không vào /admin.</span></div>
+          <div class="ghi-chu" style="margin:0 0 var(--s3)"><span>Giáo viên đăng nhập ở <a id="lienGv" href="/giao-vien" target="_blank" rel="noopener">/giao-vien</a> bằng mã riêng: xem tiến độ, báo lỗi của lớp được giao và tạo khoá cho Claude Code. Soạn bài theo quyền dưới đây, qua cổng /mcp-soan; không vào /admin.</span></div>
           <div class="dong-form" style="grid-template-columns:minmax(0,1fr) auto">
             <div><label for="gvTen">Tên giáo viên</label><input id="gvTen" maxlength="60" placeholder="Cô Hoa"></div>
             <button class="chinh" id="bTaoGv">Tạo giáo viên</button>
           </div>
+          <div class="ghi-chu" style="margin:var(--s3) 0 0"><span id="gvHd">Giáo viên tự đăng nhập /giao-vien để lấy khoá API, hoặc nối ChatGPT vào cổng /mcp-soan (OAuth, đăng nhập bằng mã giáo viên).</span></div>
+          <fieldset class="nhom-o"><legend>Quyền của giáo viên mới</legend><div id="gvQuyenTao"></div></fieldset>
           <div id="gvMoi" class="hop-ma" hidden role="status"></div>
+          <div id="gvKhoa" class="hop-ma canh" hidden role="status"></div>
           <div id="bangGv" style="margin-top:var(--s3)"></div>
         </div>
+      </div>
+
+      <!-- ===================== HÀNG CHỜ DUYỆT (khoá giáo viên gửi lên) ===================== -->
+      <div id="khungCho" hidden>
+        <div id="choDs"></div>
+        <div id="choTd"></div>
       </div>
 
       <!-- ===================== DUYỆT TRANG CHATGPT DỰNG ===================== -->
@@ -903,6 +932,7 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var ws = null, dsSp = [], sp = null, tab = "sp";
+  var dungLlm = true;     // server báo trong gói `ds`; thiếu trường (server cũ) = còn LLM như trước
   var choNoi = null, treNoi = 2000;
 
   // ---------- kết nối ----------
@@ -935,7 +965,7 @@
       treNoi = 2000;
       trangThaiNoi("đã kết nối", "ok");
       $("offline").hidden = true;
-      guiWs({ type: "ds" }); guiWs({ type: "nhom_ds" });
+      guiWs({ type: "ds" }); guiWs({ type: "nhom_ds" }); guiWs({ type: "kt_cho_duyet" });
       guiWs({ type: "pp_ds" }); guiWs({ type: "bao_loi_ds" });     // thư viện phương pháp cho form khoá; số báo lỗi cho nav
       if (tab !== "sp") doiTab(tab);
     };
@@ -974,7 +1004,8 @@
   $("cdMacDinh").onclick = function () { $("cdUrl").value = ""; $("svUrl").value = ""; datMayChu(""); };
 
   var DOC = { ds: 1, doc: 1, nhom_ds: 1, nhom_doc: 1, tien_do: 1, hv_ds: 1, canh_bao_ds: 1, suc_khoe: 1, cham_oan: 1,
-              pp_ds: 1, lop_ds: 1, lop_hv: 1, trang_ds: 1, trang_doc: 1, bao_loi_ds: 1, kt_thieu_dich: 1, kt_so_lieu: 1 };
+              pp_ds: 1, lop_ds: 1, lop_hv: 1, trang_ds: 1, trang_doc: 1, bao_loi_ds: 1, kt_thieu_dich: 1, kt_so_lieu: 1,
+              kt_cho_duyet: 1, kt_tham_dinh: 1 };
   function guiWs(d) {
     if (ws && ws.readyState === 1) { ws.send(JSON.stringify(d)); return; }
     if (!DOC[d.type]) bao("Chưa nối máy chủ — lệnh chưa được gửi. Nhập địa chỉ máy chủ ở khung phía trên.", "loi");
@@ -1002,7 +1033,13 @@
   }
 
   function nhan(m) {
-    if (m.type === "ds") { dsSp = m.ds; veDs(); veSkChon(); if (m.text) bao(m.text, "ok"); }
+    if (m.type === "ds") {
+      dsSp = m.ds;
+      if (m.dung_llm !== undefined) dungLlm = !!m.dung_llm;
+      veDs(); veSkChon(); apDungLlm();
+      if (sp) { veDauSp(); veLenhTheoKieu(); }
+      if (m.text) bao(m.text, "ok");
+    }
     else if (m.type === "doc") { sp = m.sp; veSp(); moNutSauDoc(); }
     else if (m.type === "suc_khoe") { if (m.ma === skMa) { skDl = m; veSk(); } }
     else if (m.type === "cham_oan") { if (m.ma === skMa) { oanDl = m; veOan(); } }
@@ -1014,6 +1051,13 @@
       $("oanGhi").hidden = false;
       $("oanGhi").textContent = "Đã thêm «" + c.cau + "» vào chap_nhan của nút " + c.nut
         + " — học viên mới nhận ngay; ai đang ghim bản cũ nhận khi bạn xuất bản lại.";
+    }
+    else if (m.type === "da_luu" && choUi.xb && m.sp && m.sp.ma === choUi.xb) {
+      // xuất bản từ tab Chờ duyệt: ở nguyên tab, khoá rời hàng chờ
+      var maXb = choUi.xb; choUi.xb = "";
+      if (sp && sp.ma === maXb) { sp = m.sp; veSp(); }
+      guiWs({ type: "ds" }); guiWs({ type: "kt_cho_duyet" });
+      bao(m.text || "Đã xuất bản " + maXb + ".", "ok");
     }
     else if (m.type === "da_luu" && kt.choLuu) {
       // trả lời của kt_kich_ban_luu: kịch bản đã qua cổng — nạp lại bản sửa từ bản server vừa ghi
@@ -1038,13 +1082,15 @@
       if (choChapNhan) { choChapNhan = null; veOan(); }
       if (kt.choLuu) { kt.choLuu = false; kt.sauLuu = null; kt.loiCuoi = m.text; ktHienLoi(m.text); }
       if (ppUi.cho) { ppUi.cho = false; ppUi.loi = m.text; var el = $("ppLoi"); if (el) { hienDsLoi(el, m.text); el.scrollIntoView({ block: "nearest" }); } }
-      lopUi.maTruoc = null; lopUi.gvCho = false;
+      lopUi.maTruoc = null; lopUi.gvCho = false; choUi.xb = "";
     }
     else if (m.type === "pp_ds") { nhanPpDs(m); }
     else if (m.type === "kt_thieu_dich") { if (sp && m.ma === sp.ma) { kt.thieu[m.lang] = m.thieu || []; veKtDichBang(); } }
     else if (m.type === "kt_xem_thu") { nhanXemThu(m); }
     else if (m.type === "kt_so_lieu") { if (m.ma === skMa) veKtSk(m); }
     else if (m.type === "lop_ds") { nhanLopDs(m); }
+    else if (m.type === "kt_cho_duyet") { nhanChoDuyet(m); }
+    else if (m.type === "kt_tham_dinh") { nhanThamDinh(m); }
     else if (m.type === "lop_hv") { lopUi.hv[m.ma] = m.ds || []; veLopHv(); }
     else if (m.type === "trang_ds") { trUi.ds = m.ds || []; veTrDs(); }
     else if (m.type === "bao_loi_ds") { trUi.bl = m.ds || []; veTrDem(); veTrBl(); veTrDs(); if (m.text) bao(m.text, "ok"); if (trUi.doc) veTrDoc(); }
@@ -1084,10 +1130,26 @@
   function ttSp(d) {
     if (d.trang_thai === "xuat_ban") return { k: "xuat_ban", lop: "xb", chu: "Đã xuất bản" };
     if (d.trang_thai === "hong") return { k: "hong", lop: "hg", chu: "Hỏng" };
+    if (d.trang_thai === "cho_duyet") return { k: "cho_duyet", lop: "dg", chu: "Chờ duyệt" };   // giáo viên đã gửi, đợi admin
     var n = d.so_nut != null ? d.so_nut : ((d.giaotrinh && d.giaotrinh.nut) || []).length;
-    return n ? { k: "cho_duyet", lop: "dg", chu: "Chờ duyệt" } : { k: "nhap", lop: "np", chu: "Nháp" };
+    return n ? { k: "soat", lop: "np", chu: "Nháp · cần soát" } : { k: "nhap", lop: "np", chu: "Nháp" };
   }
   function nhanTt(d) { var t = ttSp(d); return '<span class="nh ' + t.lop + '">' + t.chu + "</span>"; }
+  /** Nhãn thẩm định lần cuối ở danh sách (chuỗi HTML). Không có lần nào thì không hiện gì. */
+  function nhanTdHtml(d) {
+    var t = d && d.tham_dinh;
+    if (!t || !t.ket_luan) return "";
+    return t.ket_luan === "dat" ? '<span class="nh xb tron" title="Lần thẩm định cuối: ' + esc(t.luc || "") + '">Thẩm định: đạt</span>'
+      : '<span class="nh hg tron" title="Lần thẩm định cuối: ' + esc(t.luc || "") + '">Thẩm định: cần sửa</span>';
+  }
+  /** Ẩn / hiện mọi nút gọi LLM theo `dung_llm` của server (#40: soạn và dịch là việc của giáo viên qua /mcp-soan). */
+  function apDungLlm() {
+    $("bSinh").hidden = !dungLlm;
+    $("gyLlm").hidden = dungLlm;
+    if (sp && laKt(sp) && kt.tab === "dich" && kt.nhap && $("ktPan_dich") && !$("ktPan_dich").hidden && dungLlmVe !== dungLlm) veKtDichBang();
+    dungLlmVe = dungLlm;
+  }
+  var dungLlmVe = true;
 
   // ---------- danh sách sản phẩm ----------
   var locTt = "";
@@ -1095,7 +1157,7 @@
     var q = ($("timSp").value || "").trim().toLowerCase(), h = "", n = 0;
     dsSp.forEach(function (d) {
       var t = ttSp(d);
-      if (locTt && t.k !== locTt) return;
+      if (locTt && t.k !== locTt && !(locTt === "nhap" && t.k === "soat")) return;
       if (q && ((d.ten || "") + " " + (d.ma || "")).toLowerCase().indexOf(q) < 0) return;
       n++;
       var on = sp && sp.ma === d.ma;
@@ -1104,7 +1166,9 @@
         + '<span class="d1"><b>' + esc(d.ten || d.ma) + "</b>" + nhanTt(d) + "</span>"
         + '<span class="d2"><span class="ma">' + esc(d.ma) + "</span>"
         + (d.kieu === "kien_thuc" ? '<span class="nh sy tron">kiến thức</span>' : "")
+        + nhanTdHtml(d)
         + (d.so_nut || 0) + " nút"
+        + (d.tac_gia_ten ? " · GV " + esc(d.tac_gia_ten) : "")
         + (d.sua_luc ? " · " + esc(d.sua_luc) : "") + "</span></button>";
     });
     $("dsSp").innerHTML = h || (dsSp.length
@@ -1165,6 +1229,15 @@
       tenNh = sp.nhom + (g && g.ten ? " · " + g.ten : "");
     }
     $("hdNhom").hidden = !tenNh; $("hdNhom").textContent = tenNh;
+    var ds = dsSp.filter(function (x) { return x.ma === sp.ma; })[0] || {};
+    var tac = sp.tac_gia_ten || ds.tac_gia_ten || "";
+    $("hdTac").hidden = !tac; $("hdTac").textContent = tac ? "Tác giả: " + tac : "";
+    var td = sp.tham_dinh !== undefined && !Array.isArray(sp.tham_dinh) ? sp.tham_dinh
+           : (Array.isArray(sp.tham_dinh) ? sp.tham_dinh[sp.tham_dinh.length - 1] : ds.tham_dinh);
+    var dat = td && td.ket_luan === "dat";
+    $("hdTd").hidden = !(td && td.ket_luan);
+    $("hdTd").className = "nh tron " + (dat ? "xb" : "hg");
+    $("hdTd").textContent = td && td.ket_luan ? (dat ? "Thẩm định: đạt" : "Thẩm định: cần sửa") : "";
   }
   $("fTen").oninput = function () { if (sp) $("hdTen").textContent = $("fTen").value || "(chưa đặt tên)"; };
 
@@ -1175,7 +1248,8 @@
     var gt = sp.giaotrinh;
     if (!gt || !gt.nut) {
       $("gt").innerHTML = '<div class="the trong-tt"><div class="ic"><svg aria-hidden="true"><use href="#i-sao"/></svg></div>'
-        + "<b>Chưa có giáo trình</b><p>Viết Master Prompt rồi bấm <b style=\"display:inline\">Sinh bài từ Master Prompt</b>.</p></div>";
+        + "<b>Chưa có giáo trình</b><p>" + (dungLlm ? "Viết Master Prompt rồi bấm <b style=\"display:inline\">Sinh bài từ Master Prompt</b>."
+          : "Giáo viên soạn bài bằng ChatGPT / Claude Code (cổng /mcp-soan); ở đây chỉ xem và chỉnh tay.") + "</p></div>";
       return;
     }
     var mo = moNut[sp.ma] || (moNut[sp.ma] = {});
@@ -2106,6 +2180,9 @@
   }
   function veLenhTheoKieu() {
     var k = $("fKieu").value === "kien_thuc";
+    $("bSinh").hidden = !dungLlm;
+    $("gyLlm").hidden = dungLlm;
+    $("bTd").hidden = !(k && sp && laKt(sp) && ((sp.giaotrinh || {}).nut || []).length);
     $("bSinhChu").textContent = k ? "Soạn kịch bản bằng LLM" : "Sinh bài từ Master Prompt";
     $("bSinh").title = k ? "LLM soạn kịch bản kiến thức từ Master Prompt + tài liệu nguồn (tốn tiền, vài chục giây)" : "";
     $("bThu").hidden = k; $("bHamNong").hidden = k;
@@ -2867,7 +2944,7 @@
     p.replaceChildren();
     var gc = tao("div", "ghi-chu khoa");
     gc.style.margin = "0 0 var(--s3)";
-    gc.appendChild(tao("span", "", "Bản dịch nháp (LLM dịch) chưa tới học viên. Đọc ở màn duyệt, sửa, lưu, rồi bấm «Duyệt». "
+    gc.appendChild(tao("span", "", "Bản dịch nháp chưa tới học viên. Đọc ở màn duyệt, sửa, lưu, rồi bấm «Duyệt». "
       + "Duyệt xong phải XUẤT BẢN LẠI khoá thì học viên mới nhận bản dịch."));
     p.appendChild(gc);
     var b = tao("div", "the");
@@ -2910,7 +2987,7 @@
         lenh.appendChild(nutB(kt.dich === l ? "Đang mở màn duyệt" : "Mở màn duyệt", "nho", function () {
           kt.dich = l; kt.chiThieu = false; veKtDich($("ktPan_dich")); cuonToi("ktDichSua");
         }));
-        lenh.appendChild(nutB("Dịch nháp", "nho sys-nhe kt-khoa", function () { ktDichNhap(l); }));
+        if (dungLlm) lenh.appendChild(nutB("Dịch nháp", "nho sys-nhe kt-khoa", function () { ktDichNhap(l); }));
         if (duyet.indexOf(l) >= 0) {
           lenh.appendChild(nutB("Bỏ duyệt", "nho do kt-khoa", function () {
             if (confirm("Bỏ duyệt «" + l + "»? Từ lần xuất bản sau, học viên học bằng «" + l + "» không còn thấy bản dịch."))
@@ -2928,9 +3005,10 @@
     var o = oNhap("");
     o.placeholder = "ja, ko, zh…"; o.maxLength = 3; o.spellcheck = false;
     them(f, truong("Thêm ngôn ngữ (mã 2–3 chữ)", o),
-      nutB("Dịch nháp bằng LLM", "sys-nhe kt-khoa", function () { var l = chuanL(o.value); if (l) ktDichNhap(l); }),
+      dungLlm ? nutB("Dịch nháp bằng LLM", "sys-nhe kt-khoa", function () { var l = chuanL(o.value); if (l) ktDichNhap(l); }) : null,
       nutB("Soạn tay", "", function () { var l = chuanL(o.value); if (!l) return; kt.dich = l; kt.chiThieu = false; veKtDich($("ktPan_dich")); cuonToi("ktDichSua"); }));
     k.appendChild(f);
+    if (!dungLlm) k.appendChild(tao("div", "ghi-chu", "Soạn và dịch bằng ChatGPT / Claude Code của giáo viên (cổng /mcp-soan). Ở đây chỉ xem và chỉnh tay."));
   }
   function cuonToi(id) { var e = $(id); if (e) e.scrollIntoView({ block: "start" }); }
   function chuanL(v) {
@@ -3660,9 +3738,41 @@
   }
 
   // ---------------------------------------------------------------- lớp và giáo viên
-  var lopUi = { ds: [], gv: [], sp: [], bai: {}, tatCa: false, gvChon: {}, maTruoc: null, gvCho: false, hvMo: "", hv: {} };
+  var lopUi = { ds: [], gv: [], sp: [], bai: {}, tatCa: false, gvChon: {}, maTruoc: null, gvCho: false, hvMo: "", hv: {},
+                quyenGv: {}, quyenTao: ["soan", "dich"] };
+  /** Khoá API vừa tạo — chỉ nằm trong DOM của hộp này, bấm Ẩn là mất. Không localStorage, không console. */
+  function hienKhoaMoi(k) {
+    var e = $("gvKhoa");
+    e.replaceChildren();
+    e.hidden = false;
+    var lenh = 'claude mcp add --transport http aiirob-soan ' + k.url + ' --header "Authorization: Bearer ' + k.khoa + '"';
+    them(e, tao("b", "tieu", "Khoá API Claude Code của «" + tenGv(k.ma) + "» — CHỈ HIỆN MỘT LẦN, đóng lại là không xem được nữa"),
+      tao("span", "mo", "Gửi riêng cho giáo viên; họ dán lệnh này vào terminal để nối Claude Code với cổng soạn bài:"),
+      tao("pre", "lenh-chep", lenh));
+    var h = tao("div", "hang");
+    them(h, nutB("Chép", "chinh nho", function () { chepChu(lenh, "Đã chép lệnh claude mcp add (chứa khoá — đừng dán vào chỗ công khai)"); }),
+      nutB("Đã chép, ẩn đi", "ghost nho", function () { e.hidden = true; e.replaceChildren(); }));
+    e.appendChild(h);
+    e.scrollIntoView({ block: "nearest" });
+  }
+  /** Hàng ô chọn quyền theo `quyen_gv` (mã → mô tả). Trả {el, lay()}. */
+  function oQuyenGv(chon, doi) {
+    var el = tao("div", "hang"), cur = (chon || []).slice();
+    Object.keys(lopUi.quyenGv || {}).forEach(function (q) {
+      var l = oTick(q, cur.indexOf(q) >= 0, function (b) {
+        var i = cur.indexOf(q);
+        if (b && i < 0) cur.push(q); else if (!b && i >= 0) cur.splice(i, 1);
+        if (doi) doi(cur);
+      });
+      l.title = lopUi.quyenGv[q];
+      el.appendChild(l);
+    });
+    return { el: el, lay: function () { return Object.keys(lopUi.quyenGv || {}).filter(function (q) { return cur.indexOf(q) >= 0; }); } };
+  }
   function nhanLopDs(m) {
     lopUi.ds = m.ds || []; lopUi.gv = m.gv || []; lopUi.sp = m.san_pham || [];
+    if (m.quyen_gv) lopUi.quyenGv = m.quyen_gv;
+    if (m.khoa_moi) hienKhoaMoi(m.khoa_moi);
     var text = m.text || "";
     if (lopUi.maTruoc) {
       var cu = lopUi.maTruoc, moi = lopUi.ds.filter(function (l) { return cu.indexOf(l.ma) < 0; })[0];
@@ -3709,6 +3819,10 @@
   }
   function tenGv(ma) { var g = lopUi.gv.filter(function (x) { return x.ma === ma; })[0]; return g ? g.ten : ma; }
   function veLop() {
+    var kq = $("gvQuyenTao");
+    kq.replaceChildren();
+    if (Object.keys(lopUi.quyenGv || {}).length) kq.appendChild(oQuyenGv(lopUi.quyenTao, function (c) { lopUi.quyenTao = c.slice(); }).el);
+    else kq.appendChild(tao("span", "mo", "Đang nạp danh sách quyền…"));
     var kb = $("lopBai");
     kb.replaceChildren();
     kb.appendChild(chipChon("Tất cả khoá (kể cả khoá xuất bản sau)", lopUi.tatCa, function (b) { lopUi.tatCa = b; veLop(); }));
@@ -3793,6 +3907,39 @@
         guiWs({ type: "gv_trang_thai", ma: g.ma, trang_thai: mo ? "khoa" : "hoat_dong" });
       }));
       bt.than.appendChild(tr);
+      // hàng chi tiết: quyền + khoá API
+      var tr2 = tao("tr"), td2 = tao("td"), ch = tao("div", "gv-chi");
+      td2.colSpan = 5;
+      var oq = oQuyenGv(g.quyen || []);
+      var dq = tao("div");
+      dq.appendChild(tao("div", "tieu-nho", "Quyền"));
+      var hq = tao("div", "hang");
+      hq.style.marginTop = "var(--s2)";
+      them(hq, oq.el, nutB("Lưu quyền", "nho", function () { guiWs({ type: "gv_quyen", ma: g.ma, quyen: oq.lay() }); }));
+      dq.appendChild(hq);
+      var dk = tao("div");
+      dk.appendChild(tao("div", "tieu-nho", "Khoá API (Claude Code)"));
+      var ks = g.khoa_api || [];
+      if (!ks.length) dk.appendChild(tao("div", "mo", "Chưa có khoá nào."));
+      ks.forEach(function (k) {
+        var r = tao("div", "gv-khoa");
+        them(r, tao("b", "", k.nhan || "(không nhãn)"), tao("span", "mo", "tạo " + (k.luc || "—")),
+          nutB("Thu hồi", "nho do", function () {
+            if (confirm("Thu hồi khoá «" + (k.nhan || "") + "» của " + g.ten + "? Claude Code đang dùng khoá này sẽ bị từ chối ngay.")) guiWs({ type: "gv_thu_hoi_api", ma: g.ma, jti: k.jti });
+          }));
+        dk.appendChild(r);
+      });
+      var hk = tao("div", "hang");
+      hk.style.marginTop = "var(--s2)";
+      hk.appendChild(nutB("Tạo khoá Claude Code", "nho", function () {
+        var nhan = prompt("Nhãn cho khoá (để nhớ khoá dùng ở máy nào):", "Claude Code");
+        if (nhan === null) return;
+        guiWs({ type: "gv_khoa_api", ma: g.ma, nhan: (nhan || "").trim() || "Claude Code" });
+      }));
+      dk.appendChild(hk);
+      them(ch, dq, dk);
+      td2.appendChild(ch); tr2.appendChild(td2);
+      bt.than.appendChild(tr2);
     });
     bgv.appendChild(bt.khung);
   }
@@ -3841,7 +3988,7 @@
     var ten = $("gvTen").value.trim();
     if (!ten) { bao("Nhập tên giáo viên.", "loi"); $("gvTen").focus(); return; }
     lopUi.gvCho = true;
-    guiWs({ type: "gv_tao", ten: ten });
+    guiWs({ type: "gv_tao", ten: ten, quyen: lopUi.quyenTao.slice() });
   };
   $("bLamMoiLop").onclick = function () { guiWs({ type: "lop_ds" }); if (lopUi.hvMo) guiWs({ type: "lop_hv", ma: lopUi.hvMo }); };
 
@@ -4000,10 +4147,172 @@
     k.appendChild(the);
   }
 
+
+  // ---------------------------------------------------------------- hàng chờ duyệt + thẩm định (#40)
+  var choUi = { ds: [], daNap: false, xb: "", td: null };
+  var tdUi = { dich: "sp" };      // gói kt_tham_dinh tới thì vẽ vào đâu: "sp" (trình sửa) | "cho" (tab Chờ duyệt)
+  var MUC_DO_TD = { nghiem_trong: ["hg", "nghiêm trọng"], vua: ["dg", "vừa"], nhe: ["np", "nhẹ"] };
+  function hoiThamDinh(ma, dich) { tdUi.dich = dich; guiWs({ type: "kt_tham_dinh", ma: ma }); }
+  function nhanThamDinh(m) {
+    var cha = tdUi.dich === "cho" ? $("choTd") : $("tdSp");
+    if (tdUi.dich === "sp" && !(sp && sp.ma === m.ma)) return;
+    veThamDinh(cha, m);
+    cha.scrollIntoView({ block: "nearest" });
+  }
+  function veThamDinh(cha, m) {
+    cha.replaceChildren();
+    var the = tao("div", "the");
+    the.style.marginTop = "var(--s3)";
+    var dau = tieuDeThe("Thẩm định «" + m.ma + "»", "phiên bản nội dung hiện tại " + m.phien_ban);
+    dau.appendChild(tao("span", "gian"));
+    dau.appendChild(nutB("Đóng", "nho ghost", function () { cha.replaceChildren(); }));
+    the.appendChild(dau);
+    var tt = m.trang_thai || {}, cuoi = tt.lan_cuoi || (m.lich_su || [])[(m.lich_su || []).length - 1] || null;
+    var hang = tao("div", "hang");
+    them(hang, nhanNh(tt.dat ? "Đạt — đủ điều kiện xuất bản" : "Chưa đạt", tt.dat ? "xb" : "hg"),
+         tao("span", "", tt.ly_do ? (tt.dat ? "" : tt.ly_do) : ""));
+    the.appendChild(hang);
+    if (m.gui_duyet) the.appendChild(tao("div", "mo", "Gửi duyệt bởi " + (m.gui_duyet.ten || "—") + " lúc " + (m.gui_duyet.luc || "—")
+      + (m.gui_duyet.ghi_chu ? " — «" + m.gui_duyet.ghi_chu + "»" : "")
+      + (m.gui_duyet.phien_ban && m.gui_duyet.phien_ban !== m.phien_ban ? " (phiên bản " + m.gui_duyet.phien_ban + ", khoá đã sửa sau đó)" : "")));
+    if (m.tra_lai) the.appendChild(tao("div", "mo", "Đã từng trả lại lúc " + (m.tra_lai.luc || "—") + ": " + (m.tra_lai.ly_do || "")));
+    var ktd = m.kiem_tu_dong || {}, loi = ktd.loi || [], canh = ktd.canh_bao || [];
+    var h1 = tao("h4", "", "Kiểm tự động");
+    h1.style.margin = "var(--s4) 0 var(--s1)";
+    the.appendChild(h1);
+    if (!loi.length && !canh.length) the.appendChild(tao("div", "mo", "Không có lỗi hay cảnh báo."));
+    if (loi.length) { var u1 = tao("ul", "td-loi do"); loi.forEach(function (x) { u1.appendChild(tao("li", "", x)); }); the.appendChild(u1); }
+    if (canh.length) { var u2 = tao("ul", "td-loi cam"); canh.forEach(function (x) { u2.appendChild(tao("li", "", x)); }); the.appendChild(u2); }
+
+    var h2 = tao("h4", "", cuoi ? "Lần thẩm định cuối — " + (cuoi.ket_luan === "dat" ? "đạt" : "cần sửa") : "Tiêu chí");
+    h2.style.margin = "var(--s4) 0 var(--s1)";
+    the.appendChild(h2);
+    if (!cuoi) the.appendChild(tao("div", "mo", "Chưa có ai thẩm định khoá này. Giáo viên thẩm định bằng ChatGPT / Claude Code trước khi gửi duyệt."));
+    else {
+      var tcMap = {};
+      (m.tieu_chi || []).forEach(function (t) { tcMap[t.id] = t; });
+      if (cuoi.tom_tat) the.appendChild(tao("p", "", cuoi.tom_tat));
+      var bg = bangMoi(["Tiêu chí", "Kết quả", "Bằng chứng"]);
+      (cuoi.tieu_chi || []).forEach(function (t) {
+        var d = tcMap[t.id] || {}, tr = tao("tr"), o = tao("div");
+        o.appendChild(tao("b", "", d.ten || t.id));
+        if (d.bat_buoc) { var bb = nhanNh("bắt buộc", "sy tron"); bb.style.marginLeft = "6px"; o.appendChild(bb); }
+        if (d.mo_ta) o.appendChild(tao("div", "mo", d.mo_ta));
+        oTd(tr, o);
+        oTd(tr, t.dat ? nhanNh("đạt", "xb tron") : nhanNh("không đạt", "hg tron"));
+        oTd(tr, t.bang_chung || "—");
+        bg.than.appendChild(tr);
+      });
+      the.appendChild(bg.khung);
+      var vd = (cuoi.van_de || []).slice().sort(function (a, b) {
+        var o = { nghiem_trong: 0, vua: 1, nhe: 2 }; return (o[a.muc_do] != null ? o[a.muc_do] : 3) - (o[b.muc_do] != null ? o[b.muc_do] : 3);
+      });
+      var h3 = tao("h4", "", "Vấn đề đã ghi (" + vd.length + ")");
+      h3.style.margin = "var(--s4) 0 var(--s1)";
+      the.appendChild(h3);
+      if (!vd.length) the.appendChild(tao("div", "mo", "Không ghi vấn đề nào."));
+      else {
+        var dv = tao("div", "td-van-de");
+        vd.forEach(function (v) {
+          var md = MUC_DO_TD[v.muc_do] || ["np", v.muc_do || "?"], r = tao("div");
+          them(r, nhanNh(md[1], md[0] + " tron"),
+            tao("span", "ma", [v.nut, v.diem_kiem].filter(Boolean).join(" · ") || "chung"),
+            tao("span", "chu", v.mo_ta || ""));
+          dv.appendChild(r);
+        });
+        the.appendChild(dv);
+      }
+    }
+    var ls = (m.lich_su || []).slice().reverse();
+    var h4 = tao("h4", "", "Lịch sử thẩm định (" + ls.length + ")");
+    h4.style.margin = "var(--s4) 0 var(--s1)";
+    the.appendChild(h4);
+    if (!ls.length) the.appendChild(tao("div", "mo", "Chưa có lần nào."));
+    else {
+      var bl = bangMoi(["Ngày", "Người", "Kết luận", "Phiên bản"]);
+      ls.forEach(function (l) {
+        var tr = tao("tr"), ng = l.nguoi || {};
+        oTd(tr, l.luc || "—");
+        oTd(tr, (ng.ten || "—") + (ng.kenh ? " · " + ng.kenh : ""));
+        oTd(tr, l.ket_luan === "dat" ? nhanNh("đạt", "xb tron") : nhanNh("cần sửa", "hg tron"));
+        var o = tao("div");
+        o.appendChild(tao("span", "ma", l.phien_ban || "—"));
+        if (l.phien_ban && l.phien_ban === m.phien_ban) { var k = nhanNh("khớp bản hiện tại", "xb tron"); k.style.marginLeft = "6px"; o.appendChild(k); }
+        else o.appendChild(tao("span", "mo", "  bản cũ"));
+        oTd(tr, o);
+        bl.than.appendChild(tr);
+      });
+      the.appendChild(bl.khung);
+    }
+    cha.appendChild(the);
+  }
+  $("bTd").onclick = function () { if (sp) hoiThamDinh(sp.ma, "sp"); };
+
+  function veChoDem() {
+    var n = choUi.ds.length;
+    $("choDem").hidden = !n; $("choDem").textContent = n;
+    $("choDem").setAttribute("aria-label", n + " khoá chờ duyệt");
+  }
+  function nhanChoDuyet(m) {
+    choUi.ds = m.ds || []; choUi.daNap = true;
+    veChoDem(); veCho();
+    if (m.text) bao(m.text, "ok");
+    if (choUi.td && !choUi.ds.some(function (d) { return d.ma === choUi.td; })) { choUi.td = null; $("choTd").replaceChildren(); }
+  }
+  function veCho() {
+    var k = $("choDs");
+    k.replaceChildren();
+    var the = tao("div", "the");
+    them(the, tieuDeThe("Khoá giáo viên gửi lên", choUi.ds.length + " khoá đang chờ"),
+      tao("div", "ghi-chu", "Thẩm định đạt = giáo viên (hoặc ChatGPT / Claude Code của họ) đã chấm đủ tiêu chí trên đúng phiên bản hiện tại. Bạn vẫn là người quyết định xuất bản."));
+    if (!choUi.daNap) the.appendChild(tao("p", "mo", "Đang nạp…"));
+    else if (!choUi.ds.length) the.appendChild(trongTT("Không có khoá nào chờ duyệt", "Khi giáo viên gửi khoá lên từ ChatGPT / Claude Code, nó hiện ở đây."));
+    else {
+      var bg = bangMoi(["Khoá", "Gửi bởi", "Ghi chú", "Thẩm định", ""]);
+      choUi.ds.forEach(function (d) {
+        var tr = tao("tr"), g = d.gui_duyet || {};
+        var o1 = tao("div");
+        them(o1, tao("b", "", d.ten || d.ma), tao("div", "", ""));
+        o1.lastChild.appendChild(tao("span", "ma", d.ma));
+        o1.appendChild(tao("div", "mo", (d.so_nut || 0) + " nút" + (d.tac_gia_ten ? " · tác giả " + d.tac_gia_ten : "")));
+        oTd(tr, o1);
+        var o2 = tao("div");
+        them(o2, tao("b", "", g.ten || "—"), tao("div", "mo", g.luc || "—"));
+        oTd(tr, o2);
+        oTd(tr, g.ghi_chu || "—");
+        var o4 = tao("div");
+        o4.appendChild(d.tham_dinh_dat ? nhanNh("đạt", "xb tron") : nhanNh("chưa đạt", "hg tron"));
+        if (!d.tham_dinh_dat && d.tham_dinh_ly_do) o4.appendChild(tao("div", "mo", d.tham_dinh_ly_do));
+        oTd(tr, o4);
+        var o5 = tao("div", "hang");
+        them(o5,
+          nutB("Xem thẩm định", "nho", function () { choUi.td = d.ma; hoiThamDinh(d.ma, "cho"); }),
+          nutB("Xuất bản", "nho luc", function () {
+            if (!d.tham_dinh_dat && !confirm("Thẩm định CHƯA đạt (" + (d.tham_dinh_ly_do || "—") + "). Vẫn xuất bản «" + d.ma + "» cho học viên?")) return;
+            choUi.xb = d.ma;
+            guiWs({ type: "xuat_ban", ma: d.ma });
+          }),
+          nutB("Trả lại", "nho do", function () {
+            var ly = prompt("Lý do trả lại «" + d.ma + "» (giáo viên sẽ đọc dòng này):", "");
+            if (ly === null) return;
+            if (!ly.trim()) { bao("Phải ghi lý do trả lại để giáo viên biết sửa gì.", "loi"); return; }
+            guiWs({ type: "kt_tra_lai", ma: d.ma, ly_do: ly.trim() });
+          }));
+        oTd(tr, o5);
+        bg.than.appendChild(tr);
+      });
+      the.appendChild(bg.khung);
+    }
+    k.appendChild(the);
+  }
+  $("tCho").onclick = function () { doiTab("cho"); };
+
   // ---------- điều hướng ----------
   var TAB = {
     sp: { nut: "tSp", khung: "khungSp", tieu: "Thư viện nội dung",
-          mo: "Tạo và quản lý bài học cho mọi chủ đề — chủ đề chỉ là nhãn màu, không đổi cách quản lý." },
+          mo: "Xem và chỉnh tay bài học, rồi xuất bản. Soạn bằng AI là việc của giáo viên qua ChatGPT / Claude Code (cổng /mcp-soan)." },
+    cho: { nut: "tCho", khung: "khungCho", tieu: "Chờ duyệt",
+           mo: "Khoá giáo viên đã gửi lên: xem thẩm định, rồi xuất bản hoặc trả lại kèm lý do." },
     nh: { nut: "tNh", khung: "khungNh", tieu: "Nhóm sản phẩm (L1)",
           mo: "Master Prompt dùng chung cho cả nhóm; sản phẩm kế thừa hoặc ghi đè từng khối." },
     td: { nut: "tTd", khung: "khungTd", tieu: "Tiến độ học viên",
@@ -4035,13 +4344,16 @@
     $("moTa").textContent = TAB[t].mo;
     $("ds").hidden = t !== "sp";
     if (t === "nh") guiWs({ type: "nhom_ds" });
+    if (t === "cho") { veCho(); guiWs({ type: "kt_cho_duyet" }); }
     if (t === "td") guiWs({ type: "tien_do" });
     if (t === "qu") { guiWs({ type: "hv_ds" }); }
     if (t === "cb") guiWs({ type: "canh_bao_ds" });
     if (t === "sk") { veSkChon(); skNap(); }
     if (t === "cd") { try { $("cdUrl").value = localStorage.getItem("aiilab_server") || ""; } catch (e) {} }
     if (t === "pp") { vePp(); guiWs({ type: "pp_ds" }); }
-    if (t === "lop") { $("lienGv").href = httpGoc() + "/giao-vien"; veLop(); guiWs({ type: "lop_ds" }); }
+    if (t === "lop") { $("lienGv").href = httpGoc() + "/giao-vien";
+      $("gvHd").textContent = "Giáo viên tự đăng nhập " + httpGoc() + "/giao-vien để lấy khoá API cho Claude Code, hoặc nối ChatGPT vào "
+        + httpGoc() + "/mcp-soan (OAuth, đăng nhập bằng mã giáo viên)."; veLop(); guiWs({ type: "lop_ds" }); }
     if (t === "tr") { veTrDs(); veTrBl(); guiWs({ type: "trang_ds" }); guiWs({ type: "bao_loi_ds" }); }
   }
   $("tPp").onclick = function () { doiTab("pp"); };
