@@ -39,7 +39,11 @@ DOC = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hi
 GHI = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 META = {"securitySchemes": OAUTH}
 
-HUONG_DAN = """Cổng soạn bài AiiRob cho giáo viên. Bạn (ChatGPT hoặc agent) soạn khoá học bằng chính mô hình của bạn; server kiểm, lưu, phân quyền và xuất bản.
+HUONG_DAN = """AiiRob — MỘT app cho cả học viên và giáo viên; vai do tài khoản đăng nhập quyết. Đầu cuộc trò chuyện gọi who_am_i.
+· HỌC VIÊN: """ + mcp_hoc.HUONG_DAN + """ Tool soạn bài (get_authoring_guide, create_course, save_course…) không dành cho học viên — đừng gọi.
+· GIÁO VIÊN: soạn khoá theo quy trình dưới đây; các tool học (start_lesson, get_step, render_page…) chạy ở chế độ HỌC THỬ trên học viên thử của giáo viên.
+
+Cổng soạn bài AiiRob cho giáo viên. Bạn (ChatGPT hoặc agent) soạn khoá học bằng chính mô hình của bạn; server kiểm, lưu, phân quyền và xuất bản.
 Quy trình:
 1. get_authoring_guide — đọc schema, phương pháp, bộ tiêu chí thẩm định và quyền của giáo viên. Đọc MỘT lần mỗi cuộc trò chuyện.
 2. list_courses / get_course để xem khoá có sẵn; create_course để tạo khoá mới (nháp) từ master prompt + tài liệu nguồn giáo viên đưa.
@@ -70,10 +74,14 @@ def _gv():
     """→ (giáo viên, None) hoặc (None, lỗi). Đọc lại bản ghi mỗi lần: quyền đổi ở /admin có tác dụng ngay."""
     t = GV.get(None)
     if not t:
-        return None, _loi("Chưa đăng nhập bằng mã giáo viên.", dang_nhap_lai=True)
+        if (mcp_hoc.NGUOI.get(None) or {}).get("hv"):
+            # #42: một plugin cho cả hai vai — học viên thấy tool soạn bài nhưng không dùng được.
+            # KHÔNG đòi đăng nhập lại: học viên đăng nhập lại vẫn là học viên.
+            return None, _loi("Đây là tool của giáo viên; tài khoản này là học viên. Tiếp tục học bằng start_lesson.")
+        return None, _loi("Chưa đăng nhập.", dang_nhap_lai=True)
     gv = kho.doc_gv_id(t["gv"])
-    if not gv or gv.get("trang_thai") != "hoat_dong" or not oauth.gv_con_hieu_luc(t["mm"], t["gv"]):
-        return None, _loi("Mã giáo viên không còn dùng được.", dang_nhap_lai=True)
+    if not gv or gv.get("trang_thai") != "hoat_dong" or not oauth.con_hieu_luc(t):
+        return None, _loi("Tài khoản giáo viên không còn dùng được. Đăng nhập lại.", dang_nhap_lai=True)
     return gv, None
 
 
@@ -227,9 +235,31 @@ def _luu_kich_ban(gv: dict, sp: dict, gt: dict, expected_rev: int | None, viec: 
 # ---------------------------------------------------------------- tools
 
 mcp = MCPServer(
-    name="aiirob-soan-bai", instructions=HUONG_DAN, version="0.1.0", extensions=[mcp_hoc.apps],
+    name="aiirob", instructions=HUONG_DAN, version="0.5.0", extensions=[mcp_hoc.apps],
     tools=[t for t in mcp_hoc.mcp._tool_manager.list_tools()
            if t.name not in {"render_page", "submit_checkpoint", "report_content"}])
+
+
+@mcp.tool(title="Tôi là ai",
+          description=("Who is signed in: role (hoc_vien = learner, giao_vien = teacher), display name, teacher "
+                       "permissions, and what to do next. Call at the start of a conversation."),
+          annotations=DOC, meta=META)
+def who_am_i() -> CallToolResult:
+    t = GV.get(None)
+    if t:
+        gv, loi = _gv()
+        if loi:
+            return loi
+        du = {"vai": "giao_vien", "ten": gv["ten"], "quyen": gv.get("quyen") or [],
+              "tiep_theo": "Hỏi giáo viên muốn soạn khoá mới, sửa khoá có sẵn (list_courses), hay học thử. "
+                           "Trước khi soạn gọi get_authoring_guide."}
+        return _ok(f"Giáo viên {gv['ten']}, quyền: {', '.join(du['quyen']) or 'chưa có'}.", du)
+    n, loi = mcp_hoc._nguoi()
+    if loi:
+        return loi
+    du = {"vai": "hoc_vien", "ten": kho.ten_hv(n["hv"]),
+          "tiep_theo": "Gọi list_lessons hoặc start_lesson để học tiếp."}
+    return _ok(f"Học viên {du['ten']}.", du)
 
 
 @mcp.tool(title="Hướng dẫn soạn bài",

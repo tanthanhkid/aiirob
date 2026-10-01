@@ -20,6 +20,12 @@ HAI resource trên cùng một máy chủ OAuth (#40):
     và khoá API (`typ` = `gv_api`, tạo ở /giao-vien hoặc /admin) cho agent không mở trình duyệt.
   Token mang `aud` = đúng resource đã xin, nên token học viên không mở được cửa soạn bài và ngược lại.
 
+MỘT PLUGIN, HAI VAI (#42): màn đăng nhập hỏi TÀI KHOẢN + MẬT KHẨU (`kho.dang_nhap_tk`); vai do
+tài khoản quyết (học viên → `hv`, giáo viên → `gv`) và đi trong token. `/mcp` phục vụ một bộ tool
+hợp nhất cho cả hai. Mã học viên / mã lớp / mã giáo viên vẫn nhận, làm đường lui.
+Token đăng nhập bằng tài khoản mang `tk` + `mm` = dấu của BẢN BĂM mật khẩu (`dau_tk`): đổi mật khẩu
+hay khoá tài khoản là mọi kết nối cũ chết trong `NHO_MA` giây.
+
 Danh tính = MÃ HỌC VIÊN (`kho.hv_tu_ma`). Token mang ID học viên và dấu băm của mã;
 mỗi lần gọi tool, server kiểm lại mã còn hiệu lực — thu hồi ở /admin là có tác dụng trong
 vòng `NHO_MA` giây, không phải đợi token hết hạn.
@@ -120,6 +126,51 @@ def gv_con_hieu_luc(dau: str, gv_id: str) -> bool:
     ok = bool(d and d.get("trang_thai") == "hoat_dong" and dau_ma(d["ma"]) == dau)
     _MA_RAM[k] = (time.time() + NHO_MA, ok)
     return ok
+
+
+def dau_tk(tk: dict) -> str:
+    return hmac.new(bi_mat().encode(), f"tk:{tk['ten_dang_nhap']}:{tk.get('mat_khau', '')}".encode(),
+                    hashlib.sha256).hexdigest()[:24]
+
+
+def tk_con_hieu_luc(ten_dn: str, dau: str, hv: str | None = None, gv: str | None = None) -> bool:
+    k = f"tk|{ten_dn}|{dau}|{hv}|{gv}"
+    hit = _MA_RAM.get(k)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    d = kho.doc_tk(ten_dn)
+    ok = bool(d and d.get("trang_thai") == "hoat_dong" and dau_tk(d) == dau
+              and (hv is None or d.get("hv") == hv) and (gv is None or d.get("gv") == gv))
+    if ok and gv:                                   # giáo viên bị khoá ở /admin thì tài khoản cũng thôi
+        g = kho.doc_gv_id(gv)
+        ok = bool(g and g.get("trang_thai") == "hoat_dong")
+    if ok and hv:
+        h = kho.doc_hv(hv)
+        ok = bool(h and h.get("trang_thai") == "hoat_dong")
+    _MA_RAM[k] = (time.time() + NHO_MA, ok)
+    return ok
+
+
+def con_hieu_luc(d: dict) -> bool:
+    """Danh tính trong token/cookie còn dùng được không — đủ ba kiểu: tài khoản, mã giáo viên, mã học viên."""
+    if not d or not d.get("mm"):
+        return False
+    if d.get("tk"):
+        return tk_con_hieu_luc(d["tk"], d["mm"], d.get("hv"), d.get("gv"))
+    if d.get("gv"):
+        return gv_con_hieu_luc(d["mm"], d["gv"])
+    return bool(d.get("hv")) and ma_con_hieu_luc(d["mm"], d["hv"])
+
+
+def ai_cua(d: dict) -> dict:
+    """Phần danh tính của một payload: {hv|gv, mm, tk?}."""
+    return {k: d[k] for k in ("hv", "gv", "mm", "tk") if d.get(k)}
+
+
+def ten_cua(ai: dict) -> str:
+    if ai.get("gv"):
+        return (kho.doc_gv_id(ai["gv"]) or {}).get("ten") or "giáo viên"
+    return kho.ten_hv(ai.get("hv", ""))
 
 
 # ---------------------------------------------------------------- JWT
@@ -288,7 +339,9 @@ async def _kiem_yeu_cau(q) -> dict:
     # Client loopback (Claude Code) chỉ được xin resource soạn bài; thiếu `resource` thì hiểu là nó
     res = q.get("resource") or (resource_soan() if la_loopback(ru) else resource())
     soan = loai_resource(res) == "soan"
-    if ru not in client["redirect_uris"] or not redirect_duoc_phep(ru, loopback=soan):
+    # loopback (Claude Code) qua được tới màn đăng nhập ở cả hai resource; tài khoản HỌC VIÊN bị
+    # chặn lúc cấp mã (`_cap_code`) — chỉ giáo viên dùng client loopback.
+    if ru not in client["redirect_uris"] or not redirect_duoc_phep(ru, loopback=True):
         raise LoiTruocRedirect("redirect_uri không khớp client")
     return {"client_id": q.get("client_id"), "redirect_uri": ru, "state": q.get("state", ""),
             "code_challenge": q.get("code_challenge", ""), "method": q.get("code_challenge_method", ""),
@@ -333,17 +386,20 @@ def ghi_sai(ip: str):
 # ---------------------------------------------------------------- nhớ người trên trình duyệt
 
 def nguoi_nho(req: Request) -> dict | None:
-    """Cookie `dulich_hv` → {hv, mm, ten} nếu mã trong đó vẫn là mã hiện tại của người đó."""
+    """Cookie `dulich_hv` → {hv|gv, mm, tk?, ten} nếu danh tính trong đó vẫn còn hiệu lực."""
     d = doc(req.cookies.get(COOKIE_NHO, ""), "nho")
-    if not d or not ma_con_hieu_luc(d["mm"], d["hv"]):
+    if not d or not con_hieu_luc(d):
         return None
-    return {"hv": d["hv"], "mm": d["mm"], "ten": kho.ten_hv(d["hv"])}
+    ai = ai_cua(d)
+    return {**ai, "ten": ten_cua(ai)}
 
 
-def dat_nho(resp: Response, hv: str, mm: str) -> Response:
-    """Cookie chỉ mang ID + dấu băm của mã, không mang chính mã. SameSite=Lax để còn đi theo
-    lượt mở trang /authorize từ chatgpt.com (điều hướng cấp cao nhất)."""
-    resp.set_cookie(COOKIE_NHO, ky({"hv": hv, "mm": mm}, "nho", SONG_NHO), max_age=SONG_NHO,
+def dat_nho(resp: Response, hv, mm: str | None = None) -> Response:
+    """Cookie chỉ mang ID + dấu băm (của mã hoặc của băm mật khẩu), không mang mã hay mật khẩu.
+    SameSite=Lax để còn đi theo lượt mở trang /authorize từ chatgpt.com (điều hướng cấp cao nhất).
+    `hv` là dict danh tính (`ai_cua`) hoặc — kiểu cũ — ID học viên kèm `mm`."""
+    ai = hv if isinstance(hv, dict) else {"hv": hv, "mm": mm}
+    resp.set_cookie(COOKIE_NHO, ky(ai_cua(ai), "nho", SONG_NHO), max_age=SONG_NHO,
                     httponly=True, samesite="lax", secure=goc().startswith("https://"), path="/")
     return resp
 
@@ -377,9 +433,8 @@ async def nho_ma(req: Request) -> Response:
     return dat_nho(JSONResponse({"ok": True}), hv, dau_ma(ma))
 
 
-def _tham_code(y: dict, hv: str, mm: str, gv: str | None = None) -> dict:
-    ai = {"gv": gv} if gv else {"hv": hv}
-    code = ky({**ai, "mm": mm, "cid": bam(y["client_id"]), "ru": y["redirect_uri"],
+def _tham_code(y: dict, ai: dict) -> dict:
+    code = ky({**ai_cua(ai), "cid": bam(y["client_id"]), "ru": y["redirect_uri"],
                "cc": y["code_challenge"], "res": y["resource"], "scope": y["scope"]}, "code", SONG_MA)
     tham = {"code": code, "iss": issuer()}
     if y["state"]:
@@ -387,8 +442,11 @@ def _tham_code(y: dict, hv: str, mm: str, gv: str | None = None) -> dict:
     return tham
 
 
-def _cap_code(y: dict, hv: str, mm: str) -> Response:
-    return dat_nho(_ve(y["redirect_uri"], _tham_code(y, hv, mm)), hv, mm)
+def _cap_code(y: dict, ai: dict) -> Response:
+    if ai.get("hv") and la_loopback(y["redirect_uri"]):
+        # client loopback (Claude Code) chỉ dành cho giáo viên soạn bài
+        return HTMLResponse(trang.nhap_ma(y, loi="Tài khoản học viên chỉ dùng trong ChatGPT."), 403)
+    return dat_nho(_ve(y["redirect_uri"], _tham_code(y, ai)), ai)
 
 
 async def uy_quyen(req: Request) -> Response:
@@ -399,57 +457,63 @@ async def uy_quyen(req: Request) -> Response:
         return HTMLResponse(trang.loi(str(e)), 400)
     if loi := _loi_giao_thuc(y):
         return _loi_redirect(y, *loi)
-    if y["scope"] == PHAM_VI_SOAN:
-        return await _uy_quyen_gv(req, q, y)
     nho = nguoi_nho(req)
     if req.method == "GET":
         return HTMLResponse(trang.nhap_ma(y, nho=nho))
 
-    if q.get("buoc") == "nho":
+    buoc = q.get("buoc")
+    if buoc == "nho":
         # Một nút "Tiếp tục với tên …": danh tính lấy lại từ cookie ở ĐÂY, không tin form
         if not nho:
-            return HTMLResponse(trang.nhap_ma(y, loi="Không nhận ra bạn nữa. Nhập mã học viên nhé."), 400)
-        return _cap_code(y, nho["hv"], nho["mm"])
+            return HTMLResponse(trang.nhap_ma(y, loi="Không nhận ra bạn nữa. Đăng nhập lại nhé."), 400)
+        return _cap_code(y, nho)
 
     ip = ip_cua(req)
     if bi_khoa(ip):
         return HTMLResponse(trang.nhap_ma(y, loi="Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."), 429)
-    if q.get("buoc") == "lop":
+
+    if buoc == "tk":
+        # #42: tài khoản + mật khẩu; vai do tài khoản quyết. Đếm sai theo IP VÀ theo tên đăng nhập —
+        # chỉ theo IP thì kẻ dò đổi IP là dò tiếp một tài khoản mãi.
+        ten_dn = kho.chuan_ten_dn(str(q.get("ten_dn", "")))
+        if bi_khoa("tk:" + ten_dn):
+            return HTMLResponse(trang.nhap_ma(y, loi="Tài khoản này nhập sai nhiều lần. Chờ 15 phút rồi thử lại.",
+                                              ten_dn=ten_dn), 429)
+        tk = kho.dang_nhap_tk(ten_dn, str(q.get("mat_khau", "")))
+        if not tk:
+            ghi_sai(ip)
+            ghi_sai("tk:" + ten_dn)
+            return HTMLResponse(trang.nhap_ma(y, loi="Sai tên đăng nhập hoặc mật khẩu.", ten_dn=ten_dn), 400)
+        ai = {("gv" if tk["vai"] == "giao_vien" else "hv"): tk.get("gv") or tk.get("hv"),
+              "mm": dau_tk(tk), "tk": tk["ten_dang_nhap"]}
+        if not con_hieu_luc(ai):
+            return HTMLResponse(trang.nhap_ma(y, loi="Tài khoản đang bị khoá.", ten_dn=ten_dn), 403)
+        return _cap_code(y, ai)
+
+    if buoc == "lop":
         # L2: tự vào lớp bằng mã lớp. Tính vào CÙNG bộ đếm dò mã — mã lớp cũng là thứ đoán được.
         hv_moi, ly_do = kho.vao_lop(str(q.get("ma_lop", "")), str(q.get("ten", "")))
         if not hv_moi:
             if ly_do == "Mã lớp không đúng":
                 ghi_sai(ip)
             return HTMLResponse(trang.nhap_ma(y, loi=ly_do, mo_lop=True), 400)
-        mm = dau_ma(hv_moi["ma"])
-        url = y["redirect_uri"] + ("&" if "?" in y["redirect_uri"] else "?") + urllib.parse.urlencode(_tham_code(y, hv_moi["id"], mm))
+        ai = {"hv": hv_moi["id"], "mm": dau_ma(hv_moi["ma"])}
+        url = y["redirect_uri"] + ("&" if "?" in y["redirect_uri"] else "?") + urllib.parse.urlencode(_tham_code(y, ai))
         # Không chuyển thẳng về ChatGPT: học viên phải THẤY mã cá nhân một lần, không thì lần sau
         # (trình duyệt khác, trang web) họ không có gì để đăng nhập.
         return dat_nho(HTMLResponse(trang.da_vao_lop(hv_moi["ten"], hv_moi["ma"], url),
-                                    headers={"Cache-Control": "no-store"}), hv_moi["id"], mm)
+                                    headers={"Cache-Control": "no-store"}), ai)
+
+    # đường lui: mã học viên (8 ký tự) hoặc mã giáo viên (10 ký tự)
     ma = str(q.get("ma", ""))
     hv, ly_do = kho.hv_tu_ma(ma)
-    if not hv:
-        ghi_sai(ip)
-        return HTMLResponse(trang.nhap_ma(y, loi=ly_do), 400)
-    return _cap_code(y, hv, dau_ma(ma))
-
-
-async def _uy_quyen_gv(req: Request, q, y: dict) -> Response:
-    """Đăng nhập soạn bài: MÃ GIÁO VIÊN. Không nhớ cookie — soạn bài là việc ít người, ít lần,
-    và refresh token đã giữ kết nối 90 ngày."""
-    if req.method == "GET":
-        return HTMLResponse(trang.nhap_ma_gv(y))
-    ip = ip_cua(req)
-    if bi_khoa("gv:" + ip):
-        return HTMLResponse(trang.nhap_ma_gv(y, loi="Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."), 429)
-    gv = kho.doc_gv(str(q.get("ma", "")))
-    if not gv or gv.get("trang_thai") != "hoat_dong":
-        ghi_sai("gv:" + ip)
-        return HTMLResponse(trang.nhap_ma_gv(y, loi="Mã giáo viên không đúng hoặc đã bị khoá"), 400)
-    if not any(kho.gv_co_quyen(gv, x) for x in ("soan", "sua_tat_ca")):
-        return HTMLResponse(trang.nhap_ma_gv(y, loi="Mã này chưa được cấp quyền soạn bài. Nhờ quản trị viên cấp."), 403)
-    return _ve(y["redirect_uri"], _tham_code(y, "", dau_ma(gv["ma"]), gv=gv["id"]))
+    if hv:
+        return _cap_code(y, {"hv": hv, "mm": dau_ma(ma)})
+    gv = kho.doc_gv(ma) if len(kho.chuan_ma(ma)) == 10 else None
+    if gv and gv.get("trang_thai") == "hoat_dong":
+        return _cap_code(y, {"gv": gv["id"], "mm": dau_ma(gv["ma"])})
+    ghi_sai(ip)
+    return HTMLResponse(trang.nhap_ma(y, loi=ly_do), 400)
 
 
 # ---------------------------------------------------------------- /token
@@ -468,9 +532,10 @@ def _cap(m: dict) -> Response:
     lại quá `AN_HAN_REFRESH` giây thì thu hồi CẢ HỌ (OAuth 2.1 §4.3.1): kẻ lấy được một
     refresh token chỉ dùng được đến lần chủ thật refresh kế tiếp, rồi cả hai cùng bị đá ra —
     chủ thật nhập lại mã là xong, kẻ kia thì hết đường."""
-    soan = m.get("scope") == PHAM_VI_SOAN
-    ton = {k: m[k] for k in ("hv", "gv", "mm", "cid") if k in m} | {
-        "scope": PHAM_VI_SOAN if soan else PHAM_VI, "fam": m.get("fam") or secrets.token_urlsafe(9)}
+    soan = loai_resource(m.get("res")) == "soan" if m.get("res") else m.get("scope") == PHAM_VI_SOAN
+    ton = {k: m[k] for k in ("hv", "gv", "mm", "tk", "cid") if k in m} | {
+        "scope": PHAM_VI_SOAN if soan else PHAM_VI, "res": resource_soan() if soan else resource(),
+        "fam": m.get("fam") or secrets.token_urlsafe(9)}
     return JSONResponse({"access_token": ky(ton, "access", SONG_ACCESS, aud=resource_soan() if soan else resource()),
                          "token_type": "Bearer", "expires_in": SONG_ACCESS, "scope": ton["scope"],
                          "refresh_token": ky(ton, "refresh", SONG_REFRESH)},
@@ -506,8 +571,8 @@ async def doi_token(req: Request) -> Response:
         r = doc(f.get("refresh_token", ""), "refresh")
         if not r or r["cid"] != bam(cid):
             return _loi_token("invalid_grant", "refresh token không hợp lệ")
-        if not (gv_con_hieu_luc(r["mm"], r["gv"]) if r.get("gv") else ma_con_hieu_luc(r["mm"], r.get("hv", ""))):
-            return _loi_token("invalid_grant", "mã đã bị thu hồi")
+        if not con_hieu_luc(r):
+            return _loi_token("invalid_grant", "tài khoản hoặc mã đã bị thu hồi / đổi mật khẩu")
         fam = r.get("fam")
         if fam:                                     # token cấp trước khi có xoay vòng không mang fam: vẫn nhận
             if luu_tru.doc_so(f"rt_ho_thu_hoi:{fam}"):
@@ -524,10 +589,28 @@ async def doi_token(req: Request) -> Response:
     return _loi_token("unsupported_grant_type", "chỉ hỗ trợ authorization_code và refresh_token")
 
 
-def xac_thuc_bearer(tieu_de: str | None) -> dict | None:
+def xac_thuc(tieu_de: str | None) -> dict | None:
+    """Bearer cho `/mcp` và `/mcp-soan` (#42: cùng một bộ tool, vai đọc từ token) → payload có
+    `hv` (học viên) hoặc `gv` (giáo viên), hoặc None. Nhận access token của cả hai resource và
+    khoá API giáo viên (Claude Code)."""
     if not (tieu_de or "").lower().startswith("bearer "):
         return None
-    d = doc(tieu_de[7:].strip(), "access", aud=resource())
+    t = tieu_de[7:].strip()
+    d = doc(t, "access", aud=resource()) or doc(t, "access", aud=resource_soan())
+    if not d:
+        d = doc(t, "gv_api", aud=resource_soan())
+        if d:
+            g = kho.doc_gv_id(d.get("gv", ""))
+            if not g or d["jti"] not in {k["jti"] for k in g.get("khoa_api") or []}:
+                return None
+    if not d or not (d.get("hv") or d.get("gv")) or not con_hieu_luc(d):
+        return None
+    return d
+
+
+def xac_thuc_bearer(tieu_de: str | None) -> dict | None:
+    """Giữ tên cũ cho test và chỗ gọi cũ: chỉ học viên."""
+    d = xac_thuc(tieu_de)
     return d if d and d.get("hv") else None
 
 
@@ -543,17 +626,5 @@ def cap_khoa_api(gv: dict, nhan: str = "Claude Code") -> str:
 
 
 def xac_thuc_gv(tieu_de: str | None) -> dict | None:
-    """Bearer cho /mcp-soan → {gv, mm} nếu là access token soạn bài hoặc khoá API còn hiệu lực."""
-    if not (tieu_de or "").lower().startswith("bearer "):
-        return None
-    t = tieu_de[7:].strip()
-    d = doc(t, "access", aud=resource_soan())
-    if not d:
-        d = doc(t, "gv_api", aud=resource_soan())
-        if d:
-            g = kho.doc_gv_id(d.get("gv", ""))
-            if not g or d["jti"] not in {k["jti"] for k in g.get("khoa_api") or []}:
-                return None
-    if not d or not d.get("gv") or not gv_con_hieu_luc(d["mm"], d["gv"]):
-        return None
-    return d
+    d = xac_thuc(tieu_de)
+    return d if d and d.get("gv") else None

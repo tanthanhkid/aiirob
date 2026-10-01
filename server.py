@@ -938,10 +938,14 @@ async def trang_giao_vien(req: Request):
     if oauth.bi_khoa(ip):
         return HTMLResponse(trang_phu.gv_dang_nhap("Sai nhiều lần. Chờ 15 phút rồi thử lại."), 429)
     f = await req.form()
-    gv = kho.doc_gv(str(f.get("ma", "")))
+    if f.get("ten_dn"):                              # #42: tài khoản + mật khẩu
+        tk = kho.dang_nhap_tk(str(f.get("ten_dn")), str(f.get("mat_khau", "")))
+        gv = kho.doc_gv_id(tk.get("gv", "")) if tk and tk.get("vai") == "giao_vien" else None
+    else:
+        gv = kho.doc_gv(str(f.get("ma", "")))
     if not gv or gv.get("trang_thai") != "hoat_dong":
         oauth.ghi_sai(ip)
-        return HTMLResponse(trang_phu.gv_dang_nhap("Mã giáo viên không đúng."), 401)
+        return HTMLResponse(trang_phu.gv_dang_nhap("Sai tài khoản giáo viên / mật khẩu, hoặc sai mã."), 401)
     r = RedirectResponse("/giao-vien", 303)
     r.set_cookie(COOKIE_GV, oauth.ky({"gv": kho.chuan_ma(gv["ma"])}, "gv", SONG_GV), max_age=SONG_GV,
                  httponly=True, samesite="strict", secure=oauth.goc().startswith("https://"), path="/giao-vien")
@@ -993,7 +997,7 @@ class McpApp:
         import mcp_hoc
         import oauth
         tieu_de = dict(scope.get("headers") or []).get(b"authorization", b"").decode("latin-1")
-        nguoi = oauth.xac_thuc_gv(tieu_de) if self.soan else oauth.xac_thuc_bearer(tieu_de)
+        nguoi = oauth.xac_thuc(tieu_de)            # #42: cả hai vai ở cả hai đường
         if not nguoi:
             loi = ("invalid_token", "Token expired or invalid") if tieu_de else (None, None)
             await JSONResponse({"error": loi[0] or "unauthorized"}, 401,
@@ -1001,15 +1005,15 @@ class McpApp:
             return
         t0 = time.monotonic()
         tok_gv = None
-        if self.soan:
-            import mcp_soan
-            server = mcp_soan.mcp
-            tok_gv = mcp_soan.GV.set({"gv": nguoi["gv"], "mm": nguoi["mm"],
+        import mcp_soan
+        server = mcp_soan.mcp                      # một bộ tool hợp nhất; vai quyết tool nào chạy được
+        if nguoi.get("gv"):
+            tok_gv = mcp_soan.GV.set({"gv": nguoi["gv"], "mm": nguoi["mm"], "tk": nguoi.get("tk"),
                                       "kenh": "khoa_api" if nguoi.get("typ") == "gv_api" else "oauth"})
-            tok = mcp_hoc.NGUOI.set({"hv": "thu-" + nguoi["gv"], "mm": "", "thu": nguoi["gv"], "gv_mm": nguoi["mm"]})
+            tok = mcp_hoc.NGUOI.set({"hv": "thu-" + nguoi["gv"], "mm": "", "thu": nguoi["gv"], "gv_mm": nguoi["mm"],
+                                     "tk": nguoi.get("tk")})
         else:
-            server = mcp_hoc.mcp
-            tok = mcp_hoc.NGUOI.set({k: nguoi[k] for k in ("hv", "mm")})
+            tok = mcp_hoc.NGUOI.set(oauth.ai_cua(nguoi))
         try:
             # Chặn DNS rebinding của SDK kiểm Host theo danh sách; đứng sau tên miền riêng thì
             # Host là tên miền đó, còn bảo vệ thật đã là Bearer token ở trên.
@@ -1021,11 +1025,10 @@ class McpApp:
         finally:
             mcp_hoc.NGUOI.reset(tok)
             if tok_gv is not None:
-                import mcp_soan
                 mcp_soan.GV.reset(tok_gv)
             # Log có cấu trúc, KHÔNG có nội dung câu nói hay tên thật — chỉ băm
-            ai = ("gv:" + nguoi["gv"]) if self.soan else ("hv:" + nguoi["hv"])
-            print(json.dumps({"su_kien": "mcp-soan" if self.soan else "mcp", "ai": oauth.bam(ai)[:10],
+            ai = ("gv:" + nguoi["gv"]) if nguoi.get("gv") else ("hv:" + nguoi["hv"])
+            print(json.dumps({"su_kien": "mcp", "vai": "gv" if nguoi.get("gv") else "hv", "ai": oauth.bam(ai)[:10],
                               "ms": int((time.monotonic() - t0) * 1000)}), flush=True)
 
 

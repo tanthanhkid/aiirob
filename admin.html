@@ -524,6 +524,7 @@
     <button class="nav" id="tTd"><svg aria-hidden="true"><use href="#i-td"/></svg>Learners · Tiến độ</button>
     <button class="nav" id="tQu"><svg aria-hidden="true"><use href="#i-qu"/></svg>Quyền truy cập</button>
     <button class="nav" id="tLop"><svg aria-hidden="true"><use href="#i-lop"/></svg>Lớp · Giáo viên</button>
+    <button class="nav" id="tTk"><svg aria-hidden="true"><use href="#i-khoa"/></svg>Tài khoản</button>
     <div class="nav-nhom">Vận hành</div>
     <button class="nav" id="tSk"><svg aria-hidden="true"><use href="#i-sk"/></svg>Analytics · Sức khoẻ<span class="dem" id="skDem" hidden></span></button>
     <button class="nav" id="tTr"><svg aria-hidden="true"><use href="#i-tr"/></svg>Duyệt trang<span class="dem" id="trDem" hidden></span></button>
@@ -867,6 +868,36 @@
         </div>
       </div>
 
+      <!-- ===================== TÀI KHOẢN ĐĂNG NHẬP (#42) ===================== -->
+      <div id="khungTk" hidden>
+        <div class="the">
+          <div class="the-dau"><h3>Tạo tài khoản</h3><span class="phu">tên đăng nhập + mật khẩu; hệ thống tự nhận vai khi đăng nhập</span></div>
+          <div class="ghi-chu" style="margin:0 0 var(--s3)"><span>Học viên và giáo viên dùng chung app AiiRob trong ChatGPT; đăng nhập bằng tài khoản này, hệ thống tự nhận vai.</span></div>
+          <div class="o-kt">
+            <div><label for="tkTen">Tên đăng nhập</label><input id="tkTen" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="be.an"></div>
+            <div><label for="tkHienTen">Tên hiển thị</label><input id="tkHienTen" maxlength="60" autocomplete="off" placeholder="Bé An"></div>
+            <div class="rong2-kt"><label for="tkMk">Mật khẩu (từ 6 ký tự)</label>
+              <div class="hang" style="flex-wrap:nowrap"><input id="tkMk" type="password" minlength="6" autocomplete="new-password" style="flex:1;min-width:0"><button type="button" class="nho" id="bTkHien" aria-pressed="false">Hiện</button></div></div>
+          </div>
+          <fieldset class="nhom-o"><legend>Vai</legend>
+            <div class="hang">
+              <label class="chip-chon"><input type="radio" name="tkVai" value="hoc_vien" checked><span>Học viên</span></label>
+              <label class="chip-chon"><input type="radio" name="tkVai" value="giao_vien"><span>Giáo viên</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="nhom-o" id="tkQuyenKhu" hidden><legend>Quyền của giáo viên</legend><div id="tkQuyenTao"></div></fieldset>
+          <div class="o-kt" style="margin-top:var(--s3)">
+            <div class="rong2-kt"><label for="tkNoiVoi">Gắn với người có sẵn (tuỳ chọn)</label><input id="tkNoiVoi" maxlength="64" autocomplete="off" spellcheck="false" placeholder="hv-abc123 hoặc mã giáo viên"></div>
+          </div>
+          <div class="ghi-chu" style="margin:var(--s2) 0 0"><span>Để trống thì tạo người mới. Nhập ID học viên có sẵn (ví dụ hv-abc123) hoặc mã giáo viên có sẵn để tài khoản này giữ nguyên tiến độ và quyền của người đó.</span></div>
+          <div class="hang" style="margin-top:var(--s3)"><button class="chinh" id="bTaoTk">Tạo tài khoản</button></div>
+        </div>
+        <div class="the">
+          <div class="the-dau"><h3>Danh sách tài khoản</h3><span class="gian"></span><button class="nho" id="bLamMoiTk">Làm mới</button></div>
+          <div id="bangTk"></div>
+        </div>
+      </div>
+
       <!-- ===================== HÀNG CHỜ DUYỆT (khoá giáo viên gửi lên) ===================== -->
       <div id="khungCho" hidden>
         <div id="choDs"></div>
@@ -1005,7 +1036,7 @@
 
   var DOC = { ds: 1, doc: 1, nhom_ds: 1, nhom_doc: 1, tien_do: 1, hv_ds: 1, canh_bao_ds: 1, suc_khoe: 1, cham_oan: 1,
               pp_ds: 1, lop_ds: 1, lop_hv: 1, trang_ds: 1, trang_doc: 1, bao_loi_ds: 1, kt_thieu_dich: 1, kt_so_lieu: 1,
-              kt_cho_duyet: 1, kt_tham_dinh: 1 };
+              kt_cho_duyet: 1, kt_tham_dinh: 1, tk_ds: 1 };
   function guiWs(d) {
     if (ws && ws.readyState === 1) { ws.send(JSON.stringify(d)); return; }
     if (!DOC[d.type]) bao("Chưa nối máy chủ — lệnh chưa được gửi. Nhập địa chỉ máy chủ ở khung phía trên.", "loi");
@@ -1089,6 +1120,7 @@
     else if (m.type === "kt_xem_thu") { nhanXemThu(m); }
     else if (m.type === "kt_so_lieu") { if (m.ma === skMa) veKtSk(m); }
     else if (m.type === "lop_ds") { nhanLopDs(m); }
+    else if (m.type === "tk_ds") { nhanTkDs(m); }
     else if (m.type === "kt_cho_duyet") { nhanChoDuyet(m); }
     else if (m.type === "kt_tham_dinh") { nhanThamDinh(m); }
     else if (m.type === "lop_hv") { lopUi.hv[m.ma] = m.ds || []; veLopHv(); }
@@ -4307,6 +4339,98 @@
   }
   $("tCho").onclick = function () { doiTab("cho"); };
 
+  // ---------- tài khoản đăng nhập (#42) ----------
+  // Mật khẩu chỉ nằm trong ô nhập, xoá ngay khi gửi xong; không localStorage, không log.
+  var tkUi = { ds: [], quyenGv: {}, quyenTao: ["soan", "dich"], cho: false };
+  var TK_VAI = { hoc_vien: ["học viên", "xb"], giao_vien: ["giáo viên", "sy"] };
+  function tkVaiChon() { var r = document.querySelector('input[name="tkVai"]:checked'); return r ? r.value : "hoc_vien"; }
+  function nhanTkDs(m) {
+    tkUi.ds = m.ds || [];
+    if (m.quyen_gv) tkUi.quyenGv = m.quyen_gv;
+    if (tkUi.cho && m.text) { $("tkTen").value = ""; $("tkHienTen").value = ""; $("tkMk").value = ""; $("tkNoiVoi").value = ""; }
+    tkUi.cho = false;
+    if (m.text) bao(m.text, "ok");
+    veTk();
+  }
+  function ngayTk(t) {
+    if (!t) return "—";
+    var d = new Date(typeof t === "number" && t < 1e12 ? t * 1000 : t);
+    return isNaN(d.getTime()) ? String(t).slice(0, 10) : d.toLocaleDateString("vi-VN");
+  }
+  function veTk() {
+    var kq = $("tkQuyenTao");
+    kq.replaceChildren();
+    var ks = Object.keys(tkUi.quyenGv || {});
+    ks.forEach(function (q) {
+      var l = oTick(q, tkUi.quyenTao.indexOf(q) >= 0, function (b) {
+        var i = tkUi.quyenTao.indexOf(q);
+        if (b && i < 0) tkUi.quyenTao.push(q); else if (!b && i >= 0) tkUi.quyenTao.splice(i, 1);
+      });
+      l.title = tkUi.quyenGv[q];
+      kq.appendChild(l);
+    });
+    if (!ks.length) kq.appendChild(tao("span", "mo", "Đang nạp danh sách quyền…"));
+    $("tkQuyenKhu").hidden = tkVaiChon() !== "giao_vien";
+    var bk = $("bangTk");
+    bk.replaceChildren();
+    if (!tkUi.ds.length) { bk.appendChild(tao("p", "mo", "Chưa có tài khoản nào.")); return; }
+    var bg = bangMoi(["Tên đăng nhập", "Tên hiển thị", "Vai", "Quyền", "Trạng thái", "Tạo lúc", ""]);
+    tkUi.ds.forEach(function (t) {
+      var tr = tao("tr"), mo = t.trang_thai === "hoat_dong", v = TK_VAI[t.vai] || [t.vai || "—", "np"];
+      oTd(tr, tao("span", "ma-chu", t.ten_dang_nhap));
+      oTd(tr, tao("b", "", t.ten || "—"));
+      oTd(tr, nhanNh(v[0], v[1]));
+      var q = tao("div");
+      if (t.vai === "giao_vien") {
+        (t.quyen || []).forEach(function (x) { var c = tao("span", "chip-q on", x); if (tkUi.quyenGv[x]) c.title = tkUi.quyenGv[x]; q.appendChild(c); });
+        if (!(t.quyen || []).length) q.appendChild(tao("span", "mo", "không có quyền"));
+      } else q.appendChild(tao("span", "mo", "—"));
+      oTd(tr, q);
+      oTd(tr, mo ? nhanNh("hoạt động", "xb") : nhanNh("đã khoá", "hg"));
+      oTd(tr, ngayTk(t.tao_luc), "so");
+      var h = tao("div", "hang");
+      h.appendChild(nutB("Đặt lại mật khẩu", "nho", function () {
+        var mk = prompt("Mật khẩu mới cho «" + t.ten_dang_nhap + "» (từ 6 ký tự).\nMọi kết nối cũ của tài khoản này sẽ phải đăng nhập lại:", "");
+        if (mk === null) return;
+        if (mk.length < 6) { bao("Mật khẩu phải từ 6 ký tự.", "loi"); return; }
+        guiWs({ type: "tk_doi_mk", ten_dang_nhap: t.ten_dang_nhap, mat_khau: mk });
+      }));
+      h.appendChild(mo
+        ? nutB("Khoá", "nho do", function () {
+            if (confirm("Khoá tài khoản «" + t.ten_dang_nhap + "»? Người này không đăng nhập được nữa cho tới khi mở khoá.")) guiWs({ type: "tk_trang_thai", ten_dang_nhap: t.ten_dang_nhap, trang_thai: "khoa" });
+          })
+        : nutB("Mở khoá", "nho", function () { guiWs({ type: "tk_trang_thai", ten_dang_nhap: t.ten_dang_nhap, trang_thai: "hoat_dong" }); }));
+      oTd(tr, h);
+      bg.than.appendChild(tr);
+    });
+    bk.appendChild(bg.khung);
+  }
+  function tkTao() {
+    var ten = $("tkTen").value.trim(), mk = $("tkMk").value;
+    if (!/^[a-z0-9._-]{3,32}$/.test(ten)) { bao("Tên đăng nhập 3–32 ký tự: chữ thường không dấu, số, dấu . _ -", "loi"); return; }
+    if (!$("tkHienTen").value.trim()) { bao("Cần tên hiển thị.", "loi"); return; }
+    if (mk.length < 6) { bao("Mật khẩu phải từ 6 ký tự.", "loi"); return; }
+    var vai = tkVaiChon(), d = { type: "tk_tao", ten_dang_nhap: ten, mat_khau: mk, vai: vai, ten: $("tkHienTen").value.trim() };
+    if (vai === "giao_vien") d.quyen = Object.keys(tkUi.quyenGv || {}).filter(function (q) { return tkUi.quyenTao.indexOf(q) >= 0; });
+    var nv = $("tkNoiVoi").value.trim();
+    if (nv) d.noi_voi = nv;
+    tkUi.cho = true;
+    guiWs(d);
+  }
+  $("bTaoTk").onclick = tkTao;
+  ["tkTen", "tkHienTen", "tkMk", "tkNoiVoi"].forEach(function (id) {
+    $(id).onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); tkTao(); } };
+  });
+  $("bTkHien").onclick = function () {
+    var a = $("tkMk"), hien = a.type === "password";
+    a.type = hien ? "text" : "password";
+    this.textContent = hien ? "Ẩn" : "Hiện";
+    this.setAttribute("aria-pressed", String(hien));
+  };
+  Array.prototype.forEach.call(document.getElementsByName("tkVai"), function (r) { r.onchange = veTk; });
+  $("bLamMoiTk").onclick = function () { guiWs({ type: "tk_ds" }); };
+  $("tTk").onclick = function () { doiTab("tk"); };
+
   // ---------- điều hướng ----------
   var TAB = {
     sp: { nut: "tSp", khung: "khungSp", tieu: "Thư viện nội dung",
@@ -4329,6 +4453,8 @@
           mo: "Mỗi phương pháp là các pha: ý đồ, khối trang, cách chấm. ChatGPT dựng trang đúng khối của phương pháp; cổng kiểm chặn khối lạc." },
     lop: { nut: "tLop", khung: "khungLop", tieu: "Lớp và giáo viên",
            mo: "Một mã lớp cho cả lớp tự vào; giáo viên có mã riêng để xem tiến độ các lớp được giao." },
+    tk: { nut: "tTk", khung: "khungTk", tieu: "Tài khoản đăng nhập",
+          mo: "Tên đăng nhập + mật khẩu cho học viên và giáo viên; một app AiiRob, hệ thống tự nhận vai." },
     tr: { nut: "tTr", khung: "khungTr", tieu: "Duyệt trang ChatGPT dựng",
           mo: "Trang qua cổng kiểm vẫn có thể giảng sai — đọc mẫu, và xử lý trang học viên báo sai." }
   };
@@ -4354,6 +4480,7 @@
     if (t === "lop") { $("lienGv").href = httpGoc() + "/giao-vien";
       $("gvHd").textContent = "Giáo viên tự đăng nhập " + httpGoc() + "/giao-vien để lấy khoá API cho Claude Code, hoặc nối ChatGPT vào "
         + httpGoc() + "/mcp-soan (OAuth, đăng nhập bằng mã giáo viên)."; veLop(); guiWs({ type: "lop_ds" }); }
+    if (t === "tk") { veTk(); guiWs({ type: "tk_ds" }); }
     if (t === "tr") { veTrDs(); veTrBl(); guiWs({ type: "trang_ds" }); guiWs({ type: "bao_loi_ds" }); }
   }
   $("tPp").onclick = function () { doiTab("pp"); };

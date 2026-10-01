@@ -50,8 +50,9 @@ def _tieu_de(y: dict) -> str:
 JS_KIEM = """
 (function(){var o=document.getElementById('ma'),kq=document.getElementById('kq');if(!o)return;
 var CHU='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',cuoi='';
-function ve(){var c=o.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
-var h=c.length>4?c.slice(0,4)+'-'+c.slice(4):c;if(o.value!==h)o.value=h;
+function ve(){var c=o.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10);
+var h=c.length>8?c.slice(0,5)+'-'+c.slice(5):c.length>4?c.slice(0,4)+'-'+c.slice(4):c;if(o.value!==h)o.value=h;
+if(c.length>8){kq.className='kq';kq.textContent=c.length==10?'Mã giáo viên':'';cuoi='';return;}
 if(c.length<8){kq.className='kq';kq.textContent=c.length?'Còn '+(8-c.length)+' ký tự':'';cuoi='';return;}
 for(var i=0;i<8;i++){if(CHU.indexOf(c[i])<0){kq.className='kq sai';
 kq.textContent='Mã không có chữ '+c[i]+(c[i]=='0'||c[i]=='O'?' (mã không dùng 0 và O)':c[i]=='1'||c[i]=='I'?' (mã không dùng 1 và I)':'');return;}}
@@ -65,7 +66,7 @@ o.addEventListener('input',ve);ve();})();
 
 def _form_ma(y: dict) -> str:
     return (f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="ma">'
-            '<label for="ma">Mã học viên</label>'
+            '<label for="ma">Mã học viên hoặc mã giáo viên</label>'
             '<input id="ma" name="ma" type="text" required maxlength="20" autocomplete="off" '
             'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" inputmode="text">'
             '<div id="kq" class="kq" aria-live="polite"></div>'
@@ -98,20 +99,34 @@ def da_vao_lop(ten: str, ma: str, url_tiep: str) -> str:
                   + _chan_trang())
 
 
-def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_lop: bool = False) -> str:
-    """Màn đăng nhập duy nhất. `nho` = người trình duyệt này đã từng vào học (cookie): một nút
-    là xong, ô mã lui vào "Không phải bạn?". Bài học chọn sau, ngay trong ChatGPT."""
+def _form_tk(y: dict, ten_dn: str = "") -> str:
+    return (f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="tk">'
+            '<label for="ten_dn">Tên đăng nhập</label>'
+            f'<input id="ten_dn" name="ten_dn" type="text" required maxlength="32" autocomplete="username" '
+            f'autocapitalize="none" spellcheck="false" value="{_e(ten_dn)}">'
+            '<label for="mat_khau">Mật khẩu</label>'
+            '<input id="mat_khau" name="mat_khau" type="password" required maxlength="128" autocomplete="current-password">'
+            '<button type="submit">Đăng nhập</button></form>')
+
+
+def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_lop: bool = False, ten_dn: str = "") -> str:
+    """Màn đăng nhập duy nhất, cho cả học viên lẫn giáo viên (#42): tên đăng nhập + mật khẩu, hệ
+    thống tự biết vai. `nho` = người trình duyệt này đã từng vào (cookie): một nút là xong. Mã học
+    viên / mã giáo viên / mã lớp lui vào phần gập — đường lui cho người đang dùng mã."""
     bao = f'<div class="loi" role="alert">{_e(loi)}</div>' if loi else ""
+    phu = ('<details><summary>Có mã học viên hoặc mã giáo viên?</summary>' + _form_ma(y) + '</details>'
+           + _form_lop(y, mo_lop))
     if nho:
         than = (_tieu_de(y) + bao
                 + f'<p class="chao">Xin chào, <b>{_e(nho["ten"])}</b>.</p>'
                 + f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="nho">'
                 f'<button type="submit">Tiếp tục với tên {_e(nho["ten"])}</button></form>'
-                + '<details><summary>Không phải bạn? Nhập mã khác</summary>' + _form_ma(y) + '</details>'
-                + _form_lop(y, mo_lop))
+                + '<details><summary>Không phải bạn? Đăng nhập tài khoản khác</summary>' + _form_tk(y, ten_dn) + '</details>'
+                + phu)
     else:
-        than = (_tieu_de(y) + bao + _form_ma(y) + _form_lop(y, mo_lop)
-                + '<p class="cuoi">Mã có trong tin nhắn hoặc link người phụ trách lớp gửi bạn.</p>')
+        than = (_tieu_de(y) + bao + _form_tk(y, ten_dn) + phu
+                + '<p class="cuoi">Tài khoản do người phụ trách lớp hoặc quản trị viên cấp. Học viên và giáo viên '
+                'dùng chung màn này — hệ thống tự nhận ra bạn.</p>')
     return _khung(than + _chan_trang() + f"<script>{JS_KIEM}</script>")
 
 

@@ -124,12 +124,12 @@ def _nguoi():
     n = NGUOI.get(None)
     if not n:
         return None, _loi("Chưa đăng nhập.", dang_nhap_lai=True)
-    if n.get("thu"):                                  # học thử: danh tính là giáo viên, đã kiểm ở cửa /mcp-soan
-        if not oauth.gv_con_hieu_luc(n["gv_mm"], n["thu"]):
-            return None, _loi("Mã giáo viên không còn dùng được.", dang_nhap_lai=True)
+    if n.get("thu"):                                  # học thử: danh tính là giáo viên
+        if not oauth.con_hieu_luc({"gv": n["thu"], "mm": n["gv_mm"], "tk": n.get("tk")}):
+            return None, _loi("Tài khoản giáo viên không còn dùng được. Đăng nhập lại.", dang_nhap_lai=True)
         return n, None
-    if not oauth.ma_con_hieu_luc(n["mm"], n["hv"]):
-        return None, _loi("Mã học viên không còn dùng được. Kết nối lại bằng mã mới.", dang_nhap_lai=True)
+    if not oauth.con_hieu_luc(n):
+        return None, _loi("Tài khoản hoặc mã không còn dùng được. Đăng nhập lại.", dang_nhap_lai=True)
     return n, None
 
 
