@@ -328,6 +328,12 @@ Bẫy cắn hôm nay:
 - Tool soạn bài gọi bởi học viên trả lỗi THƯỜNG, không kèm thách thức đăng nhập: kèm thách thức thì
   ChatGPT mở lại trang đăng nhập, học viên đăng nhập lại vẫn là học viên — vòng lặp.
 - Danh tính sai giờ bị chặn NGAY Ở CỬA (401 + `invalid_token`), không đợi tới trong tool.
+- **Dựng lại trang sau mỗi câu trả lời** (gặp thật khi giáo viên học thử): câu đúng mà nút chưa xong
+  từng trả `o_lai` ⇒ ChatGPT "giảng lại" bằng trang mới, học viên nộp lại câu đã đạt. Nay `lam_tiep`,
+  hướng dẫn "mỗi nút một trang", và `render_page` chặn trang thứ hai cùng nút + phương pháp 15 phút
+  (`again=true` để vượt). Đổi tham số tool là phải bấm Refresh tools — bấm xong KIỂM `updated_at`
+  qua `/backend-api/aip/connectors/<id>`: lần bấm đầu có khi không ăn.
+- Log Vercel KHÔNG có tên tool; soi hành vi ChatGPT bằng dữ liệu đã lưu (`kho.trang_gan_day`, tiến độ).
 - Tài khoản thử trên production: `hocvien/hocvien`, `giaovien/giaovien` (giáo viên có soan, dich,
   duyet_dich, xuat_ban). Mật khẩu yếu cố ý để test — đổi trước khi đưa người thật vào.
 - Tạo dữ liệu production từ máy: `vercel env pull` trả RỖNG cho biến sensitive (BI_MAT, ADMIN_MAT_KHAU);
