@@ -63,6 +63,11 @@ background:var(--lop);color:var(--dam);font-weight:600;font-size:15px}
 .ma-lon{font:600 26px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;text-align:center;color:var(--dam);
 margin:8px 0 4px;padding:18px 12px;border:1px dashed var(--vien-o);border-radius:10px;user-select:all}
 .ghi{color:var(--mo);font-size:13px;margin:22px 0 0;line-height:1.55}
+.mk{position:relative}.mk .o{padding-right:72px}
+.hien{position:absolute;top:4px;right:4px;width:auto;min-height:36px;height:36px;margin:0;padding:0 12px;background:transparent;
+color:var(--chinh);font-size:14px;font-weight:600;border-radius:6px}
+.hien:hover{background:var(--lop)}
+.nut-phu{background:var(--o);color:var(--chu);border:1px solid var(--vien-o);margin-top:12px}.nut-phu:hover{background:var(--lop)}
 footer{text-align:center;color:var(--nhat);font-size:12px;padding:0 16px 28px}
 footer a{display:inline-block;padding:8px 4px}
 footer a,.ghi a{color:inherit;text-decoration:underline;text-decoration-color:var(--vien-o);text-underline-offset:2px}
@@ -85,7 +90,16 @@ JS_GUI = """
 (function(){var ds=document.querySelectorAll('form');
 function mo(){ds.forEach(function(f){var b=f.querySelector('button[type=submit]');if(b&&b.dataset.goc){b.disabled=false;
 b.textContent=b.dataset.goc;b.removeAttribute('aria-busy');}});}
-ds.forEach(function(f){f.addEventListener('submit',function(e){var b=f.querySelector('button[type=submit]');if(!b)return;
+document.querySelectorAll('.hien').forEach(function(h){var o=document.getElementById(h.getAttribute('aria-controls'));
+if(!o)return;h.hidden=false;h.addEventListener('click',function(){var an=o.type==='password';o.type=an?'text':'password';
+h.textContent=an?'Ẩn':'Hiện';h.setAttribute('aria-pressed',an?'true':'false');
+h.setAttribute('aria-label',an?'Ẩn mật khẩu':'Hiện mật khẩu');o.focus();});});
+var c=document.getElementById('chep');if(c&&navigator.clipboard&&window.isSecureContext){c.hidden=false;
+c.addEventListener('click',function(){navigator.clipboard.writeText(c.dataset.ma).then(function(){c.textContent='Đã chép mã ✓';
+setTimeout(function(){c.textContent='Sao chép mã';},2500);},function(){c.textContent='Không chép được, hãy chụp màn hình';});});}
+ds.forEach(function(f){f.addEventListener('submit',function(e){f.querySelectorAll('.hien').forEach(function(h){
+var o=document.getElementById(h.getAttribute('aria-controls'));if(o)o.type='password';});
+var b=f.querySelector('button[type=submit]');if(!b)return;
 if(b.disabled){e.preventDefault();return;}b.dataset.goc=b.textContent;b.textContent=b.dataset.cho||'Đang xử lý…';
 b.setAttribute('aria-busy','true');setTimeout(function(){b.disabled=true;},0);});});
 addEventListener('pageshow',function(e){if(e.persisted)mo();});})();
@@ -117,6 +131,14 @@ def _an(y: dict) -> str:
 def _tieu_de(y: dict) -> str:
     return (f'<h1>Đăng nhập {_ten()}</h1>'
             f'<p class="phu">Kết nối với {_e(y.get("ten_client") or "ChatGPT")}.</p>')
+
+
+def o_mat_khau(id_: str, ten: str, them: str = "") -> str:
+    """Ô mật khẩu kèm nút Hiện/Ẩn (#49). Nút `hidden` sẵn, JS mới bật: không JS thì không có nút chết."""
+    return (f'<div class="mk"><input id="{id_}" class="o" name="{ten}" type="password" required maxlength="128" '
+            f'autocomplete="current-password" placeholder="Nhập mật khẩu"{them}>'
+            f'<button type="button" class="hien" hidden aria-controls="{id_}" aria-pressed="false" '
+            'aria-label="Hiện mật khẩu">Hiện</button></div>')
 
 
 def _bao(loi: str, id_: str = "loi") -> str:
@@ -186,6 +208,8 @@ def da_vao_lop(ten: str, ma: str, url_tiep: str) -> str:
     return _khung(f'<h1>Chào {_e(ten)}, bạn đã vào lớp</h1>'
                   '<p class="phu">Đây là mã học viên của riêng bạn. Lưu lại: lần sau đăng nhập ở máy khác sẽ cần.</p>'
                   f'<div class="ma-lon">{_e(ma)}</div>'
+                  f'<button type="button" id="chep" class="nut-phu" hidden data-ma="{_e(ma)}">Sao chép mã</button>'
+                  '<p class="ghi" style="margin-top:10px">Chụp màn hình lại cũng được.</p>'
                   f'<a class="nut" href="{_e(url_tiep)}">Tiếp tục về ChatGPT</a>')
 
 
@@ -199,9 +223,8 @@ def _form_tk(y: dict, ten_dn: str = "", loi: str = "") -> str:
             f'autocapitalize="none" spellcheck="false" placeholder="Nhập tên đăng nhập" value="{_e(ten_dn)}"'
             f'{_o("ten_dn", sai, nhay)}>'
             '<label for="mat_khau">Mật khẩu</label>'
-            '<input id="mat_khau" class="o" name="mat_khau" type="password" required maxlength="128" '
-            f'autocomplete="current-password" placeholder="Nhập mật khẩu"{_o("mat_khau", sai, nhay)}>'
-            '<button type="submit" data-cho="Đang đăng nhập…">Đăng nhập</button></form>')
+            + o_mat_khau("mat_khau", "mat_khau", _o("mat_khau", sai, nhay))
+            + '<button type="submit" data-cho="Đang đăng nhập…">Đăng nhập</button></form>')
 
 
 def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_lop: bool = False, ten_dn: str = "",

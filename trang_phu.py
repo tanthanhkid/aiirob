@@ -100,9 +100,8 @@ def gv_dang_nhap(loi: str = "", ten_dn: str = "", cho: str = "") -> str:
         f'autocapitalize="none" spellcheck="false" placeholder="Nhập tên đăng nhập" value="{_e(ten_dn)}"'
         f'{t._o("ten_dn", sai_tk, nhay)}>'
         '<label for="mk">Mật khẩu</label>'
-        '<input id="mk" class="o" name="mat_khau" type="password" required maxlength="128" '
-        f'autocomplete="current-password" placeholder="Nhập mật khẩu"{t._o("mk", sai_tk, nhay)}>'
-        '<button type="submit" data-cho="Đang đăng nhập…">Đăng nhập</button></form>'
+        + t.o_mat_khau("mk", "mat_khau", t._o("mk", sai_tk, nhay))
+        + '<button type="submit" data-cho="Đang đăng nhập…">Đăng nhập</button></form>'
         '<div class="chia">hoặc</div>'
         + t._mo("Đăng nhập bằng mã giáo viên",
                 '<form method="post" action="/giao-vien">' + (t._bao(loi, "loi-ma") if sai_ma else "")

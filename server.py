@@ -803,9 +803,8 @@ def trang_dang_nhap_admin(loi="") -> str:
     return t._khung(
         "<h1>Quản trị dulich</h1><p class=\"phu\">Nhập mật khẩu quản trị để tiếp tục.</p>" + t._bao(loi)
         + '<form method="post" action="/admin/dang-nhap"><label for="mk">Mật khẩu</label>'
-          '<input id="mk" class="o" name="mk" type="password" required autocomplete="current-password" '
-          'placeholder="Nhập mật khẩu" autofocus>'
-          '<button type="submit">Vào trang quản trị</button></form>', chan=False)
+          + t.o_mat_khau("mk", "mk", " autofocus")
+          + '<button type="submit">Vào trang quản trị</button></form>', chan=False)
 
 
 async def trang_admin(req: Request):
