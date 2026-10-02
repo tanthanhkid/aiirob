@@ -8,6 +8,8 @@ TEN_FORM = {"method": "code_challenge_method"}
 # Kiểu Notion: nền phẳng, không thẻ bao, một cột hẹp, ô nhập mảnh, một nút xanh; đường đăng nhập
 # phụ là nút viền (`details`) bấm mới mở. MỌI ô nhập đi chung một luật `.o` — trước đây CSS chỉ
 # nhắm `input[type=text]` nên ô mật khẩu ra ô mặc định của trình duyệt.
+# Ô nhập 16px: dưới 16px iOS tự phóng to cả trang khi chạm (#46). Vùng chạm 44px, cao theo
+# nội dung (min-height) để nhãn dài xuống dòng ở khổ 320px không tràn.
 # Màu đo 02/10 (#45): chữ nút 7,2 (tối 7,01); viền ô 3,37 (3,43); chữ phụ ≥ 4,8. Nút dùng xanh logo
 # AiiLab `#2155a6`, không dùng xanh Notion `#2383e2` (3,88 — dưới 4,5). Viền mờ `--vien` chỉ để trang trí.
 CSS = """
@@ -27,14 +29,14 @@ main{width:100%;max-width:352px;margin:0 auto;padding:max(48px,11vh) 16px 32px;f
 h1{font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.02em;color:var(--dam);margin:0 0 6px}
 p.phu{color:var(--mo);margin:0 0 28px;font-size:15px}
 label{display:block;font-size:12px;font-weight:500;color:var(--mo);margin:14px 0 6px}
-.o{width:100%;height:40px;padding:0 11px;border:1px solid var(--vien-o);border-radius:8px;background:var(--o);color:var(--chu);
-font:inherit;font-size:15px;outline:none;transition:border-color .12s,box-shadow .12s;-webkit-appearance:none;appearance:none}
+.o{width:100%;height:44px;padding:0 12px;border:1px solid var(--vien-o);border-radius:8px;background:var(--o);color:var(--chu);
+font:inherit;font-size:16px;outline:none;transition:border-color .12s,box-shadow .12s;-webkit-appearance:none;appearance:none}
 .o::placeholder{color:var(--nhat)}
 .o:hover{border-color:var(--chu)}
 .o:focus{border-color:var(--chinh);box-shadow:0 0 0 1px var(--chinh)}
 .o.ma{letter-spacing:.12em;text-transform:uppercase;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .o.ma::placeholder{letter-spacing:.12em}
-button,.nut{display:flex;align-items:center;justify-content:center;width:100%;height:40px;margin-top:18px;padding:0 14px;border:0;
+button,.nut{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:18px;padding:10px 14px;border:0;
 border-radius:8px;background:var(--chinh);color:var(--chinh-chu);font:inherit;font-size:15px;font-weight:500;cursor:pointer;
 text-decoration:none;transition:background .12s}
 button:hover,.nut:hover{background:var(--chinh-dam)}
@@ -43,7 +45,7 @@ button:focus-visible,.nut:focus-visible,summary:focus-visible{outline:2px solid 
 .chia{display:flex;align-items:center;gap:12px;margin:26px 0 14px;color:var(--nhat);font-size:12px}
 .chia::before,.chia::after{content:"";flex:1;height:1px;background:var(--vien)}
 details{margin-top:8px}
-summary{list-style:none;display:flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 14px;
+summary{list-style:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 14px;text-align:center;
 border:1px solid var(--vien-o);border-radius:8px;background:var(--o);color:var(--chu);font-size:14px;font-weight:500;cursor:pointer;
 transition:background .12s;user-select:none}
 summary::-webkit-details-marker{display:none}
@@ -61,6 +63,7 @@ background:var(--lop);color:var(--dam);font-weight:600;font-size:15px}
 margin:8px 0 4px;padding:18px 12px;border:1px dashed var(--vien-o);border-radius:10px;user-select:all}
 .ghi{color:var(--mo);font-size:13px;margin:22px 0 0;line-height:1.55}
 footer{text-align:center;color:var(--nhat);font-size:12px;padding:0 16px 28px}
+footer a{display:inline-block;padding:8px 4px}
 footer a,.ghi a{color:inherit;text-decoration:underline;text-decoration-color:var(--vien-o);text-underline-offset:2px}
 footer a:hover{color:var(--chu)}
 """
