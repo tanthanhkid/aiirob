@@ -103,13 +103,13 @@ def gv_dang_nhap(loi: str = "", ten_dn: str = "", cho: str = "") -> str:
         + t.o_mat_khau("mk", "mat_khau", t._o("mk", sai_tk, nhay))
         + '<button type="submit" data-cho="Đang đăng nhập…">Đăng nhập</button></form>'
         '<div class="chia">hoặc</div>'
-        + t._mo("Đăng nhập bằng mã giáo viên",
+        + t._mo("Dùng mã giáo viên",
                 '<form method="post" action="/giao-vien">' + (t._bao(loi, "loi-ma") if sai_ma else "")
                 + '<label for="ma">Mã giáo viên</label>'
                 '<input id="ma" class="o ma" name="ma" required maxlength="20" autocomplete="off" '
                 f'autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK"{t._o("ma", sai_ma, "ma")}>'
-                '<button type="submit" data-cho="Đang kiểm mã…">Vào bằng mã</button></form>', cho == "ma")
-        + '<p class="ghi">Tài khoản và mã giáo viên do quản trị viên cấp.</p>')
+                '<button type="submit" data-cho="Đang kiểm mã…">Tiếp tục bằng mã</button></form>', cho == "ma")
+        + '<p class="ghi">Tài khoản và mã giáo viên do quản trị viên cấp.</p>', tab="Giáo viên")
 
 
 def _phan_soan(gv: dict, khoa_moi: str | None) -> str:

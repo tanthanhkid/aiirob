@@ -51,10 +51,13 @@ border:1px solid var(--vien-o);border-radius:8px;background:var(--o);color:var(-
 transition:background .12s;user-select:none}
 summary::-webkit-details-marker{display:none}
 summary:hover{background:var(--lop)}
-summary svg{width:16px;height:16px;flex:none;color:var(--mo)}
+summary svg{width:16px;height:16px;flex:none;color:var(--mo);transition:transform .15s}
+details[open]>summary svg{transform:rotate(180deg)}
+.an{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 details[open]>summary{background:var(--lop)}
 details>form{padding:4px 0 6px}
 details>form>label:first-of-type{margin-top:12px}
+details>form>.loi{margin:12px 0 0}
 .loi{background:var(--loi-nen);color:var(--loi);padding:9px 12px;border-radius:8px;font-size:14px;margin:0 0 18px}
 .nguoi{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--vien-o);border-radius:10px}
 .vong-ten{width:36px;height:36px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
@@ -79,8 +82,8 @@ footer a:hover{color:var(--chu)}
 LOGO = ('<img class="logo" width="38" height="44" alt="AiiLab" '
         'src="data:image/png;base64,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">')
 
-MO_RONG = ('<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" stroke="currentColor" '
-           'stroke-width="1.6" stroke-linecap="round"/></svg>')
+MO_RONG = ('<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" '
+           'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>')
 
 
 # Gửi form thì khoá nút và đổi chữ (#48): bấm đúp "Vào lớp" từng tạo hai học viên. Không có JS thì
@@ -114,13 +117,13 @@ def _ten() -> str:
     return _e(os.environ.get("TEN_TRO_LY", "AiiRob"))
 
 
-def _khung(than: str, chan: bool = True) -> str:
+def _khung(than: str, chan: bool = True, tab: str = "Đăng nhập") -> str:
     cuoi = ('<footer><a href="/quyen-rieng-tu" target="_blank" rel="noopener">Quyền riêng tư</a> · '
             '<a href="/dieu-khoan" target="_blank" rel="noopener">Điều khoản</a></footer>') if chan else ""
     return (f'<!doctype html><html lang="vi"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light dark">'
-            f'<title>{_ten()} — Đăng nhập</title><style>{CSS}</style></head>'
+            f'<title>{_e(tab)} — {_ten()}</title><style>{CSS}</style></head>'
             f'<body><main>{LOGO}{than}</main>{cuoi}<script>{JS_GUI}</script></body></html>')
 
 
@@ -130,7 +133,7 @@ def _an(y: dict) -> str:
 
 def _tieu_de(y: dict) -> str:
     return (f'<h1>Đăng nhập {_ten()}</h1>'
-            f'<p class="phu">Kết nối với {_e(y.get("ten_client") or "ChatGPT")}.</p>')
+            f'<p class="phu">Để dùng {_ten()} trong {_e(y.get("ten_client") or "ChatGPT")}.</p>')
 
 
 def o_mat_khau(id_: str, ten: str, them: str = "") -> str:
@@ -141,15 +144,20 @@ def o_mat_khau(id_: str, ten: str, them: str = "") -> str:
             'aria-label="Hiện mật khẩu">Hiện</button></div>')
 
 
-def _bao(loi: str, id_: str = "loi") -> str:
-    return f'<div class="loi" id="{id_}" role="alert">{_e(loi)}</div>' if loi else ""
+def _bao(loi: str, id_: str = "loi", goi_y: str = "") -> str:
+    if not loi:
+        return ""
+    loi = loi.strip()
+    loi += "" if loi[-1:] in ".!?…" else "."
+    return f'<div class="loi" id="{id_}" role="alert">{_e(loi)}{(" " + _e(goi_y)) if goi_y else ""}</div>'
 
 
-def _o(id_: str, sai: str, nhay: str) -> str:
+def _o(id_: str, sai: str, nhay: str, mo_ta: str = "") -> str:
     """Thuộc tính lỗi cho một ô (#47): `sai` = id hộp lỗi của form chứa ô (rỗng = form không lỗi),
     `nhay` = id ô nhận focus. autofocus CHỈ khi đang báo lỗi: mở trang mà bật bàn phím ngay thì
     Android che mất tiêu đề, trình đọc màn hình bỏ qua luôn tiêu đề."""
-    a = f' aria-invalid="true" aria-describedby="{sai}"' if sai else ""
+    ds = " ".join(x for x in (sai, mo_ta) if x)
+    a = (' aria-invalid="true"' if sai else "") + (f' aria-describedby="{ds}"' if ds else "")
     return a + (" autofocus" if sai and nhay == id_ else "")
 
 
@@ -159,18 +167,19 @@ def _mo(nhan: str, than: str, mo: bool = False) -> str:
 
 
 JS_KIEM = """
-(function(){var o=document.getElementById('ma'),kq=document.getElementById('kq');if(!o)return;
+(function(){var o=document.getElementById('ma'),kq=document.getElementById('kq'),doc=document.getElementById('kq-doc');if(!o||!doc)return;
+function bao(t){doc.textContent=t;}
 var CHU='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',cuoi='';
 function ve(){var c=o.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10);
 var h=c.length>8?c.slice(0,5)+'-'+c.slice(5):c.length>4?c.slice(0,4)+'-'+c.slice(4):c;if(o.value!==h)o.value=h;
 if(c.length>8){kq.className='kq';kq.textContent=c.length==10?'Mã giáo viên':'';cuoi='';return;}
 if(c.length<8){kq.className='kq';kq.textContent=c.length?'Còn '+(8-c.length)+' ký tự':'';cuoi='';return;}
 for(var i=0;i<8;i++){if(CHU.indexOf(c[i])<0){kq.className='kq sai';
-kq.textContent='Mã không có chữ '+c[i]+(c[i]=='0'||c[i]=='O'?' (mã không dùng 0 và O)':c[i]=='1'||c[i]=='I'?' (mã không dùng 1 và I)':'');return;}}
+kq.textContent='Mã không có chữ '+c[i]+(c[i]=='0'||c[i]=='O'?' (mã không dùng 0 và O)':c[i]=='1'||c[i]=='I'?' (mã không dùng 1 và I)':'');bao(kq.textContent);return;}}
 if(c===cuoi)return;cuoi=c;kq.className='kq';kq.textContent='Đang kiểm…';
 fetch('/ma/kiem',{method:'POST',body:new URLSearchParams({ma:c})}).then(function(r){return r.json()}).then(function(d){
-if(c!==cuoi)return;if(d.ten){kq.className='kq dung';kq.textContent='✓ '+d.ten;}
-else{kq.className='kq sai';kq.textContent=d.loi||'Mã không đúng';}}).catch(function(){kq.className='kq';kq.textContent='';});}
+if(c!==cuoi)return;if(d.ten){kq.className='kq dung';kq.textContent='✓ '+d.ten;bao('Mã đúng: '+d.ten);}
+else{kq.className='kq sai';kq.textContent=d.loi||'Mã không đúng';bao(kq.textContent);}}).catch(function(){kq.className='kq';kq.textContent='';});}
 o.addEventListener('input',ve);ve();})();
 """
 
@@ -178,12 +187,12 @@ o.addEventListener('input',ve);ve();})();
 def _form_ma(y: dict, loi: str = "", ma: str = "") -> str:
     sai = "loi-ma" if loi else ""
     return (f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="ma">'
-            + _bao(loi, "loi-ma")
+            + _bao(loi, "loi-ma", "Kiểm lại từng ký tự, hoặc hỏi người phụ trách lớp.")
             + '<label for="ma">Mã học viên hoặc mã giáo viên</label>'
             '<input id="ma" class="o ma" name="ma" type="text" required maxlength="20" autocomplete="off" '
             f'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" inputmode="text" value="{_e(ma)}"'
-            f'{_o("ma", sai, "ma")}>'
-            '<div id="kq" class="kq" aria-live="polite"></div>'
+            f'{_o("ma", sai, "ma", "kq")}>'
+            '<div id="kq" class="kq"></div><span id="kq-doc" class="an" aria-live="polite"></span>'
             '<button type="submit" data-cho="Đang kiểm mã…">Tiếp tục bằng mã</button></form>')
 
 
@@ -192,14 +201,14 @@ def _form_lop(y: dict, loi: str = "", ma_lop: str = "", ten: str = "") -> str:
     nhay = "ten" if "tên" in loi else "ma_lop"
     return (f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="lop">'
             f'<input type="hidden" name="lan" value="{secrets.token_urlsafe(16)}">'
-            + _bao(loi, "loi-lop")
+            + _bao(loi, "loi-lop", "Hỏi người phụ trách lớp nếu chưa có mã." if "Mã lớp" in loi else "")
             + '<label for="ma_lop">Mã lớp</label>'
             '<input id="ma_lop" class="o ma" name="ma_lop" type="text" required maxlength="20" autocomplete="off" '
             f'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" value="{_e(ma_lop)}"'
             f'{_o("ma_lop", sai, nhay)}>'
             '<label for="ten">Tên của bạn</label>'
             '<input id="ten" class="o" name="ten" type="text" required maxlength="60" autocomplete="name" '
-            f'placeholder="Nguyễn Văn An" value="{_e(ten)}"{_o("ten", sai, nhay)}>'
+            f'placeholder="Ví dụ: Nguyễn Văn An" value="{_e(ten)}"{_o("ten", sai, nhay)}>'
             '<button type="submit" data-cho="Đang vào lớp…">Vào lớp</button></form>')
 
 
@@ -210,7 +219,7 @@ def da_vao_lop(ten: str, ma: str, url_tiep: str) -> str:
                   f'<div class="ma-lon">{_e(ma)}</div>'
                   f'<button type="button" id="chep" class="nut-phu" hidden data-ma="{_e(ma)}">Sao chép mã</button>'
                   '<p class="ghi" style="margin-top:10px">Chụp màn hình lại cũng được.</p>'
-                  f'<a class="nut" href="{_e(url_tiep)}">Tiếp tục về ChatGPT</a>')
+                  f'<a class="nut" href="{_e(url_tiep)}">Tiếp tục về ChatGPT</a>', tab="Đã vào lớp")
 
 
 def _form_tk(y: dict, ten_dn: str = "", loi: str = "") -> str:
@@ -240,7 +249,7 @@ def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_lop: bool = False, ten_
     cho = cho or ("lop" if mo_lop else "tk" if ten_dn else "")
     l_ = {cho: loi} if cho else {}
     chung = "" if cho else _bao(loi)
-    phu = (_mo("Đăng nhập bằng mã học viên / giáo viên", _form_ma(y, l_.get("ma", ""), giu.get("ma", "")), cho == "ma")
+    phu = (_mo("Dùng mã học viên hoặc giáo viên", _form_ma(y, l_.get("ma", ""), giu.get("ma", "")), cho == "ma")
            + _mo("Lần đầu vào học? Nhập mã lớp",
                  _form_lop(y, l_.get("lop", ""), giu.get("ma_lop", ""), giu.get("ten", "")), cho == "lop"))
     tk = _form_tk(y, ten_dn, l_.get("tk", ""))
@@ -272,7 +281,8 @@ def nhap_ma_gv(y: dict, loi="", ma: str = "") -> str:
         '<input id="ma" class="o ma" name="ma" type="text" required maxlength="20" autocomplete="off" '
         f'autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" value="{_e(ma)}"{_o("ma", sai, "ma")}>'
         '<button type="submit" data-cho="Đang kiểm mã…">Cho phép</button></form>'
-        '<p class="ghi">Mã giáo viên do quản trị viên AiiRob cấp. Chỉ cho phép ứng dụng bạn vừa tự kết nối.</p>')
+        '<p class="ghi">Mã giáo viên do quản trị viên AiiRob cấp. Chỉ cho phép ứng dụng bạn vừa tự kết nối.</p>',
+        tab="Soạn bài")
 
 
 def loi(thong_diep: str) -> str:

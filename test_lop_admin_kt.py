@@ -111,7 +111,7 @@ def test_loi_dang_nhap_nam_trong_dung_form_va_giu_gia_tri(ung_dung_kt):
             t = (await c.post("/authorize", data={**q, "buoc": "ma", "ma": "ZZZZ-ZZZZ"})).text
             k = _form(t, "ma")
             assert k.startswith("<details open>") and 'value="ZZZZ-ZZZZ"' in k and 'id="loi-ma"' in k
-            assert 'aria-describedby="loi-ma" autofocus' in k and t.count("autofocus") == 1
+            assert 'aria-describedby="loi-ma kq" autofocus' in k and t.count("autofocus") == 1
 
             t = (await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": "QQQQ-QQQQ", "ten": "Bé Na",
                                                   "lan": "x"})).text
@@ -121,7 +121,7 @@ def test_loi_dang_nhap_nam_trong_dung_form_va_giu_gia_tri(ung_dung_kt):
             assert "Mã lớp không đúng" not in _form(t, "tk")
 
             t = (await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": lop["ma"], "ten": " "})).text
-            assert 'name="ten" type="text" required maxlength="60" autocomplete="name" placeholder="Nguyễn Văn An" ' \
+            assert 'name="ten" type="text" required maxlength="60" autocomplete="name" placeholder="Ví dụ: Nguyễn Văn An" ' \
                    'value=" " aria-invalid="true" aria-describedby="loi-lop" autofocus' in t
 
             t = (await c.post("/authorize", data={**q, "buoc": "tk", "ten_dn": "khongco", "mat_khau": "x"})).text

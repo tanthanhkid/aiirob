@@ -801,10 +801,12 @@ def _html(ten, kieu="text/html"):
 def trang_dang_nhap_admin(loi="") -> str:
     import trang_oauth as t
     return t._khung(
-        "<h1>Quản trị dulich</h1><p class=\"phu\">Nhập mật khẩu quản trị để tiếp tục.</p>" + t._bao(loi)
-        + '<form method="post" action="/admin/dang-nhap"><label for="mk">Mật khẩu</label>'
+        "<h1>Quản trị AiiRob</h1><p class=\"phu\">Nhập mật khẩu quản trị để tiếp tục.</p>" + t._bao(loi)
+        # ô username ẩn, không có name: chỉ để trình quản lý mật khẩu lưu được tên đi kèm mật khẩu
+        + '<form method="post" action="/admin/dang-nhap"><input type="text" autocomplete="username" value="admin" '
+          'hidden aria-hidden="true" tabindex="-1"><label for="mk">Mật khẩu</label>'
           + t.o_mat_khau("mk", "mk", " autofocus")
-          + '<button type="submit">Vào trang quản trị</button></form>', chan=False)
+          + '<button type="submit" data-cho="Đang vào…">Vào trang quản trị</button></form>', chan=False, tab="Quản trị")
 
 
 async def trang_admin(req: Request):
