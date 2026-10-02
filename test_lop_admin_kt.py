@@ -91,6 +91,59 @@ def test_bam_dup_vao_lop_khong_tao_hai_hoc_vien(ung_dung_kt):
     chay(f())
 
 
+def _form(trang: str, buoc: str) -> str:
+    """Khối HTML của form có `buoc` đó, kèm thẻ `details` bao nó (nếu có)."""
+    i = trang.index(f'name="buoc" value="{buoc}"')
+    dau = trang.rfind("<details", 0, i) if buoc in ("ma", "lop") else trang.rfind("<form", 0, i)
+    return trang[dau:trang.index("</form>", i)]
+
+
+def test_loi_dang_nhap_nam_trong_dung_form_va_giu_gia_tri(ung_dung_kt):
+    # #47: lỗi ở NGAY form bị sai, form đó mở, giá trị giữ lại, ô sai có aria + focus
+    lop = kho.tao_lop("Lớp lỗi", ["TC-CB"], so_cho=5)
+
+    async def f():
+        async with khach(ung_dung_kt) as c:
+            q = _q((await dang_ky(c)).json()["client_id"], pkce()[1])
+            trong = (await c.get("/authorize", params=q)).text
+            assert "autofocus" not in trong and "aria-invalid" not in trong        # chưa lỗi: không bật bàn phím
+
+            t = (await c.post("/authorize", data={**q, "buoc": "ma", "ma": "ZZZZ-ZZZZ"})).text
+            k = _form(t, "ma")
+            assert k.startswith("<details open>") and 'value="ZZZZ-ZZZZ"' in k and 'id="loi-ma"' in k
+            assert 'aria-describedby="loi-ma" autofocus' in k and t.count("autofocus") == 1
+
+            t = (await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": "QQQQ-QQQQ", "ten": "Bé Na",
+                                                  "lan": "x"})).text
+            k = _form(t, "lop")
+            assert k.startswith("<details open>") and 'value="QQQQ-QQQQ"' in k and 'value="Bé Na"' in k
+            assert 'id="ma_lop"' in k and t.count("autofocus") == 1 and "Mã lớp không đúng" in k
+            assert "Mã lớp không đúng" not in _form(t, "tk")
+
+            t = (await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": lop["ma"], "ten": " "})).text
+            assert 'name="ten" type="text" required maxlength="60" autocomplete="name" placeholder="Nguyễn Văn An" ' \
+                   'value=" " aria-invalid="true" aria-describedby="loi-lop" autofocus' in t
+
+            t = (await c.post("/authorize", data={**q, "buoc": "tk", "ten_dn": "khongco", "mat_khau": "x"})).text
+            k = _form(t, "tk")
+            assert "Sai tên đăng nhập" in k and 'value="khongco"' in k
+            assert 'autocomplete="current-password" placeholder="Nhập mật khẩu" aria-invalid="true" ' \
+                   'aria-describedby="loi-tk" autofocus' in k
+    chay(f())
+
+
+def test_trang_giao_vien_giu_ten_dang_nhap_khi_sai(ung_dung_kt):
+    from starlette.testclient import TestClient
+    kho.tao_tk("hv-mot", "matkhau1", "hoc_vien", "Học viên Một")
+    with TestClient(ung_dung_kt, base_url="https://testserver") as tc:
+        assert "autofocus" not in tc.get("/giao-vien").text
+        for mk in ("sai-mat-khau", "matkhau1"):            # tài khoản học viên đúng mật khẩu: CÙNG một lời
+            t = tc.post("/giao-vien", data={"ten_dn": "hv-mot", "mat_khau": mk}).text
+            assert "Sai tên đăng nhập hoặc mật khẩu giáo viên." in t and 'value="hv-mot"' in t
+        t = tc.post("/giao-vien", data={"ma": "SAIS-AISAI"}).text
+        assert "Mã giáo viên không đúng." in t and "<details open>" in t
+
+
 # ---------------------------------------------------------------- L3, L5: giáo viên, trang pháp lý
 
 def test_giao_vien_chi_xem_lop_duoc_giao_khong_thay_ma(ung_dung_kt):

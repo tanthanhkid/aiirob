@@ -943,7 +943,11 @@ async def trang_giao_vien(req: Request):
         gv = kho.doc_gv(str(f.get("ma", "")))
     if not gv or gv.get("trang_thai") != "hoat_dong":
         oauth.ghi_sai(ip)
-        return HTMLResponse(trang_phu.gv_dang_nhap("Sai tài khoản giáo viên / mật khẩu, hoặc sai mã."), 401)
+        if f.get("ten_dn"):
+            # Một lời cho cả "sai mật khẩu" lẫn "tài khoản học viên": tách ra là lộ mật khẩu học viên đúng
+            return HTMLResponse(trang_phu.gv_dang_nhap("Sai tên đăng nhập hoặc mật khẩu giáo viên.",
+                                                       ten_dn=str(f.get("ten_dn")), cho="tk"), 401)
+        return HTMLResponse(trang_phu.gv_dang_nhap("Mã giáo viên không đúng.", cho="ma"), 401)
     r = RedirectResponse("/giao-vien", 303)
     r.set_cookie(COOKIE_GV, oauth.ky({"gv": kho.chuan_ma(gv["ma"])}, "gv", SONG_GV), max_age=SONG_GV,
                  httponly=True, samesite="strict", secure=oauth.goc().startswith("https://"), path="/giao-vien")

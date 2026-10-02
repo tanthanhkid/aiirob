@@ -119,8 +119,16 @@ def _tieu_de(y: dict) -> str:
             f'<p class="phu">Kết nối với {_e(y.get("ten_client") or "ChatGPT")}.</p>')
 
 
-def _bao(loi: str) -> str:
-    return f'<div class="loi" role="alert">{_e(loi)}</div>' if loi else ""
+def _bao(loi: str, id_: str = "loi") -> str:
+    return f'<div class="loi" id="{id_}" role="alert">{_e(loi)}</div>' if loi else ""
+
+
+def _o(id_: str, sai: str, nhay: str) -> str:
+    """Thuộc tính lỗi cho một ô (#47): `sai` = id hộp lỗi của form chứa ô (rỗng = form không lỗi),
+    `nhay` = id ô nhận focus. autofocus CHỈ khi đang báo lỗi: mở trang mà bật bàn phím ngay thì
+    Android che mất tiêu đề, trình đọc màn hình bỏ qua luôn tiêu đề."""
+    a = f' aria-invalid="true" aria-describedby="{sai}"' if sai else ""
+    return a + (" autofocus" if sai and nhay == id_ else "")
 
 
 def _mo(nhan: str, than: str, mo: bool = False) -> str:
@@ -145,24 +153,31 @@ o.addEventListener('input',ve);ve();})();
 """
 
 
-def _form_ma(y: dict) -> str:
+def _form_ma(y: dict, loi: str = "", ma: str = "") -> str:
+    sai = "loi-ma" if loi else ""
     return (f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="ma">'
-            '<label for="ma">Mã học viên hoặc mã giáo viên</label>'
+            + _bao(loi, "loi-ma")
+            + '<label for="ma">Mã học viên hoặc mã giáo viên</label>'
             '<input id="ma" class="o ma" name="ma" type="text" required maxlength="20" autocomplete="off" '
-            'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" inputmode="text">'
+            f'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" inputmode="text" value="{_e(ma)}"'
+            f'{_o("ma", sai, "ma")}>'
             '<div id="kq" class="kq" aria-live="polite"></div>'
-            '<button type="submit">Tiếp tục bằng mã</button></form>')
+            '<button type="submit" data-cho="Đang kiểm mã…">Tiếp tục bằng mã</button></form>')
 
 
-def _form_lop(y: dict) -> str:
+def _form_lop(y: dict, loi: str = "", ma_lop: str = "", ten: str = "") -> str:
+    sai = "loi-lop" if loi else ""
+    nhay = "ten" if "tên" in loi else "ma_lop"
     return (f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="lop">'
             f'<input type="hidden" name="lan" value="{secrets.token_urlsafe(16)}">'
-            '<label for="ma_lop">Mã lớp</label>'
+            + _bao(loi, "loi-lop")
+            + '<label for="ma_lop">Mã lớp</label>'
             '<input id="ma_lop" class="o ma" name="ma_lop" type="text" required maxlength="20" autocomplete="off" '
-            'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH">'
+            f'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" value="{_e(ma_lop)}"'
+            f'{_o("ma_lop", sai, nhay)}>'
             '<label for="ten">Tên của bạn</label>'
             '<input id="ten" class="o" name="ten" type="text" required maxlength="60" autocomplete="name" '
-            'placeholder="Nguyễn Văn An">'
+            f'placeholder="Nguyễn Văn An" value="{_e(ten)}"{_o("ten", sai, nhay)}>'
             '<button type="submit" data-cho="Đang vào lớp…">Vào lớp</button></form>')
 
 
@@ -174,51 +189,66 @@ def da_vao_lop(ten: str, ma: str, url_tiep: str) -> str:
                   f'<a class="nut" href="{_e(url_tiep)}">Tiếp tục về ChatGPT</a>')
 
 
-def _form_tk(y: dict, ten_dn: str = "") -> str:
+def _form_tk(y: dict, ten_dn: str = "", loi: str = "") -> str:
+    sai = "loi-tk" if loi else ""
+    nhay = "mat_khau" if ten_dn else "ten_dn"
     return (f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="tk">'
-            '<label for="ten_dn">Tên đăng nhập</label>'
+            + _bao(loi, "loi-tk")
+            + '<label for="ten_dn">Tên đăng nhập</label>'
             f'<input id="ten_dn" class="o" name="ten_dn" type="text" required maxlength="32" autocomplete="username" '
             f'autocapitalize="none" spellcheck="false" placeholder="Nhập tên đăng nhập" value="{_e(ten_dn)}"'
-            f'{"" if ten_dn else " autofocus"}>'
+            f'{_o("ten_dn", sai, nhay)}>'
             '<label for="mat_khau">Mật khẩu</label>'
             '<input id="mat_khau" class="o" name="mat_khau" type="password" required maxlength="128" '
-            f'autocomplete="current-password" placeholder="Nhập mật khẩu"{" autofocus" if ten_dn else ""}>'
+            f'autocomplete="current-password" placeholder="Nhập mật khẩu"{_o("mat_khau", sai, nhay)}>'
             '<button type="submit" data-cho="Đang đăng nhập…">Đăng nhập</button></form>')
 
 
-def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_lop: bool = False, ten_dn: str = "") -> str:
+def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_lop: bool = False, ten_dn: str = "",
+            cho: str = "", giu: dict | None = None) -> str:
     """Màn đăng nhập duy nhất, cho cả học viên lẫn giáo viên (#42): tên đăng nhập + mật khẩu, hệ
     thống tự biết vai. `nho` = người trình duyệt này đã từng vào (cookie): một nút là xong. Mã học
-    viên / mã giáo viên / mã lớp lui vào phần gập — đường lui cho người đang dùng mã."""
-    phu = (_mo("Đăng nhập bằng mã học viên / giáo viên", _form_ma(y))
-           + _mo("Lần đầu vào học? Nhập mã lớp", _form_lop(y), mo_lop))
+    viên / mã giáo viên / mã lớp lui vào phần gập — đường lui cho người đang dùng mã.
+
+    `cho` = lỗi thuộc form nào: "tk", "ma", "lop"; rỗng = lỗi chung, hiện ở đầu (#47). Lỗi nằm
+    NGAY TRONG form bị sai, form đó mở ra, giá trị đã gõ (`giu`, trừ mật khẩu) điền lại. Trước
+    đây lỗi luôn ở đầu trang: sai mã thì phần gập đóng lại, mã mất, focus nhảy sang ô tên."""
+    giu = giu or {}
+    cho = cho or ("lop" if mo_lop else "tk" if ten_dn else "")
+    l_ = {cho: loi} if cho else {}
+    chung = "" if cho else _bao(loi)
+    phu = (_mo("Đăng nhập bằng mã học viên / giáo viên", _form_ma(y, l_.get("ma", ""), giu.get("ma", "")), cho == "ma")
+           + _mo("Lần đầu vào học? Nhập mã lớp",
+                 _form_lop(y, l_.get("lop", ""), giu.get("ma_lop", ""), giu.get("ten", "")), cho == "lop"))
+    tk = _form_tk(y, ten_dn, l_.get("tk", ""))
     if nho:
         ten = str(nho["ten"] or "")
-        than = (_tieu_de(y) + _bao(loi)
+        than = (_tieu_de(y) + chung
                 + f'<div class="nguoi"><span class="vong-ten">{_e(ten[:1].upper() or "?")}</span>'
                 f'<span><b>{_e(ten)}</b><small>Đã đăng nhập trên trình duyệt này</small></span></div>'
                 + f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="nho">'
-                f'<button type="submit">Tiếp tục với tên {_e(ten)}</button></form>'
+                f'<button type="submit" data-cho="Đang tiếp tục…">Tiếp tục với tên {_e(ten)}</button></form>'
                 + '<div class="chia">hoặc</div>'
-                + _mo("Đăng nhập tài khoản khác", _form_tk(y, ten_dn), bool(ten_dn or loi))
+                + _mo("Đăng nhập tài khoản khác", tk, cho == "tk")
                 + phu)
     else:
-        than = (_tieu_de(y) + _bao(loi) + _form_tk(y, ten_dn) + '<div class="chia">hoặc</div>' + phu
+        than = (_tieu_de(y) + chung + tk + '<div class="chia">hoặc</div>' + phu
                 + '<p class="ghi">Tài khoản do người phụ trách lớp hoặc quản trị viên cấp. Học viên và giáo viên '
                 'dùng chung màn này, hệ thống tự nhận ra bạn.</p>')
     return _khung(than + f"<script>{JS_KIEM}</script>")
 
 
-def nhap_ma_gv(y: dict, loi="") -> str:
+def nhap_ma_gv(y: dict, loi="", ma: str = "") -> str:
     """Đăng nhập SOẠN BÀI (#40): ChatGPT hoặc Claude Code của giáo viên xin quyền vào /mcp-soan."""
+    sai = "loi" if loi else ""
     return _khung(
         f'<h1>{_ten()} — soạn bài</h1>'
-        f'<p class="phu">{_e(y.get("ten_client") or "Ứng dụng")} xin quyền soạn và sửa khoá học thay bạn.</p>' + _bao(loi)
-        + f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="gv">'
-        '<label for="ma">Mã giáo viên</label>'
+        f'<p class="phu">{_e(y.get("ten_client") or "Ứng dụng")} xin quyền soạn và sửa khoá học thay bạn.</p>'
+        + f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="gv">' + _bao(loi)
+        + '<label for="ma">Mã giáo viên</label>'
         '<input id="ma" class="o ma" name="ma" type="text" required maxlength="20" autocomplete="off" '
-        'autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" autofocus>'
-        '<button type="submit">Cho phép</button></form>'
+        f'autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" value="{_e(ma)}"{_o("ma", sai, "ma")}>'
+        '<button type="submit" data-cho="Đang kiểm mã…">Cho phép</button></form>'
         '<p class="ghi">Mã giáo viên do quản trị viên AiiRob cấp. Chỉ cho phép ứng dụng bạn vừa tự kết nối.</p>')
 
 

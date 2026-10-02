@@ -85,23 +85,31 @@ DIEU_KHOAN = _khung("Điều khoản sử dụng", """
 """)
 
 
-def gv_dang_nhap(loi: str = "") -> str:
+def gv_dang_nhap(loi: str = "", ten_dn: str = "", cho: str = "") -> str:
+    """`cho` = "tk" | "ma": lỗi nằm trong đúng form đó, form mở, giữ tên đăng nhập (#47)."""
     import trang_oauth as t
+    cho = cho or ("tk" if loi and ten_dn else "")
+    sai_tk, sai_ma = ("loi-tk" if cho == "tk" else ""), ("loi-ma" if cho == "ma" else "")
+    nhay = "mk" if ten_dn else "ten_dn"
     return t._khung(
-        '<h1>Trang giáo viên</h1><p class="phu">Xem tiến độ các lớp được giao và soạn bài.</p>' + t._bao(loi)
-        + '<form method="post" action="/giao-vien"><label for="ten_dn">Tên đăng nhập</label>'
+        '<h1>Trang giáo viên</h1><p class="phu">Xem tiến độ các lớp được giao và soạn bài.</p>'
+        + ("" if cho else t._bao(loi))
+        + '<form method="post" action="/giao-vien">' + (t._bao(loi, "loi-tk") if sai_tk else "")
+        + '<label for="ten_dn">Tên đăng nhập</label>'
         '<input id="ten_dn" class="o" name="ten_dn" required maxlength="32" autocomplete="username" '
-        'autocapitalize="none" spellcheck="false" placeholder="Nhập tên đăng nhập" autofocus>'
+        f'autocapitalize="none" spellcheck="false" placeholder="Nhập tên đăng nhập" value="{_e(ten_dn)}"'
+        f'{t._o("ten_dn", sai_tk, nhay)}>'
         '<label for="mk">Mật khẩu</label>'
         '<input id="mk" class="o" name="mat_khau" type="password" required maxlength="128" '
-        'autocomplete="current-password" placeholder="Nhập mật khẩu">'
-        '<button type="submit">Đăng nhập</button></form>'
+        f'autocomplete="current-password" placeholder="Nhập mật khẩu"{t._o("mk", sai_tk, nhay)}>'
+        '<button type="submit" data-cho="Đang đăng nhập…">Đăng nhập</button></form>'
         '<div class="chia">hoặc</div>'
         + t._mo("Đăng nhập bằng mã giáo viên",
-                '<form method="post" action="/giao-vien"><label for="ma">Mã giáo viên</label>'
+                '<form method="post" action="/giao-vien">' + (t._bao(loi, "loi-ma") if sai_ma else "")
+                + '<label for="ma">Mã giáo viên</label>'
                 '<input id="ma" class="o ma" name="ma" required maxlength="20" autocomplete="off" '
-                'autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK">'
-                '<button type="submit">Vào bằng mã</button></form>')
+                f'autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK"{t._o("ma", sai_ma, "ma")}>'
+                '<button type="submit" data-cho="Đang kiểm mã…">Vào bằng mã</button></form>', cho == "ma")
         + '<p class="ghi">Tài khoản và mã giáo viên do quản trị viên cấp.</p>')
 
 
