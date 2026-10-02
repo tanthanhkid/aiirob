@@ -8,13 +8,15 @@ TEN_FORM = {"method": "code_challenge_method"}
 # Kiểu Notion: nền phẳng, không thẻ bao, một cột hẹp, ô nhập mảnh, một nút xanh; đường đăng nhập
 # phụ là nút viền (`details`) bấm mới mở. MỌI ô nhập đi chung một luật `.o` — trước đây CSS chỉ
 # nhắm `input[type=text]` nên ô mật khẩu ra ô mặc định của trình duyệt.
+# Màu đo 02/10 (#45): chữ nút 7,2 (tối 7,01); viền ô 3,37 (3,43); chữ phụ ≥ 4,8. Nút dùng xanh logo
+# AiiLab `#2155a6`, không dùng xanh Notion `#2383e2` (3,88 — dưới 4,5). Viền mờ `--vien` chỉ để trang trí.
 CSS = """
-:root{--nen:#fff;--chu:#37352f;--dam:#1f1e1b;--mo:#787774;--nhat:#9b9a97;--vien:rgba(55,53,47,.16);--vien-dam:rgba(55,53,47,.28);
---o:#fff;--lop:rgba(55,53,47,.06);--chinh:#2383e2;--chinh-dam:#0b6bcb;--chinh-chu:#fff;--vong:rgba(35,131,226,.28);
+:root{--nen:#fff;--chu:#37352f;--dam:#1f1e1b;--mo:#6f6e69;--nhat:#73726e;--vien:rgba(55,53,47,.16);--vien-o:#8d8c88;
+--o:#fff;--lop:#f2f2f1;--chinh:#2155a6;--chinh-dam:#1a4689;--chinh-chu:#fff;
 --loi:#c4302b;--loi-nen:#fdebec;--dung:#0f7b6c}
-@media (prefers-color-scheme:dark){:root{--nen:#191919;--chu:#e6e6e4;--dam:#f5f5f4;--mo:#9b9b98;--nhat:#7d7d7a;
---vien:rgba(255,255,255,.13);--vien-dam:rgba(255,255,255,.24);--o:#202020;--lop:rgba(255,255,255,.055);
---chinh:#2f8ee8;--logo:brightness(0) invert(1);--chinh-dam:#4a9ff0;--vong:rgba(47,142,232,.35);--loi:#ff7b72;--loi-nen:rgba(255,123,114,.12);--dung:#4dab9a}}
+@media (prefers-color-scheme:dark){:root{--nen:#191919;--chu:#e6e6e4;--dam:#f5f5f4;--mo:#a3a3a0;--nhat:#8f8f8c;
+--vien:rgba(255,255,255,.13);--vien-o:#737370;--o:#202020;--lop:#262626;
+--chinh:#5aa9f0;--chinh-dam:#7db9f2;--chinh-chu:#191919;--logo:brightness(0) invert(1);--loi:#ff7b72;--loi-nen:rgba(255,123,114,.12);--dung:#4dab9a}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100vh;background:var(--nen);color:var(--chu);
@@ -25,24 +27,24 @@ main{width:100%;max-width:352px;margin:0 auto;padding:max(48px,11vh) 16px 32px;f
 h1{font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.02em;color:var(--dam);margin:0 0 6px}
 p.phu{color:var(--mo);margin:0 0 28px;font-size:15px}
 label{display:block;font-size:12px;font-weight:500;color:var(--mo);margin:14px 0 6px}
-.o{width:100%;height:40px;padding:0 11px;border:1px solid var(--vien);border-radius:8px;background:var(--o);color:var(--chu);
+.o{width:100%;height:40px;padding:0 11px;border:1px solid var(--vien-o);border-radius:8px;background:var(--o);color:var(--chu);
 font:inherit;font-size:15px;outline:none;transition:border-color .12s,box-shadow .12s;-webkit-appearance:none;appearance:none}
 .o::placeholder{color:var(--nhat)}
-.o:hover{border-color:var(--vien-dam)}
-.o:focus{border-color:var(--chinh);box-shadow:0 0 0 3px var(--vong)}
+.o:hover{border-color:var(--chu)}
+.o:focus{border-color:var(--chinh);box-shadow:0 0 0 1px var(--chinh)}
 .o.ma{letter-spacing:.12em;text-transform:uppercase;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .o.ma::placeholder{letter-spacing:.12em}
 button,.nut{display:flex;align-items:center;justify-content:center;width:100%;height:40px;margin-top:18px;padding:0 14px;border:0;
 border-radius:8px;background:var(--chinh);color:var(--chinh-chu);font:inherit;font-size:15px;font-weight:500;cursor:pointer;
 text-decoration:none;transition:background .12s}
 button:hover,.nut:hover{background:var(--chinh-dam)}
-button:focus-visible,.nut:focus-visible,summary:focus-visible{outline:none;box-shadow:0 0 0 3px var(--vong)}
+button:focus-visible,.nut:focus-visible,summary:focus-visible{outline:2px solid var(--chinh);outline-offset:2px}
 .kq{min-height:20px;margin-top:6px;font-size:13px;color:var(--mo)}.kq.dung{color:var(--dung);font-weight:500}.kq.sai{color:var(--loi);font-weight:500}
 .chia{display:flex;align-items:center;gap:12px;margin:26px 0 14px;color:var(--nhat);font-size:12px}
 .chia::before,.chia::after{content:"";flex:1;height:1px;background:var(--vien)}
 details{margin-top:8px}
 summary{list-style:none;display:flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 14px;
-border:1px solid var(--vien);border-radius:8px;background:var(--o);color:var(--chu);font-size:14px;font-weight:500;cursor:pointer;
+border:1px solid var(--vien-o);border-radius:8px;background:var(--o);color:var(--chu);font-size:14px;font-weight:500;cursor:pointer;
 transition:background .12s;user-select:none}
 summary::-webkit-details-marker{display:none}
 summary:hover{background:var(--lop)}
@@ -51,15 +53,15 @@ details[open]>summary{background:var(--lop)}
 details>form{padding:4px 0 6px}
 details>form>label:first-of-type{margin-top:12px}
 .loi{background:var(--loi-nen);color:var(--loi);padding:9px 12px;border-radius:8px;font-size:14px;margin:0 0 18px}
-.nguoi{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--vien);border-radius:10px}
+.nguoi{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--vien-o);border-radius:10px}
 .vong-ten{width:36px;height:36px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
 background:var(--lop);color:var(--dam);font-weight:600;font-size:15px}
 .nguoi b{display:block;color:var(--dam);font-weight:600}.nguoi small{color:var(--mo);font-size:13px}
 .ma-lon{font:600 26px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;text-align:center;color:var(--dam);
-margin:8px 0 4px;padding:18px 12px;border:1px dashed var(--vien-dam);border-radius:10px;user-select:all}
+margin:8px 0 4px;padding:18px 12px;border:1px dashed var(--vien-o);border-radius:10px;user-select:all}
 .ghi{color:var(--mo);font-size:13px;margin:22px 0 0;line-height:1.55}
 footer{text-align:center;color:var(--nhat);font-size:12px;padding:0 16px 28px}
-footer a,.ghi a{color:inherit;text-decoration:underline;text-decoration-color:var(--vien-dam);text-underline-offset:2px}
+footer a,.ghi a{color:inherit;text-decoration:underline;text-decoration-color:var(--vien-o);text-underline-offset:2px}
 footer a:hover{color:var(--chu)}
 """
 
