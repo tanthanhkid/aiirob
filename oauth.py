@@ -492,7 +492,7 @@ async def uy_quyen(req: Request) -> Response:
 
     if buoc == "lop":
         # L2: tự vào lớp bằng mã lớp. Tính vào CÙNG bộ đếm dò mã — mã lớp cũng là thứ đoán được.
-        hv_moi, ly_do = kho.vao_lop(str(q.get("ma_lop", "")), str(q.get("ten", "")))
+        hv_moi, ly_do = kho.vao_lop(str(q.get("ma_lop", "")), str(q.get("ten", "")), str(q.get("lan", "")))
         if not hv_moi:
             if ly_do == "Mã lớp không đúng":
                 ghi_sai(ip)

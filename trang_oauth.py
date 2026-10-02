@@ -1,6 +1,7 @@
 """HTML của trang đăng nhập OAuth: MỘT màn — mã học viên, hoặc một nút nếu trình duyệt đã nhớ người."""
 import html
 import os
+import secrets
 
 GIU = ("client_id", "redirect_uri", "state", "code_challenge", "method", "response_type", "resource", "scope")
 TEN_FORM = {"method": "code_challenge_method"}
@@ -77,6 +78,20 @@ MO_RONG = ('<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 
            'stroke-width="1.6" stroke-linecap="round"/></svg>')
 
 
+# Gửi form thì khoá nút và đổi chữ (#48): bấm đúp "Vào lớp" từng tạo hai học viên. Không có JS thì
+# form vẫn gửi bình thường; server còn chặn trùng bằng mã `lan`. Quay lại bằng nút Back (bfcache)
+# thì mở khoá lại, không thì nút kẹt "Đang …" mãi.
+JS_GUI = """
+(function(){var ds=document.querySelectorAll('form');
+function mo(){ds.forEach(function(f){var b=f.querySelector('button[type=submit]');if(b&&b.dataset.goc){b.disabled=false;
+b.textContent=b.dataset.goc;b.removeAttribute('aria-busy');}});}
+ds.forEach(function(f){f.addEventListener('submit',function(e){var b=f.querySelector('button[type=submit]');if(!b)return;
+if(b.disabled){e.preventDefault();return;}b.dataset.goc=b.textContent;b.textContent=b.dataset.cho||'Đang xử lý…';
+b.setAttribute('aria-busy','true');setTimeout(function(){b.disabled=true;},0);});});
+addEventListener('pageshow',function(e){if(e.persisted)mo();});})();
+"""
+
+
 def _e(s) -> str:
     return html.escape(str(s or ""), quote=True)
 
@@ -92,7 +107,7 @@ def _khung(than: str, chan: bool = True) -> str:
             f'<meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light dark">'
             f'<title>{_ten()} — Đăng nhập</title><style>{CSS}</style></head>'
-            f'<body><main>{LOGO}{than}</main>{cuoi}</body></html>')
+            f'<body><main>{LOGO}{than}</main>{cuoi}<script>{JS_GUI}</script></body></html>')
 
 
 def _an(y: dict) -> str:
@@ -141,13 +156,14 @@ def _form_ma(y: dict) -> str:
 
 def _form_lop(y: dict) -> str:
     return (f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="lop">'
+            f'<input type="hidden" name="lan" value="{secrets.token_urlsafe(16)}">'
             '<label for="ma_lop">Mã lớp</label>'
             '<input id="ma_lop" class="o ma" name="ma_lop" type="text" required maxlength="20" autocomplete="off" '
             'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH">'
             '<label for="ten">Tên của bạn</label>'
             '<input id="ten" class="o" name="ten" type="text" required maxlength="60" autocomplete="name" '
             'placeholder="Nguyễn Văn An">'
-            '<button type="submit">Vào lớp</button></form>')
+            '<button type="submit" data-cho="Đang vào lớp…">Vào lớp</button></form>')
 
 
 def da_vao_lop(ten: str, ma: str, url_tiep: str) -> str:
@@ -167,7 +183,7 @@ def _form_tk(y: dict, ten_dn: str = "") -> str:
             '<label for="mat_khau">Mật khẩu</label>'
             '<input id="mat_khau" class="o" name="mat_khau" type="password" required maxlength="128" '
             f'autocomplete="current-password" placeholder="Nhập mật khẩu"{" autofocus" if ten_dn else ""}>'
-            '<button type="submit">Đăng nhập</button></form>')
+            '<button type="submit" data-cho="Đang đăng nhập…">Đăng nhập</button></form>')
 
 
 def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_lop: bool = False, ten_dn: str = "") -> str:

@@ -1101,8 +1101,12 @@ def sua_lop(ma: str, **doi) -> dict | None:
     return doc_lop(ma)
 
 
-def vao_lop(ma_lop: str, ten: str) -> tuple[dict | None, str]:
-    """Học viên tự vào lớp → (bản ghi học viên có mã cá nhân | None, lý do)."""
+def vao_lop(ma_lop: str, ten: str, lan: str = "") -> tuple[dict | None, str]:
+    """Học viên tự vào lớp → (bản ghi học viên có mã cá nhân | None, lý do).
+
+    `lan` = mã dùng một lần nằm trong form (#48). Bấm đúp gửi hai lần CÙNG `lan` ⇒ lần sau nhận
+    lại đúng học viên lần đầu vừa tạo, không tạo người thứ hai, không ăn thêm chỗ. Cố ý không
+    chống trùng theo (mã lớp, tên): ai biết mã lớp và tên bạn cùng lớp sẽ lấy được mã của họ."""
     lop = doc_lop(ma_lop)
     if not lop:
         return None, "Mã lớp không đúng"
@@ -1112,6 +1116,11 @@ def vao_lop(ma_lop: str, ten: str) -> tuple[dict | None, str]:
         return None, "Mã lớp đã hết hạn"
     if not _gon(ten or ""):
         return None, "Cần nhập tên của bạn"
+    lan = re.sub(r"[^A-Za-z0-9_-]", "", lan or "")[:43]
+    if lan and not luu_tru.dat_neu_chua(f"vao_lan:{lan}", 600):
+        cu = luu_tru.doc_tam(f"vao_hv:{lan}")
+        hv = doc_hv(cu) if cu else None
+        return (hv, "") if hv else (None, "Lần bấm trước đang được xử lý. Chờ vài giây rồi thử lại.")
     so = luu_tru.dem(f"lop_cho:{chuan_ma(ma_lop)}", 10 * 365 * 86400)
     if so > lop["so_cho"]:
         return None, "Lớp đã đủ chỗ"
@@ -1123,6 +1132,8 @@ def vao_lop(ma_lop: str, ten: str) -> tuple[dict | None, str]:
     else:
         q = [{"ma": m, "trang_thai": "hoat_dong", "nguon": f"lop:{lop['ma']}"} for m in lop["bai"]]
     ghi_quyen(hv["id"], q)
+    if lan:
+        luu_tru.ghi_tam(f"vao_hv:{lan}", hv["id"], 600)
     return hv, ""
 
 

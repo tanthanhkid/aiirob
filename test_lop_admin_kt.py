@@ -66,6 +66,31 @@ def test_dem_cho_nguyen_tu_khi_hai_nguoi_cung_bam(ung_dung_kt):
     assert sum(1 for hv, _ in kq if hv) == 1 and kho.doc_lop(lop["ma"])["da_dung"] == 3
 
 
+def test_bam_dup_vao_lop_khong_tao_hai_hoc_vien(ung_dung_kt):
+    # #48: cùng mã `lan` của form gửi hai lần → đúng một học viên, đếm chỗ tăng 1
+    lop = kho.tao_lop("Lớp bấm đúp", ["TC-CB"], so_cho=5)
+    a, _ = kho.vao_lop(lop["ma"], "Bé An", lan="lan-mot")
+    b, _ = kho.vao_lop(lop["ma"], "Bé An", lan="lan-mot")
+    assert a and b and a["id"] == b["id"] and a["ma"] == b["ma"]
+    assert len(kho.hv_cua_lop(lop["ma"])) == 1 and kho.doc_lop(lop["ma"])["da_dung"] == 1
+    c, _ = kho.vao_lop(lop["ma"], "Bé An", lan="lan-hai")              # form mới = người mới, đúng ý
+    assert c["id"] != a["id"]
+
+    async def f():
+        async with khach(ung_dung_kt) as cl:
+            cid = (await dang_ky(cl)).json()["client_id"]
+            q = _q(cid, pkce()[1])
+            trang = (await cl.get("/authorize", params=q)).text
+            lan = trang.split('name="lan" value="')[1].split('"')[0]
+            assert lan != (await cl.get("/authorize", params=q)).text.split('name="lan" value="')[1].split('"')[0]
+            du = {**q, "buoc": "lop", "ma_lop": lop["ma"], "ten": "Chị Lan", "lan": lan}
+            r1, r2 = await cl.post("/authorize", data=du), await cl.post("/authorize", data=du)
+            assert r1.status_code == r2.status_code == 200
+            ten = [d for d in kho.hv_cua_lop(lop["ma"]) if d["ten"] == "Chị Lan"]
+            assert len(ten) == 1 and ten[0]["ma"] in r1.text and ten[0]["ma"] in r2.text
+    chay(f())
+
+
 # ---------------------------------------------------------------- L3, L5: giáo viên, trang pháp lý
 
 def test_giao_vien_chi_xem_lop_duoc_giao_khong_thay_ma(ung_dung_kt):
