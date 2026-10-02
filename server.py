@@ -799,15 +799,13 @@ def _html(ten, kieu="text/html"):
 
 
 def trang_dang_nhap_admin(loi="") -> str:
-    import trang_oauth
-    return trang_oauth._khung(
-        "<h1>Quản trị dulich</h1>"
-        + (f'<div class="loi" role="alert">{trang_oauth._e(loi)}</div>' if loi else "")
+    import trang_oauth as t
+    return t._khung(
+        "<h1>Quản trị dulich</h1><p class=\"phu\">Nhập mật khẩu quản trị để tiếp tục.</p>" + t._bao(loi)
         + '<form method="post" action="/admin/dang-nhap"><label for="mk">Mật khẩu</label>'
-          '<input id="mk" name="mk" type="password" required autocomplete="current-password" '
-          'style="width:100%;padding:11px 12px;border:1px solid var(--vien);border-radius:10px;'
-          'background:var(--nen);color:var(--chu);font-size:16px">'
-          '<button type="submit">Vào trang quản trị</button></form>')
+          '<input id="mk" class="o" name="mk" type="password" required autocomplete="current-password" '
+          'placeholder="Nhập mật khẩu" autofocus>'
+          '<button type="submit">Vào trang quản trị</button></form>', chan=False)
 
 
 async def trang_admin(req: Request):

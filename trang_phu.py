@@ -86,17 +86,23 @@ DIEU_KHOAN = _khung("Điều khoản sử dụng", """
 
 
 def gv_dang_nhap(loi: str = "") -> str:
-    bao = f'<p class="loi" role="alert">{_e(loi)}</p>' if loi else ""
-    return _khung("Giáo viên", f"""
-<h1>Trang giáo viên</h1><p class="phu">Xem tiến độ các lớp được giao. Mã giáo viên do quản trị viên cấp.</p>
-<div class="the">{bao}<form method="post" action="/giao-vien"><label for="ten_dn"><b>Tên đăng nhập</b></label>
-<input id="ten_dn" name="ten_dn" required maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" style="text-transform:none;letter-spacing:0">
-<label for="mk"><b>Mật khẩu</b></label>
-<input id="mk" name="mat_khau" type="password" required maxlength="128" autocomplete="current-password" style="text-transform:none;letter-spacing:0">
-<button type="submit">Vào</button></form>
-<details style="margin-top:14px"><summary>Có mã giáo viên?</summary><form method="post" action="/giao-vien">
-<input id="ma" name="ma" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK">
-<button type="submit">Vào bằng mã</button></form></details></div>""")
+    import trang_oauth as t
+    return t._khung(
+        '<h1>Trang giáo viên</h1><p class="phu">Xem tiến độ các lớp được giao và soạn bài.</p>' + t._bao(loi)
+        + '<form method="post" action="/giao-vien"><label for="ten_dn">Tên đăng nhập</label>'
+        '<input id="ten_dn" class="o" name="ten_dn" required maxlength="32" autocomplete="username" '
+        'autocapitalize="none" spellcheck="false" placeholder="Nhập tên đăng nhập" autofocus>'
+        '<label for="mk">Mật khẩu</label>'
+        '<input id="mk" class="o" name="mat_khau" type="password" required maxlength="128" '
+        'autocomplete="current-password" placeholder="Nhập mật khẩu">'
+        '<button type="submit">Đăng nhập</button></form>'
+        '<div class="chia">hoặc</div>'
+        + t._mo("Đăng nhập bằng mã giáo viên",
+                '<form method="post" action="/giao-vien"><label for="ma">Mã giáo viên</label>'
+                '<input id="ma" class="o ma" name="ma" required maxlength="20" autocomplete="off" '
+                'autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK">'
+                '<button type="submit">Vào bằng mã</button></form>')
+        + '<p class="ghi">Tài khoản và mã giáo viên do quản trị viên cấp.</p>')
 
 
 def _phan_soan(gv: dict, khoa_moi: str | None) -> str:
