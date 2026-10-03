@@ -263,3 +263,8 @@ có khi đã chứa đúng bản sửa.
   bị chặn, dựng lại trang trong 15 phút bị chặn, nộp sai → `o_lai`, lưu tiến độ — đạt. Lộ #117: "con không
   biết" ở điểm kiểm số → "không đọc được số, hỏi lại" ⇒ nay `can_giup` + hướng dẫn giảng lại (dùng chung bộ
   nhận diện với #63, không tính là đáp án sai trong số liệu). Kiểm lại đạt.
+- **Vào lớp bằng mã lớp, bấm đúp** (trình duyệt thật, production, lớp thử tạo/xoá trong kho): 1 học viên,
+  lớp 1/3 chỗ, màn kết quả có mã + "Sao chép mã" + nhắc chụp màn hình — #48 đạt trên production.
+- **Khoá kiến thức bằng tiếng Anh** (`lang=en`, TC-CB, YT-01 đã duyệt en): đề điểm kiểm tiếng Anh; kiến thức
+  gốc gửi nguyên văn tiếng Việt kèm `ngon_ngu_kien_thuc` — ĐÚNG thiết kế (ChatGPT dịch lúc dạy, chỉ đề điểm
+  kiểm bắt buộc bản đã duyệt). Không có lỗi mới ở vòng này.
