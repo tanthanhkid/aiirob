@@ -123,6 +123,18 @@ Hiện kết quả theo `lang`: `vi` → `11.236.000`, `en` → `11,236,000`, k�
   "thong_diep": "Checkpoint C1: correct. Carry on with the rest of the page." }   // câu widget gửi bằng ui/message (vi hoặc en; ngôn ngữ khác → en)
 ```
 
+### Đường chat/Voice: `check_answer` + `checkpoint_id` (#117)
+
+`structuredContent.ket_qua` là `dung` | `sai` | **`can_giup`**. `can_giup` = học viên nói «con không biết /
+khó quá / I don't know» (cùng bộ nhận diện `can_giup.la_can_giup` với bài luyện nói, #63) thay vì trả lời:
+KHÔNG phải lỗi «không đọc được số». Kết quả không lỗi, `diem` 0, `giai_thich` null, kèm `huong_dan` (vi hoặc en
+theo `lang`): giảng lại phần kiến thức liên quan bằng lời, cách khác lúc nãy, rồi mời làm lại; không đọc đáp án.
+Hiểu được câu trả lời (có số, có mã lựa chọn) thì chấm như thường, kể cả «không biết, chắc 3 triệu». Rác không
+phải «không biết» («blah») vẫn là lỗi «không đọc được số».
+`check_answer` không ghi gì. Khi `save_progress` nhận lượt đó (gửi nguyên lời học viên), đạo diễn coi là MỘT LẦN
+CHƯA ĐẠT (tăng `sai_lien` và `nop`, nên hai lần liền vẫn `doi_phuong_phap`), nhưng `luot.nhan = "can_giup"` chứ
+không phải `"sai"`: `so_lieu_kt` bỏ lượt này khỏi `nop` / `dung` / lần đầu, chỉ đếm riêng `can_giup` theo điểm kiểm.
+
 `report_content` (qua `tools/call`): `{ "page_id": "...", "ly_do": "…", "block_index": 2 }` — báo cả trang thì bỏ `block_index`.
 
 Khoá chống nộp đôi: nộp lại CÙNG câu trả lời sau lỗi mạng thì dùng lại `idempotency_key` cũ; server đã trả

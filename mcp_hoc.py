@@ -333,7 +333,7 @@ class BaiHoc(BaseModel):
 
 class KetQua(BaseModel):
     node_id: str
-    ket_qua: str = Field(description="dung or sai")
+    ket_qua: str = Field(description="dung or sai; knowledge courses also can_giup (learner said they do not know: not graded as wrong, see huong_dan)")
     diem: float = Field(description="Similarity / score, 0..1.")
     gan_dung: bool = Field(description="Close but not accepted (0.80-0.93): encourage and retry.")
     muc_tieu: str = ""
@@ -345,6 +345,7 @@ class KetQua(BaseModel):
     checkpoint_id: str | None = Field(default=None, description="Knowledge courses: the checkpoint graded.")
     hieu_la: str | None = Field(default=None, description="Knowledge courses: how the server understood the answer. If wrong, confirm with the learner.")
     giai_thich: str | None = Field(default=None, description="Knowledge courses: the script's explanation, only when correct.")
+    huong_dan: str = Field(default="", description="Knowledge courses, can_giup: what to do now (re-teach the related knowledge in words, then invite the learner to try again). Never contains the answer.")
     goi_y: str = Field(default="", description="Spoken lessons, sai: ready-to-say hint pointing at the exact wrong/missing word (word-level diff vs muc_tieu).")
     moi_noi_lai: str = Field(default="", description="Spoken lessons, sai: ready-to-say invitation to say the sentence again. End your turn with it.")
     loi_khop: list[str] = Field(default_factory=list, description="Spoken lessons, sai: loi_thuong_gap entries that mention the word(s) the learner got wrong.")
@@ -525,6 +526,20 @@ _THONG_DIEP = {
            "o_lai": "Try again on the page.", "lam_tiep": "Carry on with the rest of the page.",
            "goi_y_on": "A quick review would help."},
 }
+
+
+_HUONG_DAN_CAN_GIUP = {
+    "vi": ("Học viên nói chưa biết — đó KHÔNG phải câu trả lời sai. Đừng đọc đáp án. Giảng lại phần kiến thức "
+           "liên quan bằng lời, cách khác lúc nãy, ngắn gọn với một ví dụ gần gũi, rồi mời học viên thử làm lại "
+           "điểm kiểm này. Gọi check_answer lại khi họ trả lời."),
+    "en": ("The learner said they do not know — that is NOT a wrong answer. Do not reveal the answer. Re-teach the "
+           "related knowledge in words, a different way than before, briefly with one familiar example, then invite "
+           "the learner to try this checkpoint again. Call check_answer again when they answer."),
+}
+
+
+def _huong_dan_can_giup(lang: str) -> str:
+    return _HUONG_DAN_CAN_GIUP.get(lang, _HUONG_DAN_CAN_GIUP["en"])
 
 
 def _tdiep(lang: str) -> dict:
@@ -908,7 +923,7 @@ def get_step(
     title="Chấm câu trả lời",
     description=("Grade what the learner just said. Spoken lessons: against the current practice item (strict). "
                  "Knowledge courses: pass checkpoint_id too; the server understands answers like 'B' or "
-                 "'11 million 236 thousand'. Pass the learner's words as learner_said (answer is accepted as an alias). node_id is optional: without it the server grades the learner's current item. Use after every attempt; never grade by yourself. Does not save. Spoken "
+                 "'11 million 236 thousand'. If the learner says they do not know ('con không biết', 'I don't know', 'too hard') the result is ket_qua=can_giup with huong_dan: re-teach in words (never reveal the answer) and invite another try. Pass the learner's words as learner_said (answer is accepted as an alias). node_id is optional: without it the server grades the learner's current item. Use after every attempt; never grade by yourself. Does not save. Spoken "
                  "lessons: when sai the result has goi_y (names the exact wrong/missing word) and moi_noi_lai "
                  "(invitation to repeat the sentence) — say them and end the turn on the invitation; when dung it "
                  "has khen, a varied specific praise (do not repeat the same praise every turn); luu_ngay true means call save_progress now, before the next item, with every unsaved attempt including wrong ones."),
@@ -944,6 +959,13 @@ def check_answer(
         if not dk:
             return _loi(f"Cần checkpoint_id của phần «{node_id}» (có: {', '.join(d['id'] for d in nut.get('diem_kiem', []))}).")
         tra, hieu_la = cham_kt.hieu(dk, learner_said, l, nguon)
+        if cham_kt.la_bi(dk, learner_said, tra, l, nguon):      # #117: «con không biết» ≠ không đọc được số
+            hd = _huong_dan_can_giup(l)
+            kq = KetQua(node_id=node_id, ket_qua="can_giup", diem=0.0, gan_dung=False, checkpoint_id=dk["id"],
+                        hieu_la="học viên nói chưa biết" if l == "vi" else "the learner said they do not know",
+                        huong_dan=hd)
+            return CallToolResult(content=_chu(hd + " Chưa lưu — gọi save_progress khi xong phần; ghi nguyên lời học viên."),
+                                  structured_content=kq.model_dump(mode="json"))
         if tra is None:
             return _loi(f"Chưa hiểu câu trả lời ({hieu_la}). Hỏi lại học viên cho rõ.")
         c = cham_kt.cham(dk, tra, l, nguon)
@@ -1072,10 +1094,11 @@ def _luu_kt(n, sp, gt, ban, khoa, attempts, evidence, lang):
             if not dk:
                 continue
             tra, _ = cham_kt.hieu(dk, a.learner_said, l, nguon)
-            dung = tra is not None and cham_kt.cham(dk, tra, l, nguon)["dung"]
+            bi = cham_kt.la_bi(dk, a.learner_said, tra, l, nguon)       # #117: chưa đạt nhưng không phải «sai»
+            dung = not bi and tra is not None and cham_kt.cham(dk, tra, l, nguon)["dung"]
             try:
                 cuoi = dao_dien.ap_nop(sp, gt, d, ban, a.node_id, dk["id"], dung, lang=l, cach="chatgpt",
-                                       tra_loi=a.learner_said)
+                                       tra_loi=a.learner_said, can_giup=bi)
                 so += 1
             except ValueError:
                 continue                          # nút chưa mở: bỏ qua lượt đó, không tin model
