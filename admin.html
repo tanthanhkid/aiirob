@@ -221,7 +221,7 @@
   details.gon[open] > summary { margin-bottom: var(--s3); }
   details.gon > summary .gian { flex: 1; }
 
-  .khoi { display: grid; grid-template-columns: 170px 130px minmax(0, 1fr); gap: var(--s3); align-items: start;
+  .khoi { display: grid; grid-template-columns: 170px 170px minmax(0, 1fr); gap: var(--s3); align-items: start;
           padding: var(--s3) 0; border-top: 1px solid var(--line); }
   .khoi:first-child { border-top: 0; padding-top: 0; }
   .khoi .ten b { display: block; font-weight: 800; font-size: var(--fs-sm); }
@@ -461,6 +461,7 @@
   /* ---------- nhóm nút khó hoàn tác đứng riêng, xa nút Lưu ---------- */
   .nhom-xb { margin-left: auto; display: inline-flex; gap: var(--s2); align-items: center; padding-left: var(--s4); border-left: 2px solid var(--line-2); }
   .bang .nhom-xb { flex: 1 1 100%; justify-content: flex-end; margin-left: 0; padding: var(--s2) 0 0; border-left: 0; border-top: 1px solid var(--line-2); }
+  .ng-tuong-doi { display: block; font-size: var(--fs-xs); color: var(--muted); }
   .trang-ghi { margin: var(--s2) 0; font-size: var(--fs-sm); }
   #trChiTiet { scroll-margin-top: 72px; border-radius: var(--r-card); }
   #trChiTiet.vua-mo { animation: vuaMo 2.2s ease-out; }
@@ -579,21 +580,21 @@
   <div class="mb-lop" id="menuLop"></div>
   <nav class="side" id="menuSide" aria-label="Điều hướng quản trị">
     <div class="brand"><span class="logo" aria-hidden="true">A</span><div><b>AiiLab Admin</b><small>Learning Platform</small></div></div>
-    <div class="nav-nhom">Nội dung</div>
-    <button class="nav on" id="tSp" aria-current="page"><svg aria-hidden="true"><use href="#i-sp"/></svg>Content</button>
+    <div class="nav-nhom">Bài học</div>
+    <button class="nav on" id="tSp" aria-current="page"><svg aria-hidden="true"><use href="#i-sp"/></svg>Nội dung</button>
     <button class="nav" id="tCho"><svg aria-hidden="true"><use href="#i-cho"/></svg>Chờ duyệt<span class="dem" id="choDem" hidden></span></button>
-    <button class="nav" id="tNh"><svg aria-hidden="true"><use href="#i-nh"/></svg>Subjects · Nhóm L1</button>
+    <button class="nav" id="tNh"><svg aria-hidden="true"><use href="#i-nh"/></svg>Nhóm sản phẩm (L1)</button>
     <button class="nav" id="tPp"><svg aria-hidden="true"><use href="#i-pp"/></svg>Phương pháp học</button>
     <div class="nav-nhom">Học viên</div>
-    <button class="nav" id="tTd"><svg aria-hidden="true"><use href="#i-td"/></svg>Learners · Tiến độ</button>
+    <button class="nav" id="tTd"><svg aria-hidden="true"><use href="#i-td"/></svg>Tiến độ học viên</button>
     <button class="nav" id="tQu"><svg aria-hidden="true"><use href="#i-qu"/></svg>Quyền truy cập</button>
-    <button class="nav" id="tLop"><svg aria-hidden="true"><use href="#i-lop"/></svg>Lớp · Giáo viên</button>
+    <button class="nav" id="tLop"><svg aria-hidden="true"><use href="#i-lop"/></svg>Lớp và giáo viên</button>
     <button class="nav" id="tTk"><svg aria-hidden="true"><use href="#i-tk"/></svg>Tài khoản</button>
     <div class="nav-nhom">Vận hành</div>
-    <button class="nav" id="tSk"><svg aria-hidden="true"><use href="#i-sk"/></svg>Analytics · Sức khoẻ<span class="dem" id="skDem" hidden></span></button>
+    <button class="nav" id="tSk"><svg aria-hidden="true"><use href="#i-sk"/></svg>Sức khoẻ bài học<span class="dem" id="skDem" hidden></span></button>
     <button class="nav" id="tTr"><svg aria-hidden="true"><use href="#i-tr"/></svg>Duyệt trang<span class="dem" id="trDem" hidden></span></button>
-    <button class="nav" id="tCb"><svg aria-hidden="true"><use href="#i-cb"/></svg>Analytics · Cảnh báo</button>
-    <button class="nav" id="tCd"><svg aria-hidden="true"><use href="#i-cd"/></svg>Settings</button>
+    <button class="nav" id="tCb"><svg aria-hidden="true"><use href="#i-cb"/></svg>Cảnh báo</button>
+    <button class="nav" id="tCd"><svg aria-hidden="true"><use href="#i-cd"/></svg>Cài đặt</button>
     <div class="day">
       <a class="nav" id="lienHv" href="./" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-ra"/></svg>Trang học viên</a>
     </div>
@@ -809,7 +810,7 @@
             <button class="chinh" id="bLuuNh">Lưu nhóm</button>
           </div>
           <div class="ghi-chu khoa" style="margin:0 0 var(--s4)"><svg width="16" height="16" aria-hidden="true" style="flex:none;margin-top:2px"><use href="#i-khoa"/></svg>
-            <span>Khối <b>LOCK</b> là sàn an toàn: sản phẩm không ghi đè được (BR-05). <b>HARD_CONSTRAINTS</b> và <b>SAFETY</b> luôn LOCK.</span></div>
+            <span>Khối <b>Khoá</b> là sàn an toàn: sản phẩm không ghi đè được. Hai khối an toàn luôn ở trạng thái Khoá. <b>Cho phép ghi đè</b>: sản phẩm được viết lại khối đó; <b>Kế thừa</b>: dùng nguyên nội dung của nhóm.</span></div>
           <div id="nhKhoi"><div class="trong-tt"><b>Chưa có nhóm</b><p>Nối máy chủ để nạp danh sách nhóm.</p></div></div>
         </div>
       </div>
@@ -836,7 +837,7 @@
             <span class="mo" id="quTT"></span>
           </div>
           <div class="ghi-chu">
-            <span>BR-02 của FRD đòi cưỡng chế ở <b>cả ba lớp</b>: giao diện, dịch vụ, và Bot Engine —
+            <span>Quyền được cưỡng chế ở <b>cả ba lớp</b>: giao diện, dịch vụ và bộ máy dạy —
             «không chỉ ẩn ở giao diện». Tắt siết quyền thì ai cũng học được (mặc định, để demo
             chạy ngay); bật thì học viên chỉ vào được bài đã cấp, và quyền bị thu hồi giữa buổi
             cũng dừng buổi đó.</span>
@@ -981,11 +982,11 @@
       <!-- ===================== CẢNH BÁO ===================== -->
       <div id="khungCb" hidden>
         <div class="the">
-          <div class="the-dau"><h3>Ngưỡng kích hoạt</h3><span class="phu">FRD mục 3.10, ba loại mà dữ liệu đã có sẵn</span></div>
+          <div class="the-dau"><h3>Ngưỡng kích hoạt</h3><span class="phu">ba loại cảnh báo tự phát hiện từ dữ liệu buổi học</span></div>
           <div class="nguong">
-            <div><label for="ngLech">AL-B01 tỷ lệ lệch</label><input id="ngLech" type="number" step="0.05" min="0" max="1"></div>
-            <div><label for="ngSai">AL-B06 sai liên tiếp</label><input id="ngSai" type="number" min="2"></div>
-            <div><label for="ngTre">AL-B09 trễ (ms)</label><input id="ngTre" type="number" min="500" step="500"></div>
+            <div><label for="ngLech" title="Mã AL-B01">Tỷ lệ lạc đề tối đa (0–1)</label><input id="ngLech" type="number" step="0.05" min="0" max="1"></div>
+            <div><label for="ngSai" title="Mã AL-B06">Số lần sai liền ở một nút</label><input id="ngSai" type="number" min="2"></div>
+            <div><label for="ngTre" title="Mã AL-B09">Độ trễ tối đa một lượt (ms)</label><input id="ngTre" type="number" min="500" step="500"></div>
             <button class="chinh" id="bNguong">Lưu ngưỡng</button>
           </div>
         </div>
@@ -1207,7 +1208,7 @@
       if (sp && sp.ma === m.sp.ma) { sp = m.sp; veSp(); }
       guiWs({ type: "ds" });
       $("oanGhi").hidden = false;
-      $("oanGhi").textContent = "Đã thêm «" + c.cau + "» vào chap_nhan của nút " + c.nut
+      $("oanGhi").textContent = "Đã thêm «" + c.cau + "» vào danh sách câu chấp nhận của " + tenNut(c.nut)
         + " — học viên mới nhận ngay; ai đang ghim bản cũ nhận khi bạn xuất bản lại.";
     }
     else if (m.type === "da_luu" && choUi.xb && m.sp && m.sp.ma === choUi.xb) {
@@ -1297,8 +1298,8 @@
   function nhanTdHtml(d) {
     var t = d && d.tham_dinh;
     if (!t || !t.ket_luan) return "";
-    return t.ket_luan === "dat" ? '<span class="nh xb tron" title="Lần thẩm định cuối: ' + esc(t.luc || "") + '">Thẩm định: đạt</span>'
-      : '<span class="nh hg tron" title="Lần thẩm định cuối: ' + esc(t.luc || "") + '">Thẩm định: cần sửa</span>';
+    return t.ket_luan === "dat" ? '<span class="nh xb tron" title="Lần thẩm định cuối: ' + esc(chuNgay(t.luc)) + '">Thẩm định: đạt</span>'
+      : '<span class="nh hg tron" title="Lần thẩm định cuối: ' + esc(chuNgay(t.luc)) + '">Thẩm định: cần sửa</span>';
   }
   /** Ẩn / hiện mọi nút gọi LLM theo `dung_llm` của server (#40: soạn và dịch là việc của giáo viên qua /mcp-soan). */
   function apDungLlm() {
@@ -1327,7 +1328,7 @@
         + nhanTdHtml(d)
         + (d.so_nut || 0) + " nút"
         + (d.tac_gia_ten ? " · GV " + esc(d.tac_gia_ten) : "")
-        + (d.sua_luc ? " · " + esc(d.sua_luc) : "") + "</span></button>";
+        + (d.sua_luc ? " · " + esc(chuNgay(d.sua_luc)) : "") + "</span></button>";
     });
     $("dsSp").innerHTML = h || (dsSp.length
       ? '<div class="trong-tt"><b>Không có kết quả</b><p>Đổi từ khoá hoặc bộ lọc.</p></div>'
@@ -1499,6 +1500,77 @@
     guiWs({ type: "sua_nut", ma: sp.ma, i: i, nut: n });
   }
 
+  // ---------------------------------------------------------------- nhãn hiển thị (mã gửi server giữ nguyên)
+  var TEN_QUYEN = { soan: "Soạn", dich: "Dịch", duyet_dich: "Duyệt bản dịch", xuat_ban: "Xuất bản", sua_tat_ca: "Sửa mọi khoá" };
+  function tenQuyen(q) { return TEN_QUYEN[q] || q; }
+  var TEN_MUC = { cao: "Cao", trung_binh: "Trung bình", thap: "Thấp", nghiem_trong: "Nghiêm trọng", vua: "Vừa", nhe: "Nhẹ" };
+  function tenMuc(m) { return TEN_MUC[m] || m || "—"; }
+  var TEN_AL = { al_b01: "Học viên lạc đề", al_b06: "Sai liên tiếp ở một nút", al_b09: "Phản hồi chậm",
+                 al_b11: "Buổi học sai cấu trúc", al_b19: "Ôn bù chạm trần", al_u02: "Kết quả xếp loại cần rà soát" };
+  function maAl(c) { return String(c || "").toLowerCase().replace(/-/g, "_"); }
+  function tenAl(c, tenSv) { return TEN_AL[maAl(c)] || tenSv || c || "Cảnh báo"; }
+  var TEN_KE_THUA = { INHERIT: "Kế thừa", OVERRIDE: "Cho phép ghi đè", LOCK: "Khoá" };
+  var TEN_TT_CB = { moi: "Mới", da_xu_ly: "Đã xử lý" };
+  /** n02 -> «nút 2»; mã gốc nằm trong tooltip. Không giống dạng nXX thì giữ nguyên. */
+  function tenNut(id) { var k = /^n0*(\d+)$/i.exec(String(id || "")); return k ? "nút " + k[1] : String(id || "?"); }
+  function chipNutH(id) { return '<span class="ma" title="Mã nút: ' + esc(id) + '">' + esc(tenNut(id)) + "</span>"; }
+  function chipNutEl(id) { var e = tao("span", "ma", tenNut(id)); e.title = "Mã nút: " + (id || "?"); return e; }
+  var TEN_TRUONG_LUAT = { sai_lien_tiep: "Sai", ti_le_sai_buoi: "Tỉ lệ sai trong buổi", so_luot: "Số lượt", so_nut_can_on: "Số nút cần ôn",
+                          ti_le_lech: "Tỉ lệ lạc đề", so_lan_nop: "Số lần nộp" };
+  var TEN_HANH_DONG = { DOI_PHUONG_PHAP: "đổi phương pháp", GOI_Y_ON: "gợi ý ôn tập", CHEN_ON: "chèn nút ôn tập" };
+  /** {sai_lien_tiep >= 2, DOI_PHUONG_PHAP} -> «Sai 2 lần liền → đổi phương pháp» */
+  function cauLuat(r) {
+    var dk = r.dieu_kien || {}, tri = dk.tri, hd = (r.hanh_dong || {}).kieu;
+    var vp = { ">=": "từ", "<=": "tối đa", ">": "trên", "<": "dưới", "==": "đúng", "!=": "khác" }[dk.phep];
+    var tt;
+    if (dk.truong === "sai_lien_tiep" && (dk.phep === ">=" || dk.phep === "==")) tt = "Sai " + tri + " lần liền";
+    else {
+      var v = /^ti_le/.test(dk.truong || "") && typeof tri === "number" && tri <= 1 ? Math.round(tri * 100) + "%" : String(tri);
+      tt = (TEN_TRUONG_LUAT[dk.truong] || dk.truong || "?") + " " + (vp || dk.phep || "?") + " " + v;
+    }
+    return tt + " → " + (TEN_HANH_DONG[hd] || hd || "?");
+  }
+  // ---------- ngày giờ: «01/10/2026 07:01» + «2 ngày trước» ----------
+  function docNgay(t) {
+    if (t == null || t === "") return null;
+    if (typeof t === "number") return new Date(t < 1e12 ? t * 1000 : t);
+    var m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(String(t));
+    if (!m) return null;
+    return { ngay: true, d: new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)), gio: m[4] != null };
+  }
+  function p2(n) { return (n < 10 ? "0" : "") + n; }
+  function tuongDoi(d) {
+    var g = Math.round((Date.now() - d.getTime()) / 1000);
+    if (g < -60) return "";
+    if (g < 60) return "vừa xong";
+    if (g < 3600) return Math.floor(g / 60) + " phút trước";
+    if (g < 86400) return Math.floor(g / 3600) + " giờ trước";
+    if (g < 86400 * 30) return Math.floor(g / 86400) + " ngày trước";
+    if (g < 86400 * 365) return Math.floor(g / 86400 / 30) + " tháng trước";
+    return Math.floor(g / 86400 / 365) + " năm trước";
+  }
+  /** Chuỗi một dòng; không đọc được thì trả nguyên văn (vd. «10:00»). kieu "ngay" bỏ giờ. */
+  function chuNgay(t, kieu) {
+    var x = docNgay(t);
+    if (!x) return t == null || t === "" ? "" : String(t);
+    var d = x.d || x, co = x.ngay ? x.gio : true;
+    if (isNaN(d.getTime())) return String(t);
+    var s = p2(d.getDate()) + "/" + p2(d.getMonth() + 1) + "/" + d.getFullYear();
+    if (co && kieu !== "ngay") s += " " + p2(d.getHours()) + ":" + p2(d.getMinutes());
+    var td = co ? tuongDoi(d) : "";
+    return td ? s + " · " + td : s;
+  }
+  function ngayH(t) {
+    var c = chuNgay(t).split(" · ");
+    return '<span title="' + esc(t == null ? "" : t) + '">' + esc(c[0]) + (c[1] ? '<span class="ng-tuong-doi">' + esc(c[1]) + "</span>" : "") + "</span>";
+  }
+  function elNgay(t, lop) {
+    var e = tao("span", lop || "");
+    var c = chuNgay(t).split(" · ");
+    e.textContent = c[0]; e.title = String(t == null ? "" : t);
+    if (c[1]) e.appendChild(tao("span", "ng-tuong-doi", c[1]));
+    return e;
+  }
   function esc(s) {
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -1529,22 +1601,22 @@
       var chan = cap === "L2" && khoa;          // BR-05: sản phẩm không sửa khối an toàn
       var id = cap + "_" + lo;
       h += '<div class="khoi' + (khoa ? " khoa" : "") + '">'
-        + '<div class="ten"><b>' + esc(TEN_KHOI[lo]) + "</b><code>" + lo + "</code>"
-        + (khoa ? '<br><span class="nh dg br05"><svg width="11" height="11" aria-hidden="true"><use href="#i-khoa"/></svg>LOCK · BR-05</span>' : "")
+        + '<div class="ten"><b title="Mã khối: ' + lo + '">' + esc(TEN_KHOI[lo]) + "</b>"
+        + (khoa ? '<br><span class="nh dg br05" title="Quy tắc BR-05"><svg width="11" height="11" aria-hidden="true"><use href="#i-khoa"/></svg>Khoá an toàn</span>' : "")
         + "</div>"
-        + '<div><label for="' + id + '_kt" class="skip">Kế thừa ' + lo + "</label>"
+        + '<div><label for="' + id + '_kt" class="skip">Kế thừa — ' + esc(TEN_KHOI[lo]) + "</label>"
         + '<select id="' + id + '_kt" data-k="' + lo + '" class="ktK"' + (chan || khoa ? " disabled" : "") + ">"
         + ["INHERIT", "OVERRIDE", "LOCK"].map(function (v) {
-            return '<option value="' + v + '"' + (v === kt ? " selected" : "") + ">" + v + "</option>"; }).join("")
+            return '<option value="' + v + '"' + (v === kt ? " selected" : "") + ">" + TEN_KE_THUA[v] + "</option>"; }).join("")
         + "</select></div>"
-        + '<div><label for="' + id + '_nd" class="skip">Nội dung ' + lo + "</label>"
+        + '<div><label for="' + id + '_nd" class="skip">Nội dung — ' + esc(TEN_KHOI[lo]) + "</label>"
         + '<textarea id="' + id + '_nd" data-k="' + lo + '" class="ndK" rows="2"'
         + (chan ? ' disabled placeholder="Khoá ở tầng nhóm — sản phẩm không ghi đè được"' : "") + ">"
         + esc(k.noi_dung || "") + "</textarea></div></div>";
     });
     el.innerHTML = h + (cap === "L2"
       ? '<div class="ghi-chu khoa"><svg width="16" height="16" aria-hidden="true" style="flex:none;margin-top:2px"><use href="#i-khoa"/></svg>'
-        + "<span>Hai khối an toàn bị khoá ở tầng nhóm nên không sửa được ở đây (BR-05). "
+        + "<span>Hai khối an toàn bị khoá ở tầng nhóm nên không sửa được ở đây. "
         + "Ghi đè từ sản phẩm sẽ bị bỏ qua, và máy chủ báo lại một dòng khi lưu.</span></div>" : "");
   }
 
@@ -1629,10 +1701,10 @@
   function luotCuoiHtml(c) {
     if (!c) return "—";
     var cach = c.cach === "chatgpt" ? "từ ChatGPT" : c.trung ? "sinh sẵn" : typeof c.tong_ms === "number" ? "đường đầy đủ" : "";
-    var ph = [esc(c.nhan || "—")];
+    var ph = [esc(TEN_NHAN[c.nhan] || c.nhan || "—")];
     if (cach) ph.push(cach);
     if (typeof c.tong_ms === "number" && isFinite(c.tong_ms)) ph.push(c.tong_ms + " ms");
-    return (c.nut ? "<span class='ma'>" + esc(c.nut) + "</span> " : "") + ph.join(" · ")
+    return (c.nut ? chipNutH(c.nut) + " " : "") + ph.join(" · ")
       + (c.nguoi ? "<br>" + ctCat("«" + c.nguoi + "»") : "");
   }
   function veTd(ds) {
@@ -1657,7 +1729,7 @@
                ? "<br><span class=mo>hay mắc: " + esc(Object.keys(d.loi_hay_mac).slice(0,2).join("; ")) + "</span>" : "")
         + "</td>"
         + "<td>" + luotCuoiHtml(c) + "</td>"
-        + "<td class='mo'>" + esc(d.sua_luc || "") + "</td></tr>";
+        + "<td class='mo'>" + ngayH(d.sua_luc) + "</td></tr>";
     });
     $("bangTd").innerHTML = h + "</tbody></table></div>";
     $("tdTim").oninput();
@@ -1835,7 +1907,7 @@
         var on = r.some(dangMo), het = !on && r.length && r.some(function (x) { return !conHan(x); });
         chips += '<button class="chip-q' + (on || tatCa ? " on" : "") + '" data-q="' + esc(sp.ma) + '" data-hv="' + esc(d.id) + '"'
           + (tatCa ? " disabled" : "") + ' title="' + esc(sp.ten) + '">' + esc(sp.ma)
-          + (on && r[0].den_ngay ? " · tới " + esc(r[0].den_ngay) : het ? " · hết hạn" : "") + "</button>";
+          + (on && r[0].den_ngay ? " · tới " + esc(chuNgay(r[0].den_ngay, "ngay")) : het ? " · hết hạn" : "") + "</button>";
       });
       var td = (d.tien_do || []).map(function (t) {
         var n = (tenSp[t.san_pham] || {}).so_nut || 0;
@@ -1936,19 +2008,18 @@
     }
     var ds = m.ds || [];
     if (!ds.length) { $("bangCb").innerHTML = '<div class="the trong-tt"><b>Chưa có cảnh báo nào</b></div>'; return; }
-    var h = '<div class="bang"><table><thead><tr><th>Mã</th><th>Cảnh báo</th><th>Chi tiết</th><th>Học viên</th>'
+    var h = '<div class="bang"><table><thead><tr><th>Cảnh báo</th><th>Mức</th><th>Chi tiết</th><th>Học viên</th>'
       + "<th>Lúc</th><th>Trạng thái</th></tr></thead><tbody>";
     ds.forEach(function (c, i) {
       var muc = /^[a-z_]+$/.test(c.muc || "") ? c.muc : "thap";
-      h += "<tr><td><span class=ma>" + esc(c.ma) + "</span></td>"
-        + '<td><b class="muc-' + muc + '">' + esc(c.ten) + "</b><br>"
-        + '<span class=mo>' + esc(c.muc) + "</span></td>"
-        + "<td>" + esc(c.chi_tiet) + (c.nut ? ' <span class=ma>' + esc(c.nut) + "</span>" : "") + "</td>"
+      h += '<tr><td><b title="Mã: ' + esc(c.ma) + '">' + esc(tenAl(c.ma, c.ten)) + "</b></td>"
+        + '<td><b class="muc-' + muc + '" title="' + esc(c.muc || "") + '">' + esc(tenMuc(c.muc)) + "</b></td>"
+        + "<td>" + esc(c.chi_tiet) + (c.nut ? " " + chipNutH(c.nut) : "") + "</td>"
         + "<td>" + esc(c.ten_hv || c.hoc_vien || "—") + "<br><span class=mo>" + esc(c.san_pham || "") + "</span></td>"
-        + "<td class=mo>" + esc(c.luc) + "</td>"
+        + "<td class=mo>" + ngayH(c.luc) + "</td>"
         + "<td>" + (c.trang_thai === "moi"
             ? '<button class="nho" data-cb="' + i + '">Đã xử lý</button>'
-            : "<span class='nh xb'>" + esc(c.trang_thai) + "</span>") + "</td></tr>";
+            : "<span class='nh xb'>" + esc(TEN_TT_CB[c.trang_thai] || c.trang_thai) + "</span>") + "</td></tr>";
     });
     $("bangCb").innerHTML = h + "</tbody></table></div>";
     [].forEach.call($("bangCb").querySelectorAll("[data-cb]"), function (b) {
@@ -2082,7 +2153,7 @@
       var canh = n.canh || [], it = n.so_luot < d.toi_thieu;
       h += '<tr class="' + (canh.length ? "canh" : (it ? "it" : "")) + '" data-id="' + esc(n.id) + '" data-i="' + n.i + '">'
         + '<td class="so">' + (n.i + 1) + "</td>"
-        + '<td><span class="ma">' + esc(n.id) + "</span>" + (n.giai_doan ? '<br><span class="mo">' + esc(n.giai_doan) + "</span>" : "") + "</td>"
+        + "<td>" + chipNutH(n.id) + (n.giai_doan ? '<br><span class="mo">' + esc(n.giai_doan) + "</span>" : "") + "</td>"
         + "<td style=\"min-width:200px\">" + esc(n.muc_tieu || "—")
         + (canh.length ? '<ul class="ly-do">' + canh.map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul>" : "")
         + (it ? '<div class="mo">' + (n.so_luot ? "chưa đủ dữ liệu" : "chưa có lượt nào") + "</div>" : "")
@@ -2143,10 +2214,10 @@
     ds.forEach(function (o, k) {
       var cho = choChapNhan && choChapNhan.khoa === o.khoa;
       h += '<div class="the oan-muc">'
-        + '<div class="oan-dau"><span class="ma">' + esc(o.nut) + "</span>"
+        + '<div class="oan-dau">' + chipNutH(o.nut)
         + '<span class="nh ' + (o.nhan === "sai" ? "hg" : "dg") + '">bị chấm ' + esc(TEN_NHAN[o.nhan] || o.nhan) + "</span>"
         + '<span class="phu">' + o.so_lan + " lần · " + (o.hoc_vien || []).length + " học viên"
-        + (o.cuoi ? " · gần nhất " + esc(o.cuoi) : "") + "</span></div>"
+        + (o.cuoi ? " · gần nhất " + esc(chuNgay(o.cuoi)) : "") + "</span></div>"
         + '<div class="oan-so"><div class="hv"><span class="nhan">Học viên nói</span><q>' + esc(o.cau) + "</q></div>"
         + '<div><span class="nhan">Câu mục tiêu</span><q>' + esc(o.muc_tieu || "—") + "</q></div></div>"
         + '<div class="oan-vi">Vì sao vào đây: ' + esc((o.vi_sao || []).join(" · ")) + "</div>"
@@ -3174,7 +3245,7 @@
       else if (duyet.indexOf(l) >= 0) tt.appendChild(nhanNh("đã duyệt", "xb"));
       else if (bd[l] && bd[l].trang_thai === "cho_duyet") tt.appendChild(nhanNh("nháp chờ duyệt", "dg"));
       else tt.appendChild(nhanNh("chưa duyệt", "np"));
-      if (bd[l] && bd[l].luc) tt.appendChild(tao("span", "mo", "dịch nháp " + bd[l].luc));
+      if (bd[l] && bd[l].luc) tt.appendChild(tao("span", "mo", "dịch nháp " + chuNgay(bd[l].luc)));
       oTd(tr, tt);
       var tdT = oTd(tr, null, "so"), th = kt.thieu[l];
       if (l === ng) tdT.appendChild(tao("span", "mo", "—"));
@@ -3833,7 +3904,9 @@
     if (!luat.length) the.appendChild(tao("p", "mo", "Không có luật — không tự đổi phương pháp."));
     luat.forEach(function (r) {
       var dk = r.dieu_kien || {};
-      the.appendChild(tao("p", "mo", "Khi " + dk.truong + " " + dk.phep + " " + dk.tri + " → " + ((r.hanh_dong || {}).kieu || "?") + " (" + (r.ma || "") + ")"));
+      var pl = tao("p", "mo", cauLuat(r));
+      pl.title = "Mã luật: " + (r.ma || "") + " · " + (dk.truong || "") + " " + (dk.phep || "") + " " + dk.tri + " → " + ((r.hanh_dong || {}).kieu || "?");
+      the.appendChild(pl);
     });
     return the;
   }
@@ -3887,7 +3960,7 @@
     var oL = oVung(ppUi.luatChu != null ? ppUi.luatChu : JSON.stringify(d.luat || [], null, 1), 6);
     oL.className = "mono"; oL.spellcheck = false;
     oL.oninput = function () { ppUi.luatChu = oL.value; };
-    var lt = truong("Luật chuyển bước (JSON — cho người rành; trường sai_lien_tiep/so_lan_nop, hành động DOI_PHUONG_PHAP/GOI_Y_ON)", oL);
+    var lt = truong("Luật chuyển bước (JSON — dành cho người rành kỹ thuật)", oL);
     lt.style.marginTop = "var(--s4)";
     the.appendChild(lt);
     var cuoi = tao("div", "hang");
@@ -3966,12 +4039,12 @@
   function oQuyenGv(chon, doi) {
     var el = tao("div", "hang"), cur = (chon || []).slice();
     Object.keys(lopUi.quyenGv || {}).forEach(function (q) {
-      var l = oTick(q, cur.indexOf(q) >= 0, function (b) {
+      var l = oTick(tenQuyen(q), cur.indexOf(q) >= 0, function (b) {
         var i = cur.indexOf(q);
         if (b && i < 0) cur.push(q); else if (!b && i >= 0) cur.splice(i, 1);
         if (doi) doi(cur);
       });
-      l.title = lopUi.quyenGv[q];
+      l.title = lopUi.quyenGv[q] + " (mã: " + q + ")";
       el.appendChild(l);
     });
     return { el: el, lay: function () { return Object.keys(lopUi.quyenGv || {}).filter(function (q) { return cur.indexOf(q) >= 0; }); } };
@@ -4134,7 +4207,7 @@
       if (!ks.length) dk.appendChild(tao("div", "mo", "Chưa có khoá nào."));
       ks.forEach(function (k) {
         var r = tao("div", "gv-khoa");
-        them(r, tao("b", "", k.nhan || "(không nhãn)"), tao("span", "mo", "tạo " + (k.luc || "—")),
+        them(r, tao("b", "", k.nhan || "(không nhãn)"), tao("span", "mo", "tạo " + (chuNgay(k.luc) || "—")),
           nutB("Thu hồi", "nho do", function () {
             xacNhan({ tieu: "Thu hồi khoá «" + (k.nhan || "không nhãn") + "»?", noi: "Khoá của " + g.ten + ". Claude Code đang dùng khoá này sẽ bị từ chối ngay.", ok: "Thu hồi khoá", kieu: "nguy" },
               function () { guiWs({ type: "gv_thu_hoi_api", ma: g.ma, jti: k.jti }); });
@@ -4259,8 +4332,8 @@
     trUi.ds.forEach(function (t) {
       var tr = tao("tr");
       if (trUi.chon === t.id) tr.className = "chon";
-      oTd(tr, t.luc || "", "mo so");
-      oTd(tr, tao("span", "ma", t.lesson || "?")); oTd(tr, tao("span", "ma", t.node_id || "?"));
+      oTd(tr, t.luc ? elNgay(t.luc) : "", "mo");
+      oTd(tr, tao("span", "ma", t.lesson || "?")); oTd(tr, chipNutEl(t.node_id));
       oTd(tr, t.lang || "—"); oTd(tr, t.phuong_phap ? tenPp(t.phuong_phap) : "—");
       oTd(tr, String(t.so_khoi || 0), "so");
       var cb = tao("span", "hang");
@@ -4277,14 +4350,14 @@
     k.replaceChildren();
     if (!trUi.bl.length) { k.appendChild(trongTT("Không có trang nào bị báo sai", "Học viên bấm «Báo nội dung sai» trong widget thì trang hiện ở đây.")); return; }
     k.appendChild(tao("p", "mo trang-ghi", trUi.bl.length + " trang đang bị báo sai chưa xử lý."));
-    var bg = bangMoi(["Trang", "Khoá · nút", "Số lần báo", "Mới nhất", ""]);
+    var bg = bangMoi(["Khoá · nút", "Số lần báo", "Mới nhất", ""]);
     trUi.bl.forEach(function (x) {
       var tr = tao("tr");
       if (trUi.chon === x.trang) tr.className = "chon";
-      oTd(tr, tao("span", "ma", x.trang));
       var kn = tao("span", "hang");
-      them(kn, tao("span", "ma", x.lesson || "?"), tao("span", "ma", x.node_id || "?"));
-      oTd(tr, kn); oTd(tr, String(x.so || 0), "so"); oTd(tr, x.moi_nhat || "", "mo so");
+      kn.title = "Mã trang: " + x.trang;
+      them(kn, tao("span", "ma", x.lesson || "?"), chipNutEl(x.node_id));
+      oTd(tr, kn); oTd(tr, String(x.so || 0), "so"); oTd(tr, x.moi_nhat ? elNgay(x.moi_nhat) : "", "mo");
       var l = tao("div", "hang");
       them(l, nutB("Xem", "nho", function () { moTrang(x.trang); }),
         nutB("Đã xử lý", "nho luc", function () { guiWs({ type: "bao_loi_xong", trang: x.trang }); }));
@@ -4308,13 +4381,14 @@
     var the = tao("div", "the");
     the.style.marginTop = "var(--s4)";
     var dau = tao("div", "the-dau");
-    them(dau, tao("h3", "", "Trang " + ((t && t.id) || trUi.chon)), tao("span", "gian"),
+    var h3 = tao("h3", "", "Chi tiết trang"); h3.title = "Mã trang: " + ((t && t.id) || trUi.chon);
+    them(dau, h3, tao("span", "gian"),
       nutB("Đóng", "ghost nho", function () { trUi.chon = ""; trUi.doc = null; veTrDoc(); veTrDs(); veTrBl(); }));
     the.appendChild(dau);
     if (!t) { the.appendChild(tao("p", "mo", "Không đọc được trang này (có thể đã bị xoá khỏi kho).")); k.appendChild(the); return; }
     var tt = tao("div", "hang");
-    them(tt, tao("span", "ma", t.lesson || "?"), tao("span", "ma", t.node_id || "?"), nhanNh("«" + (t.lang || "?") + "»", "sy tron"),
-      nhanNh(tenPp(t.phuong_phap || ""), "cd tron"), tao("span", "mo", "bản " + (t.ban || "?") + " · " + (t.luc || "") + " · học viên: " + (t.hv_ten || "—")
+    them(tt, tao("span", "ma", t.lesson || "?"), chipNutEl(t.node_id), nhanNh("«" + (t.lang || "?") + "»", "sy tron"),
+      nhanNh(tenPp(t.phuong_phap || ""), "cd tron"), tao("span", "mo", "bản " + (t.ban || "?") + " · " + chuNgay(t.luc) + " · học viên: " + (t.hv_ten || "—")
       + (t.on_tap ? " · buổi ôn" : "")));
     the.appendChild(tt);
     var bl = trUi.bl.filter(function (x) { return x.trang === t.id; })[0];
@@ -4327,7 +4401,7 @@
         d.appendChild(tao("b", "", x.khoi == null ? "Cả trang" : "Khối " + (x.khoi + 1) + (bk ? " · " + bk.type + (tomKhoi(bk) ? " — " + tomKhoi(bk) : "") : "")
           + " (đánh số theo trang học viên thấy)"));
         d.appendChild(tao("span", "", "«" + (x.ly_do || "") + "»"));
-        d.appendChild(tao("span", "mo", x.luc || ""));
+        d.appendChild(tao("span", "mo", chuNgay(x.luc)));
         kb.appendChild(d);
       });
       if (bl) kb.appendChild(tao("div", "hang")).appendChild(nutB("Đã xử lý", "luc nho", function () { guiWs({ type: "bao_loi_xong", trang: t.id }); }));
@@ -4393,10 +4467,10 @@
     them(hang, nhanNh(tt.dat ? "Đạt — đủ điều kiện xuất bản" : "Chưa đạt", tt.dat ? "xb" : "hg"),
          tao("span", "", tt.ly_do ? (tt.dat ? "" : tt.ly_do) : ""));
     the.appendChild(hang);
-    if (m.gui_duyet) the.appendChild(tao("div", "mo", "Gửi duyệt bởi " + (m.gui_duyet.ten || "—") + " lúc " + (m.gui_duyet.luc || "—")
+    if (m.gui_duyet) the.appendChild(tao("div", "mo", "Gửi duyệt bởi " + (m.gui_duyet.ten || "—") + " lúc " + (chuNgay(m.gui_duyet.luc) || "—")
       + (m.gui_duyet.ghi_chu ? " — «" + m.gui_duyet.ghi_chu + "»" : "")
       + (m.gui_duyet.phien_ban && m.gui_duyet.phien_ban !== m.phien_ban ? " (phiên bản " + m.gui_duyet.phien_ban + ", khoá đã sửa sau đó)" : "")));
-    if (m.tra_lai) the.appendChild(tao("div", "mo", "Đã từng trả lại lúc " + (m.tra_lai.luc || "—") + ": " + (m.tra_lai.ly_do || "")));
+    if (m.tra_lai) the.appendChild(tao("div", "mo", "Đã từng trả lại lúc " + (chuNgay(m.tra_lai.luc) || "—") + ": " + (m.tra_lai.ly_do || "")));
     var ktd = m.kiem_tu_dong || {}, loi = ktd.loi || [], canh = ktd.canh_bao || [];
     var h1 = tao("h4", "", "Kiểm tự động");
     h1.style.margin = "var(--s4) 0 var(--s1)";
@@ -4453,7 +4527,7 @@
       var bl = bangMoi(["Ngày", "Người", "Kết luận", "Phiên bản"]);
       ls.forEach(function (l) {
         var tr = tao("tr"), ng = l.nguoi || {};
-        oTd(tr, l.luc || "—");
+        oTd(tr, l.luc ? elNgay(l.luc) : "—");
         oTd(tr, (ng.ten || "—") + (ng.kenh ? " · " + ng.kenh : ""));
         oTd(tr, l.ket_luan === "dat" ? nhanNh("đạt", "xb tron") : nhanNh("cần sửa", "hg tron"));
         var o = tao("div");
@@ -4498,7 +4572,7 @@
         o1.appendChild(tao("div", "mo", (d.so_nut || 0) + " nút" + (d.tac_gia_ten ? " · tác giả " + d.tac_gia_ten : "")));
         oTd(tr, o1);
         var o2 = tao("div");
-        them(o2, tao("b", "", g.ten || "—"), tao("div", "mo", g.luc || "—"));
+        them(o2, tao("b", "", g.ten || "—"), tao("div", "mo", chuNgay(g.luc) || "—"));
         oTd(tr, o2);
         oTd(tr, g.ghi_chu || "—");
         var o4 = tao("div");
@@ -4546,7 +4620,7 @@
   function ngayTk(t) {
     if (!t) return "—";
     var d = new Date(typeof t === "number" && t < 1e12 ? t * 1000 : t);
-    return isNaN(d.getTime()) ? String(t).slice(0, 10) : d.toLocaleDateString("vi-VN");
+    return isNaN(d.getTime()) ? String(t).slice(0, 10) : elNgay(t);
   }
   function veTk() {
     var kq = $("tkQuyenTao");
@@ -4573,12 +4647,12 @@
       oTd(tr, nhanNh(v[0], v[1]));
       var q = tao("div");
       if (t.vai === "giao_vien") {
-        (t.quyen || []).forEach(function (x) { var c = tao("span", "chip-q on", x); if (tkUi.quyenGv[x]) c.title = tkUi.quyenGv[x]; q.appendChild(c); });
+        (t.quyen || []).forEach(function (x) { var c = tao("span", "chip-q on", tenQuyen(x)); c.title = (tkUi.quyenGv[x] || "") + " (mã: " + x + ")"; q.appendChild(c); });
         if (!(t.quyen || []).length) q.appendChild(tao("span", "mo", "không có quyền"));
       } else q.appendChild(tao("span", "mo", "—"));
       oTd(tr, q);
       oTd(tr, mo ? nhanNh("hoạt động", "xb") : nhanNh("đã khoá", "hg"));
-      oTd(tr, ngayTk(t.tao_luc), "so");
+      oTd(tr, ngayTk(t.tao_luc), "mo");
       var h = tao("div", "hang");
       h.appendChild(nutB("Đặt lại mật khẩu", "nho", function () {
         xacNhan({ tieu: "Đặt lại mật khẩu «" + t.ten_dang_nhap + "»", noi: "Mọi kết nối cũ của tài khoản này sẽ phải đăng nhập lại.",
@@ -4624,7 +4698,7 @@
 
   // ---------- điều hướng ----------
   var TAB = {
-    sp: { nut: "tSp", khung: "khungSp", tieu: "Thư viện nội dung",
+    sp: { nut: "tSp", khung: "khungSp", tieu: "Nội dung",
           mo: "Xem và chỉnh tay bài học, rồi xuất bản. Soạn bằng AI là việc của giáo viên qua ChatGPT / Claude Code (cổng /mcp-soan)." },
     cho: { nut: "tCho", khung: "khungCho", tieu: "Chờ duyệt",
            mo: "Khoá giáo viên đã gửi lên: xem thẩm định, rồi xuất bản hoặc trả lại kèm lý do." },
@@ -4640,14 +4714,14 @@
           mo: "Ngưỡng kích hoạt và hàng đợi cảnh báo từ dữ liệu buổi học." },
     cd: { nut: "tCd", khung: "khungCd", tieu: "Cài đặt",
           mo: "Máy chủ mà trang quản trị này nối tới." },
-    pp: { nut: "tPp", khung: "khungPp", tieu: "Thư viện phương pháp học",
+    pp: { nut: "tPp", khung: "khungPp", tieu: "Phương pháp học",
           mo: "Mỗi phương pháp là các pha: ý đồ, khối trang, cách chấm. ChatGPT dựng trang đúng khối của phương pháp; cổng kiểm chặn khối lạc." },
     lop: { nut: "tLop", khung: "khungLop", tieu: "Lớp và giáo viên",
            mo: "Một mã lớp cho cả lớp tự vào; giáo viên có mã riêng để xem tiến độ các lớp được giao." },
-    tk: { nut: "tTk", khung: "khungTk", tieu: "Tài khoản đăng nhập",
+    tk: { nut: "tTk", khung: "khungTk", tieu: "Tài khoản",
           mo: "Tên đăng nhập + mật khẩu cho học viên và giáo viên; một app AiiRob, hệ thống tự nhận vai." },
-    tr: { nut: "tTr", khung: "khungTr", tieu: "Duyệt trang ChatGPT dựng",
-          mo: "Trang qua cổng kiểm vẫn có thể giảng sai — đọc mẫu, và xử lý trang học viên báo sai." }
+    tr: { nut: "tTr", khung: "khungTr", tieu: "Duyệt trang",
+          mo: "Trang ChatGPT dựng cho học viên. Qua cổng kiểm vẫn có thể giảng sai — đọc mẫu, và xử lý trang học viên báo sai." }
   };
   function dongMenu() {
     document.body.classList.remove("menu-mo");
