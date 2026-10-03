@@ -609,6 +609,12 @@ giữa các buổi. (Tỉ lệ TTS tụt từ ~90% xuống ~66% chính vì cache
 
 ## Cạm bẫy đã cắn thật
 
+- **Chữ cuối của lượt đã kết sớm (`KHOP_TAM`) dồn sang lượt kế (#96).** `ket_thuc` trả ngay khi
+  chữ tạm khớp, nhưng Live còn nợ chữ cuối của CHÍNH câu đó (~320 ms sau `audioStreamEnd`); nó
+  về sau, rơi vào bộ đệm của lượt mới ⇒ "I am six. red". `_moi_luot()` reset bộ đệm là chưa đủ vì
+  chữ cũ có thể về SAU khi lượt mới mở. Sửa: `cu_den` (hạn 4 s, nằm ngoài `_moi_luot`) đặt khi
+  kết lượt mà chữ cuối chưa về (KHOP_TAM, hết 1,5 s chờ, `huy`); trong hạn, chữ tạm/cuối tới bị
+  vứt + log "bỏ chữ ... của lượt đã kết", chữ cuối đầu tiên tắt cờ. Đừng bỏ chờ 1,5 s hay 0 ms KHOP_TAM.
 - **"Có audio tới" KHÔNG phải "có người nói".** VAD trình duyệt kích nhầm mỗi 20–40 s trong
   phòng im (ở `VAO_SAN` 0.01). Server ban đầu xoá bộ đếm im lặng mỗi khi có khối audio ⇒
   mốc 10 s **không bao giờ tới**, bong bóng "…" treo mãi, trông y hệt "đang nghe". Sửa: chỉ
