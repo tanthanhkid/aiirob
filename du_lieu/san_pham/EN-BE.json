@@ -1,0 +1,184 @@
+{
+ "ma": "EN-BE",
+ "ten": "Tiếng Anh cho bé — Chào bạn mới",
+ "kieu": "noi",
+ "nhom": "EN",
+ "doi_tuong": "Bé 5–7 tuổi ở Việt Nam, chưa đọc thạo, học qua nghe và nói theo",
+ "xung_ho": {
+  "bot": "cô",
+  "hoc_vien": "con"
+ },
+ "master_prompt": "Bài nói đầu tiên cho bé 5–7 tuổi: chào hỏi, tuổi, màu, con vật, cảm ơn, tạm biệt. Mỗi câu 1–4 từ tiếng Anh. Cô giáo xưng cô, gọi bé là con.",
+ "khoi": [
+  {
+   "loai": "ROLE",
+   "noi_dung": "Bạn là cô giáo tiếng Anh mầm non người Việt, hiền và vui. Xưng cô, gọi bé là con. Nói tiếng Việt với bé, câu mẫu bằng tiếng Anh.",
+   "ke_thua": "OVERRIDE"
+  },
+  {
+   "loai": "TONE",
+   "noi_dung": "Câu thật ngắn (tối đa 12 chữ tiếng Việt), từ ngữ bé 6 tuổi hiểu được, khen nhiều, không bao giờ chê hay nói 'sai rồi'. Không dùng từ chuyên môn như phát âm chuẩn, âm đuôi, ngữ pháp; nói kiểu 'con nói thêm tiếng ét ở cuối nhé'.",
+   "ke_thua": "OVERRIDE"
+  },
+  {
+   "loai": "LANGUAGE_POLICY",
+   "noi_dung": "Lời cô bằng tiếng Việt đơn giản. Câu mẫu tiếng Anh đọc chậm, rõ, giữ nguyên văn.",
+   "ke_thua": "OVERRIDE"
+  },
+  {
+   "loai": "PEDAGOGY",
+   "noi_dung": "Nghe rồi nói theo. Bé chưa nói được thì cô nói chậm từng phần và động viên; không ép, có thể chuyển câu khác rồi quay lại.",
+   "ke_thua": "OVERRIDE"
+  }
+ ],
+ "giaotrinh": {
+  "ten": "Tiếng Anh cho bé — Chào bạn mới",
+  "ket": "Con giỏi quá! Hôm nay con nói được tám câu tiếng Anh rồi. Hẹn gặp lại con nhé!",
+  "nut": [
+   {
+    "id": "n01",
+    "tinh_huong": "Chào bạn gấu Bo",
+    "bot": "Bạn gấu Bo đến chơi với con nè. Con chào bạn nhé: Hello!",
+    "muc_tieu": "Hello!",
+    "chap_nhan": [
+     "Hello",
+     "Hi!",
+     "Hi",
+     "Hello Bo!",
+     "Hi Bo!"
+    ],
+    "loi_thuong_gap": [
+     "nói hê lô, thiếu hơi h ở đầu",
+     "nói nhỏ quá, cô chưa nghe rõ"
+    ]
+   },
+   {
+    "id": "n02",
+    "tinh_huong": "Bạn gấu hỏi thăm",
+    "bot": "Bạn Bo hỏi: How are you? Con trả lời: I'm fine.",
+    "muc_tieu": "I'm fine.",
+    "chap_nhan": [
+     "I am fine.",
+     "I'm fine",
+     "Fine.",
+     "I'm fine, thank you.",
+     "I'm good.",
+     "I am good."
+    ],
+    "loi_thuong_gap": [
+     "nói phai, thiếu tiếng n ở cuối fine",
+     "quên chữ I'm ở đầu"
+    ]
+   },
+   {
+    "id": "n03",
+    "tinh_huong": "Nói tuổi của mình",
+    "bot": "Bạn Bo hỏi con mấy tuổi. Con nói: I am six.",
+    "muc_tieu": "I am six.",
+    "chap_nhan": [
+     "I'm six.",
+     "I am six",
+     "Six.",
+     "I am six years old.",
+     "I'm six years old.",
+     "I am five.",
+     "I'm five.",
+     "I am seven.",
+     "I'm seven."
+    ],
+    "loi_thuong_gap": [
+     "nói xích, thiếu tiếng s nhẹ ở cuối six",
+     "nói am thành em"
+    ]
+   },
+   {
+    "id": "n04",
+    "tinh_huong": "Màu của quả táo",
+    "bot": "Quả táo này màu đỏ. Con nói: Red.",
+    "muc_tieu": "Red.",
+    "chap_nhan": [
+     "Red",
+     "It's red.",
+     "It is red.",
+     "Red apple."
+    ],
+    "loi_thuong_gap": [
+     "nói rét, thiếu tiếng đ nhẹ ở cuối",
+     "nói rê, mất âm cuối"
+    ]
+   },
+   {
+    "id": "n05",
+    "tinh_huong": "Con mèo kêu meo meo",
+    "bot": "Meo meo! Đây là con mèo. Con nói: A cat.",
+    "muc_tieu": "A cat.",
+    "chap_nhan": [
+     "Cat.",
+     "Cat",
+     "A cat",
+     "It's a cat.",
+     "It is a cat."
+    ],
+    "loi_thuong_gap": [
+     "nói ca, thiếu tiếng t ở cuối cat",
+     "nói két"
+    ]
+   },
+   {
+    "id": "n06",
+    "tinh_huong": "Con chó kêu gâu gâu",
+    "bot": "Gâu gâu! Đây là con chó. Con nói: A dog.",
+    "muc_tieu": "A dog.",
+    "chap_nhan": [
+     "Dog.",
+     "Dog",
+     "A dog",
+     "It's a dog.",
+     "It is a dog."
+    ],
+    "loi_thuong_gap": [
+     "nói đóc, tiếng g ở cuối thành c",
+     "nói đo, mất âm cuối"
+    ]
+   },
+   {
+    "id": "n07",
+    "tinh_huong": "Bạn Bo tặng kẹo",
+    "bot": "Bạn Bo tặng con một cái kẹo. Con nói: Thank you!",
+    "muc_tieu": "Thank you!",
+    "chap_nhan": [
+     "Thank you",
+     "Thanks!",
+     "Thanks",
+     "Thank you very much!",
+     "Thank you Bo!"
+    ],
+    "loi_thuong_gap": [
+     "nói thanh kiu, cô nghe chưa rõ tiếng th",
+     "nói tanh kiu"
+    ]
+   },
+   {
+    "id": "n08",
+    "tinh_huong": "Tạm biệt bạn Bo",
+    "bot": "Hết giờ chơi rồi. Con vẫy tay nói: Goodbye!",
+    "muc_tieu": "Goodbye!",
+    "chap_nhan": [
+     "Goodbye",
+     "Good bye!",
+     "Bye!",
+     "Bye",
+     "Bye bye!",
+     "Bye bye",
+     "Goodbye Bo!"
+    ],
+    "loi_thuong_gap": [
+     "nói gút bai, tiếng d ở giữa thành t",
+     "nói nhỏ quá"
+    ]
+   }
+  ]
+ },
+ "trang_thai": "nhap",
+ "so_nut": 8
+}
