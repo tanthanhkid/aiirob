@@ -37,7 +37,7 @@ from mcp.server.apps import APP_MIME_TYPE, Apps
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.resources import FileResource
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 import cham_kt
 import cong_kiem
@@ -340,9 +340,22 @@ class KetQua(BaseModel):
 
 
 class LuotNoi(BaseModel):
+    model_config = ConfigDict(extra="ignore")      # ChatGPT hay kèm khoá thừa (vd `result`): bỏ qua, không chặn lời gọi
+
     node_id: Annotated[str, Field(max_length=40, description="Item id the learner was answering.")]
-    learner_said: Annotated[str, Field(max_length=300, description="Exactly what the learner said.")]
+    learner_said: Annotated[str | None, Field(max_length=300, description="Exactly what the learner said, uncorrected. Required unless `answer` is given.")] = None
+    answer: Annotated[str | None, Field(max_length=300, description="Alias of learner_said (use either one). Any extra keys such as `result` are ignored: the server re-grades.")] = None
     checkpoint_id: Annotated[str | None, Field(default=None, max_length=10, description="Knowledge courses: checkpoint answered (C1…).")] = None
+
+    @model_validator(mode="after")
+    def _gop_bi_danh(self):
+        # cùng kiểu check_answer (#74): learner_said thắng; sau đó `answer` bỏ đi để khoá tự sinh giống nhau
+        if self.learner_said is None:
+            self.learner_said = self.answer
+        self.answer = None
+        if self.learner_said is None:
+            raise ValueError("Thiếu câu học viên vừa nói: truyền learner_said (hoặc answer) trong mỗi phần tử attempts.")
+        return self
 
 
 class BangChung(BaseModel):
@@ -944,7 +957,8 @@ def check_answer(
     description=("Save this session's graded attempts so the learner resumes where they left off. Spoken lessons: "
                  "once at the end or when the learner stops. Knowledge courses (chat/voice path): once after the "
                  "node's checkpoints, with checkpoint_id on each attempt, plus teach-back evidence. The server "
-                 "re-grades every attempt itself; pass them all. idempotency_key is optional: without it the server "
+                 "re-grades every attempt itself; pass them all. Each attempt: node_id plus learner_said (answer is "
+                 "accepted as an alias; extra keys such as result are ignored). idempotency_key is optional: without it the server "
                  "derives one from the content, so an identical retry within minutes is not saved twice."),
     annotations=GHI,
     meta={"securitySchemes": OAUTH, "openai/toolInvocation/invoking": "Đang lưu tiến độ…",

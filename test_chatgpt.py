@@ -599,6 +599,39 @@ def test_check_answer_nhan_answer_lam_bi_danh(ung_dung):
     chay(f())
 
 
+def test_save_progress_attempts_nhan_answer_va_khoa_thua(ung_dung):
+    async def f():
+        ma = ma_cua("Bé An")
+        hv = kho.hv_tu_ma(ma)[0]
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma))[0]["access_token"]
+            # đúng cái ChatGPT thật gửi (#77): answer + result thừa
+            a = await tool(c, tok, "save_progress", {"lesson": "EN-T", "attempts": [
+                {"node_id": "n01", "answer": "A table for two, please", "result": "dung"}]})
+            assert not a["isError"] and a["structuredContent"]["so_luot_moi"] == 1
+            td = kho.doc_td(hv, "EN-T")
+            assert td["luot"][0]["nguoi"] == "A table for two, please" and td["luot"][0]["nhan"] == "dung"
+            # gửi lại bằng learner_said: cùng nội dung => cùng khoá tự sinh => trùng lặp, không lưu đôi
+            b = await tool(c, tok, "save_progress", {"lesson": "EN-T", "attempts": [
+                {"node_id": "n01", "learner_said": "A table for two, please"}]})
+            assert b["structuredContent"]["trung_lap"] is True and len(kho.doc_td(hv, "EN-T")["luot"]) == 1
+            # learner_said thắng khi có cả hai (chấm lại ra sai)
+            w = await tool(c, tok, "save_progress", {"lesson": "EN-T", "attempts": [
+                {"node_id": "n01", "learner_said": "A table for three", "answer": "A table for two, please"}]})
+            assert not w["isError"] and kho.doc_td(hv, "EN-T")["luot"][-1]["nhan"] == "sai"
+            # thiếu cả hai: lỗi
+            e = await tool(c, tok, "save_progress", {"lesson": "EN-T", "attempts": [{"node_id": "n01", "result": "dung"}]})
+            assert e["isError"]
+            # schema phát ra: có answer, không bắt buộc learner_said, không cấm khoá thừa
+            ts = {t["name"]: t for t in (await goi(c, tok, "tools/list")).json()["result"]["tools"]}
+            sch = ts["save_progress"]["inputSchema"]
+            item = sch["$defs"]["LuotNoi"]
+            assert "answer" in item["properties"] and "learner_said" in item["properties"]
+            assert item["required"] == ["node_id"]
+            assert item.get("additionalProperties") is not False
+    chay(f())
+
+
 def test_save_progress_khong_khoa_server_tu_sinh_va_chong_luu_doi(ung_dung):
     async def f():
         ma = ma_cua("Bé An")
