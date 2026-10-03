@@ -183,10 +183,10 @@ Server → client:
 | message | ý |
 |---|---|
 | `{"type":"ds_hoc","ds":[…],"hoc_vien":"…","siet":false}` | danh sách bài; mỗi bài kèm `on_hom_nay`; `siet` = đang siết quyền |
-| `{"type":"bot","text":"...","nut":"n03","nhanh":"mo_bai\|dung\|sai\|lac_de\|khac"}` rồi **ngay sau đó một binary MP3** | bot nói; client phát MP3, bịt mic tới khi phát xong |
+| `{"type":"bot","text":"...","nut":"n03","nhanh":"mo_bai\|dung\|sai\|lac_de\|khac\|ho_tro\|tu_qua\|on_bu\|doi_cau\|nghe_lai"}` rồi **ngay sau đó một binary MP3** | bot nói; client phát MP3, bịt mic tới khi phát xong. `ho_tro` = bậc 2–3 của thang hỗ trợ khi bé kẹt (đọc chậm theo cụm, chữ tất định); `tu_qua` = kẹt `GIOI_HAN_KET` (4) lượt liên tiếp nên bot tự qua câu (lời "Không sao, mình học câu khác rồi quay lại sau nhé" + lời mở nút kế, nút bị đánh dấu ôn); `on_bu` = lượt vừa kích ôn bù: lời khen + lời mở của NÚT ÔN, và `nut` là nút ôn (không phải nút vừa chấm) |
 | `{"type":"nguoi_tam","text":"..."}` | chữ nhận dạng TẠM, về mỗi ~500 ms trong lúc đang nói |
 | `{"type":"nguoi","text":"..."}` | chữ cuối của lượt |
-| `{"type":"do","stt_ms":340,"stt_cach":"chữ cuối","phan_loai_ms":0,"tong_ms":341,"nhanh":"dung","cach":"khop_chuoi\|llm\|du_phong","trung":true}` | số đo lượt vừa rồi, tính từ lúc KẾT LƯỢT; `trung` = có dùng audio sinh sẵn không |
+| `{"type":"do","stt_ms":340,"stt_cach":"chữ cuối","phan_loai_ms":0,"tong_ms":341,"nhanh":"dung","cach":"khop_chuoi\|llm\|du_phong","trung":true,"ket":0}` | số đo lượt vừa rồi, tính từ lúc KẾT LƯỢT; `nhanh` là nhãn phân loại; `trung` = có dùng audio sinh sẵn không; `ket` = số lượt không đúng liên tiếp ở nút (sai, lac_de, im lặng đã nhắc; 0 khi đúng) |
 | `{"type":"trang_thai","text":"..."}` | dòng trạng thái ngắn (kể cả lời từ chối: chưa xuất bản, không có quyền, khoá kiến thức không học trên web…) |
 | `bot` với `nhanh:"khac"` + MP3 (câu đệm "Để mình xem nào"), rồi nhiều `{"type":"bot_them","text":"..."}` + MP3, rồi `{"type":"bot_het"}` | đường đầy đủ: câu đệm phát ngay, câu trả lời tới nối sau từng câu; client xếp hàng phát liền, chỉ mở mic sau `bot_het` |
 | `{"type":"nghe_xong"}` | chữ tạm đã khớp câu mục tiêu, server tự kết lượt — trình duyệt ngừng gửi, không gửi `het_noi` |

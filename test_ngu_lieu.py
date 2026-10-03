@@ -74,13 +74,16 @@ def test_ham_nong_tong_hop_moi_loi_mo_va_loi_ket(tmp_path, monkeypatch):
     monkeypatch.setattr(models, "tts", tts_gia)
     g = gt([nut(), {**nut(), "id": "n02", "bot": "Hãy nói: Two teas, please."}])
     kq = asyncio.run(engine.ham_nong(g, engine.Log()))
-    assert kq == {"tong": 3, "da_co": 0, "moi": 3, "ms": kq["ms"]}
-    assert set(goi) == {g["nut"][0]["bot"], g["nut"][1]["bot"], g["ket"]}
+    # lời mở + lời kết + 3 lời cố định (doi_cau, qua_cau, on_bu) + 2 bậc đọc chậm mỗi nút (#63)
+    cho_doi = {g["nut"][0]["bot"], g["nut"][1]["bot"], g["ket"], engine.DOI_CAU, engine.QUA_CAU, engine.ON_BU,
+               *(f(n["muc_tieu"]) for n in g["nut"] for f in (engine.cau_cham, engine.cau_cham2))}
+    assert kq == {"tong": len(cho_doi), "da_co": 0, "moi": len(cho_doi), "ms": kq["ms"]}
+    assert set(goi) == cho_doi
 
     # Lần hai: cache đã ấm, không gọi TTS thêm câu nào.
     goi.clear()
     kq2 = asyncio.run(engine.ham_nong(g, engine.Log()))
-    assert kq2["da_co"] == 3 and kq2["moi"] == 0 and goi == []
+    assert kq2["da_co"] == len(cho_doi) and kq2["moi"] == 0 and goi == []
 
 
 def test_ham_nong_khong_dung_den_ba_nhanh_dap(tmp_path, monkeypatch):
@@ -95,5 +98,8 @@ def test_ham_nong_khong_dung_den_ba_nhanh_dap(tmp_path, monkeypatch):
         return b"MP3"
 
     monkeypatch.setattr(models, "tts", tts_gia)
-    asyncio.run(engine.ham_nong(gt([nut()]), engine.Log()))
-    assert len(goi) == 2, "chỉ lời mở của nút và lời kết, không hơn"
+    g = gt([nut()])
+    asyncio.run(engine.ham_nong(g, engine.Log()))
+    # Chỉ chữ BIẾT TRƯỚC: lời mở, lời kết, lời cố định, hai bậc đọc chậm. Không có nhánh dung/sai/lac_de do LLM sinh.
+    assert set(goi) == {g["nut"][0]["bot"], g["ket"], engine.DOI_CAU, engine.QUA_CAU, engine.ON_BU,
+                        engine.cau_cham(g["nut"][0]["muc_tieu"]), engine.cau_cham2(g["nut"][0]["muc_tieu"])}
