@@ -183,7 +183,7 @@
   .muc-thap { color: var(--muted); }
 
   /* ---------- Content: danh sách + trình sửa ---------- */
-  .noidung-sp { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: var(--s5); align-items: start; }
+  .noidung-sp { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: var(--s5); align-items: start; }
   .ds-khung { position: sticky; top: var(--s4); background: var(--surface); border: 1px solid var(--line);
               border-radius: var(--r-card); box-shadow: var(--sh-1); display: flex; flex-direction: column;
               max-height: calc(100vh - 32px); }
@@ -201,7 +201,11 @@
   .sp.on { background: var(--sys-bg); border-color: var(--sys); }
   .sp .d1 { display: flex; align-items: flex-start; gap: var(--s2); }
   .sp .d1 b { flex: 1; font-weight: 800; font-size: var(--fs-sm); color: var(--ink); line-height: 1.35; }
-  .sp .d2 { display: flex; gap: var(--s2); align-items: center; margin-top: 4px; font-size: var(--fs-xs); color: var(--muted); font-weight: 600; }
+  .sp .d2 { display: flex; gap: var(--s1) var(--s2); align-items: center; flex-wrap: wrap; margin-top: 6px; font-size: var(--fs-xs); color: var(--muted); font-weight: 600; }
+  .sp .d3 { margin-top: 4px; font-size: var(--fs-xs); color: var(--muted); font-weight: 600; line-height: 1.4; }
+  .sp .d3 span { white-space: nowrap; }
+  .sp .d3 span + span::before { content: " · "; }
+  .sp .d1 .nh { flex: none; }
   .ds-cuoi { padding: var(--s2) var(--s4); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--muted); font-weight: 600; }
 
   .sua-dau { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: var(--s1) 0 var(--s3); margin-bottom: var(--s1); }
@@ -209,7 +213,18 @@
   .sua-ten { display: flex; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; margin-bottom: var(--s3); }
   .sua-ten h2 { font-size: var(--fs-xl); font-weight: 800; letter-spacing: -.01em; min-width: 0; overflow-wrap: anywhere; }
   .lenh { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
-  .lenh .gach { width: 1px; align-self: stretch; background: var(--line); margin: 0 var(--s1); }
+  .lenh .gach { display: none; }
+  .lenh .nhom-xb { order: 1; }
+  .lenh .lenh-ngat { order: 2; flex: 0 0 100%; height: 0; margin: calc(var(--s1) * -1) 0 0; }
+  .lenh > button:not(#bLuu) { order: 3; }
+  #theKt .o-kt { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #theKt .o-kt .rong2-kt { grid-column: 1 / -1; }
+  #fDoiTuong { min-height: 64px; }
+  .sp-lui { display: none; margin: 0 0 var(--s3); min-height: var(--tap); }
+  .skel { display: grid; gap: var(--s3); }
+  .skel-d { height: 14px; border-radius: 8px; background: linear-gradient(90deg, var(--surface-3) 25%, var(--surface-2) 50%, var(--surface-3) 75%); background-size: 200% 100%; }
+  .skel-to { height: 28px; width: 55%; } .skel-vua { width: 80%; } .skel-nut { height: 40px; width: 90px; } .skel-cao { height: 96px; }
+  @media (prefers-reduced-motion: no-preference) { .skel-d { animation: skelChay 1.3s linear infinite; } @keyframes skelChay { to { background-position: -200% 0; } } }
 
   .o4 { display: grid; grid-template-columns: 150px minmax(0, 1fr) 100px 190px; gap: var(--s3); }
   details.gon > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: var(--s2) var(--s3);
@@ -474,7 +489,7 @@
 
   /* ---------- tablet / hẹp ---------- */
   @media (max-width: 1180px) {
-    .noidung-sp { grid-template-columns: 280px minmax(0, 1fr); gap: var(--s4); }
+    .noidung-sp { grid-template-columns: 320px minmax(0, 1fr); gap: var(--s4); }
     .o4 { grid-template-columns: 130px minmax(0, 1fr) 90px; }
     .o4 > :last-child { grid-column: 1 / -1; }
   }
@@ -523,6 +538,13 @@
     .bang td .ma-chu { white-space: normal; }
     .noidung-sp { grid-template-columns: 1fr; }
     .ds-khung { position: static; max-height: 340px; }
+    #khungSp .ds-khung { max-height: none; }
+    #khungSp #dsSp { overflow: visible; }
+    #khungSp .noidung-sp.man-ct .ds-khung { display: none; }
+    #khungSp .noidung-sp:not(.man-ct) > section { display: none; }
+    #khungSp .noidung-sp.man-ct .sp-lui { display: inline-flex; }
+    .lenh .lenh-ngat { display: none; }
+    .lenh .nhom-xb { order: 9; }
     .sua-dau { position: static; }
     .o4, .o2, .o3, .dong-form, .nguong { grid-template-columns: 1fr; }
     .o4 > :last-child { grid-column: auto; }
@@ -651,6 +673,12 @@
           </aside>
 
           <section aria-label="Trình sửa sản phẩm" style="min-width:0">
+            <button type="button" class="sp-lui" id="spLui"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="m15 6-6 6 6 6"/></svg>Danh sách sản phẩm</button>
+            <div id="spSkel" class="the skel" hidden aria-hidden="true">
+              <div class="skel-d skel-to"></div><div class="skel-d skel-vua"></div>
+              <div class="hang"><div class="skel-d skel-nut"></div><div class="skel-d skel-nut"></div><div class="skel-d skel-nut"></div></div>
+              <div class="skel-d"></div><div class="skel-d skel-vua"></div><div class="skel-d skel-cao"></div>
+            </div>
             <div id="theMoi" class="the" hidden>
               <div class="the-dau"><h3>Sản phẩm mới</h3><span class="phu">loại khoá không đổi được sau khi đã có bài</span></div>
               <div class="o-kt">
@@ -686,17 +714,17 @@
                   </div>
                   <div class="lenh" role="toolbar" aria-label="Lệnh sản phẩm">
                     <button class="chinh" id="bLuu">Lưu</button>
-                    <span class="gach" aria-hidden="true"></span>
+                    <span class="nhom-xb">
+                      <button class="luc" id="bXb">Xuất bản…</button>
+                      <button id="bHuyXb" hidden>Gỡ xuất bản…</button>
+                    </span>
+                    <span class="lenh-ngat" aria-hidden="true"></span>
                     <button class="sys" id="bSinh"><svg width="16" height="16" aria-hidden="true"><use href="#i-sao"/></svg><span id="bSinhChu">Sinh bài từ Master Prompt</span></button>
                     <button class="sys-nhe" id="bTd" hidden title="Xem kết quả thẩm định: kiểm tự động, tiêu chí, vấn đề, lịch sử">Thẩm định</button>
                     <button class="sys-nhe" id="bThu">Chạy thử</button>
                     <button class="sys-nhe" id="bKtXem" hidden>Xem thử trang</button>
                     <button id="bHamNong">Hâm nóng cache</button>
                     <button id="bSoDo" title="Sức khoẻ từng nút và hàng chờ chấm oan của sản phẩm này">Số đo</button>
-                    <span class="nhom-xb">
-                      <button class="luc" id="bXb">Xuất bản…</button>
-                      <button id="bHuyXb" hidden>Gỡ xuất bản…</button>
-                    </span>
                   </div>
                   <div class="ghi-chu" id="gyLlm" hidden>Soạn và dịch bằng ChatGPT / Claude Code của giáo viên (cổng /mcp-soan). Ở đây chỉ xem và chỉnh tay.</div>
                 </div>
@@ -712,7 +740,7 @@
                   <div><label for="fSoNut">Số nút</label><input id="fSoNut" type="number" min="2" max="20" value="8"></div>
                   <div><label for="fNhom">Nhóm (L1)</label><select id="fNhom"></select></div>
                 </div>
-                <div class="o2" style="margin-top:var(--s3)">
+                <div style="margin-top:var(--s3)">
                   <div><label for="fKieu">Loại khoá</label>
                     <select id="fKieu" aria-describedby="fKieuGy">
                       <option value="">Luyện nói — mỗi nút một câu mẫu</option>
@@ -728,13 +756,13 @@
                   <div><label for="fLv">Lĩnh vực</label>
                     <select id="fLv"><option value="tai_chinh">Tài chính</option><option value="y_te">Y tế</option><option value="khac">Khác</option></select></div>
                   <div><label for="fNguon">Ngôn ngữ nguồn</label><input id="fNguon" maxlength="3" spellcheck="false" placeholder="vi" aria-describedby="fNguonGy"></div>
-                  <div><label for="fPpMd">Phương pháp mặc định</label><select id="fPpMd"></select></div>
-                  <div><label for="fChuaDich">Điểm kiểm chưa có bản dịch đã duyệt</label>
+                  <div class="rong2-kt"><label for="fPpMd">Phương pháp mặc định</label><select id="fPpMd"></select></div>
+                  <div class="rong2-kt"><label for="fChuaDich">Điểm kiểm chưa có bản dịch đã duyệt</label>
                     <select id="fChuaDich"><option value="chan">Ẩn đi, dạy bằng lời (chặn)</option><option value="hien_nguon">Hiện bằng ngôn ngữ nguồn</option></select></div>
                 </div>
                 <div class="goi-y" id="fNguonGy">Chữ trơn trong kịch bản được hiểu là ngôn ngữ nguồn.</div>
                 <div style="margin-top:var(--s3)"><label for="fDoiTuong">Đối tượng học viên</label>
-                  <input id="fDoiTuong" placeholder="Người đi làm mới bắt đầu tự quản lý tiền"></div>
+                  <textarea id="fDoiTuong" rows="2" placeholder="Người đi làm mới bắt đầu tự quản lý tiền"></textarea></div>
                 <div style="margin-top:var(--s3)"><label for="fAnToan">Khối an toàn — hiện ở đầu mọi trang học, học viên không đóng được</label>
                   <textarea id="fAnToan" rows="2" aria-describedby="fAnToanGy"></textarea>
                   <div class="goi-y" id="fAnToanGy">Viết bằng ngôn ngữ nguồn; bản dịch sửa ở tab «Bản dịch» của kịch bản. Để trống thì trang không có khối an toàn.</div></div>
@@ -1238,6 +1266,7 @@
     else if (m.type === "dang") { dangCho(m.text); khoa(true); }
     else if (m.type === "loi") {
       bao(m.text, "loi"); khoa(false);
+      if (!$("spSkel").hidden) { skelSp(false); veMan(); }
       if (choChapNhan) { choChapNhan = null; veOan(); }
       if (kt.choLuu) { kt.choLuu = false; kt.sauLuu = null; kt.loiCuoi = m.text; ktHienLoi(m.text); }
       if (ppUi.cho) { ppUi.cho = false; ppUi.loi = m.text; var el = $("ppLoi"); if (el) { hienDsLoi(el, m.text); el.scrollIntoView({ block: "nearest" }); } }
@@ -1312,6 +1341,27 @@
 
   // ---------- danh sách sản phẩm ----------
   var locTt = "";
+  // Điện thoại: hai màn — danh sách -> chi tiết (CSS chỉ ≤820px; trên máy tính lớp này vô hại)
+  function manCt(bat) { var e = $("khungSp").querySelector(".noidung-sp"); if (e) e.classList.toggle("man-ct", !!bat); }
+  var skelTm = null;
+  function skelSp(bat) {
+    clearTimeout(skelTm);
+    $("spSkel").hidden = !bat;
+    if (bat) { skelTm = setTimeout(function () { skelSp(false); veMan(); }, 8000); return; }
+  }
+  /** Hiện lại màn đúng với trạng thái (sau khi bỏ skeleton mà không có dữ liệu mới). */
+  function veMan() {
+    var moi = !$("theMoi").hidden;
+    $("form").hidden = !sp || moi; $("trong").hidden = !!sp || moi;
+    manCt(!!sp || moi);
+  }
+  function moSpTuDs(ma) {
+    bao("");
+    if (!ws || ws.readyState !== 1) { guiWs({ type: "doc", ma: ma }); return; }
+    $("trong").hidden = true; $("form").hidden = true; $("theMoi").hidden = true;
+    skelSp(true); manCt(true); window.scrollTo(0, 0);
+    guiWs({ type: "doc", ma: ma });
+  }
   function veDs() {
     var q = ($("timSp").value || "").trim().toLowerCase(), h = "", n = 0;
     dsSp.forEach(function (d) {
@@ -1325,10 +1375,10 @@
         + '<span class="d1"><b>' + esc(d.ten || d.ma) + "</b>" + nhanTt(d) + "</span>"
         + '<span class="d2"><span class="ma">' + esc(d.ma) + "</span>"
         + (d.kieu === "kien_thuc" ? '<span class="nh sy tron">kiến thức</span>' : "")
-        + nhanTdHtml(d)
-        + (d.so_nut || 0) + " nút"
-        + (d.tac_gia_ten ? " · GV " + esc(d.tac_gia_ten) : "")
-        + (d.sua_luc ? " · " + esc(chuNgay(d.sua_luc)) : "") + "</span></button>";
+        + nhanTdHtml(d) + "</span>"
+        + '<span class="d3"><span>' + (d.so_nut || 0) + " nút</span>"
+        + (d.tac_gia_ten ? "<span>GV " + esc(d.tac_gia_ten) + "</span>" : "")
+        + (d.sua_luc ? "<span>" + esc(chuNgay(d.sua_luc)) + "</span>" : "") + "</span></button>";
     });
     $("dsSp").innerHTML = h || (dsSp.length
       ? '<div class="trong-tt"><b>Không có kết quả</b><p>Đổi từ khoá hoặc bộ lọc.</p></div>'
@@ -1338,10 +1388,10 @@
     [].forEach.call($("dsSp").querySelectorAll(".sp"), function (e) {
       e.onclick = function () {
         if (ktBan() && sp && e.dataset.ma !== sp.ma) {
-          xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: "Kịch bản của " + sp.ma + " có thay đổi chưa lưu. Bỏ và mở sản phẩm khác?", ok: "Bỏ và mở", kieu: "nguy", huy: "Ở lại sửa" }, function () { bao(""); guiWs({ type: "doc", ma: e.dataset.ma }); });
+          xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: "Kịch bản của " + sp.ma + " có thay đổi chưa lưu. Bỏ và mở sản phẩm khác?", ok: "Bỏ và mở", kieu: "nguy", huy: "Ở lại sửa" }, function () { moSpTuDs(e.dataset.ma); });
           return;
         }
-        bao(""); guiWs({ type: "doc", ma: e.dataset.ma });
+        moSpTuDs(e.dataset.ma);
       };
     });
   }
@@ -1356,6 +1406,7 @@
 
   // ---------- một sản phẩm ----------
   function veSp() {
+    skelSp(false); manCt(true);
     $("trong").hidden = true; $("form").hidden = false; $("theMoi").hidden = true;
     veFormKt();
     $("fMa").value = sp.ma || ""; $("fTen").value = sp.ten || "";
@@ -1746,6 +1797,7 @@
     moiMo();
   };
   function moiMo() {
+    skelSp(false); manCt(true); window.scrollTo(0, 0);
     $("trong").hidden = true; $("form").hidden = true; $("theMoi").hidden = false;
     var s = $("mNhom");
     s.replaceChildren();
@@ -1758,6 +1810,20 @@
   $("bHuySp").onclick = function () {
     $("theMoi").hidden = true;
     if (sp) $("form").hidden = false; else $("trong").hidden = false;
+    manCt(false);
+  };
+  /** Điện thoại: nút quay lại danh sách; có thay đổi chưa lưu thì hỏi trước. */
+  $("spLui").onclick = function () {
+    function lui() {
+      manCt(false);
+      var on = $("dsSp").querySelector(".sp.on");
+      if (on) on.scrollIntoView({ block: "center" }); else window.scrollTo(0, 0);
+    }
+    if (ktBan() && sp && $("theMoi").hidden) {
+      xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: "Kịch bản của " + sp.ma + " có thay đổi chưa lưu. Bỏ và quay lại danh sách?", ok: "Bỏ và quay lại", kieu: "nguy", huy: "Ở lại sửa" }, lui);
+      return;
+    }
+    lui();
   };
   $("bTaoSp").onclick = function () {
     var ma = $("mMa").value.trim(), ten = $("mTen").value.trim();
@@ -1854,7 +1920,7 @@
       nhap: { nhan: "Gõ «" + ma + "» để xác nhận", khop: ma }, ok: "Xoá vĩnh viễn", kieu: "nguy" },
       function () {
         guiWs({ type: "xoa", ma: ma });
-        sp = null; $("form").hidden = true; $("trong").hidden = false; veDs();
+        sp = null; $("form").hidden = true; $("trong").hidden = false; manCt(false); veDs();
       });
   };
   $("bLamMoiTd").onclick = function () { guiWs({ type: "tien_do" }); };
