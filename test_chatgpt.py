@@ -731,7 +731,7 @@ def test_check_answer_khong_node_id_dung_nut_hien_tai(ung_dung):
             r = await tool(c, tok, "check_answer", {"lesson": "EN-T", "answer": "A table for two, please"})
             assert not r["isError"] and r["structuredContent"]["node_id"] == "n01" and r["structuredContent"]["ket_qua"] == "dung"
             s = (await tool(c, tok, "start_lesson", {"lesson": "EN-T"}))["structuredContent"]
-            assert s["vi_tri"] == 0
+            assert s["vi_tri"] == 1                 # #85: con trỏ phiên (đã đúng n01 chưa lưu) → câu 2
             # học tới câu 2 thì nút hiện tại là n02 — cùng chỗ start_lesson báo
             hv = kho.hv_tu_ma(ma)[0]
             ban = s["ban"]
@@ -821,4 +821,93 @@ def test_check_answer_luu_ngay_hoc_thu(ung_dung):
             kq = [(await goi_tool("check_answer", lesson="EN-GV-5", node_id=f"m{i + 1}", learner_said=_CAU[i]))["structuredContent"]["luu_ngay"]
                   for i in range(3)]
             assert kq == [False, False, True]
+    chay(f())
+
+
+# ---------------------------------------------------------------- #85: không node_id, không save → vẫn chấm đúng nút (con trỏ phiên)
+
+def _chuoi_khong_node_id(goi_tool, ma_bai):
+    """3 câu đúng liên tiếp KHÔNG node_id, KHÔNG save; trả về các kết quả."""
+    return [goi_tool("check_answer", lesson=ma_bai, learner_said=_CAU[i]) for i in range(3)]
+
+
+def test_khong_node_id_khong_save_cham_dung_nut_lan_luot(ung_dung):
+    kho.ghi_sp({"ma": "EN-5", "ten": "Năm câu", "giaotrinh": GT5})
+    kho.xuat_ban("EN-5")
+
+    async def f():
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma_cua("Bé Na")))[0]["access_token"]
+
+            async def ca(**a):
+                r = await tool(c, tok, "check_answer", {"lesson": "EN-5", **a})
+                assert not r["isError"]
+                return r
+            s = await tool(c, tok, "start_lesson", {"lesson": "EN-5"})
+            assert "node_id=m1" in s["content"][0]["text"]
+            r1 = await ca(learner_said=_CAU[0])
+            r2 = await ca(learner_said=_CAU[1])
+            sai = await ca(learner_said="banana")          # sai: không nhích, lượt sau vẫn node m3
+            assert sai["structuredContent"]["node_id"] == "m3" and sai["structuredContent"]["ket_qua"] == "sai"
+            assert sai["structuredContent"]["node_id_ke"] == "m3" and "node_id=m3" in sai["content"][0]["text"]
+            r3 = await ca(learner_said=_CAU[2])
+            ids = [r["structuredContent"]["node_id"] for r in (r1, r2, r3)]
+            assert ids == ["m1", "m2", "m3"] and all(r["structuredContent"]["ket_qua"] == "dung" for r in (r1, r2, r3))
+            assert [r["structuredContent"]["node_id_ke"] for r in (r1, r2, r3)] == ["m2", "m3", "m4"]
+            assert "node_id=m2" in r1["content"][0]["text"]
+            assert [r["structuredContent"]["luu_ngay"] for r in (r1, r2, r3)] == [False, False, True]
+            assert "từ câu 1 đến câu 3" in r3["content"][0]["text"]
+            assert kho.doc_td(kho.hv_tu_ma(ma_cua("Bé Na"))[0], "EN-5")["nut_i"] == 0        # chưa lưu gì
+            # start_lesson giữa chừng báo đúng câu đang học
+            s = (await tool(c, tok, "start_lesson", {"lesson": "EN-5"}))
+            assert s["structuredContent"]["vi_tri"] == 3 and "node_id=m4" in s["content"][0]["text"]
+            luot = [{"node_id": f"m{i + 1}", "learner_said": _CAU[i]} for i in range(3)]
+            sv = (await tool(c, tok, "save_progress", {"lesson": "EN-5", "attempts": luot}))["structuredContent"]
+            assert sv["da_luu"] and sv["vi_tri_tiep"] == 3
+            r4 = await ca(learner_said=_CAU[3])            # sau khi lưu vẫn đúng nút, không luu_ngay
+            assert r4["structuredContent"]["node_id"] == "m4" and not r4["structuredContent"]["luu_ngay"]
+            r5 = await ca(learner_said=_CAU[4])
+            assert r5["structuredContent"]["node_id"] == "m5" and r5["structuredContent"]["node_id_ke"] == ""
+            assert r5["structuredContent"]["luu_ngay"] and "từ câu 4 đến câu 5" in r5["content"][0]["text"]
+            assert "node_id=" not in r5["content"][0]["text"]
+            sv = (await tool(c, tok, "save_progress", {"lesson": "EN-5", "attempts": [
+                {"node_id": f"m{i + 1}", "learner_said": _CAU[i]} for i in (3, 4)]}))["structuredContent"]
+            assert sv["xong"]
+            r = await ca(learner_said=_CAU[0])             # bài đã xong → học lại từ đầu, con trỏ cũ không dính
+            assert r["structuredContent"]["node_id"] == "m1"
+    chay(f())
+
+
+def test_con_tro_het_han_va_khac_ban(ung_dung):
+    import time
+    hv = "hv-ct"
+    kho.ghi_con_tro(hv, "EN-5", 1, 3)
+    assert kho.doc_con_tro(hv, "EN-5", 1) == 3 and kho.doc_con_tro(hv, "EN-5", 2) == 0
+    kho._ghi_json(kho._p_con_tro(hv, "EN-5"), {"i": 3, "ban": 1,
+                  "luc": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 13 * 3600))})
+    assert kho.doc_con_tro(hv, "EN-5", 1) == 0
+
+
+def test_khong_node_id_khong_save_hoc_thu(ung_dung):
+    from test_soan_mcp import rpc, token_gv
+    gv = kho.tao_gv("Cô Lan")
+    kho.ghi_sp({"ma": "EN-GV-5", "ten": "Nháp", "tac_gia": gv["id"], "giaotrinh": GT5})
+
+    async def f():
+        async with khach(ung_dung) as c:
+            t = (await token_gv(c, gv["ma"]))["access_token"]
+
+            async def goi_tool(ten, **a):
+                return (await rpc(c, t, "tools/call", {"name": ten, "arguments": a}, duong="/mcp-soan")).json()["result"]
+            await goi_tool("start_lesson", lesson="EN-GV-5")
+            rs = [(await goi_tool("check_answer", lesson="EN-GV-5", answer=_CAU[i])) for i in range(3)]
+            sc = [r["structuredContent"] for r in rs]
+            assert [x["node_id"] for x in sc] == ["m1", "m2", "m3"] and [x["luu_ngay"] for x in sc] == [False, False, True]
+            assert [x["node_id_ke"] for x in sc] == ["m2", "m3", "m4"]
+            assert "từ câu 1 đến câu 3" in rs[2]["content"][0]["text"]
+            sv = (await goi_tool("save_progress", lesson="EN-GV-5", attempts=[
+                {"node_id": f"m{i + 1}", "learner_said": _CAU[i]} for i in range(3)]))["structuredContent"]
+            assert sv["vi_tri_tiep"] == 3
+            r = (await goi_tool("check_answer", lesson="EN-GV-5", answer=_CAU[3]))["structuredContent"]
+            assert r["node_id"] == "m4" and not r["luu_ngay"]
     chay(f())

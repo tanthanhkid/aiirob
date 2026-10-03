@@ -246,6 +246,15 @@ def _vi_tri(td: dict, ban: int, so_nut: int) -> tuple[int, bool]:
     return max(0, min(td.get("nut_i", 0), so_nut - 1)), False
 
 
+def _vi_tri_phien(n: dict, sp: dict, td: dict, ban: int, so_nut: int) -> int:
+    """Nút phải chấm / học tiếp = max(`nut_i` đã lưu, con trỏ phiên) (#85). Bài đã xong (học lại từ đầu)
+    thì con trỏ cũ không tính."""
+    i, xong = _vi_tri(td, ban, so_nut)
+    if xong:
+        return 0
+    return max(i, min(kho.doc_con_tro(n["hv"], sp["ma"], ban), so_nut - 1))
+
+
 def khoi_van(sp: dict) -> str:
     import khoi
     return khoi.thanh_van(kho.khoi_cho(sp)[0])
@@ -331,6 +340,7 @@ class KetQua(BaseModel):
     chap_nhan: list[str] = Field(default_factory=list)
     loi_thuong_gap: list[str] = Field(default_factory=list)
     nut_ke: Nut | None = Field(default=None, description="Next spoken item when ket_qua is dung; null at the end.")
+    node_id_ke: str = Field(default="", description="Spoken lessons: node_id to pass to the NEXT check_answer (next item when dung, the same item when sai, empty at the end).")
     het_bai: bool = False
     checkpoint_id: str | None = Field(default=None, description="Knowledge courses: the checkpoint graded.")
     hieu_la: str | None = Field(default=None, description="Knowledge courses: how the server understood the answer. If wrong, confirm with the learner.")
@@ -823,7 +833,9 @@ def start_lesson(
                + ("Đã xong cả khoá; có thể ôn lại bằng get_step với node_id." if xong else f"Đang ở phần {i + 1}.")
                + " Gọi get_step để lấy bước học, dạy theo cach_day.")
         return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
-    vi_tri, xong_truoc = _vi_tri(kho.doc_td(n["hv"], sp["ma"]), ban, len(gt["nut"]))
+    td_ = kho.doc_td(n["hv"], sp["ma"])
+    vi_tri, xong_truoc = _vi_tri(td_, ban, len(gt["nut"]))
+    vi_tri = _vi_tri_phien(n, sp, td_, ban, len(gt["nut"])) if not xong_truoc else vi_tri
     ca = engine.ca_tinh_tu_sp(sp)
     tre_em = ca["tre_em"]
     kieu, mo = loi_day.mo_buoi(ca["xung_ho"], tre_em, vi_tri, xong_truoc)
@@ -835,6 +847,7 @@ def start_lesson(
     tom = (f"MỞ BUỔI: nói nguyên văn «{mo}» rồi đọc ngay lời bot của câu {vi_tri + 1} (cùng một lượt). "
            f"Bài «{gt.get('ten', '')}», {len(gt['nut'])} câu. "
            + (f"Học tiếp từ câu {vi_tri + 1}." if vi_tri else "Bắt đầu từ câu 1.")
+           + f" Câu đang học có node_id={gt['nut'][vi_tri]['id']}; mỗi lượt check_answer sẽ báo node_id của câu kế."
            + " Dạy theo trường cach_day, nhớ LUẬT AN TOÀN (bé nói địa chỉ/số điện thoại thì dặn nhẹ không cần nói)"
            + (" và LUẬT ƯU TIÊN (ậm ừ «dạ» không phải câu trả lời: không khen, không check_answer)." if tre_em else "."))
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
@@ -919,7 +932,7 @@ def check_answer(
     n_, sp, gt, _ban = nc
     if not node_id:       # #79: ChatGPT hay bỏ node_id → nút hiện tại, đúng chỗ start_lesson / get_step vừa báo (không lộ đáp án)
         td_ = kho.doc_td(n_["hv"], sp["ma"])
-        i_ = (dao_dien.vi_tri(gt, td_, _ban) if kien_thuc.la_kien_thuc(sp) else _vi_tri(td_, _ban, len(gt["nut"])))[0]
+        i_ = dao_dien.vi_tri(gt, td_, _ban)[0] if kien_thuc.la_kien_thuc(sp) else _vi_tri_phien(n_, sp, td_, _ban, len(gt["nut"]))
         node_id = gt["nut"][i_]["id"]
     if kien_thuc.la_kien_thuc(sp):
         l = kien_thuc.chuan_lang(lang, sp)
@@ -948,11 +961,19 @@ def check_answer(
     dung = c["ket_qua"] == "dung"
     goi = {} if dung else loi_day.goi_y_sai(learner_said, nut, xh)       # tất định, không LLM
     # #83: check_answer là tool ĐỌC nên không lưu; nhưng bé bỏ đi giữa buổi thì mất hết ⇒ báo ChatGPT lúc cần gọi save_progress.
-    # Mốc lưu = nut_i đã lưu (chỉ tiến qua save_progress): số câu đạt chưa lưu = i + 1 - nut_i.
-    luu_tu = _vi_tri(kho.doc_td(n_["hv"], sp["ma"]), _ban, len(gt["nut"]))[0]
-    chua_luu = i + 1 - luu_tu
+    # Mốc lưu = nut_i đã lưu (chỉ tiến qua save_progress); số câu đạt chưa lưu = con trỏ - nut_i.
+    td_ = kho.doc_td(n_["hv"], sp["ma"])
+    luu_tu = _vi_tri(td_, _ban, len(gt["nut"]))[0]
+    # #85: tool ĐỌC này chạm con trỏ phiên vì `nut_i` chỉ nhích khi save_progress; thiếu nó, ChatGPT bỏ node_id
+    # sẽ bị chấm mãi câu đã lưu. Con trỏ không phải tiến độ (không lượt/Leitner/nut_i) nên không cần duyệt.
+    con_tro = 0 if td_.get("xong") and td_.get("ban") == _ban else kho.doc_con_tro(n_["hv"], sp["ma"], _ban)
+    if dung:
+        con_tro = max(con_tro, i + 1)
+        kho.ghi_con_tro(n_["hv"], sp["ma"], _ban, con_tro)
+    chua_luu = max(con_tro, luu_tu) - luu_tu
     luu_ngay = dung and chua_luu >= 1 and (ke is None or chua_luu >= LUU_MOI_CAU)
-    kq = KetQua(node_id=node_id, **c, muc_tieu=nut["muc_tieu"], chap_nhan=nut.get("chap_nhan", []), luu_ngay=luu_ngay,
+    node_ke = (gt["nut"][i + 1]["id"] if i + 1 < len(gt["nut"]) else "") if dung else node_id
+    kq = KetQua(node_id=node_id, node_id_ke=node_ke, **c, muc_tieu=nut["muc_tieu"], chap_nhan=nut.get("chap_nhan", []), luu_ngay=luu_ngay,
                 loi_thuong_gap=nut.get("loi_thuong_gap", []) if not dung else [],
                 nut_ke=_n(ke) if ke else None, het_bai=dung and ke is None,
                 khen=loi_day.khen(nut, i, xh) if dung else "", **goi)
@@ -964,6 +985,8 @@ def check_answer(
             tom += f" LƯU NGAY: gọi save_progress với các lượt chưa lưu (từ câu {luu_tu + 1} đến câu {i + 1}), rồi mới đọc câu tiếp."
     else:
         tom += f" Gợi ý: «{kq.goi_y}» Kết lượt bằng lời mời: «{kq.moi_noi_lai}»"
+    if node_ke:
+        tom += f" Lượt sau truyền node_id={node_ke}."
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
 
 
@@ -1011,6 +1034,8 @@ def save_progress(
     xong = nut_i >= len(gt["nut"])
     td, trung = kho.ghi_loat(n["hv"], sp["ma"], ban, luot, nut_i, xong, khoa=idempotency_key)
     tiep, xong = _vi_tri(td, ban, len(gt["nut"]))
+    # #85: con trỏ phiên nhất quán với bản lưu: hết bài thì về 0 (học lại), không thì không thấp hơn nut_i.
+    kho.ghi_con_tro(n["hv"], sp["ma"], ban, 0 if xong else max(td.get("nut_i", 0), kho.doc_con_tro(n["hv"], sp["ma"], ban)))
     kq = DaLuu(da_luu=True, trung_lap=trung, so_luot_moi=0 if trung else len(luot),
                tong_nut=len(gt["nut"]), vi_tri_tiep=tiep, xong=xong)
     tom = "Đã lưu." + (" Xong cả bài." if xong else f" Lần sau học tiếp từ câu {tiep + 1}.")

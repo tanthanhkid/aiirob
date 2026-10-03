@@ -174,3 +174,7 @@ Cần cải thiện:
     lúc đó nút gửi đã thành nút dừng ⇒ `click()` chờ 30 s rồi văng, script chết giữa buổi (lượt 6 lần
     nghiệm thu). Chỉ bấm khi nút gửi CÓ và đang hiện (`count() and is_visible()`), bọc try; và chờ ô
     nhập đứng yên ~1,5 s trước khi kết luận "chưa gửi".
+19. **Hai bản sửa đúng riêng lẻ có thể sai khi gộp** (#79 + #83 ⇒ hồi quy #85): test đơn vị của #79
+    có `save_progress` giữa các lượt nên không thấy vị trí mặc định đứng yên. Sau mỗi vòng sửa phải
+    chạy lại trên ChatGPT thật ĐÚNG chuỗi thao tác thật (nhiều lượt liền, không lưu giữa chừng), không
+    chỉ lượt vừa sửa.
