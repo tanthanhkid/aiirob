@@ -220,6 +220,33 @@
   #theKt .o-kt { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #theKt .o-kt .rong2-kt { grid-column: 1 / -1; }
   #fDoiTuong { min-height: 64px; }
+  .thanh-luu { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4);
+               background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-card); box-shadow: var(--sh-2); margin: var(--s3) 0 0; }
+  .thanh-luu .gian { flex: 1; }
+  .thanh-luu .tt-luu { font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
+  .thanh-luu.ban .tt-luu { color: var(--warn-ink); }
+  .thanh-luu.ban .tt-luu::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--warn-mark); margin-right: 8px; }
+  textarea.ndK { min-height: 64px; overflow: hidden; }
+  .o-mk { position: relative; }
+  .o-mk input { padding-right: 48px; }
+  .o-mk button { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); min-height: 36px; width: 40px; padding: 0; border: 0; background: transparent; color: var(--ink-2); }
+  .o-mk button:hover:not(:disabled) { background: var(--surface-3); border: 0; }
+  .mk-do { display: flex; align-items: center; gap: var(--s2); margin-top: 6px; font-size: var(--fs-xs); color: var(--muted); font-weight: 600; }
+  .mk-bar { display: inline-flex; gap: 3px; flex: none; }
+  .mk-bar i { width: 22px; height: 6px; border-radius: 3px; background: var(--surface-3); }
+  .mk-do[data-m="1"] .mk-bar i:nth-child(1) { background: var(--err-mark); }
+  .mk-do[data-m="2"] .mk-bar i:nth-child(-n+2) { background: var(--warn-mark); }
+  .mk-do[data-m="3"] .mk-bar i { background: var(--ok-mark); }
+  .mk-do[data-m="1"] .mk-chu { color: var(--err-ink); } .mk-do[data-m="2"] .mk-chu { color: var(--warn-ink); } .mk-do[data-m="3"] .mk-chu { color: var(--ok-ink); }
+  .bang-tk .chip-q, .bang-pha .chip-q { display: inline-block; margin: 0 4px 4px 0; }
+  .bang-tk .ma-chu { white-space: normal; overflow-wrap: anywhere; letter-spacing: .02em; }
+  .bang-tk td, .bang-tk th { padding-left: var(--s2); padding-right: var(--s2); }
+  .bang-tk td:nth-child(4) { max-width: 170px; }
+  .bang-pha td, .bang-pha th { padding-left: var(--s2); padding-right: var(--s2); }
+  .pha-n { color: var(--muted); font-weight: 800; margin-right: 6px; }
+  @media (min-width: 821px) { .bang-tk td .hang { flex-direction: column; align-items: stretch; gap: 4px; flex-wrap: nowrap; } }
+  .o-kt.tk-o { align-items: start; }
+  .mk-do .mk-chu { flex: 1; min-width: 0; }
   .sp-lui { display: none; margin: 0 0 var(--s3); min-height: var(--tap); }
   .skel { display: grid; gap: var(--s3); }
   .skel-d { height: 14px; border-radius: 8px; background: linear-gradient(90deg, var(--surface-3) 25%, var(--surface-2) 50%, var(--surface-3) 75%); background-size: 200% 100%; }
@@ -841,6 +868,11 @@
             <span>Khối <b>Khoá</b> là sàn an toàn: sản phẩm không ghi đè được. Hai khối an toàn luôn ở trạng thái Khoá. <b>Cho phép ghi đè</b>: sản phẩm được viết lại khối đó; <b>Kế thừa</b>: dùng nguyên nội dung của nhóm.</span></div>
           <div id="nhKhoi"><div class="trong-tt"><b>Chưa có nhóm</b><p>Nối máy chủ để nạp danh sách nhóm.</p></div></div>
         </div>
+        <div class="thanh-luu" id="nhThanh" role="region" aria-label="Lưu nhóm">
+          <span class="tt-luu" id="nhTt" role="status">Chưa có thay đổi</span>
+          <span class="gian"></span>
+          <button class="chinh" id="bLuuNh2" type="button">Lưu nhóm</button>
+        </div>
       </div>
 
       <!-- ===================== LEARNERS / TIẾN ĐỘ ===================== -->
@@ -960,11 +992,13 @@
         <div class="the">
           <div class="the-dau"><h3>Tạo tài khoản</h3><span class="phu">tên đăng nhập + mật khẩu; hệ thống tự nhận vai khi đăng nhập</span></div>
           <div class="ghi-chu" style="margin:0 0 var(--s3)"><span>Học viên và giáo viên dùng chung app AiiRob trong ChatGPT; đăng nhập bằng tài khoản này, hệ thống tự nhận vai.</span></div>
-          <div class="o-kt">
+          <div class="o-kt tk-o">
             <div><label for="tkTen">Tên đăng nhập</label><input id="tkTen" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="be.an"></div>
             <div><label for="tkHienTen">Tên hiển thị</label><input id="tkHienTen" maxlength="60" autocomplete="off" placeholder="Bé An"></div>
             <div class="rong2-kt"><label for="tkMk">Mật khẩu (từ 6 ký tự)</label>
-              <div class="hang" style="flex-wrap:nowrap"><input id="tkMk" type="password" minlength="6" autocomplete="new-password" style="flex:1;min-width:0"><button type="button" class="nho" id="bTkHien" aria-pressed="false">Hiện</button></div></div>
+              <div class="o-mk"><input id="tkMk" type="password" minlength="6" autocomplete="new-password" aria-describedby="tkMkGy">
+                <button type="button" id="bTkHien" aria-pressed="false" aria-label="Hiện mật khẩu" title="Hiện mật khẩu"><svg id="tkMat" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path id="tkGach" d="m4 4 16 16" hidden/></svg></button></div>
+              <div class="mk-do" id="tkMkGy"><span class="mk-bar" aria-hidden="true"><i></i><i></i><i></i></span><span class="mk-chu">Từ 6 ký tự. Dài hơn, có chữ hoa, chữ số và ký hiệu thì mạnh hơn.</span></div></div>
           </div>
           <fieldset class="nhom-o"><legend>Vai</legend>
             <div class="hang">
@@ -1669,6 +1703,7 @@
       ? '<div class="ghi-chu khoa"><svg width="16" height="16" aria-hidden="true" style="flex:none;margin-top:2px"><use href="#i-khoa"/></svg>'
         + "<span>Hai khối an toàn bị khoá ở tầng nhóm nên không sửa được ở đây. "
         + "Ghi đè từ sản phẩm sẽ bị bỏ qua, và máy chủ báo lại một dòng khi lưu.</span></div>" : "");
+    tuGianTat(el);
   }
 
   function thuKhoi(el) {
@@ -1694,11 +1729,40 @@
     if (sp && !$("form").hidden) veDauSp();
   }
 
+  /** Ô nội dung khối tự giãn theo chữ (không giãn được khi đang ẩn — scrollHeight = 0). */
+  function tuGian(t) {
+    if (!t.offsetParent) return;
+    t.style.height = "auto";
+    t.style.height = (t.scrollHeight + 2) + "px";
+  }
+  function tuGianTat(goc) { [].forEach.call((goc || document).querySelectorAll("textarea.ndK"), tuGian); }
+  document.addEventListener("input", function (e) {
+    if (e.target.classList && e.target.classList.contains("ndK")) tuGian(e.target);
+    if (e.target.closest && e.target.closest("#nhKhoi")) nhDoi();
+  });
+  document.addEventListener("change", function (e) { if (e.target.closest && e.target.closest("#nhKhoi")) nhDoi(); });
+  window.addEventListener("resize", function () { tuGianTat(document); });
+  var nhGoc = "";
+  function nhBan() { return !!nhom && JSON.stringify(thuKhoi($("nhKhoi"))) !== nhGoc; }
+  function nhDoi() {
+    var b = nhBan();
+    $("nhThanh").classList.toggle("ban", b);
+    $("nhTt").textContent = b ? "Có thay đổi chưa lưu" : "Chưa có thay đổi";
+  }
   function veNhKhoi() {
     if (!nhom) return;
     $("nhChon").value = nhom.ma;
     veBangKhoi($("nhKhoi"), nhom.khoi, "L1");
+    nhGoc = JSON.stringify(thuKhoi($("nhKhoi")));
+    nhDoi(); tuGianTat($("nhKhoi"));
   }
+  /** Có gì đang sửa dở? (chuỗi mô tả để hỏi) — rỗng nếu không. */
+  function dangSuaDo() {
+    if (tab === "nh" && nhBan()) return "nhóm " + nhom.ma;
+    if (tab === "sp" && ktBan()) return "sản phẩm " + sp.ma;
+    return "";
+  }
+  window.addEventListener("beforeunload", function (e) { if (dangSuaDo()) { e.preventDefault(); e.returnValue = ""; } });
 
   function veHopNhat(m) {
     $("dKhoi").open = true;
@@ -1706,11 +1770,21 @@
     $("hopNhat").textContent = m.chu.join("\n") + "\n\n———\n\n" + m.van;
   }
 
-  $("nhChon").onchange = function () { guiWs({ type: "nhom_doc", ma: $("nhChon").value }); };
-  $("bLuuNh").onclick = function () {
+  $("nhChon").onchange = function () {
+    var ma = $("nhChon").value;
+    if (nhBan()) {
+      $("nhChon").value = nhom.ma;
+      xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: "Nhóm " + nhom.ma + " có thay đổi chưa lưu. Bỏ và mở nhóm khác?", ok: "Bỏ và mở", kieu: "nguy", huy: "Ở lại sửa" },
+        function () { $("nhChon").value = ma; guiWs({ type: "nhom_doc", ma: ma }); });
+      return;
+    }
+    guiWs({ type: "nhom_doc", ma: ma });
+  };
+  function luuNhom() {
     if (!nhom) return;
     guiWs({ type: "nhom_luu", nhom: { ma: nhom.ma, ten: nhom.ten, khoi: thuKhoi($("nhKhoi")) } });
-  };
+  }
+  $("bLuuNh").onclick = luuNhom; $("bLuuNh2").onclick = luuNhom;
   $("bHienKhoi").onclick = function () { $("spKhoi").hidden = !$("spKhoi").hidden; };
   $("bXemHn").onclick = function () { if (sp) guiWs({ type: "khoi_xem", ma: sp.ma }); };
   $("bHienLuat").onclick = function () { $("khungLuat").hidden = !$("khungLuat").hidden; };
@@ -3954,14 +4028,15 @@
     if (d.can_mo_phong) tt.appendChild(nhanNh("cần nút có mô phỏng", "dg tron"));
     if (d.chi_kich_ban_1) tt.appendChild(nhanNh("chỉ cho bài luyện nói — không dựng trang", "np tron"));
     the.appendChild(tt);
-    var bg = bangMoi(["#", "Pha", "Ý đồ sư phạm", "Khối trang", "Cách chấm", "Bắt buộc"]);
+    var bg = bangMoi(["Pha", "Ý đồ sư phạm", "Khối trang", "Cách chấm"], "bang-pha");
     (d.pha || []).forEach(function (p, i) {
       var tr = tao("tr"), kh = tao("div");
-      oTd(tr, String(i + 1), "so"); oTd(tr, tao("span", "ma", p.ma || "?")); oTd(tr, p.y_do || "—");
+      var cPha = tao("div"); them(cPha, tao("span", "pha-n", String(i + 1)), tao("span", "ma", p.ma || "?"));
+      if (p.bat_buoc) { cPha.appendChild(document.createTextNode(" ")); cPha.appendChild(nhanNh("bắt buộc", "hg")); }
+      oTd(tr, cPha); oTd(tr, p.y_do || "—");
       (p.khoi || []).forEach(function (x) { var c = tao("span", "chip-q" + (x === "diem_kiem" ? " on" : ""), x); c.title = ppKhoi[x] || "khối không có"; kh.appendChild(c); });
       if (!(p.khoi || []).length) kh.textContent = "—";
       oTd(tr, kh); oTd(tr, TEN_CHAM[p.cham || "khong"] || p.cham);
-      oTd(tr, p.bat_buoc ? nhanNh("bắt buộc", "hg") : "—");
       bg.than.appendChild(tr);
     });
     the.appendChild(bg.khung);
@@ -4678,7 +4753,7 @@
   function nhanTkDs(m) {
     tkUi.ds = m.ds || [];
     if (m.quyen_gv) tkUi.quyenGv = m.quyen_gv;
-    if (tkUi.cho && m.text) { $("tkTen").value = ""; $("tkHienTen").value = ""; $("tkMk").value = ""; $("tkNoiVoi").value = ""; }
+    if (tkUi.cho && m.text) { $("tkTen").value = ""; $("tkHienTen").value = ""; $("tkMk").value = ""; $("tkNoiVoi").value = ""; $("tkMk").dispatchEvent(new Event("input")); }
     tkUi.cho = false;
     if (m.text) bao(m.text, "ok");
     veTk();
@@ -4705,7 +4780,7 @@
     var bk = $("bangTk");
     bk.replaceChildren();
     if (!tkUi.ds.length) { bk.appendChild(tao("p", "mo", "Chưa có tài khoản nào.")); return; }
-    var bg = bangMoi(["Tên đăng nhập", "Tên hiển thị", "Vai", "Quyền", "Trạng thái", "Tạo lúc", ""]);
+    var bg = bangMoi(["Tên đăng nhập", "Tên hiển thị", "Vai", "Quyền", "Trạng thái", "Tạo lúc", ""], "bang-tk");
     tkUi.ds.forEach(function (t) {
       var tr = tao("tr"), mo = t.trang_thai === "hoat_dong", v = TK_VAI[t.vai] || [t.vai || "—", "np"];
       oTd(tr, tao("span", "ma-chu", t.ten_dang_nhap));
@@ -4755,9 +4830,21 @@
   $("bTkHien").onclick = function () {
     var a = $("tkMk"), hien = a.type === "password";
     a.type = hien ? "text" : "password";
-    this.textContent = hien ? "Ẩn" : "Hiện";
+    var nh = hien ? "Ẩn mật khẩu" : "Hiện mật khẩu";
+    this.title = nh; this.setAttribute("aria-label", nh);
+    $("tkGach").hidden = !hien;
     this.setAttribute("aria-pressed", String(hien));
   };
+  /** Gợi ý độ mạnh mật khẩu — chỉ để người dùng tham khảo, server chỉ đòi từ 6 ký tự. */
+  $("tkMk").addEventListener("input", function () {
+    var v = this.value, g = $("tkMkGy"), c = g.querySelector(".mk-chu"), m = 0, ch;
+    if (!v) { g.removeAttribute("data-m"); c.textContent = "Từ 6 ký tự. Dài hơn, có chữ hoa, chữ số và ký hiệu thì mạnh hơn."; return; }
+    if (v.length < 6) { g.dataset.m = "1"; c.textContent = "Yếu — còn thiếu " + (6 - v.length) + " ký tự (tối thiểu 6)."; return; }
+    var diem = (v.length >= 10 ? 1 : 0) + (/[a-z]/.test(v) && /[A-Z]/.test(v) ? 1 : 0) + (/\d/.test(v) ? 1 : 0) + (/[^A-Za-z0-9]/.test(v) ? 1 : 0);
+    m = diem >= 3 ? 3 : diem >= 1 ? 2 : 1;
+    g.dataset.m = String(m);
+    c.textContent = m === 3 ? "Mạnh." : m === 2 ? "Vừa — thêm chữ hoa, chữ số hoặc ký hiệu cho mạnh hơn." : "Yếu — nên dài hơn và trộn chữ hoa, chữ số.";
+  });
   Array.prototype.forEach.call(document.getElementsByName("tkVai"), function (r) { r.onchange = veTk; });
   $("bLamMoiTk").onclick = function () { guiWs({ type: "tk_ds" }); };
   $("tTk").onclick = function () { doiTab("tk"); };
@@ -4819,6 +4906,15 @@
   })();
 
   function doiTab(t) {
+    var sua = t !== tab ? dangSuaDo() : "";
+    if (sua) {
+      xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: "Bạn đang sửa " + sua + " và chưa lưu. Bỏ thay đổi và chuyển trang?", ok: "Bỏ và chuyển", kieu: "nguy", huy: "Ở lại sửa" },
+        function () { doiTabThat(t); });
+      return;
+    }
+    doiTabThat(t);
+  }
+  function doiTabThat(t) {
     tab = t;
     Object.keys(TAB).forEach(function (k) {
       var on = k === t;
@@ -4826,6 +4922,7 @@
       if (on) $(TAB[k].nut).setAttribute("aria-current", "page"); else $(TAB[k].nut).removeAttribute("aria-current");
       $(TAB[k].khung).hidden = !on;
     });
+    tuGianTat(document);
     $("tieuDe").textContent = TAB[t].tieu;
     $("mbTieu").textContent = TAB[t].tieu;
     dongMenu();
