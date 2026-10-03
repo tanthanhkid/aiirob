@@ -319,6 +319,36 @@ def _p_td(hv: str, ma: str) -> pathlib.Path:
     return TIEN_DO / f"{an_toan(hv)}__{an_toan(ma)}.json"
 
 
+# Con trỏ phiên (#85): "đã chấm ĐÚNG tới nút i" của bài nói, sống ngắn. `nut_i` đã lưu chỉ nhích khi
+# `save_progress` (#83 cố ý lưu thưa), nên ChatGPT bỏ `node_id` thì phải có chỗ nhớ nút kế giữa hai lần
+# lưu. KHÔNG phải tiến độ: không lượt, không Leitner, không ảnh hưởng `nut_i`. Đường là HÀM của DU_LIEU.
+CON_TRO_HAN_GIO = 12
+
+
+def _p_con_tro(hv: str, ma: str) -> pathlib.Path:
+    return DU_LIEU / "con_tro" / f"{an_toan(hv)}__{an_toan(ma)}.json"
+
+
+def doc_con_tro(hv: str, ma: str, ban: int) -> int:
+    """Chỉ số nút kế sau nút xa nhất đã chấm đúng; 0 nếu không có / hết hạn / khác bản / hỏng."""
+    p = _p_con_tro(hv, ma)
+    try:
+        if not _co(p):
+            return 0
+        d = json.loads(_doc(p))
+        if d.get("ban") != ban:
+            return 0
+        if time.time() - time.mktime(time.strptime(d["luc"], "%Y-%m-%d %H:%M:%S")) > CON_TRO_HAN_GIO * 3600:
+            return 0
+        return max(0, int(d["i"]))
+    except Exception:
+        return 0
+
+
+def ghi_con_tro(hv: str, ma: str, ban: int, i: int):
+    _ghi_json(_p_con_tro(hv, ma), {"i": int(i), "ban": ban, "luc": bay_gio()})
+
+
 def _td_rong() -> dict:
     """Bản ghi tiến độ rỗng. Phải là HÀM, không phải hằng số: list và dict trong một hằng
     số là đối tượng dùng chung, `append` vào đó sửa luôn hằng số cho mọi lần gọi sau —

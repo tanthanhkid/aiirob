@@ -414,6 +414,8 @@ Bẫy đã cắn:
   qua câu cuối) kèm «LƯU NGAY: gọi save_progress … từ câu X đến câu Y». `cach_day` luật 6 bảo lưu theo `luu_ngay`.
   Chạy cả học thử; khoá kiến thức không đổi. Đổi schema ⇒ Refresh tools.
 
+- **Bẫy #79 + #83 (#85): `check_answer` không `node_id` mặc định theo `nut_i` ĐÃ LƯU, mà `nut_i` chỉ nhích khi `save_progress`.** ChatGPT thật bỏ `node_id` và không lưu giữa các câu ⇒ bé đúng 3 lần vẫn bị chấm câu 1, `luu_ngay` không bao giờ bật. Test #79 không bắt được vì có `save_progress` chen giữa. Nay có con trỏ phiên `kho.doc_con_tro/ghi_con_tro` (`du_lieu/con_tro/<hv>__<bài>.json` = `{i, ban, luc}`, hạn 12 giờ, khác bản thì bỏ, ghi duy nhất khi `check_answer` chấm `dung`, không phải tiến độ): nút mặc định = `max(nut_i, con trỏ)`, `luu_ngay` = con trỏ − `nut_i` ≥ 3 hoặc hết bài; kết quả báo `node_id_ke` + câu "Lượt sau truyền node_id=…". `save_progress` đặt lại con trỏ (hết bài → 0). Test chuỗi bài nói phải có ca KHÔNG `node_id` + KHÔNG save.
+
 ## Chạy và dừng
 
 ```sh
