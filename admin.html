@@ -247,6 +247,28 @@
   @media (min-width: 821px) { .bang-tk td .hang { flex-direction: column; align-items: stretch; gap: 4px; flex-wrap: nowrap; } }
   .o-kt.tk-o { align-items: start; }
   .mk-do .mk-chu { flex: 1; min-width: 0; }
+  .chip-chon span::before { content: ""; display: inline-block; width: 14px; height: 14px; border: 1.5px solid var(--line-2); border-radius: 4px;
+                            margin-right: 8px; vertical-align: -2px; background: var(--surface); font-size: 11px; line-height: 11px; text-align: center; color: #fff; }
+  .chip-chon input[type="radio"] + span::before { border-radius: 50%; }
+  .chip-chon input:checked + span::before { content: "✓"; background: var(--sys-ink); border-color: var(--sys-ink); }
+  .chip-chon input[type="radio"]:checked + span::before { content: ""; box-shadow: inset 0 0 0 3px var(--sys-bg); }
+  .chip-chon input:disabled:checked + span::before { background: var(--muted); border-color: var(--muted); }
+  .chip-chon:hover:not(:has(input:disabled)) span { border-color: var(--sys-ink); }
+  .q-tom { display: flex; flex-wrap: wrap; align-items: center; gap: 0; }
+  .q-tom .chip-q.q-mo { min-height: 28px; color: var(--sys-ink); border-color: var(--sys-ink); font-weight: 700; }
+  .q-het { margin-top: var(--s2); padding-top: var(--s2); border-top: 1px dashed var(--line-2); }
+  .q-het[hidden] { display: none; }
+  .chip-q.tinh { cursor: default; }
+  .skel-the { padding: var(--s4) var(--s5); }
+  .bang-cc select { width: auto; min-width: 150px; flex: none; }
+  #dNguong .nguong { align-items: start; }
+  @media (min-width: 821px) { #dNguong .nguong > button { margin-top: 22px; } }
+  details.the > summary.tom-tat { list-style: none; cursor: pointer; display: flex; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; }
+  details.the > summary.tom-tat::-webkit-details-marker { display: none; }
+  details.the > summary.tom-tat .mui { width: 20px; height: 20px; color: var(--muted); transition: transform var(--dur); flex: none; }
+  details.the[open] > summary.tom-tat .mui { transform: rotate(90deg); }
+  details.the[open] > summary.tom-tat { margin-bottom: var(--s3); }
+  button.vien { background: var(--surface); border-color: var(--line-2); color: var(--ink); }
   .sp-lui { display: none; margin: 0 0 var(--s3); min-height: var(--tap); }
   .skel { display: grid; gap: var(--s3); }
   .skel-d { height: 14px; border-radius: 8px; background: linear-gradient(90deg, var(--surface-3) 25%, var(--surface-2) 50%, var(--surface-3) 75%); background-size: 200% 100%; }
@@ -333,6 +355,7 @@
               background: var(--err-ink); color: #fff; font-size: 11px; font-weight: 800; display: inline-grid; place-items: center; }
   .sk-cc { display: flex; gap: var(--s2) var(--s3); align-items: end; flex-wrap: wrap; }
   .sk-cc > div { flex: 1 1 220px; max-width: 360px; }
+  .sk-cc > div:first-child { flex: 2 1 320px; max-width: 600px; }
   .the-tab { display: flex; gap: var(--s1); flex-wrap: wrap; margin: var(--s4) 0 var(--s3); border-bottom: 1px solid var(--line); }
   .the-tab button { border: 0; border-bottom: 3px solid transparent; border-radius: var(--r-ctl) var(--r-ctl) 0 0;
                     background: transparent; color: var(--ink-2); padding: 0 var(--s3); }
@@ -428,7 +451,6 @@
   .chip-chon span { border: 1px solid var(--line-2); border-radius: var(--r-pill); padding: 5px 12px; font-size: 12px; font-weight: 700;
                     color: var(--ink-2); background: var(--surface); }
   .chip-chon input:checked + span { background: var(--sys-bg); border-color: var(--sys-ink); color: var(--sys-ink); }
-  .chip-chon input:checked + span::before { content: "✓ "; }
   .chip-chon input:focus-visible + span { box-shadow: var(--focus); }
   .chip-chon input:disabled + span { opacity: .5; cursor: not-allowed; }
   .chip-chon.la span { border-style: dashed; border-color: var(--err-mark); color: var(--err-ink); }
@@ -913,7 +935,7 @@
           </div>
           <div class="dong-form">
             <div><label for="hvTen">Tên</label><input id="hvTen" placeholder="Ví dụ Bé An" maxlength="60"></div>
-            <div><label for="hvGc">Ghi chú</label><input id="hvGc" placeholder="Lớp, số điện thoại… (tuỳ chọn)" maxlength="200"></div>
+            <div><label for="hvGc">Ghi chú</label><input id="hvGc" placeholder="Lớp, SĐT… (tuỳ chọn)" maxlength="200"></div>
             <button class="chinh" id="bThemHv">Thêm học viên</button>
           </div>
           <div id="hvTrung" class="ma-moi hv-trung" role="alert" hidden></div>
@@ -956,22 +978,22 @@
       <!-- ===================== LỚP VÀ GIÁO VIÊN ===================== -->
       <div id="khungLop" hidden>
         <div class="the">
-          <div class="the-dau"><h3>Tạo lớp</h3><span class="phu">học viên tự vào bằng mã lớp + tên ở bước đăng nhập ChatGPT, được cấp quyền các khoá của lớp</span></div>
+          <div class="the-dau"><h3>Danh sách lớp</h3><span class="gian"></span><button class="nho" id="bLamMoiLop">Làm mới</button></div>
+          <div id="bangLop"></div>
+          <div id="lopHvKhu"></div>
+        </div>
+        <details class="the" id="dTaoLop">
+          <summary class="tom-tat"><svg class="mui" aria-hidden="true"><use href="#i-mui"/></svg><h3>Tạo lớp mới</h3><span class="phu">học viên tự vào bằng mã lớp + tên ở bước đăng nhập ChatGPT, được cấp quyền các khoá của lớp</span></summary>
           <div class="o-kt">
             <div class="rong2-kt"><label for="lopTen">Tên lớp</label><input id="lopTen" maxlength="80" placeholder="Tài chính K1 — sáng thứ Bảy"></div>
             <div><label for="lopCho">Số chỗ</label><input id="lopCho" type="number" min="1" max="5000" value="30"></div>
             <div><label for="lopHan">Hạn dùng mã (tuỳ chọn)</label><input id="lopHan" type="date"></div>
           </div>
-          <fieldset class="nhom-o"><legend>Khoá của lớp</legend><div id="lopBai"></div></fieldset>
-          <fieldset class="nhom-o"><legend>Giáo viên phụ trách (tuỳ chọn)</legend><div id="lopGv"></div></fieldset>
+          <fieldset class="nhom-o"><legend>Khoá của lớp <span class="phu">— chọn một hoặc nhiều</span></legend><div id="lopBai"></div></fieldset>
+          <fieldset class="nhom-o"><legend>Giáo viên phụ trách <span class="phu">— tuỳ chọn, chọn được nhiều người</span></legend><div id="lopGv"></div></fieldset>
           <div class="hang" style="margin-top:var(--s3)"><button class="chinh" id="bTaoLop">Tạo lớp</button></div>
           <div id="lopMoi" class="hop-ma" hidden role="status"></div>
-        </div>
-        <div class="the">
-          <div class="the-dau"><h3>Danh sách lớp</h3><span class="gian"></span><button class="nho" id="bLamMoiLop">Làm mới</button></div>
-          <div id="bangLop"></div>
-          <div id="lopHvKhu"></div>
-        </div>
+        </details>
         <div class="the">
           <div class="the-dau"><h3>Giáo viên</h3></div>
           <div class="ghi-chu" style="margin:0 0 var(--s3)"><span>Giáo viên đăng nhập ở <a id="lienGv" href="/giao-vien" target="_blank" rel="noopener">/giao-vien</a> bằng mã riêng: xem tiến độ, báo lỗi của lớp được giao và tạo khoá cho Claude Code. Soạn bài theo quyền dưới đây, qua cổng /mcp-soan; không vào /admin.</span></div>
@@ -1043,19 +1065,25 @@
 
       <!-- ===================== CẢNH BÁO ===================== -->
       <div id="khungCb" hidden>
-        <div class="the">
-          <div class="the-dau"><h3>Ngưỡng kích hoạt</h3><span class="phu">ba loại cảnh báo tự phát hiện từ dữ liệu buổi học</span></div>
+        <details class="the" id="dNguong" open>
+          <summary class="tom-tat"><svg class="mui" aria-hidden="true"><use href="#i-mui"/></svg><h3>Ngưỡng kích hoạt</h3><span class="phu">ba loại cảnh báo tự phát hiện từ dữ liệu buổi học</span></summary>
           <div class="nguong">
-            <div><label for="ngLech" title="Mã AL-B01">Tỷ lệ lạc đề tối đa (0–1)</label><input id="ngLech" type="number" step="0.05" min="0" max="1"></div>
-            <div><label for="ngSai" title="Mã AL-B06">Số lần sai liền ở một nút</label><input id="ngSai" type="number" min="2"></div>
-            <div><label for="ngTre" title="Mã AL-B09">Độ trễ tối đa một lượt (ms)</label><input id="ngTre" type="number" min="500" step="500"></div>
+            <div><label for="ngLech" title="Mã AL-B01">Tỷ lệ lạc đề tối đa (từ 0 đến 1)</label><input id="ngLech" type="number" step="0.05" min="0" max="1" aria-describedby="ngLechGy">
+              <div class="goi-y" id="ngLechGy">Ví dụ 0,3 = hơn 30% lượt nói của một học viên lạc đề thì báo.</div></div>
+            <div><label for="ngSai" title="Mã AL-B06">Số lần sai liền ở một nút (lần)</label><input id="ngSai" type="number" min="2" aria-describedby="ngSaiGy">
+              <div class="goi-y" id="ngSaiGy">Ví dụ 3 = sai 3 lần liên tiếp ở cùng một nút thì báo.</div></div>
+            <div><label for="ngTre" title="Mã AL-B09">Độ trễ tối đa một lượt (mili giây)</label><input id="ngTre" type="number" min="500" step="500" aria-describedby="ngTreGy">
+              <div class="goi-y" id="ngTreGy">Ví dụ 4000 ms = 4 giây; một lượt chậm hơn thì báo.</div></div>
             <button class="chinh" id="bNguong">Lưu ngưỡng</button>
           </div>
-        </div>
+        </details>
         <div class="bang-cc">
           <h3 style="font-size:var(--fs-md);font-weight:800">Hàng đợi cảnh báo</h3>
           <div class="tim"><svg aria-hidden="true"><use href="#i-tim"/></svg>
             <input id="cbTim" type="search" placeholder="Lọc cảnh báo…" aria-label="Lọc cảnh báo"></div>
+          <select id="cbMuc" aria-label="Lọc theo mức độ"><option value="">Mọi mức độ</option><option value="nghiem_trong">Nghiêm trọng</option><option value="cao">Cao</option><option value="trung_binh">Trung bình</option><option value="thap">Thấp</option></select>
+          <select id="cbTt" aria-label="Lọc theo trạng thái"><option value="">Mọi trạng thái</option><option value="moi">Mới</option><option value="da_xu_ly">Đã xử lý</option></select>
+          <span class="mo" id="cbLoc"></span>
           <span style="flex:1"></span>
           <button id="bLamMoiCb">Làm mới</button>
         </div>
@@ -1068,9 +1096,9 @@
           <div class="the-dau"><h3>Máy chủ</h3><span class="phu">trang này là file tĩnh; dữ liệu nằm ở máy chủ POC</span></div>
           <form id="fCd" class="dong-form" style="grid-template-columns:minmax(0,1fr) auto auto">
             <div><label for="cdUrl">Địa chỉ máy chủ</label>
-              <input id="cdUrl" type="url" inputmode="url" placeholder="http://127.0.0.1:8877" spellcheck="false"></div>
+              <input id="cdUrl" type="url" inputmode="url" placeholder="Địa chỉ máy chủ, ví dụ https://máy-chủ" spellcheck="false"></div>
             <button class="chinh" id="cdLuu" type="submit">Lưu và nối lại</button>
-            <button class="ghost" id="cdMacDinh" type="button">Dùng mặc định</button>
+            <button class="vien" id="cdMacDinh" type="button" title="Quay về địa chỉ mặc định (chính trang này)">Dùng mặc định</button>
           </form>
           <div class="ghi-chu"><span>Đang nối tới <code id="cdHienTai">—</code>. Có thể đặt nhanh bằng
             <code>?server=http://máy-chủ:8877</code> trên URL; địa chỉ được nhớ trong trình duyệt này.</span></div>
@@ -1139,8 +1167,11 @@
     treNoi = Math.min(treNoi * 2, 15000);
   }
 
+  /** Địa chỉ máy chủ đang nối, dạng http(s) — điền sẵn vào ô Cài đặt. */
+  function urlHienTai() { return wsGoc().replace(/^ws/, "http"); }
   function datMayChu(url) {
-    url = (url || "").trim();
+    url = (url || "").trim().replace(/\/+$/, "");
+    if (url === location.origin) url = "";      // trùng địa chỉ mặc định thì không ghim vào trình duyệt
     try { if (url) localStorage.setItem("aiilab_server", url); else localStorage.removeItem("aiilab_server"); } catch (e) {}
     // ?server=… trên URL thắng localStorage — bỏ nó đi để địa chỉ vừa nhập có hiệu lực
     if (new URLSearchParams(location.search).get("server")) {
@@ -1812,7 +1843,17 @@
     var r = locBang("bangTd", $("tdTim").value);
     $("tdLoc").textContent = r.tong ? (r.n === r.tong ? r.tong + " dòng" : r.n + " / " + r.tong + " dòng") : "";
   };
-  $("cbTim").oninput = function () { locBang("bangCb", $("cbTim").value); };
+  /** Lọc hàng đợi cảnh báo: chữ + mức độ + trạng thái cùng lúc. */
+  $("cbTim").oninput = function () {
+    var q = ($("cbTim").value || "").trim().toLowerCase(), muc = $("cbMuc").value, tt = $("cbTt").value, n = 0, tong = 0;
+    [].forEach.call($("bangCb").querySelectorAll("tbody tr"), function (tr) {
+      tong++;
+      var hien = (!q || tr.textContent.toLowerCase().indexOf(q) >= 0) && (!muc || tr.dataset.muc === muc) && (!tt || tr.dataset.tt === tt);
+      tr.hidden = !hien; if (hien) n++;
+    });
+    $("cbLoc").textContent = tong ? (n === tong ? tong + " cảnh báo" : n + " / " + tong + " cảnh báo") : "";
+  };
+  $("cbMuc").onchange = $("cbTim").oninput; $("cbTt").onchange = $("cbTim").oninput;
 
   // ---------- tiến độ ----------
   // Bản giả của học thử = 10^7 + băm (mcp_hoc.ban_thu) — không phải số bản thật, hiện nhãn.
@@ -2002,6 +2043,19 @@
   // ---------- học viên: danh tính + mã + quyền (#35) ----------
   // Mọi lệnh gửi ID học viên (`hv`), không gửi tên. Tên chỉ gõ ở "Thêm học viên" và "Sửa tên".
   var hvDs = [], spDs = [], siet = false;
+  var qMo = {};          // học viên nào đang mở khung chỉnh quyền (giữ qua các lần vẽ lại)
+  function qNhan(mo, thua) { return mo ? "Thu gọn ▴" : (+thua > 0 ? "+" + thua + " khác ▾" : "Chỉnh quyền ▾"); }
+  /** Cột «Được học»: tóm tắt (Tất cả / vài bài đầu / +N) — bấm để mở đủ chip bật tắt từng bài. */
+  function quyenGon(id, tatCa, dang, chips) {
+    var tom = "";
+    if (tatCa) tom = '<span class="chip-q on tinh">Tất cả sản phẩm</span>';
+    else if (!dang.length) tom = '<span class="mo" style="margin-right:6px">chưa cấp bài nào</span>';
+    else tom = dang.slice(0, 3).map(function (m) { return '<span class="chip-q on tinh">' + esc(m) + "</span>"; }).join("");
+    var thua = tatCa ? 0 : Math.max(0, dang.length - 3), mo = !!qMo[id];
+    return '<div class="q-tom">' + tom + '<button type="button" class="chip-q q-mo" data-qmo="' + esc(id) + '" data-thua="' + thua
+      + '" aria-expanded="' + mo + '">' + qNhan(mo, thua) + "</button></div>"
+      + '<div class="q-het" data-qhet="' + esc(id) + '"' + (mo ? "" : " hidden") + ">" + chips + "</div>";
+  }
 
   function linkHv(ma) { return location.origin + "/v/" + String(ma || "").replace(/-/g, ""); }
   function chep(chu, bao_ok) {
@@ -2042,9 +2096,11 @@
       var q = d.quyen || [];
       var tatCa = q.some(function (x) { return x.pham_vi === "tat_ca" && dangMo(x); });
       var chips = '<button class="chip-q' + (tatCa ? " on" : "") + '" data-q="tat_ca" data-hv="' + esc(d.id) + '">tất cả</button>';
+      var dang = [];
       spDs.forEach(function (sp) {
         var r = q.filter(function (x) { return x.pham_vi !== "tat_ca" && x.ma === sp.ma; });
         var on = r.some(dangMo), het = !on && r.length && r.some(function (x) { return !conHan(x); });
+        if (on) dang.push(sp.ma);
         chips += '<button class="chip-q' + (on || tatCa ? " on" : "") + '" data-q="' + esc(sp.ma) + '" data-hv="' + esc(d.id) + '"'
           + (tatCa ? " disabled" : "") + ' title="' + esc(sp.ten) + '">' + esc(sp.ma)
           + (on && r[0].den_ngay ? " · tới " + esc(chuNgay(r[0].den_ngay, "ngay")) : het ? " · hết hạn" : "") + "</button>";
@@ -2060,11 +2116,21 @@
         + '<td><span class="ma-chu">' + esc(d.ma || "—") + "</span><div>"
         + '<button class="nho" data-link="' + esc(d.ma || "") + '">Chép link</button> '
         + '<button class="nho" data-doi="' + esc(d.id) + '">Đổi mã</button></div></td>'
-        + "<td>" + chips + "</td><td>" + td + "</td><td>"
+        + "<td>" + quyenGon(d.id, tatCa, dang, chips) + "</td><td>" + td + "</td><td>"
         + '<button class="nho' + (mo ? " do" : "") + '" data-tt="' + (mo ? "thu_hoi" : "hoat_dong") + '" data-hv="' + esc(d.id) + '">'
         + (mo ? "Khoá mã" : "Mở lại") + "</button></td></tr>";
     });
     $("bangHv").innerHTML = h + "</tbody></table></div>";
+    [].forEach.call($("bangHv").querySelectorAll("[data-qmo]"), function (b) {
+      b.onclick = function () {
+        var id = b.dataset.qmo, het = $("bangHv").querySelector('[data-qhet="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+        if (!het) return;
+        var mo = het.hidden;
+        het.hidden = !mo; if (mo) qMo[id] = true; else delete qMo[id];
+        b.setAttribute("aria-expanded", String(mo));
+        b.textContent = qNhan(mo, b.dataset.thua);
+      };
+    });
     var theoId = {};
     hvDs.forEach(function (d) { theoId[d.id] = d; });
     [].forEach.call($("bangHv").querySelectorAll("[data-q]"), function (b) {
@@ -2149,17 +2215,16 @@
     var ds = m.ds || [];
     if (!ds.length) { $("bangCb").innerHTML = '<div class="the trong-tt"><b>Chưa có cảnh báo nào</b></div>'; return; }
     var h = '<div class="bang"><table><thead><tr><th>Cảnh báo</th><th>Mức</th><th>Chi tiết</th><th>Học viên</th>'
-      + "<th>Lúc</th><th>Trạng thái</th></tr></thead><tbody>";
+      + "<th>Lúc</th><th>Trạng thái</th><th>Xử lý</th></tr></thead><tbody>";
     ds.forEach(function (c, i) {
       var muc = /^[a-z_]+$/.test(c.muc || "") ? c.muc : "thap";
-      h += '<tr><td><b title="Mã: ' + esc(c.ma) + '">' + esc(tenAl(c.ma, c.ten)) + "</b></td>"
+      h += '<tr data-muc="' + esc(muc) + '" data-tt="' + esc(c.trang_thai || "") + '"><td><b title="Mã: ' + esc(c.ma) + '">' + esc(tenAl(c.ma, c.ten)) + "</b></td>"
         + '<td><b class="muc-' + muc + '" title="' + esc(c.muc || "") + '">' + esc(tenMuc(c.muc)) + "</b></td>"
         + "<td>" + esc(c.chi_tiet) + (c.nut ? " " + chipNutH(c.nut) : "") + "</td>"
         + "<td>" + esc(c.ten_hv || c.hoc_vien || "—") + "<br><span class=mo>" + esc(c.san_pham || "") + "</span></td>"
         + "<td class=mo>" + ngayH(c.luc) + "</td>"
-        + "<td>" + (c.trang_thai === "moi"
-            ? '<button class="nho" data-cb="' + i + '">Đã xử lý</button>'
-            : "<span class='nh xb'>" + esc(TEN_TT_CB[c.trang_thai] || c.trang_thai) + "</span>") + "</td></tr>";
+        + "<td><span class='nh " + (c.trang_thai === "moi" ? "dg" : "xb") + "'>" + esc(TEN_TT_CB[c.trang_thai] || c.trang_thai) + "</span></td>"
+        + "<td>" + (c.trang_thai === "moi" ? '<button class="nho" data-cb="' + i + '">Đánh dấu đã xử lý</button>' : '<span class="mo">—</span>') + "</td></tr>";
     });
     $("bangCb").innerHTML = h + "</tbody></table></div>";
     [].forEach.call($("bangCb").querySelectorAll("[data-cb]"), function (b) {
@@ -2184,6 +2249,14 @@
 
   function pt(x) { return x == null ? "—" : Math.round(x * 100) + "%"; }
 
+  /** Khung xương chờ dữ liệu — thay cho chữ «Đang nạp…». */
+  function skelThe(dong) {
+    var d = tao("div", "the skel skel-the");
+    d.setAttribute("aria-busy", "true"); d.setAttribute("aria-label", "Đang nạp");
+    var w = ["40%", "90%", "75%", "85%", "60%"];
+    for (var i = 0; i < (dong || 4); i++) { var x = tao("div", "skel-d"); x.style.width = w[i % w.length]; d.appendChild(x); }
+    return d;
+  }
   function veSkChon() {
     if (!skMa && dsSp.length) skMa = (sp && sp.ma) || dsSp[0].ma;
     $("skChon").innerHTML = dsSp.length ? dsSp.map(function (d) {
@@ -2196,7 +2269,7 @@
     if (!skMa) return;
     veSkKhung();
     if (skLaKt()) {             // khoá kiến thức: số đo theo điểm kiểm, không có nhánh sinh sẵn hay chấm oan
-      $("ktSk").replaceChildren(trongTT("Đang nạp số đo khoá kiến thức…"));
+      $("ktSk").replaceChildren(skelThe(5));
       guiWs({ type: "kt_so_lieu", ma: skMa });
       return;
     }
@@ -2220,8 +2293,8 @@
       skMa = ma; skDl = null; skBan = null; oanDl = null; choChapNhan = null;
       $("oanGhi").hidden = true; $("skDem").hidden = true; $("oanDem").hidden = true;
       $("skBanKhu").hidden = true;
-      $("skBang").innerHTML = '<div class="the trong-tt"><b>Đang nạp số đo…</b></div>';
-      $("oanDs").innerHTML = '<div class="the trong-tt"><b>Đang nạp…</b></div>';
+      $("skBang").replaceChildren(skelThe(5));
+      $("oanDs").replaceChildren(skelThe(3));
     }
     if (!khongNap) skNap();
   }
@@ -2275,6 +2348,11 @@
     }).join("");
     $("skBanChon").value = String(b.ban);
 
+    if (!b.so_luot) {
+      $("skBang").innerHTML = '<div class="the trong-tt"><b>Bản ' + b.ban + ' chưa có lượt học nào</b>'
+        + "<p>Khi có học viên học, số đo từng nút sẽ hiện ở đây" + ((b.nut || []).length ? " (" + b.nut.length + " nút)" : "") + ".</p></div>";
+      return;
+    }
     var nut = b.nut || [], soCanh = 0, soIt = 0;
     nut.forEach(function (n) { if ((n.canh || []).length) soCanh++; else if (n.so_luot < d.toi_thieu) soIt++; });
     var h = '<div class="the"><div class="sk-tom">'
@@ -3871,6 +3949,15 @@
     the.appendChild(gc);
     k.appendChild(the);
     if (!(m.nut || []).length) { k.appendChild(trongTT("Kịch bản chưa có nút nào")); return; }
+    if (!(m.hoc_vien || 0) && m.nut.every(function (n) { return !n.toi; })) {
+      // chưa ai nộp điểm kiểm: không dựng bảng toàn «—», chỉ nói rõ và liệt kê nút
+      k.replaceChildren();
+      var tt = tao("div", "the trong-tt");
+      tt.appendChild(tao("b", "", "Chưa có học viên nào nộp điểm kiểm"));
+      tt.appendChild(tao("p", "", "Khi có học viên học khoá này, số đo từng nút và từng điểm kiểm sẽ hiện ở đây. Khoá đang có " + m.nut.length + " nút."));
+      k.appendChild(tt);
+      return;
+    }
     m.nut.forEach(function (n) {
       var c = tao("div", "the");
       var dau = tao("div", "the-dau");
@@ -4209,6 +4296,7 @@
     veLop();
   }
   function hienLopMoi(l) {
+    $("dTaoLop").open = true;
     var e = $("lopMoi");
     e.replaceChildren();
     e.hidden = false;
@@ -4933,9 +5021,9 @@
     if (t === "cho") { veCho(); guiWs({ type: "kt_cho_duyet" }); }
     if (t === "td") guiWs({ type: "tien_do" });
     if (t === "qu") { guiWs({ type: "hv_ds" }); }
-    if (t === "cb") guiWs({ type: "canh_bao_ds" });
+    if (t === "cb") { if (!doiTab.cbDa) { doiTab.cbDa = true; $("dNguong").open = window.innerWidth > 820; } guiWs({ type: "canh_bao_ds" }); }
     if (t === "sk") { veSkChon(); skNap(); }
-    if (t === "cd") { try { $("cdUrl").value = localStorage.getItem("aiilab_server") || ""; } catch (e) {} }
+    if (t === "cd") $("cdUrl").value = urlHienTai();
     if (t === "pp") { vePp(); guiWs({ type: "pp_ds" }); }
     if (t === "lop") { $("lienGv").href = httpGoc() + "/giao-vien";
       $("gvHd").textContent = "Giáo viên tự đăng nhập " + httpGoc() + "/giao-vien để lấy khoá API cho Claude Code, hoặc nối ChatGPT vào "
