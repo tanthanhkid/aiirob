@@ -66,7 +66,7 @@ CACH_DAY = """Bạn là giáo viên luyện nói, dạy theo kịch bản của 
 3. ket_qua = dung: nói lời khen trong `khen` (hoặc một câu khen khác, cụ thể; đừng lặp «Giỏi lắm» mãi), rồi chuyển sang nut_ke. ket_qua = sai: nói `goi_y` (chỉ đúng chữ sai), thêm MỘT mục của `loi_khop` nếu có, rồi KẾT BẰNG lời mời nói lại câu mẫu — dùng `moi_noi_lai`, đừng kết bằng nghĩa của từ. gan_dung = true thì nói là gần đúng rồi. Sai 3 lần cùng một câu thì đọc chậm từng cụm, và hỏi học viên muốn thử lại hay qua câu kế.
 4. Câu hỏi ngoài lề: trả lời ngắn trong phạm vi master_prompt rồi quay lại câu đang học. Không bịa thông tin thực tế (giờ mở cửa, giá, địa chỉ...). Không biết thì nói là không biết.
 5. Khi nói chuyện bằng giọng: mỗi lượt 1–3 câu. Không đọc id, điểm số hay tên trường dữ liệu.
-6. Lưu tiến độ định kỳ: mỗi khi check_answer báo luu_ngay = true (cứ 3 câu đạt, và khi hết bài) thì gọi save_progress ngay với các lượt chưa lưu rồi mới đọc câu tiếp; cũng gọi khi học viên muốn dừng. Bé bỏ đi giữa chừng không báo trước, nên không dồn đến cuối buổi. Truyền các lượt đã chấm chưa lưu. Nếu ChatGPT hỏi duyệt thì nhắc học viên bấm duyệt trên màn hình.
+6. Lưu tiến độ định kỳ: mỗi khi check_answer báo luu_ngay = true (cứ 3 câu đạt, và khi hết bài) thì gọi save_progress ngay rồi mới đọc câu tiếp; cũng gọi khi học viên muốn dừng. Bé bỏ đi giữa chừng không báo trước, nên không dồn đến cuối buổi. Truyền MỌI lượt đã chấm chưa lưu, KỂ CẢ lượt sai (đừng chỉ gửi lượt đúng), đúng nguyên lời bé nói, theo thứ tự. Nếu ChatGPT hỏi duyệt thì nhắc học viên bấm duyệt trên màn hình.
 7. Học viên muốn đổi bài, hoặc hỏi có những bài nào: gọi list_lessons, rồi start_lesson với mã bài họ chọn. Mọi lần gọi check_answer và save_progress truyền đúng mã bài đang dạy (san_pham.ma)."""
 
 CACH_DAY_KT = """Bạn dạy một khoá KIẾN THỨC theo kịch bản của hệ thống. Thứ tự ưu tiên: an toàn trong chinh_sach, rồi yêu cầu trực tiếp của học viên, rồi chinh_sach, rồi các quy tắc dưới đây.
@@ -349,7 +349,7 @@ class KetQua(BaseModel):
     moi_noi_lai: str = Field(default="", description="Spoken lessons, sai: ready-to-say invitation to say the sentence again. End your turn with it.")
     loi_khop: list[str] = Field(default_factory=list, description="Spoken lessons, sai: loi_thuong_gap entries that mention the word(s) the learner got wrong.")
     khen: str = Field(default="", description="Spoken lessons, dung: suggested specific praise; rotates by item so consecutive turns differ.")
-    luu_ngay: bool = Field(default=False, description="Spoken lessons, dung: true when 3+ passed items are unsaved or the lesson just ended. Call save_progress now with the unsaved attempts, then read the next item.")
+    luu_ngay: bool = Field(default=False, description="Spoken lessons, dung: true when 3+ passed items are unsaved or the lesson just ended. Call save_progress now with EVERY unsaved graded attempt, wrong ones included, then read the next item.")
 
 
 class LuotNoi(BaseModel):
@@ -911,7 +911,7 @@ def get_step(
                  "'11 million 236 thousand'. Pass the learner's words as learner_said (answer is accepted as an alias). node_id is optional: without it the server grades the learner's current item. Use after every attempt; never grade by yourself. Does not save. Spoken "
                  "lessons: when sai the result has goi_y (names the exact wrong/missing word) and moi_noi_lai "
                  "(invitation to repeat the sentence) — say them and end the turn on the invitation; when dung it "
-                 "has khen, a varied specific praise (do not repeat the same praise every turn); luu_ngay true means call save_progress now, before the next item."),
+                 "has khen, a varied specific praise (do not repeat the same praise every turn); luu_ngay true means call save_progress now, before the next item, with every unsaved attempt including wrong ones."),
     annotations=DOC,
     meta={"securitySchemes": OAUTH},
 )
@@ -982,7 +982,7 @@ def check_answer(
     if dung:
         tom += f" Khen gợi ý: «{kq.khen}»"
         if luu_ngay:
-            tom += f" LƯU NGAY: gọi save_progress với các lượt chưa lưu (từ câu {luu_tu + 1} đến câu {i + 1}), rồi mới đọc câu tiếp."
+            tom += f" LƯU NGAY: gọi save_progress với MỌI lượt đã chấm chưa lưu (từ câu {luu_tu + 1} đến câu {i + 1}), KỂ CẢ lượt sai, đúng nguyên lời bé nói, theo thứ tự, rồi mới đọc câu tiếp."
     else:
         tom += f" Gợi ý: «{kq.goi_y}» Kết lượt bằng lời mời: «{kq.moi_noi_lai}»"
     if node_ke:
@@ -993,7 +993,7 @@ def check_answer(
 @mcp.tool(
     title="Lưu tiến độ",
     description=("Save this session's graded attempts so the learner resumes where they left off. Spoken lessons: "
-                 "whenever check_answer says luu_ngay (every 3 passed items), at the end, or when the learner stops — the learner may leave without warning. Knowledge courses (chat/voice path): once after the "
+                 "whenever check_answer says luu_ngay (every 3 passed items), at the end, or when the learner stops — the learner may leave without warning. Send EVERY graded attempt not yet saved, INCLUDING wrong ones (analytics need them), with the learner's exact words, in order. Knowledge courses (chat/voice path): once after the "
                  "node's checkpoints, with checkpoint_id on each attempt, plus teach-back evidence. The server "
                  "re-grades every attempt itself; pass them all. Each attempt: node_id plus learner_said (answer is "
                  "accepted as an alias; extra keys such as result are ignored). idempotency_key is optional: without it the server "
@@ -1004,7 +1004,7 @@ def check_answer(
 )
 def save_progress(
     lesson: Annotated[str, Field(max_length=40, description="Lesson code being taught (san_pham.ma from start_lesson).")],
-    attempts: Annotated[list[LuotNoi], Field(max_length=80, description="Every graded attempt this session, in order.")],
+    attempts: Annotated[list[LuotNoi], Field(max_length=80, description="Every graded attempt not yet saved, wrong ones included (never only the correct ones), exact learner words, in order.")],
     idempotency_key: Annotated[str | None, Field(min_length=8, max_length=80, description="Optional. Random id for this save; reuse it when retrying the same save. Omit and the server makes one from the content.")] = None,
     evidence: Annotated[list[BangChung] | None, Field(default=None, max_length=20, description="Knowledge courses: teach-back / reflection evidence.")] = None,
     lang: Annotated[str | None, Field(max_length=12, description="Knowledge courses: learner's language code.")] = None,

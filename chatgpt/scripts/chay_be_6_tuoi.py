@@ -31,14 +31,19 @@ def gui(pg, chu, nhac_app):
         assert pg.locator("span[app-mention-name=aiirob]").count(), "chưa gắn được app AiiRob"
         pg.keyboard.press("End"); pg.keyboard.type(" ", delay=20)
     pg.keyboard.type(chu, delay=35); pg.wait_for_timeout(400); pg.keyboard.press("Enter")
-    pg.wait_for_timeout(1200)
-    if pg.locator('[contenteditable=true]').first.inner_text().strip():          # bẫy 13
-        pg.locator('#composer-submit-button, button[data-testid="send-button"]').first.click()
+    pg.wait_for_timeout(1500)
+    if pg.locator('[contenteditable=true]').first.inner_text().strip():          # bẫy 13, 18
+        nut = pg.locator('#composer-submit-button, button[data-testid="send-button"]')
+        try:
+            if nut.count() and nut.first.is_visible():
+                nut.first.click(timeout=3000)
+        except Exception:
+            pass
 
 def cho(pg, ctx, chu_be, t_gui, t_max=240):
     canh = False
     while time.time() - t_gui < t_max:
-        pg.wait_for_timeout(2500)
+        pg.wait_for_timeout(6000)                                                 # bẫy 20: hỏi thưa, tránh 429
         for b in pg.get_by_role("button").all():
             try:
                 if b.is_visible() and NUT_DUYET.match((b.inner_text() or "").strip()):
@@ -47,7 +52,8 @@ def cho(pg, ctx, chu_be, t_gui, t_max=240):
         if "/c/" not in pg.url: continue
         cid = pg.url.rsplit("/c/", 1)[1].split("?")[0]
         d = pg.evaluate(API, cid)
-        if not d: continue
+        if not d:
+            pg.wait_for_timeout(10000); continue                                  # 429: lùi lại
         ms = chuoi(d)
         # vị trí tin của bé vừa gửi (tìm từ cuối)
         iu = max((i for i, x in enumerate(ms) if x["author"]["role"] == "user" and chu_be in " ".join(p for p in x["content"].get("parts", []) if isinstance(p, str))), default=None)
@@ -73,6 +79,8 @@ with sync_playwright() as p:
         cid, tl, tools = cho(pg, ctx, chu, t)
         rec = {"so": so, "be": chu, "chatgpt": tl, "tool": tools, "giay": round(time.time() - t, 1), "cid": cid}
         ket.append(rec); L(json.dumps(rec, ensure_ascii=False))
-        json.dump(ket, open(G + "/ket-qua-2.json", "w"), ensure_ascii=False, indent=1)
-        pg.screenshot(path=f"{G}/v2-luot-{so:02d}.png"); pg.wait_for_timeout(1200)
+        if re.search(r"usage limit|hit the .*limit|hết lượt|giới hạn sử dụng", tl + pg.inner_text("body")[-3000:], re.I):
+            L("HẾT HẠN MỨC — dừng"); break
+        json.dump(ket, open(G + "/ket-qua.json", "w"), ensure_ascii=False, indent=1)
+        pg.screenshot(path=f"{G}/v5b-luot-{so:02d}.png"); pg.wait_for_timeout(1200)
     L("XONG")

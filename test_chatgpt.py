@@ -803,6 +803,11 @@ def test_check_answer_bao_luu_ngay_moi_3_cau_va_cuoi_bai(ung_dung):
             assert "từ câu 4 đến câu 5" in r5["content"][0]["text"]
             ts = (await tool(c, tok, "start_lesson", {"lesson": "EN-5"}))["structuredContent"]
             assert "luu_ngay" in ts["cach_day"]
+            assert "KỂ CẢ lượt sai" in ts["cach_day"] and "KỂ CẢ lượt sai" in r3["content"][0]["text"]  # #87
+            mo_ta = {t["name"]: t for t in (await goi(c, tok, "tools/list")).json()["result"]["tools"]}
+            assert "INCLUDING wrong ones" in mo_ta["save_progress"]["description"]
+            assert "wrong ones" in mo_ta["save_progress"]["inputSchema"]["properties"]["attempts"]["description"]
+            assert "wrong ones" in mo_ta["check_answer"]["outputSchema"]["properties"]["luu_ngay"]["description"]
     chay(f())
 
 
