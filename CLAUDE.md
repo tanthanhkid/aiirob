@@ -342,6 +342,49 @@ Bẫy cắn hôm nay:
   KV token thì có ⇒ ghi thẳng Redis bằng `kho` (`DULICH_KHO=redis`), việc cần BI_MAT thì đi qua trang
   web thật.
 
+## Bé 6 tuổi (03/10/2026, nhánh `be-6-tuoi`, #62 #63 #64)
+
+Chạy thử như học viên 6 tuổi trên production lộ ba lỗi cùng một gốc: engine viết cho người lớn.
+
+- **Ôn bù (#62): quyết TRƯỚC khi chọn audio.** Nhánh `dung` sinh sẵn đã ghép lời mở nút i+1; `_re_nhanh`
+  cũ chạy SAU khi audio đã chọn nên lượt kích ôn bù phát lời nút i+1 rồi nhảy về nút ôn (nghe câu B,
+  bị chấm câu A). Nay `_hoi_on` (quyết, đếm trần) chạy trước, lượt kích phát `cau_on_bu` + `mo_bai` của
+  nút ôn (ghép hai MP3 đã có, 0 ms), `_ap_on` làm nốt sau khi con trỏ nhích. Chấm điều kiện trên
+  `lich_su + [lượt đang xử lý]` vì lượt chưa ghi (`tong_ms` chỉ biết sau khi chọn audio). **Sau `doi_cau`
+  không ôn bù nữa** (xin bỏ câu mà bị kéo ngược về chính nó là làm ngược lời xin, và cũng đọc nhầm nút).
+- **Thang hỗ trợ (#63)**: `Phien.ket` đếm lượt KHÔNG đúng liên tiếp ở nút — `sai`, `lac_de`, và mỗi lần
+  `nhac()` (im lặng); `khac`/`nghe_lai` không tính (bé hỏi / xin nghe lại là đang tham gia). Bậc 1 như
+  cũ, bậc 2–3 `cau_cham`/`cau_cham2` (đọc chậm theo cụm 2–3 từ, **chữ tất định, không LLM**, sinh sẵn
+  cùng các nhánh nên vẫn 0 ms; `sai` giữ `sai2` ở bậc 2), `GIOI_HAN_KET`=4 thì tự qua câu bằng đường
+  `doi_cau` (`_ghep_qua_nut`), ghi nút vào Leitner như một lần `sai` + cảnh báo `al_b06`, và **không** ôn
+  bù ngược về nút vừa bỏ. «không biết / khó quá / I dont know / dạ» nhận bằng `la_can_giup` (luật tất
+  định, chỉ câu ≤ 7 từ và không phải câu hỏi) — **không thêm nhãn mới**: mỗi nhãn mới phải sửa
+  `NHAN`, so_lieu, admin.html (`NHAN_SK`), index.html và bảng 3 chữ đầu. Vẫn là `lac_de`, nhưng đi thẳng bậc
+  đọc chậm. Prompt và `TIEU_CHI` đã sửa cùng lúc: `doi_cau` chỉ khi CHỦ ĐỘNG xin đổi (cũ ghi «chán, khó»
+  nên «khó quá» vừa là doi_cau vừa là lac_de tuỳ đường chấm).
+- **Giọng bot (#64)**: `xung_ho` {bot, hoc_vien} là trường SẢN PHẨM (mặc định mình/bạn). Mọi câu cố định
+  là hàm của `xh` (`cau_doi_cau`, `cau_nhac`, …); bản mặc định phải GIỮ NGUYÊN từng chữ (có test) vì cache
+  audio khoá theo chữ. `Phien` đọc sản phẩm từ kho MỘT lần lúc khởi tạo (`ca_tinh_tu_sp`), phiên chạy
+  thử truyền `ca_tinh` vào. Khối vào prompt chỉ ROLE/TONE/LANGUAGE_POLICY/HARD_CONSTRAINTS/SAFETY.
+  `muc_tieu` có trong mọi tin `bot` và `noi_lai` (README).
+
+Bẫy đã cắn:
+
+- **`cum[-2] += cum.pop()` nổ IndexError**: Python tính chỉ số đích SAU khi `pop()` chạy. Tách ra hai dòng.
+- **`nhac()` cũng đếm vào thang**, nên test «sai rồi sai → bậc 2 là `sai2`» có `nhac` đứng trước thì ra `cham2`.
+  Test kiểu này gọi `nhac`/`tam_nghi` SAU các lượt.
+- **Test nhiều lượt vẫn phải chung MỘT event loop** (`kich_ban`): helper dựng tình huống phải là coroutine,
+  gọi `kich_ban` hai lần là CancelledError ở task `suy_doan`.
+- **`ham_nong` có thêm lời tất định** (đổi câu, tự qua câu, ôn bù, hai bậc đọc chậm) và nay khử trùng chữ —
+  hai nút cùng câu mẫu từng bắn hai TTS song song cho một chữ. Test cũ đếm số câu phải sửa theo.
+- **Lời cố định cho bé ≤ 12 từ tiếng Việt MỖI lời** (không kể câu mẫu tiếng Anh) — có test đếm, thêm ví dụ
+  «Gần được rồi! Cô đọc lại nhé… Con thử nói cả câu nào» là vượt (13).
+- **Đổi `xung_ho` không đổi bản ghim** (nó là trường sản phẩm, không nằm trong ảnh chụp giáo trình), nên có
+  hiệu lực ngay từ phiên kế, kể cả học viên đang học dở. Lời mở nút (`bot`) là chữ của giáo trình đã soạn:
+  soạn lại bài mới đổi giọng ở đó (`soan.prompt_soan` nhận `xung_ho`).
+- **Chưa đo trên người thật**: ngưỡng `GIOI_HAN_KET`=4 và danh sách cụm «không biết» là suy ra từ log chạy thử,
+  chưa kiểm với STT giọng bé. Phải xem log `PHAN_LOAI … can_giup` và `TRA_LOI … tu_qua` vài buổi rồi chỉnh.
+
 ## Chạy và dừng
 
 ```sh

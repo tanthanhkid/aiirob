@@ -42,7 +42,7 @@ Redis mà không có `ADMIN_MAT_KHAU` thì `/admin` đóng hẳn.
 ## Test
 
 ```sh
-.venv/bin/python -m pytest -q        # 262 test, ~3 s, KHÔNG gọi API nào
+.venv/bin/python -m pytest -q        # 342 test, ~3 s, KHÔNG gọi API nào
 node widget/test_bieu_thuc.mjs       # ngữ pháp biểu thức của widget, so chéo với bieu_thuc.py
 ```
 
@@ -183,7 +183,7 @@ Server → client:
 | message | ý |
 |---|---|
 | `{"type":"ds_hoc","ds":[…],"hoc_vien":"…","siet":false}` | danh sách bài; mỗi bài kèm `on_hom_nay`; `siet` = đang siết quyền |
-| `{"type":"bot","text":"...","nut":"n03","nhanh":"mo_bai\|dung\|sai\|lac_de\|khac\|ho_tro\|tu_qua\|on_bu\|doi_cau\|nghe_lai"}` rồi **ngay sau đó một binary MP3** | bot nói; client phát MP3, bịt mic tới khi phát xong. `ho_tro` = bậc 2–3 của thang hỗ trợ khi bé kẹt (đọc chậm theo cụm, chữ tất định); `tu_qua` = kẹt `GIOI_HAN_KET` (4) lượt liên tiếp nên bot tự qua câu (lời "Không sao, mình học câu khác rồi quay lại sau nhé" + lời mở nút kế, nút bị đánh dấu ôn); `on_bu` = lượt vừa kích ôn bù: lời khen + lời mở của NÚT ÔN, và `nut` là nút ôn (không phải nút vừa chấm) |
+| `{"type":"bot","text":"...","nut":"n03","muc_tieu":"I'd like a window seat, please.","nhanh":"mo_bai\|dung\|sai\|lac_de\|khac\|ho_tro\|tu_qua\|on_bu\|doi_cau\|nghe_lai"}` rồi **ngay sau đó một binary MP3** | bot nói; client phát MP3, bịt mic tới khi phát xong. `ho_tro` = bậc 2–3 của thang hỗ trợ khi bé kẹt (đọc chậm theo cụm, chữ tất định); `tu_qua` = kẹt `GIOI_HAN_KET` (4) lượt liên tiếp nên bot tự qua câu (lời "Không sao, mình học câu khác rồi quay lại sau nhé" + lời mở nút kế, nút bị đánh dấu ôn); `on_bu` = lượt vừa kích ôn bù: lời khen + lời mở của NÚT ÔN, và `nut` là nút ôn (không phải nút vừa chấm). **`muc_tieu`** (#64) = câu tiếng Anh học viên phải nói TIẾP THEO, để UI hiện thẻ lớn: có ở MỌI tin `bot` (`mo_bai`, `dung`, `sai`, `lac_de`, `khac`, `nhac`, `tam_nghi`, `ho_tro`, `tu_qua`, `on_bu`…); sau lượt `dung` là câu của nút kế (hoặc của nút ôn khi `on_bu`), hết bài thì `""`. Các `bot_them` nối sau không mang nó (cùng nút với `bot` đứng trước) |
 | `{"type":"nguoi_tam","text":"..."}` | chữ nhận dạng TẠM, về mỗi ~500 ms trong lúc đang nói |
 | `{"type":"nguoi","text":"..."}` | chữ cuối của lượt |
 | `{"type":"do","stt_ms":340,"stt_cach":"chữ cuối","phan_loai_ms":0,"tong_ms":341,"nhanh":"dung","cach":"khop_chuoi\|llm\|du_phong","trung":true,"ket":0}` | số đo lượt vừa rồi, tính từ lúc KẾT LƯỢT; `nhanh` là nhãn phân loại; `trung` = có dùng audio sinh sẵn không; `ket` = số lượt không đúng liên tiếp ở nút (sai, lac_de, im lặng đã nhắc; 0 khi đúng) |
@@ -198,7 +198,7 @@ Server → client:
 | `{"type":"hanh_trinh",…}` | Hành trình của tôi (`so_lieu.hanh_trinh`) |
 | `{"type":"xep_loai_hoi","text":"…","nut":…,"bac":…,"vong":…}` + MP3 / `{"type":"xep_loai_xong","ket_luan":{…}}` | câu Placement Test kế / kết luận (chỉ khuyến nghị, tin cậy < 0,6 thì gắn cờ rà soát) |
 | `{"type":"can_ma","text":"…","sai":true}` | chưa có mã / mã không dùng được (thông điệp cố ý chung chung); IP sai nhiều lần thì chờ 15 phút |
-| `{"type":"noi_lai","nut":"n03"}` | đã nối lại sau khi bị cắt; trình duyệt tiếp tục trạng thái mic đang có |
+| `{"type":"noi_lai","nut":"n03","muc_tieu":"…"}` | đã nối lại sau khi bị cắt; trình duyệt tiếp tục trạng thái mic đang có |
 
 ## Giao thức admin (`ws://127.0.0.1:8877/ws-admin`)
 
@@ -213,7 +213,7 @@ thiếu cookie hoặc sai Origin bị đóng với mã 4401. Lỗi nào cũng tr
 |---|---|
 | `{"type":"ds"}` | `{"type":"ds","ds":[…],"dung_llm":false}` — mọi sản phẩm; `dung_llm` = có hiện nút LLM không |
 | `{"type":"doc","ma":"EN-NH"}` | `{"type":"doc","sp":{…}}` — kèm giáo trình |
-| `{"type":"luu","sp":{ma,ten,master_prompt,so_nut,…},"moi":true}` | `da_luu` kèm `sp`. Mã 2–20 ký tự không dấu |
+| `{"type":"luu","sp":{ma,ten,master_prompt,so_nut,xung_ho,…},"moi":true}` | `da_luu` kèm `sp`. Mã 2–20 ký tự không dấu. `xung_ho` = `{bot, hoc_vien}` (1–3 chữ, ≤ 20 ký tự; ô trống = mình/bạn), sai thì `loi`; lưu một phần (không gửi `xung_ho`) thì giữ nguyên |
 | `{"type":"sinh","ma":…}` | `dang` rồi `da_sinh` hoặc `loi`. **Tắt** trừ khi `ADMIN_DUNG_LLM=1`; khoá kiến thức chuyển sang `kt_sinh` |
 | `{"type":"sua_nut","ma":…,"i":0,"nut":{…}}` hoặc `{"ten":…,"ket":…}` | `da_luu` hoặc `loi` |
 | `{"type":"xuat_ban","ma":…,"bat":true}` | `da_luu` hoặc `loi` |
@@ -268,7 +268,22 @@ thiếu cookie hoặc sai Origin bị đóng với mã 4401. Lỗi nào cũng tr
 Anh đúng — **`bot` phải chứa NGUYÊN VĂN `muc_tieu`** (`soan.kiem()` chặn). `chap_nhan` là các
 cách nói khác vẫn tính đúng. Nút có thể là "hãy nói câu này" hoặc "nhân viên hỏi X, bạn trả lời"
 — miễn là câu đúng xác định được trước. Trường tuỳ chọn: `giai_doan` (S1–S8), `ngu_lieu`; cấp
-sản phẩm có `luat`, `khoi`, `nhom`.
+sản phẩm có `luat`, `khoi`, `nhom`, `xung_ho`.
+
+**Giọng bot theo sản phẩm** (#64) — trường của SẢN PHẨM, không phải của giáo trình (không nằm trong bản
+ghim; đổi là có hiệu lực từ phiên kế):
+
+```json
+{"xung_ho": {"bot": "cô", "hoc_vien": "con"}}
+```
+
+Mặc định `{"bot":"mình","hoc_vien":"bạn"}` (giữ nguyên chữ và cache audio cũ). Dùng ở mọi câu cố định
+(đổi câu, câu đệm, nhắc, tạm nghỉ, sai lần hai, đọc chậm, tự qua câu, ôn lại) và trong `prompt_sinh` /
+`prompt_du_phong` / `prompt_phan_loai` / `soan.prompt_soan`. `prompt_sinh` và `prompt_du_phong` còn nhận
+các khối L1+L2 đã ghép `ROLE`, `TONE`, `LANGUAGE_POLICY`, `HARD_CONSTRAINTS`, `SAFETY` (không `SCOPE`,
+không `OUTPUT_CONTRACT`). `doi_tuong` hoặc khối ROLE/TONE/OBJECTIVE nói tới trẻ nhỏ (≤ 12 tuổi,
+"bé", "trẻ em", "mầm non"…) thì lời khen/sửa do LLM sinh bị nhắc giữ ≤ 12 từ tiếng Việt. Admin sửa ở
+màn sản phẩm luyện nói → thẻ **Xưng hô**.
 
 Khoá kiến thức (`"kieu": "kien_thuc"`) dùng schema bản 2 ở `kien_thuc.py`: mỗi nút có `kien_thuc`,
 `diem_kiem` (đáp án theo mã, không bao giờ rời server), `thuat_ngu`; chữ là `{vi, en, …}`, bản dịch
