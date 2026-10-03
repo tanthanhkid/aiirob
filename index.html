@@ -850,16 +850,16 @@
   }
 
   // ---------- tiến độ trong bài: suy từ id nút (n01, n02, …) nếu đọc được ----------
-  // `nut` của lời bot là nút VỪA CHẤM: dung/doi_cau ⇒ nút đó xong; mở bài/sai ⇒ nút trước đó xong.
+  // `nut` của lời bot là nút VỪA CHẤM: dung/doi_cau/tu_qua (bé được cho qua câu, #63) ⇒ nút đó xong; mở bài/sai ⇒ nút trước đó xong.
   // Chỉ tăng, không lùi — ôn bù quay về nút cũ không làm thanh tiến độ tụt.
   var daMoTien = false;
   function veTien(nut, nhanh) {
     var so = /(\d+)\s*$/.exec(String(nut || ""));
     if (onTap) {
       // buổi ôn chỉ gồm vài nút rời của bài gốc, id giữ nguyên (n03, n07…) ⇒ đếm theo câu đã qua
-      if (nhanh === "dung" || nhanh === "doi_cau") { onXong++; nutXa = Math.min(onXong, soNut); }
+      if (nhanh === "dung" || nhanh === "doi_cau" || nhanh === "tu_qua") { onXong++; nutXa = Math.min(onXong, soNut); }
     } else if (so && soNut) {
-      var xong = (nhanh === "dung" || nhanh === "doi_cau") ? +so[1] : +so[1] - 1;
+      var xong = (nhanh === "dung" || nhanh === "doi_cau" || nhanh === "tu_qua") ? +so[1] : +so[1] - 1;
       nutXa = Math.max(nutXa, Math.min(xong, soNut));
       daMoTien = true;
     }
