@@ -262,8 +262,12 @@ class KetNoi:
                   if d.get("kieu") != "kien_thuc" and kho.co_quyen(hv, d["ma"])[0]]   # lớp 1/3: giao diện
             for d in ds:                                 # B2 (#33): nút đến hạn ôn hôm nay
                 d["on_hom_nay"] = so_lieu.on_hom_nay(hv, d["ma"])
+            try:                                         # thang của người này có ≥ 2 bậc không (#100)
+                xl_duoc = xep_loai.moi_xep_loai(hv)
+            except Exception:                            # đừng để thẻ phụ làm hỏng cả màn chọn bài
+                xl_duoc = False
             await self.gui({"type": "ds_hoc", "ds": ds, "hoc_vien": kho.ten_hv(hv),
-                            "siet": kho.doc_cau_hinh().get("siet_quyen", False)})
+                            "siet": kho.doc_cau_hinh().get("siet_quyen", False), "xep_loai": xl_duoc})
             return
         if loai == "hanh_trinh":                         # B1 (#33): học viên nhìn lại mình
             hv = await self.xac_danh(m)
