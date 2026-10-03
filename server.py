@@ -805,15 +805,14 @@ def _html(ten, kieu="text/html"):
 
 
 def trang_dang_nhap_admin(loi="") -> str:
-    import trang_oauth
-    return trang_oauth._khung(
-        "<h1>Quản trị dulich</h1>"
-        + (f'<div class="loi" role="alert">{trang_oauth._e(loi)}</div>' if loi else "")
-        + '<form method="post" action="/admin/dang-nhap"><label for="mk">Mật khẩu</label>'
-          '<input id="mk" name="mk" type="password" required autocomplete="current-password" '
-          'style="width:100%;padding:11px 12px;border:1px solid var(--vien);border-radius:10px;'
-          'background:var(--nen);color:var(--chu);font-size:16px">'
-          '<button type="submit">Vào trang quản trị</button></form>')
+    import trang_oauth as t
+    return t._khung(
+        "<h1>Quản trị AiiRob</h1><p class=\"phu\">Nhập mật khẩu quản trị để tiếp tục.</p>" + t._bao(loi)
+        # ô username ẩn, không có name: chỉ để trình quản lý mật khẩu lưu được tên đi kèm mật khẩu
+        + '<form method="post" action="/admin/dang-nhap"><input type="text" autocomplete="username" value="admin" '
+          'hidden aria-hidden="true" tabindex="-1"><label for="mk">Mật khẩu</label>'
+          + t.o_mat_khau("mk", "mk", " autofocus")
+          + '<button type="submit" data-cho="Đang vào…">Vào trang quản trị</button></form>', chan=False, tab="Quản trị")
 
 
 async def trang_admin(req: Request):
@@ -951,7 +950,11 @@ async def trang_giao_vien(req: Request):
         gv = kho.doc_gv(str(f.get("ma", "")))
     if not gv or gv.get("trang_thai") != "hoat_dong":
         oauth.ghi_sai(ip)
-        return HTMLResponse(trang_phu.gv_dang_nhap("Sai tài khoản giáo viên / mật khẩu, hoặc sai mã."), 401)
+        if f.get("ten_dn"):
+            # Một lời cho cả "sai mật khẩu" lẫn "tài khoản học viên": tách ra là lộ mật khẩu học viên đúng
+            return HTMLResponse(trang_phu.gv_dang_nhap("Sai tên đăng nhập hoặc mật khẩu giáo viên.",
+                                                       ten_dn=str(f.get("ten_dn")), cho="tk"), 401)
+        return HTMLResponse(trang_phu.gv_dang_nhap("Mã giáo viên không đúng.", cho="ma"), 401)
     r = RedirectResponse("/giao-vien", 303)
     r.set_cookie(COOKIE_GV, oauth.ky({"gv": kho.chuan_ma(gv["ma"])}, "gv", SONG_GV), max_age=SONG_GV,
                  httponly=True, samesite="strict", secure=oauth.goc().startswith("https://"), path="/giao-vien")
