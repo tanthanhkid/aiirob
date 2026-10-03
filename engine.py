@@ -40,6 +40,7 @@ MP3_RAM_TOI_DA = 200
 
 NHAN = ("dung", "sai", "lac_de", "doi_cau", "nghe_lai", "khac")
 DOI_CAU = "Được rồi, mình đổi câu khác nhé."
+ON_BU = "Giỏi lắm! Mình với bạn ôn lại câu này nhé."   # lượt kích ôn bù: khen rồi dẫn thẳng sang nút ôn
 DEM_KHAC = "Để mình xem nào."                  # câu đệm phát NGAY khi rơi vào đường đầy đủ, che thời gian LLM + TTS
 CAU = re.compile(r"(?<=[.!?…])\s+")
 LATIN = re.compile(r"[A-Za-z\u00C0-\u024F\u1EA0-\u1EFF]")   # chữ Latin, gồm tiếng Việt có dấu
@@ -332,23 +333,24 @@ class Phien:
             return
         kho.ghi_td(self.hoc_vien, self.ma_sp, self.i, xong, luot, log=self.log)
 
-    def _re_nhanh(self, nut, sai_truoc: int):
-        """Hỏi bộ luật xem có chèn nút ôn bù không. Gọi SAU khi con trỏ đã nhích.
+    def _hoi_on(self, nut, sai_truoc: int, nhan: str):
+        """Nửa QUYẾT của ôn bù: có chèn nút ôn không, và là nút nào. Chưa đụng con trỏ.
 
-        Chèn = quay lại một nút đã đi qua, không dựng nút mới: `self.nhanh` đánh khoá theo
-        chỉ số nên chèn giữa `nut_ds` là mọi nhánh sinh sẵn trỏ nhầm nút. Quay lại nút cũ
-        còn được thêm một thứ: 4 audio của nó đã nằm trong cache, ôn bù ra tiếng ngay.
+        Phải quyết TRƯỚC khi chọn audio của lượt (#62). Trước đây `_re_nhanh` chạy SAU khi
+        audio đã chọn, nên lượt kích ôn bù phát nhánh `dung` sinh sẵn — nhánh đó đã ghép lời
+        mở nút i+1 — rồi hệ thống nhảy về nút ôn: người học nghe câu B mà bị chấm theo câu A.
 
-        S7 không bị đụng tới: luật chỉ THÊM một lượt, không bao giờ bỏ qua nút nào.
+        Chấm trên lịch sử CỘNG lượt đang xử lý (chưa ghi vào `lich_su`, vì `tong_ms` chỉ biết
+        sau khi chọn audio). Trả None, hoặc dict mô tả nút ôn để `_ap_on` làm nốt.
         """
-        tt = luat.trang_thai(self.lich_su, sai_truoc,
+        tt = luat.trang_thai(self.lich_su + [{"nut": nut["id"], "nhan": nhan}], sai_truoc,
                              len(kho.den_han_on(self.hoc_vien, self.ma_sp)))
         r = self.luat.hoi(tt)
         if not r:
-            return
-        j = luat.nut_yeu_nhat(self.lich_su, self.nut_ds)
+            return None
+        j = luat.nut_yeu_nhat(self.lich_su + [{"nut": nut["id"], "nhan": nhan}], self.nut_ds)
         if j is None or j >= len(self.nut_ds):
-            return
+            return None
         ma, nut_on = r.get("ma") or "?", self.nut_ds[j]["id"]
         if not self.luat.duoc_chen(ma, nut_on, r.get("max_lap")):
             if r.get("leo_thang"):
@@ -356,7 +358,19 @@ class Phien:
                                        f"luật «{ma}» đã chèn hết lượt cho nút {nut_on}, "
                                        "học viên vẫn chưa vững", self.hoc_vien, self.ma_sp, nut_on)
                 self.log("CANH_BAO", cb["ma"], cb["muc"], cb["chi_tiet"])
-            return
+            return None
+        return {"j": j, "ma": ma, "nut_on": nut_on, "tt": tt, "r": r}
+
+    def _ap_on(self, kh: dict):
+        """Nửa LÀM của ôn bù. Gọi SAU khi con trỏ đã nhích (`self.i` là nơi phải quay lại).
+
+        Chèn = quay lại một nút đã đi qua, không dựng nút mới: `self.nhanh` đánh khoá theo
+        chỉ số nên chèn giữa `nut_ds` là mọi nhánh sinh sẵn trỏ nhầm nút. Quay lại nút cũ
+        còn được thêm một thứ: 4 audio của nó đã nằm trong cache, ôn bù ra tiếng ngay.
+
+        S7 không bị đụng tới: luật chỉ THÊM một lượt, không bao giờ bỏ qua nút nào.
+        """
+        j, ma, nut_on, tt, r = kh["j"], kh["ma"], kh["nut_on"], kh["tt"], kh["r"]
         dk = r["dieu_kien"]
         self.log("LUAT", ma, f"{dk['truong']}={tt.get(dk['truong'])}",
                  f"→ ôn bù nút {nut_on} (lần {self.luat.so_lan(ma, nut_on)}/{r.get('max_lap')})")
@@ -619,8 +633,19 @@ class Phien:
         if som is not None and nhan != "khac":
             som.cancel()
 
+        # Ôn bù chỉ xét sau lượt ĐÚNG ở nút thường. Sau `doi_cau` thì không: người học vừa xin bỏ
+        # câu này, kéo họ quay lại chính nó ngay là làm ngược điều họ nói.
+        sai_truoc = self.lan_sai           # giữ lại: ôn bù cần biết đã sai mấy lần MỚI đúng
+        on = self._hoi_on(nut, sai_truoc, nhan) if nhan == "dung" and self._chen_ve is None else None
+
         trung, them = False, None
-        if nhan == "nghe_lai":                            # đọc lại yêu cầu của nút: audio đã có từ đầu
+        text_nut = nut["id"]               # nút mà lời phát ra đang nói về (đổi khi lượt này kích ôn bù)
+        if on is not None:                 # khen rồi dẫn thẳng sang nút ôn: ghép hai MP3 đã có, 0 ms
+            nut_on = self.nut_ds[on["j"]]
+            text, text_nut, trung = f"{ON_BU} {nut_on['bot']}", nut_on["id"], True
+            mp3 = await tts_cache(ON_BU, self.log, "on_bu") + \
+                  await tts_cache(nut_on["bot"], self.log, f"{nut_on['id']}/mo_bai")
+        elif nhan == "nghe_lai":                            # đọc lại yêu cầu của nút: audio đã có từ đầu
             text, trung = nut["bot"], True
             mp3 = await tts_cache(text, self.log, f"{nut['id']}/mo_bai")
         elif nhan == "doi_cau":                           # qua nút kế: ghép hai MP3 đã có, không TTS mới
@@ -671,7 +696,6 @@ class Phien:
 
         ket_thuc = False
         if nhan in ("dung", "doi_cau"):
-            sai_truoc = self.lan_sai       # giữ lại: `_re_nhanh` cần biết đã sai mấy lần MỚI đúng
             self.lan_sai = 0
             if self._chen_ve is not None:
                 # Vừa xong nút ôn bù. KHÔNG hỏi `xong_nut()` lần nữa — bộ điều phối đã nhích
@@ -686,7 +710,8 @@ class Phien:
                     self.i = ke if ke is not None else len(self.nut_ds)
                 else:
                     self.i += 1
-                self._re_nhanh(nut, sai_truoc)
+                if on is not None:
+                    self._ap_on(on)
             if self.i < len(self.nut_ds):
                 self.suy_doan(self.i)          # chạy ngầm trong lúc người học nghe khen + yêu cầu mới
                 ke = self.nut_ds[self.i]
@@ -708,7 +733,7 @@ class Phien:
 
         do = {"type": "do", "stt_ms": round(stt_ms), "stt_cach": stt_cach, "phan_loai_ms": round(pl_ms),
               "tong_ms": round(tong), "nhanh": nhan, "cach": "du_phong" if nhan == "khac" else cach, "trung": trung}
-        bot = {"type": "bot", "text": text, "nut": nut["id"], "nhanh": nhan}
+        bot = {"type": "bot", "text": text, "nut": text_nut, "nhanh": "on_bu" if on is not None else nhan}
         return noi, do, bot, mp3, ket_thuc, them
 
     async def du_phong(self, nut, noi, som=None):
