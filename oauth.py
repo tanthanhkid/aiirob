@@ -18,7 +18,8 @@ HAI resource trên cùng một máy chủ OAuth (#40):
   · `/mcp-soan` — giáo viên soạn bài, phạm vi `soan`, đăng nhập bằng MÃ GIÁO VIÊN. Thêm hai cửa:
     redirect về loopback (Claude Code chạy OAuth qua `http://localhost:<cổng>/callback`, RFC 8252),
     và khoá API (`typ` = `gv_api`, tạo ở /giao-vien hoặc /admin) cho agent không mở trình duyệt.
-  Token mang `aud` = đúng resource đã xin, nên token học viên không mở được cửa soạn bài và ngược lại.
+  Token mang `aud` = đúng resource đã xin. (#42 bỏ ranh giới này: `xac_thuc` nhận cả hai `aud`, vai
+  trong token quyết tool nào chạy; loopback chặn tài khoản học viên ở `_cap_code`.)
 
 MỘT PLUGIN, HAI VAI (#42): màn đăng nhập hỏi TÀI KHOẢN + MẬT KHẨU (`kho.dang_nhap_tk`); vai do
 tài khoản quyết (học viên → `hv`, giáo viên → `gv`) và đi trong token. `/mcp` phục vụ một bộ tool
@@ -26,8 +27,8 @@ hợp nhất cho cả hai. Mã học viên / mã lớp / mã giáo viên vẫn n
 Token đăng nhập bằng tài khoản mang `tk` + `mm` = dấu của BẢN BĂM mật khẩu (`dau_tk`): đổi mật khẩu
 hay khoá tài khoản là mọi kết nối cũ chết trong `NHO_MA` giây.
 
-Danh tính = MÃ HỌC VIÊN (`kho.hv_tu_ma`). Token mang ID học viên và dấu băm của mã;
-mỗi lần gọi tool, server kiểm lại mã còn hiệu lực — thu hồi ở /admin là có tác dụng trong
+Đường lui bằng mã: danh tính = MÃ HỌC VIÊN (`kho.hv_tu_ma`), token mang ID học viên và dấu băm của
+mã. Kiểu nào cũng vậy, mỗi lần gọi tool server kiểm lại danh tính còn hiệu lực (`con_hieu_luc`) — thu hồi ở /admin là có tác dụng trong
 vòng `NHO_MA` giây, không phải đợi token hết hạn.
 """
 import base64

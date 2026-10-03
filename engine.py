@@ -255,7 +255,7 @@ Chỉ chữ thuần để đưa vào máy đọc, không markdown, không emoji.
 # ---------------------------------------------------------------- phiên
 
 NHAC_SAU, TAM_NGHI_SAU = 10, 30      # giây im lặng sau khi bot nói xong → nhắc → tạm nghỉ
-LUOT_TOI_DA_BUOI = 14                # ngân sách lượt một buổi; hết thì CẮT S5/S6, không cắt S7
+LUOT_TOI_DA_BUOI = 14                # ngân sách lượt một buổi; hết thì CẮT S3/S6, không cắt S7
 
 # Hedge cho chặng phân loại: Jev chưa về sau bao nhiêu ms thì bắn thêm đường dự phòng.
 # Đo 22/09: Jev trung vị 420 ms, chậm nhất 642 ms → 900 ms nghĩa là đường hai gần như không

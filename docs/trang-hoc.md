@@ -10,13 +10,23 @@ Tài liệu này là **hợp đồng** giữa ba bên, sửa một bên thì s�
 
 1. ChatGPT gọi `get_step(lesson, lang)` → biết nút đang mở, kiến thức gốc (K1, K2…), phương pháp
    và các khối được dùng, mã điểm kiểm, thuật ngữ, định nghĩa mô phỏng.
-2. ChatGPT gọi `render_page(lesson, node_id, lang, blocks)`. Tool này gắn
+2. ChatGPT gọi `render_page(lesson, node_id, lang, blocks, again?)`. Tool này gắn
    `_meta.ui.resourceUri = "ui://aiirob/hoc-v1.html"`. Server chạy cổng kiểm; qua thì trả
    `structuredContent` dạng dưới đây, ChatGPT vẽ widget và gửi kết quả vào widget bằng
    `ui/notifications/tool-result`.
 3. Học viên làm bài. Widget gọi `submit_checkpoint` (tool chỉ widget thấy) qua `tools/call`.
 4. Widget báo cho ChatGPT bằng `ui/update-model-context` (các thao tác luyện tập) và
    `ui/message` (sau khi nộp điểm kiểm, hoặc khi học viên gửi câu trả lời tự luận).
+
+**Mỗi nút một trang.** Kết quả nộp thì ChatGPT trả lời bằng lời: `lam_tiep` → không gọi tool nào;
+`o_lai` → giảng lại bằng lời, KHÔNG dựng trang mới; chỉ dựng trang khi sang nút hoặc đổi phương pháp.
+Server chặn cứng: một nút + một phương pháp chỉ một trang trong 15 phút (`mcp_hoc.TRANG_LAI_GIAY`);
+gọi lại trong thời gian đó trả lỗi thường, trừ khi `again=true` (học viên xin xem lại, hoặc cuộc trò
+chuyện này chưa có trang cho nút đó). Trang bị cổng kiểm từ chối không tính.
+
+Giới hạn cổng: tối đa 8 khối (phương pháp ghi đè được; chữ ký tool cho tối đa 12), 2000 ký tự mỗi
+trường, 12000 ký tự cả trang; bảng 1–8 cột × 1–20 dòng, `tinh_huong` 2–4 phương án, `the_lat` 1–12
+thẻ, `buoc_giai` 1–10 bước, `hoi_dap` tối đa 4 gợi ý.
 
 ## `structuredContent` của `render_page`
 
@@ -27,7 +37,7 @@ Tài liệu này là **hợp đồng** giữa ba bên, sửa một bên thì s�
     "lesson": "TC-CB",
     "node_id": "n02",
     "lang": "en",                      // ngôn ngữ học viên; chữ cố định của widget theo đây (vi, en; khác → en)
-    "tieu_de": "Compound interest",    // tên nút theo lang
+    "tieu_de": "Compound interest",    // tên nút theo lang nếu ngôn ngữ đã duyệt, không thì theo ngôn ngữ nguồn
     "khoa": "Tài chính cá nhân cơ bản",
     "linh_vuc": "tai_chinh",           // tai_chinh | y_te | khac → màu nhấn
     "phuong_phap": { "ma": "vi_du_mau", "ten": "Worked example, then practice" },
@@ -52,7 +62,7 @@ Mọi chuỗi đã ở đúng ngôn ngữ học viên. Chuỗi là chữ thuần
 | `bang` | `tieu_de?`, `cot[]`, `dong[][]`, `nguon[]` | Bảng, cuộn ngang khi hẹp |
 | `buoc_giai` | `de`, `buoc[]`, `ket_luan?`, `nguon[]` | Lời giải từng bước (danh sách có số) |
 | `dien_khuyet` | `id`, `de`, `dap_an` (số hoặc chữ), `sai_so?`, `goi_y?`, `nguon[]` | Luyện tập: ô nhập + nút Kiểm, **chấm ngay trong widget** (không tính điểm). Sai thì hiện `goi_y` |
-| `mo_phong` | `ref`, `tieu_de?`, `loi_dan?`, `bien[]`, `ket_qua[]` | Thanh trượt cho từng biến, tính lại `ket_qua` mỗi lần kéo (xem "Biểu thức") |
+| `mo_phong` | `ref`, `tieu_de?`, `loi_dan?`, `bien[]`, `ket_qua[]` (ChatGPT gửi `ref` + `gia_tri_dau?` = {biến: số trong min–max}; server điền `bien`/`ket_qua` từ định nghĩa admin) | Thanh trượt cho từng biến, tính lại `ket_qua` mỗi lần kéo (xem "Biểu thức") |
 | `tinh_huong` | `mo_ta`, `lua_chon[]` = {`noi_dung`, `hop_ly`, `phan_hoi`}, `nguon[]` | Chọn một phương án → hiện `phan_hoi`, tô hợp lý / chưa hợp lý. Luyện tập |
 | `suy_ngam` | `cau_hoi` | Ô viết + nút gửi → `ui/message` với câu học viên viết |
 | `hoi_dap` | `cau_hoi`, `goi_y[]?` | Câu hỏi gợi mở; các `goi_y` là nút trả lời nhanh → `ui/message` |
@@ -68,6 +78,9 @@ Mọi chuỗi đã ở đúng ngôn ngữ học viên. Chuỗi là chữ thuần
 | `sap_xep` | `muc[]` = {`id`, `noi_dung`} (đã xáo) | `["b","a","c"]` |
 | `ghep_cap` | `trai[]`, `phai[]` = {`id`, `noi_dung`}; nhiều `trai` có thể cùng một `phai` | `{"t1":"p2","t2":"p1"}` |
 | `dien_cho_trong` | `de` có ĐÚNG MỘT `___` (cổng kịch bản chặn đề có hai chỗ trống) | `"chữ học viên gõ"` |
+
+Ngôn ngữ học viên chưa được duyệt và chính sách khoá là `hien_nguon`: server chèn một khối `thong_bao`
+trước `diem_kiem` và để đề ở ngôn ngữ nguồn (chính sách `chan` thì điểm kiểm bị ẩn).
 
 ## Biểu thức của `mo_phong`
 
@@ -105,9 +118,9 @@ Hiện kết quả theo `lang`: `vi` → `11.236.000`, `en` → `11,236,000`, k�
   "phan_hoi": "…",                 // lời giải thích của kịch bản theo lang, có thể null
   "da_dat": ["C1"],
   "nut_xong": false,
-  "hanh_dong": "o_lai",            // lam_tiep (đúng, còn điểm kiểm trên CÙNG trang) | o_lai (sai, làm lại trên trang) | doi_phuong_phap | sang_nut | xong_khoa | goi_y_on
+  "hanh_dong": "lam_tiep",         // lam_tiep (đúng, còn điểm kiểm trên CÙNG trang) | o_lai (sai, làm lại trên trang) | doi_phuong_phap | sang_nut | xong_khoa | goi_y_on
   "buoc_ke": null,                 // hoặc { "node_id": "n03", "tieu_de": "…" }
-  "thong_diep": "Checkpoint C1: correct." }   // câu ngắn widget gửi bằng ui/message
+  "thong_diep": "Checkpoint C1: correct. Carry on with the rest of the page." }   // câu widget gửi bằng ui/message (vi hoặc en; ngôn ngữ khác → en)
 ```
 
 `report_content` (qua `tools/call`): `{ "page_id": "...", "ly_do": "…", "block_index": 2 }` — báo cả trang thì bỏ `block_index`.
