@@ -241,3 +241,9 @@ có khi đã chứa đúng bản sửa.
   hỏi bài người lớn "đặt phòng khách sạn"). Sửa, deploy, kiểm lại: không treo, thang bé tách riêng, thẻ
   mời xếp loại ẩn khi thang < 2 bậc (Chrome + WebKit iPhone). Bẫy 25: **thêm thuộc tính vào `__init__`
   thì `grep __new__`** — chỗ dựng đối tượng tắt là nơi hồi quy nấp, và test chỉ đi câu ĐÚNG không bắt được.
+- **Nối lại / tạm nghỉ / học hết bài** (WebSocket production): nối lại vào đúng câu, không đọc lại; tạm
+  nghỉ → "Mở phiên học mới" đúng câu; hết bài có điểm + `xong`. Lộ #103: điểm cuối buổi chỉ chấm các lượt
+  sau lần nối lại gần nhất ("5/5 lượt từ n04") — Vercel cắt WebSocket mỗi 300 s nên bài > 5 phút luôn
+  dính. Sửa (mốc `buoi_tu` trong tiến độ, nạp lại lịch sử khi `tiep`/`noi_lai`), kiểm lại: "8/8 lượt".
+- **Giao diện "Cho người lớn" + "Bắt đầu lại"** (Chrome, production): gõ chữ được chấm, số đo chỉ hiện khi
+  mở mục người lớn, hộp hỏi lại hiện, Escape huỷ, xác nhận → học lại từ câu 1. Đạt.
