@@ -303,7 +303,7 @@ def metadata_as(_req: Request) -> Response:
 def metadata_resource(_req: Request) -> Response:
     return JSONResponse({"resource": resource(), "authorization_servers": [issuer()],
                          "scopes_supported": [PHAM_VI], "bearer_methods_supported": ["header"],
-                         "resource_name": os.environ.get("TEN_TRO_LY", "Luyện nói dulich")})
+                         "resource_name": os.environ.get("TEN_TRO_LY", "AiiRob")})
 
 
 def metadata_resource_soan(_req: Request) -> Response:
