@@ -439,6 +439,11 @@
   .ds-cuon { overflow-y: auto; padding: var(--s2); flex: 1; min-height: 120px; }
   .bang.cao { max-height: 420px; overflow: auto; }
   tr.chon > td { background: var(--sys-bg); }
+  .trang-ghi { margin: var(--s2) 0; font-size: var(--fs-sm); }
+  #trChiTiet { scroll-margin-top: 72px; border-radius: var(--r-card); }
+  #trChiTiet.vua-mo { animation: vuaMo 2.2s ease-out; }
+  @keyframes vuaMo { 0%, 40% { box-shadow: 0 0 0 3px var(--indigo); } 100% { box-shadow: 0 0 0 3px transparent; } }
+  @media (prefers-reduced-motion: reduce) { #trChiTiet.vua-mo { animation: none; } }
   .bao-muc { border-left: 4px solid var(--err-ink); background: var(--err-bg); border-radius: 0 var(--r-ctl) var(--r-ctl) 0;
              padding: var(--s2) var(--s3); display: grid; gap: 2px; overflow-wrap: anywhere; }
   .luoi-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); }
@@ -4109,9 +4114,16 @@
   $("bLamMoiTr").onclick = function () { guiWs({ type: "trang_ds" }); guiWs({ type: "bao_loi_ds" }); if (trUi.chon) guiWs({ type: "trang_doc", id: trUi.chon }); };
   function moTrang(id) {
     trUi.chon = id; trUi.doc = null;
-    $("trChiTiet").replaceChildren(trongTT("Đang đọc trang " + id + "…"));
+    $("trChiTiet").replaceChildren(trongTT("Đang đọc trang…"));
     guiWs({ type: "trang_doc", id: id });
     veTrDs(); veTrBl();
+    nhayToiChiTiet(); trUi.cuonLai = true; trUi.cuonLai = true;
+  }
+  /** Bấm «Xem»: cuộn tới khung chi tiết và làm nổi nó, kẻo nội dung nằm dưới cuối danh sách mà người dùng không thấy. */
+  function nhayToiChiTiet() {
+    var e = $("trChiTiet");
+    e.scrollIntoView({ block: "start" });
+    e.classList.remove("vua-mo"); void e.offsetWidth; e.classList.add("vua-mo");
   }
   function veTrDs() {
     var k = $("trPanT");
@@ -4120,7 +4132,8 @@
     if (!trUi.ds.length) { k.appendChild(trongTT("Chưa có trang nào", "Trang ChatGPT dựng qua render_page (đã qua cổng kiểm) sẽ hiện ở đây.")); return; }
     var biBao = {};
     trUi.bl.forEach(function (x) { biBao[x.trang] = x.so; });
-    var bg = bangMoi(["Lúc", "Khoá", "Nút", "Ngôn ngữ", "Phương pháp", "Khối", "Cảnh báo", ""], "cao");
+    k.appendChild(tao("p", "mo trang-ghi", "Hiện " + trUi.ds.length + " trang gần nhất (kho giữ tối đa 200 trang), mới nhất ở trên."));
+    var bg = bangMoi(["Lúc", "Khoá", "Nút", "Ngôn ngữ", "Phương pháp", "Khối", "Cảnh báo", ""]);
     trUi.ds.forEach(function (t) {
       var tr = tao("tr");
       if (trUi.chon === t.id) tr.className = "chon";
@@ -4141,7 +4154,8 @@
     var k = $("trPanB");
     k.replaceChildren();
     if (!trUi.bl.length) { k.appendChild(trongTT("Không có trang nào bị báo sai", "Học viên bấm «Báo nội dung sai» trong widget thì trang hiện ở đây.")); return; }
-    var bg = bangMoi(["Trang", "Khoá · nút", "Số lần báo", "Mới nhất", ""], "cao");
+    k.appendChild(tao("p", "mo trang-ghi", trUi.bl.length + " trang đang bị báo sai chưa xử lý."));
+    var bg = bangMoi(["Trang", "Khoá · nút", "Số lần báo", "Mới nhất", ""]);
     trUi.bl.forEach(function (x) {
       var tr = tao("tr");
       if (trUi.chon === x.trang) tr.className = "chon";
@@ -4167,6 +4181,7 @@
     var k = $("trChiTiet"), m = trUi.doc;
     k.replaceChildren();
     if (!m) return;
+    if (trUi.cuonLai) { trUi.cuonLai = false; setTimeout(nhayToiChiTiet, 0); }   // nội dung vừa về, chiều cao đã đổi: căn lại một lần
     var t = m.trang;
     var the = tao("div", "the");
     the.style.marginTop = "var(--s4)";
