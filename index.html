@@ -392,6 +392,135 @@
   .ht-on b { color: var(--warn-ink); font-weight: 900; }
   .ht-trong { color: var(--muted); font-size: var(--fs-sm); }
 
+  /* ================= #65 · trang học cho bé 6 tuổi =================
+     Ghi đè lớp trên bằng quy tắc đặt sau. Chữ bé nhìn >= 18px, vùng chạm >= 48px. */
+  :root { --tap: 48px; }
+  .btn { font-size: 18px; }
+  .btn.nho { font-size: 16px; }
+  .btn.lon { min-height: 64px; font-size: 20px; }
+  .btn svg { width: 22px; height: 22px; }
+  #chon_tt:empty { display: none; }
+
+  /* màn chọn: ô mã thu gọn thành "Đổi mã" khi mã đã được nhận */
+  .hero .doi-ma { display: none; justify-self: start; position: relative; color: #fff; text-decoration: underline; text-underline-offset: 3px; padding: 0 var(--s3); margin-left: calc(-1 * var(--s3)); }
+  .hero .doi-ma:hover:not(:disabled) { background: rgba(255,255,255,.14); }
+  .hero.da-ma .doi-ma { display: inline-flex; }
+  .hero.da-ma .o-ten { display: none; }
+  .hero.da-ma { gap: var(--s2); }
+  .hero p { font-size: var(--fs-lg); }
+  .muc > h2 { font-size: 26px; }
+
+  /* thẻ bài: cả thẻ là một nút to, hình lớn, rất ít chữ */
+  .lc { position: relative; cursor: pointer; }
+  .lc:focus-within { box-shadow: var(--focus); }
+  .lc-anh { height: 132px; }
+  .lc.ngang .lc-anh { height: auto; }
+  .lc-hinh { width: 84px; height: 84px; border-radius: 24px; font-size: 40px; }
+  .lc h3 { font-size: 24px; line-height: 1.25; }
+  .lc .meta { display: flex; align-items: center; gap: 6px; font-size: var(--fs-lg); font-weight: 800; color: var(--ink-2); }
+  .lc .meta svg { width: 22px; height: 22px; }
+  .lc .sp_the::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-card); }
+  .lc .sp_the:focus-visible { box-shadow: none; }
+  .lc .btn { min-height: 60px; font-size: 22px; border-radius: var(--r-card); }
+  .tag.on { font-size: var(--fs-sm); }
+
+  /* màn học: sân khấu của bé nằm trên cùng, hội thoại bên dưới (điện thoại) */
+  .bai { grid-template-rows: auto minmax(0, 1fr); overflow-y: auto; }
+  .san-khau { order: 1; }
+  .noi-chuyen { order: 2; min-height: 160px; }
+  @media (min-width: 900px) {
+    .bai { grid-template-columns: minmax(360px, 460px) 1fr; grid-template-rows: 1fr; overflow: hidden; }
+    .noi-chuyen { order: 2; min-height: 0; }
+  }
+  .tieu-de .dong-the { display: none; }
+  .tieu-de h1 { font-size: var(--fs-lg); }
+  .bong { font-size: 18px; }
+  .coach { font-size: 18px; }
+  .coach .ch-bieu { width: 32px; height: 32px; font-size: 18px; }
+  .nc-dau { font-size: var(--fs-md); }
+  #tt { font-size: var(--fs-md); }
+  .san-khau { border-width: 4px; transition: border-color var(--dur), background-color var(--dur); }
+  .san-khau[data-state="speaking"]  { border-color: var(--sys); background: color-mix(in srgb, var(--sys-bg) 45%, var(--surface)); }
+  .san-khau[data-state="listening"] { border-color: var(--ok-ink); background: color-mix(in srgb, var(--ok-bg) 60%, var(--surface)); }
+  .san-khau[data-state="retry"]     { border-color: var(--warn-mark); }
+  .san-khau[data-state="success"]   { border-color: var(--ok-mark); }
+
+  /* thẻ câu mục tiêu */
+  .mt-the { display: flex; gap: var(--s3); align-items: center; padding: var(--s4); border-radius: var(--r-card); background: var(--surface); border: 3px solid var(--navy); box-shadow: var(--sh-2); }
+  .mt-chu { flex: 1; min-width: 0; display: grid; gap: var(--s1); }
+  .mt-nhan { font-size: var(--fs-lg); font-weight: 800; color: var(--ink-2); }
+  .mt-en { font-size: clamp(30px, 8.4vw, 44px); font-weight: 900; line-height: 1.15; color: var(--navy); overflow-wrap: anywhere; }
+  .mt-vi { font-size: var(--fs-lg); line-height: 1.35; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .mt-vi:empty { display: none; }
+  .mt-loa { flex: none; width: 72px; height: 72px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; background: var(--indigo); color: #fff; box-shadow: var(--sh-2); transition: transform var(--dur), opacity var(--dur); }
+  .mt-loa svg { width: 38px; height: 38px; }
+  .mt-loa:hover:not(:disabled) { background: var(--sys-ink); }
+  .mt-loa:active:not(:disabled) { transform: scale(.94); }
+  .mt-loa:disabled { opacity: .4; cursor: default; }
+  @media (min-width: 900px) { .mt-en { font-size: 44px; } }
+
+  /* mic đọc được không cần chữ: cô nói (tím, loa, sóng chạy) khác hẳn đến lượt con (xanh, mic, vòng nhịp) */
+  .orb { width: 104px; height: 104px; }
+  @media (min-width: 900px) { .orb { width: 152px; height: 152px; } }
+  .orb[data-state="listening"] { --o: var(--ok-ink); --o-bg: var(--ok-bg); }
+  .orb[data-state="listening"]::before { animation: song 2s ease-out infinite; }
+  .orb[data-state="listening"][data-voice="1"]::before { animation-duration: 1s; }
+  .orb[data-state="speaking"] { --o: var(--sys-ink); }
+  .orb-nhan { font-size: 26px; line-height: 1.2; }
+  .song-am { display: none; align-items: center; gap: 5px; height: 40px; color: var(--ok-ink); }
+  .song-am i { display: block; width: 8px; height: 100%; border-radius: 4px; background: currentColor; transform: scaleY(.18); transform-origin: center; }
+  .san-khau[data-state="listening"] .song-am, .san-khau[data-state="speaking"] .song-am { display: flex; }
+  .san-khau[data-state="speaking"] .song-am { color: var(--sys-ink); }
+  .san-khau[data-state="speaking"] .song-am i, .san-khau[data-voice="1"] .song-am i { animation: bar .8s ease-in-out infinite alternate; }
+  .song-am i:nth-child(2) { animation-delay: .1s !important; } .song-am i:nth-child(3) { animation-delay: .22s !important; }
+  .song-am i:nth-child(4) { animation-delay: .05s !important; } .song-am i:nth-child(5) { animation-delay: .3s !important; }
+  .song-am i:nth-child(6) { animation-delay: .15s !important; } .song-am i:nth-child(7) { animation-delay: .27s !important; }
+  @keyframes bar { from { transform: scaleY(.18); } to { transform: scaleY(1); } }
+  @media (min-width: 900px) { .song-am { justify-content: center; } }
+
+  /* tiến độ bằng sao */
+  .tien { gap: 0; }
+  .sao-hang { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; max-width: 150px; }
+  .sao-hang svg { width: 22px; height: 22px; display: block; }
+  .sao { fill: var(--surface-3); stroke: var(--muted); stroke-width: 1.6; stroke-linejoin: round; }
+  .sao.on { fill: var(--mustard); stroke: var(--navy); }
+  .sao-hang.nay svg.moi { animation: nay .7s ease-out; }
+  @keyframes nay { 0% { transform: scale(.4) rotate(-40deg); } 55% { transform: scale(1.5) rotate(10deg); } 100% { transform: scale(1) rotate(0); } }
+  @media (min-width: 480px) { .sao-hang svg { width: 26px; height: 26px; } .sao-hang { max-width: 240px; } }
+
+  /* thưởng: chùm sao khi nói đúng */
+  .thuong { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; pointer-events: none; }
+  .thuong .lon-sao { position: relative; display: grid; justify-items: center; gap: var(--s2); animation: bat 1.4s ease-out forwards; }
+  .thuong .lon-sao svg { width: 132px; height: 132px; filter: drop-shadow(0 6px 14px rgba(11,31,59,.35)); }
+  .thuong .lon-sao b { padding: 4px 22px; border-radius: var(--r-pill); background: var(--navy); color: #fff; font-size: 30px; font-weight: 900; }
+  .thuong .tia { position: absolute; left: 50%; top: 40%; width: 34px; height: 34px; margin: -17px 0 0 -17px; animation: tia 1.2s ease-out forwards; }
+  .thuong .tia svg { width: 100%; height: 100%; }
+  @keyframes bat { 0% { transform: scale(.2); opacity: 0; } 25% { transform: scale(1.15); opacity: 1; } 40% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes tia { 0% { transform: translate(0, 0) scale(.3); opacity: 1; } 100% { transform: translate(var(--x), var(--y)) scale(1) rotate(200deg); opacity: 0; } }
+
+  /* khu cho người lớn: thu gọn, nằm cuối */
+  .nguoi-lon { border: 1px dashed var(--line-2); border-radius: var(--r-ctl); background: var(--surface-2); }
+  .nguoi-lon summary { display: flex; align-items: center; min-height: var(--tap); padding: 0 var(--s4); cursor: pointer; font-size: var(--fs-md); font-weight: 800; color: var(--ink-2); list-style: none; border-radius: var(--r-ctl); }
+  .nguoi-lon summary::-webkit-details-marker { display: none; }
+  .nguoi-lon summary::after { content: "▾"; margin-left: auto; transition: transform var(--dur); }
+  .nguoi-lon[open] summary::after { transform: rotate(180deg); }
+  .nl-than { display: grid; gap: var(--s3); padding: 0 var(--s4) var(--s4); }
+  .nl-than .nhan { font-size: var(--fs-md); }
+
+  /* hộp hỏi lại trước khi bắt đầu lại */
+  .hop { border: 0; border-radius: var(--r-card); padding: var(--s5); max-width: min(92vw, 420px); width: 100%; background: var(--surface); color: var(--ink); box-shadow: 0 20px 60px rgba(11,31,59,.35); }
+  .hop::backdrop { background: rgba(11,31,59,.55); }
+  .hop h2 { font-size: 26px; font-weight: 900; margin-bottom: var(--s2); }
+  .hop p { font-size: var(--fs-lg); color: var(--ink-2); margin-bottom: var(--s5); }
+  .hop-nut { display: grid; gap: var(--s3); }
+  #hoithoai:empty::before { content: "Lời cô và con nói sẽ hiện ở đây."; font-size: var(--fs-md); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .san-khau[data-state="speaking"] .song-am i:nth-child(odd), .san-khau[data-voice="1"] .song-am i:nth-child(odd) { transform: scaleY(.95); }
+    .san-khau[data-state="speaking"] .song-am i:nth-child(even), .san-khau[data-voice="1"] .song-am i:nth-child(even) { transform: scaleY(.5); }
+    .orb[data-state="listening"]::before { opacity: .6; transform: scale(1.1); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
     .bong.dangnoi { box-shadow: 0 0 0 4px var(--sys-bg); }
@@ -411,15 +540,16 @@
     </button>
   </header>
   <main class="trang" id="trang_chon">
-    <section class="hero" aria-labelledby="chao">
+    <section class="hero" id="hero" aria-labelledby="chao">
       <div>
         <h1 id="chao">Xin chào! 👋</h1>
-        <p>Hôm nay bạn muốn học gì nào?</p>
+        <p>Con muốn học gì nào?</p>
       </div>
-      <div class="o-ten">
+      <button id="doi_ma" class="btn ghost nho doi-ma" type="button" aria-controls="o_ten">Đổi mã</button>
+      <div class="o-ten" id="o_ten">
         <label class="nhan" for="ten_hv">Mã học viên</label>
         <input id="ten_hv" class="field" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="ABCD-EFGH" aria-describedby="ten_goi_y">
-        <p class="goi-y" id="ten_goi_y">Người phụ trách lớp cấp cho bạn. Tiến độ học được lưu theo mã này.</p>
+        <p class="goi-y" id="ten_goi_y">Mã do cô giáo hoặc người lớn đưa. Tiến độ lưu theo mã này.</p>
       </div>
     </section>
 
@@ -447,7 +577,7 @@
     </section>
 
     <section class="muc chi-ds" id="ds_khu" aria-labelledby="ds_tieu">
-      <h2 id="ds_tieu">Bài học của bạn</h2>
+      <h2 id="ds_tieu">Chọn bài nào!</h2>
       <div id="ds_sp" class="luoi">
         <div class="card lc xuong" aria-hidden="true"><div class="lc-anh"></div><div class="lc-than"><div class="vach ngan"></div><div class="vach"></div><div class="vach nut"></div></div></div>
         <div class="card lc xuong" aria-hidden="true"><div class="lc-anh"></div><div class="lc-than"><div class="vach ngan"></div><div class="vach"></div><div class="vach nut"></div></div></div>
@@ -471,19 +601,29 @@
 <div id="hoc">
   <header class="topbar">
     <button id="doibai" class="btn ghost nho" type="button" aria-label="Đổi bài — về danh sách bài học">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="an-hep">Đổi bài</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="an-hep">Bài khác</span>
     </button>
     <div class="tieu-de">
       <div class="dong-the"><span id="tag_hoc" class="tag chude" hidden></span><span class="tag" id="tag_kieu">Luyện nói</span></div>
       <h1 id="ten">Bài học</h1>
     </div>
-    <div class="tien" id="tien" hidden>
-      <span class="thanh" aria-hidden="true"><i id="tien_thanh"></i></span><span><span class="an-hep">Phần </span><span id="tien_chu"></span></span>
-    </div>
+    <div class="tien" id="tien" hidden><span id="tien_sao" class="sao-hang" role="img"></span></div>
   </header>
 
   <div class="bai">
-    <section class="card san-khau" aria-label="Luyện nói">
+    <section class="card san-khau" id="san_khau" data-state="loading" aria-label="Luyện nói">
+      <!-- thẻ câu mục tiêu: câu tiếng Anh con cần nói, chữ rất to, tách khỏi lời tiếng Việt -->
+      <div id="muctieu" class="mt-the" hidden>
+        <div class="mt-chu">
+          <p class="mt-nhan">Con nói:</p>
+          <p id="mt_chu" class="mt-en" lang="en"></p>
+          <p id="mt_vi" class="mt-vi"></p>
+        </div>
+        <button id="mt_loa" class="mt-loa" type="button" aria-label="Nghe cô đọc lại" title="Nghe cô đọc lại" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        </button>
+      </div>
+
       <div class="orb-hang">
         <div id="orb" class="orb" data-state="loading" aria-hidden="true">
           <span class="orb-loi">
@@ -496,7 +636,8 @@
           </span>
         </div>
         <div class="orb-chu">
-          <div id="orb_nhan" class="orb-nhan">Đang kết nối</div>
+          <div id="orb_nhan" class="orb-nhan">Chờ chút nhé…</div>
+          <span class="song-am" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
           <div id="tt" role="status" aria-live="polite">Đang kết nối...</div>
         </div>
       </div>
@@ -509,27 +650,30 @@
       <div id="may_hoc"></div>
 
       <div class="dieu-khien">
-        <button id="tiep" class="btn primary lon" type="button" hidden>Mở phiên học mới</button>
+        <button id="tiep" class="btn primary lon" type="button" hidden>Học tiếp nào!</button>
         <button id="batdau" class="btn primary lon" type="button">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.2-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z"/></svg>Bắt đầu
         </button>
-        <button id="mic" class="btn secondary lon" type="button" hidden disabled>Giữ để nói (dự phòng)</button>
         <button id="ngat" class="btn danger lon" type="button" hidden>
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Ngắt lời bot
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Dừng lại
         </button>
-        <div class="go-hang">
-          <label class="sr" for="go">Gõ câu trả lời</label>
-          <input id="go" class="field" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="send" placeholder="Hoặc gõ câu trả lời rồi bấm Enter">
-        </div>
-        <div class="hang">
-          <button id="lai" class="btn secondary nho" type="button">Bắt đầu lại</button>
-          <button id="noilai" class="btn secondary nho" type="button" hidden>Kết nối lại</button>
-        </div>
+        <button id="noilai" class="btn secondary lon" type="button" hidden>Kết nối lại</button>
+        <details id="nguoilon" class="nguoi-lon">
+          <summary>Cho người lớn</summary>
+          <div class="nl-than">
+            <div class="go-hang">
+              <label class="nhan" for="go">Gõ câu trả lời thay cho giọng nói</label>
+              <input id="go" class="field" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="send" placeholder="Gõ câu trả lời rồi bấm Enter">
+            </div>
+            <button id="mic" class="btn secondary" type="button" hidden disabled>Giữ để nói (dự phòng)</button>
+            <button id="lai" class="btn secondary" type="button">Bắt đầu lại</button>
+          </div>
+        </details>
       </div>
     </section>
 
     <section class="card noi-chuyen" aria-labelledby="nc_tieu">
-      <div class="nc-dau"><span class="cham" aria-hidden="true"></span><span id="nc_tieu">Hội thoại trực tiếp</span></div>
+      <div class="nc-dau"><span class="cham" aria-hidden="true"></span><span id="nc_tieu">Lời cô và con nói</span></div>
       <div id="hoithoai" role="log" aria-live="polite"></div>
     </section>
   </div>
@@ -551,6 +695,18 @@
   </form>
   <button id="may_lai" class="btn secondary" type="button">Thử kết nối lại</button>
 </section>
+
+<!-- thưởng khi nói đúng: chùm sao, chỉ để nhìn -->
+<div id="thuong" class="thuong" hidden aria-hidden="true"></div>
+
+<dialog id="hoi_lai" class="hop" aria-labelledby="hl_t" aria-describedby="hl_m">
+  <h2 id="hl_t">Học lại từ đầu?</h2>
+  <p id="hl_m">Bài sẽ bắt đầu lại từ câu đầu tiên.</p>
+  <div class="hop-nut">
+    <button id="hl_khong" class="btn secondary lon" type="button" autofocus>Thôi, không</button>
+    <button id="hl_co" class="btn danger lon" type="button">Học lại từ đầu</button>
+  </div>
+</dialog>
 
 <audio id="au" playsinline></audio>
 
@@ -592,7 +748,11 @@
   // phần vỏ Design System v1 (chỉ hiển thị — không đổi giao thức)
   var eHoc = $("hoc"), eOrb = $("orb"), eOrbNhan = $("orb_nhan"), eChao = $("chao");
   var eCoach = $("coach"), eCoachTieu = $("coach_tieu"), eCoachChu = $("coach_chu"), eCoachBieu = $("coach_bieu");
-  var eTagHoc = $("tag_hoc"), eTien = $("tien"), eTienThanh = $("tien_thanh"), eTienChu = $("tien_chu");
+  var eTagHoc = $("tag_hoc"), eTien = $("tien"), eTienSao = $("tien_sao");
+  var eSan = $("san_khau"), eMT = $("muctieu"), eMTChu = $("mt_chu"), eMTVi = $("mt_vi"), eMTLoa = $("mt_loa");
+  var eNL = $("nguoilon"), eHero = $("hero"), eThuong = $("thuong"), eHoiLai = $("hoi_lai");
+  // lời bot "đáng nghe lại" (không tính câu AI Coach / tạm nghỉ): nút loa trên thẻ câu mục tiêu phát lại đúng các đoạn này
+  var audioCuoi = [], luuAudio = false, daLaiSao = 0;
   var eGanDay = $("gan_day"), eGanDayThe = $("gan_day_the"), eXlKhu = $("xl_khu");
   var eMay = $("may"), eMayCho = $("may_cho"), eMayHoc = $("may_hoc"), eMayChu = $("may_chu");
   var eMayForm = $("may_form"), eMayUrl = $("may_url");
@@ -635,8 +795,8 @@
   // ---------- voice orb: một trạng thái nhìn thấy được, suy ra từ trạng thái sẵn có ----------
   // loading / listening / speaking / success / retry / error (+ idle trước khi bắt đầu)
   var NHAN_ORB = {
-    idle: "Sẵn sàng", loading: "Đang chuẩn bị…", listening: "Mình đang nghe",
-    speaking: "Đang nói — chạm để ngắt", success: "Hoàn thành!", retry: "Thử lại nhé", error: "Chưa kết nối"
+    idle: "Sẵn sàng nhé", loading: "Chờ chút nhé…", listening: "Con nói đi nào!",
+    speaking: "Cô đang nói…", success: "Xong rồi, giỏi quá!", retry: "Con thử lại nhé!", error: "Chưa kết nối"
   };
   function veOrb() {
     var mo = ws && ws.readyState === 1, s, noi = false;
@@ -651,12 +811,14 @@
     else if (micTT === "im") { s = tone === "warn" ? "retry" : "listening"; }
     else { s = "loading"; }
     var nhan = NHAN_ORB[s];
-    if (s === "error" && loiMic && mo) { nhan = "Không dùng được micro"; }
-    if (s === "loading" && dangXuLy) { nhan = "Đang xử lý…"; }
-    if (s === "listening" && noi) { nhan = "Đang nghe bạn nói…"; }
-    if (s === "listening" && xl && !batDauRoi) { nhan = "Đến lượt bạn — gõ câu trả lời"; }
-    if (s === "idle" && nghi) { nhan = "Đang tạm nghỉ"; }
+    if (s === "error" && loiMic && mo) { nhan = "Mic chưa bật — nhờ người lớn nhé"; }
+    if (s === "loading" && dangXuLy) { nhan = "Chờ cô một chút…"; }
+    if (s === "listening" && noi) { nhan = "Cô đang nghe con…"; }
+    if (s === "listening" && xl && !batDauRoi) { nhan = "Đến lượt con — nhờ người lớn gõ"; }
+    if (s === "idle" && nghi) { nhan = "Mình nghỉ một chút"; }
     eOrb.setAttribute("data-state", s);
+    eSan.setAttribute("data-state", s);
+    eSan.setAttribute("data-voice", noi ? "1" : "0");
     if (noi) { eOrb.setAttribute("data-voice", "1"); } else { eOrb.removeAttribute("data-voice"); }
     eOrbNhan.textContent = nhan;
     eHoc.setAttribute("data-live", mo && (batDauRoi || xl) && !het ? "1" : "0");
@@ -666,15 +828,15 @@
 
   // ---------- coach feedback: ngữ pháp màu ok / warn / err / sys ----------
   var COACH = {
-    dung:     ["ok", "✓", "Chính xác!", "Tuyệt — sang câu tiếp theo nhé."],
-    sai:      ["warn", "↻", "Gần đúng rồi", "Nghe gợi ý rồi nói lại nhé."],
-    sai2:     ["warn", "↻", "Thử thêm lần nữa", "Nói chậm, theo đúng câu mẫu."],
-    lac_de:   ["warn", "↻", "Mình quay lại bài nhé", "Nói câu bot vừa yêu cầu."],
-    doi_cau:  ["sys", "→", "Sang câu khác", "Không sao, mình thử câu tiếp theo."],
-    nghe_lai: ["sys", "i", "Nghe lại yêu cầu", "Bot đọc lại câu cần nói."],
-    khac:     ["sys", "✦", "AI Coach đang trả lời", "Hỏi gì cũng được — xong mình quay lại bài."],
-    nhac:     ["sys", "i", "Đến lượt bạn", "Bot nhắc lại câu cần nói."],
-    tam_nghi: ["sys", "Ⅱ", "Tạm nghỉ", "Im lặng lâu nên bài tạm dừng. Mở lại khi sẵn sàng."]
+    dung:     ["ok", "★", "Giỏi quá!", "Mình sang câu tiếp theo nhé."],
+    sai:      ["warn", "↻", "Gần đúng rồi!", "Nghe cô đọc rồi nói lại nhé."],
+    sai2:     ["warn", "↻", "Thử lại nào!", "Nói chậm theo cô nhé."],
+    lac_de:   ["warn", "↻", "Mình quay lại nhé", "Nói câu cô vừa đọc nhé."],
+    doi_cau:  ["sys", "→", "Sang câu khác nhé", "Không sao, mình thử câu tiếp theo."],
+    nghe_lai: ["sys", "♪", "Nghe lại nhé", "Cô đọc lại câu cần nói."],
+    khac:     ["sys", "✦", "Cô đang trả lời", "Hỏi gì cũng được — xong mình học tiếp."],
+    nhac:     ["sys", "♪", "Đến lượt con", "Cô nhắc lại câu cần nói."],
+    tam_nghi: ["sys", "Ⅱ", "Mình nghỉ một chút", "Bấm nút để học tiếp nhé."]
   };
   function coach(k, tieu, chu, bieu) {
     var c = COACH[k];
@@ -703,8 +865,21 @@
     }
     if (!soNut || !daMoTien) { eTien.hidden = true; return; }
     eTien.hidden = false;
-    eTienThanh.style.width = Math.round(nutXa / soNut * 100) + "%";
-    eTienChu.textContent = nutXa >= soNut ? "xong" : (nutXa + 1) + "/" + soNut;
+    veSao(Math.min(nutXa, soNut), soNut);
+  }
+
+  // sao thay cho "1/6": tối đa 10 sao, bài dài hơn thì quy tỉ lệ
+  var SVG_SAO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="sao{on}" d="M12 2.8l2.8 5.9 6.4.9-4.7 4.5 1.2 6.4L12 17.4l-5.7 3.1 1.2-6.4L2.8 9.6l6.4-.9z"/></svg>';
+  function veSao(xong, tong) {
+    var n = Math.min(tong, 10), on = tong > 10 ? Math.round(xong / tong * n) : xong;
+    var h = "";
+    for (var i = 0; i < n; i++) {
+      h += SVG_SAO.replace("{on}", i < on ? " on" : "").replace("<svg ", i === on - 1 && on > daLaiSao ? '<svg class="moi" ' : "<svg ");
+    }
+    eTienSao.innerHTML = h;
+    eTienSao.setAttribute("aria-label", "Con có " + on + " trên " + n + " sao");
+    if (on > daLaiSao) { eTienSao.classList.add("nay"); }
+    daLaiSao = on;
   }
 
   // ---------- chủ đề: CHỈ đổi accent, map từ mã/tên sản phẩm ----------
@@ -835,6 +1010,7 @@
     eMic.style.display = eNgat.hidden ? "" : "none";
     eGo.disabled = !(mo && (batDauRoi || xl) && !het);
     eLai.disabled = !mo;
+    eMTLoa.disabled = !(mo && (batDauRoi || xl) && !dangPhat && !dangXuLy && !het && !nghi && audioCuoi.length);
     eNoiLai.hidden = mo;
     if (xl) { eNgat.hidden = !(mo && dangPhat && !het); eMic.style.display = "none"; }
     hienMay();
@@ -882,17 +1058,13 @@
 
   /** LessonCard (board 03): chủ đề · cấp độ/kiểu · số phần · MỘT nút chính. */
   function theBai(d, nutChu, ngang) {
-    var cd = chuDe(d.ma, d.ten), cap = capDo(d.ten), ten = d.ten || d.ma;
+    var cd = chuDe(d.ma, d.ten), ten = d.ten || d.ma;
     var h = '<article class="card lc' + (ngang ? " ngang" : "") + '"' + (cd ? ' data-subject="' + cd[0] + '"' : "") + ">"
       + '<div class="lc-anh" aria-hidden="true"><span class="lc-hinh">' + escHtml(cd ? cd[2] : "✦") + "</span></div>"
-      + '<div class="lc-than"><div class="lc-the">'
-      + (cd ? '<span class="tag chude">' + escHtml(cd[1]) + "</span>" : "")
-      + (cap ? '<span class="tag">' + escHtml(cap) + "</span>" : "")
-      + '<span class="tag">Luyện nói</span>'
-      + ((d.on_hom_nay || []).length ? '<span class="tag on">↻ ' + d.on_hom_nay.length + " câu cần ôn</span>" : "")
-      + "</div>"
+      + '<div class="lc-than">'
+      + ((d.on_hom_nay || []).length ? '<div class="lc-the"><span class="tag on">↻ ' + d.on_hom_nay.length + " câu cần ôn</span></div>" : "")
       + "<h3>" + escHtml(ten) + "</h3>"
-      + '<p class="meta">' + escHtml(d.so_nut) + " phần · nói theo tình huống</p>"
+      + '<p class="meta">' + SVG_SAO.replace("{on}", " on") + escHtml(d.so_nut) + " sao</p>"
       + '<button class="btn primary sp_the" type="button" data-ma="' + escHtml(d.ma) + '" data-ten="' + escHtml(ten)
       + '" aria-label="' + escHtml(nutChu + ": " + ten) + '">' + escHtml(nutChu) + "</button>"
       + "</div></article>";
@@ -935,10 +1107,11 @@
     eXlKhu.hidden = true;
     $("ds_khu").hidden = false;
     eGanDay.hidden = true;
+    eHero.classList.remove("da-ma");
     eChonTT.textContent = text;
     eDsSp.innerHTML = '<div class="card tt-the"><div class="tt-bieu" aria-hidden="true">'
       + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
-      + "</div><h2>Nhập mã học viên</h2><p>Bài học của bạn sẽ hiện ở đây sau khi nhập mã ở ô phía trên.</p></div>";
+      + "</div><h2>Nhập mã học viên</h2><p>Nhập mã ở ô phía trên để thấy bài học.</p></div>";
   }
 
   function veDsSp(ds) {
@@ -954,18 +1127,20 @@
       eGanDay.hidden = true;
       return;
     }
-    eChonTT.textContent = tbChon || "Chọn bài rồi bắt đầu nói. Mic mở suốt buổi, không phải bấm.";
+    eChonTT.textContent = tbChon || "";
+    eHero.classList.add("da-ma");   // mã đã được nhận: thu ô mã thành "Đổi mã"
     tbChon = "";
     var cuoi = null;
     try { cuoi = localStorage.getItem("aiilab_sp"); } catch (e) {}
     var gan = null, h = "";
     ds.forEach(function (d) {
       if (d.ma === cuoi && !gan) { gan = d; return; }
-      h += theBai(d, "Bắt đầu", false);
+      h += theBai(d, "Học nào!", false);
     });
     eGanDay.hidden = !gan;
-    eGanDayThe.innerHTML = gan ? theBai(gan, "Vào bài", true) : "";
-    eDsSp.innerHTML = h || '<p class="phu" style="color:var(--muted)">Đây là bài duy nhất hiện có.</p>';
+    eGanDayThe.innerHTML = gan ? theBai(gan, "Học tiếp", true) : "";
+    eDsSp.innerHTML = h;
+    $("ds_khu").hidden = !h;
     [].forEach.call(document.querySelectorAll("#chon .sp_the"), function (b) {
       b.onclick = function () { chonXong(b.dataset.ma, b.dataset.ten); };
     });
@@ -1007,7 +1182,10 @@
     veTien(null);
     coach(null);
     eChon.hidden = true;
-    trangThai("Bấm Bắt đầu để học.");
+    // Cú bấm thẻ bài là cử chỉ người dùng ⇒ vào học luôn (khoá phát tiếng + xin mic), không bắt bấm Bắt đầu thêm lần nữa.
+    // Chưa nối được máy chủ thì nút Bắt đầu vẫn nằm đó, nối xong bấm là học.
+    if (ws && ws.readyState === 1) { khoiDong(); return; }
+    trangThai("Chưa kết nối — nối xong thì bấm Bắt đầu.");
     capNhat();
   }
 
@@ -1207,6 +1385,8 @@
     maSP = null;
     het = false; nghi = false; batDauRoi = false; dangXuLy = true;
     micTT = "tat"; epNut = false;
+    anMucTieu();
+    eNL.open = true;                              // bài xếp loại trả lời bằng chữ: mở sẵn ô gõ
     hangDoi.length = 0; dangKeu = false; choThem = false;
     eHT.innerHTML = "";
     bongTam = null; bongBot = null;
@@ -1251,6 +1431,51 @@
     }
   }
 
+  // ---------- thẻ câu mục tiêu ----------
+  // Ưu tiên `muc_tieu` do server gửi; chưa có thì lấy phần chữ Latinh sau dấu ":" cuối của lời bot.
+  function tachMucTieu(text) {
+    text = String(text || "");
+    var i = text.lastIndexOf(":");
+    if (i < 0) { return null; }
+    var en = text.slice(i + 1).trim().replace(/^["“”«»‘’]+|["“”«»‘’]+$/g, "").trim();
+    if (!en || !/[A-Za-z]/.test(en) || /[\u00C0-\u1EF9]/.test(en)) { return null; }
+    return { en: en, vi: text.slice(0, i) };
+  }
+  function capMucTieu(m) {
+    var nh = m.nhanh || "";
+    if (nh === "khac" || nh === "tam_nghi") { return; }   // lời AI Coach: giữ nguyên câu đang học
+    var en = String(m.muc_tieu || "").trim(), vi = "";
+    if (en) { vi = String(m.text || "").split(en).join(""); }
+    else { var t = tachMucTieu(m.text); if (!t) { return; } en = t.en; vi = t.vi; }
+    vi = vi.replace(/[«“"]\s*[»”"]/g, "").replace(/[\s:：“”"«»]+$/, "").trim();
+    eMTChu.textContent = en;
+    eMTVi.textContent = vi;
+    eMT.hidden = false;
+  }
+  function anMucTieu() { daLaiSao = 0; eMT.hidden = true; eMTChu.textContent = ""; eMTVi.textContent = ""; audioCuoi = []; luuAudio = false; }
+  // nút loa: phát lại lời bot gần nhất. Đi qua khoaCho/phatKe nên mic vẫn bịt như mọi lời bot.
+  function ngheLai() {
+    if (dangPhat || !audioCuoi.length || het || nghi || !(batDauRoi || xl)) { return; }
+    hangDoi = audioCuoi.slice();
+    choThem = false;
+    phatKe();
+  }
+  eMTLoa.addEventListener("click", ngheLai);
+
+  // ---------- thưởng khi nói đúng ----------
+  var hanThuong = null;
+  function thuong() {
+    var h = '<div class="lon-sao">' + SVG_SAO.replace("{on}", " on") + "<b>Giỏi quá!</b></div>";
+    for (var i = 0; i < 12; i++) {
+      var g = i / 12 * 2 * Math.PI, d = 110 + (i % 3) * 36;
+      h += '<span class="tia" style="--x:' + Math.round(Math.cos(g) * d) + "px;--y:" + Math.round(Math.sin(g) * d - 20) + 'px">' + SVG_SAO.replace("{on}", " on") + "</span>";
+    }
+    eThuong.innerHTML = h;
+    eThuong.hidden = false;
+    clearTimeout(hanThuong);
+    hanThuong = setTimeout(function () { eThuong.hidden = true; eThuong.innerHTML = ""; }, 1500);
+  }
+
   function chao() {
     var t = tenHV;
     eChao.textContent = t ? "Xin chào, " + t + "! 👋" : "Xin chào! 👋";
@@ -1287,6 +1512,12 @@
 
   // Danh sách bài phụ thuộc QUYỀN của người này, nên đổi tên là phải xin lại.
   var hanTen = null;
+  $("doi_ma").addEventListener("click", function () {
+    eHero.classList.remove("da-ma");
+    eTenHV.focus();
+    try { eTenHV.select(); } catch (e) {}
+  });
+  eTenHV.addEventListener("blur", function () { if (tenHV && maDu()) { eHero.classList.add("da-ma"); } });
   eTenHV.addEventListener("input", function () {
     chao();
     if (maHV()) { eTenHV.classList.remove("loi"); eTenHV.removeAttribute("aria-invalid"); }
@@ -1410,6 +1641,8 @@
         // câu hỏi xếp loại + ngay sau đó một binary MP3 — phát như một lượt bot bình thường
         dangXuLy = false;
         botNhanh = "xl";
+        luuAudio = false;
+        eMT.hidden = true;
         hangDoi.length = 0;
         dangKeu = false;
         clearTimeout(hanThem);
@@ -1444,6 +1677,9 @@
         // chỉ nhánh "khac" mới gửi tiếp `bot_them`/`bot_het`; các nhánh khác tự đủ
         choThem = (botNhanh === "khac");
         dangXuLy = false;
+        luuAudio = !(botNhanh === "khac" || botNhanh === "tam_nghi");
+        if (luuAudio) { audioCuoi = []; }
+        capMucTieu(m);
         bongBot = dong("bot", m.text || "");
         if (botNhanh) { bongBot.setAttribute("data-nhanh", botNhanh); }
         coach(botNhanh);
@@ -1475,6 +1711,7 @@
         if (!chotTam(t)) { dong("nguoi", t); }
       } else if (m.type === "do") {
         doCho = m;
+        if (m.nhanh === "dung") { thuong(); }
       } else if (m.type === "trang_thai") {
         dangXuLy = false;
         boTam();                          // lượt kích nhầm (server: "Không nghe được") thì đừng treo bong bóng "…"
@@ -1496,6 +1733,7 @@
         xaSo();
         het = true;
         dangXuLy = false;
+        eMT.hidden = true;
         if (soNut) { nutXa = soNut; veTien(null); }
         if (onTap) {
           // buổi ôn không chấm (server không gửi `diem`); về danh sách thì số câu đến hạn tự làm mới
@@ -1604,6 +1842,7 @@
   }
 
   function phat(du) {
+    if (luuAudio) { audioCuoi.push(du); }
     hangDoi.push(du);
     clearTimeout(hanThem);
     if (!dangKeu) { phatKe(); }
@@ -1806,8 +2045,9 @@
     }).catch(function () {
       micTT = "tat";
       loiMic = true;
+      eNL.open = true;                    // không có mic: mở sẵn ô gõ cho người lớn
       boTam();
-      trangThai("Không dùng được micro — hãy gõ chữ ở ô dưới");
+      trangThai("Không dùng được micro — người lớn hãy gõ chữ ở mục Cho người lớn");
     });
   }
 
@@ -1841,6 +2081,7 @@
     het = false;
     nghi = false;
     dangXuLy = false;
+    anMucTieu();
     onCho = onTap; onXong = 0;     // buổi ôn: chờ `on_tap` — trang_thai trước đó là lời từ chối
     nutXa = 0; daMoTien = false;
     veTien(null);
@@ -1889,6 +2130,7 @@
     dangPhat = false; dangKeu = false; choThem = false;
     hangDoi.length = 0;
     batDauRoi = false;
+    anMucTieu();
     eHT.innerHTML = "";
     bongTam = null; bongBot = null;
     eTiep.hidden = true;
@@ -1907,7 +2149,16 @@
   $("doibai").addEventListener("click", doiBai);
   eBatDau.addEventListener("click", khoiDong);
   // ở bài xếp loại, "Bắt đầu lại" là làm lại bài kiểm tra
-  eLai.addEventListener("click", function () { if (xl) { moXepLoai(); } else { khoiDong(); } });
+  function batDauLai() { if (xl) { moXepLoai(); } else { khoiDong(); } }
+  // "Bắt đầu lại" xoá cả hội thoại và quay về câu đầu ⇒ hỏi lại bằng hộp thoại trong trang
+  // (<dialog> modal: tự bẫy tiêu điểm, Esc đóng được). Trình duyệt cũ không có showModal thì dùng confirm().
+  eLai.addEventListener("click", function () {
+    if (!batDauRoi && !xl) { batDauLai(); return; }
+    if (eHoiLai.showModal) { eHoiLai.showModal(); }
+    else if (window.confirm("Học lại từ đầu?")) { batDauLai(); }
+  });
+  $("hl_khong").addEventListener("click", function () { eHoiLai.close(); eLai.focus(); });
+  $("hl_co").addEventListener("click", function () { eHoiLai.close(); batDauLai(); });
   eNoiLai.addEventListener("click", function () { trangThai("Đang kết nối lại..."); noi(); });
 
   eTiep.addEventListener("click", function () {
