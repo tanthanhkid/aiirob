@@ -479,7 +479,7 @@ class Phien:
     """
 
     def __init__(self, gt: dict, bat_dau_tu=0, hoc_vien=None, ma_sp=None, ban=0, on_tap=False,
-                 ca_tinh=None, log=None):
+                 ca_tinh=None, log=None, nap_lai=False):
         self.log = log or Log()
         # Giọng bot của SẢN PHẨM (xưng hô + khối Master Prompt, #64). Đọc từ kho ở đây, một lần mỗi
         # phiên, ngoài đường nóng; phiên chạy thử của admin (không có `ma_sp`) truyền `ca_tinh` vào.
@@ -502,6 +502,11 @@ class Phien:
         self._chen_ve = None           # đang ôn bù thì đây là nút phải quay lại sau khi xong
         self._ke_ghi_de: dict[int, int] = {}   # nút ôn bù → nút thật sự đi tiếp sau nó
         self.lich_su = []              # mọi lượt trong buổi, để chấm cuối bài có dẫn chứng
+        if nap_lai and not on_tap:
+            # `tiep`/`noi_lai` (#103): Phien dựng lại mỗi lần nối, nhưng buổi thì chưa hết — nạp
+            # lại lượt của buổi đang dở để rubric, luật rẽ nhánh và AL-B01 thấy cả buổi. Một lần
+            # lúc dựng phiên, ngoài đường nóng.
+            self.lich_su = kho.lich_su_buoi(hoc_vien, ma_sp, ban)
         self._da_bao_b01 = False       # cảnh báo lệch chủ đề: một buổi báo một lần
         # Máy trạng thái 8 giai đoạn — CHỈ bật khi giáo trình thật có khai `giai_doan`.
         # Giáo trình cũ là chuỗi nút phẳng; bật bộ điều phối cho nó chỉ tạo một giai đoạn S5
