@@ -711,3 +711,17 @@ giữa các buổi. (Tỉ lệ TTS tụt từ ~90% xuống ~66% chính vì cache
 3. **STT nhỏ chạy local: ĐÁNG LÀM, CHƯA LÀM.** `whisper-small.en-mlx` 122 ms cho 1,7 s audio (0,07×),
    chạy lại được mỗi ~500 ms trên buffer tích luỹ ⇒ giữ được chữ tạm và `KHOP_TAM`. Cần `mlx-whisper`
    trên Python 3.12. ⚠ Mẫu đo là giọng `say -v Samantha` — phải đo WER giọng người Việt thật trước.
+
+## Xếp loại (03/10/2026, nhánh `xep-loai`, #99 #100)
+
+- **#99 treo khi bé trả lời sai**: `server.py` dựng `Phien.__new__` (bỏ `__init__`) để chấm bằng "chính bộ chấm của buổi học";
+  từ #63/#64 `phan_loai` đọc `self.xh`, nên mọi câu KHÔNG khớp chuỗi (kể cả «con không biết») là AttributeError và server im.
+  Câu đúng không văng nên test cũ (chỉ gọi thuật toán, không qua server) không bắt được. Nay `Phien.de_cham(nut, ca_tinh, log, hv)`
+  đi qua `__init__` thật (không log BAT_DAU); **đừng dựng `Phien` bằng `__new__`** — thêm một thuộc tính vào `phan_loai` là vỡ ở đó.
+  Test `test_xep_loai_ws.py` đi qua WebSocket (`/ws`) như client. Test WebSocket cần gỡ khoá kiến thức do `seed()` nạp (nút không có `bot`).
+- **#100 thang theo đối tượng**: `xep_loai.thang_cho(hv)` = chỉ bài LUYỆN NÓI (loại `kieu == kien_thuc`), tách bé/người lớn bằng
+  đúng `engine.ca_tinh_tu_sp(sp)["tre_em"]` (#64, không luật thứ hai). Chọn theo học viên: bài học GẦN NHẤT (`sua_luc` trong tiến độ)
+  là bài bé ⇒ thang bé; chưa học thì bài được cấp quyền đích danh (cuối danh sách); không dấu vết ⇒ người lớn. `ds_hoc` có thêm
+  `xep_loai` (bool: thang ≥ 2 bậc) và trang chỉ hiện thẻ «Chưa biết bắt đầu từ đâu?» khi khác `false`. Tiến độ đọc từng bài một
+  (`doc_td`), không quét cả kho. Bẫy: `sua_luc` chỉ chính xác tới giây, hai bài học trong cùng một giây thì không phân định.
+  Bài bé mới phải khai `doi_tuong` (tuổi ≤ 12) hoặc ROLE/TONE trẻ em, và `bac` (EN-BE ghi `bac: 0`), nếu không nó rơi vào thang người lớn.

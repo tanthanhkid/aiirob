@@ -16,7 +16,9 @@ Hai luật cứng của FRD được tôn trọng:
 import random
 import time
 
+import engine
 import kho
+import kien_thuc
 
 SO_NHIEM_VU = 2          # mỗi vòng hỏi 2 câu của bậc đang thử
 VONG_TOI_DA = 5
@@ -25,16 +27,57 @@ NGUONG_XUONG = 0.5       # đúng dưới một nửa → hạ bậc
 TIN_CAY_TOI_THIEU = 0.6  # dưới mức này thì gắn cờ cần rà soát thủ công
 
 
-def thang_bac() -> list[dict]:
-    """Các sản phẩm đã xuất bản, xếp theo bậc tăng dần. Bậc lấy từ trường `bac`."""
+def _bai_noi_xuat_ban() -> list[dict]:
+    """Sản phẩm luyện nói đã xuất bản, kèm giáo trình và giọng (`ca`). Khoá KIẾN THỨC bị loại:
+    nút của nó không có `bot`/`muc_tieu` (engine giọng nói không chấm được) và web giọng nói
+    không nhận nó (#100)."""
     ds = []
     for d in kho.ds_san_pham(chi_xuat_ban=True):
         sp = kho.doc_sp(d["ma"])
-        if not sp or not (sp.get("giaotrinh") or {}).get("nut"):
+        if not sp or kien_thuc.la_kien_thuc(sp) or not (sp.get("giaotrinh") or {}).get("nut"):
             continue
         ds.append({"ma": sp["ma"], "ten": sp.get("ten") or sp["ma"],
-                   "bac": int(sp.get("bac") or 0), "nut": sp["giaotrinh"]["nut"]})
+                   "bac": int(sp.get("bac") or 0), "nut": sp["giaotrinh"]["nut"],
+                   # giọng của sản phẩm chứa nút (xưng hô quyết định «con không biết» có nhận không);
+                   # `tre_em` là cùng phép nhận diện engine dùng từ #64, không phải một luật thứ hai
+                   "ca": (ca := engine.ca_tinh_tu_sp(sp)), "tre_em": ca["tre_em"]})
+    return ds
+
+
+def thang_bac(tre_em: bool | None = None) -> list[dict]:
+    """Các bài LUYỆN NÓI đã xuất bản, xếp theo bậc tăng dần. `tre_em` True/False chỉ giữ thang
+    của một đối tượng — trộn bài bé với bài người lớn là hỏi bé 6 tuổi chuyện đặt phòng khách
+    sạn (#100). None = không lọc (chỉ để soi)."""
+    ds = [x for x in _bai_noi_xuat_ban() if tre_em is None or x["tre_em"] == tre_em]
     return sorted(ds, key=lambda x: (x["bac"], x["ma"]))
+
+
+def hoc_vien_la_tre_em(hv: str, ds: list[dict] | None = None) -> bool:
+    """Chọn thang theo học viên: bài họ học GẦN NHẤT là bài trẻ em ⇒ thang trẻ em. Chưa học gì
+    thì xét bài được cấp quyền đích danh (cái cuối trong danh sách). Không có dấu vết nào ⇒ người
+    lớn (mặc định cũ). Đọc tiến độ từng bài một, không quét cả kho."""
+    ds = _bai_noi_xuat_ban() if ds is None else ds
+    if not hv:
+        return False
+    gan = max(((kho.doc_td(hv, x["ma"]).get("sua_luc") or "", x) for x in ds
+               if kho.doc_td(hv, x["ma"]).get("sua_luc")), key=lambda t: t[0], default=None)
+    if gan:
+        return gan[1]["tre_em"]
+    theo_ma = {x["ma"]: x for x in ds}
+    cap = [theo_ma[q["ma"]] for q in kho.doc_quyen(hv).get("quyen", [])
+           if q.get("ma") in theo_ma and q.get("trang_thai") in (None, "hoat_dong")]
+    return cap[-1]["tre_em"] if cap else False
+
+
+def thang_cho(hv: str) -> list[dict]:
+    ds = _bai_noi_xuat_ban()
+    tre = hoc_vien_la_tre_em(hv, ds)
+    return sorted((x for x in ds if x["tre_em"] == tre), key=lambda x: (x["bac"], x["ma"]))
+
+
+def moi_xep_loai(hv: str) -> bool:
+    """Thang của học viên đủ ≥ 2 bậc thì xếp loại mới có nghĩa (một bậc thì «xếp» đi đâu?)."""
+    return len(thang_cho(hv)) >= 2
 
 
 class PhienXepLoai:
@@ -43,7 +86,7 @@ class PhienXepLoai:
     def __init__(self, hoc_vien, log):
         self.hoc_vien = hoc_vien
         self.log = log
-        self.thang = thang_bac()
+        self.thang = thang_cho(hoc_vien)
         self.i_bac = len(self.thang) // 2 if self.thang else 0     # bắt đầu ở BẬC GIỮA
         self.vong = 0
         self.ket_qua = []          # [{bac, ma, dung, tong}]

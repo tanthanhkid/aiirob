@@ -262,8 +262,12 @@ class KetNoi:
                   if d.get("kieu") != "kien_thuc" and kho.co_quyen(hv, d["ma"])[0]]   # lớp 1/3: giao diện
             for d in ds:                                 # B2 (#33): nút đến hạn ôn hôm nay
                 d["on_hom_nay"] = so_lieu.on_hom_nay(hv, d["ma"])
+            try:                                         # thang của người này có ≥ 2 bậc không (#100)
+                xl_duoc = xep_loai.moi_xep_loai(hv)
+            except Exception:                            # đừng để thẻ phụ làm hỏng cả màn chọn bài
+                xl_duoc = False
             await self.gui({"type": "ds_hoc", "ds": ds, "hoc_vien": kho.ten_hv(hv),
-                            "siet": kho.doc_cau_hinh().get("siet_quyen", False)})
+                            "siet": kho.doc_cau_hinh().get("siet_quyen", False), "xep_loai": xl_duoc})
             return
         if loai == "hanh_trinh":                         # B1 (#33): học viên nhìn lại mình
             hv = await self.xac_danh(m)
@@ -287,9 +291,8 @@ class KetNoi:
             nut = self.xl.nhiem_vu_ke()
             # Chấm bằng CHÍNH bộ chấm của buổi học: khớp chuỗi trước, không khớp thì Jev.
             # Dùng bộ chấm khác là hai chỗ chấm theo hai luật, và lệch sẽ không ai thấy.
-            p = engine.Phien.__new__(engine.Phien)
-            p.log, p.nut_ds, p.i = self.xl.log, [nut], 0
-            p.hoc_vien = p.ma_sp = None
+            # `de_cham` đi qua __init__ thật (#99: dựng bằng __new__ thì thiếu `xh` → treo khi sai).
+            p = engine.Phien.de_cham(nut, self.xl.bac_hien_tai().get("ca"), self.xl.log, self.hoc_vien)
             nhan, cach, ms = await p.phan_loai(m.get("text") or "")
             self.xl.log("XEP_LOAI", nut["id"], f"«{m.get('text')}»", nhan, cach, f"{ms:.0f} ms")
             buoc = self.xl.cham(nhan == "dung")

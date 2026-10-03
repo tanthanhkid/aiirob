@@ -1120,10 +1120,10 @@
       + "</div><h2>Nhập mã học viên</h2><p>Nhập mã ở ô phía trên để thấy bài học.</p></div>";
   }
 
-  function veDsSp(ds) {
+  function veDsSp(ds, moiXepLoai) {
     dsCuoi = ds || [];
     veOn(dsCuoi);
-    eXlKhu.hidden = !ds.length;
+    eXlKhu.hidden = !ds.length || moiXepLoai === false;   // thang < 2 bậc thì mời xếp loại là vô nghĩa (#100)
     $("ds_khu").hidden = false;
     if (!ds.length) {
       eChonTT.textContent = "Chưa có bài học nào được xuất bản. Vào trang /admin để tạo.";
@@ -1603,7 +1603,7 @@
         tenHV = m.hoc_vien || ""; chao();
         nhoNguoi(maHV());
         eTenHV.classList.remove("loi"); eTenHV.removeAttribute("aria-invalid");
-        veDsSp(m.ds || []); return;
+        veDsSp(m.ds || [], m.xep_loai); return;
       }
       if (m.type === "can_ma") {                // mã sai / chưa có: không lộ mã đó có tồn tại hay không
         tenHV = ""; chao();

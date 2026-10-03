@@ -79,7 +79,7 @@ def test_moi_vong_boc_ngau_nhien_de_khong_hoc_tu():
 
 
 def test_khong_co_bai_xuat_ban_thi_bao_khong_co_bai(monkeypatch):
-    monkeypatch.setattr(xep_loai, "thang_bac", lambda: [])
+    monkeypatch.setattr(xep_loai, "thang_cho", lambda hv: [])
     assert phien().co_bai() is False
 
 

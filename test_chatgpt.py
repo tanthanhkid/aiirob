@@ -118,8 +118,7 @@ def test_cham_trung_luat_engine():
     import engine
     import mcp_hoc
     nut = GT2["nut"][0]
-    p = engine.Phien.__new__(engine.Phien)
-    p.nut_ds, p.i = [nut], 0
+    p = engine.Phien.de_cham(nut)
     for noi in ["a table for two please", "Um, table for two, please.", "A table for three, please.",
                 "hello", "", "A TABLE FOR TWO, PLEASE!!"]:
         assert (mcp_hoc.cham(noi, nut)["ket_qua"] == "dung") == (p.khop_chuoi(noi) is not None), noi

@@ -104,7 +104,7 @@ Sinh bài đi qua OpenRouter vì nó **nằm ngoài đường nóng**. Đường
 | `khoi.py` | 10 khối Master Prompt, kế thừa L1 (nhóm) → L2 (sản phẩm); `HARD_CONSTRAINTS`/`SAFETY` khoá cứng (BR-05) |
 | `luat.py` | luật rẽ nhánh; `CHEN_ON` quay lại nút đã có để ôn bù |
 | `giai_doan.py` | máy trạng thái 8 giai đoạn buổi học; chỉ bật khi giáo trình khai `giai_doan` |
-| `xep_loai.py` | Placement Test thích ứng: bắt đầu bậc giữa, lên/xuống theo kết quả |
+| `xep_loai.py` | Placement Test thích ứng: thang riêng cho trẻ em / người lớn (chỉ bài luyện nói), bắt đầu bậc giữa, lên/xuống theo kết quả |
 | `so_lieu.py` | số đo sau buổi học: sức khoẻ nút, chấm oan, Hành trình, Ôn hôm nay |
 | `kien_thuc.py` | schema kịch bản khoá kiến thức (bản 2) + cổng `kiem()`; chữ nhiều ngôn ngữ `{vi, en, …}` |
 | `dao_dien.py` | đạo diễn khoá kiến thức: server quyết nút nào mở, qua nút khi nào, đổi phương pháp khi sai 2 lần |
@@ -182,7 +182,7 @@ Server → client:
 
 | message | ý |
 |---|---|
-| `{"type":"ds_hoc","ds":[…],"hoc_vien":"…","siet":false}` | danh sách bài; mỗi bài kèm `on_hom_nay`; `siet` = đang siết quyền |
+| `{"type":"ds_hoc","ds":[…],"hoc_vien":"…","siet":false,"xep_loai":true}` | danh sách bài; mỗi bài kèm `on_hom_nay`; `siet` = đang siết quyền; `xep_loai` = thang xếp loại của học viên này có ≥ 2 bậc (trang ẩn thẻ «Chưa biết bắt đầu từ đâu?» khi false; thiếu khoá = coi như true) |
 | `{"type":"bot","text":"...","nut":"n03","muc_tieu":"I'd like a window seat, please.","nhanh":"mo_bai\|dung\|sai\|lac_de\|khac\|ho_tro\|tu_qua\|on_bu\|doi_cau\|nghe_lai"}` rồi **ngay sau đó một binary MP3** | bot nói; client phát MP3, bịt mic tới khi phát xong. `ho_tro` = bậc 2–3 của thang hỗ trợ khi bé kẹt (đọc chậm theo cụm, chữ tất định); `tu_qua` = kẹt `GIOI_HAN_KET` (4) lượt liên tiếp nên bot tự qua câu (lời "Không sao đâu bạn, mình học câu khác rồi quay lại sau nhé" + lời mở nút kế, nút bị đánh dấu ôn); `on_bu` = lượt vừa kích ôn bù: lời khen + lời mở của NÚT ÔN, và `nut` là nút ôn (không phải nút vừa chấm). **`muc_tieu`** (#64) = câu tiếng Anh học viên phải nói TIẾP THEO, để UI hiện thẻ lớn: có ở MỌI tin `bot` (`mo_bai`, `dung`, `sai`, `lac_de`, `khac`, `nhac`, `tam_nghi`, `ho_tro`, `tu_qua`, `on_bu`…); sau lượt `dung` là câu của nút kế (hoặc của nút ôn khi `on_bu`), hết bài thì `""`. Các `bot_them` nối sau không mang nó (cùng nút với `bot` đứng trước) |
 | `{"type":"nguoi_tam","text":"..."}` | chữ nhận dạng TẠM, về mỗi ~500 ms trong lúc đang nói |
 | `{"type":"nguoi","text":"..."}` | chữ cuối của lượt |
