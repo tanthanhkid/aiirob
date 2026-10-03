@@ -400,6 +400,10 @@ Bẫy đã cắn:
     lưu; `start_lesson` không `lesson` chọn bài ĐANG HỌC gần nhất, chưa học thì bài ĐÃ XUẤT BẢN mới nhất rồi mới nháp (cả học
     thử) và trả `bai_khac` (mã + tên các bài còn lại) nên không cần `list_lessons`. **Đổi tham số tool ⇒ Refresh tools
     trong ChatGPT, rồi kiểm `updated_at`** (checklist B).
+  · **#77 `save_progress.attempts[]` cũng nhận `answer`**: ChatGPT sau #74 gửi `{node_id, answer, result}` và tự chặn vì schema
+    phần tử chỉ có `learner_said`. `LuotNoi` nay `extra="ignore"` (schema không có `additionalProperties:false`, nên `result` thừa
+    được bỏ qua), `learner_said`/`answer` đều tuỳ chọn ở schema, validator gộp (learner_said thắng, `answer` về None để khoá
+    tự sinh không phụ thuộc dùng tên nào), thiếu cả hai → lỗi. Đổi schema ⇒ Refresh tools.
 
 ## Chạy và dừng
 
