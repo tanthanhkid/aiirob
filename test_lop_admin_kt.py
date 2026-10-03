@@ -388,3 +388,33 @@ def test_lop_qua_han_van_dong_duoc(ung_dung_kt):
     assert kho.sua_lop(lop["ma"], trang_thai="dong")["trang_thai"] == "dong"
     with pytest.raises(ValueError):
         kho.sua_lop(lop["ma"], han="2021-01-01")
+
+
+# ---------------------------------------------------------------- #108: chữ thông báo cho admin, favicon
+
+def test_thong_bao_admin_bang_tieng_viet_va_favicon(ung_dung_kt):
+    from starlette.testclient import TestClient
+    with TestClient(ung_dung_kt, base_url="https://testserver") as tc, _admin(tc) as ws:
+        def gui(d):
+            ws.send_json(d)
+            m = ws.receive_json()
+            while m.get("type") == "dang":
+                m = ws.receive_json()
+            return m
+        # khoá / mở tài khoản: không in mã thô «khoa» / «hoat_dong»
+        gui({"type": "tk_tao", "ten_dang_nhap": "be.an", "mat_khau": "matkhau1", "vai": "hoc_vien", "ten": "Bé An"})
+        t = gui({"type": "tk_trang_thai", "ten_dang_nhap": "be.an", "trang_thai": "khoa"})["text"]
+        assert "Đã khoá tài khoản «be.an»" in t and "khoa" not in t.replace("khoá", "")
+        t = gui({"type": "tk_trang_thai", "ten_dang_nhap": "be.an", "trang_thai": "hoat_dong"})["text"]
+        assert "Đã mở lại tài khoản «be.an»" in t and "hoat_dong" not in t
+        # gỡ xuất bản / xuất bản báo đúng việc, không phải «Đã lưu.»
+        assert "Đã gỡ xuất bản «TC-CB»" in gui({"type": "xuat_ban", "ma": "TC-CB", "bat": False})["text"]
+        assert "Đã xuất bản «TC-CB»" in gui({"type": "xuat_ban", "ma": "TC-CB", "bat": True})["text"]
+        # lỗi phương pháp: lời cho admin, không in JSON mẫu
+        m = gui({"type": "pp_ghi", "moi": True, "pp": {"ma": "thu_moi", "ten": {}, "pha": [{"ma": "a", "khoi": ["diem_kiem"], "bat_buoc": True}]}})
+        assert m["type"] == "loi" and "tên tiếng Việt" in m["text"] and '{"vi"' not in m["text"]
+    # favicon: cả hai đường, đúng kiểu nội dung
+    with TestClient(ung_dung_kt, base_url="https://testserver") as tc:
+        for duong in ("/favicon.ico", "/favicon.svg"):
+            r = tc.get(duong)
+            assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml") and "<svg" in r.text

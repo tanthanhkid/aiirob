@@ -132,7 +132,7 @@ def kiem(d: dict) -> list[str]:
         loi.append("mã phương pháp: chữ thường không dấu, số, gạch dưới (vd. vi_du_mau)")
     ten = d.get("ten")
     if not (isinstance(ten, dict) and (ten.get("vi") or "").strip()):
-        loi.append("tên phải có bản tiếng Việt: {\"vi\": \"...\", \"en\": \"...\"}")
+        loi.append("phương pháp cần có tên tiếng Việt (điền ô «Tên» bản tiếng Việt)")
     pha = d.get("pha")
     if not isinstance(pha, list) or not pha:
         return loi + ["cần ít nhất một pha"]

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quản trị — AiiLab</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Crect%20width=%2232%22%20height=%2232%22%20rx=%227%22%20fill=%22%235b4bd6%22/%3E%3Cpath%20d=%22M9%2023%2016%208l7%2015M11.6%2018h8.8%22%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%222.6%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
@@ -398,6 +399,8 @@
   .nhac-lon ul { margin: var(--s1) 0 0; padding-left: 20px; font-weight: 600; }
   .o-kt { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); align-items: end; }
   .o-kt .rong2-kt { grid-column: span 2; }
+  /* nút trong ô lưới được co lại và xuống dòng thay vì tràn khỏi thẻ (Xem thử ở ~1126px tràn 6px) */
+  .o-kt .truong > button { max-width: 100%; white-space: normal; }
   .nhom-o { border: 0; padding: 0; margin: var(--s3) 0 0; min-width: 0; display: grid; gap: var(--s2); }
   .nhom-o > legend { padding: 0; margin-bottom: var(--s2); font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
   .chon-kieu { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s3); border: 1px solid var(--line-2);
@@ -776,6 +779,7 @@
                     <button id="bHamNong">Hâm nóng cache</button>
                     <button id="bSoDo" title="Sức khoẻ từng nút và hàng chờ chấm oan của sản phẩm này">Số đo</button>
                   </div>
+                  <div class="ghi-chu" id="gyChuaGt" hidden>Chưa có giáo trình nên chưa dùng được Chạy thử, Hâm nóng cache và Số đo.</div>
                   <div class="ghi-chu" id="gyLlm" hidden>Soạn và dịch bằng ChatGPT / Claude Code của giáo viên (cổng /mcp-soan). Ở đây chỉ xem và chỉnh tay.</div>
                 </div>
               </div>
@@ -1343,9 +1347,10 @@
       var cungSp = sp && m.sp && sp.ma === m.sp.ma;
       sp = m.sp; veSp(); guiWs({ type: "ds" }); khoa(false);
       // «Lưu thông tin» KHÔNG lưu kịch bản đang sửa dở (server chỉ nhận trường Thông tin): nói rõ để khỏi tưởng đã lưu hết.
+      var vuaLuuTt = infoCho; infoCho = false;
       if (m.text) bao(m.text, "ok");
-      else if (cungSp && ktBan()) bao("Đã lưu thông tin. Kịch bản đang sửa vẫn CHƯA lưu — bấm «Lưu kịch bản».", "ok");
-      else bao("Đã lưu thông tin.", "ok");
+      else if (vuaLuuTt && cungSp && ktBan()) bao("Đã lưu thông tin. Kịch bản đang sửa vẫn CHƯA lưu — bấm «Lưu kịch bản».", "ok");
+      else bao(vuaLuuTt ? "Đã lưu thông tin." : "Đã lưu.", "ok");
       if (cungSp && laKt(sp) && kt.tab === "dich") ktHoiThieu();
     }
     else if (m.type === "da_sinh") {
@@ -1355,7 +1360,7 @@
     }
     else if (m.type === "dang") { dangCho(m.text); khoa(true); }
     else if (m.type === "loi") {
-      bao(m.text, "loi"); khoa(false);
+      bao(m.text, "loi"); khoa(false); infoCho = false;
       if (!$("spSkel").hidden) { skelSp(false); veMan(); }
       if (choChapNhan) { choChapNhan = null; veOan(); }
       if (kt.choLuu) { kt.choLuu = false; kt.sauLuu = null; kt.loiCuoi = m.text; ktHienLoi(m.text); }
@@ -1497,7 +1502,7 @@
 
   // ---------- một sản phẩm ----------
   // ---- theo dõi «bẩn» của form Thông tin (giống kịch bản, #59/#106) ----
-  var infoGoc = null, infoMa = "";
+  var infoGoc = null, infoMa = "", infoCho = false;
   /** Giá trị đang gõ ở mục Thông tin. `an_toan` bỏ ra: nó thuộc trạng thái kịch bản (ktBan) và đã được theo dõi ở đó. */
   function infoSnap() { var d = spTuForm(); delete d.an_toan; return d; }
   function infoBan() {
@@ -1545,6 +1550,7 @@
     var xb = sp.trang_thai === "xuat_ban";
     $("bXb").hidden = xb; $("bHuyXb").hidden = !xb;
     veDauSp();
+    capNhatLenhGt();
     infoMa = sp.ma; infoGoc = JSON.stringify(infoSnap());     // gốc = giá trị server; nháp khác gốc thì vẫn «bẩn»
     if (giu && JSON.stringify(giu) !== infoGoc) infoPhuc(giu);
     infoDoi();
@@ -2026,6 +2032,7 @@
   $("bLuu").onclick = function () {
     var d = spTuForm(), l = loiForm(d);
     if (l) { bao(l, "loi"); return; }
+    infoCho = true;
     guiWs({ type: "luu", sp: d });
   };
   $("bSinh").onclick = function () {
@@ -2746,6 +2753,18 @@
     veLenhTheoKieu();
     if (laK) $("thu").hidden = true;
   }
+  /** Số đo, Chạy thử, Hâm nóng cần giáo trình: chưa có thì khoá kèm lý do (trước đây bấm ra lỗi). */
+  function capNhatLenhGt() {
+    var co = coBai(sp), ly = "Chưa có giáo trình — soạn hoặc sinh bài trước.";
+    ["bSoDo", "bThu", "bHamNong"].forEach(function (id) {
+      var b = $(id);
+      if (!b.dataset.tieuGoc) b.dataset.tieuGoc = b.getAttribute("title") || "";
+      b.dataset.khoaGt = co ? "" : "1";
+      b.disabled = !co;
+      b.title = co ? b.dataset.tieuGoc : ly;
+    });
+    $("gyChuaGt").hidden = co;
+  }
   function veLenhTheoKieu() {
     var k = $("fKieu").value === "kien_thuc";
     $("bSinh").hidden = !dungLlm;
@@ -2754,6 +2773,7 @@
     $("bSinhChu").textContent = k ? "Soạn kịch bản bằng LLM" : "Sinh bài từ Master Prompt";
     $("bSinh").title = k ? "LLM soạn kịch bản kiến thức từ Master Prompt + tài liệu nguồn (tốn tiền, vài chục giây)" : "";
     $("bThu").hidden = k; $("bHamNong").hidden = k;
+    capNhatLenhGt();
     $("bKtXem").hidden = !(k && laKt(sp));
     $("dLuat").closest(".the").hidden = k;       // luật rẽ nhánh là của bài luyện nói; khoá kiến thức dùng luật của phương pháp
     $("theKt").hidden = !k;
@@ -5030,10 +5050,18 @@
     var v = this.value, g = $("tkMkGy"), c = g.querySelector(".mk-chu"), m = 0, ch;
     if (!v) { g.removeAttribute("data-m"); c.textContent = "Từ 6 ký tự. Dài hơn, có chữ hoa, chữ số và ký hiệu thì mạnh hơn."; return; }
     if (v.length < 6) { g.dataset.m = "1"; c.textContent = "Yếu — còn thiếu " + (6 - v.length) + " ký tự (tối thiểu 6)."; return; }
-    var diem = (v.length >= 10 ? 1 : 0) + (/[a-z]/.test(v) && /[A-Z]/.test(v) ? 1 : 0) + (/\d/.test(v) ? 1 : 0) + (/[^A-Za-z0-9]/.test(v) ? 1 : 0);
+    // Bốn tiêu chí, đủ ba là mạnh. Gợi ý chỉ nêu tiêu chí CÒN THIẾU (không bảo thêm thứ mật khẩu đã có).
+    var thieu = [];
+    if (!/[A-Z]/.test(v) || !/[a-z]/.test(v)) thieu.push(!/[A-Z]/.test(v) && !/[a-z]/.test(v) ? "chữ hoa và chữ thường" : !/[A-Z]/.test(v) ? "chữ hoa" : "chữ thường");
+    if (!/\d/.test(v)) thieu.push("chữ số");
+    if (!/[^A-Za-z0-9]/.test(v)) thieu.push("ký hiệu");
+    if (v.length < 10) thieu.push("độ dài từ 10 ký tự");
+    var diem = 4 - ((!/[A-Z]/.test(v) || !/[a-z]/.test(v) ? 1 : 0) + (/\d/.test(v) ? 0 : 1) + (/[^A-Za-z0-9]/.test(v) ? 0 : 1) + (v.length < 10 ? 1 : 0));
     m = diem >= 3 ? 3 : diem >= 1 ? 2 : 1;
     g.dataset.m = String(m);
-    c.textContent = m === 3 ? "Mạnh." : m === 2 ? "Vừa — thêm chữ hoa, chữ số hoặc ký hiệu cho mạnh hơn." : "Yếu — nên dài hơn và trộn chữ hoa, chữ số.";
+    c.textContent = m === 3 ? "Mạnh." + (thieu.length ? " Thêm " + thieu.join(", ") + " thì còn tốt hơn." : "")
+      : m === 2 ? "Vừa — thêm " + thieu.join(" hoặc ") + " là mạnh."
+      : "Yếu — còn thiếu: " + thieu.join(", ") + ".";
   });
   Array.prototype.forEach.call(document.getElementsByName("tkVai"), function (r) { r.onchange = veTk; });
   $("bLamMoiTk").onclick = function () { guiWs({ type: "tk_ds" }); };
@@ -5066,15 +5094,34 @@
     tr: { nut: "tTr", khung: "khungTr", tieu: "Duyệt trang",
           mo: "Trang ChatGPT dựng cho học viên. Qua cổng kiểm vẫn có thể giảng sai — đọc mẫu, và xử lý trang học viên báo sai." }
   };
+  /** Ngăn kéo ☰ (điện thoại) là hộp thoại phương thức: phần còn lại của trang bị `inert` (Tab không chui ra
+   *  sau lớp phủ, đọc màn hình bỏ qua) và Tab quay vòng giữa nút ☰ và các mục menu. */
+  function phanNgoaiMenu() {
+    return [].filter.call(document.querySelector(".app").children, function (e) {
+      return e !== $("menuSide") && e !== $("menuLop") && !e.classList.contains("mb-bar");
+    });
+  }
   function dongMenu() {
+    var dangMo = document.body.classList.contains("menu-mo");
     document.body.classList.remove("menu-mo");
     $("bMenu").setAttribute("aria-expanded", "false");
+    phanNgoaiMenu().forEach(function (e) { e.inert = false; });
+    return dangMo;
   }
   $("bMenu").onclick = function () {
     var mo = document.body.classList.toggle("menu-mo");
     this.setAttribute("aria-expanded", String(mo));
+    phanNgoaiMenu().forEach(function (e) { e.inert = mo; });
     if (mo) { var on = document.querySelector("#menuSide .nav.on"); if (on) on.focus({ preventScroll: true }); }
+    else this.focus();
   };
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Tab" || !document.body.classList.contains("menu-mo")) return;
+    var f = [$("bMenu")].concat([].filter.call($("menuSide").querySelectorAll("button, a[href]"), function (x) { return !x.disabled && x.offsetParent !== null; }));
+    var i = f.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); }
+  });
   $("menuLop").onclick = dongMenu;
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.body.classList.contains("menu-mo")) { dongMenu(); $("bMenu").focus(); } });
   window.addEventListener("resize", function () { if (window.innerWidth > 1023) dongMenu(); });

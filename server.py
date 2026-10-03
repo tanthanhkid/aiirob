@@ -580,10 +580,12 @@ class Admin:
                                                              + "\n".join("• " + e for e in loi)})
             if m.get("bat", True):
                 sp = kho.xuat_ban(sp["ma"])       # tăng số bản + chụp ảnh bất biến
+                text = f"Đã xuất bản «{sp['ma']}» (bản {sp.get('ban')}) — học viên học được ngay."
             else:
                 sp["trang_thai"] = kho.NHAP
                 sp = kho.ghi_sp(sp)
-            await self.gui({"type": "da_luu", "sp": sp})
+                text = f"Đã gỡ xuất bản «{sp['ma']}» — học viên không còn học được cho tới khi xuất bản lại."
+            await self.gui({"type": "da_luu", "sp": sp, "text": text})
 
         elif loai == "xoa":
             co, n = kho.xoa_sp(m["ma"])
@@ -827,6 +829,16 @@ def admin_mo(cookie: str | None) -> bool:
 def _html(ten, kieu="text/html"):
     return Response((HERE / ten).read_bytes(),
                     headers={"Cache-Control": "no-store", "Content-Type": f"{kieu}; charset=utf-8"})
+
+
+# Chưa có logo: một ô vuông tím với chữ A. SVG gọn, trình duyệt nhận cả ở /favicon.ico.
+FAVICON_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#5b4bd6"/>'
+               '<path d="M9 23 16 8l7 15M11.6 18h8.8" fill="none" stroke="#fff" stroke-width="2.6" '
+               'stroke-linecap="round" stroke-linejoin="round"/></svg>')
+
+
+async def favicon(req: Request):
+    return Response(FAVICON_SVG, headers={"Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400"})
 
 
 def trang_dang_nhap_admin(loi="") -> str:
@@ -1076,6 +1088,7 @@ def _tuyen():
         Route("/admin/dang-nhap", dang_nhap_admin, methods=["POST"]),
         Route("/admin/do", do_duong),
         Route("/tokens.css", lambda r: _html("tokens.css", "text/css")),
+        Route("/favicon.ico", favicon), Route("/favicon.svg", favicon),
         Route("/healthz", lambda r: PlainTextResponse("ok")),
         # Vercel có gói đủ tệp ngoài thư mục gốc không (includeFiles): chỉ báo có/không, không lộ nội dung
         Route("/healthz/tep", lambda r: JSONResponse({

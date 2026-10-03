@@ -115,7 +115,7 @@ async def _xu_ly_tk(a, m, loai):
             d = kho.tao_tk(ten_dn, m.get("mat_khau") or "", m.get("vai") or "", m.get("ten") or ten_dn,
                            m.get("quyen") if m.get("vai") == "giao_vien" else None, m.get("noi_voi") or None)
             a.log("TAI_KHOAN", "tạo", d["ten_dang_nhap"], d["vai"])      # không ghi mật khẩu
-            return await _gui_tk(a, f"Đã tạo tài khoản «{d['ten_dang_nhap']}» ({d['vai']}).")
+            return await _gui_tk(a, f"Đã tạo tài khoản «{d['ten_dang_nhap']}» ({'giáo viên' if d['vai'] == 'giao_vien' else 'học viên'}).")
         if loai == "tk_doi_mk":
             d = kho.doi_mk_tk(ten_dn, m.get("mat_khau") or "")
             if not d:
@@ -126,7 +126,8 @@ async def _xu_ly_tk(a, m, loai):
             d = kho.dat_trang_thai_tk(ten_dn, m.get("trang_thai") or "")
             if not d:
                 return await a.gui({"type": "loi", "text": "Không có tài khoản này / trạng thái sai"})
-            return await _gui_tk(a, f"«{ten_dn}»: {d['trang_thai']}")
+            return await _gui_tk(a, f"Đã khoá tài khoản «{ten_dn}» — không đăng nhập được nữa." if d["trang_thai"] == "khoa"
+                                 else f"Đã mở lại tài khoản «{ten_dn}».")
     except ValueError as e:
         return await a.gui({"type": "loi", "text": str(e)})
     return await a.gui({"type": "loi", "text": f"Lệnh «{loai}» không có"})
