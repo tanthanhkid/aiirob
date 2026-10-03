@@ -359,11 +359,14 @@ class KetNoi:
                 await self.gui({"type": "trang_thai", "text": "Sản phẩm không có giáo trình dùng được"})
                 return
             kho.ghim_ban(self.hoc_vien, self.ma_sp, ban)
+            if not tiep:
+                kho.mo_buoi(self.hoc_vien, self.ma_sp)     # buổi mới: mốc để tiep/noi_lai nạp lại lượt (#103)
             so_nut = len(gt["nut"])
             tu = max(0, min(self.nut_cu, so_nut - 1)) if tiep else 0
             bi_kep = tiep and self.nut_cu > tu
             self.phien = engine.Phien(gt, bat_dau_tu=tu,
-                                      hoc_vien=self.hoc_vien, ma_sp=self.ma_sp, ban=ban)
+                                      hoc_vien=self.hoc_vien, ma_sp=self.ma_sp, ban=ban,
+                                      nap_lai=bool(tiep))
             if co_moi:
                 self.phien.log("BAN", f"giữ bản {ban}",
                                f"sản phẩm đã có bản {sp.get('ban')}",

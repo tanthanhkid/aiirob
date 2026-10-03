@@ -498,6 +498,35 @@ def ghi_td(hv: str, ma: str, nut_i: int, xong: bool, luot: dict | None = None, l
     _ghi_json(_p_td(hv, ma), d)
 
 
+def mo_buoi(hv: str, ma: str):
+    """Đánh dấu một BUỔI học mới (#103): `bat_dau` không `tiep`, không phải buổi ôn.
+
+    `buoi_tu` = số lượt đã lưu lúc mở buổi (chỉ số, không phải thời điểm: `luc` chỉ chính xác tới
+    giây, hai buổi sát nhau sẽ lẫn). `lich_su_buoi` đọc lại các lượt từ đó trở đi khi `tiep`/`noi_lai`.
+    """
+    if not hv or not ma:
+        return
+    d = doc_td(hv, ma)
+    d["buoi_tu"], d["buoi_luc"] = len(d.get("luot") or []), bay_gio()
+    _ghi_json(_p_td(hv, ma), d)
+
+
+def lich_su_buoi(hv: str, ma: str, ban: int) -> list[dict]:
+    """Các lượt của buổi đang dở, đúng thứ tự, cùng dạng với `Phien.lich_su`.
+
+    Tiến độ cũ chưa có mốc `buoi_tu` → [] (không đoán buổi từ đâu). Lượt buổi ôn (`on_tap`) và
+    lượt của bản khác bị bỏ: `Phien.lich_su` của buổi chính vốn không có chúng.
+    """
+    if not hv or not ma:
+        return []
+    d = doc_td(hv, ma)
+    tu = d.get("buoi_tu")
+    if not isinstance(tu, int):
+        return []
+    return [dict(l) for l in (d.get("luot") or [])[tu:]
+            if l.get("ban", 0) == (ban or 0) and not l.get("on_tap")]
+
+
 def them_luot(hv: str, ma: str, luot: dict):
     """Nối một lượt vào lịch sử mà KHÔNG đụng vị trí đang học — cho buổi ôn."""
     if not hv or not ma:

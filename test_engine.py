@@ -532,3 +532,108 @@ def test_tu_qua_o_nut_cuoi_thi_ket_thuc_bai():
         return r
     r = kich_ban(m)
     assert r[4] is True and GT["ket"] in r[2]["text"]
+
+
+# ---------------------------------------------------------------- #103: lịch sử buổi qua tiep / noi_lai
+
+GT8 = {"ten": "Bài tám nút", "ket": "Hết bài.",
+       "nut": [{"id": f"n0{k}", "tinh_huong": "x", "bot": f"Hãy nói: Câu số {k}.",
+                "muc_tieu": f"Câu số {k}.", "chap_nhan": [], "loi_thuong_gap": []}
+               for k in range(1, 9)]}
+
+
+def _p8(hv="an", ma="EN-8", ban=1, tiep=False, on_tap=False):
+    """Làm như server: buổi mới thì `mo_buoi`, tiep/noi_lai thì nạp lại lịch sử buổi."""
+    kho.ghim_ban(hv, ma, ban)
+    if not tiep and not on_tap:
+        kho.mo_buoi(hv, ma)
+    tu = kho.doc_td(hv, ma).get("nut_i", 0) if tiep else 0
+    return engine.Phien(GT8, bat_dau_tu=tu, hoc_vien=hv, ma_sp=ma, ban=ban,
+                        on_tap=on_tap, nap_lai=tiep)
+
+
+async def _hoc(p, tu, den):
+    NHAN_GIA[0] = "dung"
+    for k in range(tu, den + 1):
+        await p.luot(f"Câu số {k}.")
+
+
+def _bat_prompt_cham(monkeypatch):
+    got = []
+
+    async def llm(model, prompt, json_out=False, max_tokens=400):
+        if "Trả JSON đúng 3 khoá" in prompt:
+            return json.dumps({"dung": "Giỏi quá!", "sai": "Chưa đúng.", "lac_de": "Quay lại."})
+        if "giáo viên chấm" in prompt:
+            got.append(prompt)
+            return json.dumps({"tieu_chi": {}, "nhan_xet": "", "can_luyen_them": []})
+        return "khac"
+    monkeypatch.setattr(models, "llm", llm)
+    return got
+
+
+@pytest.mark.parametrize("noi_lai", [False, True])
+def test_tiep_nap_lai_luot_cua_buoi_va_cham_du_tam_luot(monkeypatch, noi_lai):
+    got = _bat_prompt_cham(monkeypatch)
+
+    async def m():
+        p1 = _p8()
+        await p1.bat_dau()
+        await _hoc(p1, 1, 3)
+        p2 = _p8(tiep=True)                    # noi_lai gửi tiep=True nên cùng đường với tiep
+        assert [l["nut"] for l in p2.lich_su] == ["n01", "n02", "n03"]
+        assert p2.lich_su[0]["nguoi"] == "Câu số 1." and p2.lich_su[0]["ban"] == 1
+        await p2.bat_dau()
+        await _hoc(p2, 4, 8)
+        return await p2.cham_buoi()
+    kich_ban(m)
+    assert len(got) == 1
+    for k in range(1, 9):
+        assert f"nút n0{k} → dung: «Câu số {k}.»" in got[0]
+    assert "\n8. nút n08" in got[0]
+
+
+def test_buoi_moi_khong_keo_luot_cu(monkeypatch):
+    got = _bat_prompt_cham(monkeypatch)
+
+    async def m():
+        p1 = _p8()
+        await p1.bat_dau()
+        await _hoc(p1, 1, 8)
+        p2 = _p8()                              # không tiep: buổi mới sau khi đã học xong
+        assert p2.lich_su == []
+        await p2.bat_dau()
+        await _hoc(p2, 1, 2)
+        return await p2.cham_buoi()
+    kich_ban(m)
+    assert "\n2. nút n02" in got[0] and "\n3. " not in got[0]
+
+
+def test_tien_do_cu_khong_co_moc_buoi_thi_khong_nap_gi():
+    async def m():
+        p1 = _p8()
+        await p1.bat_dau()
+        await _hoc(p1, 1, 2)
+        d = kho.doc_td("an", "EN-8")
+        d.pop("buoi_tu"); d.pop("buoi_luc")
+        kho._ghi_json(kho._p_td("an", "EN-8"), d)
+        return _p8(tiep=True).lich_su
+    assert kich_ban(m) == []
+
+
+def test_buoi_on_tap_khong_nap_va_khong_bi_dem_vao_buoi_chinh():
+    async def m():
+        p1 = _p8()
+        await p1.bat_dau()
+        await _hoc(p1, 1, 2)
+        po = _p8(tiep=True, on_tap=True)       # ôn: không nạp, không mở buổi
+        assert po.lich_su == []
+        po.ghi_tien_do(luot={"luc": kho.bay_gio(), "nut": "n01", "nguoi": "x", "nhan": "dung",
+                             "ban": 1, "on_tap": True})
+        return _p8(tiep=True).lich_su
+    assert [l["nut"] for l in kich_ban(m)] == ["n01", "n02"]    # lượt ôn không lọt vào buổi chính
+
+
+def test_server_mo_buoi_khi_khong_tiep_va_nap_lai_khi_tiep():
+    nguon = open("server.py", encoding="utf-8").read()
+    assert "if not tiep:\n                kho.mo_buoi(" in nguon and "nap_lai=bool(tiep)" in nguon
