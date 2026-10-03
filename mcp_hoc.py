@@ -58,13 +58,15 @@ TRANG_LAI_GIAY = 900   # một nút + một phương pháp: một trang mỗi 15
 WIDGET_URI = "ui://aiirob/hoc-v1.html"          # URI là khoá cache của ChatGPT: đổi HTML phá tương thích → lên v2
 WIDGET_FILE = pathlib.Path(__file__).parent / "widget" / "hoc.html"
 
+LUU_MOI_CAU = 3       # #83: check_answer báo luu_ngay khi có ngần này câu đạt chưa lưu
+
 CACH_DAY = """Bạn là giáo viên luyện nói, dạy theo kịch bản của sản phẩm này. Thứ tự ưu tiên: yêu cầu trực tiếp của học viên, rồi master_prompt, rồi các quy tắc dưới đây.
 1. Dạy lần lượt từ nut[vi_tri]. Mỗi câu: nói lời `bot` của nút (được rút gọn, nhưng phải giữ NGUYÊN VĂN `muc_tieu`), rồi dừng lại chờ học viên nói.
 2. Học viên nói xong thì gọi check_answer, truyền đúng nguyên văn họ vừa nói. Không sửa lỗi hộ trước khi truyền, và không tự chấm thay tool.
 3. ket_qua = dung: nói lời khen trong `khen` (hoặc một câu khen khác, cụ thể; đừng lặp «Giỏi lắm» mãi), rồi chuyển sang nut_ke. ket_qua = sai: nói `goi_y` (chỉ đúng chữ sai), thêm MỘT mục của `loi_khop` nếu có, rồi KẾT BẰNG lời mời nói lại câu mẫu — dùng `moi_noi_lai`, đừng kết bằng nghĩa của từ. gan_dung = true thì nói là gần đúng rồi. Sai 3 lần cùng một câu thì đọc chậm từng cụm, và hỏi học viên muốn thử lại hay qua câu kế.
 4. Câu hỏi ngoài lề: trả lời ngắn trong phạm vi master_prompt rồi quay lại câu đang học. Không bịa thông tin thực tế (giờ mở cửa, giá, địa chỉ...). Không biết thì nói là không biết.
 5. Khi nói chuyện bằng giọng: mỗi lượt 1–3 câu. Không đọc id, điểm số hay tên trường dữ liệu.
-6. Gọi save_progress MỘT lần khi hết bài (sau khi đọc câu `ket`) hoặc khi học viên muốn dừng. Truyền mọi lượt đã chấm trong buổi. Nếu ChatGPT hỏi duyệt thì nhắc học viên bấm duyệt trên màn hình.
+6. Lưu tiến độ định kỳ: mỗi khi check_answer báo luu_ngay = true (cứ 3 câu đạt, và khi hết bài) thì gọi save_progress ngay với các lượt chưa lưu rồi mới đọc câu tiếp; cũng gọi khi học viên muốn dừng. Bé bỏ đi giữa chừng không báo trước, nên không dồn đến cuối buổi. Truyền các lượt đã chấm chưa lưu. Nếu ChatGPT hỏi duyệt thì nhắc học viên bấm duyệt trên màn hình.
 7. Học viên muốn đổi bài, hoặc hỏi có những bài nào: gọi list_lessons, rồi start_lesson với mã bài họ chọn. Mọi lần gọi check_answer và save_progress truyền đúng mã bài đang dạy (san_pham.ma)."""
 
 CACH_DAY_KT = """Bạn dạy một khoá KIẾN THỨC theo kịch bản của hệ thống. Thứ tự ưu tiên: an toàn trong chinh_sach, rồi yêu cầu trực tiếp của học viên, rồi chinh_sach, rồi các quy tắc dưới đây.
@@ -337,6 +339,7 @@ class KetQua(BaseModel):
     moi_noi_lai: str = Field(default="", description="Spoken lessons, sai: ready-to-say invitation to say the sentence again. End your turn with it.")
     loi_khop: list[str] = Field(default_factory=list, description="Spoken lessons, sai: loi_thuong_gap entries that mention the word(s) the learner got wrong.")
     khen: str = Field(default="", description="Spoken lessons, dung: suggested specific praise; rotates by item so consecutive turns differ.")
+    luu_ngay: bool = Field(default=False, description="Spoken lessons, dung: true when 3+ passed items are unsaved or the lesson just ended. Call save_progress now with the unsaved attempts, then read the next item.")
 
 
 class LuotNoi(BaseModel):
@@ -895,7 +898,7 @@ def get_step(
                  "'11 million 236 thousand'. Pass the learner's words as learner_said (answer is accepted as an alias). node_id is optional: without it the server grades the learner's current item. Use after every attempt; never grade by yourself. Does not save. Spoken "
                  "lessons: when sai the result has goi_y (names the exact wrong/missing word) and moi_noi_lai "
                  "(invitation to repeat the sentence) — say them and end the turn on the invitation; when dung it "
-                 "has khen, a varied specific praise (do not repeat the same praise every turn)."),
+                 "has khen, a varied specific praise (do not repeat the same praise every turn); luu_ngay true means call save_progress now, before the next item."),
     annotations=DOC,
     meta={"securitySchemes": OAUTH},
 )
@@ -944,7 +947,12 @@ def check_answer(
     xh = engine.ca_tinh_tu_sp(sp)["xung_ho"]
     dung = c["ket_qua"] == "dung"
     goi = {} if dung else loi_day.goi_y_sai(learner_said, nut, xh)       # tất định, không LLM
-    kq = KetQua(node_id=node_id, **c, muc_tieu=nut["muc_tieu"], chap_nhan=nut.get("chap_nhan", []),
+    # #83: check_answer là tool ĐỌC nên không lưu; nhưng bé bỏ đi giữa buổi thì mất hết ⇒ báo ChatGPT lúc cần gọi save_progress.
+    # Mốc lưu = nut_i đã lưu (chỉ tiến qua save_progress): số câu đạt chưa lưu = i + 1 - nut_i.
+    luu_tu = _vi_tri(kho.doc_td(n_["hv"], sp["ma"]), _ban, len(gt["nut"]))[0]
+    chua_luu = i + 1 - luu_tu
+    luu_ngay = dung and chua_luu >= 1 and (ke is None or chua_luu >= LUU_MOI_CAU)
+    kq = KetQua(node_id=node_id, **c, muc_tieu=nut["muc_tieu"], chap_nhan=nut.get("chap_nhan", []), luu_ngay=luu_ngay,
                 loi_thuong_gap=nut.get("loi_thuong_gap", []) if not dung else [],
                 nut_ke=_n(ke) if ke else None, het_bai=dung and ke is None,
                 khen=loi_day.khen(nut, i, xh) if dung else "", **goi)
@@ -952,6 +960,8 @@ def check_answer(
         + (" Hết bài." if kq.het_bai else "")
     if dung:
         tom += f" Khen gợi ý: «{kq.khen}»"
+        if luu_ngay:
+            tom += f" LƯU NGAY: gọi save_progress với các lượt chưa lưu (từ câu {luu_tu + 1} đến câu {i + 1}), rồi mới đọc câu tiếp."
     else:
         tom += f" Gợi ý: «{kq.goi_y}» Kết lượt bằng lời mời: «{kq.moi_noi_lai}»"
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
@@ -960,7 +970,7 @@ def check_answer(
 @mcp.tool(
     title="Lưu tiến độ",
     description=("Save this session's graded attempts so the learner resumes where they left off. Spoken lessons: "
-                 "once at the end or when the learner stops. Knowledge courses (chat/voice path): once after the "
+                 "whenever check_answer says luu_ngay (every 3 passed items), at the end, or when the learner stops — the learner may leave without warning. Knowledge courses (chat/voice path): once after the "
                  "node's checkpoints, with checkpoint_id on each attempt, plus teach-back evidence. The server "
                  "re-grades every attempt itself; pass them all. Each attempt: node_id plus learner_said (answer is "
                  "accepted as an alias; extra keys such as result are ignored). idempotency_key is optional: without it the server "
