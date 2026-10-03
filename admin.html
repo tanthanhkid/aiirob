@@ -166,6 +166,8 @@
   .offline input { flex: 1 1 220px; width: auto; }
 
   /* bảng */
+  .cat2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; max-width: 36ch; }
+  .cat2.mo-rong { display: block; -webkit-line-clamp: unset; }
   .bang { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--sh-1); }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { text-align: left; padding: 10px var(--s3); border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -471,6 +473,23 @@
     .sua-dau { top: 52px; }
   }
   @media (max-width: 820px) {
+    /* bảng -> thẻ dọc: mỗi dòng là một thẻ, nhãn cột lấy từ data-label (gắn bởi nhanBangThe) */
+    .bang table, .bang tbody { display: block; }
+    .bang { overflow-x: visible; background: transparent; border: 0; box-shadow: none; }
+    .bang.cao { max-height: none; }
+    .bang thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .bang tr { display: block; margin-bottom: var(--s3); background: var(--surface); border: 1px solid var(--line);
+               border-radius: var(--r-card); box-shadow: var(--sh-1); padding: var(--s1) 0; }
+    .bang td { display: block; border-bottom: 1px solid var(--line); padding: var(--s2) var(--s3); overflow-wrap: anywhere; }
+    .bang td:last-child { border-bottom: 0; }
+    .bang td:empty { display: none; }
+    .bang-cc { margin-top: var(--s4); }
+    .bang td::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+    .bang td[data-label=""]::before { display: none; }
+    .bang td .hang { gap: var(--s2); }
+    .bang td .hang button, .bang td > button { flex: 1 1 auto; }
+    .bang tr.chon { border-color: var(--indigo); }
+    .bang td .ma-chu { white-space: normal; }
     .noidung-sp { grid-template-columns: 1fr; }
     .ds-khung { position: static; max-height: 340px; }
     .sua-dau { position: static; }
@@ -1505,27 +1524,45 @@
   $("cbTim").oninput = function () { locBang("bangCb", $("cbTim").value); };
 
   // ---------- tiến độ ----------
+  // Bản giả của học thử = 10^7 + băm (mcp_hoc.ban_thu) — không phải số bản thật, hiện nhãn.
+  var BAN_THU = 10000000;
+  // Chữ dài: cắt 2 dòng, bấm để mở đủ (title giữ bản đầy đủ cho chuột).
+  function ctCat(t) {
+    return '<span class="cat2 mo" tabindex="0" role="button" title="' + esc(t) + '" onclick="this.classList.toggle(\'mo-rong\')" '
+      + 'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.classList.toggle(\'mo-rong\')}">' + esc(t) + "</span>";
+  }
+  // Lượt từ khoá kiến thức / ChatGPT không có tong_ms, trung hay chữ học viên: chỉ in phần có thật.
+  function luotCuoiHtml(c) {
+    if (!c) return "—";
+    var cach = c.cach === "chatgpt" ? "từ ChatGPT" : c.trung ? "sinh sẵn" : typeof c.tong_ms === "number" ? "đường đầy đủ" : "";
+    var ph = [esc(c.nhan || "—")];
+    if (cach) ph.push(cach);
+    if (typeof c.tong_ms === "number" && isFinite(c.tong_ms)) ph.push(c.tong_ms + " ms");
+    return (c.nut ? "<span class='ma'>" + esc(c.nut) + "</span> " : "") + ph.join(" · ")
+      + (c.nguoi ? "<br>" + ctCat("«" + c.nguoi + "»") : "");
+  }
   function veTd(ds) {
     if (!ds.length) { $("bangTd").innerHTML = '<div class="the trong-tt"><b>Chưa có học viên nào học.</b></div>'; $("tdLoc").textContent = ""; return; }
     var h = '<div class="bang"><table><thead><tr><th>Học viên</th><th>Sản phẩm</th><th>Bản</th><th>Đang ở nút</th><th>Số lượt</th>'
       + "<th>Điểm buổi</th><th>Năng lực · ôn tập</th><th>Lượt gần nhất</th><th>Lúc</th></tr></thead><tbody>";
     ds.forEach(function (d) {
       var c = d.cuoi;
-      var cu = d.ban && d.ban_moi && d.ban < d.ban_moi;
-      h += "<tr><td><b>" + esc(d.ten || d.hoc_vien) + "</b></td><td><span class='ma'>" + esc(d.san_pham) + "</span></td>"
-        + "<td>" + (d.ban ? (cu
+      var thu = d.ban >= BAN_THU, cu = !thu && d.ban && d.ban_moi && d.ban < d.ban_moi;
+      var tsp = (dsSp.filter(function (x) { return x.ma === d.san_pham; })[0] || {}).ten;
+      h += "<tr><td><b>" + esc(d.ten || d.hoc_vien) + "</b></td><td><span class='ma'>" + esc(d.san_pham) + "</span>"
+        + (tsp ? "<br><span class='mo'>" + esc(tsp) + "</span>" : "") + "</td>"
+        + "<td>" + (thu ? "<span class='nh np tron'>Học thử</span>" : d.ban ? (cu
             ? "<b>" + d.ban + "</b> <span class='nh dg tron'>mới: " + d.ban_moi + "</span>"
             : String(d.ban)) : "—") + "</td>"
         + "<td>" + (d.xong ? "<span class='nh xb'>đã xong</span>" : "nút thứ " + (d.nut_i + 1)) + "</td><td>" + d.so_luot + "</td>"
         + "<td>" + (d.diem ? "<b>" + d.diem.tong + "/100</b> "
             + (d.diem.dat ? "<span class='nh xb'>đạt</span>" : "<span class='nh dg'>chưa đạt</span>")
-            + "<br><span class=mo>" + esc((d.diem.nhan_xet || "").slice(0, 58)) + "</span>" : "—") + "</td>"
+            + (d.diem.nhan_xet ? "<br>" + ctCat(d.diem.nhan_xet) : "") : "—") + "</td>"
         + "<td>" + d.da_dat + " nút đạt · " + d.on_tap + " chờ ôn"
             + (Object.keys(d.loi_hay_mac || {}).length
                ? "<br><span class=mo>hay mắc: " + esc(Object.keys(d.loi_hay_mac).slice(0,2).join("; ")) + "</span>" : "")
         + "</td>"
-        + "<td>" + (c ? "<span class='ma'>" + esc(c.nut) + "</span> " + esc(c.nhan) + " · " + (c.trung ? "sinh sẵn" : "đường đầy đủ")
-          + " · " + c.tong_ms + " ms<br><span class='mo'>«" + esc((c.nguoi || "").slice(0, 60)) + "»</span>" : "—") + "</td>"
+        + "<td>" + luotCuoiHtml(c) + "</td>"
         + "<td class='mo'>" + esc(d.sua_luc || "") + "</td></tr>";
     });
     $("bangTd").innerHTML = h + "</tbody></table></div>";
@@ -4485,6 +4522,23 @@
   $("menuLop").onclick = dongMenu;
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.body.classList.contains("menu-mo")) { dongMenu(); $("bMenu").focus(); } });
   window.addEventListener("resize", function () { if (window.innerWidth > 1023) dongMenu(); });
+  // Bảng -> thẻ dọc ở màn hẹp: gắn data-label (tên cột) cho từng ô; CSS ≤820px dùng nó làm nhãn.
+  function nhanBangThe(root) {
+    [].forEach.call(root.querySelectorAll(".bang table"), function (t) {
+      var ths = [].map.call(t.querySelectorAll("thead th"), function (h) { return h.textContent; });
+      [].forEach.call(t.querySelectorAll("tbody tr"), function (tr) {
+        [].forEach.call(tr.children, function (td, i) { if (!td.hasAttribute("data-label")) td.setAttribute("data-label", ths[i] || ""); });
+      });
+    });
+  }
+  (function () {
+    var cho = false;
+    new MutationObserver(function () {
+      if (cho) return; cho = true;
+      requestAnimationFrame(function () { cho = false; nhanBangThe(document); });
+    }).observe(document.body, { childList: true, subtree: true });
+  })();
+
   function doiTab(t) {
     tab = t;
     Object.keys(TAB).forEach(function (k) {
