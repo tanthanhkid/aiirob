@@ -479,25 +479,25 @@ async def uy_quyen(req: Request) -> Response:
         ten_dn = kho.chuan_ten_dn(str(q.get("ten_dn", "")))
         if bi_khoa("tk:" + ten_dn):
             return HTMLResponse(trang.nhap_ma(y, loi="Tài khoản này nhập sai nhiều lần. Chờ 15 phút rồi thử lại.",
-                                              ten_dn=ten_dn), 429)
+                                              ten_dn=ten_dn, cho="tk"), 429)
         tk = kho.dang_nhap_tk(ten_dn, str(q.get("mat_khau", "")))
         if not tk:
             ghi_sai(ip)
             ghi_sai("tk:" + ten_dn)
-            return HTMLResponse(trang.nhap_ma(y, loi="Sai tên đăng nhập hoặc mật khẩu.", ten_dn=ten_dn), 400)
+            return HTMLResponse(trang.nhap_ma(y, loi="Sai tên đăng nhập hoặc mật khẩu.", ten_dn=ten_dn, cho="tk"), 400)
         ai = {("gv" if tk["vai"] == "giao_vien" else "hv"): tk.get("gv") or tk.get("hv"),
               "mm": dau_tk(tk), "tk": tk["ten_dang_nhap"]}
         if not con_hieu_luc(ai):
-            return HTMLResponse(trang.nhap_ma(y, loi="Tài khoản đang bị khoá.", ten_dn=ten_dn), 403)
+            return HTMLResponse(trang.nhap_ma(y, loi="Tài khoản đang bị khoá.", ten_dn=ten_dn, cho="tk"), 403)
         return _cap_code(y, ai)
 
     if buoc == "lop":
         # L2: tự vào lớp bằng mã lớp. Tính vào CÙNG bộ đếm dò mã — mã lớp cũng là thứ đoán được.
-        hv_moi, ly_do = kho.vao_lop(str(q.get("ma_lop", "")), str(q.get("ten", "")))
+        hv_moi, ly_do = kho.vao_lop(str(q.get("ma_lop", "")), str(q.get("ten", "")), str(q.get("lan", "")))
         if not hv_moi:
             if ly_do == "Mã lớp không đúng":
                 ghi_sai(ip)
-            return HTMLResponse(trang.nhap_ma(y, loi=ly_do, mo_lop=True), 400)
+            return HTMLResponse(trang.nhap_ma(y, loi=ly_do, cho="lop", giu={"ma_lop": q.get("ma_lop", ""), "ten": q.get("ten", "")}), 400)
         ai = {"hv": hv_moi["id"], "mm": dau_ma(hv_moi["ma"])}
         url = y["redirect_uri"] + ("&" if "?" in y["redirect_uri"] else "?") + urllib.parse.urlencode(_tham_code(y, ai))
         # Không chuyển thẳng về ChatGPT: học viên phải THẤY mã cá nhân một lần, không thì lần sau
@@ -514,7 +514,7 @@ async def uy_quyen(req: Request) -> Response:
     if gv and gv.get("trang_thai") == "hoat_dong":
         return _cap_code(y, {"gv": gv["id"], "mm": dau_ma(gv["ma"])})
     ghi_sai(ip)
-    return HTMLResponse(trang.nhap_ma(y, loi=ly_do), 400)
+    return HTMLResponse(trang.nhap_ma(y, loi=ly_do, cho="ma", giu={"ma": ma}), 400)
 
 
 # ---------------------------------------------------------------- /token

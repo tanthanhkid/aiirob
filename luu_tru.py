@@ -180,6 +180,22 @@ def dat_neu_chua(khoa: str, ttl: int) -> bool:
     return True
 
 
+def ghi_tam(khoa: str, gt: str, ttl: int):
+    """Một giá trị chuỗi có hạn (vd. mã dùng một lần của form → id học viên vừa tạo, #48)."""
+    if che_do() == "redis":
+        redis().lenh("SET", "he:" + khoa, gt, "EX", ttl)
+        return
+    _TEP_DEM.mkdir(parents=True, exist_ok=True)
+    _p_dem(khoa).write_text(json.dumps({"v": gt, "het": time.time() + ttl}))
+
+
+def doc_tam(khoa: str) -> str | None:
+    if che_do() == "redis":
+        return redis().lenh("GET", "he:" + khoa)
+    v = _doc_dem(khoa)
+    return str(v["v"]) if v else None
+
+
 def dem(khoa: str, ttl: int) -> int:
     if che_do() == "redis":
         n, _ = redis().ong(["INCR", "he:" + khoa], ["EXPIRE", "he:" + khoa, ttl, "NX"])
