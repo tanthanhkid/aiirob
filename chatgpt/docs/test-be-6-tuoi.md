@@ -182,3 +182,25 @@ Cần cải thiện:
     tưởng sản phẩm chậm. Mốc `create_time` trong chính bản ghi cho thấy thật: ChatGPT trả lời 4–9 s,
     tool server 0,1–0,3 s (`save_progress` ~2,8 s). Đo độ trễ bằng `create_time` trong bản ghi, không
     bằng đồng hồ của script; hỏi API thưa (≥ 6 s) và lùi lại khi gặp 429.
+
+## Vòng sửa — 03/10/2026 tối (goal: tạo issue → agent Sonnet sửa → test lại ChatGPT thật → tới khi hết lỗi)
+
+Mọi sửa ở SERVER (hướng dẫn trong kết quả tool + schema), không phải upload lại plugin; mỗi lần đổi
+schema đều Refresh tools và kiểm `updated_at`.
+
+| vòng | phát hiện trên ChatGPT thật | issue | kết quả kiểm lại |
+|---|---|---|---|
+| 1 | không chào khi mở / quay lại; khen một kiểu; sai không gợi ý cụ thể; gọi tool hỏng (`answer`, `idempotency_key`); câu 8 mở bằng "Hết giờ chơi rồi" | #72 #73 #74 #75 | đạt: "Chào con! Cô là cô AiiRob nè", "Con nói «ken», mình đổi thành «cat»… nhớ tiếng t ở cuối" |
+| 2 | `save_progress` attempts ghi `answer` bị ChatGPT chặn | #77 | đạt: một lần gọi |
+| 3 | `check_answer` thiếu `node_id`; mẫu khen "Phát âm đẹp lắm" | #79 | đạt |
+| 4 | khen khi bé chỉ "dạ"; lúc nhắc lúc không về địa chỉ nhà | #81 | đạt 2 lần chạy (địa chỉ, SĐT mẹ, tên trường/cô giáo; "dạ", "ừ", "vâng") |
+| 5 | bé bỏ đi không nói "nghỉ" ⇒ mất tiến độ | #83 | → sinh hồi quy #85 |
+| 6 | **HỒI QUY**: không `node_id` ⇒ chấm mãi câu 1 (vị trí mặc định từ tiến độ đã lưu) | #85 | đạt: chấm đúng từng câu, tự lưu sau 3 câu, cuộc trò chuyện mới "học tiếp câu 5" |
+| 7 | lưu định kỳ chỉ gửi lượt ĐÚNG, mất lượt sai | #87 | đạt: server lưu `hello/dung, phai/sai, i'm fine/dung, i am sis/sai, i am six/dung` |
+
+**Nghiệm thu cuối 20 lượt (sau #85):** 20/20 đạt theo 10 tiêu chí; 0 tool trả lỗi; độ trễ trả lời
+trung vị 6,9 s (đo bằng `create_time`), lượt có lưu ~25 s; server `xong = true`. #87 sửa sau đó và
+kiểm riêng. Còn lại không phải lỗi: lượt 1 ở chế độ HỌC THỬ đi qua `list_lessons` vì giáo viên thử
+còn bài dở khác (học viên thật không gặp); câu kết lượt 20 lặp chữ "vui quá" (văn phong).
+
+Chưa kiểm: vai học viên thật (`hocvien` — app ChatGPT đang nối bằng tài khoản giáo viên), Voice, iOS.
