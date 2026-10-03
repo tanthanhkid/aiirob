@@ -45,6 +45,7 @@ import dao_dien
 import engine
 import kho
 import kien_thuc
+import loi_day
 import oauth
 import phuong_phap
 
@@ -84,7 +85,7 @@ CACH_DAY_KT = """Bạn dạy một khoá KIẾN THỨC theo kịch bản của h
 9. Mỗi lượt trò chuyện ngắn. Không đọc mã (K1, C1, n02), tên trường hay điểm số thô cho học viên."""
 
 HUONG_DAN = ("Học theo các khoá học viên được học. Bắt đầu bằng start_lesson (không truyền lesson là học "
-             "tiếp khoá gần nhất) và làm theo trường cach_day. Bài luyện nói: chấm từng câu bằng check_answer, "
+             "tiếp khoá gần nhất) và làm theo trường cach_day. Bài luyện nói: nói câu mo_buoi (chào) trước khi đọc lời bot; chấm từng câu bằng check_answer, "
              "cuối buổi gọi save_progress. Khoá kiến thức (kieu = kien_thuc): gọi get_step, dựng trang bằng "
              "render_page, học viên nộp điểm kiểm trong trang. list_lessons để xem hoặc đổi khoá.")
 
@@ -303,6 +304,8 @@ class BaiHoc(BaseModel):
     vi_tri: int = Field(description="Index of the item to start from.")
     da_xong_truoc_do: bool = Field(description="True if the learner already finished this version.")
     ket: str = Field(description="Closing line to say after the last item.")
+    mo_buoi: str = Field(default="", description="Spoken lessons: ready-to-say greeting (Vietnamese, already in the product's tone). Say it verbatim BEFORE the first item's `bot` line, in the same turn.")
+    kieu_mo_buoi: str = Field(default="", description="Spoken lessons: lan_dau (first time), hoc_tiep (resuming at vi_tri > 0) or hoc_lai (restarting a finished lesson).")
     kieu: str = Field(default="noi", description="noi or kien_thuc.")
     muc_luc: list[MucLuc] = Field(default_factory=list, description="Knowledge course outline (kien_thuc only).")
     ngon_ngu_ho_tro: list[str] = Field(default_factory=list, description="Languages with approved checkpoint translations.")
@@ -755,7 +758,10 @@ def list_lessons() -> Annotated[CallToolResult, DsBai]:
     title="Bắt đầu bài học",
     description=("Load a course: its policy, teaching rules and outline, plus where to resume. Use at the start of "
                  "every session, before saying anything about the course, and when switching. Omit lesson to "
-                 "continue the most recent one. Knowledge courses (kieu = kien_thuc) continue with get_step."),
+                 "continue the most recent one. Spoken lessons: result has mo_buoi, a ready-to-say greeting "
+                 "(first time: greets and introduces the teacher; resuming: greets back and says which item "
+                 "comes next) — say it verbatim first, then read the item's bot line. Knowledge courses "
+                 "(kieu = kien_thuc) continue with get_step."),
     annotations=DOC,
     meta={"securitySchemes": OAUTH, "openai/toolInvocation/invoking": "Đang mở bài học…",
           "openai/toolInvocation/invoked": "Đã mở bài học"},
@@ -787,11 +793,16 @@ def start_lesson(
                + " Gọi get_step để lấy bước học, dạy theo cach_day.")
         return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
     vi_tri, xong_truoc = _vi_tri(kho.doc_td(n["hv"], sp["ma"]), ban, len(gt["nut"]))
+    ca = engine.ca_tinh_tu_sp(sp)
+    tre_em = ca["tre_em"]
+    kieu, mo = loi_day.mo_buoi(ca["xung_ho"], tre_em, vi_tri, xong_truoc)
+    buoc0 = loi_day.chi_dan_mo_buoi(kieu, tre_em)
     kq = BaiHoc(san_pham=SanPham(ma=sp["ma"], ten=sp.get("ten") or sp["ma"]), ban=ban,
-                ten_bai=gt.get("ten", ""), master_prompt=khoi_van(sp), cach_day=CACH_DAY,
+                ten_bai=gt.get("ten", ""), master_prompt=khoi_van(sp), cach_day=f"0. {buoc0}\n{CACH_DAY}",
                 nut=[_n(x) for x in gt["nut"]], vi_tri=vi_tri, da_xong_truoc_do=xong_truoc,
-                ket=gt.get("ket", ""))
-    tom = (f"Bài «{gt.get('ten', '')}», {len(gt['nut'])} câu. "
+                ket=gt.get("ket", ""), mo_buoi=mo, kieu_mo_buoi=kieu)
+    tom = (f"MỞ BUỔI: nói nguyên văn «{mo}» rồi đọc ngay lời bot của câu {vi_tri + 1} (cùng một lượt). "
+           f"Bài «{gt.get('ten', '')}», {len(gt['nut'])} câu. "
            + (f"Học tiếp từ câu {vi_tri + 1}." if vi_tri else "Bắt đầu từ câu 1.")
            + " Dạy theo trường cach_day.")
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))

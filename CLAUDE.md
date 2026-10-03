@@ -384,6 +384,11 @@ Bẫy đã cắn:
   soạn lại bài mới đổi giọng ở đó (`soan.prompt_soan` nhận `xung_ho`).
 - **Chưa đo trên người thật**: ngưỡng `GIOI_HAN_KET`=4 và danh sách cụm «không biết» là suy ra từ log chạy thử,
   chưa kiểm với STT giọng bé. Phải xem log `PHAN_LOAI … can_giup` và `TRA_LOI … tu_qua` vài buổi rồi chỉnh.
+- **Vòng 2 ChatGPT thật (03/10, #72 #73 #74) — sửa Ở SERVER, vì skill phải upload lại tay**:
+  · **#72 mở buổi**: `start_lesson` (bài nói) trả `mo_buoi` (câu chào nói sẵn, theo `xung_ho` + `la_tre_em`: lần đầu
+    «Chào con! Cô là cô AiiRob nè.», học tiếp «Chào con! Mình học tiếp câu 8 nhé.») + `kieu_mo_buoi`
+    (`lan_dau`/`hoc_tiep`/`hoc_lai`); cũng nằm ở đầu `cach_day` («0. BƯỚC 0…») và đầu text kết quả, vì ChatGPT
+    hay bỏ qua field phụ. Chữ ở `loi_day.py` (tất định, không LLM).
 
 ## Chạy và dừng
 

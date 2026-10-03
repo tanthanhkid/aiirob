@@ -469,3 +469,44 @@ def test_admin_tren_redis_ma_khong_dat_mat_khau_thi_dong(ung_dung, monkeypatch):
     assert server.admin_mo(None) is False
     monkeypatch.setenv("DULICH_KHO", "tep")
     assert server.admin_mo(None) is True           # chạy máy: như trước
+
+
+# ---------------------------------------------------------------- #72: mở buổi có lời chào
+
+def test_mo_buoi_loi_chao_theo_xung_ho():
+    import engine
+    import loi_day
+    xh_co = {"bot": "cô", "hoc_vien": "con"}
+    k, m = loi_day.mo_buoi(xh_co, True, 0, False)
+    assert k == "lan_dau" and m == "Chào con! Cô là cô AiiRob nè."
+    k, m = loi_day.mo_buoi(xh_co, True, 7, False)
+    assert k == "hoc_tiep" and "câu 8" in m and m.startswith("Chào con")
+    k, m = loi_day.mo_buoi(engine.XUNG_HO_MAC_DINH, False, 0, False)
+    assert "Mình là AiiRob" in m and "cô" not in m.lower()          # «mình» thì không xưng «cô AiiRob»
+    assert loi_day.mo_buoi(xh_co, True, 0, True)[0] == "hoc_lai"
+    for vt in (0, 7):                                                # trẻ nhỏ: ≤ 12 từ tiếng Việt
+        assert len(loi_day.mo_buoi(xh_co, True, vt, False)[1].split()) <= engine.GIOI_HAN_TRE_TU
+
+
+def test_start_lesson_mo_buoi_lan_dau_va_hoc_tiep(ung_dung):
+    kho.ghi_sp({**kho.doc_sp("EN-KS"), "doi_tuong": "Bé 6 tuổi", "xung_ho": {"bot": "cô", "hoc_vien": "con"}})
+
+    async def f():
+        ma = ma_cua("Bé An")
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma))[0]["access_token"]
+            r = await tool(c, tok, "start_lesson", {"lesson": "EN-KS"})
+            b = r["structuredContent"]
+            assert b["kieu_mo_buoi"] == "lan_dau" and b["mo_buoi"] == "Chào con! Cô là cô AiiRob nè."
+            assert b["mo_buoi"] in r["content"][0]["text"] and b["cach_day"].startswith("0. BƯỚC 0")
+            assert "trẻ nhỏ" in b["cach_day"]
+            # người lớn (EN-T, mặc định mình/bạn): chào dài hơn một chút, vẫn có tên
+            b = (await tool(c, tok, "start_lesson", {"lesson": "EN-T"}))["structuredContent"]
+            assert b["kieu_mo_buoi"] == "lan_dau" and "AiiRob" in b["mo_buoi"] and "trẻ nhỏ" not in b["cach_day"]
+            await tool(c, tok, "save_progress", {"lesson": "EN-T", "idempotency_key": "khoa-mb01",
+                                                 "attempts": [{"node_id": "n01", "learner_said": "A table for two, please"}]})
+            r = await tool(c, tok, "start_lesson", {"lesson": "EN-T"})
+            b = r["structuredContent"]
+            assert b["vi_tri"] == 1 and b["kieu_mo_buoi"] == "hoc_tiep" and "câu 2" in b["mo_buoi"]
+            assert "học TIẾP" in b["cach_day"] and "câu 2" in r["content"][0]["text"]
+    chay(f())
