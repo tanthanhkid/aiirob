@@ -891,7 +891,7 @@ def get_step(
     title="Chấm câu trả lời",
     description=("Grade what the learner just said. Spoken lessons: against the current practice item (strict). "
                  "Knowledge courses: pass checkpoint_id too; the server understands answers like 'B' or "
-                 "'11 million 236 thousand'. Pass the learner's words as learner_said (answer is accepted as an alias). Use after every attempt; never grade by yourself. Does not save. Spoken "
+                 "'11 million 236 thousand'. Pass the learner's words as learner_said (answer is accepted as an alias). node_id is optional: without it the server grades the learner's current item. Use after every attempt; never grade by yourself. Does not save. Spoken "
                  "lessons: when sai the result has goi_y (names the exact wrong/missing word) and moi_noi_lai "
                  "(invitation to repeat the sentence) — say them and end the turn on the invitation; when dung it "
                  "has khen, a varied specific praise (do not repeat the same praise every turn)."),
@@ -900,7 +900,7 @@ def get_step(
 )
 def check_answer(
     lesson: Annotated[str, Field(max_length=40, description="Lesson code being taught (san_pham.ma).")],
-    node_id: Annotated[str, Field(max_length=40, description="Id of the item/node the learner is answering.")],
+    node_id: Annotated[str | None, Field(max_length=40, description="Id of the item/node the learner is answering. Optional: omit it and the server uses the learner's current item (the one start_lesson / get_step reported).")] = None,
     learner_said: Annotated[str | None, Field(max_length=300, description="Exactly what the learner said, uncorrected. Required unless `answer` is given.")] = None,
     checkpoint_id: Annotated[str | None, Field(max_length=10, description="Knowledge courses: checkpoint id (C1…).")] = None,
     lang: Annotated[str | None, Field(max_length=12, description="Knowledge courses: learner's language code.")] = None,
@@ -912,7 +912,11 @@ def check_answer(
     nc, loi = _ngu_canh(lesson)
     if loi:
         return loi
-    _n_, sp, gt, _ban = nc
+    n_, sp, gt, _ban = nc
+    if not node_id:       # #79: ChatGPT hay bỏ node_id → nút hiện tại, đúng chỗ start_lesson / get_step vừa báo (không lộ đáp án)
+        td_ = kho.doc_td(n_["hv"], sp["ma"])
+        i_ = (dao_dien.vi_tri(gt, td_, _ban) if kien_thuc.la_kien_thuc(sp) else _vi_tri(td_, _ban, len(gt["nut"])))[0]
+        node_id = gt["nut"][i_]["id"]
     if kien_thuc.la_kien_thuc(sp):
         l = kien_thuc.chuan_lang(lang, sp)
         nguon = kien_thuc.nguon_cua(sp)

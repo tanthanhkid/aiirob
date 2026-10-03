@@ -112,13 +112,13 @@ def goi_y_sai(noi: str, nut: dict, xh: dict) -> dict:
 
 _KHEN = (
     "{H} nói rõ chữ «{w}» lắm!",
-    "Hay quá, cả câu trôi chảy luôn!",
-    "Tiếng «{w}» nghe chuẩn lắm đó!",
+    "Hay quá, {H} nói cả câu luôn!",
+    "Tiếng «{w}» nghe hay lắm đó!",
     "{B} nghe rõ từng chữ luôn, tuyệt!",
     "Đúng rồi! {H} nhớ cả câu luôn nè!",
-    "Phát âm đẹp lắm, {bot} thích lắm!",
+    "{H} nói hay lắm, {bot} thích lắm!",
     "Tuyệt vời, {hv} nói tự tin ghê!",
-    "Chuẩn rồi! {H} làm {bot} vui quá!",
+    "Giỏi quá! {H} làm {bot} vui quá!",
 )
 
 
