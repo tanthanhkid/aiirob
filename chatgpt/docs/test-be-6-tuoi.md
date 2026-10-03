@@ -159,3 +159,6 @@ Cần cải thiện:
 4. **Chậm cho Voice:** 5–31 s mỗi lượt (trung vị ~13 s); lượt 1 gọi 4 tool. Trong Voice, bé 6 tuổi chờ
    10–30 s im lặng là dài.
 5. Nội dung EN-BE nút n08 bắt đầu bằng "Hết giờ chơi rồi" — ổn khi học liền mạch, lạ khi mở lại buổi.
+15. **Đặt tên script `test_*.py` trong repo là pytest gom nó vào** và vỡ cả bộ test (thiếu `playwright`
+    trong venv) — agent vòng 2 phải chạy `--ignore=chatgpt`. Script điều khiển trình duyệt đặt tên
+    `chay_*.py` (đã đổi: `chatgpt/scripts/chay_be_6_tuoi.py`).
