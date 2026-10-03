@@ -1,10 +1,13 @@
-"""Lời mở buổi cho bài luyện nói qua ChatGPT (#72).
+"""Lời mở buổi, gợi ý sửa và lời khen cho bài luyện nói qua ChatGPT (#72, #73).
 
 TẤT ĐỊNH, không LLM: server soạn sẵn câu tiếng Việt ngắn theo `xung_ho` của sản phẩm (#64);
-ChatGPT chỉ đọc lại (và kèm câu mẫu tiếng Anh). Nằm riêng để test không cần dựng MCP.
+ChatGPT chỉ đọc lại (và kèm câu mẫu tiếng Anh). Nằm riêng vì `start_lesson` lẫn `check_answer` dùng, và để test không cần dựng MCP.
 
 Câu cho trẻ nhỏ ≤ `engine.GIOI_HAN_TRE_TU` từ tiếng Việt MỖI câu (không kể câu mẫu tiếng Anh).
 """
+import difflib
+import re
+
 import engine
 
 TEN_BOT = "AiiRob"
@@ -40,3 +43,89 @@ def chi_dan_mo_buoi(kieu: str, tre_em: bool) -> str:
         dau += " Học viên là trẻ nhỏ: cả lượt tối đa 3 câu ngắn, giọng ấm, không giải thích."
     return dau
 
+
+# ---------------------------------------------------------------- #73: sai → gợi ý chỗ sai
+
+def _tu(s: str) -> list[str]:
+    return engine.chuan(s).split()
+
+
+def mau_gan_nhat(noi: str, nut: dict) -> str:
+    """Trong `muc_tieu` + `chap_nhan`, dạng giống câu học viên nói nhất (để so từng từ)."""
+    c = engine.chuan(noi)
+    ds = [m for m in [nut.get("muc_tieu", ""), *(nut.get("chap_nhan") or [])] if engine.chuan(m)]
+    return max(ds, key=lambda m: difflib.SequenceMatcher(None, c, engine.chuan(m)).ratio(), default=nut.get("muc_tieu", ""))
+
+
+def khac_biet(noi: str, mau: str) -> list[tuple[str, list[str], list[str]]]:
+    """So từng từ → [("sai", đã nói, đúng) | ("thieu", [], đúng) | ("thua", đã nói, [])]."""
+    a, b = _tu(noi), _tu(mau)
+    out = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "replace":
+            out.append(("sai", a[i1:i2], b[j1:j2]))
+        elif tag == "insert":
+            out.append(("thieu", [], b[j1:j2]))
+        elif tag == "delete":
+            out.append(("thua", a[i1:i2], []))
+    return sorted(out, key=lambda x: ("sai", "thieu", "thua").index(x[0]))
+
+
+def _goi_y_tu(s: list[str], d: list[str]) -> str:
+    """Một từ nói sai một từ đúng: chỉ thêm chỗ khác (đuôi / đầu)."""
+    if len(s) != 1 or len(d) != 1 or len(d[0]) < 2:
+        return ""
+    x, y = s[0], d[0]
+    if y[-1] not in "aeiouy" and not x.endswith(y[-1]):
+        return f" — nhớ tiếng {y[-1]} ở cuối"
+    if y[0] != x[:1]:
+        return f" — bắt đầu bằng tiếng {y[0]}"
+    return ""
+
+
+def goi_y_sai(noi: str, nut: dict, xh: dict) -> dict:
+    """Gợi ý TẤT ĐỊNH cho lượt sai → {goi_y, moi_noi_lai, loi_khop}.
+
+    `loi_khop`: các mục `loi_thuong_gap` nhắc đúng từ đang sai / thiếu (so từ, không so nghĩa)."""
+    H = engine.hoa(xh["hoc_vien"])
+    mau = mau_gan_nhat(noi, nut)
+    kb = khac_biet(noi, mau)
+    if not _tu(noi):
+        goi_y = f"{engine.hoa(xh['bot'])} chưa nghe rõ {xh['hoc_vien']} nói."
+    else:
+        phan = []
+        for loai, s, d in kb[:2]:
+            ss, dd = " ".join(s), " ".join(d)
+            if loai == "sai":
+                phan.append(f"{H} nói «{ss}», câu đúng là «{dd}»{_goi_y_tu(s, d)}")
+            elif loai == "thieu":
+                phan.append(f"{H} còn thiếu «{dd}»")
+            else:
+                phan.append(f"{H} nói thừa «{ss}»")
+        goi_y = "; ".join(phan) + "." if phan else f"Gần đúng rồi, {xh['hoc_vien']} nói chậm từng chữ nhé."
+    tu_khac = {t for _, s, d in kb for t in (*s, *d)}
+    loi_khop = [l for l in (nut.get("loi_thuong_gap") or []) if tu_khac & set(_tu(l))]
+    return {"goi_y": goi_y, "moi_noi_lai": f"{H} nói lại câu này nhé: {nut.get('muc_tieu', '')}", "loi_khop": loi_khop}
+
+
+# ---------------------------------------------------------------- #73: đúng → khen đa dạng
+
+_KHEN = (
+    "{H} nói rõ chữ «{w}» lắm!",
+    "Hay quá, cả câu trôi chảy luôn!",
+    "Tiếng «{w}» nghe chuẩn lắm đó!",
+    "{B} nghe rõ từng chữ luôn, tuyệt!",
+    "Đúng rồi! {H} nhớ cả câu luôn nè!",
+    "Phát âm đẹp lắm, {bot} thích lắm!",
+    "Tuyệt vời, {hv} nói tự tin ghê!",
+    "Chuẩn rồi! {H} làm {bot} vui quá!",
+)
+
+
+def khen(nut: dict, i: int, xh: dict) -> str:
+    """Lời khen gợi ý, xoay vòng theo chỉ số nút `i`: hai nút liền nhau không trùng lời.
+    `{w}` = từ cuối của câu mẫu (khen đúng chữ vừa nói)."""
+    tu = _tu(nut.get("muc_tieu", ""))
+    w = re.sub(r"[^\w']", "", tu[-1]) if tu else "câu này"
+    return _KHEN[i % len(_KHEN)].format(H=engine.hoa(xh["hoc_vien"]), B=engine.hoa(xh["bot"]),
+                                        hv=xh["hoc_vien"], bot=xh["bot"], w=w)

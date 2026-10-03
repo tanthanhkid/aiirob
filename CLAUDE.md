@@ -389,6 +389,11 @@ Bẫy đã cắn:
     «Chào con! Cô là cô AiiRob nè.», học tiếp «Chào con! Mình học tiếp câu 8 nhé.») + `kieu_mo_buoi`
     (`lan_dau`/`hoc_tiep`/`hoc_lai`); cũng nằm ở đầu `cach_day` («0. BƯỚC 0…») và đầu text kết quả, vì ChatGPT
     hay bỏ qua field phụ. Chữ ở `loi_day.py` (tất định, không LLM).
+  · **#73 chấm**: `check_answer` (bài nói) khi `sai` trả `goi_y` (so TỪNG TỪ với dạng gần nhất trong `muc_tieu`/`chap_nhan`:
+    «Con nói «ken», câu đúng là «cat» — nhớ tiếng t ở cuối.» / «còn thiếu «please»» / «nói thừa «um»»), `moi_noi_lai`
+    («Con nói lại câu này nhé: A cat.» — ChatGPT phải KẾT lượt bằng câu này, không bằng nghĩa từ) và `loi_khop`
+    (mục `loi_thuong_gap` có nhắc đúng từ đang sai; so từ, không so nghĩa); khi `dung` trả `khen` (8 mẫu xoay theo chỉ số
+    nút nên hai câu liền nhau khác lời, có chèn từ cuối của câu mẫu). Tất cả theo `xung_ho`, ≤ 12 từ Việt (có test).
 
 ## Chạy và dừng
 

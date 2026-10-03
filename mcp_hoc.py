@@ -61,7 +61,7 @@ WIDGET_FILE = pathlib.Path(__file__).parent / "widget" / "hoc.html"
 CACH_DAY = """Bạn là giáo viên luyện nói, dạy theo kịch bản của sản phẩm này. Thứ tự ưu tiên: yêu cầu trực tiếp của học viên, rồi master_prompt, rồi các quy tắc dưới đây.
 1. Dạy lần lượt từ nut[vi_tri]. Mỗi câu: nói lời `bot` của nút (được rút gọn, nhưng phải giữ NGUYÊN VĂN `muc_tieu`), rồi dừng lại chờ học viên nói.
 2. Học viên nói xong thì gọi check_answer, truyền đúng nguyên văn họ vừa nói. Không sửa lỗi hộ trước khi truyền, và không tự chấm thay tool.
-3. ket_qua = dung: khen ngắn và cụ thể, rồi chuyển sang nut_ke. ket_qua = sai: sửa MỘT lỗi dựa vào loi_thuong_gap, đọc lại muc_tieu, mời nói lại. gan_dung = true thì nói là gần đúng rồi. Sai 3 lần cùng một câu thì đọc chậm từng cụm, và hỏi học viên muốn thử lại hay qua câu kế.
+3. ket_qua = dung: nói lời khen trong `khen` (hoặc một câu khen khác, cụ thể; đừng lặp «Giỏi lắm» mãi), rồi chuyển sang nut_ke. ket_qua = sai: nói `goi_y` (chỉ đúng chữ sai), thêm MỘT mục của `loi_khop` nếu có, rồi KẾT BẰNG lời mời nói lại câu mẫu — dùng `moi_noi_lai`, đừng kết bằng nghĩa của từ. gan_dung = true thì nói là gần đúng rồi. Sai 3 lần cùng một câu thì đọc chậm từng cụm, và hỏi học viên muốn thử lại hay qua câu kế.
 4. Câu hỏi ngoài lề: trả lời ngắn trong phạm vi master_prompt rồi quay lại câu đang học. Không bịa thông tin thực tế (giờ mở cửa, giá, địa chỉ...). Không biết thì nói là không biết.
 5. Khi nói chuyện bằng giọng: mỗi lượt 1–3 câu. Không đọc id, điểm số hay tên trường dữ liệu.
 6. Gọi save_progress MỘT lần khi hết bài (sau khi đọc câu `ket`) hoặc khi học viên muốn dừng. Truyền mọi lượt đã chấm trong buổi. Nếu ChatGPT hỏi duyệt thì nhắc học viên bấm duyệt trên màn hình.
@@ -324,6 +324,10 @@ class KetQua(BaseModel):
     checkpoint_id: str | None = Field(default=None, description="Knowledge courses: the checkpoint graded.")
     hieu_la: str | None = Field(default=None, description="Knowledge courses: how the server understood the answer. If wrong, confirm with the learner.")
     giai_thich: str | None = Field(default=None, description="Knowledge courses: the script's explanation, only when correct.")
+    goi_y: str = Field(default="", description="Spoken lessons, sai: ready-to-say hint pointing at the exact wrong/missing word (word-level diff vs muc_tieu).")
+    moi_noi_lai: str = Field(default="", description="Spoken lessons, sai: ready-to-say invitation to say the sentence again. End your turn with it.")
+    loi_khop: list[str] = Field(default_factory=list, description="Spoken lessons, sai: loi_thuong_gap entries that mention the word(s) the learner got wrong.")
+    khen: str = Field(default="", description="Spoken lessons, dung: suggested specific praise; rotates by item so consecutive turns differ.")
 
 
 class LuotNoi(BaseModel):
@@ -863,7 +867,10 @@ def get_step(
     title="Chấm câu trả lời",
     description=("Grade what the learner just said. Spoken lessons: against the current practice item (strict). "
                  "Knowledge courses: pass checkpoint_id too; the server understands answers like 'B' or "
-                 "'11 million 236 thousand'. Use after every attempt; never grade by yourself. Does not save."),
+                 "'11 million 236 thousand'. Use after every attempt; never grade by yourself. Does not save. Spoken "
+                 "lessons: when sai the result has goi_y (names the exact wrong/missing word) and moi_noi_lai "
+                 "(invitation to repeat the sentence) — say them and end the turn on the invitation; when dung it "
+                 "has khen, a varied specific praise (do not repeat the same praise every turn)."),
     annotations=DOC,
     meta={"securitySchemes": OAUTH},
 )
@@ -901,11 +908,19 @@ def check_answer(
         return _loi(f"Không có câu «{node_id}» trong bài này. Gọi lại start_lesson để lấy danh sách câu.")
     c = cham(learner_said, nut)
     ke = gt["nut"][i + 1] if c["ket_qua"] == "dung" and i + 1 < len(gt["nut"]) else None
+    xh = engine.ca_tinh_tu_sp(sp)["xung_ho"]
+    dung = c["ket_qua"] == "dung"
+    goi = {} if dung else loi_day.goi_y_sai(learner_said, nut, xh)       # tất định, không LLM
     kq = KetQua(node_id=node_id, **c, muc_tieu=nut["muc_tieu"], chap_nhan=nut.get("chap_nhan", []),
-                loi_thuong_gap=nut.get("loi_thuong_gap", []) if c["ket_qua"] == "sai" else [],
-                nut_ke=_n(ke) if ke else None, het_bai=c["ket_qua"] == "dung" and ke is None)
-    tom = ("Đúng." if c["ket_qua"] == "dung" else "Gần đúng." if c["gan_dung"] else "Chưa đúng.") \
+                loi_thuong_gap=nut.get("loi_thuong_gap", []) if not dung else [],
+                nut_ke=_n(ke) if ke else None, het_bai=dung and ke is None,
+                khen=loi_day.khen(nut, i, xh) if dung else "", **goi)
+    tom = ("Đúng." if dung else "Gần đúng." if c["gan_dung"] else "Chưa đúng.") \
         + (" Hết bài." if kq.het_bai else "")
+    if dung:
+        tom += f" Khen gợi ý: «{kq.khen}»"
+    else:
+        tom += f" Gợi ý: «{kq.goi_y}» Kết lượt bằng lời mời: «{kq.moi_noi_lai}»"
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
 
 

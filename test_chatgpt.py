@@ -510,3 +510,67 @@ def test_start_lesson_mo_buoi_lan_dau_va_hoc_tiep(ung_dung):
             assert b["vi_tri"] == 1 and b["kieu_mo_buoi"] == "hoc_tiep" and "câu 2" in b["mo_buoi"]
             assert "học TIẾP" in b["cach_day"] and "câu 2" in r["content"][0]["text"]
     chay(f())
+
+
+# ---------------------------------------------------------------- #73: gợi ý chỗ sai + khen đa dạng
+
+CAT = {"id": "n10", "bot": "Meo meo! Con nói: A cat.", "muc_tieu": "A cat.", "loi_thuong_gap": ["Nói «ken» thay vì cat.", "Quên chữ a."]}
+MENU = {"id": "n02", "bot": "Nói: The menu, please.", "muc_tieu": "The menu, please.", "chap_nhan": ["Menu, please."],
+        "loi_thuong_gap": ["Quên please.", "Đọc sai tiếng đ."]}
+XH_CO = {"bot": "cô", "hoc_vien": "con"}
+
+
+def test_goi_y_sai_chi_dung_chu_sai():
+    import loi_day
+    g = loi_day.goi_y_sai("a ken", CAT, XH_CO)
+    assert g["goi_y"] == "Con nói «ken», câu đúng là «cat» — nhớ tiếng t ở cuối."
+    assert g["moi_noi_lai"] == "Con nói lại câu này nhé: A cat."
+    assert g["loi_khop"] == ["Nói «ken» thay vì cat."]                # khớp theo từ «cat»/«ken»; «Quên chữ a» không khớp (a không sai)
+    # thiếu từ → chỉ ra từ thiếu + khớp loi_thuong_gap nhắc từ đó
+    g = loi_day.goi_y_sai("the menu", MENU, XH_CO)
+    assert g["goi_y"] == "Con còn thiếu «please»." and g["loi_khop"] == ["Quên please."]
+    # thừa từ; không nói gì
+    assert "thừa «um»" in loi_day.goi_y_sai("um the menu please", MENU, XH_CO)["goi_y"]
+    assert "chưa nghe rõ" in loi_day.goi_y_sai("", MENU, XH_CO)["goi_y"]
+    # xưng hô mặc định mình/bạn; tất định: gọi hai lần ra cùng chữ
+    import engine
+    assert loi_day.goi_y_sai("a ken", CAT, engine.XUNG_HO_MAC_DINH) == loi_day.goi_y_sai("a ken", CAT, engine.XUNG_HO_MAC_DINH)
+    assert loi_day.goi_y_sai("a ken", CAT, engine.XUNG_HO_MAC_DINH)["goi_y"].startswith("Bạn nói «ken»")
+
+
+def test_khen_xoay_vong_va_ngan_cho_be():
+    import engine
+    import loi_day
+    cac = [loi_day.khen(CAT, i, XH_CO) for i in range(8)]
+    assert len(set(cac)) == 8 and all(cac[i] != cac[i + 1] for i in range(7))      # liền nhau không trùng
+    assert loi_day.khen(CAT, 0, XH_CO) == "Con nói rõ chữ «cat» lắm!"
+    for i in range(8):                                                # trẻ nhỏ: ≤ 12 từ tiếng Việt (chữ trong «» là tiếng Anh)
+        vn = re.sub(r"«[^»]*»", "", cac[i]).split()
+        assert len(vn) <= engine.GIOI_HAN_TRE_TU, cac[i]
+    for i in range(8):                                                # câu gợi ý sai cũng vậy
+        for noi in ("a ken", "a", "the dog"):
+            g = loi_day.goi_y_sai(noi, CAT, XH_CO)
+            for k in ("goi_y", "moi_noi_lai"):
+                assert len(re.sub(r"«[^»]*»", "", g[k].split(":")[0]).split()) <= engine.GIOI_HAN_TRE_TU, g[k]
+
+
+def test_check_answer_sai_dung_co_goi_y(ung_dung):
+    kho.ghi_sp({**kho.doc_sp("EN-KS"), "doi_tuong": "Bé 6 tuổi", "xung_ho": {"bot": "cô", "hoc_vien": "con"},
+                "giaotrinh": GT2, "trang_thai": kho.XUAT_BAN})
+
+    async def f():
+        ma = ma_cua("Bé An")
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma))[0]["access_token"]
+            r = await tool(c, tok, "check_answer", {"lesson": "EN-KS", "node_id": "n01", "learner_said": "A table for"})
+            k = r["structuredContent"]
+            assert k["ket_qua"] == "sai" and k["goi_y"] == "Con còn thiếu «two please»."
+            assert k["moi_noi_lai"] == "Con nói lại câu này nhé: A table for two, please."
+            assert k["loi_khop"] == ["Quên please."] and k["khen"] == ""
+            assert k["goi_y"] in r["content"][0]["text"] and k["moi_noi_lai"] in r["content"][0]["text"]
+            d1 = await tool(c, tok, "check_answer", {"lesson": "EN-KS", "node_id": "n01", "learner_said": "A table for two, please"})
+            d2 = await tool(c, tok, "check_answer", {"lesson": "EN-KS", "node_id": "n02", "learner_said": "The menu, please"})
+            k1, k2 = d1["structuredContent"], d2["structuredContent"]
+            assert k1["ket_qua"] == k2["ket_qua"] == "dung" and k1["khen"] and k1["khen"] != k2["khen"]
+            assert k1["goi_y"] == "" and k1["moi_noi_lai"] == "" and k1["khen"] in d1["content"][0]["text"]
+    chay(f())
