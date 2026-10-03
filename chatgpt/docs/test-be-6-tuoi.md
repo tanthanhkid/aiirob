@@ -178,3 +178,7 @@ Cần cải thiện:
     có `save_progress` giữa các lượt nên không thấy vị trí mặc định đứng yên. Sau mỗi vòng sửa phải
     chạy lại trên ChatGPT thật ĐÚNG chuỗi thao tác thật (nhiều lượt liền, không lưu giữa chừng), không
     chỉ lượt vừa sửa.
+20. **Script hỏi `/backend-api/conversation` mỗi 2,5 s ⇒ ChatGPT trả 429** và đo "mỗi lượt 46–69 s" —
+    tưởng sản phẩm chậm. Mốc `create_time` trong chính bản ghi cho thấy thật: ChatGPT trả lời 4–9 s,
+    tool server 0,1–0,3 s (`save_progress` ~2,8 s). Đo độ trễ bằng `create_time` trong bản ghi, không
+    bằng đồng hồ của script; hỏi API thưa (≥ 6 s) và lùi lại khi gặp 429.
