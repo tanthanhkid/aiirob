@@ -267,6 +267,11 @@ TTS: **cache theo hash chữ** (dự án đã có `cache/`) là đòn duy nhất
 
 ## Đề xuất
 
+> **Soát 03/10:** các đề xuất dưới đây đã áp vào `models.py` (`GEN_MODEL` = `gemini-3.8-flash`,
+> `CLASSIFY_MODEL` = `gemini-3.1-flash-lite`). Từ 22/09 đường nóng phân loại là `typesafe/jev-1.13`
+> (`PHAN_LOAI_MODEL`), flash-lite chỉ còn là đường lui; STT nằm ở `nghe.py` (Gemini Live), không còn
+> `STT_MODEL`/`STT_PROMPT`. Xem phần đo 22/09 cuối file.
+
 | chặng | NHANH NHẤT | CÂN BẰNG | lý do |
 |---|---|---|---|
 | **STT** | `gemini-3.5-flash` — 1338 ms | **`gpt-4o-mini-transcribe` + `prompt` gợi ý bối cảnh** — 1867 ms | Mọi model đều 0,00 WER ở giọng chuẩn và ở câu tiếng Việt, nên khác biệt chỉ còn ở giọng nặng — và `prompt` kéo WER 0,81 → 0,47, đổi lấy 529 ms. Với người mới học thì nghe đúng đáng hơn nửa giây. |

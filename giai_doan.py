@@ -5,7 +5,7 @@ hướng dẫn → S6 Giao tiếp tự do → S7 **Kiểm tra nắm bài** → S
 
 Ba luật cứng, và đây là toàn bộ lý do module này tồn tại:
   · **Bot không được tự quyết nhảy giai đoạn** — bộ điều phối quyết định (FR-BOT-020).
-  · **S7 không bao giờ bị bỏ.** Hết thời lượng thì cắt S5/S6, không cắt S7 (FR-BOT-022).
+  · **S7 không bao giờ bị bỏ.** Hết thời lượng thì cắt S3/S6 (`BO_QUA_DUOC`), không cắt S7 (FR-BOT-022).
   · **Buổi không đi qua S7 là KHÔNG HỢP LỆ, không tính vào tiến độ** (BR-12).
 
 Quyết định cho POC, về chỗ mà issue #12 nêu: **S6 vẫn có `muc_tieu`**, chỉ là mở hơn. Giai
@@ -57,7 +57,7 @@ class DieuPhoi:
         self.nut_ds = nut_ds
         self.theo_gd = xep(nut_ds)
         self.log = log or (lambda *a: None)
-        self.luot_toi_da = luot_toi_da        # hết thì CẮT S5/S6 để chừa chỗ cho S7
+        self.luot_toi_da = luot_toi_da        # hết thì CẮT S3/S6 để chừa chỗ cho S7
         self.da_luot = 0
         self.da_qua: list[str] = []
         self.bo_qua = set()

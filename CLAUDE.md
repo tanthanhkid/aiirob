@@ -146,6 +146,7 @@ gói **Hobby**), region `sin1`. DNS ở Cloudflare zone `aiilab.vn`: CNAME `aiir
 | `OPENAI_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY` | `keys.py` đọc env TRƯỚC hai file trên máy Thanh |
 | `ADMIN_MAT_KHAU` | mật khẩu /admin. Kho Redis mà không đặt thì /admin ĐÓNG hẳn |
 | `BASE_URL`, `BI_MAT` | OAuth cho ChatGPT. Thiếu thì không có route `/mcp` |
+| `ADMIN_DUNG_LLM=1` | bật lại nút soạn/dịch LLM ở /admin (#40, mặc định tắt). Bảng biến đầy đủ: `README.md` |
 
 Đo từ trong Vercel: `GET /admin/do` (cần đăng nhập admin) — Redis, TTS, LLM từ chính chỗ chạy.
 Số đo 26/09 sau khi dời Redis về sin1: Redis 2 ms, mở bài 364 ms, câu đúng **TỔNG 0 ms** với
@@ -288,10 +289,11 @@ Thanh chốt: **giáo viên soạn khoá bằng ChatGPT / Claude Code của chí
 OpenRouter; **/admin chỉ để xem và chỉnh tay** (nút sinh/dịch LLM tắt, bật lại `ADMIN_DUNG_LLM=1`).
 Chi tiết, bảng tool, luật: `docs/giao-vien.md`.
 
-- **Cửa riêng `/mcp-soan`** (`mcp_soan.py`), phạm vi OAuth `soan`, đăng nhập bằng MÃ GIÁO VIÊN.
-  Token mang `aud` = resource đã xin ⇒ token học viên không mở được cửa soạn và ngược lại. App ChatGPT
-  soạn bài là app RIÊNG, để học viên không thấy tool soạn.
-- **Claude Code**: OAuth qua redirect loopback (chỉ mở cho resource soạn bài) hoặc **khoá API**
+- **Cửa `/mcp-soan`** (`mcp_soan.py`), phạm vi OAuth `soan`. ⚠ Thiết kế #40 ban đầu (đăng nhập bằng
+  MÃ GIÁO VIÊN, app ChatGPT RIÊNG, token `aud` khác nhau không mở chéo được) **đã bị #42 thay**: nay
+  `oauth.xac_thuc` nhận access token của cả hai `aud`, `/mcp` và `/mcp-soan` cùng phục vụ bộ 25 tool,
+  vai trong token quyết tool nào chạy. `/mcp-soan` chỉ còn là cửa cho Claude Code.
+- **Claude Code**: OAuth qua redirect loopback (tài khoản HỌC VIÊN bị chặn lúc cấp mã, `_cap_code`) hoặc **khoá API**
   (`typ=gv_api`, chỉ lưu `jti` để thu hồi; tạo ở `/giao-vien` hoặc /admin).
 - **Giáo viên có `id`** (`giao_vien_id/<id>` → mã): token không được mang chính mã, mà file giáo viên
   khoá theo mã. Bản ghi cũ được vá id + quyền ở lần đọc đầu (`_bao_dam_gv`).
@@ -618,9 +620,13 @@ giữa các buổi. (Tỉ lệ TTS tụt từ ~90% xuống ~66% chính vì cache
 - **VAD năng lượng không phân biệt được người học với TV hàng xóm.** Nó chỉ đo mức, và ngưỡng
   đang đặt cho phòng yên. Phòng ồn thì phải đo lại `VAO_SAN`, đừng chỉnh mò.
 
-## Ý tưởng chưa làm, theo thứ tự đã bàn với Thanh
+## Ý tưởng đã bàn với Thanh cho đường nóng giọng nói — đã đo 22/09 (`bench/KET-QUA.md`)
 
-1. **Gộp STT + phân loại thành MỘT lệnh LLM nghe thẳng audio** (`gemini-3.1-flash-lite`) —
-   bỏ hẳn một vòng mạng khỏi đường nóng.
-2. **Chạy đua nhiều đường** — bắn song song vài model/đường, lấy cái về trước.
-3. **STT nhỏ chạy local** — bỏ luôn chặng mạng cho phần chữ tạm.
+1. **Gộp STT + phân loại thành MỘT lệnh LLM nghe thẳng audio: KHÔNG LÀM.** 1760 ms so với 803 ms
+   đường hiện tại — đường hiện tại đã nhận dạng gần hết audio *trong lúc còn nói*, nên cái tiết kiệm
+   nhỏ hơn cái mất, và nó xoá luôn `KHOP_TAM`.
+2. **Chạy đua nhiều đường** — mới làm một phần: hedge phân loại (Jev chưa về sau 900 ms thì bắn thêm
+   flash-lite song song) và đoán trước `DU_PHONG_MODEL` song song với phân loại.
+3. **STT nhỏ chạy local: ĐÁNG LÀM, CHƯA LÀM.** `whisper-small.en-mlx` 122 ms cho 1,7 s audio (0,07×),
+   chạy lại được mỗi ~500 ms trên buffer tích luỹ ⇒ giữ được chữ tạm và `KHOP_TAM`. Cần `mlx-whisper`
+   trên Python 3.12. ⚠ Mẫu đo là giọng `say -v Samantha` — phải đo WER giọng người Việt thật trước.
