@@ -686,7 +686,7 @@
           <b>Chưa nối máy chủ</b>
           <p id="offlineMoTa">Trang vẫn xem được, nhưng mọi dữ liệu và lệnh đều đi qua <code>/ws-admin</code>. Nhập địa chỉ máy chủ POC rồi bấm <b style="display:inline;color:inherit;font-size:inherit">Lưu và nối lại</b>.</p>
         </div>
-        <form id="fNoi">
+        <form id="fNoi" novalidate>
           <label for="svUrl" class="skip">Địa chỉ máy chủ</label>
           <input id="svUrl" type="url" inputmode="url" placeholder="http://127.0.0.1:8877" autocomplete="url" spellcheck="false">
           <button class="chinh" id="bNoiLai" type="submit">Lưu và nối lại</button>
@@ -786,7 +786,7 @@
                 <div class="o4">
                   <div><label for="fMa">Mã</label><input id="fMa" placeholder="EN-NH" spellcheck="false"></div>
                   <div><label for="fTen">Tên sản phẩm</label><input id="fTen" placeholder="Tiếng Anh nhà hàng A1"></div>
-                  <div><label for="fSoNut">Số nút</label><input id="fSoNut" type="number" min="2" max="20" value="8"></div>
+                  <div><label for="fSoNut" id="fSoNutNhan">Số nút dự kiến</label><input id="fSoNut" type="number" min="2" max="20" value="8" aria-describedby="fSoNutGy"><div class="goi-y" id="fSoNutGy" hidden></div></div>
                   <div><label for="fNhom">Nhóm (L1)</label><select id="fNhom"></select></div>
                 </div>
                 <div style="margin-top:var(--s3)">
@@ -1077,12 +1077,12 @@
         <details class="the" id="dNguong" open>
           <summary class="tom-tat"><svg class="mui" aria-hidden="true"><use href="#i-mui"/></svg><h3>Ngưỡng kích hoạt</h3><span class="phu">ba loại cảnh báo tự phát hiện từ dữ liệu buổi học</span></summary>
           <div class="nguong">
-            <div><label for="ngLech" title="Mã AL-B01">Tỷ lệ lạc đề tối đa (từ 0 đến 1)</label><input id="ngLech" type="number" step="0.05" min="0" max="1" aria-describedby="ngLechGy">
+            <div><label for="ngLech" title="Mã AL-B01">Tỷ lệ lạc đề tối đa (từ 0,01 đến 1)</label><input id="ngLech" type="number" step="0.05" min="0.01" max="1" aria-describedby="ngLechGy">
               <div class="goi-y" id="ngLechGy">Ví dụ 0,3 = hơn 30% lượt nói của một học viên lạc đề thì báo.</div></div>
-            <div><label for="ngSai" title="Mã AL-B06">Số lần sai liền ở một nút (lần)</label><input id="ngSai" type="number" min="2" aria-describedby="ngSaiGy">
-              <div class="goi-y" id="ngSaiGy">Ví dụ 3 = sai 3 lần liên tiếp ở cùng một nút thì báo.</div></div>
-            <div><label for="ngTre" title="Mã AL-B09">Độ trễ tối đa một lượt (mili giây)</label><input id="ngTre" type="number" min="500" step="500" aria-describedby="ngTreGy">
-              <div class="goi-y" id="ngTreGy">Ví dụ 4000 ms = 4 giây; một lượt chậm hơn thì báo.</div></div>
+            <div><label for="ngSai" title="Mã AL-B06">Số lần sai liền ở một nút (lần)</label><input id="ngSai" type="number" min="2" max="20" step="1" aria-describedby="ngSaiGy">
+              <div class="goi-y" id="ngSaiGy">Từ 2 đến 20. Ví dụ 3 = sai 3 lần liên tiếp ở cùng một nút thì báo.</div></div>
+            <div><label for="ngTre" title="Mã AL-B09">Độ trễ tối đa một lượt (mili giây)</label><input id="ngTre" type="number" min="500" max="60000" step="500" aria-describedby="ngTreGy">
+              <div class="goi-y" id="ngTreGy">Từ 500 đến 60000. Ví dụ 4000 ms = 4 giây; một lượt chậm hơn thì báo. Để trống ô nào thì ô đó giữ giá trị mặc định.</div></div>
             <button class="chinh" id="bNguong">Lưu ngưỡng</button>
           </div>
         </details>
@@ -1103,7 +1103,7 @@
       <div id="khungCd" hidden>
         <div class="the">
           <div class="the-dau"><h3>Máy chủ</h3><span class="phu">trang này là file tĩnh; dữ liệu nằm ở máy chủ POC</span></div>
-          <form id="fCd" class="dong-form" style="grid-template-columns:minmax(0,1fr) auto auto">
+          <form id="fCd" novalidate class="dong-form" style="grid-template-columns:minmax(0,1fr) auto auto">
             <div><label for="cdUrl">Địa chỉ máy chủ</label>
               <input id="cdUrl" type="url" inputmode="url" placeholder="Địa chỉ máy chủ, ví dụ https://máy-chủ" spellcheck="false"></div>
             <button class="chinh" id="cdLuu" type="submit">Lưu và nối lại</button>
@@ -1127,10 +1127,16 @@
   // ---------- kết nối ----------
   /** Địa chỉ máy chủ: ?server=… (nhớ lại vào localStorage) > localStorage > chính host này.
    *  Trang còn được phát như site tĩnh (Vercel) — ở đó không có WebSocket, phải trỏ đi nơi khác. */
+  /** Chỉ nhận http/https/ws/wss có máy chủ. `javascript:`, `not a url`, ô gõ dở đều bị loại. */
+  function urlMayChuHopLe(u) {
+    try { var x = new URL(u); return /^(https?|wss?):$/.test(x.protocol) && !!x.hostname; } catch (e) { return false; }
+  }
   function wsGoc() {
     var q = new URLSearchParams(location.search).get("server"), s = q;
+    if (q && !urlMayChuHopLe(q)) q = s = null;
     if (q) { try { localStorage.setItem("aiilab_server", q); } catch (e) {} }
     if (!s) { try { s = localStorage.getItem("aiilab_server"); } catch (e) {} }
+    if (s && !urlMayChuHopLe(s)) s = null;       // bản đã lưu hỏng từ trước: bỏ qua, về địa chỉ mặc định
     if (s) return s.replace(/\/+$/, "").replace(/^http/, "ws");
     return (location.protocol === "https:" ? "wss://" : "ws://") + (location.host || "127.0.0.1:8877");
   }
@@ -1180,6 +1186,10 @@
   function urlHienTai() { return wsGoc().replace(/^ws/, "http"); }
   function datMayChu(url) {
     url = (url || "").trim().replace(/\/+$/, "");
+    if (url && !urlMayChuHopLe(url)) {
+      bao("Địa chỉ máy chủ không hợp lệ. Nhập dạng http://máy-chủ:cổng hoặc https://máy-chủ (cũng nhận ws:// và wss://).", "loi");
+      return false;
+    }
     if (url === location.origin) url = "";      // trùng địa chỉ mặc định thì không ghim vào trình duyệt
     try { if (url) localStorage.setItem("aiilab_server", url); else localStorage.removeItem("aiilab_server"); } catch (e) {}
     // ?server=… trên URL thắng localStorage — bỏ nó đi để địa chỉ vừa nhập có hiệu lực
@@ -1190,6 +1200,7 @@
     if (cu) { try { cu.close(); } catch (e) {} }
     treNoi = 2000;
     noi();
+    return true;
   }
   $("fNoi").onsubmit = function (e) { e.preventDefault(); datMayChu($("svUrl").value); };
   $("fCd").onsubmit = function (e) { e.preventDefault(); datMayChu($("cdUrl").value); };
@@ -1484,7 +1495,8 @@
     $("trong").hidden = true; $("form").hidden = false; $("theMoi").hidden = true;
     veFormKt();
     $("fMa").value = sp.ma || ""; $("fTen").value = sp.ten || "";
-    $("fSoNut").value = sp.so_nut || 8; $("fMp").value = sp.master_prompt || "";
+    veSoNut();
+    $("fMp").value = sp.master_prompt || "";
     veChonNhom();
     $("fNhom").value = sp.nhom || "";
     veBangKhoi($("spKhoi"), sp.khoi, "L2");
@@ -1971,9 +1983,14 @@
     guiWs({ type: "luu", moi: true, sp: d });
   };
 
-  $("bLuu").onclick = function () { guiWs({ type: "luu", sp: spTuForm() }); };
+  $("bLuu").onclick = function () {
+    var d = spTuForm(), l = loiForm(d);
+    if (l) { bao(l, "loi"); return; }
+    guiWs({ type: "luu", sp: d });
+  };
   $("bSinh").onclick = function () {
-    var d = spTuForm();
+    var d = spTuForm(), l = loiForm(d);
+    if (l) { bao(l, "loi"); return; }
     d.ma = sp.ma;
     var gui = function () { guiWs({ type: "luu", sp: d }); guiWs({ type: "sinh", ma: sp.ma }); };
     if (d.kieu === "kien_thuc") {
@@ -2243,11 +2260,23 @@
   }
 
   $("bLamMoiCb").onclick = function () { guiWs({ type: "canh_bao_ds" }); };
+  // [ô, khoá, thấp, cao, nguyên?, tên]. Ô trống = gửi null = server giữ giá trị mặc định (không lưu null).
+  var NGUONG_O = [["ngLech", "al_b01_lech_ti_le", 0.01, 1, false, "Tỷ lệ lạc đề"],
+                  ["ngSai", "al_b06_sai_lien_tiep", 2, 20, true, "Số lần sai liền"],
+                  ["ngTre", "al_b09_tre_ms", 500, 60000, true, "Độ trễ tối đa"]];
   $("bNguong").onclick = function () {
-    guiWs({ type: "nguong_ghi", nguong: {
-      al_b01_lech_ti_le: parseFloat($("ngLech").value),
-      al_b06_sai_lien_tiep: parseInt($("ngSai").value, 10),
-      al_b09_tre_ms: parseInt($("ngTre").value, 10) } });
+    var g = {};
+    for (var i = 0; i < NGUONG_O.length; i++) {
+      var o = NGUONG_O[i], t = $(o[0]).value.trim();
+      if (t === "") { g[o[1]] = null; continue; }
+      var n = Number(t);
+      if (!isFinite(n) || n < o[2] || n > o[3] || (o[4] && n % 1 !== 0)) {
+        bao(o[5] + ": nhập " + (o[4] ? "số nguyên" : "số") + " từ " + o[2] + " đến " + o[3] + " (hoặc để trống để dùng mặc định).", "loi");
+        $(o[0]).focus(); return;
+      }
+      g[o[1]] = n;
+    }
+    guiWs({ type: "nguong_ghi", nguong: g });
   };
 
   // ---------- số đo sau buổi học (#33): A1 sức khoẻ từng nút, A2 hàng chờ chấm oan ----------
@@ -2704,10 +2733,29 @@
     ds.forEach(function (d) { var o = tao("option", "", tenPpD(d) + " (" + d.ma + ")"); o.value = d.ma; s.appendChild(o); });
     s.value = cu;
   }
+  /** Số nút: đã có giáo trình thì là số đếm được (khoá ô, không nhập tay); chưa có thì chỉ là «dự kiến» cho lần soạn. */
+  function veSoNut() {
+    var that = ((sp.giaotrinh && sp.giaotrinh.nut) || []).length, o = $("fSoNut"), gy = $("fSoNutGy");
+    o.disabled = !!that;
+    o.value = that || sp.so_nut || 8;
+    $("fSoNutNhan").textContent = that ? "Số nút (theo giáo trình)" : "Số nút dự kiến";
+    gy.hidden = !that;
+    gy.textContent = that ? "Đếm từ giáo trình hiện có; muốn thêm bớt thì sửa ở kịch bản." : "";
+  }
+  /** Lỗi của form Thông tin trước khi gửi (server kiểm lại). Trả chuỗi lỗi hoặc "". */
+  function loiForm(d) {
+    if (!d.ten) { $("fTen").focus(); return "Tên sản phẩm không được để trống."; }
+    if (!$("fSoNut").disabled) {
+      var n = Number($("fSoNut").value);
+      if ($("fSoNut").value === "" || !isFinite(n) || n % 1 !== 0 || n < 2 || n > 20) { $("fSoNut").focus(); return "Số nút dự kiến: số nguyên từ 2 đến 20."; }
+    }
+    return "";
+  }
   /** Sản phẩm từ form. Khoá kiến thức gửi thêm các trường riêng; `an_toan` giữ nguyên các bản dịch đã có. */
   function spTuForm() {
     var d = { ma: $("fMa").value.trim(), ten: $("fTen").value.trim(), master_prompt: $("fMp").value,
-              so_nut: +$("fSoNut").value || 8, nhom: $("fNhom").value, khoi: thuKhoi($("spKhoi")) };
+              nhom: $("fNhom").value, khoi: thuKhoi($("spKhoi")) };
+    if (!$("fSoNut").disabled) d.so_nut = Number($("fSoNut").value);
     if ($("fKieu").value === "kien_thuc") {
       var ng = $("fNguon").value.trim().toLowerCase() || "vi";
       var at = sao(kt.ma === (sp && sp.ma) && kt.nhap ? kt.anToan : (sp && sp.an_toan));
@@ -4256,7 +4304,7 @@
     }
     delete d.nguon;
     ppUi.cho = true;
-    guiWs({ type: "pp_ghi", pp: d });
+    guiWs({ type: "pp_ghi", pp: d, moi: !!ppUi.moi });
   }
 
   // ---------------------------------------------------------------- lớp và giáo viên

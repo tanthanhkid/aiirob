@@ -311,6 +311,11 @@ async def xu_ly(a, m: dict):
     if loai == "pp_ds":
         return await _gui_pp(a)
     if loai == "pp_ghi":
+        ma = (m.get("pp") or {}).get("ma") if isinstance(m.get("pp"), dict) else None
+        if m.get("moi") and ma in phuong_phap.ma_co():
+            # «+ Phương pháp mới» trùng mã từng ĐÈ MẤT phương pháp gốc thành bản 1 pha; sửa bản có sẵn đi đường «sửa».
+            return await a.gui({"type": "loi", "text": f"Đã có phương pháp mã «{ma}». Chọn mã khác, "
+                                                       "hoặc mở nó ở danh sách để sửa."})
         try:
             d = phuong_phap.ghi(m.get("pp") or {})
         except ValueError as e:

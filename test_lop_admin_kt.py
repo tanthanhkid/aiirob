@@ -310,3 +310,81 @@ def test_dich_thu_lai_khi_model_tra_rong(monkeypatch):
     monkeypatch.setattr(models, "llm_soan", rong)
     with pytest.raises(ValueError, match="hai lần"):
         asyncio.run(soan_kt.dich(copy.deepcopy(TC), "de", log=lambda *a: None))
+
+
+# ---------------------------------------------------------------- #107: server không nhận giá trị vô lý
+
+def test_nguong_doc_bo_qua_null_da_luu(ung_dung_kt):
+    # production có thể đã lưu null từ trước khi có kiểm tra: nguong() phải rơi về mặc định
+    kho.ghi_cau_hinh({"nguong": {"al_b09_tre_ms": None, "al_b06_sai_lien_tiep": "x", "al_b01_lech_ti_le": 7,
+                                 "al_b01_lech_so_lan": 5}})
+    ng = kho.nguong()
+    assert ng["al_b09_tre_ms"] == kho.NGUONG_MAC_DINH["al_b09_tre_ms"]
+    assert ng["al_b06_sai_lien_tiep"] == kho.NGUONG_MAC_DINH["al_b06_sai_lien_tiep"]
+    assert ng["al_b01_lech_ti_le"] == kho.NGUONG_MAC_DINH["al_b01_lech_ti_le"]
+    assert ng["al_b01_lech_so_lan"] == 5 and all(v is not None for v in ng.values())
+
+
+def test_admin_server_tu_choi_gia_tri_vo_ly(ung_dung_kt):
+    from starlette.testclient import TestClient
+    with TestClient(ung_dung_kt, base_url="https://testserver") as tc, _admin(tc) as ws:
+        def gui(d):
+            ws.send_json(d)
+            m = ws.receive_json()
+            while m.get("type") == "dang":
+                m = ws.receive_json()
+            return m
+        mac_dinh = kho.nguong()
+
+        # 1. phương pháp «mới» trùng mã có sẵn không được đè bản gốc
+        goc = json.dumps([d for d in gui({"type": "pp_ds"})["ds"] if d["ma"] == "luyen_noi"][0], sort_keys=True)
+        pp = {"ma": "luyen_noi", "ten": {"vi": "Đè"}, "chi_kich_ban_1": True, "pha": [{"ma": "a", "khoi": ["giai_thich"]}]}
+        m = gui({"type": "pp_ghi", "moi": True, "pp": pp})
+        assert m["type"] == "loi" and "Đã có phương pháp" in m["text"]
+        assert json.dumps([d for d in gui({"type": "pp_ds"})["ds"] if d["ma"] == "luyen_noi"][0], sort_keys=True) == goc
+        assert gui({"type": "pp_ghi", "pp": pp})["type"] == "pp_ds"          # đường «sửa» vẫn được
+
+        # 2. ngưỡng: ngoài khoảng bị từ chối, trống = mặc định và KHÔNG lưu null
+        for xau in ({"al_b09_tre_ms": 7}, {"al_b09_tre_ms": -5}, {"al_b01_lech_ti_le": 3}, {"al_b01_lech_ti_le": 0},
+                    {"al_b06_sai_lien_tiep": 0}, {"al_b06_sai_lien_tiep": 2.5}, {"al_b09_tre_ms": "abc"}, {"la": 1}):
+            assert gui({"type": "nguong_ghi", "nguong": xau})["type"] == "loi", xau
+        assert kho.nguong() == mac_dinh
+        m = gui({"type": "nguong_ghi", "nguong": {"al_b09_tre_ms": 4500, "al_b06_sai_lien_tiep": 3}})
+        assert m["nguong"]["al_b09_tre_ms"] == 4500
+        m = gui({"type": "nguong_ghi", "nguong": {"al_b09_tre_ms": None, "al_b06_sai_lien_tiep": ""}})
+        assert m["type"] == "canh_bao_ds" and m["nguong"] == mac_dinh
+        assert None not in (kho.doc_cau_hinh().get("nguong") or {}).values()
+
+        # 3. tên rỗng: mọi lần lưu, kể cả sửa sản phẩm đã có
+        assert gui({"type": "luu", "sp": {"ma": "TC-CB", "ten": "  "}})["text"] == "Thiếu tên sản phẩm"
+        assert kho.doc_sp("TC-CB")["ten"].strip()
+
+        # 4. số nút: lấy từ giáo trình thật; chưa có thì phải 2..20
+        thuc = len(kho.doc_sp("TC-CB")["giaotrinh"]["nut"])
+        assert gui({"type": "luu", "sp": {"ma": "TC-CB", "ten": "TC", "so_nut": 0}})["sp"]["so_nut"] == thuc
+        assert gui({"type": "luu", "sp": {"ma": "TC-CB", "ten": "TC", "so_nut": 99}})["sp"]["so_nut"] == thuc
+        for xau in (0, 1, 21, "8", 2.5, True):
+            assert gui({"type": "luu", "moi": True, "sp": {"ma": "NH-1", "ten": "N", "so_nut": xau}})["type"] == "loi", xau
+        assert kho.doc_sp("NH-1") is None
+        assert gui({"type": "luu", "moi": True, "sp": {"ma": "NH-1", "ten": "N", "so_nut": 6}})["sp"]["so_nut"] == 6
+
+        # 5. hạn lớp trong quá khứ
+        for han in ("2020-01-01", "2026-13-45"):
+            m = gui({"type": "lop_tao", "ten": "Cũ", "bai": ["TC-CB"], "so_cho": 5, "han": han})
+            assert m["type"] == "loi" and "Hạn dùng" in m["text"], han
+        m = gui({"type": "lop_tao", "ten": "Mới", "bai": ["TC-CB"], "so_cho": 5, "han": "2099-01-01"})
+        assert m["type"] == "lop_ds"
+        ma = m["ds"][0]["ma"]
+        assert gui({"type": "lop_sua", "ma": ma, "han": "2020-01-01"})["type"] == "loi"
+        assert gui({"type": "lop_sua", "ma": ma, "han": "2098-01-01"})["type"] == "lop_ds"
+
+
+def test_lop_qua_han_van_dong_duoc(ung_dung_kt):
+    # lớp đã quá hạn từ trước: đóng / đổi tên không bị chặn bởi hạn cũ (chỉ chặn khi ĐẶT hạn mới trong quá khứ)
+    lop = kho.tao_lop("Lớp cũ", ["TC-CB"], so_cho=3, han="2099-01-01")
+    d = kho.doc_lop(lop["ma"])
+    d["han"] = "2020-01-01"
+    kho._ghi_json(kho._p_lop(kho.chuan_ma(lop["ma"])), d)
+    assert kho.sua_lop(lop["ma"], trang_thai="dong")["trang_thai"] == "dong"
+    with pytest.raises(ValueError):
+        kho.sua_lop(lop["ma"], han="2021-01-01")
