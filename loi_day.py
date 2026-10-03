@@ -66,7 +66,35 @@ def mau_gan_nhat(noi: str, nut: dict) -> str:
     """Trong `muc_tieu` + `chap_nhan`, dạng giống câu học viên nói nhất (để so từng từ)."""
     c = engine.chuan(noi)
     ds = [m for m in [nut.get("muc_tieu", ""), *(nut.get("chap_nhan") or [])] if engine.chuan(m)]
-    return max(ds, key=lambda m: difflib.SequenceMatcher(None, c, engine.chuan(m)).ratio(), default=nut.get("muc_tieu", ""))
+    # Khớp theo TỪ trước; chữ cái chỉ phân định khi đã có từ trùng. Không từ nào trùng → giữ `muc_tieu`
+    # (đứng đầu) để hiện đúng nguyên văn câu mẫu.
+    def diem(m):
+        w = difflib.SequenceMatcher(None, c.split(), _tu(m)).ratio()
+        return (w, difflib.SequenceMatcher(None, c, engine.chuan(m)).ratio() if w else 0)
+    return max(ds, key=diem, default=nut.get("muc_tieu", ""))
+
+
+def _tu_goc(s: str) -> list[str]:
+    """Song song với `_tu(s)`: từ NGUYÊN VĂN (giữ hoa thường, I'm…) ứng với từng từ đã chuẩn hoá."""
+    out = []
+    for p in s.split():
+        goc = re.sub(r"^[^\w']+|[^\w']+$", "", p.replace("’", "'"))
+        out += [goc or p] * len(_tu(p))
+    return out
+
+
+def _hien(s: list[str], g: list[str], d: list[str]) -> str:
+    """Các từ đã chuẩn hoá `d` → nguyên văn trong `g` (cùng vị trí với `s` trong câu mẫu)."""
+    i = 0
+    while i + len(d) <= len(s):
+        if s[i:i + len(d)] == d:
+            ra = []
+            for w in g[i:i + len(d)]:
+                if not ra or ra[-1] != w:
+                    ra.append(w)
+            return " ".join(ra)
+        i += 1
+    return " ".join(d)
 
 
 def khac_biet(noi: str, mau: str) -> list[tuple[str, list[str], list[str]]]:
@@ -102,12 +130,13 @@ def goi_y_sai(noi: str, nut: dict, xh: dict) -> dict:
     H = engine.hoa(xh["hoc_vien"])
     mau = mau_gan_nhat(noi, nut)
     kb = khac_biet(noi, mau)
+    mau_s, mau_g = _tu(mau), _tu_goc(mau)       # so từ trên bản chuẩn hoá, HIỆN lại nguyên văn câu mẫu
     if not _tu(noi):
         goi_y = f"{engine.hoa(xh['bot'])} chưa nghe rõ {xh['hoc_vien']} nói."
     else:
         phan = []
         for loai, s, d in kb[:2]:
-            ss, dd = " ".join(s), " ".join(d)
+            ss, dd = " ".join(s), _hien(mau_s, mau_g, d)
             if loai == "sai":
                 phan.append(f"{H} nói «{ss}», câu đúng là «{dd}»{_goi_y_tu(s, d)}")
             elif loai == "thieu":
@@ -124,7 +153,7 @@ def goi_y_sai(noi: str, nut: dict, xh: dict) -> dict:
 
 _KHEN = (
     "{H} nói rõ chữ «{w}» lắm!",
-    "Hay quá, {H} nói cả câu luôn!",
+    "Hay quá, {hv} nói cả câu luôn!",
     "Tiếng «{w}» nghe hay lắm đó!",
     "{B} nghe rõ từng chữ luôn, tuyệt!",
     "Đúng rồi! {H} nhớ cả câu luôn nè!",

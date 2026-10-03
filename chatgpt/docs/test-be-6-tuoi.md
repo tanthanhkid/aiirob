@@ -214,3 +214,13 @@ sai mật khẩu → lỗi trong form, `aria-invalid`, focus ô mật khẩu, gi
 kèm `code` + `iss`. Lộ thêm: tiêu đề "Luyện nói dulich" (biến Vercel `TEN_TRO_LY`) ⇒ #91, đổi thành
 AiiRob. Bẫy: **trước khi giao agent sửa issue cũ, kiểm nhánh chưa merge** — `git log origin/main..origin/<nhánh>`
 có khi đã chứa đúng bản sửa.
+21. **Voice của ChatGPT web KHÔNG tự động hoá được bằng micro giả của Chrome**
+    (`--use-file-for-fake-audio-capture`): bật Voice được, bỏ tắt tiếng được, nhưng 2 lần × 3 phút không
+    có lượt nào vào bản ghi — Voice đi WebRTC, không phản ứng với luồng giả. Voice phải thử TAY trên
+    điện thoại (checklist ca 9, K9).
+22. **Vai học viên thật** kiểm được mà không đụng tài khoản ChatGPT của người dùng: lấy token OAuth
+    `hocvien` bằng luồng trình duyệt + PKCE trên production, rồi gọi MCP trực tiếp (`mcp.Client` +
+    `streamable_http_client`) đúng chuỗi một buổi. Kiểm được hành vi SERVER theo vai, không kiểm được
+    cách ChatGPT nói.
+23. **iPhone/iPad**: `python3 -m playwright install webkit` (WebKit 26 = engine Safari) + `p.devices["iPhone 15"]`,
+    `["iPad (gen 7)"]`. Đo: lỗi JS, tràn ngang, ô < 16px (iOS tự phóng to), vùng bấm < 44px.

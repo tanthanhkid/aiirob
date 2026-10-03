@@ -916,3 +916,28 @@ def test_khong_node_id_khong_save_hoc_thu(ung_dung):
             r = (await goi_tool("check_answer", lesson="EN-GV-5", answer=_CAU[3]))["structuredContent"]
             assert r["node_id"] == "m4" and not r["luu_ngay"]
     chay(f())
+
+
+# ---------------------------------------------------------------- #94: viết hoa xưng hô + gợi ý hiện nguyên văn
+
+def test_khen_khong_viet_hoa_xung_ho_giua_cau():
+    import loi_day
+    for xh in (XH_CO, {"bot": "mình", "hoc_vien": "bạn"}):
+        for i in range(len(loi_day._KHEN)):
+            k = loi_day.khen(CAT, i, xh)
+            assert not re.search(r"(?<=[^.!?\s])\s+(Con|Bạn|Cô|Mình)\b", k), k    # giữa câu: không hoa
+            assert not re.search(r",\s*[A-ZÀ-Ỹ]", k), k
+    assert loi_day.khen(CAT, 1, XH_CO) == "Hay quá, con nói cả câu luôn!"
+    assert loi_day.khen(CAT, 0, XH_CO).startswith("Con ")
+
+
+def test_goi_y_sai_hien_nguyen_van_muc_tieu():
+    import loi_day
+    fine = {"id": "n1", "muc_tieu": "I'm fine.", "chap_nhan": ["I am fine."], "loi_thuong_gap": []}
+    g = loi_day.goi_y_sai("phai", fine, XH_CO)["goi_y"]
+    assert "«I'm fine»" in g and "i am fine" not in g and "I am fine" not in g, g
+    six = {"id": "n2", "muc_tieu": "Six.", "loi_thuong_gap": []}
+    g = loi_day.goi_y_sai("sick", six, XH_CO)["goi_y"]
+    assert "«Six»" in g and "«six»" not in g, g
+    g = loi_day.goi_y_sai("i am fin", fine, XH_CO)["goi_y"]
+    assert "«fine»" in g and "«I'm" not in g, g
