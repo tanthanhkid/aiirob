@@ -51,7 +51,7 @@ def tong_hop(ma: str) -> dict:
     theo_nut = {n["id"]: {"id": n["id"], "ten": kien_thuc.chu_hoac_nguon(n.get("ten"), nguon, nguon),
                           "toi": 0, "xong": 0, "doi_pp": 0,
                           "diem_kiem": {d["id"]: {"id": d["id"], "loai": d["loai"], "nop": 0, "dung": 0,
-                                                  "hv_nop": 0, "dung_lan_dau": 0} for d in n.get("diem_kiem", [])}}
+                                                  "hv_nop": 0, "dung_lan_dau": 0, "can_giup": 0} for d in n.get("diem_kiem", [])}}
                 for n in gt.get("nut", [])}
     theo_pp = defaultdict(lambda: defaultdict(lambda: {"nop": 0, "dung": 0}))     # nút → pp → đếm
     theo_lang = defaultdict(lambda: {"hv": set(), "nop": 0, "dung": 0})
@@ -77,6 +77,9 @@ def tong_hop(ma: str) -> dict:
             if nid not in theo_nut or did not in theo_nut[nid]["diem_kiem"]:
                 continue
             c = theo_nut[nid]["diem_kiem"][did]
+            if l.get("nhan") == "can_giup":       # #117: «con không biết» không phải đáp án sai → không vào tỉ lệ đúng
+                c["can_giup"] = c.get("can_giup", 0) + 1
+                continue
             dung = l.get("nhan") == "dung"
             c["nop"] += 1
             c["dung"] += dung

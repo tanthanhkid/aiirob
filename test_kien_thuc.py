@@ -416,3 +416,93 @@ def test_web_giong_noi_khong_nhan_khoa_kien_thuc(ung_dung_kt):
             m = ws.receive_json()
         assert "ChatGPT" in m["text"]
 
+
+
+# ---------------------------------------------------------------- «con không biết» ở điểm kiểm (#117)
+
+def test_la_bi_dung_chung_bo_nhan_dien_voi_bai_noi():
+    import can_giup
+    import engine
+    assert engine.la_can_giup is can_giup.la_can_giup          # một bộ nhận diện, bài nói giữ nguyên hành vi
+    tn = next(d for d in TC["giaotrinh"]["nut"][1]["diem_kiem"] if d["loai"] == "trac_nghiem")
+    ts = TC["giaotrinh"]["nut"][0]["diem_kiem"][0]
+    for dk in (ts, tn):
+        for noi in ("con không biết", "Con chưa biết ạ", "khó quá", "I don't know", "no idea"):
+            tra, _ = cham_kt.hieu(dk, noi, "vi", "vi")
+            assert tra is None and cham_kt.la_bi(dk, noi, tra), (dk["id"], noi)
+    # hiểu được câu trả lời thì chấm như thường: «a» là lựa chọn A, không phải tiếng đệm
+    tra, _ = cham_kt.hieu(tn, "a", "vi", "vi")
+    assert tra == "a" and not cham_kt.la_bi(tn, "a", tra)
+    tra, _ = cham_kt.hieu(ts, "không biết, chắc 3 triệu", "vi", "vi")
+    assert tra == 3000000 and not cham_kt.la_bi(ts, "không biết, chắc 3 triệu", tra)
+    # rác số vẫn là «không đọc được số», không phải can_giup
+    for noi in ("blah blah", "hai trăm", "con muốn hỏi lãi suất là gì"):
+        tra, hl = cham_kt.hieu(ts, noi, "vi", "vi")
+        assert tra is None and hl == "không đọc được số" and not cham_kt.la_bi(ts, noi, tra)
+
+
+def test_can_giup_diem_kiem_qua_mcp_khong_lo_dap_an_va_khong_tinh_sai(ung_dung_kt):
+    from test_chatgpt import chay, khach, lay_token, ma_cua, tool
+    import so_lieu_kt
+
+    async def f():
+        ma = ma_cua("Chị Lan")
+        hv = kho.hv_tu_ma(ma)[0]
+        async with khach(ung_dung_kt) as c:
+            tok = (await lay_token(c, ma))[0]["access_token"]
+            args = {"lesson": "TC-CB", "node_id": "n01", "checkpoint_id": "C1"}
+            for lang, noi in [("vi", "con không biết"), ("vi", "khó quá"), ("en", "I don't know"), ("en", "this is too hard")]:
+                r = await tool(c, tok, "check_answer", {**args, "learner_said": noi, "lang": lang})
+                k = r["structuredContent"]
+                assert not r.get("isError") and k["ket_qua"] == "can_giup" and k["checkpoint_id"] == "C1", (lang, noi)
+                assert k["diem"] == 0 and k["giai_thich"] is None and k["huong_dan"]
+                assert ("Học viên nói chưa biết" in k["huong_dan"]) == (lang == "vi")
+                assert "KHÔNG phải câu trả lời sai" in k["huong_dan"] or "NOT a wrong answer" in k["huong_dan"]
+                assert "3000000" not in json.dumps(r) and "3.000.000" not in json.dumps(r)
+            assert kho.doc_td(hv, "TC-CB").get("luot", []) == []          # check_answer là tool đọc: không ghi gì
+            # rác số: vẫn là lỗi cũ
+            r = await tool(c, tok, "check_answer", {**args, "learner_said": "blah blah", "lang": "vi"})
+            assert r["isError"] and "không đọc được số" in r["content"][0]["text"]
+            # đúng / sai số bình thường không đổi
+            r = await tool(c, tok, "check_answer", {**args, "learner_said": "3 triệu", "lang": "vi"})
+            assert r["structuredContent"]["ket_qua"] == "dung"
+
+            # save_progress: hai lần «không biết» liền ở C2 → đạo diễn đổi phương pháp, nhưng KHÔNG là «sai» trong số liệu
+            s = (await tool(c, tok, "save_progress", {"lesson": "TC-CB", "idempotency_key": "luu-kb-001", "lang": "vi",
+                                                      "attempts": [
+                                                          {"node_id": "n01", "checkpoint_id": "C1", "learner_said": "3 triệu"},
+                                                          {"node_id": "n01", "checkpoint_id": "C2", "learner_said": "con không biết"},
+                                                          {"node_id": "n01", "checkpoint_id": "C2", "learner_said": "khó quá"}]}))["structuredContent"]
+            assert s["so_luot_moi"] == 3 and s["hanh_dong"] == "doi_phuong_phap" and s["vi_tri_tiep"] == 0
+            td = kho.doc_td(hv, "TC-CB")
+            assert [l["nhan"] for l in td["luot"]] == ["dung", "can_giup", "can_giup"]
+            assert td["kt"]["n01"]["pp"] == "mo_phong" and td["kt"]["n01"]["doi_pp"] == 1 and td["kt"]["n01"]["dat"] == ["C1"]
+            n1 = so_lieu_kt.tong_hop("TC-CB")["nut"][0]["diem_kiem"]
+            assert (n1[1]["nop"], n1[1]["dung"], n1[1]["hv_nop"], n1[1]["can_giup"]) == (0, 0, 0, 2)
+            assert (n1[0]["nop"], n1[0]["dung"]) == (1, 1)
+    chay(f())
+
+
+def test_can_giup_trac_nghiem_o_nut_mo(ung_dung_kt):
+    """trac_nghiem (n02 C2) cũng nhận «không biết», vi và en; chọn bình thường vẫn chấm."""
+    from test_chatgpt import chay, khach, lay_token, ma_cua, tool
+
+    async def f():
+        ma = ma_cua("Chị Lan")
+        hv = kho.hv_tu_ma(ma)[0]
+        sp = kho.doc_sp("TC-CB")
+        kho.sua_td(hv, "TC-CB", sp["ban"], lambda d: d.update(nut_i=1))
+        dk = next(d for d in sp["giaotrinh"]["nut"][1]["diem_kiem"] if d["id"] == "C2")
+        assert dk["loai"] == "trac_nghiem"
+        async with khach(ung_dung_kt) as c:
+            tok = (await lay_token(c, ma))[0]["access_token"]
+            for lang, noi in [("vi", "con không biết"), ("en", "I don't know"), ("vi", "khó quá")]:
+                r = await tool(c, tok, "check_answer", {"lesson": "TC-CB", "node_id": "n02", "checkpoint_id": "C2",
+                                                        "learner_said": noi, "lang": lang})
+                k = r["structuredContent"]
+                assert not r.get("isError") and k["ket_qua"] == "can_giup", (lang, noi)
+                assert "dap_an" not in json.dumps(r) and not k["giai_thich"] and k["hieu_la"]
+            r = await tool(c, tok, "check_answer", {"lesson": "TC-CB", "node_id": "n02", "checkpoint_id": "C2",
+                                                    "learner_said": "chọn B", "lang": "vi"})
+            assert r["structuredContent"]["ket_qua"] in ("dung", "sai")
+    chay(f())

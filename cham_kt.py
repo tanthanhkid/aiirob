@@ -13,6 +13,7 @@ Hai đường vào:
 import re
 import unicodedata
 
+import can_giup
 import kien_thuc
 
 
@@ -207,3 +208,18 @@ def hieu(dk: dict, noi: str, lang: str, nguon: str):
     if loai == "dien_cho_trong":
         return noi.strip(), f"điền «{noi.strip()}»"
     return None, "loại không hỗ trợ"
+
+
+def la_bi(dk: dict, noi: str, tra, lang: str = "vi", nguon: str = "vi") -> bool:
+    """«Con không biết» / «khó quá» / «I don't know» ở điểm kiểm (#117) — học viên ĐANG BÍ, không phải
+    gõ sai số hay chọn sai. Dùng chung bộ nhận diện của bài luyện nói (`can_giup.la_can_giup`, #63).
+
+    `tra` là kết quả `hieu()` của chính câu đó: hiểu được câu trả lời (có số, có mã lựa chọn) thì CHẤM
+    như thường — «a» là lựa chọn A chứ không phải tiếng đệm, «không biết, chắc 5» là 5. Riêng
+    `dien_cho_trong` luôn «hiểu» (mọi chữ đều là câu trả lời) nên chỉ coi là bí khi chữ đó không
+    khớp đáp án nào."""
+    if not can_giup.la_can_giup(noi):
+        return False
+    if dk.get("loai") == "dien_cho_trong":
+        return not cham(dk, tra, lang, nguon)["dung"]
+    return tra is None

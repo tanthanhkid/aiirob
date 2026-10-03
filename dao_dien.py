@@ -73,8 +73,13 @@ def _luat_kich(pp: dict, tt: dict) -> dict | None:
 
 
 def ap_nop(sp: dict, gt: dict, d: dict, ban: int, nut_id: str, dk_id: str, dung: bool, *,
-           lang: str, cach: str, pp_dang: str | None = None, tra_loi=None) -> dict:
+           lang: str, cach: str, pp_dang: str | None = None, tra_loi=None, can_giup: bool = False) -> dict:
     """Áp một lần nộp điểm kiểm vào tiến độ `d` (sửa tại chỗ) → kết quả cho widget / ChatGPT.
+
+    `can_giup` (#117): học viên nói «không biết» thay vì trả lời. Với đạo diễn đó là MỘT LẦN CHƯA ĐẠT
+    (`dung=False`: tăng `sai_lien` và `nop`, nên 2 lần liên tiếp vẫn đổi phương pháp — người bí mà
+    cứ giảng theo một cách thì không có lý do gì khá hơn), nhưng lượt được ghi `nhan="can_giup"` chứ
+    KHÔNG phải `"sai"`: `so_lieu_kt` bỏ lượt này khỏi tỉ lệ đúng, vì họ không trả lời sai điểm kiểm.
 
     Gọi bên trong `kho.sua_td` để đọc–sửa–ghi trong một lượt."""
     i, nut = kien_thuc.nut_theo_id(gt, nut_id)
@@ -90,7 +95,7 @@ def ap_nop(sp: dict, gt: dict, d: dict, ban: int, nut_id: str, dk_id: str, dung:
     tt["nop"] = tt.get("nop", 0) + 1
     xong_nut_truoc = nut_xong(nut, tt)
 
-    d["luot"].append({"luc": kho.bay_gio(), "nut": nut_id, "nhan": "dung" if dung else "sai", "ban": ban,
+    d["luot"].append({"luc": kho.bay_gio(), "nut": nut_id, "nhan": "dung" if dung else "can_giup" if can_giup else "sai", "ban": ban,
                       "cach": cach, "kieu": "diem_kiem", "diem_kiem": dk_id, "lang": lang,
                       "phuong_phap": pp_ma, **({"tra_loi": tra_loi} if tra_loi is not None else {})})
 
