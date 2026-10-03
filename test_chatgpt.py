@@ -704,3 +704,56 @@ def test_hoc_thu_start_lesson_khong_lesson_khong_can_list_lessons(ung_dung):
                                                          "ban": 10 ** 7 + 1, "cach": "chatgpt", "giong": 1.0}], 1, False)
             assert (await sl())["structuredContent"]["san_pham"]["ma"] == "EN-GV-NHAP"
     chay(f())
+
+
+# ---------------------------------------------------------------- #79: check_answer không node_id; mẫu khen không từ chuyên môn
+
+def test_mau_khen_va_goi_y_khong_tu_chuyen_mon():
+    import loi_day
+    cam = ("phát âm", "âm cuối", "ngữ pháp", "chuẩn")
+    mau = list(loi_day._KHEN) + [loi_day.goi_y_sai(n, CAT, XH_CO)[k] for n in ("a ken", "a", "the dog", "")
+                                 for k in ("goi_y", "moi_noi_lai")]
+    mau += [loi_day.khen(CAT, i, XH_CO) for i in range(8)]
+    for m in mau:
+        assert not any(t in m.lower() for t in cam), m
+
+
+def test_check_answer_khong_node_id_dung_nut_hien_tai(ung_dung):
+    async def f():
+        ma = ma_cua("Bé An")
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma))[0]["access_token"]
+            r = await tool(c, tok, "check_answer", {"lesson": "EN-T", "answer": "A table for two, please"})
+            assert not r["isError"] and r["structuredContent"]["node_id"] == "n01" and r["structuredContent"]["ket_qua"] == "dung"
+            s = (await tool(c, tok, "start_lesson", {"lesson": "EN-T"}))["structuredContent"]
+            assert s["vi_tri"] == 0
+            # học tới câu 2 thì nút hiện tại là n02 — cùng chỗ start_lesson báo
+            hv = kho.hv_tu_ma(ma)[0]
+            ban = s["ban"]
+            kho.ghi_loat(hv, "EN-T", ban, [{"luc": kho.bay_gio(), "nut": "n01", "nhan": "dung", "nguoi": "x",
+                                             "ban": ban, "cach": "chatgpt", "giong": 1.0}], 1, False)
+            s = (await tool(c, tok, "start_lesson", {"lesson": "EN-T"}))["structuredContent"]
+            r = await tool(c, tok, "check_answer", {"lesson": "EN-T", "learner_said": "The menu, please"})
+            k = r["structuredContent"]
+            assert k["node_id"] == s["nut"][s["vi_tri"]]["id"] == "n02" and k["ket_qua"] == "dung"
+            ts = {t["name"]: t for t in (await goi(c, tok, "tools/list")).json()["result"]["tools"]}
+            assert "node_id" not in ts["check_answer"]["inputSchema"].get("required", [])
+    chay(f())
+
+
+def test_check_answer_khong_node_id_hoc_thu(ung_dung):
+    from test_soan_mcp import rpc, token_gv
+    gv = kho.tao_gv("Cô Lan")
+    kho.ghi_sp({"ma": "EN-GV-NHAP", "ten": "Nháp", "tac_gia": gv["id"], "giaotrinh": GT2})
+
+    async def f():
+        async with khach(ung_dung) as c:
+            t = (await token_gv(c, gv["ma"]))["access_token"]
+
+            async def goi_tool(ten, **a):
+                return (await rpc(c, t, "tools/call", {"name": ten, "arguments": a}, duong="/mcp-soan")).json()["result"]
+            s = (await goi_tool("start_lesson", lesson="EN-GV-NHAP"))["structuredContent"]
+            r = await goi_tool("check_answer", lesson="EN-GV-NHAP", answer="A table for two, please")
+            assert not r["isError"] and r["structuredContent"]["node_id"] == s["nut"][s["vi_tri"]]["id"] == "n01"
+            assert r["structuredContent"]["ket_qua"] == "dung"
+    chay(f())

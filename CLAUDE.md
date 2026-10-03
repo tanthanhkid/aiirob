@@ -404,6 +404,7 @@ Bẫy đã cắn:
     phần tử chỉ có `learner_said`. `LuotNoi` nay `extra="ignore"` (schema không có `additionalProperties:false`, nên `result` thừa
     được bỏ qua), `learner_said`/`answer` đều tuỳ chọn ở schema, validator gộp (learner_said thắng, `answer` về None để khoá
     tự sinh không phụ thuộc dùng tên nào), thiếu cả hai → lỗi. Đổi schema ⇒ Refresh tools.
+- **#79 (vòng 3 ChatGPT thật)**: `check_answer.node_id` TUỲ CHỌN — thiếu thì server lấy nút hiện tại trong tiến độ (`_vi_tri` bài nói / `dao_dien.vi_tri` khoá kiến thức; cùng chỗ `start_lesson` báo, học thử cũng vậy, không lộ đáp án; khoá kiến thức vẫn cần `checkpoint_id`). `loi_day._KHEN` không được có từ chuyên môn (phát âm, âm cuối, ngữ pháp, chuẩn) — khối TONE của bài trẻ em cấm; có test quét mọi mẫu.
 
 ## Chạy và dừng
 
