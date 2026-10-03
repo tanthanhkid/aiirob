@@ -204,3 +204,13 @@ kiểm riêng. Còn lại không phải lỗi: lượt 1 ở chế độ HỌC T
 còn bài dở khác (học viên thật không gặp); câu kết lượt 20 lặp chữ "vui quá" (văn phong).
 
 Chưa kiểm: vai học viên thật (`hocvien` — app ChatGPT đang nối bằng tài khoản giáo viên), Voice, iOS.
+
+### Vòng đăng nhập (03/10 tối) — issue cũ #45–#50 + #91
+
+Nhánh `giao-dien-dang-nhap` (02/10) đã có sửa #45–#50 nhưng chưa từng mở PR ⇒ gộp vào main (#90) thay
+vì làm lại; nhánh làm trùng `dang-nhap-loi` bỏ. Đo lại trên bản gộp: nút 7,0–7,2:1, viền ô 3,37–3,7:1,
+placeholder ≥ 4,82:1, ô 16px cao 44px, không tràn ở 320px (sáng + tối). Trình duyệt thật trên production:
+sai mật khẩu → lỗi trong form, `aria-invalid`, focus ô mật khẩu, giữ tên đăng nhập; đúng → về ChatGPT
+kèm `code` + `iss`. Lộ thêm: tiêu đề "Luyện nói dulich" (biến Vercel `TEN_TRO_LY`) ⇒ #91, đổi thành
+AiiRob. Bẫy: **trước khi giao agent sửa issue cũ, kiểm nhánh chưa merge** — `git log origin/main..origin/<nhánh>`
+có khi đã chứa đúng bản sửa.
