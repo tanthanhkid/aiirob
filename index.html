@@ -482,13 +482,14 @@
 
   /* tiến độ bằng sao */
   .tien { gap: 0; }
-  .sao-hang { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; max-width: 150px; }
-  .sao-hang svg { width: 22px; height: 22px; display: block; }
+  /* một hàng: 8–10 sao rớt hai dòng là che mất tên bài trên điện thoại (thử Chrome 390 px, 03/10) */
+  .sao-hang { display: inline-flex; flex-wrap: nowrap; flex-shrink: 0; justify-content: flex-end; gap: 1px; }
+  .sao-hang svg { width: 17px; height: 17px; display: block; }
   .sao { fill: var(--surface-3); stroke: var(--muted); stroke-width: 1.6; stroke-linejoin: round; }
   .sao.on { fill: var(--mustard); stroke: var(--navy); }
   .sao-hang.nay svg.moi { animation: nay .7s ease-out; }
   @keyframes nay { 0% { transform: scale(.4) rotate(-40deg); } 55% { transform: scale(1.5) rotate(10deg); } 100% { transform: scale(1) rotate(0); } }
-  @media (min-width: 480px) { .sao-hang svg { width: 26px; height: 26px; } .sao-hang { max-width: 240px; } }
+  @media (min-width: 480px) { .sao-hang svg { width: 26px; height: 26px; } .sao-hang { gap: 2px; } }
 
   /* thưởng: chùm sao khi nói đúng */
   .thuong { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; pointer-events: none; }
