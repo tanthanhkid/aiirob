@@ -235,6 +235,8 @@
   .bong.dangnoi::after { content: "  ■ chạm để ngắt"; font-size: var(--fs-xs); font-weight: 800; color: var(--sys-ink); white-space: nowrap; }
   @keyframes nhip { 0%, 100% { box-shadow: 0 0 0 3px var(--sys-bg); } 50% { box-shadow: 0 0 0 7px var(--sys-bg); } }
   .so { font-size: var(--fs-xs); color: var(--muted); padding-left: 36px; overflow-wrap: anywhere; }
+  /* số đo kỹ thuật (STT, phân loại, nhánh…) là cho người lớn soi — bé không cần thấy */
+  body:not(.xem-so) .so { display: none; }
 
   /* thẻ phản hồi trong transcript: kết quả, buổi không hợp lệ, xếp loại */
   .phan-hoi { border-radius: var(--r-card); padding: var(--s4); border: 1px solid var(--line); background: var(--surface); display: grid; gap: var(--s2); font-size: var(--fs-sm); margin: var(--s2) 0; }
@@ -997,6 +999,9 @@
     cuon();
   }
 
+  // mở mục "Cho người lớn" thì hiện lại dòng số đo dưới mỗi lượt
+  eNL.addEventListener("toggle", function () { document.body.classList.toggle("xem-so", eNL.open); });
+
   function xaSo() {
     if (doCho) { dongSo(doCho); doCho = null; }
   }
@@ -1686,7 +1691,7 @@
         veTien(m.nut, botNhanh);
         xaSo();
         khoaCho();
-        trangThai("Bot đang nói — bấm vào để ngắt");
+        trangThai("Cô đang nói — chạm vào cô để ngắt");
       } else if (m.type === "noi_lai") {
         // bot còn đang đọc dở (audio đã tải về máy) thì để "ended" báo bot_xong như thường;
         // không thì mở mic ngay và báo bot_xong để server đếm im lặng lại từ đầu
