@@ -821,6 +821,15 @@
                   <div class="goi-y" id="fTaiLieuDem"></div></div>
               </div>
 
+              <div class="the" id="theXh" hidden>
+                <div class="the-dau"><h3>Xưng hô</h3><span class="phu">giọng bot nói với học viên — bấm Lưu ở thanh lệnh để ghi</span></div>
+                <div class="o-kt">
+                  <div><label for="fXhBot">Bot tự xưng</label><input id="fXhBot" maxlength="20" spellcheck="false" placeholder="mình" aria-describedby="fXhGy"></div>
+                  <div><label for="fXhHv">Gọi học viên là</label><input id="fXhHv" maxlength="20" spellcheck="false" placeholder="bạn" aria-describedby="fXhGy"></div>
+                </div>
+                <div class="goi-y" id="fXhGy">Dùng ở mọi câu cố định (đổi câu, nhắc, tạm nghỉ, ôn lại…) và trong lời LLM sinh. Ví dụ bé nhỏ: «cô» / «con». Để trống = «mình» / «bạn». Đổi xưng hô thì câu cố định mới được tổng hợp giọng lại (bấm «Hâm nóng» để làm trước).</div>
+              </div>
+
               <div class="the">
                 <div class="the-dau"><h3><label for="fMp" style="display:inline;font-size:inherit;color:inherit;margin:0">Master Prompt</label></h3>
                   <span class="nh sy tron">khối SCOPE</span><span class="phu" id="mpTt"></span></div>
@@ -2657,6 +2666,9 @@
     veChonPpMd(sp.phuong_phap_mac_dinh || "vi_du_mau");
     $("fChuaDich").value = sp.diem_kiem_chua_dich || "chan";
     $("fDoiTuong").value = sp.doi_tuong || "";
+    var xh = sp.xung_ho || {};
+    $("fXhBot").value = xh.bot || "";
+    $("fXhHv").value = xh.hoc_vien || "";
     var ng = sp.ngon_ngu_nguon || "vi", at = sp.an_toan;
     $("fAnToan").value = at == null ? "" : (typeof at === "string" ? at : (at[ng] || ""));
     $("fTaiLieu").value = sp.tai_lieu || "";
@@ -2676,6 +2688,7 @@
     $("bKtXem").hidden = !(k && laKt(sp));
     $("dLuat").closest(".the").hidden = k;       // luật rẽ nhánh là của bài luyện nói; khoá kiến thức dùng luật của phương pháp
     $("theKt").hidden = !k;
+    $("theXh").hidden = k;                       // xưng hô của bot là của bài luyện nói
   }
   $("fKieu").onchange = veLenhTheoKieu;
   function demTaiLieu() {
@@ -2705,8 +2718,9 @@
       d.kieu = "kien_thuc"; d.linh_vuc = $("fLv").value; d.ngon_ngu_nguon = ng;
       d.phuong_phap_mac_dinh = $("fPpMd").value; d.diem_kiem_chua_dich = $("fChuaDich").value;
       d.an_toan = at; d.doi_tuong = $("fDoiTuong").value.trim(); d.tai_lieu = $("fTaiLieu").value;
-    } else if (sp && sp.kieu) {
-      d.kieu = "";                         // đổi về luyện nói (chỉ được khi chưa có bài — ô chọn khoá lại)
+    } else {
+      d.xung_ho = { bot: $("fXhBot").value.trim(), hoc_vien: $("fXhHv").value.trim() };   // trống = mình / bạn (server điền)
+      if (sp && sp.kieu) d.kieu = "";      // đổi về luyện nói (chỉ được khi chưa có bài — ô chọn khoá lại)
     }
     return d;
   }

@@ -19,9 +19,11 @@ import json
 import pathlib
 import re
 import time
+import unicodedata
 
 import giai_doan
 import kho
+import khoi
 import luat
 import luu_tru
 import models
@@ -39,14 +41,176 @@ _MP3_RAM: "collections.OrderedDict[str, bytes]" = collections.OrderedDict()
 MP3_RAM_TOI_DA = 200
 
 NHAN = ("dung", "sai", "lac_de", "doi_cau", "nghe_lai", "khac")
-DOI_CAU = "Được rồi, mình đổi câu khác nhé."
-DEM_KHAC = "Để mình xem nào."                  # câu đệm phát NGAY khi rơi vào đường đầy đủ, che thời gian LLM + TTS
+GIOI_HAN_KET = 4       # lượt KHÔNG đúng liên tiếp ở một nút (sai, lac_de, im lặng nhắc) thì bot tự qua câu
 CAU = re.compile(r"(?<=[.!?…])\s+")
 LATIN = re.compile(r"[A-Za-z\u00C0-\u024F\u1EA0-\u1EFF]")   # chữ Latin, gồm tiếng Việt có dấu
 
 
 def chuan(s: str) -> str:
     return re.sub(r"[^a-z0-9' ]+", " ", s.lower().replace("’", "'")).strip()
+
+
+# ---------------------------------------------------------------- giọng bot của sản phẩm (#64)
+# Mọi câu cố định và mọi prompt đi qua `xh` = {"bot": ..., "hoc_vien": ...} của SẢN PHẨM, không
+# viết cứng «mình/bạn»: bé 6 tuổi nghe «Bạn tới quầy nhập cảnh…» là giọng người lớn.
+# Cache audio khoá theo chữ nên đổi xưng hô là tự tổng hợp lại, không phải xoá gì.
+
+XUNG_HO_MAC_DINH = {"bot": "mình", "hoc_vien": "bạn"}
+KHOI_NEN = ("ROLE", "TONE", "LANGUAGE_POLICY", "HARD_CONSTRAINTS", "SAFETY")   # khối đưa vào prompt đường nóng
+GIOI_HAN_TRE_TU = 12                  # lời khen / sửa cho trẻ nhỏ: tối đa chừng này từ tiếng Việt
+_TU_XH = re.compile(r"^[^\W\d_]+(?: [^\W\d_]+){0,2}$")       # 1–3 chữ cái, không dấu ngoặc / xuống dòng (vào prompt)
+_TRE_EM = re.compile(r"trẻ em|trẻ nhỏ|thiếu nhi|mầm non|tiểu học|\bbé\b|\bkids?\b|\bchildren\b|\bchild\b", re.I)
+_TUOI = re.compile(r"(\d{1,2})(?:\s*[-–]\s*\d{1,2})?\s*tuổi", re.I)
+
+
+def chuan_xung_ho(x) -> tuple[dict, list[str]]:
+    """Trường `xung_ho` của sản phẩm → (bản đã điền mặc định, danh sách lỗi). Thiếu / rỗng = mặc định."""
+    if x is None or x == "":
+        return dict(XUNG_HO_MAC_DINH), []
+    if not isinstance(x, dict):
+        return dict(XUNG_HO_MAC_DINH), ["`xung_ho` phải là {bot, hoc_vien}"]
+    ra, loi = {}, []
+    for k, ten in (("bot", "bot tự xưng"), ("hoc_vien", "gọi học viên")):
+        v = re.sub(r"\s+", " ", str(x.get(k) or "")).strip().lower()
+        if not v:
+            ra[k] = XUNG_HO_MAC_DINH[k]
+        elif len(v) > 20 or not _TU_XH.match(v):
+            loi.append(f"Xưng hô ({ten}): 1–3 chữ, tối đa 20 ký tự, không số / dấu câu — «{v[:30]}»")
+            ra[k] = XUNG_HO_MAC_DINH[k]
+        else:
+            ra[k] = v
+    return ra, loi
+
+
+def hoa(s: str) -> str:
+    return s[:1].upper() + s[1:]
+
+
+def cau_doi_cau(xh=XUNG_HO_MAC_DINH):
+    return f"Được rồi, {xh['bot']} đổi câu khác nhé."
+
+
+def cau_dem_khac(xh=XUNG_HO_MAC_DINH):
+    """Câu đệm phát NGAY khi rơi vào đường đầy đủ, che thời gian LLM + TTS."""
+    return f"Để {xh['bot']} xem nào."
+
+
+def cau_tam_nghi(xh=XUNG_HO_MAC_DINH):
+    return (f"{hoa(xh['bot'])} tạm nghỉ một chút nhé. Khi nào sẵn sàng, {xh['hoc_vien']} bấm "
+            "Mở phiên học mới để học tiếp.")
+
+
+def cau_nhac(muc_tieu: str, xh=XUNG_HO_MAC_DINH):
+    return f"{hoa(xh['hoc_vien'])} còn đó không? {hoa(xh['bot'])} nói lại nhé: {muc_tieu}"
+
+
+def cau_sai2(muc_tieu: str, xh=XUNG_HO_MAC_DINH):
+    return f"Chưa đúng lắm. Nghe kỹ nhé: {muc_tieu.rstrip('.')}. {hoa(xh['hoc_vien'])} nói lại nào: {muc_tieu}"
+
+
+def cau_on_bu(xh=XUNG_HO_MAC_DINH):
+    """Lượt kích ôn bù: khen rồi dẫn thẳng sang nút ôn (#62)."""
+    return f"Giỏi lắm! {hoa(xh['bot'])} với {xh['hoc_vien']} ôn lại câu này nhé."
+
+
+def cau_qua_cau(xh=XUNG_HO_MAC_DINH):
+    """Tự qua câu khi bé kẹt (#63)."""
+    return f"Không sao, {xh['bot']} học câu khác rồi quay lại sau nhé."
+
+
+DOI_CAU, DEM_KHAC, TAM_NGHI = cau_doi_cau(), cau_dem_khac(), cau_tam_nghi()      # bản mặc định
+ON_BU, QUA_CAU = cau_on_bu(), cau_qua_cau()
+
+
+def la_tre_em(sp: dict | None, khoi_ds: list[dict]) -> bool:
+    """Sản phẩm nói với trẻ nhỏ không: đọc `doi_tuong` + khối ROLE/TONE/OBJECTIVE đã ghép.
+
+    Không đọc SAFETY / HARD_CONSTRAINTS: «không nói chuyện người lớn với trẻ em» là luật cho MỌI
+    sản phẩm, đọc nó thì sản phẩm người lớn nào cũng thành sản phẩm trẻ em.
+    """
+    chu = " ".join([(sp or {}).get("doi_tuong") or ""] +
+                   [k.get("noi_dung") or "" for k in khoi_ds if k.get("loai") in ("ROLE", "TONE", "OBJECTIVE")])
+    if any(int(m.group(1)) <= 12 for m in _TUOI.finditer(chu)):
+        return True
+    return bool(_TRE_EM.search(chu))
+
+
+def ca_tinh_tu_sp(sp: dict | None) -> dict:
+    """Sản phẩm → {xung_ho, khoi (văn bản L1+L2 đã ghép), tre_em}. Thiếu sản phẩm thì mặc định.
+
+    Chỉ ROLE/TONE/LANGUAGE_POLICY/HARD_CONSTRAINTS/SAFETY vào prompt (KHOI_NEN): SCOPE là cả
+    master prompt dài vài nghìn chữ, OUTPUT_CONTRACT là hợp đồng JSON của việc SOẠN bài — đưa
+    vào prompt sinh lời bot là hai chỉ dẫn đá nhau.
+    """
+    if not sp:
+        return {"xung_ho": dict(XUNG_HO_MAC_DINH), "khoi": "", "tre_em": False}
+    xh, _ = chuan_xung_ho(sp.get("xung_ho"))
+    try:
+        hn, _ = kho.khoi_cho(sp)
+    except Exception:                  # kho hỏng thì vẫn học được, chỉ mất giọng riêng
+        hn = []
+    return {"xung_ho": xh, "tre_em": la_tre_em(sp, hn),
+            "khoi": khoi.thanh_van([k for k in hn if k.get("loai") in KHOI_NEN])}
+
+
+CA_MAC_DINH = ca_tinh_tu_sp(None)
+
+
+def _khong_dau(s: str) -> str:
+    """Chữ thường, bỏ dấu tiếng Việt và dấu câu: «Con không biết!» → «con khong biet»."""
+    s = unicodedata.normalize("NFD", s.lower().replace("đ", "d").replace("’", "'"))
+    s = "".join(c for c in s if unicodedata.category(c) != "Mn")
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", s)).strip()
+
+
+# «Không biết» / «khó quá» / «I don't know» / «dạ» là bé ĐANG BÍ, không phải lạc đề — và cũng không
+# phải xin bỏ câu (`doi_cau`). Chặn bằng luật tất định (0 ms, không LLM) VÀ nói rõ trong cả
+# `prompt_phan_loai` lẫn `TIEU_CHI`: đường nào chấm cũng phải cùng kết luận.
+CAN_GIUP = re.compile(
+    r"\b(khong|chua|hok|ko)\s+(biet|nho|hieu|lam duoc|noi duoc|doc duoc)\b"
+    r"|\bkho (qua|lam|ghe|vay)\b|\bquen (roi|mat)\b"
+    r"|\b(do not|dont|don t|can t|cant|cannot) (know|say|speak|remember|do it)\b"
+    r"|\bno idea\b|\bidk\b|\bnot sure\b|\b(too|so) hard\b|\bi forgot\b")
+LA_CAU_HOI = re.compile(r"\b(la gi|nghia|the nao|tai sao|vi sao|doc sao|what|how|why|mean)\b")
+CHI_AM_TIENG = {"da", "vang", "u", "uh", "um", "uhm", "hmm", "a", "o", "oh", "e"}
+
+
+def la_can_giup(noi: str) -> bool:
+    """Bé nói kiểu «không biết» / «khó quá» / «dạ» trơn → cần được giúp (thang hỗ trợ, #63).
+
+    Chỉ xét câu NGẮN và không phải câu hỏi: «con không biết câu này nghĩa là gì» là `khac`,
+    cần được đáp riêng chứ không phải bị đẩy sang đọc chậm.
+    """
+    c = _khong_dau(noi)
+    tu = c.split()
+    if not tu or len(tu) > 7 or LA_CAU_HOI.search(c):
+        return False
+    return bool(CAN_GIUP.search(c)) or all(t in CHI_AM_TIENG for t in tu)
+
+
+def chia_cum(muc_tieu: str) -> list[str]:
+    """Câu mẫu → các cụm 2–3 từ để đọc chậm: «Can I see the menu, please?» → [«Can I see», «the menu, please?»]."""
+    w = muc_tieu.split()
+    if len(w) <= 2:
+        return [" ".join(w)]
+    co = 3 if len(w) > 4 else 2
+    cum = [w[i:i + co] for i in range(0, len(w), co)]
+    if len(cum) > 1 and len(cum[-1]) == 1:      # đừng để cụm cuối chỉ một từ
+        cuoi = cum.pop()
+        cum[-1] += cuoi
+    return [" ".join(c) for c in cum]
+
+
+def cau_cham(muc_tieu: str, xh=XUNG_HO_MAC_DINH) -> str:
+    """Bậc 2 của thang hỗ trợ: đọc chậm theo cụm. Chữ TẤT ĐỊNH (không LLM), nên TTS cache theo chữ."""
+    return (f"{hoa(xh['bot'])} đọc chậm nhé. {'… '.join(chia_cum(muc_tieu))} "
+            f"{hoa(xh['hoc_vien'])} nói cả câu nào: {muc_tieu}")
+
+
+def cau_cham2(muc_tieu: str, xh=XUNG_HO_MAC_DINH) -> str:
+    """Bậc 3: cũng theo cụm nhưng đổi lời — nhắc y nguyên một câu mãi là cái bẫy của #63."""
+    return (f"Gần được rồi! {hoa(xh['bot'])} đọc lại nhé. {'… '.join(chia_cum(muc_tieu))} "
+            f"{hoa(xh['hoc_vien'])} thử nói nào: {muc_tieu}")
 
 
 class Log:
@@ -119,7 +283,7 @@ async def tts_cache(text: str, log: Log, ten: str):
     return mp3
 
 
-async def ham_nong(gt: dict, log: Log) -> dict:
+async def ham_nong(gt: dict, log: Log, ca: dict | None = None) -> dict:
     """Tổng hợp trước mọi câu bot ĐỌC CHẮC CHẮN của một giáo trình.
 
     Chỉ hâm những câu chắc chắn đọc: lời mở từng nút và lời kết. KHÔNG hâm 3 nhánh đáp —
@@ -133,6 +297,13 @@ async def ham_nong(gt: dict, log: Log) -> dict:
     cau = [n["bot"] for n in gt.get("nut", []) if (n.get("bot") or "").strip()]
     if (gt.get("ket") or "").strip():
         cau.append(gt["ket"])
+    # Lời tất định của thang hỗ trợ (#63): chữ biết trước nên hâm được, khác 3 nhánh do LLM sinh.
+    xh = (ca or CA_MAC_DINH)["xung_ho"]      # đúng xưng hô của sản phẩm, không thì hâm nhầm câu không ai nghe
+    cau += [cau_doi_cau(xh), cau_qua_cau(xh), cau_on_bu(xh)]
+    for n in gt.get("nut", []):
+        if (n.get("muc_tieu") or "").strip():
+            cau += [cau_cham(n["muc_tieu"], xh), cau_cham2(n["muc_tieu"], xh)]
+    cau = list(dict.fromkeys(cau))        # trùng chữ thì tổng hợp một lần, không bắn hai TTS song song
     co = sum(1 for c in cau if _co_mp3(c))
     log("HAM_NONG", f"{len(cau)} câu", f"{co} đã có sẵn", f"{len(cau) - co} phải tổng hợp")
     t0 = time.monotonic()
@@ -159,21 +330,44 @@ def dong_ngu_lieu(nut) -> str:
         + (f" = {m['nghia']}" if m.get("nghia") else "") for m in nl[:8])
 
 
-def prompt_sinh(nut):
-    return f"""Bạn là giáo viên tiếng Anh du lịch vui vẻ, nói tiếng Việt với người mới học, qua giọng nói.
+def khoi_prompt(ca) -> str:
+    """Phần giọng điệu chung của prompt sinh lời bot: khối L1+L2 của sản phẩm, xưng hô, giới hạn cho trẻ nhỏ."""
+    ca = ca or CA_MAC_DINH
+    xh = ca["xung_ho"]
+    nen = (f"QUY TẮC NỀN CỦA SẢN PHẨM (luôn tuân theo; định dạng đầu ra thì theo chỉ dẫn ở cuối):\n{ca['khoi']}\n\n"
+           if ca.get("khoi") else "")
+    tre = (f"\nNgười học là trẻ nhỏ: mỗi lời khen hoặc lời sửa TỐI ĐA {GIOI_HAN_TRE_TU} từ tiếng Việt "
+           "(không tính câu mẫu tiếng Anh), từ đơn giản, không thuật ngữ." if ca.get("tre_em") else "")
+    return (f'{nen}Xưng hô: bot tự xưng "{xh["bot"]}", gọi người học là "{xh["hoc_vien"]}" trong MỌI câu.{tre}')
+
+
+def prompt_sinh(nut, ca=None):
+    ca = ca or CA_MAC_DINH
+    ngan = (f"1-2 câu ngắn (tổng tối đa {GIOI_HAN_TRE_TU} từ tiếng Việt)" if ca.get("tre_em") else "1-2 câu")
+    return f"""Bạn là giáo viên tiếng Anh vui vẻ, nói tiếng Việt với người học, qua giọng nói.
+{khoi_prompt(ca)}
 Bot vừa nói: "{nut['bot']}"
 Câu mục tiêu người học phải nói: "{nut['muc_tieu']}"
 Lỗi người Việt thường gặp ở câu này: {"; ".join(nut.get('loi_thuong_gap', []))}{dong_ngu_lieu(nut)}
 
 Viết SẴN 3 lời bot sẽ nói ngay sau khi người học phản ứng. Trả JSON đúng 3 khoá:
 "dung": một câu khen ngắn, tự nhiên, tối đa 8 từ, KHÔNG nhắc lại câu mẫu.
-"sai": người học cố nói nhưng sai hoặc thiếu; 1-2 câu động viên, nhắc lỗi thường gặp nếu hợp, rồi đọc lại câu mẫu tiếng Anh và mời nói lại.
+"sai": người học cố nói nhưng sai hoặc thiếu; {ngan} động viên, nhắc lỗi thường gặp nếu hợp, rồi đọc lại câu mẫu tiếng Anh và mời nói lại.
 "lac_de": người học nói tiếng Việt hay chuyện khác; một câu nhẹ nhàng kéo về bài rồi đọc lại câu mẫu tiếng Anh.
 Chỉ chữ thuần để đưa vào máy đọc: không markdown, không emoji, không ngoặc kép lồng."""
 
 
-def prompt_phan_loai(nut, noi):
-    return f"""Chấm phản ứng của người Việt học tiếng Anh du lịch. Chữ lấy từ nhận dạng giọng nói nên có thể sai chính tả nhẹ.
+def dong_xung_ho_nguoi_hoc(xh) -> str:
+    """Sản phẩm đổi xưng hô thì người học cũng nói theo («con không biết» với «cô»): báo cho bộ chấm.
+    Mặc định (mình/bạn) trả rỗng để prompt giữ nguyên như đã đo."""
+    if not xh or xh == XUNG_HO_MAC_DINH:
+        return ""
+    return (f'\nNgười học gọi bot là "{xh["bot"]}" và tự xưng "{xh["hoc_vien"]}" '
+            f'(vd: "{xh["hoc_vien"]} không biết" là nói không biết).')
+
+
+def prompt_phan_loai(nut, noi, xh=None):
+    return f"""Chấm phản ứng của người Việt học tiếng Anh. Chữ lấy từ nhận dạng giọng nói nên có thể sai chính tả nhẹ.{dong_xung_ho_nguoi_hoc(xh)}
 Câu mục tiêu: "{nut['muc_tieu']}"
 Các cách nói khác vẫn đúng: {" / ".join(nut.get('chap_nhan', []))}
 Người học nói: "{noi}"
@@ -186,9 +380,9 @@ Chữ toàn tiếng Việt (không cố nói tiếng Anh) thì KHÔNG BAO GIỜ 
 Trả về ĐÚNG MỘT từ:
 dung     - đúng câu mục tiêu hoặc đúng một cách nói khác đã liệt kê
 sai      - đang cố nói câu tiếng Anh đó nhưng sai, thiếu, khác từ khoá, hoặc chỉ cùng nghĩa
-doi_cau  - muốn qua câu khác / bỏ qua / câu này chán, khó, không thích (vd: "đổi câu khác đi", "bỏ qua", "cho câu dễ hơn", "next")
+doi_cau  - CHỦ ĐỘNG xin qua câu khác / bỏ qua / xin câu dễ hơn (vd: "đổi câu khác đi", "bỏ qua", "cho câu dễ hơn", "next"). Chỉ than khó mà không xin đổi thì KHÔNG phải doi_cau
 nghe_lai - muốn nghe lại câu mẫu / bot nói gì / nói lại đi (vd: "nói lại đi", "nghe lại", "câu gì cơ")
-lac_de   - không cố trả lời, không yêu cầu gì, KHÔNG hỏi gì: than, ậm ừ, chuyện phiếm (vd: "khó quá", "ờ chờ chút", "hôm nay mệt")
+lac_de   - không cố trả lời, không yêu cầu gì, KHÔNG hỏi gì: than, ậm ừ, nói không biết, chuyện phiếm (vd: "khó quá", "con không biết", "I don't know", "dạ", "ờ chờ chút", "hôm nay mệt")
 khac     - MỌI câu hỏi hoặc yêu cầu cụ thể khác cần được đáp riêng — hễ là câu hỏi thì là khac (vd: "window nghĩa là gì", "seat đọc sao", "tôi nói sai chỗ nào", "sao chưa đúng", "muốn ghế lối đi thì nói gì", "dừng học", "mình đang ở bài nào")"""
 
 
@@ -201,13 +395,15 @@ TIEU_CHI = {
     "sai": "Đang cố nói câu tiếng Anh đó nhưng sai, thiếu từ, thừa từ làm đổi nghĩa, câu bị cụt, hoặc "
            "dùng KHÁC TỪ KHOÁ dù cùng nghĩa (vacation thành travel, three thành one). Đây là bài luyện "
            "nói đúng mẫu, không phải bài hiểu nghĩa.",
-    "lac_de": "Không cố trả lời, KHÔNG hỏi gì, không yêu cầu gì: than vãn, ậm ừ, chuyện phiếm.",
-    "doi_cau": "Muốn qua câu khác, bỏ qua, câu này chán hoặc khó, xin câu dễ hơn.",
+    "lac_de": "Không cố trả lời, KHÔNG hỏi gì, không yêu cầu gì: than vãn, ậm ừ, nói không biết "
+              "(khó quá, con không biết, I don't know, dạ), chuyện phiếm.",
+    "doi_cau": "CHỦ ĐỘNG xin qua câu khác, bỏ qua, xin câu dễ hơn. Chỉ than khó mà không xin đổi câu "
+               "thì KHÔNG phải doi_cau.",
     "nghe_lai": "Muốn nghe lại câu mẫu, hỏi bot vừa nói gì, xin đọc lại.",
     "khac": "MỌI câu hỏi hoặc yêu cầu cụ thể khác cần được đáp riêng — hễ là câu hỏi thì là khac. "
             "Ví dụ: hỏi nghĩa của từ, hỏi cách phát âm, hỏi mình sai chỗ nào, xin dừng học.",
 }
-HUONG_DAN = ("Chấm phản ứng của người Việt học tiếng Anh du lịch qua giọng nói. Chữ lấy từ nhận dạng "
+HUONG_DAN = ("Chấm phản ứng của người Việt học tiếng Anh qua giọng nói. Chữ lấy từ nhận dạng "
              "giọng nói nên có thể sai chính tả nhẹ. Câu toàn tiếng Việt (không cố nói tiếng Anh) thì "
              "KHÔNG BAO GIỜ là dung hay sai.")
 
@@ -244,11 +440,15 @@ Trả JSON đúng cấu trúc:
 Chỉ chữ thuần, không markdown. Dẫn chứng phải lấy từ diễn biến ở trên, không được bịa."""
 
 
-def prompt_du_phong(nut, noi):
-    return f"""Bạn là giáo viên tiếng Anh du lịch vui vẻ, nói tiếng Việt với người mới học, qua giọng nói.
+def prompt_du_phong(nut, noi, ca=None):
+    ca = ca or CA_MAC_DINH
+    do_dai = (f"tối đa 2 câu, mỗi câu tối đa {GIOI_HAN_TRE_TU} từ tiếng Việt" if ca.get("tre_em")
+              else "1-2 câu ngắn")
+    return f"""Bạn là giáo viên tiếng Anh vui vẻ, nói tiếng Việt với người học, qua giọng nói.
+{khoi_prompt(ca)}
 Bài đang học: "{nut['bot']}" — câu mục tiêu: "{nut['muc_tieu']}".{dong_ngu_lieu(nut)}
 Người học vừa nói: "{noi}"
-Trả lời đúng điều họ hỏi trong 1-2 câu ngắn, rồi kéo về bài: đọc lại câu mẫu tiếng Anh và mời nói lại.
+Trả lời đúng điều họ hỏi trong {do_dai}, rồi kéo về bài: đọc lại câu mẫu tiếng Anh và mời nói lại.
 Chỉ chữ thuần để đưa vào máy đọc, không markdown, không emoji."""
 
 
@@ -262,7 +462,6 @@ LUOT_TOI_DA_BUOI = 14                # ngân sách lượt một buổi; hết t
 # bao giờ chạy, chỉ cứu đúng những lượt Jev thật sự treo.
 HEDGE_MS = 900
 DUA_THANG: dict[str, int] = {}       # đường nào thắng bao nhiêu lần, để biết có đáng giữ cả hai
-TAM_NGHI = "Mình tạm nghỉ một chút nhé. Khi nào sẵn sàng, bạn bấm Mở phiên học mới để học tiếp."
 
 
 class Phien:
@@ -272,12 +471,18 @@ class Phien:
     `du_lieu/san_pham/` có giáo trình riêng, do admin sinh ra từ master prompt.
     """
 
-    def __init__(self, gt: dict, bat_dau_tu=0, hoc_vien=None, ma_sp=None, ban=0, on_tap=False):
+    def __init__(self, gt: dict, bat_dau_tu=0, hoc_vien=None, ma_sp=None, ban=0, on_tap=False,
+                 ca_tinh=None):
         self.log = Log()
+        # Giọng bot của SẢN PHẨM (xưng hô + khối Master Prompt, #64). Đọc từ kho ở đây, một lần mỗi
+        # phiên, ngoài đường nóng; phiên chạy thử của admin (không có `ma_sp`) truyền `ca_tinh` vào.
+        self.ca = ca_tinh or ca_tinh_tu_sp(kho.doc_sp(ma_sp) if ma_sp else None)
+        self.xh = self.ca["xung_ho"]
         self.gt = gt
         self.nut_ds = gt["nut"]
         self.i = bat_dau_tu
         self.lan_sai = 0
+        self.ket = 0                   # lượt KHÔNG đúng liên tiếp ở nút này: sai, lac_de, nhắc im lặng (#63)
         self.hoc_vien, self.ma_sp = hoc_vien, ma_sp
         self.ban = ban                 # bản giáo trình đã ghim cho học viên này
         # Buổi ôn (#33 B2): giáo trình rút gọn chỉ gồm nút đến hạn. Vẫn ghi lượt và Leitner,
@@ -332,23 +537,24 @@ class Phien:
             return
         kho.ghi_td(self.hoc_vien, self.ma_sp, self.i, xong, luot, log=self.log)
 
-    def _re_nhanh(self, nut, sai_truoc: int):
-        """Hỏi bộ luật xem có chèn nút ôn bù không. Gọi SAU khi con trỏ đã nhích.
+    def _hoi_on(self, nut, sai_truoc: int, nhan: str):
+        """Nửa QUYẾT của ôn bù: có chèn nút ôn không, và là nút nào. Chưa đụng con trỏ.
 
-        Chèn = quay lại một nút đã đi qua, không dựng nút mới: `self.nhanh` đánh khoá theo
-        chỉ số nên chèn giữa `nut_ds` là mọi nhánh sinh sẵn trỏ nhầm nút. Quay lại nút cũ
-        còn được thêm một thứ: 4 audio của nó đã nằm trong cache, ôn bù ra tiếng ngay.
+        Phải quyết TRƯỚC khi chọn audio của lượt (#62). Trước đây `_re_nhanh` chạy SAU khi
+        audio đã chọn, nên lượt kích ôn bù phát nhánh `dung` sinh sẵn — nhánh đó đã ghép lời
+        mở nút i+1 — rồi hệ thống nhảy về nút ôn: người học nghe câu B mà bị chấm theo câu A.
 
-        S7 không bị đụng tới: luật chỉ THÊM một lượt, không bao giờ bỏ qua nút nào.
+        Chấm trên lịch sử CỘNG lượt đang xử lý (chưa ghi vào `lich_su`, vì `tong_ms` chỉ biết
+        sau khi chọn audio). Trả None, hoặc dict mô tả nút ôn để `_ap_on` làm nốt.
         """
-        tt = luat.trang_thai(self.lich_su, sai_truoc,
+        tt = luat.trang_thai(self.lich_su + [{"nut": nut["id"], "nhan": nhan}], sai_truoc,
                              len(kho.den_han_on(self.hoc_vien, self.ma_sp)))
         r = self.luat.hoi(tt)
         if not r:
-            return
-        j = luat.nut_yeu_nhat(self.lich_su, self.nut_ds)
+            return None
+        j = luat.nut_yeu_nhat(self.lich_su + [{"nut": nut["id"], "nhan": nhan}], self.nut_ds)
         if j is None or j >= len(self.nut_ds):
-            return
+            return None
         ma, nut_on = r.get("ma") or "?", self.nut_ds[j]["id"]
         if not self.luat.duoc_chen(ma, nut_on, r.get("max_lap")):
             if r.get("leo_thang"):
@@ -356,7 +562,19 @@ class Phien:
                                        f"luật «{ma}» đã chèn hết lượt cho nút {nut_on}, "
                                        "học viên vẫn chưa vững", self.hoc_vien, self.ma_sp, nut_on)
                 self.log("CANH_BAO", cb["ma"], cb["muc"], cb["chi_tiet"])
-            return
+            return None
+        return {"j": j, "ma": ma, "nut_on": nut_on, "tt": tt, "r": r}
+
+    def _ap_on(self, kh: dict):
+        """Nửa LÀM của ôn bù. Gọi SAU khi con trỏ đã nhích (`self.i` là nơi phải quay lại).
+
+        Chèn = quay lại một nút đã đi qua, không dựng nút mới: `self.nhanh` đánh khoá theo
+        chỉ số nên chèn giữa `nut_ds` là mọi nhánh sinh sẵn trỏ nhầm nút. Quay lại nút cũ
+        còn được thêm một thứ: 4 audio của nó đã nằm trong cache, ôn bù ra tiếng ngay.
+
+        S7 không bị đụng tới: luật chỉ THÊM một lượt, không bao giờ bỏ qua nút nào.
+        """
+        j, ma, nut_on, tt, r = kh["j"], kh["ma"], kh["nut_on"], kh["tt"], kh["r"]
         dk = r["dieu_kien"]
         self.log("LUAT", ma, f"{dk['truong']}={tt.get(dk['truong'])}",
                  f"→ ôn bù nút {nut_on} (lần {self.luat.so_lan(ma, nut_on)}/{r.get('max_lap')})")
@@ -453,44 +671,53 @@ class Phien:
         nut = self.nut_ds[i]
         t0 = time.monotonic()
         self.log("SUY_DOAN", nut["id"], "bắt đầu sinh 3 nhánh", models.GEN_MODEL)
-        raw = await models.llm(models.GEN_MODEL, prompt_sinh(nut), json_out=True, max_tokens=2048)
+        raw = await models.llm(models.GEN_MODEL, prompt_sinh(nut, self.ca), json_out=True, max_tokens=2048)
         loi = json.loads(raw)
         t_llm = (time.monotonic() - t0) * 1000
         chu = {
             "dung": f"{loi['dung']} {self.cau_ke(i)}",
             "sai": loi["sai"],
-            "sai2": f"Chưa đúng lắm. Nghe kỹ nhé: {nut['muc_tieu'].rstrip('.')}. Bạn nói lại nào: {nut['muc_tieu']}",
+            "sai2": cau_sai2(nut["muc_tieu"], self.xh),
             "lac_de": loi["lac_de"],
+            # Hai bậc của thang hỗ trợ (#63): chữ tất định, KHÔNG qua LLM — chỉ thêm TTS (cache theo chữ,
+            # nên chỉ người học đầu tiên của nút trả tiền, và `ham_nong` có thể trả trước).
+            "cham": cau_cham(nut["muc_tieu"], self.xh),
+            "cham2": cau_cham2(nut["muc_tieu"], self.xh),
         }
         self.log("SUY_DOAN", nut["id"], f"LLM xong {t_llm:.0f} ms",
                  *(f"{k}=«{v[:60]}…»" if len(v) > 60 else f"{k}=«{v}»" for k, v in chu.items()))
         mp3s = await asyncio.gather(*(tts_cache(v, self.log, f"{nut['id']}/{k}") for k, v in chu.items()))
         self.log("SUY_DOAN", nut["id"], f"SẴN SÀNG sau {(time.monotonic() - t0) * 1000:.0f} ms",
-                 "4 audio nằm chờ")
+                 f"{len(chu)} audio nằm chờ")
         return dict(zip(chu, zip(chu.values(), mp3s)))
 
     # ---- bắt đầu ----------------------------------------------------------
 
     async def bat_dau(self):
-        self.lan_sai = 0
+        self.lan_sai = self.ket = 0
         self.suy_doan(self.i)                  # chạy ngầm trong lúc bot chào
         nut = self.nut_ds[self.i]
         self.log("NUT", nut["id"], nut["tinh_huong"], f"mục tiêu «{nut['muc_tieu']}»",
                  "mở lại phiên" if self.i else "")
         mp3 = await tts_cache(nut["bot"], self.log, f"{nut['id']}/mo_bai")
-        return {"type": "bot", "text": nut["bot"], "nut": nut["id"], "nhanh": "mo_bai"}, mp3
+        return {"type": "bot", "text": nut["bot"], "nut": nut["id"], "nhanh": "mo_bai",
+                "muc_tieu": nut["muc_tieu"]}, mp3
 
     async def nhac(self):
         """Im 10 s sau khi bot nói xong: nhắc ngắn, đọc lại câu mục tiêu."""
         nut = self.nut()
-        text = f"Bạn còn đó không? Mình nói lại nhé: {nut['muc_tieu']}"
+        self.ket += 1                  # im lặng cũng là một lượt chưa đúng trong thang hỗ trợ
+        text = cau_nhac(nut["muc_tieu"], self.xh)
         self.log("NHAC", nut["id"], f"im {NHAC_SAU} s", f"«{text}»")
-        return {"type": "bot", "text": text, "nut": nut["id"], "nhanh": "nhac"}, await tts_cache(text, self.log, f"{nut['id']}/nhac")
+        return {"type": "bot", "text": text, "nut": nut["id"], "nhanh": "nhac",
+                "muc_tieu": nut["muc_tieu"]}, await tts_cache(text, self.log, f"{nut['id']}/nhac")
 
     async def tam_nghi(self):
         """Im 30 s: đóng phiên, giữ lại nút đang học để mở lại."""
         self.log("TAM_NGHI", self.nut()["id"], f"im {TAM_NGHI_SAU} s", "đóng phiên, giữ nút để mở lại")
-        return {"type": "bot", "text": TAM_NGHI, "nut": self.nut()["id"], "nhanh": "tam_nghi"}, await tts_cache(TAM_NGHI, self.log, "tam_nghi")
+        text = cau_tam_nghi(self.xh)
+        return {"type": "bot", "text": text, "nut": self.nut()["id"], "nhanh": "tam_nghi",
+                "muc_tieu": self.nut()["muc_tieu"]}, await tts_cache(text, self.log, "tam_nghi")
 
     # ---- một lượt của người học --------------------------------------------
 
@@ -520,6 +747,8 @@ class Phien:
         state = {"cau_muc_tieu": nut["muc_tieu"],
                  "cach_noi_khac_van_dung": nut.get("chap_nhan", []),
                  "nguoi_hoc_vua_noi": noi}
+        if self.xh != XUNG_HO_MAC_DINH:      # cùng thông tin với `prompt_phan_loai`: hai đường phải cùng luật
+            state["nguoi_hoc_tu_xung"] = self.xh["hoc_vien"]
 
         async def duong_jev():
             nhan, tin = await models.jev_chon(state, TIEU_CHI, HUONG_DAN)
@@ -528,7 +757,7 @@ class Phien:
             return "jev", nhan, tin
 
         async def duong_llm():
-            raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi), max_tokens=64)
+            raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi, self.xh), max_tokens=64)
             r = raw.strip().lower().replace(" ", "_")
             nhan = next((n for n in NHAN if r.startswith(n)), None)
             if not nhan:
@@ -572,6 +801,8 @@ class Phien:
         ti_le = self.khop_chuoi(noi)
         if ti_le is not None:
             return "dung", f"khop_chuoi({ti_le:.2f})", 0.0
+        if la_can_giup(noi):
+            return "lac_de", "can_giup(luật tất định)", 0.0
         if not LATIN.search(noi):
             # STT từng trả «तुम हटवा» cho một tiếng ồn → LLM chấm "sai" oan. Không Latin = không nghe rõ.
             return "lac_de", "chữ không Latin, coi là không nghe rõ", 0.0
@@ -581,7 +812,7 @@ class Phien:
 
         t0 = time.monotonic()
         try:
-            raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi), max_tokens=64)
+            raw = await models.llm(models.CLASSIFY_MODEL, prompt_phan_loai(nut, noi, self.xh), max_tokens=64)
         except Exception as e:
             # Mọi model đều hỏng. FR-BOT-062: dùng phản hồi dự phòng an toàn chứ đừng để
             # lượt học bay mất. `lac_de` là nhãn an toàn nhất — audio đã sinh sẵn, và bot
@@ -610,31 +841,54 @@ class Phien:
         self.log("STT" if stt_cach != "gõ chữ" else "CHU", nut["id"], f"sau thả nút {stt_ms:.0f} ms", stt_cach, f"«{noi}»")
 
         som = None
-        if self.khop_chuoi(noi) is None and LATIN.search(noi):
+        if self.khop_chuoi(noi) is None and LATIN.search(noi) and not la_can_giup(noi):
             # Đoán trước đường đầy đủ SONG SONG với phân loại: ra `khac` thì câu trả lời đã sẵn
             # (tiết kiệm ~1 s), ra nhãn khác thì huỷ — tốn một lệnh flash-lite ~0,0001 $.
-            som = asyncio.create_task(models.llm(models.DU_PHONG_MODEL, prompt_du_phong(nut, noi), max_tokens=512))
+            som = asyncio.create_task(models.llm(models.DU_PHONG_MODEL, prompt_du_phong(nut, noi, self.ca), max_tokens=512))
         nhan, cach, pl_ms = await self.phan_loai(noi)
         self.log("PHAN_LOAI", nut["id"], nhan, cach, f"{pl_ms:.0f} ms")
         if som is not None and nhan != "khac":
             som.cancel()
 
+        # Ôn bù chỉ xét sau lượt ĐÚNG ở nút thường. Sau `doi_cau` thì không: người học vừa xin bỏ
+        # câu này, kéo họ quay lại chính nó ngay là làm ngược điều họ nói.
+        sai_truoc = self.lan_sai           # giữ lại: ôn bù cần biết đã sai mấy lần MỚI đúng
+        # Thang hỗ trợ (#63): đếm lượt KHÔNG đúng liên tiếp ở nút (kể cả lần im lặng đã nhắc).
+        # Bậc 1 lời sinh sẵn như cũ; bậc 2–3 đọc chậm theo cụm (chữ tất định, TTS đã sinh sẵn);
+        # tới `GIOI_HAN_KET` thì bot TỰ qua câu — nhắc y nguyên mãi là ngõ cụt với bé nhỏ.
+        n_ket = self.ket + 1 if nhan in ("sai", "lac_de") else 0
+        giup = nhan == "lac_de" and la_can_giup(noi)
+        qua_cau = n_ket >= GIOI_HAN_KET
+        on = self._hoi_on(nut, sai_truoc, nhan) if nhan == "dung" and self._chen_ve is None else None
+
         trung, them = False, None
-        if nhan == "nghe_lai":                            # đọc lại yêu cầu của nút: audio đã có từ đầu
+        text_nut = nut["id"]               # nút mà lời phát ra đang nói về (đổi khi lượt này kích ôn bù)
+        if on is not None:                 # khen rồi dẫn thẳng sang nút ôn: ghép hai MP3 đã có, 0 ms
+            nut_on = self.nut_ds[on["j"]]
+            text, text_nut, trung = f"{cau_on_bu(self.xh)} {nut_on['bot']}", nut_on["id"], True
+            mp3 = await tts_cache(cau_on_bu(self.xh), self.log, "on_bu") + \
+                  await tts_cache(nut_on["bot"], self.log, f"{nut_on['id']}/mo_bai")
+        elif qua_cau:                                     # bé kẹt quá lâu: qua nút kế bằng đường `doi_cau`
+            text, mp3 = await self._ghep_qua_nut(cau_qua_cau(self.xh), "qua_cau")
+            trung = True
+        elif nhan == "nghe_lai":                            # đọc lại yêu cầu của nút: audio đã có từ đầu
             text, trung = nut["bot"], True
             mp3 = await tts_cache(text, self.log, f"{nut['id']}/mo_bai")
         elif nhan == "doi_cau":                           # qua nút kế: ghép hai MP3 đã có, không TTS mới
-            text = f"{DOI_CAU} {self.cau_ke(self.i)}"
-            ke = self.nut_ds[self.i + 1]["id"] if self.i + 1 < len(self.nut_ds) else "ket"
-            mp3 = await tts_cache(DOI_CAU, self.log, "doi_cau") + \
-                  await tts_cache(self.cau_ke(self.i), self.log, f"{ke}/mo_bai")
+            text, mp3 = await self._ghep_qua_nut(cau_doi_cau(self.xh), "doi_cau")
             trung = True
         elif nhan == "khac":                              # đường đầy đủ, nhưng KHÔNG bắt chờ:
-            text = DEM_KHAC                               # câu đệm cache phát ngay, câu trả lời tới nối sau
-            mp3 = await tts_cache(DEM_KHAC, self.log, "dem_khac")
+            text = cau_dem_khac(self.xh)                  # câu đệm cache phát ngay, câu trả lời tới nối sau
+            mp3 = await tts_cache(text, self.log, "dem_khac")
             them = self.du_phong(nut, noi, som)
         else:
-            khoa = "sai2" if nhan == "sai" and self.lan_sai >= 1 else nhan
+            b = min(max(n_ket, 1), 3) - 1
+            if nhan == "sai":
+                khoa = ("sai", "sai2", "cham2")[b]
+            elif nhan == "lac_de":                       # «không biết» đi thẳng bậc đọc chậm, không nhắc «quay lại bài»
+                khoa = (("cham", "cham2", "cham2") if giup else ("lac_de", "cham", "cham2"))[b]
+            else:
+                khoa = nhan
             self.suy_doan(self.i)
             task = self.nhanh[self.i]
             if not task.done():
@@ -647,7 +901,8 @@ class Phien:
                 trung = True
             except Exception as e:               # suy đoán hỏng → đường đầy đủ
                 self.log("LOI", nut["id"], f"suy đoán hỏng: {e!r}", "→ dự phòng")
-                text, mp3, cach = DEM_KHAC, await tts_cache(DEM_KHAC, self.log, "dem_khac"), "du_phong"
+                text = cau_dem_khac(self.xh)
+                mp3, cach = await tts_cache(text, self.log, "dem_khac"), "du_phong"
                 them = self.du_phong(nut, noi, som)
 
         tong = (time.monotonic() - t0) * 1000
@@ -663,6 +918,8 @@ class Phien:
         ban_ghi = {"luc": kho.bay_gio(), "nut": nut["id"], "nguoi": noi,
                    "nhan": nhan, "trung": trung, "tong_ms": round(tong),
                    "ban": self.ban, "cach": cach}
+        if qua_cau:
+            ban_ghi["tu_qua"] = True       # nút này bé chưa qua được: so_lieu / ôn tập nhìn vào đây
         if self._chen_ve is not None:
             ban_ghi["on_bu"] = True
         if self.on_tap:
@@ -670,9 +927,8 @@ class Phien:
         self.lich_su.append(ban_ghi)
 
         ket_thuc = False
-        if nhan in ("dung", "doi_cau"):
-            sai_truoc = self.lan_sai       # giữ lại: `_re_nhanh` cần biết đã sai mấy lần MỚI đúng
-            self.lan_sai = 0
+        if nhan in ("dung", "doi_cau") or qua_cau:
+            self.lan_sai = self.ket = 0
             if self._chen_ve is not None:
                 # Vừa xong nút ôn bù. KHÔNG hỏi `xong_nut()` lần nữa — bộ điều phối đã nhích
                 # con trỏ từ trước khi rẽ, hỏi thêm lần nữa là nhảy cóc mất một nút.
@@ -686,7 +942,8 @@ class Phien:
                     self.i = ke if ke is not None else len(self.nut_ds)
                 else:
                     self.i += 1
-                self._re_nhanh(nut, sai_truoc)
+                if on is not None:
+                    self._ap_on(on)
             if self.i < len(self.nut_ds):
                 self.suy_doan(self.i)          # chạy ngầm trong lúc người học nghe khen + yêu cầu mới
                 ke = self.nut_ds[self.i]
@@ -694,29 +951,51 @@ class Phien:
             else:
                 ket_thuc = True
                 self.log("KET_THUC", "hết bài")
-        elif nhan == "sai":
-            self.lan_sai += 1
+        elif nhan in ("sai", "lac_de"):
+            self.ket = n_ket
+            if nhan == "sai":
+                self.lan_sai += 1
 
         self.ghi_tien_do(ket_thuc, ban_ghi)
         # Student State: năng lực + lỗi hay mắc + hàng đợi Leitner. Lỗi ghi theo
         # `loi_thuong_gap` của nút — đây là giới hạn đã biết của concept (nhánh `sai` sinh
         # TRƯỚC khi biết sai chỗ nào), không phải lỗi thật vừa xảy ra.
         self.soi_canh_bao(nut, nhan, tong)
-        kho.cap_nhat_hoc(self.hoc_vien, self.ma_sp, nut["id"], nhan,
+        if qua_cau:
+            cb = kho.them_canh_bao("al_b06", "Lặp lại / treo hội thoại",
+                                   f"kẹt {n_ket} lượt liên tiếp ở nút {nut['id']}, bot đã tự qua câu",
+                                   self.hoc_vien, self.ma_sp, nut["id"])
+            self.log("CANH_BAO", cb["ma"], cb["muc"], cb["chi_tiet"])
+        # Tự qua câu = nút CHƯA vững: ghi như một lần sai để vào hàng ôn Leitner (hộp 0, ôn sớm nhất).
+        kho.cap_nhat_hoc(self.hoc_vien, self.ma_sp, nut["id"], "sai" if qua_cau else nhan,
                          loi_mac=(nut.get("loi_thuong_gap") or [None])[0] if nhan == "sai" else None,
                          log=self.log)
 
         do = {"type": "do", "stt_ms": round(stt_ms), "stt_cach": stt_cach, "phan_loai_ms": round(pl_ms),
-              "tong_ms": round(tong), "nhanh": nhan, "cach": "du_phong" if nhan == "khac" else cach, "trung": trung}
-        bot = {"type": "bot", "text": text, "nut": nut["id"], "nhanh": nhan}
+              "tong_ms": round(tong), "nhanh": nhan, "cach": "du_phong" if nhan == "khac" else cach, "trung": trung,
+              "ket": n_ket}
+        nhanh_bot = ("on_bu" if on is not None else "tu_qua" if qua_cau
+                     else "ho_tro" if nhan in ("sai", "lac_de") and khoa in ("cham", "cham2") else nhan)
+        # `muc_tieu` = câu tiếng Anh học viên phải nói TIẾP THEO (sau khi đã nhích con trỏ), để UI hiện
+        # thẻ lớn. Hết bài thì rỗng. Lượt `khac` / `nghe_lai` / sai thì vẫn là câu của nút hiện tại.
+        bot = {"type": "bot", "text": text, "nut": text_nut, "nhanh": nhanh_bot,
+               "muc_tieu": self.nut_ds[self.i]["muc_tieu"] if self.i < len(self.nut_ds) else ""}
         return noi, do, bot, mp3, ket_thuc, them
+
+    async def _ghep_qua_nut(self, cau_dau: str, ten: str):
+        """Lời qua câu + lời mở nút kế → (chữ, MP3). Ghép byte hai MP3 đã có, không TTS mới
+        (an toàn với MP3 CBR cùng cấu hình từ cùng một API — xem CLAUDE.md)."""
+        ke = self.nut_ds[self.i + 1]["id"] if self.i + 1 < len(self.nut_ds) else "ket"
+        mp3 = await tts_cache(cau_dau, self.log, ten) + \
+              await tts_cache(self.cau_ke(self.i), self.log, f"{ke}/mo_bai")
+        return f"{cau_dau} {self.cau_ke(self.i)}", mp3
 
     async def du_phong(self, nut, noi, som=None):
         """Câu trả lời cho câu hỏi ngoài dự đoán, yield (câu, mp3) theo thứ tự.
         LLM viết xong (~1 s) → tách câu → TTS MỌI câu song song → trả câu nào xong trước theo đúng thứ tự.
         Stream của Gemini không về dần thật (chữ đầu 908 ms, xong 999 ms) nên không stream LLM."""
         t0 = time.monotonic()
-        text = await (som if som is not None else models.llm(models.DU_PHONG_MODEL, prompt_du_phong(nut, noi), max_tokens=512))
+        text = await (som if som is not None else models.llm(models.DU_PHONG_MODEL, prompt_du_phong(nut, noi, self.ca), max_tokens=512))
         t_llm = (time.monotonic() - t0) * 1000           # ≈0 nếu đã đoán trước xong trong lúc phân loại
         cau = [c.strip() for c in CAU.split(text) if c.strip()]
         # câu quá ngắn thì gộp với câu sau cho TTS đọc khỏi cụt

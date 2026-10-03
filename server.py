@@ -381,7 +381,7 @@ class KetNoi:
                 # nhưng KHÔNG đọc lại câu yêu cầu — người học vừa nghe nó xong, đọc lại là
                 # bot tự nhiên lặp lời mỗi 5 phút.
                 self.phien.log("NOI_LAI", bot["nut"], "kết nối bị cắt, nối lại im lặng")
-                await self.gui({"type": "noi_lai", "nut": bot["nut"]})
+                await self.gui({"type": "noi_lai", "nut": bot["nut"], "muc_tieu": bot["muc_tieu"]})
             else:
                 await self.gui(bot, mp3)
         elif self.phien is None:
@@ -479,10 +479,14 @@ class Admin:
                 if loi:
                     return await self.gui({"type": "loi", "text": "Khối L2 không hợp lệ:\n"
                                                                  + "\n".join("• " + e for e in loi)})
+            if "xung_ho" in sp:                # tuỳ chọn: thiếu thì engine dùng mình/bạn; `soan.kiem` không đòi
+                sp["xung_ho"], loi = engine.chuan_xung_ho(sp["xung_ho"])
+                if loi:
+                    return await self.gui({"type": "loi", "text": "\n".join(loi)})
             cu.update({k: sp[k] for k in ("ma", "ten", "master_prompt", "so_nut", "bac",
                                           "nhom", "khoi", "kieu", "linh_vuc", "ngon_ngu_nguon",
                                           "phuong_phap_mac_dinh", "diem_kiem_chua_dich", "an_toan",
-                                          "doi_tuong", "tai_lieu") if k in sp})
+                                          "doi_tuong", "tai_lieu", "xung_ho") if k in sp})
             if cu.get("kieu") == "kien_thuc":
                 if cu.get("linh_vuc") and cu["linh_vuc"] not in kien_thuc.LINH_VUC:
                     return await self.gui({"type": "loi", "text": f"Lĩnh vực: {', '.join(kien_thuc.LINH_VUC)}"})
@@ -511,6 +515,7 @@ class Admin:
                 self.log("KHOI", c)
             try:
                 gt = await soan.sinh(hn, int(sp.get("so_nut") or 8), log=self.log,
+                                     xung_ho=engine.chuan_xung_ho(sp.get("xung_ho"))[0],
                                      bao=lambda t: self.gui({"type": "dang", "text": t}))
             except Exception as e:
                 self.log("SINH", sp["ma"], f"HỎNG sau {(time.monotonic() - t0) * 1000:.0f} ms",
@@ -576,7 +581,7 @@ class Admin:
                 return await self.gui({"type": "loi", "text": "Chưa có giáo trình để hâm nóng"})
             await self.gui({"type": "dang", "text": "Đang tổng hợp trước lời mở của từng nút…"})
             try:
-                kq = await engine.ham_nong(sp["giaotrinh"], self.log)
+                kq = await engine.ham_nong(sp["giaotrinh"], self.log, engine.ca_tinh_tu_sp(sp))
             except Exception as e:
                 return await self.gui({"type": "loi", "text": f"Hâm nóng hỏng: {e}"})
             await self.gui({"type": "da_luu", "sp": sp,
@@ -717,7 +722,8 @@ class Admin:
             sp = kho.doc_sp(m["ma"])
             if not sp or not (sp.get("giaotrinh") or {}).get("nut"):
                 return await self.gui({"type": "loi", "text": "Chưa có giáo trình để chạy thử"})
-            self.thu = engine.Phien(sp["giaotrinh"], hoc_vien=None, ma_sp=None)
+            self.thu = engine.Phien(sp["giaotrinh"], hoc_vien=None, ma_sp=None,
+                                    ca_tinh=engine.ca_tinh_tu_sp(sp))      # chạy thử cũng nói đúng giọng của sản phẩm
             self.log("THU", m["ma"], "mở phiên chạy thử", f"{len(sp['giaotrinh']['nut'])} nút")
             bot, _mp3 = await self.thu.bat_dau()
             await self.gui({"type": "thu_bot", "text": bot["text"], "nut": bot["nut"],

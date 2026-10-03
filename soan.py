@@ -15,7 +15,7 @@ import khoi
 import models
 
 
-def prompt_soan(master, so_nut: int, loi_lan_truoc: list[str] | None = None) -> str:
+def prompt_soan(master, so_nut: int, loi_lan_truoc: list[str] | None = None, xung_ho: dict | None = None) -> str:
     """`master` là bộ khối đã hợp nhất (danh sách) hoặc chuỗi cũ — nhận cả hai.
 
     Nhận cả hai vì sản phẩm sinh trước 23/09 giữ master prompt dạng chuỗi, và bắt chúng đổi
@@ -23,6 +23,10 @@ def prompt_soan(master, so_nut: int, loi_lan_truoc: list[str] | None = None) -> 
     """
     if isinstance(master, list):
         master = khoi.thanh_van(master)
+    # Xưng hô của sản phẩm (#64): không nói ra thì `bot` luôn «Bạn tới quầy…», kể cả bài cho bé 6 tuổi.
+    xh = ""
+    if xung_ho and xung_ho.get("bot") and xung_ho.get("hoc_vien"):
+        xh = f'\n   Xưng hô trong `bot`: bot tự xưng "{xung_ho["bot"]}", gọi học viên là "{xung_ho["hoc_vien"]}".'
     vet = ""
     if loi_lan_truoc:
         vet = ("\n\nBẢN TRƯỚC BẠN TRẢ VỀ BỊ TỪ CHỐI vì các lỗi sau. Sửa hết rồi trả lại bản đầy đủ:\n"
@@ -60,7 +64,7 @@ RÀNG BUỘC BẮT BUỘC — sai một điều là cả giáo trình bị từ 
    phải mô tả, không dùng dấu ngoặc vuông hay chỗ trống để điền.
 3. `bot` phải CHỨA NGUYÊN VĂN chuỗi trong `muc_tieu` — chép lại y hệt từng ký tự, kể cả dấu
    câu. Học viên nghe bot mới biết phải nói gì.
-4. `bot` nói bằng tiếng Việt (câu mẫu ngoại ngữ nằm trong đó), giọng thân thiện, 2-4 câu.
+4. `bot` nói bằng tiếng Việt (câu mẫu ngoại ngữ nằm trong đó), giọng thân thiện, 2-4 câu.{xh}
 5. `chap_nhan`: 2-4 cách nói khác vẫn tính đúng. Không lặp lại y hệt `muc_tieu`.
 6. `loi_thuong_gap`: 2-3 lỗi phát âm hoặc ngữ pháp người Việt hay mắc Ở ĐÚNG CÂU NÀY.
 7. Các nút xếp theo một mạch tình huống có thật, độ khó tăng dần.
@@ -141,7 +145,7 @@ def kiem(gt) -> list[str]:
     return loi
 
 
-async def sinh(master, so_nut: int, log=print, bao=None) -> dict:
+async def sinh(master, so_nut: int, log=print, bao=None, xung_ho: dict | None = None) -> dict:
     """Master prompt → giáo trình đã qua kiểm. Hỏng thì raise, KHÔNG trả bản lỗi.
 
     Thử lại đúng một lần, kèm danh sách lỗi vào prompt — LLM sửa được lỗi schema rất tốt
@@ -152,7 +156,7 @@ async def sinh(master, so_nut: int, log=print, bao=None) -> dict:
         log("SOAN", f"lần {lan}", models.SOAN_MODEL, f"{so_nut} nút")
         if lan == 2 and bao:
             await bao(f"Bản đầu không đạt ({len(loi)} lỗi schema) — đang sinh lại lần hai…")
-        raw = await models.llm_soan(prompt_soan(master, so_nut, loi))
+        raw = await models.llm_soan(prompt_soan(master, so_nut, loi, xung_ho))
         try:
             gt = json.loads(raw)
         except Exception as e:

@@ -207,3 +207,72 @@ def test_bo_luat_rong_thi_khong_bao_gio_chen():
         await p.luot("câu 1.")
         assert p.nut()["id"] == "n02", "bộ luật rỗng thì đi thẳng"
     te.kich_ban(kb)
+
+
+# ---------------------------------------------------------------- #62: lượt kích ôn bù nói về nút ôn
+
+async def _sai_sai_dung(p):
+    """sai, sai, rồi đúng ở n01 → luật mặc định kích ôn bù. Trả kết quả lượt kích.
+    Là coroutine để gọi trong CÙNG event loop với các lượt sau (xem `te.kich_ban`)."""
+    await p.bat_dau()
+    NHAN[0] = "sai"
+    await p.luot("nói bậy")
+    await p.luot("nói bậy")
+    NHAN[0] = "dung"
+    return await p.luot("câu 1.")
+
+
+def test_luot_kich_on_bu_doc_nut_on_chu_khong_doc_nut_ke():
+    """#62: nhánh `dung` sinh sẵn đã ghép lời mở n02; ôn bù lại kéo về n01 ⇒ nghe B, bị chấm A."""
+    p = engine.Phien(gt(3))
+    _noi, do, bot, mp3, _het, _them = te.kich_ban(lambda: _sai_sai_dung(p))
+    assert p.nut()["id"] == "n01", "ôn bù phải quay về nút yếu"
+    assert bot["nut"] == "n01" and bot["nhanh"] == "on_bu"
+    assert "câu 1." in bot["text"] and "câu 2." not in bot["text"], \
+        "lời phát ra phải dẫn sang nút ôn, không được mở nút kế"
+    assert engine.ON_BU in bot["text"]
+    assert do["trung"] is True and do["tong_ms"] < 50, "ôn bù vẫn phải 0 ms (ghép MP3 có sẵn)"
+    assert mp3 == b"MP3:" + engine.ON_BU[:20].encode() + b"MP3:" + nut(1)["bot"][:20].encode()
+
+
+def test_luot_sau_on_bu_cham_theo_nut_on_roi_ve_dung_cho():
+    p = engine.Phien(gt(3))
+
+    async def kb():
+        await _sai_sai_dung(p)
+        assert p.khop_chuoi("câu 2.") is None, "đang ôn n01: câu của n02 không được tính đúng"
+        assert p.khop_chuoi("câu 1.") is not None
+        NHAN[0] = "dung"
+        _n, _d, bot, *_ = await p.luot("câu 1.")
+        assert p.nut()["id"] == "n02", "xong ôn bù thì về n02, không nhảy cóc"
+        assert "câu 2." in bot["text"] and bot["nhanh"] == "dung"
+    te.kich_ban(kb)
+
+
+def test_dung_ngay_lan_dau_khong_on_bu_van_doc_nut_ke():
+    """Không kích ôn bù thì giữ nguyên hành vi cũ: khen + mở nút kế bằng nhánh sinh sẵn."""
+    p = engine.Phien(gt(3))
+
+    async def kb():
+        await p.bat_dau()
+        NHAN[0] = "dung"
+        return await p.luot("câu 1.")
+    _n, _d, bot, *_ = te.kich_ban(kb)
+    assert bot["nhanh"] == "dung" and bot["nut"] == "n01" and "câu 2." in bot["text"]
+    assert p.nut()["id"] == "n02"
+
+
+def test_doi_cau_khong_keo_nguoc_ve_nut_vua_xin_bo():
+    """Sai 2 lần rồi xin đổi câu: không được ôn bù chính câu đó (làm ngược lời xin, lại đọc nhầm nút)."""
+    p = engine.Phien(gt(3))
+
+    async def kb():
+        await p.bat_dau()
+        NHAN[0] = "sai"
+        await p.luot("bậy")
+        await p.luot("bậy")
+        NHAN[0] = "doi_cau"
+        _n, _d, bot, *_ = await p.luot("đổi câu khác đi")
+        return bot
+    bot = te.kich_ban(kb)
+    assert p.nut()["id"] == "n02" and "câu 2." in bot["text"]
