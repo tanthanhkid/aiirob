@@ -43,7 +43,7 @@ def test_mac_dinh_giong_het_cau_cu_nen_cache_audio_khong_mat():
     assert engine.cau_nhac("X.") == "Bạn còn đó không? Mình nói lại nhé: X."
     assert engine.cau_sai2("Hello.") == "Chưa đúng lắm. Nghe kỹ nhé: Hello. Bạn nói lại nào: Hello."
     assert engine.ON_BU == "Giỏi lắm! Mình với bạn ôn lại câu này nhé."
-    assert engine.QUA_CAU == "Không sao, mình học câu khác rồi quay lại sau nhé."
+    assert engine.QUA_CAU == "Không sao đâu bạn, mình học câu khác rồi quay lại sau nhé."
 
 
 def _moi_cau_co_dinh(xh, mt="Can I see the menu, please?"):
@@ -62,9 +62,12 @@ def _tu_viet(c, mt):
 
 def test_moi_cau_co_dinh_theo_xung_ho_khong_sot_minh_ban():
     mt = "Can I see the menu, please?"
+    # "mình" bao gồm (cô và con cùng nghỉ / cùng học) là đúng tiếng Việt — đổi thành "cô" thì sai
+    # nghĩa ("cô học câu khác"), gặp ở lần chạy thử 03/10. Chỉ hai câu đó được giữ "mình".
     for ten, c in _moi_cau_co_dinh(CO_CON, mt).items():
         tu = {w.lower() for w in _tu_viet(c, mt)}
-        assert not tu & {"mình", "bạn"}, (ten, c)
+        cam = {"bạn"} if ten in ("tam_nghi", "qua_cau") else {"mình", "bạn"}
+        assert not tu & cam, (ten, c)
         assert tu & {"cô", "con"}, (ten, c)
 
 
@@ -126,7 +129,7 @@ def test_moi_loi_bot_trong_phien_nghe_theo_co_con():
         return nhac, tn, dem, sai2, doi
     nhac, tn, dem, sai2, doi = kich_ban(m)
     assert nhac.startswith("Con còn đó không? Cô nói lại nhé")
-    assert tn.startswith("Cô tạm nghỉ") and "con bấm" in tn
+    assert tn.startswith("Mình tạm nghỉ") and "con bấm" in tn
     assert dem == "Để cô xem nào."
     assert "Con nói lại nào" in sai2
     assert doi.startswith("Được rồi, cô đổi câu khác nhé.")
@@ -150,7 +153,7 @@ def test_on_bu_va_tu_qua_cung_theo_xung_ho():
         return on, q
     on, q = kich_ban(m)
     assert on.startswith("Giỏi lắm! Cô với con ôn lại câu này nhé.")
-    assert q.startswith("Không sao, cô học câu khác rồi quay lại sau nhé.")
+    assert q.startswith("Không sao đâu con, mình học câu khác rồi quay lại sau nhé.")
 
 
 def test_suy_doan_sinh_san_dung_sai2_va_cham_theo_xung_ho():

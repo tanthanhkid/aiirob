@@ -96,7 +96,8 @@ def cau_dem_khac(xh=XUNG_HO_MAC_DINH):
 
 
 def cau_tam_nghi(xh=XUNG_HO_MAC_DINH):
-    return (f"{hoa(xh['bot'])} tạm nghỉ một chút nhé. Khi nào sẵn sàng, {xh['hoc_vien']} bấm "
+    # "Mình" = cả hai cùng nghỉ, không đổi theo xưng hô: "Cô tạm nghỉ" nghe như cô bỏ đi
+    return (f"Mình tạm nghỉ một chút nhé. Khi nào sẵn sàng, {xh['hoc_vien']} bấm "
             "Mở phiên học mới để học tiếp.")
 
 
@@ -105,6 +106,10 @@ def cau_nhac(muc_tieu: str, xh=XUNG_HO_MAC_DINH):
 
 
 def cau_sai2(muc_tieu: str, xh=XUNG_HO_MAC_DINH):
+    if xh != XUNG_HO_MAC_DINH:
+        # Sản phẩm có xưng hô riêng (bé): không nói "chưa đúng" — lượt `sai` nghĩa là bé ĐÃ cố nói
+        return (f"Gần đúng rồi! Nghe {xh['bot']} nói nhé: {muc_tieu.rstrip('.')}. "
+                f"{hoa(xh['hoc_vien'])} nói lại nào: {muc_tieu}")
     return f"Chưa đúng lắm. Nghe kỹ nhé: {muc_tieu.rstrip('.')}. {hoa(xh['hoc_vien'])} nói lại nào: {muc_tieu}"
 
 
@@ -115,7 +120,8 @@ def cau_on_bu(xh=XUNG_HO_MAC_DINH):
 
 def cau_qua_cau(xh=XUNG_HO_MAC_DINH):
     """Tự qua câu khi bé kẹt (#63)."""
-    return f"Không sao, {xh['bot']} học câu khác rồi quay lại sau nhé."
+    # "mình" = cô và con cùng học; "cô học câu khác" sai nghĩa (gặp ở lần chạy thử 03/10)
+    return f"Không sao đâu {xh['hoc_vien']}, mình học câu khác rồi quay lại sau nhé."
 
 
 DOI_CAU, DEM_KHAC, TAM_NGHI = cau_doi_cau(), cau_dem_khac(), cau_tam_nghi()      # bản mặc định
@@ -209,7 +215,8 @@ def cau_cham(muc_tieu: str, xh=XUNG_HO_MAC_DINH) -> str:
 
 def cau_cham2(muc_tieu: str, xh=XUNG_HO_MAC_DINH) -> str:
     """Bậc 3: cũng theo cụm nhưng đổi lời — nhắc y nguyên một câu mãi là cái bẫy của #63."""
-    return (f"Gần được rồi! {hoa(xh['bot'])} đọc lại nhé. {'… '.join(chia_cum(muc_tieu))} "
+    # Không khen "gần được rồi": bậc này thường tới sau "con không biết", khen là nói sai sự thật
+    return (f"Không sao đâu. {hoa(xh['bot'])} đọc lại nhé. {'… '.join(chia_cum(muc_tieu))} "
             f"{hoa(xh['hoc_vien'])} thử nói nào: {muc_tieu}")
 
 
