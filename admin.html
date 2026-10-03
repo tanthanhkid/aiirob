@@ -762,7 +762,8 @@
                     <span class="nh tron" id="hdTd" hidden></span>
                   </div>
                   <div class="lenh" role="toolbar" aria-label="Lệnh sản phẩm">
-                    <button class="chinh" id="bLuu">Lưu</button>
+                    <button class="chinh" id="bLuu" title="Lưu mục Thông tin (tên, nhóm, prompt, khối…). Kịch bản và nút lưu riêng bằng nút của chúng.">Lưu thông tin</button>
+                    <span class="nh dg" id="infoBan" hidden>Thông tin chưa lưu</span>
                     <span class="nhom-xb">
                       <button class="luc" id="bXb">Xuất bản…</button>
                       <button id="bHuyXb" hidden>Gỡ xuất bản…</button>
@@ -1340,7 +1341,11 @@
     }
     else if (m.type === "da_luu") {
       var cungSp = sp && m.sp && sp.ma === m.sp.ma;
-      sp = m.sp; veSp(); bao(m.text || "Đã lưu.", "ok"); guiWs({ type: "ds" }); khoa(false);
+      sp = m.sp; veSp(); guiWs({ type: "ds" }); khoa(false);
+      // «Lưu thông tin» KHÔNG lưu kịch bản đang sửa dở (server chỉ nhận trường Thông tin): nói rõ để khỏi tưởng đã lưu hết.
+      if (m.text) bao(m.text, "ok");
+      else if (cungSp && ktBan()) bao("Đã lưu thông tin. Kịch bản đang sửa vẫn CHƯA lưu — bấm «Lưu kịch bản».", "ok");
+      else bao("Đã lưu thông tin.", "ok");
       if (cungSp && laKt(sp) && kt.tab === "dich") ktHoiThieu();
     }
     else if (m.type === "da_sinh") {
@@ -1472,8 +1477,9 @@
     $("spDem").textContent = dsSp.length ? (n === dsSp.length ? dsSp.length + " sản phẩm" : n + " / " + dsSp.length + " sản phẩm") : "—";
     [].forEach.call($("dsSp").querySelectorAll(".sp"), function (e) {
       e.onclick = function () {
-        if (ktBan() && sp && e.dataset.ma !== sp.ma) {
-          xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: "Kịch bản của " + sp.ma + " có thay đổi chưa lưu. Bỏ và mở sản phẩm khác?", ok: "Bỏ và mở", kieu: "nguy", huy: "Ở lại sửa" }, function () { moSpTuDs(e.dataset.ma); });
+        var dd = sp && e.dataset.ma !== sp.ma ? suaDoSp() : "";
+        if (dd) {
+          xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: dd + " của " + sp.ma + " có thay đổi chưa lưu. Bỏ và mở sản phẩm khác?", ok: "Bỏ và mở", kieu: "nguy", huy: "Ở lại sửa" }, function () { moSpTuDs(e.dataset.ma); });
           return;
         }
         moSpTuDs(e.dataset.ma);
@@ -1490,7 +1496,35 @@
   });
 
   // ---------- một sản phẩm ----------
+  // ---- theo dõi «bẩn» của form Thông tin (giống kịch bản, #59/#106) ----
+  var infoGoc = null, infoMa = "";
+  /** Giá trị đang gõ ở mục Thông tin. `an_toan` bỏ ra: nó thuộc trạng thái kịch bản (ktBan) và đã được theo dõi ở đó. */
+  function infoSnap() { var d = spTuForm(); delete d.an_toan; return d; }
+  function infoBan() {
+    return !!sp && infoGoc !== null && infoMa === sp.ma && !$("form").hidden && JSON.stringify(infoSnap()) !== infoGoc;
+  }
+  function infoDoi() { var e = $("infoBan"); if (e) e.hidden = !infoBan(); }
+  /** Đặt lại các ô Thông tin từ bản nháp `d` (khi một lệnh khác làm vẽ lại form mà admin đang gõ dở). */
+  function infoPhuc(d) {
+    $("fTen").value = d.ten || ""; $("hdTen").textContent = d.ten || "(chưa đặt tên)";
+    if (d.so_nut != null && !$("fSoNut").disabled) $("fSoNut").value = d.so_nut;
+    $("fMp").value = d.master_prompt || ""; $("fNhom").value = d.nhom || "";
+    veBangKhoi($("spKhoi"), d.khoi, "L2");
+    if (d.kieu === "kien_thuc") {
+      $("fLv").value = d.linh_vuc; $("fNguon").value = d.ngon_ngu_nguon;
+      $("fPpMd").value = d.phuong_phap_mac_dinh; $("fChuaDich").value = d.diem_kiem_chua_dich;
+      $("fDoiTuong").value = d.doi_tuong || ""; $("fTaiLieu").value = d.tai_lieu || "";
+    } else if (d.xung_ho) { $("fXhBot").value = d.xung_ho.bot; $("fXhHv").value = d.xung_ho.hoc_vien; }
+  }
+  /** Mô tả những gì đang sửa dở ở sản phẩm hiện tại ("" nếu không có). */
+  function suaDoSp() {
+    var l = [];
+    if (infoBan()) l.push("Thông tin");
+    if (ktBan()) l.push("Kịch bản");
+    return l.join(" và ");
+  }
   function veSp() {
+    var giu = infoBan() ? infoSnap() : null;       // vẽ lại cùng sản phẩm: đừng xoá chữ admin đang gõ dở
     skelSp(false); manCt(true);
     $("trong").hidden = true; $("form").hidden = false; $("theMoi").hidden = true;
     veFormKt();
@@ -1511,6 +1545,9 @@
     var xb = sp.trang_thai === "xuat_ban";
     $("bXb").hidden = xb; $("bHuyXb").hidden = !xb;
     veDauSp();
+    infoMa = sp.ma; infoGoc = JSON.stringify(infoSnap());     // gốc = giá trị server; nháp khác gốc thì vẫn «bẩn»
+    if (giu && JSON.stringify(giu) !== infoGoc) infoPhuc(giu);
+    infoDoi();
     veGt();
     veDs();
   }
@@ -1538,6 +1575,9 @@
     $("hdTd").textContent = td && td.ket_luan ? (dat ? "Thẩm định: đạt" : "Thẩm định: cần sửa") : "";
   }
   $("fTen").oninput = function () { if (sp) $("hdTen").textContent = $("fTen").value || "(chưa đặt tên)"; };
+  ["input", "change"].forEach(function (ev) {
+    $("form").addEventListener(ev, function (e) { if (!e.target.closest("#gt")) infoDoi(); });
+  });
 
   var moNut = {};        // ma sản phẩm -> {chỉ số nút: true} — giữ nút đang mở qua các lần vẽ lại
 
@@ -1811,7 +1851,7 @@
   /** Có gì đang sửa dở? (chuỗi mô tả để hỏi) — rỗng nếu không. */
   function dangSuaDo() {
     if (tab === "nh" && nhBan()) return "nhóm " + nhom.ma;
-    if (tab === "sp" && ktBan()) return "sản phẩm " + sp.ma;
+    if (tab === "sp" && sp && suaDoSp()) return "sản phẩm " + sp.ma + " (" + suaDoSp().toLowerCase() + ")";
     return "";
   }
   window.addEventListener("beforeunload", function (e) { if (dangSuaDo()) { e.preventDefault(); e.returnValue = ""; } });
@@ -1926,8 +1966,8 @@
   // Tạo mới bằng thẻ trong trang (không dùng prompt()): server đòi có TÊN ngay lúc tạo, và loại
   // khoá phải chọn trước khi có bài — sau đó không đổi được nữa.
   $("moi").onclick = function () {
-    if (ktBan()) {
-      xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: "Kịch bản đang sửa có thay đổi chưa lưu. Bỏ và tạo sản phẩm mới?", ok: "Bỏ và tạo mới", kieu: "nguy", huy: "Ở lại sửa" }, moiMo);
+    if (suaDoSp()) {
+      xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: suaDoSp() + " đang sửa có thay đổi chưa lưu. Bỏ và tạo sản phẩm mới?", ok: "Bỏ và tạo mới", kieu: "nguy", huy: "Ở lại sửa" }, moiMo);
       return;
     }
     moiMo();
@@ -1955,8 +1995,8 @@
       var on = $("dsSp").querySelector(".sp.on");
       if (on) on.scrollIntoView({ block: "center" }); else window.scrollTo(0, 0);
     }
-    if (ktBan() && sp && $("theMoi").hidden) {
-      xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: "Kịch bản của " + sp.ma + " có thay đổi chưa lưu. Bỏ và quay lại danh sách?", ok: "Bỏ và quay lại", kieu: "nguy", huy: "Ở lại sửa" }, lui);
+    if (sp && $("theMoi").hidden && suaDoSp()) {
+      xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: suaDoSp() + " của " + sp.ma + " có thay đổi chưa lưu. Bỏ và quay lại danh sách?", ok: "Bỏ và quay lại", kieu: "nguy", huy: "Ở lại sửa" }, lui);
       return;
     }
     lui();
@@ -1997,7 +2037,7 @@
       // soạn kịch bản kiến thức gọi LLM (tốn tiền, ~vài chục giây) và THAY toàn bộ kịch bản + bỏ duyệt bản dịch
       var hoi = [];
       if (!(d.tai_lieu || "").trim()) hoi.push("Chưa có tài liệu nguồn — LLM không có số liệu nào để bám và dễ bịa.");
-      if (ktBan()) hoi.push("Kịch bản đang có thay đổi chưa lưu — soạn lại sẽ bỏ chúng.");
+      if (ktBan()) hoi.push("Kịch bản đang có thay đổi chưa lưu — soạn lại sẽ bỏ chúng.");   // Thông tin được lưu ngay trước khi soạn
       if (sp.giaotrinh && (sp.giaotrinh.nut || []).length) hoi.push("Soạn lại sẽ THAY toàn bộ kịch bản hiện có và BỎ DUYỆT mọi bản dịch (phải dịch, duyệt lại).");
       if (hoi.length) { xacNhan({ tieu: "Soạn lại kịch bản bằng LLM?", noi: hoi.concat(["Tốn tiền, mất vài chục giây. Vẫn soạn?"]), ok: "Vẫn soạn", kieu: "nguy" }, gui); return; }
     }
@@ -2043,7 +2083,7 @@
   $("bHamNong").onclick = function () { if (sp) { khoa(true); guiWs({ type: "ham_nong", ma: sp.ma }); } };
   $("bXb").onclick = function () {
     var ma = sp.ma;
-    xacNhan({ tieu: "Xuất bản «" + ma + "»?", noi: ["Học viên sẽ học được ngay bản đang lưu trên máy chủ."].concat(ktBan() ? ["Lưu ý: kịch bản đang sửa có thay đổi chưa lưu — phần đó chưa được xuất bản."] : []), ok: "Xuất bản", kieu: "luc" },
+    xacNhan({ tieu: "Xuất bản «" + ma + "»?", noi: ["Học viên sẽ học được ngay bản đang lưu trên máy chủ."].concat(suaDoSp() ? ["Lưu ý: " + suaDoSp().toLowerCase() + " đang sửa có thay đổi chưa lưu — phần đó chưa được xuất bản."] : []), ok: "Xuất bản", kieu: "luc" },
       function () { guiWs({ type: "xuat_ban", ma: ma, bat: true }); });
   };
   $("bHuyXb").onclick = function () {
