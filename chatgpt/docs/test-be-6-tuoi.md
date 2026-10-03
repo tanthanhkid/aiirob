@@ -224,3 +224,14 @@ có khi đã chứa đúng bản sửa.
     cách ChatGPT nói.
 23. **iPhone/iPad**: `python3 -m playwright install webkit` (WebKit 26 = engine Safari) + `p.devices["iPhone 15"]`,
     `["iPad (gen 7)"]`. Đo: lỗi JS, tràn ngang, ô < 16px (iOS tự phóng to), vùng bấm < 44px.
+
+### Vòng kiểm bổ sung (03/10 khuya): vai học viên thật, iPhone/iPad (WebKit), giọng nói thật trên web
+
+- Vai học viên thật (token OAuth `hocvien`, gọi MCP production): đạt; lộ #94 (chữ gợi ý) → sửa, chạy lại đạt.
+- WebKit 26 giả lập iPhone 15 / iPad: trang học, đăng nhập, /admin — không lỗi JS, không tràn, ô ≥ 16px,
+  vùng bấm ≥ 44px.
+- Voice của ChatGPT: không tự động hoá được (bẫy 21) — phải thử tay.
+- **Giọng thật trên trang học của sản phẩm** (Chrome có cửa sổ + micro giả phát file giọng, nhiều lượt):
+  lộ #96 — sau `KHOP_TAM` chữ cuối của câu cũ dồn sang lượt sau ("I am six. red"). Sửa trong `nghe.py`,
+  chạy lại: lượt sau nhận đúng "red". Bẫy 24: **muốn kiểm đường giọng nói của chính sản phẩm thì dùng
+  micro giả của Chrome được** (khác với Voice của ChatGPT); file giọng tự lặp nên căn khoảng lặng ≥ 13 s.
