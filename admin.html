@@ -267,9 +267,6 @@
 
   .nguy-khu { margin-top: var(--s6); border: 1px dashed var(--err-mark); background: var(--surface); }
   .nguy-khu h3 { color: var(--err-ink); }
-  #xoaXn { margin-top: var(--s3); padding: var(--s3); border-radius: var(--r-ctl); background: var(--err-bg); }
-  #xoaXn p { margin: 0 0 var(--s2); color: var(--err-ink); font-weight: 700; }
-  #xoaXn input { max-width: 240px; }
 
   /* nhóm, quyền, cảnh báo */
   .dong-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 170px auto; gap: var(--s3); align-items: end; }
@@ -439,6 +436,31 @@
   .ds-cuon { overflow-y: auto; padding: var(--s2); flex: 1; min-height: 120px; }
   .bang.cao { max-height: 420px; overflow: auto; }
   tr.chon > td { background: var(--sys-bg); }
+
+  /* ---------- hộp xác nhận dùng chung (thay confirm()/prompt() của trình duyệt) ---------- */
+  .xn-lop { position: fixed; inset: 0; z-index: 60; background: rgba(15,23,42,.55); display: flex; align-items: center; justify-content: center; padding: var(--s4); }
+  .xn-lop[hidden] { display: none; }
+  .xn-hop { width: min(460px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--surface); border: 1px solid var(--line);
+            border-radius: var(--r-card); box-shadow: var(--sh-2); padding: var(--s5); display: grid; gap: var(--s3); }
+  .xn-hop h2 { margin: 0; font-size: var(--fs-lg, 18px); }
+  .xn-hop .xn-noi { color: var(--ink-2); font-size: var(--fs-sm); overflow-wrap: anywhere; display: grid; gap: var(--s2); }
+  .xn-hop .xn-noi p { margin: 0; }
+  .xn-hop textarea, .xn-hop input { width: 100%; }
+  .xn-hop .xn-loi { color: var(--err-ink); font-size: var(--fs-xs); font-weight: 700; min-height: 1em; }
+  .xn-hop .xn-nut { display: flex; gap: var(--s2); justify-content: flex-end; flex-wrap: wrap; }
+  @media (max-width: 480px) { .xn-hop .xn-nut { flex-direction: column-reverse; } .xn-hop .xn-nut button { width: 100%; } }
+  /* ---------- công tắc gạt ---------- */
+  .cong-tac { position: relative; width: 52px; height: 30px; min-height: 0; padding: 0; border-radius: 999px; border: 1px solid var(--line-2);
+              background: var(--surface-3); flex: none; }
+  .cong-tac::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff;
+                     box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform var(--dur); }
+  .cong-tac[aria-checked="true"] { background: var(--ok-ink); border-color: var(--ok-ink); }
+  .cong-tac[aria-checked="true"]::after { transform: translateX(22px); }
+  .cong-tac:focus-visible { box-shadow: var(--focus); }
+  .siet .cong-nhan { font-weight: 800; }
+  /* ---------- nhóm nút khó hoàn tác đứng riêng, xa nút Lưu ---------- */
+  .nhom-xb { margin-left: auto; display: inline-flex; gap: var(--s2); align-items: center; padding-left: var(--s4); border-left: 2px solid var(--line-2); }
+  .bang .nhom-xb { flex: 1 1 100%; justify-content: flex-end; margin-left: 0; padding: var(--s2) 0 0; border-left: 0; border-top: 1px solid var(--line-2); }
   .trang-ghi { margin: var(--s2) 0; font-size: var(--fs-sm); }
   #trChiTiet { scroll-margin-top: 72px; border-radius: var(--r-card); }
   #trChiTiet.vua-mo { animation: vuaMo 2.2s ease-out; }
@@ -493,6 +515,9 @@
     .bang td[data-label=""]::before { display: none; }
     .bang td .hang { gap: var(--s2); }
     .bang td .hang button, .bang td > button { flex: 1 1 auto; }
+    .nhom-xb { margin-left: 0; padding-left: 0; border-left: 0; flex: 1 1 100%; }
+    .nhom-xb button { flex: 1 1 100%; }
+    .lenh .nhom-xb { margin-top: var(--s2); padding-top: var(--s2); border-top: 2px solid var(--line-2); }
     .bang tr.chon { border-color: var(--indigo); }
     .bang td .ma-chu { white-space: normal; }
     .noidung-sp { grid-template-columns: 1fr; }
@@ -667,9 +692,10 @@
                     <button class="sys-nhe" id="bKtXem" hidden>Xem thử trang</button>
                     <button id="bHamNong">Hâm nóng cache</button>
                     <button id="bSoDo" title="Sức khoẻ từng nút và hàng chờ chấm oan của sản phẩm này">Số đo</button>
-                    <span class="gach" aria-hidden="true"></span>
-                    <button class="luc" id="bXb">Xuất bản</button>
-                    <button id="bHuyXb" hidden>Gỡ xuất bản</button>
+                    <span class="nhom-xb">
+                      <button class="luc" id="bXb">Xuất bản…</button>
+                      <button id="bHuyXb" hidden>Gỡ xuất bản…</button>
+                    </span>
                   </div>
                   <div class="ghi-chu" id="gyLlm" hidden>Soạn và dịch bằng ChatGPT / Claude Code của giáo viên (cổng /mcp-soan). Ở đây chỉ xem và chỉnh tay.</div>
                 </div>
@@ -767,14 +793,6 @@
                 <div class="the-dau"><h3>Vùng nguy hiểm</h3><span class="gian"></span>
                   <button class="do" id="bXoa">Xoá sản phẩm…</button></div>
                 <div class="mo">Xoá hẳn sản phẩm, <b>tiến độ của mọi học viên</b> đang học nó và mọi bản đã xuất bản. Không hoàn lại được.</div>
-                <div id="xoaXn" hidden>
-                  <p id="xoaCau">Gõ đúng mã sản phẩm để xác nhận.</p>
-                  <div class="hang">
-                    <input id="xoaMa" autocomplete="off" spellcheck="false" aria-label="Mã sản phẩm để xác nhận xoá">
-                    <button class="nguy" id="bXoaChac" disabled>Xoá vĩnh viễn</button>
-                    <button class="ghost" id="bXoaHuy">Huỷ</button>
-                  </div>
-                </div>
               </div>
             </div>
           </section>
@@ -813,7 +831,8 @@
         <div class="the">
           <div class="the-dau"><h3>Cưỡng chế phạm vi truy cập</h3></div>
           <div class="siet" id="sietKhung">
-            <button id="bSiet">—</button>
+            <button type="button" id="bSiet" class="cong-tac" role="switch" aria-checked="false" aria-labelledby="sietNhan"></button>
+            <b class="cong-nhan" id="sietNhan">Siết quyền</b>
             <span class="mo" id="quTT"></span>
           </div>
           <div class="ghi-chu">
@@ -1081,6 +1100,75 @@
     if (!DOC[d.type]) bao("Chưa nối máy chủ — lệnh chưa được gửi. Nhập địa chỉ máy chủ ở khung phía trên.", "loi");
   }
 
+  // ---------------------------------------------------------------- hộp xác nhận dùng chung
+  // xacNhan({ tieu, noi: chuỗi | [dòng…], ok, kieu: "nguy"|"luc"|"chinh", huy,
+  //           nhap: { nhan, goiY, dong, kieu, giaTri, batBuoc, khop, toiThieu } }, function (giaTri) { … })
+  // Escape = huỷ; Tab quay vòng trong hộp; đóng xong trả focus về nút đã bấm.
+  var xnUi = null;
+  function xacNhan(o, fn) {
+    if (!xnUi) {
+      var lop = tao("div", "xn-lop"), hop = tao("div", "xn-hop");
+      lop.hidden = true; hop.setAttribute("role", "dialog"); hop.setAttribute("aria-modal", "true");
+      hop.setAttribute("aria-labelledby", "xnTieu"); hop.setAttribute("aria-describedby", "xnNoi"); hop.tabIndex = -1;
+      var h = tao("h2"); h.id = "xnTieu";
+      var nd = tao("div", "xn-noi"); nd.id = "xnNoi";
+      var kn = tao("div"), loi = tao("div", "xn-loi"); loi.setAttribute("role", "alert");
+      var nut = tao("div", "xn-nut"), bH = tao("button", "ghost"), bO = tao("button", "chinh");
+      bH.type = "button"; bO.type = "button";
+      them(nut, bH, bO); them(hop, h, nd, kn, loi, nut); lop.appendChild(hop); document.body.appendChild(lop);
+      xnUi = { lop: lop, hop: hop, h: h, nd: nd, kn: kn, loi: loi, bH: bH, bO: bO, mo: false };
+      lop.addEventListener("mousedown", function (e) { if (e.target === lop) xnUi.dong(false); });
+      lop.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); xnUi.dong(false); return; }
+        if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); xnUi.bO.click(); return; }
+        if (e.key !== "Tab") return;
+        var f = [].filter.call(hop.querySelectorAll("button, input, textarea"), function (x) { return !x.disabled && x.offsetParent !== null; });
+        if (!f.length) return;
+        var a = f[0], z = f[f.length - 1];
+        if (e.shiftKey && (document.activeElement === a || document.activeElement === hop)) { e.preventDefault(); z.focus(); }
+        else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+      });
+    }
+    var u = xnUi, nh = o.nhap, ten = null;
+    if (u.mo) u.dong(false);
+    u.mo = true; u.truoc = document.activeElement;
+    u.h.textContent = o.tieu || "Xác nhận";
+    u.nd.replaceChildren();
+    (Array.isArray(o.noi) ? o.noi : [o.noi || ""]).forEach(function (d) { u.nd.appendChild(tao("p", "", d)); });
+    u.kn.replaceChildren(); u.loi.textContent = "";
+    u.bH.textContent = o.huy || "Huỷ";
+    u.bO.textContent = o.ok || "Đồng ý";
+    u.bO.className = o.kieu || "chinh";
+    if (nh) {
+      var id = "xnNhap", lb = tao("label", "", nh.nhan || ""); lb.htmlFor = id;
+      ten = nh.dong ? tao("textarea") : tao("input");
+      ten.id = id; if (nh.dong) ten.rows = 3; else ten.type = nh.kieu || "text";
+      ten.value = nh.giaTri || ""; ten.placeholder = nh.goiY || ""; ten.autocomplete = "off"; ten.spellcheck = false;
+      them(u.kn, lb, ten);
+    }
+    u.dong = function (ok) {
+      if (!u.mo) return;
+      var gt = ten ? (nh.kieu === "password" ? ten.value : ten.value.trim()) : "";
+      if (ok && nh) {
+        var sai = "";
+        if (nh.khop != null) { if (gt !== nh.khop) sai = "Gõ đúng «" + nh.khop + "» để xác nhận."; }
+        else if (nh.batBuoc && !gt) sai = "Phải nhập mục này.";
+        else if (nh.toiThieu && gt.length < nh.toiThieu) sai = "Cần ít nhất " + nh.toiThieu + " ký tự.";
+        if (sai) { u.loi.textContent = sai; ten.focus(); return; }
+      }
+      u.mo = false; u.lop.hidden = true;
+      var t = u.truoc; if (t && t.focus && document.contains(t)) t.focus();
+      if (ok && fn) fn(gt);
+    };
+    u.bH.onclick = function () { u.dong(false); };
+    u.bO.onclick = function () { u.dong(true); };
+    u.lop.hidden = false;
+    // hành động nguy hiểm: focus mặc định ở «Huỷ»; ô nhập: focus vào ô
+    (ten || (o.kieu === "nguy" ? u.bH : u.bO)).focus();
+  }
+  /** Rút gọn cho hộp chỉ hỏi Có/Không. */
+  function xn(noi, fn, o) { var x = o || {}; x.noi = noi; xacNhan(x, fn); }
+
   var dongHo = null;
 
   function bao(text, kieu) {
@@ -1190,9 +1278,8 @@
   }
 
   function khoa(x) {
-    ["bLuu", "bSinh", "bXb", "bXoa", "bXoaChac"].forEach(function (id) { $(id).disabled = x; });
+    ["bLuu", "bSinh", "bXb", "bXoa"].forEach(function (id) { $(id).disabled = x; });
     [].forEach.call(document.querySelectorAll(".kt-khoa"), function (b) { b.disabled = x; });
-    if (!x) kiemXoa();
   }
 
   // ---------- trạng thái xuất bản ----------
@@ -1249,7 +1336,10 @@
     $("spDem").textContent = dsSp.length ? (n === dsSp.length ? dsSp.length + " sản phẩm" : n + " / " + dsSp.length + " sản phẩm") : "—";
     [].forEach.call($("dsSp").querySelectorAll(".sp"), function (e) {
       e.onclick = function () {
-        if (ktBan() && sp && e.dataset.ma !== sp.ma && !confirm("Kịch bản của " + sp.ma + " có thay đổi chưa lưu. Bỏ và mở sản phẩm khác?")) return;
+        if (ktBan() && sp && e.dataset.ma !== sp.ma) {
+          xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: "Kịch bản của " + sp.ma + " có thay đổi chưa lưu. Bỏ và mở sản phẩm khác?", ok: "Bỏ và mở", kieu: "nguy", huy: "Ở lại sửa" }, function () { bao(""); guiWs({ type: "doc", ma: e.dataset.ma }); });
+          return;
+        }
         bao(""); guiWs({ type: "doc", ma: e.dataset.ma });
       };
     });
@@ -1283,7 +1373,6 @@
     var xb = sp.trang_thai === "xuat_ban";
     $("bXb").hidden = xb; $("bHuyXb").hidden = !xb;
     veDauSp();
-    anXoa();
     veGt();
     veDs();
   }
@@ -1578,7 +1667,13 @@
   // Tạo mới bằng thẻ trong trang (không dùng prompt()): server đòi có TÊN ngay lúc tạo, và loại
   // khoá phải chọn trước khi có bài — sau đó không đổi được nữa.
   $("moi").onclick = function () {
-    if (ktBan() && !confirm("Kịch bản đang sửa có thay đổi chưa lưu. Bỏ và tạo sản phẩm mới?")) return;
+    if (ktBan()) {
+      xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: "Kịch bản đang sửa có thay đổi chưa lưu. Bỏ và tạo sản phẩm mới?", ok: "Bỏ và tạo mới", kieu: "nguy", huy: "Ở lại sửa" }, moiMo);
+      return;
+    }
+    moiMo();
+  };
+  function moiMo() {
     $("trong").hidden = true; $("form").hidden = true; $("theMoi").hidden = false;
     var s = $("mNhom");
     s.replaceChildren();
@@ -1587,7 +1682,7 @@
     s.value = dsNhom.length ? dsNhom[0].ma : "";
     $("mMa").value = ""; $("mTen").value = "";
     bao(""); $("mMa").focus();
-  };
+  }
   $("bHuySp").onclick = function () {
     $("theMoi").hidden = true;
     if (sp) $("form").hidden = false; else $("trong").hidden = false;
@@ -1618,15 +1713,16 @@
   $("bSinh").onclick = function () {
     var d = spTuForm();
     d.ma = sp.ma;
+    var gui = function () { guiWs({ type: "luu", sp: d }); guiWs({ type: "sinh", ma: sp.ma }); };
     if (d.kieu === "kien_thuc") {
       // soạn kịch bản kiến thức gọi LLM (tốn tiền, ~vài chục giây) và THAY toàn bộ kịch bản + bỏ duyệt bản dịch
-      if (!(d.tai_lieu || "").trim() && !confirm("Chưa có tài liệu nguồn — LLM không có số liệu nào để bám và dễ bịa. Vẫn soạn?")) return;
-      if (ktBan() && !confirm("Kịch bản đang có thay đổi chưa lưu — soạn lại sẽ bỏ chúng. Tiếp tục?")) return;
-      if (sp.giaotrinh && (sp.giaotrinh.nut || []).length
-          && !confirm("Soạn lại sẽ THAY toàn bộ kịch bản hiện có và BỎ DUYỆT mọi bản dịch (phải dịch, duyệt lại). Tiếp tục?")) return;
+      var hoi = [];
+      if (!(d.tai_lieu || "").trim()) hoi.push("Chưa có tài liệu nguồn — LLM không có số liệu nào để bám và dễ bịa.");
+      if (ktBan()) hoi.push("Kịch bản đang có thay đổi chưa lưu — soạn lại sẽ bỏ chúng.");
+      if (sp.giaotrinh && (sp.giaotrinh.nut || []).length) hoi.push("Soạn lại sẽ THAY toàn bộ kịch bản hiện có và BỎ DUYỆT mọi bản dịch (phải dịch, duyệt lại).");
+      if (hoi.length) { xacNhan({ tieu: "Soạn lại kịch bản bằng LLM?", noi: hoi.concat(["Tốn tiền, mất vài chục giây. Vẫn soạn?"]), ok: "Vẫn soạn", kieu: "nguy" }, gui); return; }
     }
-    guiWs({ type: "luu", sp: d });
-    guiWs({ type: "sinh", ma: sp.ma });
+    gui();
   };
   $("bKtXem").onclick = function () {
     if (!sp || !laKt(sp)) return;
@@ -1666,26 +1762,28 @@
   };
 
   $("bHamNong").onclick = function () { if (sp) { khoa(true); guiWs({ type: "ham_nong", ma: sp.ma }); } };
-  $("bXb").onclick = function () { guiWs({ type: "xuat_ban", ma: sp.ma, bat: true }); };
-  $("bHuyXb").onclick = function () { guiWs({ type: "xuat_ban", ma: sp.ma, bat: false }); };
+  $("bXb").onclick = function () {
+    var ma = sp.ma;
+    xacNhan({ tieu: "Xuất bản «" + ma + "»?", noi: ["Học viên sẽ học được ngay bản đang lưu trên máy chủ."].concat(ktBan() ? ["Lưu ý: kịch bản đang sửa có thay đổi chưa lưu — phần đó chưa được xuất bản."] : []), ok: "Xuất bản", kieu: "luc" },
+      function () { guiWs({ type: "xuat_ban", ma: ma, bat: true }); });
+  };
+  $("bHuyXb").onclick = function () {
+    var ma = sp.ma;
+    xacNhan({ tieu: "Gỡ xuất bản «" + ma + "»?", noi: "Học viên không còn học được sản phẩm này cho tới khi xuất bản lại.", ok: "Gỡ xuất bản", kieu: "nguy" },
+      function () { guiWs({ type: "xuat_ban", ma: ma, bat: false }); });
+  };
 
   // Xoá: tách khỏi luồng chính, hai bước — mở vùng xác nhận, gõ đúng mã, rồi mới gửi.
-  function anXoa() { $("xoaXn").hidden = true; $("xoaMa").value = ""; kiemXoa(); }
-  function kiemXoa() { $("bXoaChac").disabled = !sp || $("xoaMa").value.trim() !== sp.ma; }
   $("bXoa").onclick = function () {
     if (!sp) return;
-    $("xoaXn").hidden = false;
-    $("xoaCau").textContent = "Gõ «" + sp.ma + "» để xác nhận xoá hẳn sản phẩm này. Không hoàn lại được.";
-    $("xoaMa").value = ""; kiemXoa(); $("xoaMa").focus();
-  };
-  $("xoaMa").oninput = kiemXoa;
-  $("xoaMa").onkeydown = function (e) { if (e.key === "Enter" && !$("bXoaChac").disabled) $("bXoaChac").click(); };
-  $("bXoaHuy").onclick = function () { anXoa(); $("bXoa").focus(); };
-  $("bXoaChac").onclick = function () {
-    if (!sp || $("xoaMa").value.trim() !== sp.ma) return;
-    if (!confirm("Xoá hẳn sản phẩm " + sp.ma + "? Không hoàn lại được.")) return;
-    guiWs({ type: "xoa", ma: sp.ma });
-    sp = null; $("form").hidden = true; $("trong").hidden = false; anXoa(); veDs();
+    var ma = sp.ma;
+    xacNhan({ tieu: "Xoá hẳn sản phẩm «" + ma + "»?",
+      noi: ["Xoá luôn tiến độ của mọi học viên đang học nó và mọi bản đã xuất bản. Không hoàn lại được."],
+      nhap: { nhan: "Gõ «" + ma + "» để xác nhận", khop: ma }, ok: "Xoá vĩnh viễn", kieu: "nguy" },
+      function () {
+        guiWs({ type: "xoa", ma: ma });
+        sp = null; $("form").hidden = true; $("trong").hidden = false; veDs();
+      });
   };
   $("bLamMoiTd").onclick = function () { guiWs({ type: "tien_do" }); };
 
@@ -1705,8 +1803,8 @@
     if (m.cau_hinh) siet = !!m.cau_hinh.siet_quyen;
     if (m.ds) hvDs = m.ds;
     if (m.san_pham) spDs = m.san_pham;
-    $("bSiet").textContent = siet ? "Tắt siết quyền" : "BẬT siết quyền";
-    $("bSiet").className = siet ? "" : "chinh";
+    $("bSiet").setAttribute("aria-checked", String(siet));
+    $("sietNhan").textContent = siet ? "Siết quyền: BẬT" : "Siết quyền: tắt";
     $("sietKhung").className = "siet" + (siet ? " bat" : "");
     $("quTT").textContent = siet
       ? "Đang SIẾT — học viên chỉ vào được bài đã cấp quyền"
@@ -1771,8 +1869,8 @@
     [].forEach.call($("bangHv").querySelectorAll("[data-sua]"), function (b) {
       b.onclick = function () {
         var d = theoId[b.dataset.sua];
-        var t = prompt("Tên mới cho " + d.ten + " (tiến độ và mã giữ nguyên):", d.ten);
-        if (t && t.trim() && t.trim() !== d.ten) guiWs({ type: "hv_sua", hv: d.id, ten: t.trim() });
+        xacNhan({ tieu: "Sửa tên học viên", noi: "Tiến độ và mã giữ nguyên.", nhap: { nhan: "Tên mới", giaTri: d.ten, batBuoc: true }, ok: "Lưu tên" },
+          function (t) { if (t !== d.ten) guiWs({ type: "hv_sua", hv: d.id, ten: t }); });
       };
     });
     [].forEach.call($("bangHv").querySelectorAll("[data-link]"), function (b) {
@@ -1781,12 +1879,17 @@
     [].forEach.call($("bangHv").querySelectorAll("[data-doi]"), function (b) {
       b.onclick = function () {
         var d = theoId[b.dataset.doi];
-        if (confirm("Đổi mã của " + d.ten + "? Mã và link cũ hết dùng ngay, kết nối ChatGPT phải đăng nhập lại. Tiến độ giữ nguyên."))
-          guiWs({ type: "hv_doi_ma", hv: d.id });
+        xacNhan({ tieu: "Đổi mã của " + d.ten + "?", noi: ["Mã và link cũ hết dùng ngay, kết nối ChatGPT phải đăng nhập lại.", "Tiến độ giữ nguyên."], ok: "Đổi mã", kieu: "nguy" },
+          function () { guiWs({ type: "hv_doi_ma", hv: d.id }); });
       };
     });
     [].forEach.call($("bangHv").querySelectorAll("[data-tt]"), function (b) {
-      b.onclick = function () { guiWs({ type: "hv_trang_thai", hv: b.dataset.hv, trang_thai: b.dataset.tt }); };
+      b.onclick = function () {
+        var hv = b.dataset.hv, tt = b.dataset.tt, d = theoId[hv] || {};
+        if (tt !== "thu_hoi") { guiWs({ type: "hv_trang_thai", hv: hv, trang_thai: tt }); return; }
+        xacNhan({ tieu: "Khoá mã của " + (d.ten || "học viên") + "?", noi: "Học viên này không vào học được bằng mã và link hiện tại cho tới khi bạn mở lại. Tiến độ vẫn giữ.", ok: "Khoá mã", kieu: "nguy" },
+          function () { guiWs({ type: "hv_trang_thai", hv: hv, trang_thai: tt }); });
+      };
     });
     $("hvTim").oninput();
   }
@@ -1811,7 +1914,13 @@
     var r = locBang("bangHv", $("hvTim").value);
     $("hvLoc").textContent = r.tong ? (r.n === r.tong ? r.tong + " học viên" : r.n + " / " + r.tong + " học viên") : "";
   };
-  $("bSiet").onclick = function () { guiWs({ type: "siet_quyen", bat: !siet }); };
+  $("bSiet").onclick = function () {
+    var bat = !siet;
+    xacNhan(bat
+      ? { tieu: "Bật siết quyền?", noi: ["Từ giờ học viên chỉ vào được bài đã được cấp quyền.", "Học viên chưa được cấp quyền sẽ không học được nữa, kể cả buổi đang học."], ok: "Bật siết quyền", kieu: "nguy" }
+      : { tieu: "Tắt siết quyền?", noi: "Ai có mã cũng học được mọi bài đã xuất bản. Quyền vẫn được ghi lại, bật lên là có hiệu lực.", ok: "Tắt siết quyền", kieu: "chinh" },
+      function () { guiWs({ type: "siet_quyen", bat: bat }); });
+  };
   $("bThemHv").onclick = function () {
     var t = $("hvTen").value.trim();
     if (!t) { bao("Nhập tên học viên đã", "loi"); return; }
@@ -2503,9 +2612,10 @@
     var bL = nutB("Lưu kịch bản", "chinh kt-khoa", ktLuu);
     bL.id = "ktLuu";
     var bB = nutB("Bỏ thay đổi", "ghost", function () {
-      if (ktBan() && !confirm("Bỏ mọi thay đổi chưa lưu của kịch bản?")) return;
-      kt.loiCuoi = null; ktNap(true); veKt();
+      if (ktBan()) { xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: "Mọi thay đổi chưa lưu của kịch bản sẽ mất.", ok: "Bỏ thay đổi", kieu: "nguy", huy: "Giữ lại" }, boThayDoi); return; }
+      boThayDoi();
     });
+    function boThayDoi() { kt.loiCuoi = null; ktNap(true); veKt(); }
     var bJ = nutB(kt.json ? "Về form" : "Sửa JSON thô", "", function () {
       if (kt.json) { if (!ktDocJson()) return; kt.json = false; } else kt.json = true;
       veKt();
@@ -2580,8 +2690,8 @@
       nutIc("↑", "Đưa nút " + n.id + " lên", function () { if (doiCho(kt.nhap.nut, i, i - 1)) { doiMo(i, i - 1); ktVeLai(); } }),
       nutIc("↓", "Đưa nút " + n.id + " xuống", function () { if (doiCho(kt.nhap.nut, i, i + 1)) { doiMo(i, i + 1); ktVeLai(); } }),
       nutB("Xoá nút", "nho do", function () {
-        if (!confirm("Xoá nút " + n.id + " khỏi kịch bản? Chưa lưu thì còn lấy lại được bằng «Bỏ thay đổi».")) return;
-        kt.nhap.nut.splice(i, 1); kt.mo = {}; ktVeLai();
+        xacNhan({ tieu: "Xoá nút " + n.id + "?", noi: "Chưa lưu thì còn lấy lại được bằng «Bỏ thay đổi».", ok: "Xoá nút", kieu: "nguy" },
+          function () { kt.nhap.nut.splice(i, 1); kt.mo = {}; ktVeLai(); });
       }));
     them(r1, oTron("Mã nút", n, "id", { ph: "n01", tap: tp + ".id" }),
       oChu("Tên nút", n, "ten", { tap: tp + ".ten", sau: function (v) { tomTen.textContent = v || "(chưa đặt tên)"; } }), lenh);
@@ -2665,13 +2775,17 @@
       loai.value = d.loai || "";
     }
     loai.onchange = function () {
-      if (!confirm("Đổi loại điểm kiểm " + d.id + " sẽ xoá lựa chọn và đáp án hiện có (giữ đề và giải thích). Tiếp tục?")) { loai.value = d.loai; return; }
-      d.loai = loai.value; khoiTaoDk(d); ktVeLai(t + ".de");
+      var moiLoai = loai.value;
+      loai.value = d.loai;       // giữ loại cũ cho tới khi người dùng đồng ý
+      xacNhan({ tieu: "Đổi loại điểm kiểm " + d.id + "?", noi: "Lựa chọn và đáp án hiện có sẽ bị xoá (giữ đề và giải thích).", ok: "Đổi loại", kieu: "nguy" },
+        function () { d.loai = moiLoai; khoiTaoDk(d); ktVeLai(t + ".de"); });
     };
     them(dau, tao("span", "ma ma-lon", d.id || "?"), truong("Loại", loai), tao("span", "gian"),
       nutIc("↑", "Đưa " + d.id + " lên", function () { if (doiCho(ds, j, j - 1)) ktVeLai(); }),
       nutIc("↓", "Đưa " + d.id + " xuống", function () { if (doiCho(ds, j, j + 1)) ktVeLai(); }),
-      nutB("Xoá", "nho do", function () { if (confirm("Xoá điểm kiểm " + d.id + "?")) { ds.splice(j, 1); ktVeLai(); } }));
+      nutB("Xoá", "nho do", function () {
+        xacNhan({ tieu: "Xoá điểm kiểm " + d.id + "?", ok: "Xoá điểm kiểm", kieu: "nguy" }, function () { ds.splice(j, 1); ktVeLai(); });
+      }));
     c.appendChild(dau);
     var tt = tao("span", "goi-y");
     var laDien = d.loai === "dien_cho_trong";
@@ -2933,8 +3047,8 @@
       them(dau, oTron("Mã mô phỏng", m, "id", { tap: t + ".id", ph: "lai_kep", mono: true }),
         oChu("Tiêu đề (tuỳ chọn)", m, "tieu_de", { tuyChon: true, lop: "rong" }), tao("span", "gian"),
         nutB("Xoá mô phỏng", "nho do", function () {
-          if (!confirm("Xoá mô phỏng " + (m.id || "") + "?")) return;
-          ds.splice(j, 1); if (!ds.length) delete n.mo_phong; ktVeLai();
+          xacNhan({ tieu: "Xoá mô phỏng " + (m.id || "") + "?", ok: "Xoá mô phỏng", kieu: "nguy" },
+            function () { ds.splice(j, 1); if (!ds.length) delete n.mo_phong; ktVeLai(); });
         }));
       c.appendChild(dau);
       var hb = tao("div", "khu-dau"); hb.appendChild(tao("h4", "", "Biến — mỗi biến một thanh trượt")); c.appendChild(hb);
@@ -3079,8 +3193,8 @@
         if (dungLlm) lenh.appendChild(nutB("Dịch nháp", "nho sys-nhe kt-khoa", function () { ktDichNhap(l); }));
         if (duyet.indexOf(l) >= 0) {
           lenh.appendChild(nutB("Bỏ duyệt", "nho do kt-khoa", function () {
-            if (confirm("Bỏ duyệt «" + l + "»? Từ lần xuất bản sau, học viên học bằng «" + l + "» không còn thấy bản dịch."))
-              guiWs({ type: "kt_duyet_ngon_ngu", ma: sp.ma, lang: l, duyet: false });
+            xacNhan({ tieu: "Bỏ duyệt «" + l + "»?", noi: "Từ lần xuất bản sau, học viên học bằng «" + l + "» không còn thấy bản dịch.", ok: "Bỏ duyệt", kieu: "nguy" },
+              function () { guiWs({ type: "kt_duyet_ngon_ngu", ma: sp.ma, lang: l, duyet: false }); });
           }));
         } else lenh.appendChild(nutB("Duyệt", "nho luc kt-khoa", function () { ktDuyet(l); }));
       }
@@ -3108,9 +3222,9 @@
   }
   function ktDichNhap(l) {
     if (ktBan()) { bao("Kịch bản đang có thay đổi chưa lưu — lưu hoặc bỏ trước khi dịch nháp, không thì lần lưu sau sẽ ghi đè bản dịch mới.", "loi"); return; }
-    if (!confirm("Gọi LLM dịch nháp mọi chữ phải dịch sang «" + l + "»? Tốn tiền, mất vài chục giây; bản dịch «" + l
-                 + "» đang có sẽ bị thay và «" + l + "» về trạng thái chờ duyệt.")) return;
-    guiWs({ type: "kt_dich", ma: sp.ma, lang: l });
+    xacNhan({ tieu: "Dịch nháp sang «" + l + "» bằng LLM?",
+      noi: ["Tốn tiền, mất vài chục giây.", "Bản dịch «" + l + "» đang có sẽ bị thay và «" + l + "» về trạng thái chờ duyệt."], ok: "Dịch nháp", kieu: "chinh" },
+      function () { guiWs({ type: "kt_dich", ma: sp.ma, lang: l }); });
   }
   function ktDuyet(l) {
     if (ktBan()) { bao("Có thay đổi chưa lưu — lưu bản dịch trước rồi mới duyệt (server duyệt bản ĐÃ LƯU).", "loi"); return; }
@@ -3626,6 +3740,10 @@
     if (sp) veChonPpMd($("fPpMd").value);
     if (tab === "pp") vePp();
   }
+  function hoiBoSuaPp(fn) {
+    if (!ppUi.sua) { fn(); return; }
+    xacNhan({ tieu: "Bỏ phần đang sửa?", noi: "Phương pháp đang sửa chưa lưu sẽ mất.", ok: "Bỏ phần đang sửa", kieu: "nguy", huy: "Ở lại sửa" }, fn);
+  }
   function vePp() {
     var k = $("khungPp");
     k.replaceChildren();
@@ -3633,12 +3751,13 @@
     trai.setAttribute("aria-label", "Danh sách phương pháp");
     var dau = tao("div", "ds-dau");
     dau.appendChild(nutB("+ Phương pháp mới", "chinh lon", function () {
-      if (ppUi.sua && !confirm("Bỏ phần đang sửa?")) return;
-      ppUi.moi = true; ppUi.loi = null; ppUi.luatChu = null;
-      ppUi.sua = { ma: "", ten: { vi: "", en: "" }, mo_ta: "", hop_voi: [],
-                   pha: [{ ma: "kiem", y_do: "Điểm kiểm của nút", khoi: ["diem_kiem"], cham: "server", bat_buoc: true }] };
-      vePp();
-      var e = $("ppMa"); if (e) e.focus();
+      hoiBoSuaPp(function () {
+        ppUi.moi = true; ppUi.loi = null; ppUi.luatChu = null;
+        ppUi.sua = { ma: "", ten: { vi: "", en: "" }, mo_ta: "", hop_voi: [],
+                     pha: [{ ma: "kiem", y_do: "Điểm kiểm của nút", khoi: ["diem_kiem"], cham: "server", bat_buoc: true }] };
+        vePp();
+        var e = $("ppMa"); if (e) e.focus();
+      });
     }));
     dau.appendChild(tao("div", "mo", ppDs.length + " phương pháp. Khối trang là ô chọn cố định — thêm KHỐI mới mới cần lập trình."));
     trai.appendChild(dau);
@@ -3646,8 +3765,7 @@
     ppDs.forEach(function (d) {
       var on = ppUi.chon === d.ma && !ppUi.sua;
       var b = nutB("", "sp" + (on ? " on" : ""), function () {
-        if (ppUi.sua && !confirm("Bỏ phần đang sửa?")) return;
-        ppUi.sua = null; ppUi.chon = d.ma; ppUi.loi = null; vePp();
+        hoiBoSuaPp(function () { ppUi.sua = null; ppUi.chon = d.ma; ppUi.loi = null; vePp(); });
       });
       var d1 = tao("span", "d1"), d2 = tao("span", "d2");
       them(d1, tao("b", "", tenPpD(d)), nhanNguonPp(d));
@@ -3683,12 +3801,12 @@
       ppUi.sua = x; ppUi.moi = true; ppUi.loi = null; ppUi.luatChu = null; vePp();
     }));
     if (d.nguon === "da_sua") dau.appendChild(nutB("Xoá bản sửa, về bản gốc", "nho do", function () {
-      if (!confirm("Xoá bản sửa của «" + d.ma + "» và quay về bản gốc trong mã?")) return;
-      ppUi.cho = true; guiWs({ type: "pp_xoa", ma: d.ma });
+      xacNhan({ tieu: "Xoá bản sửa của «" + d.ma + "»?", noi: "Quay về bản gốc trong mã.", ok: "Xoá bản sửa", kieu: "nguy" },
+        function () { ppUi.cho = true; guiWs({ type: "pp_xoa", ma: d.ma }); });
     }));
     if (d.nguon === "admin") dau.appendChild(nutB("Xoá phương pháp", "nho do", function () {
-      if (!confirm("Xoá hẳn phương pháp «" + d.ma + "»? Nút nào đang dùng nó sẽ rơi về phương pháp kế hoặc mặc định.")) return;
-      ppUi.cho = true; guiWs({ type: "pp_xoa", ma: d.ma });
+      xacNhan({ tieu: "Xoá hẳn phương pháp «" + d.ma + "»?", noi: "Nút nào đang dùng nó sẽ rơi về phương pháp kế hoặc mặc định.", ok: "Xoá phương pháp", kieu: "nguy" },
+        function () { ppUi.cho = true; guiWs({ type: "pp_xoa", ma: d.ma }); });
     }));
     the.appendChild(dau);
     if (d.mo_ta) the.appendChild(tao("p", "", d.mo_ta));
@@ -3962,7 +4080,10 @@
         oTd(tr, l.trang_thai === "hoat_dong" ? nhanNh("đang mở", "xb") : nhanNh("đã đóng", "np"));
         var o6 = tao("div", "hang");
         o6.appendChild(l.trang_thai === "hoat_dong"
-          ? nutB("Đóng lớp", "nho do", function () { if (confirm("Đóng lớp «" + l.ten + "»? Mã lớp không nhận người mới; học viên đã vào vẫn học tiếp.")) guiWs({ type: "lop_sua", ma: l.ma, trang_thai: "dong" }); })
+          ? nutB("Đóng lớp", "nho do", function () {
+            xacNhan({ tieu: "Đóng lớp «" + l.ten + "»?", noi: "Mã lớp không nhận người mới; học viên đã vào vẫn học tiếp.", ok: "Đóng lớp", kieu: "nguy" },
+              function () { guiWs({ type: "lop_sua", ma: l.ma, trang_thai: "dong" }); });
+          })
           : nutB("Mở lại", "nho", function () { guiWs({ type: "lop_sua", ma: l.ma, trang_thai: "hoat_dong" }); }));
         var bHv = nutB(lopUi.hvMo === l.ma ? "Ẩn học viên" : "Học viên", "nho", function () {
           if (lopUi.hvMo === l.ma) { lopUi.hvMo = ""; veLop(); return; }
@@ -3992,8 +4113,9 @@
       oTd(tr, lop.length ? lop.join(", ") : "—");
       oTd(tr, mo ? nhanNh("hoạt động", "xb") : nhanNh("đã khoá", "hg"));
       oTd(tr, nutB(mo ? "Khoá" : "Mở khoá", "nho" + (mo ? " do" : ""), function () {
-        if (mo && !confirm("Khoá giáo viên «" + g.ten + "»? Mã của họ không đăng nhập /giao-vien được nữa.")) return;
-        guiWs({ type: "gv_trang_thai", ma: g.ma, trang_thai: mo ? "khoa" : "hoat_dong" });
+        var gui = function () { guiWs({ type: "gv_trang_thai", ma: g.ma, trang_thai: mo ? "khoa" : "hoat_dong" }); };
+        if (!mo) { gui(); return; }
+        xacNhan({ tieu: "Khoá giáo viên «" + g.ten + "»?", noi: "Mã của họ không đăng nhập /giao-vien được nữa.", ok: "Khoá giáo viên", kieu: "nguy" }, gui);
       }));
       bt.than.appendChild(tr);
       // hàng chi tiết: quyền + khoá API
@@ -4014,16 +4136,16 @@
         var r = tao("div", "gv-khoa");
         them(r, tao("b", "", k.nhan || "(không nhãn)"), tao("span", "mo", "tạo " + (k.luc || "—")),
           nutB("Thu hồi", "nho do", function () {
-            if (confirm("Thu hồi khoá «" + (k.nhan || "") + "» của " + g.ten + "? Claude Code đang dùng khoá này sẽ bị từ chối ngay.")) guiWs({ type: "gv_thu_hoi_api", ma: g.ma, jti: k.jti });
+            xacNhan({ tieu: "Thu hồi khoá «" + (k.nhan || "không nhãn") + "»?", noi: "Khoá của " + g.ten + ". Claude Code đang dùng khoá này sẽ bị từ chối ngay.", ok: "Thu hồi khoá", kieu: "nguy" },
+              function () { guiWs({ type: "gv_thu_hoi_api", ma: g.ma, jti: k.jti }); });
           }));
         dk.appendChild(r);
       });
       var hk = tao("div", "hang");
       hk.style.marginTop = "var(--s2)";
       hk.appendChild(nutB("Tạo khoá Claude Code", "nho", function () {
-        var nhan = prompt("Nhãn cho khoá (để nhớ khoá dùng ở máy nào):", "Claude Code");
-        if (nhan === null) return;
-        guiWs({ type: "gv_khoa_api", ma: g.ma, nhan: (nhan || "").trim() || "Claude Code" });
+        xacNhan({ tieu: "Tạo khoá Claude Code cho " + g.ten, noi: "Khoá chỉ hiện một lần sau khi tạo.", nhap: { nhan: "Nhãn khoá (để nhớ khoá dùng ở máy nào)", giaTri: "Claude Code" }, ok: "Tạo khoá", kieu: "chinh" },
+          function (nhan) { guiWs({ type: "gv_khoa_api", ma: g.ma, nhan: nhan || "Claude Code" }); });
       }));
       dk.appendChild(hk);
       them(ch, dq, dk);
@@ -4384,19 +4506,21 @@
         if (!d.tham_dinh_dat && d.tham_dinh_ly_do) o4.appendChild(tao("div", "mo", d.tham_dinh_ly_do));
         oTd(tr, o4);
         var o5 = tao("div", "hang");
+        var nhomXb = tao("span", "nhom-xb");
+        nhomXb.appendChild(nutB("Xuất bản…", "nho luc", function () {
+          var noi = ["Học viên sẽ học được khoá «" + d.ma + "» ngay."];
+          if (!d.tham_dinh_dat) noi.unshift("Thẩm định CHƯA đạt (" + (d.tham_dinh_ly_do || "—") + ").");
+          xacNhan({ tieu: "Xuất bản «" + d.ma + "»?", noi: noi, ok: "Xuất bản", kieu: d.tham_dinh_dat ? "luc" : "nguy" },
+            function () { choUi.xb = d.ma; guiWs({ type: "xuat_ban", ma: d.ma }); });
+        }));
         them(o5,
           nutB("Xem thẩm định", "nho", function () { choUi.td = d.ma; hoiThamDinh(d.ma, "cho"); }),
-          nutB("Xuất bản", "nho luc", function () {
-            if (!d.tham_dinh_dat && !confirm("Thẩm định CHƯA đạt (" + (d.tham_dinh_ly_do || "—") + "). Vẫn xuất bản «" + d.ma + "» cho học viên?")) return;
-            choUi.xb = d.ma;
-            guiWs({ type: "xuat_ban", ma: d.ma });
+          nutB("Trả lại…", "nho do", function () {
+            xacNhan({ tieu: "Trả lại «" + d.ma + "» cho giáo viên", noi: "Giáo viên sẽ đọc lý do này để biết sửa gì.",
+              nhap: { nhan: "Lý do trả lại (bắt buộc)", dong: true, batBuoc: true, goiY: "Ví dụ: nút 3 thiếu nguồn, câu hỏi 2 sai đáp án…" }, ok: "Trả lại", kieu: "nguy" },
+              function (ly) { guiWs({ type: "kt_tra_lai", ma: d.ma, ly_do: ly }); });
           }),
-          nutB("Trả lại", "nho do", function () {
-            var ly = prompt("Lý do trả lại «" + d.ma + "» (giáo viên sẽ đọc dòng này):", "");
-            if (ly === null) return;
-            if (!ly.trim()) { bao("Phải ghi lý do trả lại để giáo viên biết sửa gì.", "loi"); return; }
-            guiWs({ type: "kt_tra_lai", ma: d.ma, ly_do: ly.trim() });
-          }));
+          nhomXb);
         oTd(tr, o5);
         bg.than.appendChild(tr);
       });
@@ -4457,14 +4581,14 @@
       oTd(tr, ngayTk(t.tao_luc), "so");
       var h = tao("div", "hang");
       h.appendChild(nutB("Đặt lại mật khẩu", "nho", function () {
-        var mk = prompt("Mật khẩu mới cho «" + t.ten_dang_nhap + "» (từ 6 ký tự).\nMọi kết nối cũ của tài khoản này sẽ phải đăng nhập lại:", "");
-        if (mk === null) return;
-        if (mk.length < 6) { bao("Mật khẩu phải từ 6 ký tự.", "loi"); return; }
-        guiWs({ type: "tk_doi_mk", ten_dang_nhap: t.ten_dang_nhap, mat_khau: mk });
+        xacNhan({ tieu: "Đặt lại mật khẩu «" + t.ten_dang_nhap + "»", noi: "Mọi kết nối cũ của tài khoản này sẽ phải đăng nhập lại.",
+          nhap: { nhan: "Mật khẩu mới (từ 6 ký tự)", kieu: "password", batBuoc: true, toiThieu: 6 }, ok: "Đặt lại mật khẩu", kieu: "nguy" },
+          function (mk) { guiWs({ type: "tk_doi_mk", ten_dang_nhap: t.ten_dang_nhap, mat_khau: mk }); });
       }));
       h.appendChild(mo
         ? nutB("Khoá", "nho do", function () {
-            if (confirm("Khoá tài khoản «" + t.ten_dang_nhap + "»? Người này không đăng nhập được nữa cho tới khi mở khoá.")) guiWs({ type: "tk_trang_thai", ten_dang_nhap: t.ten_dang_nhap, trang_thai: "khoa" });
+            xacNhan({ tieu: "Khoá tài khoản «" + t.ten_dang_nhap + "»?", noi: "Người này không đăng nhập được nữa cho tới khi mở khoá.", ok: "Khoá tài khoản", kieu: "nguy" },
+              function () { guiWs({ type: "tk_trang_thai", ten_dang_nhap: t.ten_dang_nhap, trang_thai: "khoa" }); });
           })
         : nutB("Mở khoá", "nho", function () { guiWs({ type: "tk_trang_thai", ten_dang_nhap: t.ten_dang_nhap, trang_thai: "hoat_dong" }); }));
       oTd(tr, h);
