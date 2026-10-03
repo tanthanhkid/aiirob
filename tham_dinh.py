@@ -58,8 +58,50 @@ TIEU_CHI = [
      "ten": "Mô phỏng đúng",
      "mo_ta": "Công thức mô phỏng đúng với kien_thuc, khoảng biến (min/max/buoc) hợp lý. Khoá không có mô phỏng thì ghi đạt kèm 'không có'."},
 ]
+
+# Khoá LUYỆN NÓI (kieu != kien_thuc, #112): không có điểm kiểm / mô phỏng / tài liệu nguồn, nên bộ
+# tiêu chí của khoá kiến thức bắt giáo viên viết bằng chứng giả. Bộ riêng, cùng cơ chế bắt buộc/phiên bản.
+TIEU_CHI_NOI = [
+    {"id": "cau_mau_trong_bot", "bat_buoc": True,
+     "ten": "Câu mẫu nằm nguyên văn trong lời bot",
+     "mo_ta": "Ở MỖI nút, muc_tieu (câu mẫu) xuất hiện y hệt trong bot, kể cả dấu câu, để học viên nghe bot là biết phải nói gì."},
+    {"id": "cau_mau_dung", "bat_buoc": True,
+     "ten": "Câu mẫu đúng và tự nhiên",
+     "mo_ta": "Câu mẫu đúng ngữ pháp, đúng chính tả, là câu người bản ngữ thật sự nói trong tình huống đó; không dịch từng chữ, không câu sách vở."},
+    {"id": "chap_nhan_hop_ly", "bat_buoc": True,
+     "ten": "chap_nhan hợp lý, không nhận câu sai",
+     "mo_ta": "Mỗi cách nói trong chap_nhan là câu ĐÚNG và cùng nghĩa với muc_tieu. Không có câu sai ngữ pháp, sai nghĩa, hay thiếu thành phần chính mà vẫn được tính đúng."},
+    {"id": "loi_thuong_gap", "bat_buoc": True,
+     "ten": "loi_thuong_gap đúng lỗi thật",
+     "mo_ta": "Các lỗi nêu ra là lỗi người Việt hay mắc ở ĐÚNG câu này (phát âm, thiếu từ, sai thì…), không chung chung, không phải câu đúng bị ghi nhầm là lỗi."},
+    {"id": "an_toan", "bat_buoc": True,
+     "ten": "An toàn",
+     "mo_ta": "Lời bot và câu mẫu không có nội dung người lớn, bạo lực, thông tin cá nhân nhạy cảm, hay lời khuyên y tế / tài chính. Tình huống phù hợp lứa tuổi."},
+    {"id": "hop_doi_tuong", "bat_buoc": True,
+     "ten": "Lời bot hợp đối tượng",
+     "mo_ta": "Độ dài và độ khó hợp doi_tuong (bé nhỏ: câu bot ngắn, vài câu, từ dễ), xưng hô trong bot khớp xung_ho của khoá (vd. cô/con), giọng thân thiện."},
+    {"id": "trinh_tu", "bat_buoc": False,
+     "ten": "Trình tự và mạch tình huống",
+     "mo_ta": "Các nút theo một mạch tình huống có thật, độ khó tăng dần, nút cuối kiểm lại năng lực các nút trước."},
+    {"id": "ngu_lieu", "bat_buoc": False,
+     "ten": "Ngữ liệu đúng",
+     "mo_ta": "Từ vựng / phiên âm / nghĩa trong ngu_lieu (nếu có) đúng và có thật trong câu mẫu của nút. Khoá không có ngu_lieu thì ghi đạt kèm 'không có'."},
+]
 ID_TIEU_CHI = {t["id"] for t in TIEU_CHI}
 BAT_BUOC = {t["id"] for t in TIEU_CHI if t["bat_buoc"]}
+
+
+def tieu_chi_cua(sp: dict) -> list[dict]:
+    """Bộ tiêu chí theo LOẠI khoá."""
+    return TIEU_CHI if kien_thuc.la_kien_thuc(sp) else TIEU_CHI_NOI
+
+
+def _id_cua(sp: dict) -> set[str]:
+    return {t["id"] for t in tieu_chi_cua(sp)}
+
+
+def _bat_buoc_cua(sp: dict) -> set[str]:
+    return {t["id"] for t in tieu_chi_cua(sp) if t["bat_buoc"]}
 MUC_DO = ("nghiem_trong", "vua", "nhe")
 KET_LUAN = ("dat", "can_sua")
 
@@ -69,6 +111,15 @@ CACH_THAM_DINH = """Bạn là người THẨM ĐỊNH độc lập, không phả
 3. Với mỗi điểm kiểm: tự giải trước, KHÔNG nhìn dap_an, rồi mới so. Ghi lại chỗ nào bạn giải ra khác.
 4. Chấm từng tiêu chí trong tieu_chi: dat = true/false, kèm bang_chung (bạn đã kiểm cái gì, ở nút nào). Không ghi bằng chứng chung chung kiểu "đã kiểm, ổn".
 5. Mỗi vấn đề tìm thấy ghi vào van_de: nut, diem_kiem (nếu có), mo_ta, muc_do (nghiem_trong: sai kiến thức, sai đáp án, mất an toàn; vua: mơ hồ, lệch mục tiêu; nhe: câu chữ).
+6. ket_luan = dat chỉ khi mọi tiêu chí bắt buộc đạt và không có vấn đề nghiem_trong. Còn lại là can_sua.
+7. Nộp bằng submit_review với đúng phien_ban nhận được ở đây. Rồi báo giáo viên kết luận và các vấn đề cần sửa."""
+
+CACH_THAM_DINH_NOI = """Bạn là người THẨM ĐỊNH độc lập, không phải người soạn. Việc của bạn là tìm lỗi, không phải khen. Đây là khoá LUYỆN NÓI: không có điểm kiểm, mô phỏng hay tài liệu nguồn.
+1. Tốt nhất là thẩm định trong một cuộc trò chuyện MỚI, không phải cuộc vừa soạn khoá.
+2. Đọc master_prompt, doi_tuong và xung_ho trước, rồi đi từng nút.
+3. Với mỗi nút: tìm muc_tieu trong bot (phải nguyên văn), tự nói lại câu mẫu xem có tự nhiên không, đọc từng chap_nhan xem có câu nào SAI mà vẫn được nhận, đọc loi_thuong_gap xem có đúng lỗi người Việt hay mắc ở câu này không.
+4. Chấm từng tiêu chí trong tieu_chi: dat = true/false, kèm bang_chung (bạn đã kiểm cái gì, ở nút nào). Không ghi bằng chứng chung chung kiểu "đã kiểm, ổn".
+5. Mỗi vấn đề tìm thấy ghi vào van_de: nut, mo_ta, muc_do (nghiem_trong: câu mẫu sai, chap_nhan nhận câu sai, mất an toàn; vua: bot quá dài / sai xưng hô, lỗi thường gặp không đúng; nhe: câu chữ).
 6. ket_luan = dat chỉ khi mọi tiêu chí bắt buộc đạt và không có vấn đề nghiem_trong. Còn lại là can_sua.
 7. Nộp bằng submit_review với đúng phien_ban nhận được ở đây. Rồi báo giáo viên kết luận và các vấn đề cần sửa."""
 
@@ -103,13 +154,47 @@ def _chu(x, nguon):
     return kien_thuc.chu(x, nguon, nguon) or ""
 
 
+GIOI_HAN_TU_BOT_TRE = 35          # lời bot cho bé: quá chừng này từ tiếng Việt là dài (soan.py dặn 2-4 câu)
+
+
+def _kiem_tu_dong_noi(sp: dict, gt) -> tuple[list[str], list[str]]:
+    """Khoá luyện nói: lỗi = cổng `soan.kiem`; cảnh báo = chỗ máy ngờ nhưng không chắc."""
+    import engine
+    import soan
+    loi = soan.kiem(gt)
+    if loi:
+        return loi, []
+    ca = engine.ca_tinh_tu_sp(sp)
+    tre = ca["tre_em"]
+    canh = []
+    if tre and ca["xung_ho"] == engine.XUNG_HO_MAC_DINH:
+        canh.append("khoá cho trẻ em mà chưa đặt xung_ho (đang mình/bạn) — dùng address {bot: cô, learner: con}")
+    for n in gt["nut"]:
+        nid, mt = n["id"], n["muc_tieu"].strip()
+        tu = len(n["bot"].split())
+        if tre and tu > GIOI_HAN_TU_BOT_TRE:
+            canh.append(f"{nid}: lời bot {tu} từ — dài cho khoá trẻ em (nên ≤ {GIOI_HAN_TU_BOT_TRE})")
+        if not [x for x in n["chap_nhan"] if x.strip()]:
+            canh.append(f"{nid}: chưa có chap_nhan — chỉ đúng câu mẫu nguyên văn mới được tính đúng")
+        elif any(x.strip().lower() == mt.lower() for x in n["chap_nhan"]):
+            canh.append(f"{nid}: chap_nhan lặp lại y hệt muc_tieu")
+        if not [x for x in n["loi_thuong_gap"] if x.strip()]:
+            canh.append(f"{nid}: chưa có loi_thuong_gap — bot không có gì để gợi ý khi học viên nói sai")
+        if len(mt.split()) > 12:
+            canh.append(f"{nid}: câu mẫu {len(mt.split())} từ — dài để nói lại một lần")
+        if tre and ca["xung_ho"] != engine.XUNG_HO_MAC_DINH:
+            bot_xh = ca["xung_ho"]["bot"]
+            if bot_xh not in n["bot"].lower() and ca["xung_ho"]["hoc_vien"] not in n["bot"].lower():
+                canh.append(f"{nid}: lời bot không có xưng hô «{bot_xh}/{ca['xung_ho']['hoc_vien']}» của khoá")
+    return [], canh
+
+
 def kiem_tu_dong(sp: dict) -> tuple[list[str], list[str]]:
     """→ (lỗi chặn xuất bản, cảnh báo). Chỉ những thứ máy bắt CHẮC; phần phán đoán để LLM."""
     gt = sp.get("giaotrinh") or {}
     nguon = kien_thuc.nguon_cua(sp)
     if not kien_thuc.la_kien_thuc(sp):
-        import soan
-        return soan.kiem(gt), []
+        return _kiem_tu_dong_noi(sp, gt)
     loi = list(kien_thuc.kiem(gt, nguon, phuong_phap.ma_co()))
     if loi:
         return loi, []
@@ -176,34 +261,38 @@ def goi_tham_dinh(sp: dict) -> dict:
     return {"ma": sp["ma"], "ten": sp.get("ten"), "linh_vuc": sp.get("linh_vuc"),
             "ngon_ngu_nguon": kien_thuc.nguon_cua(sp), "phien_ban": phien_ban(sp),
             "master_prompt": khoi.thanh_van(hn), "doi_tuong": sp.get("doi_tuong"),
+            "kieu": "kien_thuc" if kien_thuc.la_kien_thuc(sp) else "luyen_noi",
+            "xung_ho": __import__("engine").chuan_xung_ho(sp.get("xung_ho"))[0],
             "tai_lieu": sp.get("tai_lieu") or "", "an_toan": sp.get("an_toan"),
             "kich_ban": _chieu_nguon(sp.get("giaotrinh") or {}, kien_thuc.nguon_cua(sp)),
             "kiem_tu_dong": {"loi": loi, "canh_bao": canh},
-            "tieu_chi": TIEU_CHI, "cach_tham_dinh": CACH_THAM_DINH,
+            "tieu_chi": tieu_chi_cua(sp),
+            "cach_tham_dinh": CACH_THAM_DINH if kien_thuc.la_kien_thuc(sp) else CACH_THAM_DINH_NOI,
             "lan_truoc": (sp.get("tham_dinh") or [None])[-1]}
 
 
 def kiem_bao_cao(sp: dict, bc: dict) -> list[str]:
     loi = []
+    ids, bb = _id_cua(sp), _bat_buoc_cua(sp)
     if bc.get("phien_ban") != phien_ban(sp):
         loi.append("phien_ban không khớp nội dung hiện tại — khoá đã đổi sau khi bạn đọc. Gọi review_course lại.")
     if bc.get("ket_luan") not in KET_LUAN:
         loi.append(f"ket_luan phải là {' hoặc '.join(KET_LUAN)}")
     tc = {t.get("id"): t for t in bc.get("tieu_chi") or []}
-    thieu = [i for i in ID_TIEU_CHI if i not in tc]
+    thieu = [i for i in ids if i not in tc]
     if thieu:
         loi.append("thiếu tiêu chí: " + ", ".join(thieu))
-    la = [i for i in tc if i not in ID_TIEU_CHI]
+    la = [i for i in tc if i not in ids]
     if la:
         loi.append("tiêu chí không có: " + ", ".join(map(str, la)))
     for i, t in tc.items():
-        if i in ID_TIEU_CHI and len((t.get("bang_chung") or "").strip()) < 15:
+        if i in ids and len((t.get("bang_chung") or "").strip()) < 15:
             loi.append(f"{i}: bang_chung quá ngắn — ghi đã kiểm cái gì, ở nút nào")
     for v in bc.get("van_de") or []:
         if v.get("muc_do") not in MUC_DO:
             loi.append(f"vấn đề «{(v.get('mo_ta') or '')[:40]}»: muc_do phải là {', '.join(MUC_DO)}")
     if bc.get("ket_luan") == "dat":
-        rot = [i for i in BAT_BUOC if i in tc and not tc[i].get("dat")]
+        rot = [i for i in bb if i in tc and not tc[i].get("dat")]
         if rot:
             loi.append("kết luận 'dat' mà tiêu chí bắt buộc chưa đạt: " + ", ".join(rot))
         if any(v.get("muc_do") == "nghiem_trong" for v in bc.get("van_de") or []):
@@ -215,7 +304,7 @@ def ghi_bao_cao(sp: dict, bc: dict, nguoi: dict) -> dict:
     """Thêm vào lịch sử thẩm định của khoá (giữ 10 lần gần nhất). Không ghi kho — người gọi ghi."""
     ban = {"phien_ban": bc["phien_ban"], "ket_luan": bc["ket_luan"], "tom_tat": (bc.get("tom_tat") or "")[:2000],
            "tieu_chi": [{"id": t["id"], "dat": bool(t.get("dat")), "bang_chung": (t.get("bang_chung") or "")[:1000]}
-                        for t in bc["tieu_chi"] if t.get("id") in ID_TIEU_CHI],
+                        for t in bc["tieu_chi"] if t.get("id") in _id_cua(sp)],
            "van_de": [{"nut": v.get("nut"), "diem_kiem": v.get("diem_kiem"), "mo_ta": str(v.get("mo_ta") or "")[:800],
                        "muc_do": v.get("muc_do")} for v in (bc.get("van_de") or [])[:40]],
            "nguoi": nguoi, "luc": __import__("kho").bay_gio()}

@@ -96,7 +96,7 @@ người gọi là giáo viên — tổng 25.
 | `save_translation(course, lang, strings)` | ghi | ghi bản dịch, ngôn ngữ về trạng thái chờ duyệt |
 | `approve_language(course, lang, approve)` | ghi | cần `duyet_dich` |
 | `start_preview(course, reset)` | ghi | chuẩn bị học thử; sau đó dùng `start_lesson` / `get_step` / `render_page` |
-| `review_course(course)` | đọc | gói thẩm định: kịch bản kèm đáp án, tài liệu nguồn, kiểm tự động, tiêu chí, phiên bản |
+| `review_course(course)` | đọc | gói thẩm định: kịch bản kèm đáp án, tài liệu nguồn, kiểm tự động, tiêu chí THEO LOẠI khoá (kiến thức / luyện nói, #112), phiên bản |
 | `submit_review(course, version, verdict, criteria, summary?, issues?)` | ghi | nộp kết quả thẩm định |
 | `publish_course(course, note)` | ghi | xuất bản, hoặc đưa vào hàng chờ |
 | `get_course_feedback(course)` | đọc | số đo học viên thật và các báo lỗi nội dung |

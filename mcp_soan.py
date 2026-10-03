@@ -287,7 +287,7 @@ def get_authoring_guide(
            "can_mo_phong": bool(d.get("can_mo_phong")), "khoi": phuong_phap.khoi_duoc_dung(d)}
           for d in phuong_phap.ds() if not d.get("chi_kich_ban_1")]
     du = {"giao_vien": gv["ten"], "quyen": gv.get("quyen") or [], "mo_ta_quyen": kho.QUYEN_GV,
-          "schema": schema, "phuong_phap": pp, "tieu_chi_tham_dinh": tham_dinh.TIEU_CHI,
+          "schema": schema, "phuong_phap": pp, "tieu_chi_tham_dinh": tham_dinh.TIEU_CHI if kind == "kien_thuc" else tham_dinh.TIEU_CHI_NOI,
           "luu_y": ["save_course nhận nguyên kịch bản JSON (khoá 'ten', 'ket', 'nut'); save_node nhận một nút.",
                     "Chữ chỉ ghi ngôn ngữ nguồn; bản dịch thêm bằng save_translation. Lưu lại kịch bản thì server tự "
                     "giữ bản dịch của những chữ không đổi.",
