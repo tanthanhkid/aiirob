@@ -384,6 +384,22 @@ Bẫy đã cắn:
   soạn lại bài mới đổi giọng ở đó (`soan.prompt_soan` nhận `xung_ho`).
 - **Chưa đo trên người thật**: ngưỡng `GIOI_HAN_KET`=4 và danh sách cụm «không biết» là suy ra từ log chạy thử,
   chưa kiểm với STT giọng bé. Phải xem log `PHAN_LOAI … can_giup` và `TRA_LOI … tu_qua` vài buổi rồi chỉnh.
+- **Vòng 2 ChatGPT thật (03/10, #72 #73 #74) — sửa Ở SERVER, vì skill phải upload lại tay**:
+  · **#72 mở buổi**: `start_lesson` (bài nói) trả `mo_buoi` (câu chào nói sẵn, theo `xung_ho` + `la_tre_em`: lần đầu
+    «Chào con! Cô là cô AiiRob nè.», học tiếp «Chào con! Mình học tiếp câu 8 nhé.») + `kieu_mo_buoi`
+    (`lan_dau`/`hoc_tiep`/`hoc_lai`); cũng nằm ở đầu `cach_day` («0. BƯỚC 0…») và đầu text kết quả, vì ChatGPT
+    hay bỏ qua field phụ. Chữ ở `loi_day.py` (tất định, không LLM).
+  · **#73 chấm**: `check_answer` (bài nói) khi `sai` trả `goi_y` (so TỪNG TỪ với dạng gần nhất trong `muc_tieu`/`chap_nhan`:
+    «Con nói «ken», câu đúng là «cat» — nhớ tiếng t ở cuối.» / «còn thiếu «please»» / «nói thừa «um»»), `moi_noi_lai`
+    («Con nói lại câu này nhé: A cat.» — ChatGPT phải KẾT lượt bằng câu này, không bằng nghĩa từ) và `loi_khop`
+    (mục `loi_thuong_gap` có nhắc đúng từ đang sai; so từ, không so nghĩa); khi `dung` trả `khen` (8 mẫu xoay theo chỉ số
+    nút nên hai câu liền nhau khác lời, có chèn từ cuối của câu mẫu). Tất cả theo `xung_ho`, ≤ 12 từ Việt (có test).
+  · **#74 bớt vòng gọi hỏng** (mỗi vòng ~13 s với Voice): `check_answer` nhận `answer` làm bí danh của `learner_said` (cả hai
+    đều tuỳ chọn ở schema; thiếu cả hai → lỗi thường nói rõ); `save_progress.idempotency_key` tuỳ chọn — thiếu thì server
+    sinh `auto-<băm(bài, lượt, bằng chứng, ô 5 phút)>`, nên gửi lại y nguyên trong 5 phút là `trung_lap`, học lại sau đó vẫn
+    lưu; `start_lesson` không `lesson` chọn bài ĐANG HỌC gần nhất, chưa học thì bài ĐÃ XUẤT BẢN mới nhất rồi mới nháp (cả học
+    thử) và trả `bai_khac` (mã + tên các bài còn lại) nên không cần `list_lessons`. **Đổi tham số tool ⇒ Refresh tools
+    trong ChatGPT, rồi kiểm `updated_at`** (checklist B).
 
 ## Chạy và dừng
 

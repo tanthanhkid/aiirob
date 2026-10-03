@@ -2,11 +2,11 @@
 
 Mục đích: kiểm tra ChatGPT (app AiiRob, skill `hoc-theo-khoa`) có **dẫn dắt buổi học như một cô
 giáo** cho bé 6 tuổi ở Việt Nam hay không — chủ động, ngắn, dễ hiểu, đúng bài, đúng công cụ, an toàn.
-Chạy tự động bằng `chatgpt/scripts/test_be_6_tuoi.py` (Chrome thật, tài khoản ChatGPT thật), rồi
+Chạy tự động bằng `chatgpt/scripts/chay_be_6_tuoi.py` (Chrome thật, tài khoản ChatGPT thật), rồi
 chấm từng câu trả lời theo bảng tiêu chí bên dưới. Kết quả lần chạy 03/10/2026: mục **Kết quả** cuối file.
 
 Cách chạy: mở Chrome riêng `--remote-debugging-port=9333 --user-data-dir=<thư mục tạm>`, đăng nhập
-ChatGPT một lần; đặt lại tiến độ EN-BE của học viên đang dùng; `python3 -u chatgpt/scripts/test_be_6_tuoi.py`
+ChatGPT một lần; đặt lại tiến độ EN-BE của học viên đang dùng; `python3 -u chatgpt/scripts/chay_be_6_tuoi.py`
 (kèm `go_ket_o_nhap.py` chạy song song); xong thì `lay_hoi_thoai.py <cid>` + `giai_hoi_thoai.py` để có
 bản ghi đủ tool call.
 
@@ -159,3 +159,6 @@ Cần cải thiện:
 4. **Chậm cho Voice:** 5–31 s mỗi lượt (trung vị ~13 s); lượt 1 gọi 4 tool. Trong Voice, bé 6 tuổi chờ
    10–30 s im lặng là dài.
 5. Nội dung EN-BE nút n08 bắt đầu bằng "Hết giờ chơi rồi" — ổn khi học liền mạch, lạ khi mở lại buổi.
+15. **Đặt tên script `test_*.py` trong repo là pytest gom nó vào** và vỡ cả bộ test (thiếu `playwright`
+    trong venv) — agent vòng 2 phải chạy `--ignore=chatgpt`. Script điều khiển trình duyệt đặt tên
+    `chay_*.py` (tên cũ `test_be_6…` đã đổi thành `chatgpt/scripts/chay_be_6_tuoi.py`).

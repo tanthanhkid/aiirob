@@ -43,6 +43,14 @@ trên iOS và Voice (web đã thử).
 `update_course_info`). `sh chatgpt/scripts/dong_goi_plugin.sh` → **Upload new version**; không cần
 Refresh tools vì server không đổi tool.
 
+**Vòng 2 bé 6 tuổi (03/10, #72 #73 #74) — server đổi tham số tool ⇒ PHẢI Refresh tools**: `check_answer` thêm
+`answer` (bí danh `learner_said`, nay cả hai tuỳ chọn), `save_progress.idempotency_key` thành tuỳ chọn, kết quả
+`start_lesson`/`check_answer` có field mới (`mo_buoi`, `bai_khac`, `goi_y`, `moi_noi_lai`, `loi_khop`, `khen`). Sau khi
+deploy: Settings → Plugins → AiiRob → **Refresh tools**, rồi KIỂM `updated_at` ở
+`GET /backend-api/aip/connectors/asdk_app_6ab78213b2a08191b5157dd8caca432c?include_actions=true` (lần bấm đầu có khi
+không ăn); bỏ bước này thì ChatGPT vẫn dùng schema cũ (`learner_said` + `idempotency_key` bắt buộc). Không cần
+upload lại plugin vì skill không đổi.
+
 **Khi đổi thứ gì đó**
 - **Đổi tool hay tham số tool ở server** (`mcp_hoc.py`, `mcp_soan.py`): deploy xong vào Settings →
   Plugins → AiiRob → **Refresh tools**, rồi KIỂM `updated_at` (lần bấm đầu có khi không ăn). ChatGPT chụp danh
