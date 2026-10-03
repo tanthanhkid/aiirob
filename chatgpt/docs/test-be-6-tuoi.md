@@ -247,3 +247,8 @@ có khi đã chứa đúng bản sửa.
   dính. Sửa (mốc `buoi_tu` trong tiến độ, nạp lại lịch sử khi `tiep`/`noi_lai`), kiểm lại: "8/8 lượt".
 - **Giao diện "Cho người lớn" + "Bắt đầu lại"** (Chrome, production): gõ chữ được chấm, số đo chỉ hiện khi
   mở mục người lớn, hộp hỏi lại hiện, Escape huỷ, xác nhận → học lại từ câu 1. Đạt.
+- **/admin E2E thật** (agent Sonnet, giao diện thật, bản sao dữ liệu chạy máy): 5 lỗi P1 + 9 nhỏ → #106
+  (mất thay đổi form Thông tin), #107 (server nhận giá trị vô lý: phương pháp trùng mã ghi đè, ngưỡng âm
+  /rỗng ⇒ `null` làm `soi_canh_bao` so với None, tên rỗng, số nút, hạn lớp quá khứ, URL cài đặt), #108
+  (chữ thô, tràn, focus ngăn kéo, favicon 404). Sửa, kiểm lại độc lập 6 điểm qua `/ws-admin`; production
+  sạch 404 + lỗi JS. Production chưa từng lưu ngưỡng `null` (đã đọc kho).
