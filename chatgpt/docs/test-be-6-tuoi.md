@@ -259,3 +259,7 @@ có khi đã chứa đúng bản sửa.
   học thử reset / web "Bắt đầu lại" / xoá khoá ⇒ vào câu cũ). Sửa cả ba, chạy lại 2 lần: đạt. Bẫy 26:
   **mỗi trạng thái mới (con trỏ) phải được dọn ở MỌI đường đặt lại/xoá** — grep chỗ ghi `_td_rong()` và
   chỗ xoá `tien_do`.
+- **Học viên học khoá kiến thức qua MCP production** (TC-CB): không lộ đáp án (get_step, trang), khối lạ
+  bị chặn, dựng lại trang trong 15 phút bị chặn, nộp sai → `o_lai`, lưu tiến độ — đạt. Lộ #117: "con không
+  biết" ở điểm kiểm số → "không đọc được số, hỏi lại" ⇒ nay `can_giup` + hướng dẫn giảng lại (dùng chung bộ
+  nhận diện với #63, không tính là đáp án sai trong số liệu). Kiểm lại đạt.
