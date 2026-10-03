@@ -409,6 +409,10 @@ Bẫy đã cắn:
     được bỏ qua), `learner_said`/`answer` đều tuỳ chọn ở schema, validator gộp (learner_said thắng, `answer` về None để khoá
     tự sinh không phụ thuộc dùng tên nào), thiếu cả hai → lỗi. Đổi schema ⇒ Refresh tools.
 - **#79 (vòng 3 ChatGPT thật)**: `check_answer.node_id` TUỲ CHỌN — thiếu thì server lấy nút hiện tại trong tiến độ (`_vi_tri` bài nói / `dao_dien.vi_tri` khoá kiến thức; cùng chỗ `start_lesson` báo, học thử cũng vậy, không lộ đáp án; khoá kiến thức vẫn cần `checkpoint_id`). `loi_day._KHEN` không được có từ chuyên môn (phát âm, âm cuối, ngữ pháp, chuẩn) — khối TONE của bài trẻ em cấm; có test quét mọi mẫu.
+- **#83 bé bỏ đi giữa buổi không mất tiến độ**: `check_answer` vẫn là tool ĐỌC, nhưng với bài nói, khi `dung` nó trả
+  `luu_ngay` (đúng khi có ≥3 câu đạt chưa lưu — tính `i+1 - nut_i` đã lưu nên tự reset sau `save_progress` — hoặc vừa
+  qua câu cuối) kèm «LƯU NGAY: gọi save_progress … từ câu X đến câu Y». `cach_day` luật 6 bảo lưu theo `luu_ngay`.
+  Chạy cả học thử; khoá kiến thức không đổi. Đổi schema ⇒ Refresh tools.
 
 ## Chạy và dừng
 
