@@ -235,3 +235,9 @@ có khi đã chứa đúng bản sửa.
   lộ #96 — sau `KHOP_TAM` chữ cuối của câu cũ dồn sang lượt sau ("I am six. red"). Sửa trong `nghe.py`,
   chạy lại: lượt sau nhận đúng "red". Bẫy 24: **muốn kiểm đường giọng nói của chính sản phẩm thì dùng
   micro giả của Chrome được** (khác với Voice của ChatGPT); file giọng tự lặp nên căn khoảng lặng ≥ 13 s.
+- **Các đường bé đi tới mà chưa từng chạy** (Hành trình, Ôn hôm nay, Kiểm tra xếp loại), qua WebSocket
+  production với `hocvien`: Hành trình và buổi ôn đạt. Xếp loại lộ #99 (P0, hồi quy từ #64: dựng
+  `Phien.__new__` bỏ qua `__init__` ⇒ thiếu `self.xh` ⇒ mọi câu sai làm server im lặng) và #100 (bé bị
+  hỏi bài người lớn "đặt phòng khách sạn"). Sửa, deploy, kiểm lại: không treo, thang bé tách riêng, thẻ
+  mời xếp loại ẩn khi thang < 2 bậc (Chrome + WebKit iPhone). Bẫy 25: **thêm thuộc tính vào `__init__`
+  thì `grep __new__`** — chỗ dựng đối tượng tắt là nơi hồi quy nấp, và test chỉ đi câu ĐÚNG không bắt được.
