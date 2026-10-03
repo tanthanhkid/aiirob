@@ -88,8 +88,8 @@ người gọi là giáo viên — tổng 25.
 | `get_authoring_guide(kind, source_language, field)` | đọc | schema kịch bản, thư viện phương pháp, bộ tiêu chí thẩm định, quyền |
 | `list_courses` | đọc | khoá sửa được, cộng các khoá đã xuất bản (chỉ xem) |
 | `get_course(course)` | đọc | toàn bộ khoá **kèm đáp án**, `rev`, phiên bản, độ phủ bản dịch, tiến độ học thử, lý do bị trả lại |
-| `create_course(...)` | ghi | khoá nháp mới, `tac_gia` = giáo viên |
-| `update_course_info(...)` | ghi | tên, master prompt, tài liệu nguồn, đối tượng, khối an toàn, chính sách chưa dịch |
+| `create_course(...)` | ghi | khoá nháp mới, `tac_gia` = giáo viên; `address` {bot, learner} tuỳ chọn = `xung_ho` (#111) |
+| `update_course_info(...)` | ghi | tên, master prompt, tài liệu nguồn, đối tượng, khối an toàn, chính sách chưa dịch, `address` {bot, learner} (#111, luật kiểm như /admin: `engine.chuan_xung_ho`) |
 | `save_course(course, script, expected_rev?)` | ghi | lưu cả kịch bản qua cổng |
 | `save_node(course, node, expected_rev?, position?)` | ghi | thêm hoặc thay một nút (`position` để chèn) |
 | `get_translation_todo(course, lang)` | đọc | `{đường_dẫn: chữ gốc}` còn phải dịch, kèm luật dịch |

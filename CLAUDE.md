@@ -302,6 +302,7 @@ Chi tiết, bảng tool, luật: `docs/giao-vien.md`.
 - **Thẩm định** (`tham_dinh.py`): bộ tiêu chí CỐ ĐỊNH (6 bắt buộc), gắn PHIÊN BẢN = băm bản chiếu về
   ngôn ngữ nguồn — sửa một chữ là thẩm định cũ hết hạn, thêm bản dịch thì không. Kiểm tự động chạy
   lại lúc xuất bản. Server KHÔNG biết thẩm định có ở cuộc trò chuyện mới không — đỡ bằng hàng chờ admin.
+- **Xưng hô qua MCP (#111)**: `create_course` / `update_course_info` nhận `address` {bot, learner} → lưu `xung_ho` {bot, hoc_vien}, kiểm bằng ĐÚNG `engine.chuan_xung_ho` như /admin. Khoá cho bé: đặt `audience` + `address` (cô/con), không thì mở buổi «Chào bạn! Mình là…». Đổi schema ⇒ Refresh tools.
 - **Học thử**: tool học viên gắn thêm vào `/mcp-soan` với `NGUOI.thu` = id giáo viên, học viên
   `thu-<id>`; học bản SỐNG của khoá nháp, số bản giả `10^7 + băm`. `so_lieu*.py` bỏ qua `thu-*`.
 - Gắn tool học viên vào server thứ hai: `MCPServer(tools=[Tool…], extensions=[mcp_hoc.apps])` —
