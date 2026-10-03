@@ -479,8 +479,8 @@ class Phien:
     """
 
     def __init__(self, gt: dict, bat_dau_tu=0, hoc_vien=None, ma_sp=None, ban=0, on_tap=False,
-                 ca_tinh=None):
-        self.log = Log()
+                 ca_tinh=None, log=None):
+        self.log = log or Log()
         # Giọng bot của SẢN PHẨM (xưng hô + khối Master Prompt, #64). Đọc từ kho ở đây, một lần mỗi
         # phiên, ngoài đường nóng; phiên chạy thử của admin (không có `ma_sp`) truyền `ca_tinh` vào.
         self.ca = ca_tinh or ca_tinh_tu_sp(kho.doc_sp(ma_sp) if ma_sp else None)
@@ -522,6 +522,23 @@ class Phien:
                  f"phân loại={models.PHAN_LOAI_MODEL} (lui về {models.CLASSIFY_MODEL})",
                  f"sinh={models.GEN_MODEL}",
                  f"TTS={models.TTS_MODEL}/{models.TTS_VOICE}")
+
+    @classmethod
+    def de_cham(cls, nut: dict, ca_tinh: dict | None = None, log=None, hoc_vien=None):
+        """Phiên TỐI THIỂU chỉ để CHẤM một nút ngoài buổi học (bài xếp loại, #99).
+
+        Đi qua `__init__` thật nên có đủ thuộc tính mà `phan_loai`/`khop_chuoi` đọc (`xh`, `ca`…) —
+        dựng bằng `__new__` là mỗi lần thêm một thuộc tính vào `phan_loai` lại vỡ ở đây mà test
+        buổi học không bắt được. `ca_tinh` là giọng của sản phẩm chứa nút (xưng hô ảnh hưởng tới
+        luật chấm: «con không biết»). Bỏ `giai_doan` để khỏi bật máy trạng thái cho một nút lẻ;
+        không ghi log BAT_DAU (mỗi câu trả lời một dòng nhiễu), `log` chỉ nhận dòng chấm.
+        """
+        n = {k: v for k, v in nut.items() if k != "giai_doan"}
+        p = cls({"ten": "(chấm lẻ)", "ket": "", "nut": [n]}, hoc_vien=hoc_vien,
+                ca_tinh=ca_tinh or CA_MAC_DINH, log=lambda *a: None)
+        if log is not None:
+            p.log = log
+        return p
 
     def nut(self):
         return self.nut_ds[self.i]

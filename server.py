@@ -287,9 +287,8 @@ class KetNoi:
             nut = self.xl.nhiem_vu_ke()
             # Chấm bằng CHÍNH bộ chấm của buổi học: khớp chuỗi trước, không khớp thì Jev.
             # Dùng bộ chấm khác là hai chỗ chấm theo hai luật, và lệch sẽ không ai thấy.
-            p = engine.Phien.__new__(engine.Phien)
-            p.log, p.nut_ds, p.i = self.xl.log, [nut], 0
-            p.hoc_vien = p.ma_sp = None
+            # `de_cham` đi qua __init__ thật (#99: dựng bằng __new__ thì thiếu `xh` → treo khi sai).
+            p = engine.Phien.de_cham(nut, self.xl.bac_hien_tai().get("ca"), self.xl.log, self.hoc_vien)
             nhan, cach, ms = await p.phan_loai(m.get("text") or "")
             self.xl.log("XEP_LOAI", nut["id"], f"«{m.get('text')}»", nhan, cach, f"{ms:.0f} ms")
             buoc = self.xl.cham(nhan == "dung")

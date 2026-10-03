@@ -16,6 +16,7 @@ Hai luật cứng của FRD được tôn trọng:
 import random
 import time
 
+import engine
 import kho
 
 SO_NHIEM_VU = 2          # mỗi vòng hỏi 2 câu của bậc đang thử
@@ -33,7 +34,9 @@ def thang_bac() -> list[dict]:
         if not sp or not (sp.get("giaotrinh") or {}).get("nut"):
             continue
         ds.append({"ma": sp["ma"], "ten": sp.get("ten") or sp["ma"],
-                   "bac": int(sp.get("bac") or 0), "nut": sp["giaotrinh"]["nut"]})
+                   "bac": int(sp.get("bac") or 0), "nut": sp["giaotrinh"]["nut"],
+                   # giọng của sản phẩm chứa nút (xưng hô quyết định «con không biết» có nhận không)
+                   "ca": engine.ca_tinh_tu_sp(sp)})
     return sorted(ds, key=lambda x: (x["bac"], x["ma"]))
 
 
