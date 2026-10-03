@@ -252,3 +252,10 @@ có khi đã chứa đúng bản sửa.
   /rỗng ⇒ `null` làm `soi_canh_bao` so với None, tên rỗng, số nút, hạn lớp quá khứ, URL cài đặt), #108
   (chữ thô, tràn, focus ngăn kéo, favicon 404). Sửa, kiểm lại độc lập 6 điểm qua `/ws-admin`; production
   sạch 404 + lỗi JS. Production chưa từng lưu ngưỡng `null` (đã đọc kho).
+- **Luồng giáo viên qua MCP trên production** (token OAuth `giaovien`, /mcp-soan; khoá thử TEST-SOAN-TD,
+  xoá sau mỗi lần): tạo → lưu → rev cũ bị chặn → cổng chặn bot thiếu câu mẫu → học thử → thẩm định → xuất
+  bản đều chạy. Lộ #111 (không đặt được xưng hô qua MCP ⇒ khoá cho bé nói "Chào bạn"), #112 (bài luyện nói
+  bị thẩm định bằng tiêu chí khoá kiến thức), rồi khi chạy lại lộ #114 (con trỏ phiên #85 không bị xoá khi
+  học thử reset / web "Bắt đầu lại" / xoá khoá ⇒ vào câu cũ). Sửa cả ba, chạy lại 2 lần: đạt. Bẫy 26:
+  **mỗi trạng thái mới (con trỏ) phải được dọn ở MỌI đường đặt lại/xoá** — grep chỗ ghi `_td_rong()` và
+  chỗ xoá `tien_do`.
