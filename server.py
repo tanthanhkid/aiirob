@@ -361,6 +361,7 @@ class KetNoi:
             kho.ghim_ban(self.hoc_vien, self.ma_sp, ban)
             if not tiep:
                 kho.mo_buoi(self.hoc_vien, self.ma_sp)     # buổi mới: mốc để tiep/noi_lai nạp lại lượt (#103)
+                kho.xoa_con_tro(self.hoc_vien, self.ma_sp)   # #114: học lại từ đầu thì con trỏ ChatGPT (#85) cũng bỏ
             so_nut = len(gt["nut"])
             tu = max(0, min(self.nut_cu, so_nut - 1)) if tiep else 0
             bi_kep = tiep and self.nut_cu > tu

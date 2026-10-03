@@ -162,6 +162,7 @@ def xoa_sp(ma: str) -> tuple[bool, int]:
         n += 1
     for q in _ds(BAN, f"{an_toan(ma)}__*.json"):
         _xoa(q)               # ảnh chụp cũng là rác nếu sản phẩm không còn
+    xoa_con_tro_sp(ma)        # #114: con trỏ phiên của khoá không còn nghĩa
     return co, n
 
 
@@ -347,6 +348,21 @@ def doc_con_tro(hv: str, ma: str, ban: int) -> int:
 
 def ghi_con_tro(hv: str, ma: str, ban: int, i: int):
     _ghi_json(_p_con_tro(hv, ma), {"i": int(i), "ban": ban, "luc": bay_gio()})
+
+
+def xoa_con_tro(hv: str, ma: str) -> bool:
+    """Xoá con trỏ phiên (#114). MỌI đường đặt lại / học lại từ đầu phải gọi: con trỏ còn sống thì
+    `max(nut_i, con trỏ)` đưa người học về lại câu cũ dù tiến độ đã về 0."""
+    return _xoa(_p_con_tro(hv, ma))
+
+
+def xoa_con_tro_sp(ma: str) -> int:
+    """Xoá con trỏ của MỌI học viên trên một khoá (xoá khoá) → số con trỏ đã xoá."""
+    n = 0
+    for q in _ds(DU_LIEU / "con_tro", f"*__{an_toan(ma)}.json"):
+        _xoa(q)
+        n += 1
+    return n
 
 
 def _td_rong() -> dict:
