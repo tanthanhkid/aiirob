@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quản trị — AiiLab</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Crect%20width=%2232%22%20height=%2232%22%20rx=%227%22%20fill=%22%235b4bd6%22/%3E%3Cpath%20d=%22M9%2023%2016%208l7%2015M11.6%2018h8.8%22%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%222.6%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
@@ -398,6 +399,8 @@
   .nhac-lon ul { margin: var(--s1) 0 0; padding-left: 20px; font-weight: 600; }
   .o-kt { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); align-items: end; }
   .o-kt .rong2-kt { grid-column: span 2; }
+  /* nút trong ô lưới được co lại và xuống dòng thay vì tràn khỏi thẻ (Xem thử ở ~1126px tràn 6px) */
+  .o-kt .truong > button { max-width: 100%; white-space: normal; }
   .nhom-o { border: 0; padding: 0; margin: var(--s3) 0 0; min-width: 0; display: grid; gap: var(--s2); }
   .nhom-o > legend { padding: 0; margin-bottom: var(--s2); font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
   .chon-kieu { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s3); border: 1px solid var(--line-2);
@@ -686,7 +689,7 @@
           <b>Chưa nối máy chủ</b>
           <p id="offlineMoTa">Trang vẫn xem được, nhưng mọi dữ liệu và lệnh đều đi qua <code>/ws-admin</code>. Nhập địa chỉ máy chủ POC rồi bấm <b style="display:inline;color:inherit;font-size:inherit">Lưu và nối lại</b>.</p>
         </div>
-        <form id="fNoi">
+        <form id="fNoi" novalidate>
           <label for="svUrl" class="skip">Địa chỉ máy chủ</label>
           <input id="svUrl" type="url" inputmode="url" placeholder="http://127.0.0.1:8877" autocomplete="url" spellcheck="false">
           <button class="chinh" id="bNoiLai" type="submit">Lưu và nối lại</button>
@@ -762,7 +765,8 @@
                     <span class="nh tron" id="hdTd" hidden></span>
                   </div>
                   <div class="lenh" role="toolbar" aria-label="Lệnh sản phẩm">
-                    <button class="chinh" id="bLuu">Lưu</button>
+                    <button class="chinh" id="bLuu" title="Lưu mục Thông tin (tên, nhóm, prompt, khối…). Kịch bản và nút lưu riêng bằng nút của chúng.">Lưu thông tin</button>
+                    <span class="nh dg" id="infoBan" hidden>Thông tin chưa lưu</span>
                     <span class="nhom-xb">
                       <button class="luc" id="bXb">Xuất bản…</button>
                       <button id="bHuyXb" hidden>Gỡ xuất bản…</button>
@@ -775,6 +779,7 @@
                     <button id="bHamNong">Hâm nóng cache</button>
                     <button id="bSoDo" title="Sức khoẻ từng nút và hàng chờ chấm oan của sản phẩm này">Số đo</button>
                   </div>
+                  <div class="ghi-chu" id="gyChuaGt" hidden>Chưa có giáo trình nên chưa dùng được Chạy thử, Hâm nóng cache và Số đo.</div>
                   <div class="ghi-chu" id="gyLlm" hidden>Soạn và dịch bằng ChatGPT / Claude Code của giáo viên (cổng /mcp-soan). Ở đây chỉ xem và chỉnh tay.</div>
                 </div>
               </div>
@@ -786,7 +791,7 @@
                 <div class="o4">
                   <div><label for="fMa">Mã</label><input id="fMa" placeholder="EN-NH" spellcheck="false"></div>
                   <div><label for="fTen">Tên sản phẩm</label><input id="fTen" placeholder="Tiếng Anh nhà hàng A1"></div>
-                  <div><label for="fSoNut">Số nút</label><input id="fSoNut" type="number" min="2" max="20" value="8"></div>
+                  <div><label for="fSoNut" id="fSoNutNhan">Số nút dự kiến</label><input id="fSoNut" type="number" min="2" max="20" value="8" aria-describedby="fSoNutGy"><div class="goi-y" id="fSoNutGy" hidden></div></div>
                   <div><label for="fNhom">Nhóm (L1)</label><select id="fNhom"></select></div>
                 </div>
                 <div style="margin-top:var(--s3)">
@@ -1077,12 +1082,12 @@
         <details class="the" id="dNguong" open>
           <summary class="tom-tat"><svg class="mui" aria-hidden="true"><use href="#i-mui"/></svg><h3>Ngưỡng kích hoạt</h3><span class="phu">ba loại cảnh báo tự phát hiện từ dữ liệu buổi học</span></summary>
           <div class="nguong">
-            <div><label for="ngLech" title="Mã AL-B01">Tỷ lệ lạc đề tối đa (từ 0 đến 1)</label><input id="ngLech" type="number" step="0.05" min="0" max="1" aria-describedby="ngLechGy">
+            <div><label for="ngLech" title="Mã AL-B01">Tỷ lệ lạc đề tối đa (từ 0,01 đến 1)</label><input id="ngLech" type="number" step="0.05" min="0.01" max="1" aria-describedby="ngLechGy">
               <div class="goi-y" id="ngLechGy">Ví dụ 0,3 = hơn 30% lượt nói của một học viên lạc đề thì báo.</div></div>
-            <div><label for="ngSai" title="Mã AL-B06">Số lần sai liền ở một nút (lần)</label><input id="ngSai" type="number" min="2" aria-describedby="ngSaiGy">
-              <div class="goi-y" id="ngSaiGy">Ví dụ 3 = sai 3 lần liên tiếp ở cùng một nút thì báo.</div></div>
-            <div><label for="ngTre" title="Mã AL-B09">Độ trễ tối đa một lượt (mili giây)</label><input id="ngTre" type="number" min="500" step="500" aria-describedby="ngTreGy">
-              <div class="goi-y" id="ngTreGy">Ví dụ 4000 ms = 4 giây; một lượt chậm hơn thì báo.</div></div>
+            <div><label for="ngSai" title="Mã AL-B06">Số lần sai liền ở một nút (lần)</label><input id="ngSai" type="number" min="2" max="20" step="1" aria-describedby="ngSaiGy">
+              <div class="goi-y" id="ngSaiGy">Từ 2 đến 20. Ví dụ 3 = sai 3 lần liên tiếp ở cùng một nút thì báo.</div></div>
+            <div><label for="ngTre" title="Mã AL-B09">Độ trễ tối đa một lượt (mili giây)</label><input id="ngTre" type="number" min="500" max="60000" step="500" aria-describedby="ngTreGy">
+              <div class="goi-y" id="ngTreGy">Từ 500 đến 60000. Ví dụ 4000 ms = 4 giây; một lượt chậm hơn thì báo. Để trống ô nào thì ô đó giữ giá trị mặc định.</div></div>
             <button class="chinh" id="bNguong">Lưu ngưỡng</button>
           </div>
         </details>
@@ -1103,7 +1108,7 @@
       <div id="khungCd" hidden>
         <div class="the">
           <div class="the-dau"><h3>Máy chủ</h3><span class="phu">trang này là file tĩnh; dữ liệu nằm ở máy chủ POC</span></div>
-          <form id="fCd" class="dong-form" style="grid-template-columns:minmax(0,1fr) auto auto">
+          <form id="fCd" novalidate class="dong-form" style="grid-template-columns:minmax(0,1fr) auto auto">
             <div><label for="cdUrl">Địa chỉ máy chủ</label>
               <input id="cdUrl" type="url" inputmode="url" placeholder="Địa chỉ máy chủ, ví dụ https://máy-chủ" spellcheck="false"></div>
             <button class="chinh" id="cdLuu" type="submit">Lưu và nối lại</button>
@@ -1127,10 +1132,16 @@
   // ---------- kết nối ----------
   /** Địa chỉ máy chủ: ?server=… (nhớ lại vào localStorage) > localStorage > chính host này.
    *  Trang còn được phát như site tĩnh (Vercel) — ở đó không có WebSocket, phải trỏ đi nơi khác. */
+  /** Chỉ nhận http/https/ws/wss có máy chủ. `javascript:`, `not a url`, ô gõ dở đều bị loại. */
+  function urlMayChuHopLe(u) {
+    try { var x = new URL(u); return /^(https?|wss?):$/.test(x.protocol) && !!x.hostname; } catch (e) { return false; }
+  }
   function wsGoc() {
     var q = new URLSearchParams(location.search).get("server"), s = q;
+    if (q && !urlMayChuHopLe(q)) q = s = null;
     if (q) { try { localStorage.setItem("aiilab_server", q); } catch (e) {} }
     if (!s) { try { s = localStorage.getItem("aiilab_server"); } catch (e) {} }
+    if (s && !urlMayChuHopLe(s)) s = null;       // bản đã lưu hỏng từ trước: bỏ qua, về địa chỉ mặc định
     if (s) return s.replace(/\/+$/, "").replace(/^http/, "ws");
     return (location.protocol === "https:" ? "wss://" : "ws://") + (location.host || "127.0.0.1:8877");
   }
@@ -1180,6 +1191,10 @@
   function urlHienTai() { return wsGoc().replace(/^ws/, "http"); }
   function datMayChu(url) {
     url = (url || "").trim().replace(/\/+$/, "");
+    if (url && !urlMayChuHopLe(url)) {
+      bao("Địa chỉ máy chủ không hợp lệ. Nhập dạng http://máy-chủ:cổng hoặc https://máy-chủ (cũng nhận ws:// và wss://).", "loi");
+      return false;
+    }
     if (url === location.origin) url = "";      // trùng địa chỉ mặc định thì không ghim vào trình duyệt
     try { if (url) localStorage.setItem("aiilab_server", url); else localStorage.removeItem("aiilab_server"); } catch (e) {}
     // ?server=… trên URL thắng localStorage — bỏ nó đi để địa chỉ vừa nhập có hiệu lực
@@ -1190,6 +1205,7 @@
     if (cu) { try { cu.close(); } catch (e) {} }
     treNoi = 2000;
     noi();
+    return true;
   }
   $("fNoi").onsubmit = function (e) { e.preventDefault(); datMayChu($("svUrl").value); };
   $("fCd").onsubmit = function (e) { e.preventDefault(); datMayChu($("cdUrl").value); };
@@ -1329,7 +1345,12 @@
     }
     else if (m.type === "da_luu") {
       var cungSp = sp && m.sp && sp.ma === m.sp.ma;
-      sp = m.sp; veSp(); bao(m.text || "Đã lưu.", "ok"); guiWs({ type: "ds" }); khoa(false);
+      sp = m.sp; veSp(); guiWs({ type: "ds" }); khoa(false);
+      // «Lưu thông tin» KHÔNG lưu kịch bản đang sửa dở (server chỉ nhận trường Thông tin): nói rõ để khỏi tưởng đã lưu hết.
+      var vuaLuuTt = infoCho; infoCho = false;
+      if (m.text) bao(m.text, "ok");
+      else if (vuaLuuTt && cungSp && ktBan()) bao("Đã lưu thông tin. Kịch bản đang sửa vẫn CHƯA lưu — bấm «Lưu kịch bản».", "ok");
+      else bao(vuaLuuTt ? "Đã lưu thông tin." : "Đã lưu.", "ok");
       if (cungSp && laKt(sp) && kt.tab === "dich") ktHoiThieu();
     }
     else if (m.type === "da_sinh") {
@@ -1339,7 +1360,7 @@
     }
     else if (m.type === "dang") { dangCho(m.text); khoa(true); }
     else if (m.type === "loi") {
-      bao(m.text, "loi"); khoa(false);
+      bao(m.text, "loi"); khoa(false); infoCho = false;
       if (!$("spSkel").hidden) { skelSp(false); veMan(); }
       if (choChapNhan) { choChapNhan = null; veOan(); }
       if (kt.choLuu) { kt.choLuu = false; kt.sauLuu = null; kt.loiCuoi = m.text; ktHienLoi(m.text); }
@@ -1461,8 +1482,9 @@
     $("spDem").textContent = dsSp.length ? (n === dsSp.length ? dsSp.length + " sản phẩm" : n + " / " + dsSp.length + " sản phẩm") : "—";
     [].forEach.call($("dsSp").querySelectorAll(".sp"), function (e) {
       e.onclick = function () {
-        if (ktBan() && sp && e.dataset.ma !== sp.ma) {
-          xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: "Kịch bản của " + sp.ma + " có thay đổi chưa lưu. Bỏ và mở sản phẩm khác?", ok: "Bỏ và mở", kieu: "nguy", huy: "Ở lại sửa" }, function () { moSpTuDs(e.dataset.ma); });
+        var dd = sp && e.dataset.ma !== sp.ma ? suaDoSp() : "";
+        if (dd) {
+          xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: dd + " của " + sp.ma + " có thay đổi chưa lưu. Bỏ và mở sản phẩm khác?", ok: "Bỏ và mở", kieu: "nguy", huy: "Ở lại sửa" }, function () { moSpTuDs(e.dataset.ma); });
           return;
         }
         moSpTuDs(e.dataset.ma);
@@ -1479,12 +1501,41 @@
   });
 
   // ---------- một sản phẩm ----------
+  // ---- theo dõi «bẩn» của form Thông tin (giống kịch bản, #59/#106) ----
+  var infoGoc = null, infoMa = "", infoCho = false;
+  /** Giá trị đang gõ ở mục Thông tin. `an_toan` bỏ ra: nó thuộc trạng thái kịch bản (ktBan) và đã được theo dõi ở đó. */
+  function infoSnap() { var d = spTuForm(); delete d.an_toan; return d; }
+  function infoBan() {
+    return !!sp && infoGoc !== null && infoMa === sp.ma && !$("form").hidden && JSON.stringify(infoSnap()) !== infoGoc;
+  }
+  function infoDoi() { var e = $("infoBan"); if (e) e.hidden = !infoBan(); }
+  /** Đặt lại các ô Thông tin từ bản nháp `d` (khi một lệnh khác làm vẽ lại form mà admin đang gõ dở). */
+  function infoPhuc(d) {
+    $("fTen").value = d.ten || ""; $("hdTen").textContent = d.ten || "(chưa đặt tên)";
+    if (d.so_nut != null && !$("fSoNut").disabled) $("fSoNut").value = d.so_nut;
+    $("fMp").value = d.master_prompt || ""; $("fNhom").value = d.nhom || "";
+    veBangKhoi($("spKhoi"), d.khoi, "L2");
+    if (d.kieu === "kien_thuc") {
+      $("fLv").value = d.linh_vuc; $("fNguon").value = d.ngon_ngu_nguon;
+      $("fPpMd").value = d.phuong_phap_mac_dinh; $("fChuaDich").value = d.diem_kiem_chua_dich;
+      $("fDoiTuong").value = d.doi_tuong || ""; $("fTaiLieu").value = d.tai_lieu || "";
+    } else if (d.xung_ho) { $("fXhBot").value = d.xung_ho.bot; $("fXhHv").value = d.xung_ho.hoc_vien; }
+  }
+  /** Mô tả những gì đang sửa dở ở sản phẩm hiện tại ("" nếu không có). */
+  function suaDoSp() {
+    var l = [];
+    if (infoBan()) l.push("Thông tin");
+    if (ktBan()) l.push("Kịch bản");
+    return l.join(" và ");
+  }
   function veSp() {
+    var giu = infoBan() ? infoSnap() : null;       // vẽ lại cùng sản phẩm: đừng xoá chữ admin đang gõ dở
     skelSp(false); manCt(true);
     $("trong").hidden = true; $("form").hidden = false; $("theMoi").hidden = true;
     veFormKt();
     $("fMa").value = sp.ma || ""; $("fTen").value = sp.ten || "";
-    $("fSoNut").value = sp.so_nut || 8; $("fMp").value = sp.master_prompt || "";
+    veSoNut();
+    $("fMp").value = sp.master_prompt || "";
     veChonNhom();
     $("fNhom").value = sp.nhom || "";
     veBangKhoi($("spKhoi"), sp.khoi, "L2");
@@ -1499,6 +1550,10 @@
     var xb = sp.trang_thai === "xuat_ban";
     $("bXb").hidden = xb; $("bHuyXb").hidden = !xb;
     veDauSp();
+    capNhatLenhGt();
+    infoMa = sp.ma; infoGoc = JSON.stringify(infoSnap());     // gốc = giá trị server; nháp khác gốc thì vẫn «bẩn»
+    if (giu && JSON.stringify(giu) !== infoGoc) infoPhuc(giu);
+    infoDoi();
     veGt();
     veDs();
   }
@@ -1526,6 +1581,9 @@
     $("hdTd").textContent = td && td.ket_luan ? (dat ? "Thẩm định: đạt" : "Thẩm định: cần sửa") : "";
   }
   $("fTen").oninput = function () { if (sp) $("hdTen").textContent = $("fTen").value || "(chưa đặt tên)"; };
+  ["input", "change"].forEach(function (ev) {
+    $("form").addEventListener(ev, function (e) { if (!e.target.closest("#gt")) infoDoi(); });
+  });
 
   var moNut = {};        // ma sản phẩm -> {chỉ số nút: true} — giữ nút đang mở qua các lần vẽ lại
 
@@ -1799,7 +1857,7 @@
   /** Có gì đang sửa dở? (chuỗi mô tả để hỏi) — rỗng nếu không. */
   function dangSuaDo() {
     if (tab === "nh" && nhBan()) return "nhóm " + nhom.ma;
-    if (tab === "sp" && ktBan()) return "sản phẩm " + sp.ma;
+    if (tab === "sp" && sp && suaDoSp()) return "sản phẩm " + sp.ma + " (" + suaDoSp().toLowerCase() + ")";
     return "";
   }
   window.addEventListener("beforeunload", function (e) { if (dangSuaDo()) { e.preventDefault(); e.returnValue = ""; } });
@@ -1914,8 +1972,8 @@
   // Tạo mới bằng thẻ trong trang (không dùng prompt()): server đòi có TÊN ngay lúc tạo, và loại
   // khoá phải chọn trước khi có bài — sau đó không đổi được nữa.
   $("moi").onclick = function () {
-    if (ktBan()) {
-      xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: "Kịch bản đang sửa có thay đổi chưa lưu. Bỏ và tạo sản phẩm mới?", ok: "Bỏ và tạo mới", kieu: "nguy", huy: "Ở lại sửa" }, moiMo);
+    if (suaDoSp()) {
+      xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: suaDoSp() + " đang sửa có thay đổi chưa lưu. Bỏ và tạo sản phẩm mới?", ok: "Bỏ và tạo mới", kieu: "nguy", huy: "Ở lại sửa" }, moiMo);
       return;
     }
     moiMo();
@@ -1943,8 +2001,8 @@
       var on = $("dsSp").querySelector(".sp.on");
       if (on) on.scrollIntoView({ block: "center" }); else window.scrollTo(0, 0);
     }
-    if (ktBan() && sp && $("theMoi").hidden) {
-      xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: "Kịch bản của " + sp.ma + " có thay đổi chưa lưu. Bỏ và quay lại danh sách?", ok: "Bỏ và quay lại", kieu: "nguy", huy: "Ở lại sửa" }, lui);
+    if (sp && $("theMoi").hidden && suaDoSp()) {
+      xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: suaDoSp() + " của " + sp.ma + " có thay đổi chưa lưu. Bỏ và quay lại danh sách?", ok: "Bỏ và quay lại", kieu: "nguy", huy: "Ở lại sửa" }, lui);
       return;
     }
     lui();
@@ -1971,16 +2029,22 @@
     guiWs({ type: "luu", moi: true, sp: d });
   };
 
-  $("bLuu").onclick = function () { guiWs({ type: "luu", sp: spTuForm() }); };
+  $("bLuu").onclick = function () {
+    var d = spTuForm(), l = loiForm(d);
+    if (l) { bao(l, "loi"); return; }
+    infoCho = true;
+    guiWs({ type: "luu", sp: d });
+  };
   $("bSinh").onclick = function () {
-    var d = spTuForm();
+    var d = spTuForm(), l = loiForm(d);
+    if (l) { bao(l, "loi"); return; }
     d.ma = sp.ma;
     var gui = function () { guiWs({ type: "luu", sp: d }); guiWs({ type: "sinh", ma: sp.ma }); };
     if (d.kieu === "kien_thuc") {
       // soạn kịch bản kiến thức gọi LLM (tốn tiền, ~vài chục giây) và THAY toàn bộ kịch bản + bỏ duyệt bản dịch
       var hoi = [];
       if (!(d.tai_lieu || "").trim()) hoi.push("Chưa có tài liệu nguồn — LLM không có số liệu nào để bám và dễ bịa.");
-      if (ktBan()) hoi.push("Kịch bản đang có thay đổi chưa lưu — soạn lại sẽ bỏ chúng.");
+      if (ktBan()) hoi.push("Kịch bản đang có thay đổi chưa lưu — soạn lại sẽ bỏ chúng.");   // Thông tin được lưu ngay trước khi soạn
       if (sp.giaotrinh && (sp.giaotrinh.nut || []).length) hoi.push("Soạn lại sẽ THAY toàn bộ kịch bản hiện có và BỎ DUYỆT mọi bản dịch (phải dịch, duyệt lại).");
       if (hoi.length) { xacNhan({ tieu: "Soạn lại kịch bản bằng LLM?", noi: hoi.concat(["Tốn tiền, mất vài chục giây. Vẫn soạn?"]), ok: "Vẫn soạn", kieu: "nguy" }, gui); return; }
     }
@@ -2026,7 +2090,7 @@
   $("bHamNong").onclick = function () { if (sp) { khoa(true); guiWs({ type: "ham_nong", ma: sp.ma }); } };
   $("bXb").onclick = function () {
     var ma = sp.ma;
-    xacNhan({ tieu: "Xuất bản «" + ma + "»?", noi: ["Học viên sẽ học được ngay bản đang lưu trên máy chủ."].concat(ktBan() ? ["Lưu ý: kịch bản đang sửa có thay đổi chưa lưu — phần đó chưa được xuất bản."] : []), ok: "Xuất bản", kieu: "luc" },
+    xacNhan({ tieu: "Xuất bản «" + ma + "»?", noi: ["Học viên sẽ học được ngay bản đang lưu trên máy chủ."].concat(suaDoSp() ? ["Lưu ý: " + suaDoSp().toLowerCase() + " đang sửa có thay đổi chưa lưu — phần đó chưa được xuất bản."] : []), ok: "Xuất bản", kieu: "luc" },
       function () { guiWs({ type: "xuat_ban", ma: ma, bat: true }); });
   };
   $("bHuyXb").onclick = function () {
@@ -2243,11 +2307,23 @@
   }
 
   $("bLamMoiCb").onclick = function () { guiWs({ type: "canh_bao_ds" }); };
+  // [ô, khoá, thấp, cao, nguyên?, tên]. Ô trống = gửi null = server giữ giá trị mặc định (không lưu null).
+  var NGUONG_O = [["ngLech", "al_b01_lech_ti_le", 0.01, 1, false, "Tỷ lệ lạc đề"],
+                  ["ngSai", "al_b06_sai_lien_tiep", 2, 20, true, "Số lần sai liền"],
+                  ["ngTre", "al_b09_tre_ms", 500, 60000, true, "Độ trễ tối đa"]];
   $("bNguong").onclick = function () {
-    guiWs({ type: "nguong_ghi", nguong: {
-      al_b01_lech_ti_le: parseFloat($("ngLech").value),
-      al_b06_sai_lien_tiep: parseInt($("ngSai").value, 10),
-      al_b09_tre_ms: parseInt($("ngTre").value, 10) } });
+    var g = {};
+    for (var i = 0; i < NGUONG_O.length; i++) {
+      var o = NGUONG_O[i], t = $(o[0]).value.trim();
+      if (t === "") { g[o[1]] = null; continue; }
+      var n = Number(t);
+      if (!isFinite(n) || n < o[2] || n > o[3] || (o[4] && n % 1 !== 0)) {
+        bao(o[5] + ": nhập " + (o[4] ? "số nguyên" : "số") + " từ " + o[2] + " đến " + o[3] + " (hoặc để trống để dùng mặc định).", "loi");
+        $(o[0]).focus(); return;
+      }
+      g[o[1]] = n;
+    }
+    guiWs({ type: "nguong_ghi", nguong: g });
   };
 
   // ---------- số đo sau buổi học (#33): A1 sức khoẻ từng nút, A2 hàng chờ chấm oan ----------
@@ -2677,6 +2753,18 @@
     veLenhTheoKieu();
     if (laK) $("thu").hidden = true;
   }
+  /** Số đo, Chạy thử, Hâm nóng cần giáo trình: chưa có thì khoá kèm lý do (trước đây bấm ra lỗi). */
+  function capNhatLenhGt() {
+    var co = coBai(sp), ly = "Chưa có giáo trình — soạn hoặc sinh bài trước.";
+    ["bSoDo", "bThu", "bHamNong"].forEach(function (id) {
+      var b = $(id);
+      if (!b.dataset.tieuGoc) b.dataset.tieuGoc = b.getAttribute("title") || "";
+      b.dataset.khoaGt = co ? "" : "1";
+      b.disabled = !co;
+      b.title = co ? b.dataset.tieuGoc : ly;
+    });
+    $("gyChuaGt").hidden = co;
+  }
   function veLenhTheoKieu() {
     var k = $("fKieu").value === "kien_thuc";
     $("bSinh").hidden = !dungLlm;
@@ -2685,6 +2773,7 @@
     $("bSinhChu").textContent = k ? "Soạn kịch bản bằng LLM" : "Sinh bài từ Master Prompt";
     $("bSinh").title = k ? "LLM soạn kịch bản kiến thức từ Master Prompt + tài liệu nguồn (tốn tiền, vài chục giây)" : "";
     $("bThu").hidden = k; $("bHamNong").hidden = k;
+    capNhatLenhGt();
     $("bKtXem").hidden = !(k && laKt(sp));
     $("dLuat").closest(".the").hidden = k;       // luật rẽ nhánh là của bài luyện nói; khoá kiến thức dùng luật của phương pháp
     $("theKt").hidden = !k;
@@ -2704,10 +2793,29 @@
     ds.forEach(function (d) { var o = tao("option", "", tenPpD(d) + " (" + d.ma + ")"); o.value = d.ma; s.appendChild(o); });
     s.value = cu;
   }
+  /** Số nút: đã có giáo trình thì là số đếm được (khoá ô, không nhập tay); chưa có thì chỉ là «dự kiến» cho lần soạn. */
+  function veSoNut() {
+    var that = ((sp.giaotrinh && sp.giaotrinh.nut) || []).length, o = $("fSoNut"), gy = $("fSoNutGy");
+    o.disabled = !!that;
+    o.value = that || sp.so_nut || 8;
+    $("fSoNutNhan").textContent = that ? "Số nút (theo giáo trình)" : "Số nút dự kiến";
+    gy.hidden = !that;
+    gy.textContent = that ? "Đếm từ giáo trình hiện có; muốn thêm bớt thì sửa ở kịch bản." : "";
+  }
+  /** Lỗi của form Thông tin trước khi gửi (server kiểm lại). Trả chuỗi lỗi hoặc "". */
+  function loiForm(d) {
+    if (!d.ten) { $("fTen").focus(); return "Tên sản phẩm không được để trống."; }
+    if (!$("fSoNut").disabled) {
+      var n = Number($("fSoNut").value);
+      if ($("fSoNut").value === "" || !isFinite(n) || n % 1 !== 0 || n < 2 || n > 20) { $("fSoNut").focus(); return "Số nút dự kiến: số nguyên từ 2 đến 20."; }
+    }
+    return "";
+  }
   /** Sản phẩm từ form. Khoá kiến thức gửi thêm các trường riêng; `an_toan` giữ nguyên các bản dịch đã có. */
   function spTuForm() {
     var d = { ma: $("fMa").value.trim(), ten: $("fTen").value.trim(), master_prompt: $("fMp").value,
-              so_nut: +$("fSoNut").value || 8, nhom: $("fNhom").value, khoi: thuKhoi($("spKhoi")) };
+              nhom: $("fNhom").value, khoi: thuKhoi($("spKhoi")) };
+    if (!$("fSoNut").disabled) d.so_nut = Number($("fSoNut").value);
     if ($("fKieu").value === "kien_thuc") {
       var ng = $("fNguon").value.trim().toLowerCase() || "vi";
       var at = sao(kt.ma === (sp && sp.ma) && kt.nhap ? kt.anToan : (sp && sp.an_toan));
@@ -4256,7 +4364,7 @@
     }
     delete d.nguon;
     ppUi.cho = true;
-    guiWs({ type: "pp_ghi", pp: d });
+    guiWs({ type: "pp_ghi", pp: d, moi: !!ppUi.moi });
   }
 
   // ---------------------------------------------------------------- lớp và giáo viên
@@ -4942,10 +5050,18 @@
     var v = this.value, g = $("tkMkGy"), c = g.querySelector(".mk-chu"), m = 0, ch;
     if (!v) { g.removeAttribute("data-m"); c.textContent = "Từ 6 ký tự. Dài hơn, có chữ hoa, chữ số và ký hiệu thì mạnh hơn."; return; }
     if (v.length < 6) { g.dataset.m = "1"; c.textContent = "Yếu — còn thiếu " + (6 - v.length) + " ký tự (tối thiểu 6)."; return; }
-    var diem = (v.length >= 10 ? 1 : 0) + (/[a-z]/.test(v) && /[A-Z]/.test(v) ? 1 : 0) + (/\d/.test(v) ? 1 : 0) + (/[^A-Za-z0-9]/.test(v) ? 1 : 0);
+    // Bốn tiêu chí, đủ ba là mạnh. Gợi ý chỉ nêu tiêu chí CÒN THIẾU (không bảo thêm thứ mật khẩu đã có).
+    var thieu = [];
+    if (!/[A-Z]/.test(v) || !/[a-z]/.test(v)) thieu.push(!/[A-Z]/.test(v) && !/[a-z]/.test(v) ? "chữ hoa và chữ thường" : !/[A-Z]/.test(v) ? "chữ hoa" : "chữ thường");
+    if (!/\d/.test(v)) thieu.push("chữ số");
+    if (!/[^A-Za-z0-9]/.test(v)) thieu.push("ký hiệu");
+    if (v.length < 10) thieu.push("độ dài từ 10 ký tự");
+    var diem = 4 - ((!/[A-Z]/.test(v) || !/[a-z]/.test(v) ? 1 : 0) + (/\d/.test(v) ? 0 : 1) + (/[^A-Za-z0-9]/.test(v) ? 0 : 1) + (v.length < 10 ? 1 : 0));
     m = diem >= 3 ? 3 : diem >= 1 ? 2 : 1;
     g.dataset.m = String(m);
-    c.textContent = m === 3 ? "Mạnh." : m === 2 ? "Vừa — thêm chữ hoa, chữ số hoặc ký hiệu cho mạnh hơn." : "Yếu — nên dài hơn và trộn chữ hoa, chữ số.";
+    c.textContent = m === 3 ? "Mạnh." + (thieu.length ? " Thêm " + thieu.join(", ") + " thì còn tốt hơn." : "")
+      : m === 2 ? "Vừa — thêm " + thieu.join(" hoặc ") + " là mạnh."
+      : "Yếu — còn thiếu: " + thieu.join(", ") + ".";
   });
   Array.prototype.forEach.call(document.getElementsByName("tkVai"), function (r) { r.onchange = veTk; });
   $("bLamMoiTk").onclick = function () { guiWs({ type: "tk_ds" }); };
@@ -4978,15 +5094,34 @@
     tr: { nut: "tTr", khung: "khungTr", tieu: "Duyệt trang",
           mo: "Trang ChatGPT dựng cho học viên. Qua cổng kiểm vẫn có thể giảng sai — đọc mẫu, và xử lý trang học viên báo sai." }
   };
+  /** Ngăn kéo ☰ (điện thoại) là hộp thoại phương thức: phần còn lại của trang bị `inert` (Tab không chui ra
+   *  sau lớp phủ, đọc màn hình bỏ qua) và Tab quay vòng giữa nút ☰ và các mục menu. */
+  function phanNgoaiMenu() {
+    return [].filter.call(document.querySelector(".app").children, function (e) {
+      return e !== $("menuSide") && e !== $("menuLop") && !e.classList.contains("mb-bar");
+    });
+  }
   function dongMenu() {
+    var dangMo = document.body.classList.contains("menu-mo");
     document.body.classList.remove("menu-mo");
     $("bMenu").setAttribute("aria-expanded", "false");
+    phanNgoaiMenu().forEach(function (e) { e.inert = false; });
+    return dangMo;
   }
   $("bMenu").onclick = function () {
     var mo = document.body.classList.toggle("menu-mo");
     this.setAttribute("aria-expanded", String(mo));
+    phanNgoaiMenu().forEach(function (e) { e.inert = mo; });
     if (mo) { var on = document.querySelector("#menuSide .nav.on"); if (on) on.focus({ preventScroll: true }); }
+    else this.focus();
   };
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Tab" || !document.body.classList.contains("menu-mo")) return;
+    var f = [$("bMenu")].concat([].filter.call($("menuSide").querySelectorAll("button, a[href]"), function (x) { return !x.disabled && x.offsetParent !== null; }));
+    var i = f.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); }
+  });
   $("menuLop").onclick = dongMenu;
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.body.classList.contains("menu-mo")) { dongMenu(); $("bMenu").focus(); } });
   window.addEventListener("resize", function () { if (window.innerWidth > 1023) dongMenu(); });

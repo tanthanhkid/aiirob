@@ -470,9 +470,11 @@ class Admin:
             # và ChatGPT truyền qua lại, phải gõ lại được
             if m.get("moi") and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{1,19}", sp["ma"].strip()):
                 return await self.gui({"type": "loi", "text": "Mã sản phẩm: 2–20 ký tự, chỉ chữ không dấu, số, - và _ (vd. TC-CB)"})
-            if m.get("moi") and not (sp.get("ten") or "").strip():
-                return await self.gui({"type": "loi", "text": "Thiếu tên sản phẩm"})
             cu = kho.doc_sp(sp["ma"])
+            # Tên rỗng: kiểm trên MỌI lần lưu, không chỉ lúc tạo — sửa sản phẩm đã có rồi xoá ô tên
+            # từng lưu được, danh sách hiện mã trần.
+            if not (sp["ten"] if "ten" in sp else (cu or {}).get("ten") or "").strip():
+                return await self.gui({"type": "loi", "text": "Thiếu tên sản phẩm"})
             if m.get("moi") and cu:
                 # Tạo mới trùng mã từng ĐÈ MẤT tên và master prompt của bản đang xuất bản,
                 # trong khi giáo trình vẫn còn nên nhìn bên ngoài không thấy gì bất thường.
@@ -480,6 +482,14 @@ class Admin:
                     f"Đã có sản phẩm mã «{sp['ma']}» ({cu.get('ten') or 'chưa đặt tên'}). "
                     "Chọn mã khác, hoặc mở sản phẩm đó ra sửa."})
             cu = cu or {}
+            if "so_nut" in sp:
+                nut_that = len(((cu.get("giaotrinh") or {}).get("nut")) or [])
+                if nut_that:
+                    sp["so_nut"] = nut_that          # có giáo trình thật thì số nút là số đếm được, không nhập tay
+                else:
+                    n = sp["so_nut"]
+                    if isinstance(n, bool) or not isinstance(n, int) or not 2 <= n <= 20:
+                        return await self.gui({"type": "loi", "text": "Số nút dự kiến: số nguyên từ 2 đến 20"})
             if "khoi" in sp:
                 loi = khoi.kiem(sp["khoi"] or [], cap="L2")
                 if loi:
@@ -570,10 +580,12 @@ class Admin:
                                                              + "\n".join("• " + e for e in loi)})
             if m.get("bat", True):
                 sp = kho.xuat_ban(sp["ma"])       # tăng số bản + chụp ảnh bất biến
+                text = f"Đã xuất bản «{sp['ma']}» (bản {sp.get('ban')}) — học viên học được ngay."
             else:
                 sp["trang_thai"] = kho.NHAP
                 sp = kho.ghi_sp(sp)
-            await self.gui({"type": "da_luu", "sp": sp})
+                text = f"Đã gỡ xuất bản «{sp['ma']}» — học viên không còn học được cho tới khi xuất bản lại."
+            await self.gui({"type": "da_luu", "sp": sp, "text": text})
 
         elif loai == "xoa":
             co, n = kho.xoa_sp(m["ma"])
@@ -709,8 +721,17 @@ class Admin:
                             "nguong": kho.nguong(), "text": "Đã cập nhật cảnh báo"})
 
         elif loai == "nguong_ghi":
-            c = kho.ghi_cau_hinh({"nguong": {**(kho.doc_cau_hinh().get("nguong") or {}), **m["nguong"]}})
-            self.log("NGUONG", json.dumps(m["nguong"], ensure_ascii=False))
+            dat, loi = kho.kiem_nguong(m.get("nguong"))
+            if loi:
+                return await self.gui({"type": "loi", "text": "Ngưỡng chưa hợp lệ:\n" + "\n".join("• " + e for e in loi)})
+            hien = {k: v for k, v in (kho.doc_cau_hinh().get("nguong") or {}).items() if v is not None}
+            for k, v in dat.items():
+                if v is None:
+                    hien.pop(k, None)           # trống = giữ mặc định, không lưu null
+                else:
+                    hien[k] = v
+            kho.ghi_cau_hinh({"nguong": hien})
+            self.log("NGUONG", json.dumps(dat, ensure_ascii=False))
             await self.gui({"type": "canh_bao_ds", "ds": kho.ds_canh_bao(),
                             "nguong": kho.nguong(), "text": "Đã lưu ngưỡng"})
 
@@ -808,6 +829,16 @@ def admin_mo(cookie: str | None) -> bool:
 def _html(ten, kieu="text/html"):
     return Response((HERE / ten).read_bytes(),
                     headers={"Cache-Control": "no-store", "Content-Type": f"{kieu}; charset=utf-8"})
+
+
+# Chưa có logo: một ô vuông tím với chữ A. SVG gọn, trình duyệt nhận cả ở /favicon.ico.
+FAVICON_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#5b4bd6"/>'
+               '<path d="M9 23 16 8l7 15M11.6 18h8.8" fill="none" stroke="#fff" stroke-width="2.6" '
+               'stroke-linecap="round" stroke-linejoin="round"/></svg>')
+
+
+async def favicon(req: Request):
+    return Response(FAVICON_SVG, headers={"Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400"})
 
 
 def trang_dang_nhap_admin(loi="") -> str:
@@ -1057,6 +1088,7 @@ def _tuyen():
         Route("/admin/dang-nhap", dang_nhap_admin, methods=["POST"]),
         Route("/admin/do", do_duong),
         Route("/tokens.css", lambda r: _html("tokens.css", "text/css")),
+        Route("/favicon.ico", favicon), Route("/favicon.svg", favicon),
         Route("/healthz", lambda r: PlainTextResponse("ok")),
         # Vercel có gói đủ tệp ngoài thư mục gốc không (includeFiles): chỉ báo có/không, không lộ nội dung
         Route("/healthz/tep", lambda r: JSONResponse({

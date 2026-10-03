@@ -863,8 +863,50 @@ NGUONG_MAC_DINH = {
 MUC = {"al_b01": "trung_binh", "al_b06": "trung_binh", "al_b09": "cao"}
 
 
+# Khoảng hợp lệ (thấp, cao, nguyên?) của từng ngưỡng — cùng số với ô nhập trong /admin.
+NGUONG_KHOANG = {
+    "al_b01_lech_ti_le": (0.01, 1.0, False),
+    "al_b01_lech_so_lan": (1, 50, True),
+    "al_b06_sai_lien_tiep": (2, 20, True),
+    "al_b09_tre_ms": (500, 60000, True),
+}
+
+
+def _so_hop_le(k: str, v) -> bool:
+    lo, hi, nguyen = NGUONG_KHOANG[k]
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v in (float("inf"), float("-inf")):
+        return False
+    if nguyen and v != int(v):
+        return False
+    return lo <= v <= hi
+
+
+def kiem_nguong(m) -> tuple[dict, list[str]]:
+    """Ngưỡng admin gửi → (giá trị đặt, lỗi). Trống (None / "") ra None = về mặc định,
+    KHÔNG lưu null: `{**mac_dinh, **da_luu}` để null đè mặc định thì `engine.soi_canh_bao` so `>= None`."""
+    if not isinstance(m, dict):
+        return {}, ["ngưỡng phải là một bộ giá trị"]
+    dat, loi = {}, []
+    for k, v in m.items():
+        if k not in NGUONG_KHOANG:
+            loi.append(f"không có ngưỡng «{k}»")
+        elif v is None or v == "":
+            dat[k] = None
+        elif not _so_hop_le(k, v):
+            lo, hi, nguyen = NGUONG_KHOANG[k]
+            loi.append(f"«{k}» phải {'là số nguyên ' if nguyen else 'là số '}từ {lo} đến {hi}")
+        else:
+            dat[k] = v
+    return dat, loi
+
+
 def nguong() -> dict:
-    return {**NGUONG_MAC_DINH, **(doc_cau_hinh().get("nguong") or {})}
+    """Ngưỡng đang dùng. Giá trị đã lưu sai (null, chữ, ngoài khoảng) bị bỏ qua — bản lưu từ trước khi có
+    kiểm tra có thể đã chứa null, và đường nóng không được vì thế mà sập."""
+    da_luu = doc_cau_hinh().get("nguong")
+    if not isinstance(da_luu, dict):
+        da_luu = {}
+    return {**NGUONG_MAC_DINH, **{k: v for k, v in da_luu.items() if k in NGUONG_KHOANG and _so_hop_le(k, v)}}
 
 
 def them_canh_bao(ma_al: str, ten: str, chi_tiet: str, hv=None, sp=None, nut=None) -> dict:
@@ -1116,7 +1158,7 @@ def ds_lop() -> list[dict]:
     return sorted(out, key=lambda d: d.get("tao_luc", ""), reverse=True)
 
 
-def _kiem_lop(ten, bai, so_cho, han) -> str:
+def _kiem_lop(ten, bai, so_cho, han, han_cu: str | None = None) -> str:
     ten = _gon(ten or "")[:80]
     if not ten:
         raise ValueError("Thiếu tên lớp")
@@ -1126,6 +1168,13 @@ def _kiem_lop(ten, bai, so_cho, han) -> str:
         raise ValueError("Số chỗ từ 1 đến 5000")
     if han and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", han):
         raise ValueError("Hạn dùng dạng YYYY-MM-DD")
+    if han and han != han_cu:                 # lớp cũ đã quá hạn vẫn đóng/đổi tên được: chỉ chặn khi ĐẶT hạn mới
+        try:
+            time.strptime(han, "%Y-%m-%d")
+        except ValueError:
+            raise ValueError("Hạn dùng không phải ngày có thật")
+        if han < time.strftime("%Y-%m-%d"):
+            raise ValueError("Hạn dùng đã qua — chọn ngày từ hôm nay trở đi")
     return ten
 
 
@@ -1149,10 +1198,11 @@ def sua_lop(ma: str, **doi) -> dict | None:
     if not d:
         return None
     d.pop("da_dung", None)
+    han_cu = d.get("han") or ""
     for k in ("ten", "bai", "so_cho", "han", "trang_thai", "giao_vien"):
         if k in doi and doi[k] is not None:
             d[k] = doi[k]
-    _kiem_lop(d["ten"], d["bai"], d["so_cho"], d["han"])
+    _kiem_lop(d["ten"], d["bai"], d["so_cho"], d["han"], han_cu=han_cu)
     if d["trang_thai"] not in ("hoat_dong", "dong"):
         raise ValueError("trạng thái lớp: hoat_dong hoặc dong")
     d["sua_luc"] = bay_gio()

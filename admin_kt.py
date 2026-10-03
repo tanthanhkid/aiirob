@@ -115,7 +115,7 @@ async def _xu_ly_tk(a, m, loai):
             d = kho.tao_tk(ten_dn, m.get("mat_khau") or "", m.get("vai") or "", m.get("ten") or ten_dn,
                            m.get("quyen") if m.get("vai") == "giao_vien" else None, m.get("noi_voi") or None)
             a.log("TAI_KHOAN", "tạo", d["ten_dang_nhap"], d["vai"])      # không ghi mật khẩu
-            return await _gui_tk(a, f"Đã tạo tài khoản «{d['ten_dang_nhap']}» ({d['vai']}).")
+            return await _gui_tk(a, f"Đã tạo tài khoản «{d['ten_dang_nhap']}» ({'giáo viên' if d['vai'] == 'giao_vien' else 'học viên'}).")
         if loai == "tk_doi_mk":
             d = kho.doi_mk_tk(ten_dn, m.get("mat_khau") or "")
             if not d:
@@ -126,7 +126,8 @@ async def _xu_ly_tk(a, m, loai):
             d = kho.dat_trang_thai_tk(ten_dn, m.get("trang_thai") or "")
             if not d:
                 return await a.gui({"type": "loi", "text": "Không có tài khoản này / trạng thái sai"})
-            return await _gui_tk(a, f"«{ten_dn}»: {d['trang_thai']}")
+            return await _gui_tk(a, f"Đã khoá tài khoản «{ten_dn}» — không đăng nhập được nữa." if d["trang_thai"] == "khoa"
+                                 else f"Đã mở lại tài khoản «{ten_dn}».")
     except ValueError as e:
         return await a.gui({"type": "loi", "text": str(e)})
     return await a.gui({"type": "loi", "text": f"Lệnh «{loai}» không có"})
@@ -311,6 +312,11 @@ async def xu_ly(a, m: dict):
     if loai == "pp_ds":
         return await _gui_pp(a)
     if loai == "pp_ghi":
+        ma = (m.get("pp") or {}).get("ma") if isinstance(m.get("pp"), dict) else None
+        if m.get("moi") and ma in phuong_phap.ma_co():
+            # «+ Phương pháp mới» trùng mã từng ĐÈ MẤT phương pháp gốc thành bản 1 pha; sửa bản có sẵn đi đường «sửa».
+            return await a.gui({"type": "loi", "text": f"Đã có phương pháp mã «{ma}». Chọn mã khác, "
+                                                       "hoặc mở nó ở danh sách để sửa."})
         try:
             d = phuong_phap.ghi(m.get("pp") or {})
         except ValueError as e:
