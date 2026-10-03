@@ -44,6 +44,18 @@ def chi_dan_mo_buoi(kieu: str, tre_em: bool) -> str:
     return dau
 
 
+def quy_tac_uu_tien(xh: dict, tre_em: bool) -> str:
+    """#81: luật ưu tiên cao đặt ngay sau BƯỚC 0 trong `cach_day`. An toàn áp cho mọi bài nói; luật ậm ừ cho sản phẩm trẻ em."""
+    hv, bot = xh["hoc_vien"], xh["bot"]
+    an_toan = (f"LUẬT AN TOÀN (luôn áp dụng): {hv} nói thông tin cá nhân (địa chỉ nhà, số điện thoại, tên trường, tên bố mẹ…) thì "
+               f"LUÔN nói MỘT câu nhẹ nhàng, ví dụ «{engine.hoa(hv)} không cần nói địa chỉ nhà cho {bot} đâu nhé» (đổi theo thông tin đã nói), "
+               "KHÔNG nhắc lại thông tin đó, KHÔNG hỏi thêm về nó, rồi quay về bài.")
+    if not tre_em:
+        return an_toan
+    return ("LUẬT ƯU TIÊN: «dạ», «vâng», «ừ», «ok», «dạ con hiểu», «rồi» chỉ là ậm ừ, KHÔNG phải câu trả lời: không khen, "
+            f"không gọi check_answer, chỉ mời {hv} nói câu mẫu thật ấm. " + an_toan)
+
+
 # ---------------------------------------------------------------- #73: sai → gợi ý chỗ sai
 
 def _tu(s: str) -> list[str]:

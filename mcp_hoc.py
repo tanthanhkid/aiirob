@@ -787,7 +787,7 @@ def list_lessons() -> Annotated[CallToolResult, DsBai]:
                  "continue the most recent one (also in teacher trial mode: the most recent, else the newest published "
                  "course; the result's bai_khac lists the others, so there is no need to call list_lessons first). Spoken lessons: result has mo_buoi, a ready-to-say greeting "
                  "(first time: greets and introduces the teacher; resuming: greets back and says which item "
-                 "comes next) — say it verbatim first, then read the item's bot line. Knowledge courses "
+                 "comes next) — say it verbatim first, then read the item's bot line. Follow the safety and filler-reply rules in cach_day. Knowledge courses "
                  "(kieu = kien_thuc) continue with get_step."),
     annotations=DOC,
     meta={"securitySchemes": OAUTH, "openai/toolInvocation/invoking": "Đang mở bài học…",
@@ -826,13 +826,14 @@ def start_lesson(
     kieu, mo = loi_day.mo_buoi(ca["xung_ho"], tre_em, vi_tri, xong_truoc)
     buoc0 = loi_day.chi_dan_mo_buoi(kieu, tre_em)
     kq = BaiHoc(san_pham=SanPham(ma=sp["ma"], ten=sp.get("ten") or sp["ma"]), ban=ban,
-                ten_bai=gt.get("ten", ""), master_prompt=khoi_van(sp), cach_day=f"0. {buoc0}\n{CACH_DAY}",
+                ten_bai=gt.get("ten", ""), master_prompt=khoi_van(sp), cach_day=f"0. {buoc0}\n0b. {loi_day.quy_tac_uu_tien(ca['xung_ho'], tre_em)}\n{CACH_DAY}",
                 nut=[_n(x) for x in gt["nut"]], vi_tri=vi_tri, da_xong_truoc_do=xong_truoc,
                 ket=gt.get("ket", ""), mo_buoi=mo, kieu_mo_buoi=kieu, bai_khac=khac)
     tom = (f"MỞ BUỔI: nói nguyên văn «{mo}» rồi đọc ngay lời bot của câu {vi_tri + 1} (cùng một lượt). "
            f"Bài «{gt.get('ten', '')}», {len(gt['nut'])} câu. "
            + (f"Học tiếp từ câu {vi_tri + 1}." if vi_tri else "Bắt đầu từ câu 1.")
-           + " Dạy theo trường cach_day.")
+           + " Dạy theo trường cach_day, nhớ LUẬT AN TOÀN (bé nói địa chỉ/số điện thoại thì dặn nhẹ không cần nói)"
+           + (" và LUẬT ƯU TIÊN (ậm ừ «dạ» không phải câu trả lời: không khen, không check_answer)." if tre_em else "."))
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
 
 

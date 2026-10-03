@@ -367,6 +367,10 @@ Chạy thử như học viên 6 tuổi trên production lộ ba lỗi cùng mộ
   audio khoá theo chữ. `Phien` đọc sản phẩm từ kho MỘT lần lúc khởi tạo (`ca_tinh_tu_sp`), phiên chạy
   thử truyền `ca_tinh` vào. Khối vào prompt chỉ ROLE/TONE/LANGUAGE_POLICY/HARD_CONSTRAINTS/SAFETY.
   `muc_tieu` có trong mọi tin `bot` và `noi_lai` (README).
+- **Ậm ừ và thông tin cá nhân (#81)**: ChatGPT thật khen bé chỉ nói «dạ» và không ổn định dặn «đừng nói địa chỉ».
+  `loi_day.quy_tac_uu_tien` thêm mục `0b` vào `cach_day` của `start_lesson` (và một câu nhắc trong tóm tắt): luật
+  AN TOÀN (không nhắc lại, không hỏi thêm, một câu dặn nhẹ) áp mọi bài nói, luật ậm ừ (không khen, không
+  `check_answer`) chỉ cho sản phẩm trẻ em. Sửa ở server vì skill phải upload tay.
 
 Bẫy đã cắn:
 

@@ -500,9 +500,14 @@ def test_start_lesson_mo_buoi_lan_dau_va_hoc_tiep(ung_dung):
             assert b["kieu_mo_buoi"] == "lan_dau" and b["mo_buoi"] == "Chào con! Cô là cô AiiRob nè."
             assert b["mo_buoi"] in r["content"][0]["text"] and b["cach_day"].startswith("0. BƯỚC 0")
             assert "trẻ nhỏ" in b["cach_day"]
+            # #81: ậm ừ không phải câu trả lời + dặn không nói thông tin cá nhân (cả cach_day lẫn tóm tắt)
+            assert "«dạ»" in b["cach_day"] and "KHÔNG phải câu trả lời" in b["cach_day"] and "không gọi check_answer" in b["cach_day"]
+            assert "Con không cần nói địa chỉ nhà cho cô đâu nhé" in b["cach_day"] and "KHÔNG nhắc lại" in b["cach_day"]
+            assert "LUẬT ƯU TIÊN" in r["content"][0]["text"] and "LUẬT AN TOÀN" in r["content"][0]["text"]
             # người lớn (EN-T, mặc định mình/bạn): chào dài hơn một chút, vẫn có tên
             b = (await tool(c, tok, "start_lesson", {"lesson": "EN-T"}))["structuredContent"]
             assert b["kieu_mo_buoi"] == "lan_dau" and "AiiRob" in b["mo_buoi"] and "trẻ nhỏ" not in b["cach_day"]
+            assert "LUẬT AN TOÀN" in b["cach_day"] and "không cần nói địa chỉ nhà cho" in b["cach_day"] and "ậm ừ" not in b["cach_day"]
             await tool(c, tok, "save_progress", {"lesson": "EN-T", "idempotency_key": "khoa-mb01",
                                                  "attempts": [{"node_id": "n01", "learner_said": "A table for two, please"}]})
             r = await tool(c, tok, "start_lesson", {"lesson": "EN-T"})
