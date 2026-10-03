@@ -170,3 +170,7 @@ Cần cải thiện:
 17. **Hạn mức ChatGPT Plus của người dùng có hạn** (03/10 tối còn "1% usage remaining", reset 23:45) —
     mỗi lần chạy 20 lượt tốn đáng kể. Test lại sau khi sửa: chạy bản rút gọn nhắm đúng chỗ đã sửa;
     script phải nhận ra câu báo hết hạn mức và DỪNG, không chờ 240 s × số lượt còn lại.
+18. **Cách gỡ bẫy 13 sinh ra bẫy mới**: sau Enter, ô nhập có khi còn chữ trong tích tắc dù tin ĐÃ gửi;
+    lúc đó nút gửi đã thành nút dừng ⇒ `click()` chờ 30 s rồi văng, script chết giữa buổi (lượt 6 lần
+    nghiệm thu). Chỉ bấm khi nút gửi CÓ và đang hiện (`count() and is_visible()`), bọc try; và chờ ô
+    nhập đứng yên ~1,5 s trước khi kết luận "chưa gửi".
