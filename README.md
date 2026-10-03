@@ -117,7 +117,7 @@ Sinh bài đi qua OpenRouter vì nó **nằm ngoài đường nóng**. Đường
 | `so_lieu_kt.py` | số đo khoá kiến thức theo phần / phương pháp / ngôn ngữ; tiến độ lớp |
 | `tham_dinh.py` | thẩm định trước khi xuất bản: tiêu chí cố định + kiểm tự động, gắn phiên bản |
 | `oauth.py`, `trang_oauth.py` | máy chủ OAuth 2.1 tự làm, không trạng thái (JWT ký `BI_MAT`): tài khoản + mật khẩu, hoặc mã học viên / lớp / giáo viên; khoá API giáo viên |
-| `mcp_hoc.py` | tool học viên: `get_profile`, `list_lessons`, `start_lesson`, `get_step`, `check_answer`, `save_progress` + tool app `render_page`, `submit_checkpoint`, `report_content` |
+| `mcp_hoc.py` | tool học viên: `get_profile`, `list_lessons`, `start_lesson` (bài nói trả `mo_buoi` lời chào; không `lesson` thì chọn bài gần nhất, kèm `bai_khac`), `get_step`, `check_answer` (nhận `learner_said` hoặc `answer`; bài nói trả `goi_y`/`moi_noi_lai`/`loi_khop` khi sai, `khen` khi đúng), `save_progress` (`idempotency_key` tuỳ chọn) + tool app `render_page`, `submit_checkpoint`, `report_content` |
 | `mcp_soan.py` | tool soạn bài (16 tool, bảng ở `docs/giao-vien.md`); server này mang cả tool học viên ⇒ bộ hợp nhất 25 tool phục vụ cả `/mcp` lẫn `/mcp-soan` |
 | `trang_phu.py` | trang không JS: `/quyen-rieng-tu`, `/dieu-khoan`, `/giao-vien` |
 | `index.html` | trang học viên, hands-free: màn chọn bài, VAD năng lượng ở trình duyệt gác đường lên (đệm 400 ms trước lúc nhận ra tiếng), bịt mic khi bot phát, bấm vào bot để ngắt; nút giữ-để-nói là dự phòng; Hành trình, ôn tập, Placement Test |

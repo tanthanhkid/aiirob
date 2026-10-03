@@ -177,11 +177,19 @@ def ds_bai(hv: str, gv: dict | None = None) -> list[dict]:
         out.append({"ma": d["ma"], "ten": d.get("ten") or d["ma"], "so_nut": d.get("so_nut", 0),
                     "nut_i": td.get("nut_i", 0), "xong": bool(td.get("xong")),
                     "da_hoc": bool(td.get("luot")), "sua_luc": td.get("sua_luc", ""),
+                    "xuat_ban": d.get("trang_thai") == kho.XUAT_BAN,
                     "kieu": d.get("kieu") or "noi", "linh_vuc": d.get("linh_vuc") or "",
                     "ngon_ngu": d.get("ngon_ngu_ho_tro") or []})
     out.sort(key=lambda x: x["sua_luc"], reverse=True)
     out.sort(key=lambda x: not x["da_hoc"])          # sort ổn định: đã học (mới nhất trước) rồi mới tới chưa học
     return out
+
+
+def bai_mac_dinh(ds: list[dict]) -> dict:
+    """Không truyền `lesson`: bài đang học dở gần nhất; chưa học bài nào (học viên mới, hoặc học thử
+    của giáo viên) thì bài ĐÃ XUẤT BẢN mới sửa nhất, rồi mới tới nháp. `ds` đã xếp đã-học trước,
+    mới nhất trước (`ds_bai`); sort ổn định nên chỉ đẩy nháp xuống sau bài đã xuất bản."""
+    return sorted(ds, key=lambda d: (not d["da_hoc"], not d["xuat_ban"]))[0]
 
 
 def _ngu_canh(lesson: str | None):
@@ -194,7 +202,7 @@ def _ngu_canh(lesson: str | None):
         ds = ds_bai(n["hv"], gv)
         if not ds:
             return None, _loi("Bạn chưa được cấp bài nào. Hỏi người phụ trách lớp học.")
-        lesson = ds[0]["ma"]
+        lesson = bai_mac_dinh(ds)["ma"]
     sp = kho.doc_sp(lesson)
     if gv and sp and kho.gv_sua_duoc(gv, sp) and (sp.get("giaotrinh") or {}).get("nut"):
         # học thử bản SỐNG (kể cả nháp): không ghim bản, không qua co_quyen
@@ -306,6 +314,7 @@ class BaiHoc(BaseModel):
     ket: str = Field(description="Closing line to say after the last item.")
     mo_buoi: str = Field(default="", description="Spoken lessons: ready-to-say greeting (Vietnamese, already in the product's tone). Say it verbatim BEFORE the first item's `bot` line, in the same turn.")
     kieu_mo_buoi: str = Field(default="", description="Spoken lessons: lan_dau (first time), hoc_tiep (resuming at vi_tri > 0) or hoc_lai (restarting a finished lesson).")
+    bai_khac: list[SanPham] = Field(default_factory=list, description="Other lessons this learner may study (code + name), so switching needs no list_lessons call.")
     kieu: str = Field(default="noi", description="noi or kien_thuc.")
     muc_luc: list[MucLuc] = Field(default_factory=list, description="Knowledge course outline (kien_thuc only).")
     ngon_ngu_ho_tro: list[str] = Field(default_factory=list, description="Languages with approved checkpoint translations.")
@@ -762,7 +771,8 @@ def list_lessons() -> Annotated[CallToolResult, DsBai]:
     title="Bắt đầu bài học",
     description=("Load a course: its policy, teaching rules and outline, plus where to resume. Use at the start of "
                  "every session, before saying anything about the course, and when switching. Omit lesson to "
-                 "continue the most recent one. Spoken lessons: result has mo_buoi, a ready-to-say greeting "
+                 "continue the most recent one (also in teacher trial mode: the most recent, else the newest published "
+                 "course; the result's bai_khac lists the others, so there is no need to call list_lessons first). Spoken lessons: result has mo_buoi, a ready-to-say greeting "
                  "(first time: greets and introduces the teacher; resuming: greets back and says which item "
                  "comes next) — say it verbatim first, then read the item's bot line. Knowledge courses "
                  "(kieu = kien_thuc) continue with get_step."),
@@ -778,6 +788,7 @@ def start_lesson(
     if loi:
         return loi
     n, sp, gt, ban = nc
+    khac = [SanPham(ma=d["ma"], ten=d["ten"]) for d in ds_bai(n["hv"], _gv_thu(n)) if d["ma"] != sp["ma"]][:8]
     if kien_thuc.la_kien_thuc(sp):
         l = kien_thuc.chuan_lang(lang, sp)
         nguon = kien_thuc.nguon_cua(sp)
@@ -791,7 +802,7 @@ def start_lesson(
                     ten_bai=kien_thuc.chu_hoac_nguon(gt.get("ten"), l, nguon), master_prompt=khoi_van(sp),
                     cach_day=CACH_DAY_KT, nut=[], vi_tri=i, da_xong_truoc_do=xong,
                     ket=kien_thuc.chu_hoac_nguon(gt.get("ket"), l, nguon), kieu="kien_thuc", muc_luc=muc,
-                    ngon_ngu_ho_tro=kien_thuc.ho_tro_cua(sp))
+                    ngon_ngu_ho_tro=kien_thuc.ho_tro_cua(sp), bai_khac=khac)
         tom = (f"Khoá «{kq.ten_bai}», {len(gt['nut'])} phần. "
                + ("Đã xong cả khoá; có thể ôn lại bằng get_step với node_id." if xong else f"Đang ở phần {i + 1}.")
                + " Gọi get_step để lấy bước học, dạy theo cach_day.")
@@ -804,7 +815,7 @@ def start_lesson(
     kq = BaiHoc(san_pham=SanPham(ma=sp["ma"], ten=sp.get("ten") or sp["ma"]), ban=ban,
                 ten_bai=gt.get("ten", ""), master_prompt=khoi_van(sp), cach_day=f"0. {buoc0}\n{CACH_DAY}",
                 nut=[_n(x) for x in gt["nut"]], vi_tri=vi_tri, da_xong_truoc_do=xong_truoc,
-                ket=gt.get("ket", ""), mo_buoi=mo, kieu_mo_buoi=kieu)
+                ket=gt.get("ket", ""), mo_buoi=mo, kieu_mo_buoi=kieu, bai_khac=khac)
     tom = (f"MỞ BUỔI: nói nguyên văn «{mo}» rồi đọc ngay lời bot của câu {vi_tri + 1} (cùng một lượt). "
            f"Bài «{gt.get('ten', '')}», {len(gt['nut'])} câu. "
            + (f"Học tiếp từ câu {vi_tri + 1}." if vi_tri else "Bắt đầu từ câu 1.")
@@ -867,7 +878,7 @@ def get_step(
     title="Chấm câu trả lời",
     description=("Grade what the learner just said. Spoken lessons: against the current practice item (strict). "
                  "Knowledge courses: pass checkpoint_id too; the server understands answers like 'B' or "
-                 "'11 million 236 thousand'. Use after every attempt; never grade by yourself. Does not save. Spoken "
+                 "'11 million 236 thousand'. Pass the learner's words as learner_said (answer is accepted as an alias). Use after every attempt; never grade by yourself. Does not save. Spoken "
                  "lessons: when sai the result has goi_y (names the exact wrong/missing word) and moi_noi_lai "
                  "(invitation to repeat the sentence) — say them and end the turn on the invitation; when dung it "
                  "has khen, a varied specific praise (do not repeat the same praise every turn)."),
@@ -877,10 +888,14 @@ def get_step(
 def check_answer(
     lesson: Annotated[str, Field(max_length=40, description="Lesson code being taught (san_pham.ma).")],
     node_id: Annotated[str, Field(max_length=40, description="Id of the item/node the learner is answering.")],
-    learner_said: Annotated[str, Field(max_length=300, description="Exactly what the learner said, uncorrected.")],
+    learner_said: Annotated[str | None, Field(max_length=300, description="Exactly what the learner said, uncorrected. Required unless `answer` is given.")] = None,
     checkpoint_id: Annotated[str | None, Field(max_length=10, description="Knowledge courses: checkpoint id (C1…).")] = None,
     lang: Annotated[str | None, Field(max_length=12, description="Knowledge courses: learner's language code.")] = None,
+    answer: Annotated[str | None, Field(max_length=300, description="Alias of learner_said (use either one).")] = None,
 ) -> Annotated[CallToolResult, KetQua]:
+    learner_said = learner_said if learner_said is not None else answer
+    if learner_said is None:
+        return _loi("Thiếu câu học viên vừa nói: truyền learner_said (hoặc answer).")
     nc, loi = _ngu_canh(lesson)
     if loi:
         return loi
@@ -929,15 +944,16 @@ def check_answer(
     description=("Save this session's graded attempts so the learner resumes where they left off. Spoken lessons: "
                  "once at the end or when the learner stops. Knowledge courses (chat/voice path): once after the "
                  "node's checkpoints, with checkpoint_id on each attempt, plus teach-back evidence. The server "
-                 "re-grades every attempt itself; pass them all."),
+                 "re-grades every attempt itself; pass them all. idempotency_key is optional: without it the server "
+                 "derives one from the content, so an identical retry within minutes is not saved twice."),
     annotations=GHI,
     meta={"securitySchemes": OAUTH, "openai/toolInvocation/invoking": "Đang lưu tiến độ…",
           "openai/toolInvocation/invoked": "Đã lưu tiến độ"},
 )
 def save_progress(
     lesson: Annotated[str, Field(max_length=40, description="Lesson code being taught (san_pham.ma from start_lesson).")],
-    idempotency_key: Annotated[str, Field(min_length=8, max_length=80, description="Random id for this save; reuse it when retrying the same save.")],
     attempts: Annotated[list[LuotNoi], Field(max_length=80, description="Every graded attempt this session, in order.")],
+    idempotency_key: Annotated[str | None, Field(min_length=8, max_length=80, description="Optional. Random id for this save; reuse it when retrying the same save. Omit and the server makes one from the content.")] = None,
     evidence: Annotated[list[BangChung] | None, Field(default=None, max_length=20, description="Knowledge courses: teach-back / reflection evidence.")] = None,
     lang: Annotated[str | None, Field(max_length=12, description="Knowledge courses: learner's language code.")] = None,
 ) -> Annotated[CallToolResult, DaLuu]:
@@ -945,6 +961,7 @@ def save_progress(
     if loi:
         return loi
     n, sp, gt, ban = nc
+    idempotency_key = idempotency_key or khoa_tu_noi_dung(lesson, attempts, evidence)
     if kien_thuc.la_kien_thuc(sp):
         return _luu_kt(n, sp, gt, ban, idempotency_key, attempts, evidence or [], lang)
     td = kho.doc_td(n["hv"], sp["ma"])
@@ -969,6 +986,20 @@ def save_progress(
                tong_nut=len(gt["nut"]), vi_tri_tiep=tiep, xong=xong)
     tom = "Đã lưu." + (" Xong cả bài." if xong else f" Lần sau học tiếp từ câu {tiep + 1}.")
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
+
+
+KHOA_TU_SINH_GIAY = 300       # cùng nội dung trong chừng này giây = lần thử lại, không phải học lại câu cũ
+
+
+def khoa_tu_noi_dung(lesson: str, attempts, evidence) -> str:
+    """Thiếu `idempotency_key` thì server tự sinh: băm (bài, các lượt, bằng chứng) + ô thời gian 5 phút.
+    Gửi lại y nguyên trong ô đó (ChatGPT thử lại) → cùng khoá → `trung_lap`; học lại bài sau đó, dù
+    nói y câu cũ, vẫn được lưu. Hai lượt thử lại nằm vắt qua ranh giới ô có thể lưu đôi — chấp nhận."""
+    import json
+    import time
+    raw = json.dumps([lesson, [a.model_dump() for a in attempts], [e.model_dump() for e in (evidence or [])],
+                      int(time.time() // KHOA_TU_SINH_GIAY)], sort_keys=True, ensure_ascii=False)
+    return "auto-" + hashlib.sha256(raw.encode()).hexdigest()[:24]
 
 
 def _luu_kt(n, sp, gt, ban, khoa, attempts, evidence, lang):

@@ -574,3 +574,100 @@ def test_check_answer_sai_dung_co_goi_y(ung_dung):
             assert k1["ket_qua"] == k2["ket_qua"] == "dung" and k1["khen"] and k1["khen"] != k2["khen"]
             assert k1["goi_y"] == "" and k1["moi_noi_lai"] == "" and k1["khen"] in d1["content"][0]["text"]
     chay(f())
+
+
+# ---------------------------------------------------------------- #74: bớt vòng gọi tool hỏng
+
+def test_check_answer_nhan_answer_lam_bi_danh(ung_dung):
+    async def f():
+        ma = ma_cua("Bé An")
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma))[0]["access_token"]
+            a = await tool(c, tok, "check_answer", {"lesson": "EN-T", "node_id": "n01", "answer": "A table for two, please"})
+            b = await tool(c, tok, "check_answer", {"lesson": "EN-T", "node_id": "n01", "learner_said": "A table for two, please"})
+            assert not a["isError"] and a["structuredContent"] == b["structuredContent"]
+            assert a["structuredContent"]["ket_qua"] == "dung"
+            # learner_said thắng khi có cả hai; thiếu cả hai thì lỗi thường nói rõ cần gì
+            c2 = await tool(c, tok, "check_answer", {"lesson": "EN-T", "node_id": "n01", "learner_said": "x", "answer": "A table for two, please"})
+            assert c2["structuredContent"]["ket_qua"] == "sai"
+            e = await tool(c, tok, "check_answer", {"lesson": "EN-T", "node_id": "n01"})
+            assert e["isError"] and "learner_said" in e["content"][0]["text"] and "_meta" not in e
+            ts = {t["name"]: t for t in (await goi(c, tok, "tools/list")).json()["result"]["tools"]}
+            sch = ts["check_answer"]["inputSchema"]
+            assert "answer" in sch["properties"] and "learner_said" not in sch.get("required", [])
+            assert "idempotency_key" not in ts["save_progress"]["inputSchema"].get("required", [])
+    chay(f())
+
+
+def test_save_progress_khong_khoa_server_tu_sinh_va_chong_luu_doi(ung_dung):
+    async def f():
+        ma = ma_cua("Bé An")
+        hv = kho.hv_tu_ma(ma)[0]
+        luot = [{"node_id": "n01", "learner_said": "A table for three"},
+                {"node_id": "n01", "learner_said": "A table for two, please"}]
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma))[0]["access_token"]
+            s1 = await tool(c, tok, "save_progress", {"lesson": "EN-T", "attempts": luot})
+            assert not s1["isError"] and s1["structuredContent"]["trung_lap"] is False
+            s2 = await tool(c, tok, "save_progress", {"lesson": "EN-T", "attempts": luot})       # ChatGPT thử lại y nguyên
+            assert s2["structuredContent"]["trung_lap"] is True and len(kho.doc_td(hv, "EN-T")["luot"]) == 2
+            # nội dung khác thì lưu bình thường
+            s3 = await tool(c, tok, "save_progress", {"lesson": "EN-T", "attempts": [luot[1], luot[1]]})
+            assert s3["structuredContent"]["trung_lap"] is False and len(kho.doc_td(hv, "EN-T")["luot"]) == 4
+            # có khoá thì vẫn theo khoá
+            k = {"lesson": "EN-T", "idempotency_key": "khoa-0074", "attempts": luot[:1]}
+            assert (await tool(c, tok, "save_progress", k))["structuredContent"]["trung_lap"] is False
+            assert (await tool(c, tok, "save_progress", k))["structuredContent"]["trung_lap"] is True
+    chay(f())
+
+
+def test_khoa_tu_sinh_het_o_thoi_gian_thi_luu_lai(monkeypatch):
+    import time
+
+    import mcp_hoc
+    l = [mcp_hoc.LuotNoi(node_id="n01", learner_said="x")]
+    t0 = 1_000_000.0
+    monkeypatch.setattr(time, "time", lambda: t0)
+    k1 = mcp_hoc.khoa_tu_noi_dung("EN-T", l, None)
+    assert k1 == mcp_hoc.khoa_tu_noi_dung("EN-T", l, [])
+    monkeypatch.setattr(time, "time", lambda: t0 + 2 * mcp_hoc.KHOA_TU_SINH_GIAY)
+    assert mcp_hoc.khoa_tu_noi_dung("EN-T", l, None) != k1
+    assert mcp_hoc.khoa_tu_noi_dung("EN-KS", l, None) != mcp_hoc.khoa_tu_noi_dung("EN-T", l, None)
+
+
+def test_start_lesson_khong_lesson_chon_bai_xuat_ban_moi_nhat_va_bao_bai_khac(ung_dung):
+    async def f():
+        ma = ma_cua("Bé An")
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma))[0]["access_token"]
+            r = await tool(c, tok, "start_lesson")                       # học viên mới, chưa học bài nào
+            b = r["structuredContent"]
+            assert not r["isError"] and b["san_pham"]["ma"] in {"EN-T", "EN-KS"}
+            assert {x["ma"] for x in b["bai_khac"]} == ({"EN-T", "EN-KS"} - {b["san_pham"]["ma"]})
+    chay(f())
+
+
+def test_hoc_thu_start_lesson_khong_lesson_khong_can_list_lessons(ung_dung):
+    """Giáo viên học thử (ChatGPT lượt 1 phải gọi start_lesson ×2 + list_lessons): một lần là đủ."""
+    from test_soan_mcp import rpc, token_gv
+    gv = kho.tao_gv("Cô Lan")
+    kho.ghi_sp({"ma": "EN-GV-NHAP", "ten": "Nháp mới nhất", "tac_gia": gv["id"], "giaotrinh": GT2})   # nháp sửa SAU cùng
+
+    async def f():
+        async with khach(ung_dung) as c:
+            t = (await token_gv(c, gv["ma"]))["access_token"]
+
+            async def sl(**a):
+                r = (await rpc(c, t, "tools/call", {"name": "start_lesson", "arguments": a}, duong="/mcp-soan")).json()["result"]
+                return r
+            r = await sl()
+            b = r["structuredContent"]
+            assert not r["isError"] and b["san_pham"]["ma"] in {"EN-T", "EN-KS"}        # bài xuất bản trước nháp
+            assert "EN-GV-NHAP" in {x["ma"] for x in b["bai_khac"]}
+            assert b["mo_buoi"] and b["kieu_mo_buoi"] == "lan_dau"
+            # đã học thử bài nào thì học tiếp bài đó, kể cả nháp
+            hv = kho.hv_thu_cua_gv(gv)["id"]
+            kho.ghi_loat(hv, "EN-GV-NHAP", 10 ** 7 + 1, [{"luc": kho.bay_gio(), "nut": "n01", "nhan": "dung", "nguoi": "x",
+                                                         "ban": 10 ** 7 + 1, "cach": "chatgpt", "giong": 1.0}], 1, False)
+            assert (await sl())["structuredContent"]["san_pham"]["ma"] == "EN-GV-NHAP"
+    chay(f())

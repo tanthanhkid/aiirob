@@ -394,6 +394,12 @@ Bẫy đã cắn:
     («Con nói lại câu này nhé: A cat.» — ChatGPT phải KẾT lượt bằng câu này, không bằng nghĩa từ) và `loi_khop`
     (mục `loi_thuong_gap` có nhắc đúng từ đang sai; so từ, không so nghĩa); khi `dung` trả `khen` (8 mẫu xoay theo chỉ số
     nút nên hai câu liền nhau khác lời, có chèn từ cuối của câu mẫu). Tất cả theo `xung_ho`, ≤ 12 từ Việt (có test).
+  · **#74 bớt vòng gọi hỏng** (mỗi vòng ~13 s với Voice): `check_answer` nhận `answer` làm bí danh của `learner_said` (cả hai
+    đều tuỳ chọn ở schema; thiếu cả hai → lỗi thường nói rõ); `save_progress.idempotency_key` tuỳ chọn — thiếu thì server
+    sinh `auto-<băm(bài, lượt, bằng chứng, ô 5 phút)>`, nên gửi lại y nguyên trong 5 phút là `trung_lap`, học lại sau đó vẫn
+    lưu; `start_lesson` không `lesson` chọn bài ĐANG HỌC gần nhất, chưa học thì bài ĐÃ XUẤT BẢN mới nhất rồi mới nháp (cả học
+    thử) và trả `bai_khac` (mã + tên các bài còn lại) nên không cần `list_lessons`. **Đổi tham số tool ⇒ Refresh tools
+    trong ChatGPT, rồi kiểm `updated_at`** (checklist B).
 
 ## Chạy và dừng
 
