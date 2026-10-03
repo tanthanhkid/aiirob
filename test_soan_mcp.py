@@ -312,3 +312,103 @@ def test_tinh_so_don_vi_co_he_so():
         assert cham_kt.cham(dk, cham_kt.hieu(dk, noi, "en", "vi")[0])["dung"], noi
     assert not cham_kt.cham(dk, cham_kt.hieu(dk, "116 million", "en", "vi")[0])["dung"]
     assert not cham_kt.cham({"loai": "tinh_so", "dap_an": 115, "don_vi": "đồng"}, 115e6)["dung"]
+
+
+# ---------------------------------------------------------------- #111: xưng hô qua MCP
+
+GT_NOI = {"ten": "Gọi món", "ket": "Giỏi lắm!", "nut": [
+    {"id": "n01", "tinh_huong": "Ở quán", "bot": "Con nói nhé: A table for two, please.",
+     "muc_tieu": "A table for two, please.", "chap_nhan": ["Table for two, please."],
+     "loi_thuong_gap": ["Quên please."]}]}
+
+
+def test_address_create_va_update_cho_xung_ho(ung_dung):
+    gv = kho.tao_gv("Cô Hoa")
+
+    async def f():
+        async with khach(ung_dung) as c:
+            t = (await token_gv(c, gv["ma"]))["access_token"]
+            # sai: quá dài / có số / khoá lạ / không phải object -> từ chối, không tạo khoá
+            for xau in ({"bot": "cô 123", "learner": "con"}, {"bot": "x" * 30, "learner": "con"},
+                        {"bot": "cô", "learner": "con", "la": "x"}, {"bot": "cô.", "learner": "con"}):
+                r = await tool(c, t, "create_course", title="Khoá xấu", master_prompt="Khoá thử cho bé, câu ngắn.",
+                               kind="luyen_noi", code="XAU-1", address=xau)
+                assert r["isError"], xau
+            assert kho.doc_sp("XAU-1") is None
+            r = await tool(c, t, "create_course", title="Khoá bé", master_prompt="Khoá thử cho bé, câu ngắn.",
+                           kind="luyen_noi", audience="Bé 6 tuổi", code="BE-1", address={"bot": "Cô", "learner": "con"})
+            assert not r["isError"], r["chu"]
+            assert kho.doc_sp("BE-1")["xung_ho"] == {"bot": "cô", "hoc_vien": "con"}
+            assert not (await tool(c, t, "save_course", course="BE-1", script=GT_NOI))["isError"]
+            assert not (await tool(c, t, "start_preview", course="BE-1"))["isError"]
+            b = (await tool(c, t, "start_lesson", lesson="BE-1"))["structuredContent"]
+            assert b["mo_buoi"] == "Chào con! Cô là cô AiiRob nè."
+            g = (await tool(c, t, "get_course", course="BE-1"))["structuredContent"]
+            assert g["xung_ho"] == {"bot": "cô", "hoc_vien": "con"}
+            # update: đổi, báo lỗi, không đụng thì giữ nguyên
+            assert (await tool(c, t, "update_course_info", course="BE-1", address={"bot": "mình", "learner": "bạn 9"}))["isError"]
+            assert kho.doc_sp("BE-1")["xung_ho"]["hoc_vien"] == "con"
+            assert not (await tool(c, t, "update_course_info", course="BE-1", title="Khoá bé 2"))["isError"]
+            assert kho.doc_sp("BE-1")["xung_ho"]["bot"] == "cô"
+            r = await tool(c, t, "update_course_info", course="BE-1", address={"bot": "thầy", "learner": "em"})
+            assert not r["isError"] and kho.doc_sp("BE-1")["xung_ho"] == {"bot": "thầy", "hoc_vien": "em"}
+            assert "Chào em! Thầy là thầy AiiRob nè." == (await tool(c, t, "start_lesson", lesson="BE-1"))["structuredContent"]["mo_buoi"]
+            # hướng dẫn nhắc xưng hô
+            gd = (await tool(c, t, "get_authoring_guide", kind="luyen_noi"))["structuredContent"]
+            assert any("address" in x for x in gd["luu_y"])
+    chay(f())
+
+
+# ---------------------------------------------------------------- #112: thẩm định khoá luyện nói
+
+def test_tham_dinh_khoa_luyen_noi_co_bo_tieu_chi_rieng(ung_dung):
+    import tham_dinh
+    gv = kho.tao_gv("Cô Thảo")
+    dai = "Con nghe cô nói nhé, rất là dài dòng " + "và dài thêm nữa " * 12 + "A table for two, please."
+
+    async def f():
+        async with khach(ung_dung) as c:
+            t = (await token_gv(c, gv["ma"]))["access_token"]
+            await tool(c, t, "create_course", title="Nói cho bé", master_prompt="Khoá thử cho bé, câu ngắn.",
+                       kind="luyen_noi", audience="Bé 6 tuổi", code="NOI-1")
+            assert not (await tool(c, t, "save_course", course="NOI-1", script=GT_NOI))["isError"]
+            goi = (await tool(c, t, "review_course", course="NOI-1"))["structuredContent"]
+            ids = [x["id"] for x in goi["tieu_chi"]]
+            assert ids == [x["id"] for x in tham_dinh.TIEU_CHI_NOI] and goi["kieu"] == "luyen_noi"
+            assert not {"dap_an_dung", "mo_phong", "dung_nguon"} & set(ids)
+            assert "điểm kiểm" in goi["cach_tham_dinh"] and goi["kiem_tu_dong"]["loi"] == []
+            # bé mà chưa đặt xưng hô → cảnh báo
+            assert any("xung_ho" in w for w in goi["kiem_tu_dong"]["canh_bao"])
+            gd = (await tool(c, t, "get_authoring_guide", kind="luyen_noi"))["structuredContent"]
+            assert [x["id"] for x in gd["tieu_chi_tham_dinh"]] == ids
+            # nộp bộ tiêu chí của khoá kiến thức → thiếu / lạ
+            r = await tool(c, t, "submit_review", course="NOI-1", **_bao_cao(goi["phien_ban"]))
+            assert r["isError"] and "thiếu tiêu chí" in r["chu"] and "tiêu chí không có" in r["chu"]
+            bc = {"version": goi["phien_ban"], "verdict": "dat", "summary": "Đã đọc nút n01.",
+                  "criteria": [{"id": i, "dat": True, "bang_chung": f"Đã kiểm {i} ở n01, ổn."} for i in ids]}
+            rot = {**bc, "criteria": [{**x, "dat": x["id"] != "chap_nhan_hop_ly"} for x in bc["criteria"]]}
+            r = await tool(c, t, "submit_review", course="NOI-1", **rot)
+            assert r["isError"] and "chap_nhan_hop_ly" in r["chu"]            # bắt buộc mà rớt
+            r = await tool(c, t, "submit_review", course="NOI-1", **bc)
+            assert not r["isError"] and r["structuredContent"]["tham_dinh"]["dat"] is True, r["chu"]
+            # lời bot quá dài cho bé: chỉ cảnh báo, không chặn
+            gt = copy.deepcopy(GT_NOI)
+            gt["nut"][0]["bot"] = dai
+            gt["nut"][0]["chap_nhan"], gt["nut"][0]["loi_thuong_gap"] = [], []
+            await tool(c, t, "save_course", course="NOI-1", script=gt)
+            loi, canh = tham_dinh.kiem_tu_dong(kho.doc_sp("NOI-1"))
+            assert loi == [] and any("lời bot" in w and "dài" in w for w in canh)
+            assert any("chap_nhan" in w for w in canh) and any("loi_thuong_gap" in w for w in canh)
+            # lỗi cổng (bot không chứa câu mẫu) chặn
+            gt["nut"][0]["bot"] = "Con nói đi nhé."
+            sp = kho.doc_sp("NOI-1"); sp["giaotrinh"] = gt
+            assert tham_dinh.kiem_tu_dong(sp)[0]
+    chay(f())
+
+
+def test_tham_dinh_khoa_kien_thuc_giu_nguyen():
+    import tham_dinh
+    sp = {"ma": "X", "kieu": "kien_thuc", "giaotrinh": MAU["giaotrinh"], "ngon_ngu_nguon": "vi"}
+    assert tham_dinh.tieu_chi_cua(sp) is tham_dinh.TIEU_CHI
+    assert {"dap_an_dung", "mo_phong", "dung_nguon"} <= {x["id"] for x in tham_dinh.TIEU_CHI}
+    assert len([x for x in tham_dinh.TIEU_CHI if x["bat_buoc"]]) == 6

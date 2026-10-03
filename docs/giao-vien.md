@@ -88,15 +88,15 @@ người gọi là giáo viên — tổng 25.
 | `get_authoring_guide(kind, source_language, field)` | đọc | schema kịch bản, thư viện phương pháp, bộ tiêu chí thẩm định, quyền |
 | `list_courses` | đọc | khoá sửa được, cộng các khoá đã xuất bản (chỉ xem) |
 | `get_course(course)` | đọc | toàn bộ khoá **kèm đáp án**, `rev`, phiên bản, độ phủ bản dịch, tiến độ học thử, lý do bị trả lại |
-| `create_course(...)` | ghi | khoá nháp mới, `tac_gia` = giáo viên |
-| `update_course_info(...)` | ghi | tên, master prompt, tài liệu nguồn, đối tượng, khối an toàn, chính sách chưa dịch |
+| `create_course(...)` | ghi | khoá nháp mới, `tac_gia` = giáo viên; `address` {bot, learner} tuỳ chọn = `xung_ho` (#111) |
+| `update_course_info(...)` | ghi | tên, master prompt, tài liệu nguồn, đối tượng, khối an toàn, chính sách chưa dịch, `address` {bot, learner} (#111, luật kiểm như /admin: `engine.chuan_xung_ho`) |
 | `save_course(course, script, expected_rev?)` | ghi | lưu cả kịch bản qua cổng |
 | `save_node(course, node, expected_rev?, position?)` | ghi | thêm hoặc thay một nút (`position` để chèn) |
 | `get_translation_todo(course, lang)` | đọc | `{đường_dẫn: chữ gốc}` còn phải dịch, kèm luật dịch |
 | `save_translation(course, lang, strings)` | ghi | ghi bản dịch, ngôn ngữ về trạng thái chờ duyệt |
 | `approve_language(course, lang, approve)` | ghi | cần `duyet_dich` |
 | `start_preview(course, reset)` | ghi | chuẩn bị học thử; sau đó dùng `start_lesson` / `get_step` / `render_page` |
-| `review_course(course)` | đọc | gói thẩm định: kịch bản kèm đáp án, tài liệu nguồn, kiểm tự động, tiêu chí, phiên bản |
+| `review_course(course)` | đọc | gói thẩm định: kịch bản kèm đáp án, tài liệu nguồn, kiểm tự động, tiêu chí THEO LOẠI khoá (kiến thức / luyện nói, #112), phiên bản |
 | `submit_review(course, version, verdict, criteria, summary?, issues?)` | ghi | nộp kết quả thẩm định |
 | `publish_course(course, note)` | ghi | xuất bản, hoặc đưa vào hàng chờ |
 | `get_course_feedback(course)` | đọc | số đo học viên thật và các báo lỗi nội dung |

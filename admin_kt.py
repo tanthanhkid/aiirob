@@ -204,7 +204,7 @@ async def xu_ly(a, m: dict):
         loi, canh = tham_dinh.kiem_tu_dong(sp)
         return await a.gui({"type": "kt_tham_dinh", "ma": sp["ma"], "phien_ban": tham_dinh.phien_ban(sp),
                             "trang_thai": tham_dinh.trang_thai(sp), "lich_su": sp.get("tham_dinh") or [],
-                            "kiem_tu_dong": {"loi": loi, "canh_bao": canh}, "tieu_chi": tham_dinh.TIEU_CHI,
+                            "kiem_tu_dong": {"loi": loi, "canh_bao": canh}, "tieu_chi": tham_dinh.tieu_chi_cua(sp),
                             "gui_duyet": sp.get("gui_duyet"), "tra_lai": sp.get("tra_lai")})
     if loai == "kt_tra_lai":
         sp = kho.doc_sp(m.get("ma") or "")

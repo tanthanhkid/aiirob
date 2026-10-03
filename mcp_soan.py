@@ -25,6 +25,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 
+import engine
 import kho
 import kien_thuc
 import mcp_hoc
@@ -286,12 +287,14 @@ def get_authoring_guide(
            "can_mo_phong": bool(d.get("can_mo_phong")), "khoi": phuong_phap.khoi_duoc_dung(d)}
           for d in phuong_phap.ds() if not d.get("chi_kich_ban_1")]
     du = {"giao_vien": gv["ten"], "quyen": gv.get("quyen") or [], "mo_ta_quyen": kho.QUYEN_GV,
-          "schema": schema, "phuong_phap": pp, "tieu_chi_tham_dinh": tham_dinh.TIEU_CHI,
+          "schema": schema, "phuong_phap": pp, "tieu_chi_tham_dinh": tham_dinh.TIEU_CHI if kind == "kien_thuc" else tham_dinh.TIEU_CHI_NOI,
           "luu_y": ["save_course nhận nguyên kịch bản JSON (khoá 'ten', 'ket', 'nut'); save_node nhận một nút.",
                     "Chữ chỉ ghi ngôn ngữ nguồn; bản dịch thêm bằng save_translation. Lưu lại kịch bản thì server tự "
                     "giữ bản dịch của những chữ không đổi.",
                     "Truyền expected_rev (lấy từ get_course) để không đè lên sửa đổi của người khác.",
-                    "Mỗi lần sửa nội dung là phải thẩm định lại trước khi xuất bản."]}
+                    "Mỗi lần sửa nội dung là phải thẩm định lại trước khi xuất bản.",
+                    "Khoá cho TRẺ EM: đặt audience (vd. «Bé 6 tuổi») VÀ address {bot: «cô», learner: «con»} ở create_course / "
+                    "update_course_info. Không đặt thì bot mở buổi «Chào bạn! Mình là AiiRob…» như với người lớn."]}
     return _ok(f"Hướng dẫn soạn khoá {kind}. Quyền của {gv['ten']}: {', '.join(gv.get('quyen') or []) or 'không có'}. "
                "Schema và luật nằm trong structured content.", du)
 
@@ -344,12 +347,24 @@ def get_course(course: Annotated[str, Field(max_length=40, description="Course c
         thu = {"nut_i": td.get("nut_i", 0), "xong": bool(td.get("xong")), "so_luot": len(td.get("luot") or [])}
     du = {**_tom_sp(sp, gv), "phien_ban": tham_dinh.phien_ban(sp) if gt.get("nut") else None,
           "master_prompt": khoi.thanh_van(kho.khoi_cho(sp)[0]), "master_prompt_rieng": sp.get("master_prompt") or "",
-          "doi_tuong": sp.get("doi_tuong"), "tai_lieu": sp.get("tai_lieu") or "", "an_toan": sp.get("an_toan"),
+          "doi_tuong": sp.get("doi_tuong"), "xung_ho": engine.chuan_xung_ho(sp.get("xung_ho"))[0],
+          "tai_lieu": sp.get("tai_lieu") or "", "an_toan": sp.get("an_toan"),
           "diem_kiem_chua_dich": sp.get("diem_kiem_chua_dich"), "kich_ban": gt or None, "dich": dich,
           "tham_dinh_cuoi": (sp.get("tham_dinh") or [None])[-1], "hoc_thu": thu,
           "gui_duyet": sp.get("gui_duyet"), "tra_lai": sp.get("tra_lai")}
     return _ok(f"Khoá «{sp.get('ten')}» ({sp['ma']}), {len(gt.get('nut', []))} nút, rev {_rev(sp)}, "
                f"{sp.get('trang_thai')}. Thẩm định: {du['tham_dinh']['ly_do']}.", du)
+
+
+def _xung_ho_tu_address(address) -> tuple[dict | None, str | None]:
+    """`address` {bot, learner} (nhận thêm `hoc_vien`) → (xung_ho, lỗi). CÙNG luật với `luu` ở /admin: engine.chuan_xung_ho."""
+    if not isinstance(address, dict):
+        return None, "address phải là {bot, learner}, ví dụ {\"bot\": \"cô\", \"learner\": \"con\"}"
+    la = [k for k in address if k not in ("bot", "learner", "hoc_vien")]
+    if la:
+        return None, f"address chỉ nhận bot và learner, không có: {', '.join(map(str, la))}"
+    xh, loi = engine.chuan_xung_ho({"bot": address.get("bot"), "hoc_vien": address.get("learner", address.get("hoc_vien"))})
+    return (None, "\n".join(loi)) if loi else (xh, None)
 
 
 def _ma_tu_ten(ten: str) -> str:
@@ -379,6 +394,7 @@ def create_course(
     audience: Annotated[str, Field(max_length=300)] = "",
     nodes: Annotated[int, Field(ge=1, le=20, description="Planned number of nodes.")] = 4,
     code: Annotated[str | None, Field(default=None, max_length=20, description="Optional course code (A-Z, 0-9, - _). Generated from the title if omitted.")] = None,
+    address: Annotated[dict[str, str] | None, Field(default=None, description="How the bot addresses itself and the learner: {\"bot\": \"cô\", \"learner\": \"con\"}. 1-3 words each, no digits or punctuation. Children's courses: set audience AND address (cô/con); omitted = mình/bạn.")] = None,
 ) -> CallToolResult:
     gv, loi = _gv()
     if loi:
@@ -390,11 +406,18 @@ def create_course(
             return _loi("Mã khoá: 2–20 ký tự, chữ không dấu, số, - và _.")
         if kho.doc_sp(code):
             return _loi(f"Đã có khoá mã «{code}». Chọn mã khác.")
+    xh = None
+    if address is not None:
+        xh, e = _xung_ho_tu_address(address)
+        if e:
+            return _loi(e)
     ma = code or _ma_tu_ten(title)
     lang = kien_thuc.chuan_lang(source_language, {})
     sp = {"ma": ma, "ten": title.strip(), "master_prompt": master_prompt.strip(), "so_nut": nodes,
           "tai_lieu": source_material, "doi_tuong": audience, "tac_gia": gv["id"], "tac_gia_ten": gv["ten"],
           "tao_luc": kho.bay_gio(), "rev": 0, "trang_thai": kho.NHAP, "giaotrinh": None}
+    if xh:
+        sp["xung_ho"] = xh
     if kind == "kien_thuc":
         nhom = {"tai_chinh": "TC", "y_te": "YT"}.get(field)
         sp.update({"kieu": "kien_thuc", "linh_vuc": field, "ngon_ngu_nguon": lang, "ngon_ngu_ho_tro": [lang],
@@ -407,7 +430,7 @@ def create_course(
 
 
 @mcp.tool(title="Sửa thông tin khoá",
-          description="Update course info (title, master prompt, source material, audience, safety note, untranslated-checkpoint policy). Omitted fields stay unchanged.",
+          description="Update course info (title, master prompt, source material, audience, safety note, untranslated-checkpoint policy, bot/learner address). Omitted fields stay unchanged.",
           annotations=GHI, meta=META)
 def update_course_info(
     course: Annotated[str, Field(max_length=40)],
@@ -417,6 +440,7 @@ def update_course_info(
     audience: Annotated[str | None, Field(default=None, max_length=300)] = None,
     safety_note: Annotated[str | None, Field(default=None, max_length=1000, description="Safety block shown on every page (knowledge courses).")] = None,
     untranslated_policy: Annotated[Literal["chan", "hien_nguon"] | None, Field(default=None, description="Checkpoints without an approved translation: chan = hide, hien_nguon = show in source language.")] = None,
+    address: Annotated[dict[str, str] | None, Field(default=None, description="How the bot addresses itself and the learner: {\"bot\": \"cô\", \"learner\": \"con\"}. 1-3 words each, no digits or punctuation. Children's courses: set audience AND address (cô/con); omitted = mình/bạn.")] = None,
 ) -> CallToolResult:
     gv, loi = _gv()
     if loi:
@@ -427,6 +451,10 @@ def update_course_info(
     doi = {"ten": title, "master_prompt": master_prompt, "tai_lieu": source_material, "doi_tuong": audience,
            "an_toan": safety_note, "diem_kiem_chua_dich": untranslated_policy}
     doi = {k: v for k, v in doi.items() if v is not None}
+    if address is not None:
+        doi["xung_ho"], e = _xung_ho_tu_address(address)
+        if e:
+            return _loi(e)
     if not doi:
         return _loi("Không có trường nào để sửa.")
     sp.update(doi)
