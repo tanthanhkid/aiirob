@@ -162,3 +162,11 @@ Cần cải thiện:
 15. **Đặt tên script `test_*.py` trong repo là pytest gom nó vào** và vỡ cả bộ test (thiếu `playwright`
     trong venv) — agent vòng 2 phải chạy `--ignore=chatgpt`. Script điều khiển trình duyệt đặt tên
     `chay_*.py` (tên cũ `test_be_6…` đã đổi thành `chatgpt/scripts/chay_be_6_tuoi.py`).
+16. **Refresh tools: chữ "Refresh tools" bên trái chỉ là NHÃN**, bấm `get_by_text` trúng nhãn ⇒ không có
+    gì xảy ra, `updated_at` không đổi. Bấm `get_by_role("button", name="Refresh tools")` (nút bên phải,
+    ngay trên "Delete app" — đừng bấm theo toạ độ). Đường vào: Plugins → AiiRob → "…" → Manage
+    (`/settings/plugins-settings/plugin_asdk_app_…`). Kiểm lại bằng `connector.py`: `updated_at` mới +
+    schema có tham số mới.
+17. **Hạn mức ChatGPT Plus của người dùng có hạn** (03/10 tối còn "1% usage remaining", reset 23:45) —
+    mỗi lần chạy 20 lượt tốn đáng kể. Test lại sau khi sửa: chạy bản rút gọn nhắm đúng chỗ đã sửa;
+    script phải nhận ra câu báo hết hạn mức và DỪNG, không chờ 240 s × số lượt còn lại.
