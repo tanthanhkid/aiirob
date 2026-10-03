@@ -940,3 +940,73 @@ def test_goi_y_sai_hien_nguyen_van_muc_tieu():
     assert "«Six»" in g and "«six»" not in g, g
     g = loi_day.goi_y_sai("i am fin", fine, XH_CO)["goi_y"]
     assert "«fine»" in g and "«I'm" not in g, g
+
+
+# ---------------------------------------------------------------- con trỏ phiên bị xoá ở mọi đường đặt lại (#114)
+
+def test_start_preview_reset_xoa_con_tro_phien(ung_dung):
+    """Chuỗi trên production: check_answer đẩy con trỏ → start_preview(reset) → start_lesson/check_answer về n01."""
+    from test_soan_mcp import rpc, token_gv
+    gv = kho.tao_gv("Cô Lan")
+    kho.ghi_sp({"ma": "EN-GV-NHAP", "ten": "Nháp", "tac_gia": gv["id"], "giaotrinh": GT2})
+
+    async def f():
+        async with khach(ung_dung) as c:
+            t = (await token_gv(c, gv["ma"]))["access_token"]
+
+            async def goi_tool(ten, **a):
+                return (await rpc(c, t, "tools/call", {"name": ten, "arguments": a}, duong="/mcp-soan")).json()["result"]
+            await goi_tool("start_lesson", lesson="EN-GV-NHAP")
+            r = await goi_tool("check_answer", lesson="EN-GV-NHAP", answer="A table for two, please")
+            assert r["structuredContent"]["ket_qua"] == "dung"
+            s = (await goi_tool("start_lesson", lesson="EN-GV-NHAP"))["structuredContent"]
+            assert s["vi_tri"] == 1                              # con trỏ đang sống
+            assert not (await goi_tool("start_preview", course="EN-GV-NHAP"))["isError"]
+            s = (await goi_tool("start_lesson", lesson="EN-GV-NHAP"))["structuredContent"]
+            assert s["vi_tri"] == 0
+            r = await goi_tool("check_answer", lesson="EN-GV-NHAP", answer="A table for two, please")
+            assert r["structuredContent"]["node_id"] == "n01"
+            # reset=false thì giữ nguyên chỗ học
+            assert not (await goi_tool("start_preview", course="EN-GV-NHAP", reset=False))["isError"]
+            assert (await goi_tool("start_lesson", lesson="EN-GV-NHAP"))["structuredContent"]["vi_tri"] == 1
+    chay(f())
+
+
+def test_xoa_con_tro_va_xoa_sp_don_con_tro(ung_dung):
+    ban = kho.doc_sp("EN-T")["ban"]
+    kho.ghi_con_tro("hv1", "EN-T", ban, 1)
+    kho.ghi_con_tro("hv2", "EN-T", ban, 1)
+    kho.ghi_con_tro("hv1", "EN-KS", 1, 1)
+    assert kho.xoa_con_tro("hv1", "EN-T") and kho.doc_con_tro("hv1", "EN-T", ban) == 0
+    assert kho.doc_con_tro("hv2", "EN-T", ban) == 1
+    kho.xoa_sp("EN-T")                                           # xoá khoá: con trỏ của mọi học viên đi theo
+    assert kho.doc_con_tro("hv2", "EN-T", ban) == 0
+    assert kho.doc_con_tro("hv1", "EN-KS", 1) == 1               # khoá khác còn nguyên
+
+
+def test_con_tro_khac_ban_khong_tinh(ung_dung):
+    kho.ghi_con_tro("hv1", "EN-T", 1, 1)
+    assert kho.doc_con_tro("hv1", "EN-T", 1) == 1 and kho.doc_con_tro("hv1", "EN-T", 2) == 0
+
+
+def test_web_bat_dau_lai_xoa_con_tro_con_tiep_va_on_thi_giu(ung_dung, monkeypatch):
+    from starlette.testclient import TestClient
+    ma = ma_cua("Bé An")
+    hv = kho.hv_tu_ma(ma)[0]
+
+    def ket_noi(tc, **them):
+        with tc.websocket_connect("/ws") as ws:
+            ws.send_json({"type": "bat_dau", "san_pham": "EN-KS", "ma_moi": ma, **them})
+            for _ in range(20):
+                m = ws.receive_json()
+                if m.get("type") in ("bot", "trang_thai", "on_tap"):
+                    break
+
+    with TestClient(ung_dung) as tc:
+        kho.ghi_con_tro(hv, "EN-KS", 1, 1)
+        ket_noi(tc, tiep=True)                                   # tiếp: giữ
+        assert kho.doc_con_tro(hv, "EN-KS", 1) == 1
+        ket_noi(tc, **{"on": True})                              # buổi ôn: không đụng bài chính
+        assert kho.doc_con_tro(hv, "EN-KS", 1) == 1
+        ket_noi(tc)                                              # bắt đầu lại
+        assert kho.doc_con_tro(hv, "EN-KS", 1) == 0
