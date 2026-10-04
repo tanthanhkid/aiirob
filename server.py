@@ -43,7 +43,7 @@ from mcp.server.transport_security import TransportSecuritySettings  # noqa: E40
 from starlette.applications import Starlette  # noqa: E402
 from starlette.requests import Request  # noqa: E402
 from starlette.responses import (HTMLResponse, JSONResponse, PlainTextResponse,  # noqa: E402
-                                 RedirectResponse, Response)
+                                 FileResponse, RedirectResponse, Response)
 from starlette.routing import Route, WebSocketRoute  # noqa: E402
 from starlette.websockets import WebSocket, WebSocketDisconnect  # noqa: E402
 
@@ -832,6 +832,19 @@ def _html(ten, kieu="text/html"):
                     headers={"Cache-Control": "no-store", "Content-Type": f"{kieu}; charset=utf-8"})
 
 
+LP_KIEU = {".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4"}
+
+
+async def anh_landing(req: Request):
+    """Ảnh/video của landing page (thư mục lp/). Trên Vercel các tệp này được phục vụ tĩnh trước rewrite,
+    route này để chạy local và cho test."""
+    ten = req.path_params["ten"]
+    duoi = pathlib.Path(ten).suffix.lower()
+    if not re.fullmatch(r"[a-z0-9-]+\.[a-z0-9]+", ten) or duoi not in LP_KIEU or not (HERE / "lp" / ten).is_file():
+        return PlainTextResponse("không có", status_code=404)
+    return FileResponse(HERE / "lp" / ten, media_type=LP_KIEU[duoi], headers={"Cache-Control": "public, max-age=86400"})
+
+
 # Chưa có logo: một ô vuông tím với chữ A. SVG gọn, trình duyệt nhận cả ở /favicon.ico.
 FAVICON_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#5b4bd6"/>'
                '<path d="M9 23 16 8l7 15M11.6 18h8.8" fill="none" stroke="#fff" stroke-width="2.6" '
@@ -1091,6 +1104,7 @@ def _tuyen():
         Route("/admin/dang-nhap", dang_nhap_admin, methods=["POST"]),
         Route("/admin/do", do_duong),
         Route("/tokens.css", lambda r: _html("tokens.css", "text/css")),
+        Route("/lp/{ten}", anh_landing),
         Route("/favicon.ico", favicon), Route("/favicon.svg", favicon),
         Route("/healthz", lambda r: PlainTextResponse("ok")),
         # Vercel có gói đủ tệp ngoài thư mục gốc không (includeFiles): chỉ báo có/không, không lộ nội dung

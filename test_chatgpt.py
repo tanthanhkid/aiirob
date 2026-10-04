@@ -1027,3 +1027,24 @@ def test_gioi_thieu_landing(ung_dung):
     assert hoc.status_code == 200 and "new WebSocket" in hoc.text
     ngoai = set(re.findall(r'(?:src|href)="(https?://[^/"]+)', r.text))
     assert ngoai <= {"https://fonts.googleapis.com", "https://fonts.gstatic.com"}, ngoai
+
+
+def test_landing_anh_video(ung_dung):
+    """Mọi ảnh/video landing trỏ tới /lp/… đều có tệp thật; route /lp chặn tên lạ và đuôi lạ."""
+    import re
+    from pathlib import Path
+    from starlette.testclient import TestClient
+    goc = Path(__file__).parent
+    html = (goc / "gioi_thieu.html").read_text()
+    tep = set(re.findall(r'(?:src|poster|content)="(?:https://aiirob\.aiilab\.vn)?/lp/([^"]+)"', html))
+    assert tep, "landing không còn ảnh nào"
+    with TestClient(ung_dung) as tc:
+        for t in sorted(tep):
+            r = tc.get("/lp/" + t)
+            assert r.status_code == 200, t
+            assert r.headers["content-type"].split(";")[0] in {"image/webp", "image/jpeg", "image/png", "video/mp4"}, t
+        assert tc.get("/lp/khong-co.webp").status_code == 404
+        assert tc.get("/lp/..%2Fserver.py").status_code == 404
+        assert tc.get("/lp/server.py").status_code == 404
+    lon = [t for t in tep if (goc / "lp" / t).stat().st_size > 3_000_000]
+    assert not lon, f"tệp quá nặng cho landing: {lon}"
