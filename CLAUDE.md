@@ -245,7 +245,7 @@ bộ khối của phương pháp). Server không gọi LLM khi học viên đang
 | `admin_kt.py` | lệnh /ws-admin mới (hợp đồng ở docstring) |
 | `so_lieu_kt.py` | số đo theo phần / phương pháp / ngôn ngữ, gắn cờ `it_mau` dưới 5 |
 | `widget/hoc.html` | widget MỘT file, URI `ui://aiirob/hoc-v1.html` (URI là khoá cache của ChatGPT) |
-| `widget/tien_do.html` | trang tiến độ cố định (#121), URI `ui://aiirob/tien-do-v1.html`, tool `show_progress`; thử bằng `host_gia.html?widget=tien_do` + `mau_tien_do.json`. File widget mới phải khai tên riêng trong `vercel.json` `includeFiles`, và tool app mới phải thêm vào tập loại trừ ở `mcp_soan.py` (không thì trùng tool) |
+| `widget/tien_do.html` | trang tiến độ cố định (#121), URI `ui://aiirob/tien-do-v2.html`, tool `show_progress`; thử bằng `host_gia.html?widget=tien_do` + `mau_tien_do.json`. File widget mới phải khai tên riêng trong `vercel.json` `includeFiles`, và tool app mới phải thêm vào tập loại trừ ở `mcp_soan.py` (không thì trùng tool) |
 
 Luật đã khoá bằng test:
 

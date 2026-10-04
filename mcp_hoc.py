@@ -59,7 +59,7 @@ GAN_DUNG = 0.80        # trùng `so_lieu`: 0,80–0,93 là vùng "chấm oan" �
 TRANG_LAI_GIAY = 900   # một nút + một phương pháp: một trang mỗi 15 phút, trừ khi again=true
 WIDGET_URI = "ui://aiirob/hoc-v1.html"          # URI là khoá cache của ChatGPT: đổi HTML phá tương thích → lên v2
 WIDGET_FILE = pathlib.Path(__file__).parent / "widget" / "hoc.html"
-TIEN_DO_URI = "ui://aiirob/tien-do-v1.html"     # trang hồ sơ tiến độ (#121): cố định, chỉ số liệu đổi
+TIEN_DO_URI = "ui://aiirob/tien-do-v2.html"     # trang hồ sơ tiến độ (#121): cố định, chỉ số liệu đổi. v2 (#127): ChatGPT cache HTML theo URI — đổi HTML là lên số
 TIEN_DO_FILE = pathlib.Path(__file__).parent / "widget" / "tien_do.html"
 
 LUU_MOI_CAU = 3       # #83: check_answer báo luu_ngay khi có ngần này câu đạt chưa lưu

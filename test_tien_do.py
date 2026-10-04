@@ -1,4 +1,4 @@
-"""Trang tiến độ học viên (#121): tool `show_progress` + widget `ui://aiirob/tien-do-v1.html`.
+"""Trang tiến độ học viên (#121): tool `show_progress` + widget `ui://aiirob/tien-do-v2.html`.
 
 Đi đúng đường ChatGPT đi (OAuth → JSON-RPC `/mcp`), dùng fixture `ung_dung` của test_chatgpt
 (EN-T: 2 nút bản 2, EN-KS: 1 nút, EN-NHAP: nháp)."""
@@ -12,7 +12,7 @@ import kho
 import mcp_hoc
 from test_chatgpt import chay, goi, khach, lay_token, ma_cua, tool, ung_dung  # noqa: F401  (fixture)
 
-URI = "ui://aiirob/tien-do-v1.html"
+URI = "ui://aiirob/tien-do-v2.html"
 
 
 def _luot(nut, nhan, luc, ban=2, **them):
