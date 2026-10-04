@@ -168,7 +168,7 @@ nào; chạy một lần trong `seed()` (cờ `du_lieu/_chuyen_hv.json`) vì qu�
 khởi động lạnh là đọc cả lịch sử lượt. Tiến độ ghi trước đó còn mang TÊN trong trường
 `hoc_vien` — `ds_td` quy về ID bằng `an_toan`, đừng đọc trường đó như ID.
 
-Link riêng `/v/<mã>` chuyển về `/#ma=<mã>` (trang học tự điền rồi xoá khỏi thanh địa chỉ). Mã
+Link riêng `/v/<mã>` chuyển về `/hoc#ma=<mã>` (04/10: `/` là landing page, trang học ở `/hoc`; landing tự đẩy link cũ `/#ma=` sang `/hoc`) (trang học tự điền rồi xoá khỏi thanh địa chỉ). Mã
 đúng thì trình duyệt được đặt cookie `dulich_hv` (JWT ID + dấu băm mã, không mang mã), nên lần
 kết nối ChatGPT trên cùng trình duyệt chỉ còn nút "Tiếp tục". **Chưa đo**: trình duyệt đăng nhập
 trong app ChatGPT iOS/Android có dùng chung cookie với Safari/Chrome không — không thì học viên

@@ -228,7 +228,7 @@ def test_nho_nguoi_va_kiem_ma(ung_dung):
             assert (await c.post("/nho-ma", data={"ma": m2})).json()["ok"] is True
             assert "Tiếp tục với tên Chị Lan" in (await c.get("/authorize", params=q)).text
             r = await c.get("/v/" + m2, follow_redirects=False)
-            assert r.status_code == 302 and r.headers["location"] == "/#ma=" + m2.replace("-", "")
+            assert r.status_code == 302 and r.headers["location"] == "/hoc#ma=" + m2.replace("-", "")
     chay(f())
 
 
@@ -1020,5 +1020,10 @@ def test_gioi_thieu_landing(ung_dung):
         r = tc.get("/gioi-thieu")
     assert r.status_code == 200 and "text/html" in r.headers["content-type"]
     assert "AiiRob" in r.text and "/tokens.css" in r.text and 'id="bat-dau"' in r.text
+    assert 'location.replace("/hoc"' in r.text            # link cũ /#ma=… của trang học vẫn tới trang học
+    with TestClient(ung_dung) as tc:
+        assert tc.get("/").text == r.text
+        hoc = tc.get("/hoc")
+    assert hoc.status_code == 200 and "new WebSocket" in hoc.text
     ngoai = set(re.findall(r'(?:src|href)="(https?://[^/"]+)', r.text))
     assert ngoai <= {"https://fonts.googleapis.com", "https://fonts.gstatic.com"}, ngoai
