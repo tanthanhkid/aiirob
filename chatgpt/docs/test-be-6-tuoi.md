@@ -224,6 +224,9 @@ có khi đã chứa đúng bản sửa.
     cách ChatGPT nói.
 23. **iPhone/iPad**: `python3 -m playwright install webkit` (WebKit 26 = engine Safari) + `p.devices["iPhone 15"]`,
     `["iPad (gen 7)"]`. Đo: lỗi JS, tràn ngang, ô < 16px (iOS tự phóng to), vùng bấm < 44px.
+25. **(04/10) Nút gửi ChatGPT không còn id/testid** — chỉ còn `button[aria-label="Send"]` ⇒ bẫy 13 tái
+    phát: "dạ" nằm im trong ô, chờ hết 240 s. Đã thêm selector `aria-label="Send"`. Khi kẹt: liệt kê
+    `form button` kèm aria-label để dò lại, đừng đoán.
 
 ### Vòng kiểm bổ sung (03/10 khuya): vai học viên thật, iPhone/iPad (WebKit), giọng nói thật trên web
 
