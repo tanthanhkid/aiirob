@@ -1010,3 +1010,15 @@ def test_web_bat_dau_lai_xoa_con_tro_con_tiep_va_on_thi_giu(ung_dung, monkeypatc
         assert kho.doc_con_tro(hv, "EN-KS", 1) == 1
         ket_noi(tc)                                              # bắt đầu lại
         assert kho.doc_con_tro(hv, "EN-KS", 1) == 0
+
+
+def test_gioi_thieu_landing(ung_dung):
+    """Landing page /gioi-thieu: 200, dùng tokens.css, chỉ gọi Google Fonts ngoài trang."""
+    import re
+    from starlette.testclient import TestClient
+    with TestClient(ung_dung) as tc:
+        r = tc.get("/gioi-thieu")
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+    assert "AiiRob" in r.text and "/tokens.css" in r.text and 'id="bat-dau"' in r.text
+    ngoai = set(re.findall(r'(?:src|href)="(https?://[^/"]+)', r.text))
+    assert ngoai <= {"https://fonts.googleapis.com", "https://fonts.gstatic.com"}, ngoai

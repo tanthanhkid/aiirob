@@ -1084,6 +1084,7 @@ class McpApp:
 def _tuyen():
     t = [
         Route("/", lambda r: _html("index.html")),
+        Route("/gioi-thieu", lambda r: _html("gioi_thieu.html")),     # landing page giới thiệu AiiRob
         Route("/admin", trang_admin),
         Route("/v/{ma}", link_rieng),
         Route("/admin/dang-nhap", dang_nhap_admin, methods=["POST"]),
