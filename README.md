@@ -120,7 +120,7 @@ Sinh bài đi qua OpenRouter vì nó **nằm ngoài đường nóng**. Đường
 | `mcp_hoc.py` | tool học viên: `get_profile`, `list_lessons`, `start_lesson` (bài nói trả `mo_buoi` lời chào; không `lesson` thì chọn bài gần nhất, kèm `bai_khac`), `get_step`, `check_answer` (nhận `learner_said` hoặc `answer`; bài nói trả `goi_y`/`moi_noi_lai`/`loi_khop` khi sai, `khen` khi đúng), `save_progress` (`idempotency_key` tuỳ chọn) + tool app `render_page`, `submit_checkpoint`, `report_content`, `show_progress` (trang hồ sơ tiến độ `widget/tien_do.html`, #121) |
 | `mcp_soan.py` | tool soạn bài (16 tool, bảng ở `docs/giao-vien.md`); server này mang cả tool học viên ⇒ bộ hợp nhất 26 tool phục vụ cả `/mcp` lẫn `/mcp-soan` |
 | `trang_phu.py` | trang không JS: `/quyen-rieng-tu`, `/dieu-khoan`, `/giao-vien` |
-| `index.html` | trang học viên, hands-free: màn chọn bài, VAD năng lượng ở trình duyệt gác đường lên (đệm 400 ms trước lúc nhận ra tiếng), bịt mic khi bot phát, bấm vào bot để ngắt; nút giữ-để-nói là dự phòng; Hành trình, ôn tập, Placement Test |
+| `hoc.html` (đường `/hoc`; đổi tên từ `index.html` vì Vercel tự phục vụ `index.html` tĩnh ở `/`) | trang học viên, hands-free: màn chọn bài, VAD năng lượng ở trình duyệt gác đường lên (đệm 400 ms trước lúc nhận ra tiếng), bịt mic khi bot phát, bấm vào bot để ngắt; nút giữ-để-nói là dự phòng; Hành trình, ôn tập, Placement Test |
 | `admin.html` | trang quản trị (các tab liệt kê ở mục "Ba vai") |
 | `tokens.css` | token Design System dùng chung cho học viên + admin (`docs/design-system/*.svg`) |
 | `widget/hoc.html` | widget trang học MCP Apps MỘT file, URI `ui://aiirob/hoc-v1.html`; `host_gia.html` là host giả để thử ở máy, `mau_trang.json` là trang mẫu |

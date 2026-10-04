@@ -362,7 +362,7 @@ Chạy thử như học viên 6 tuổi trên production lộ ba lỗi cùng mộ
   `doi_cau` (`_ghep_qua_nut`), ghi nút vào Leitner như một lần `sai` + cảnh báo `al_b06`, và **không** ôn
   bù ngược về nút vừa bỏ. «không biết / khó quá / I dont know / dạ» nhận bằng `la_can_giup` (luật tất
   định, chỉ câu ≤ 7 từ và không phải câu hỏi) — **không thêm nhãn mới**: mỗi nhãn mới phải sửa
-  `NHAN`, so_lieu, admin.html (`NHAN_SK`), index.html và bảng 3 chữ đầu. Vẫn là `lac_de`, nhưng đi thẳng bậc
+  `NHAN`, so_lieu, admin.html (`NHAN_SK`), hoc.html và bảng 3 chữ đầu. Vẫn là `lac_de`, nhưng đi thẳng bậc
   đọc chậm. Prompt và `TIEU_CHI` đã sửa cùng lúc: `doi_cau` chỉ khi CHỦ ĐỘNG xin đổi (cũ ghi «chán, khó»
   nên «khó quá» vừa là doi_cau vừa là lac_de tuỳ đường chấm).
 - **Giọng bot (#64)**: `xung_ho` {bot, hoc_vien} là trường SẢN PHẨM (mặc định mình/bạn). Mọi câu cố định
@@ -463,7 +463,7 @@ bản mã cũ mà không dấu hiệu nào.
 
 Không phải bấm để nói. Trình duyệt chạy **VAD năng lượng thích nghi** (sàn nhiễu = EMA chậm
 của các khối KHÔNG-nói) và chỉ đẩy audio lên server **khi có tiếng**. Hằng số ở đầu script
-`index.html`, đã chỉnh theo phòng thật:
+`hoc.html` (trước là `index.html`), đã chỉnh theo phòng thật:
 
 | hằng | trị | vì sao |
 |---|---|---|

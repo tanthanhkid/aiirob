@@ -215,7 +215,7 @@ def test_xep_loai_ws_bat_dau_bang_bai_be_cho_hoc_vien_be(ung_dung_kt):
 
 
 def test_trang_hoc_an_the_xep_loai_khi_thang_duoi_2_bac():
-    html = open("index.html", encoding="utf-8").read()
+    html = open("hoc.html", encoding="utf-8").read()
     assert "m.xep_loai" in html and "moiXepLoai === false" in html
 
 

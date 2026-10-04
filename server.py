@@ -1084,7 +1084,7 @@ class McpApp:
 def _tuyen():
     t = [
         Route("/", lambda r: _html("gioi_thieu.html")),               # trang chủ = landing page
-        Route("/hoc", lambda r: _html("index.html")),                 # trang học viên (trước ở /)
+        Route("/hoc", lambda r: _html("hoc.html")),                   # trang học viên (trước ở / tên index.html — Vercel tự phục vụ index.html tĩnh ở /, nên đổi tên)
         Route("/gioi-thieu", lambda r: _html("gioi_thieu.html")),
         Route("/admin", trang_admin),
         Route("/v/{ma}", link_rieng),
