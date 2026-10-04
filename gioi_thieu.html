@@ -66,6 +66,11 @@
   .ticks li::before { content: "✓ "; color: var(--brand); font-weight: 900; }
   .stage { position: relative; }
   .stage .art { aspect-ratio: 4 / 3; }
+  .hv { aspect-ratio: 16 / 9 !important; position: relative; background: #0b231d; }
+  .tieng { position: absolute; right: 14px; bottom: 14px; border: 0; border-radius: var(--r-pill); padding: 8px 14px;
+           background: rgba(18,51,43,.78); color: #fff; font: 800 14px var(--font); cursor: pointer; backdrop-filter: blur(6px); }
+  .tieng:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(242,169,59,.6); }
+  .stage .cap { margin-top: 10px; font-size: 13px; color: var(--muted); text-align: right; }
   .bubbles { position: absolute; right: -18px; bottom: -64px; width: min(280px, 56%); background: #fff; border-radius: 22px;
              padding: 14px; box-shadow: 0 18px 44px rgba(18,51,43,.18); display: grid; gap: 8px; animation: float 6s ease-in-out infinite; }
   .bubbles .top { font-size: 12px; font-weight: 800; color: var(--muted); display: flex; gap: 6px; align-items: center; }
@@ -217,7 +222,7 @@
     <a class="logo" href="#"><img src="/lp/logo.webp" alt="" width="36" height="36">AiiRob</a>
     <ul>
       <li><a href="#cach-hoat-dong">Cách hoạt động</a></li>
-      <li><a href="#xem-video">Video</a></li>
+      <li><a href="#trai-nghiem">Trải nghiệm</a></li>
       <li><a href="#giao-vien">Giáo viên</a></li>
       <li><a href="#hoi-dap">Hỏi đáp</a></li>
     </ul>
@@ -233,20 +238,15 @@
       <p class="lead">AiiRob dạy theo đúng giáo trình của giáo viên, chấm từng câu, nhớ tiến độ qua mọi cuộc trò chuyện. Người học chỉ cần chào một câu.</p>
       <div class="cta">
         <a class="btn btn-1" href="#bat-dau">Dùng trong ChatGPT</a>
-        <a class="btn btn-2" href="#xem-video">Xem cách hoạt động</a>
+        <a class="btn btn-2" href="#cach-hoat-dong">Xem cách hoạt động</a>
       </div>
       <ul class="ticks"><li>Không cần cài ứng dụng riêng</li><li>Nhớ tiến độ</li><li>Nội dung có người duyệt</li></ul>
       <p class="note">Học hoàn toàn trong ChatGPT, đăng nhập bằng tài khoản AiiRob do giáo viên cấp. Bé dưới 13 tuổi học cùng phụ huynh trên tài khoản ChatGPT của phụ huynh.</p>
     </div>
-    <div class="stage">
-      <div class="art"><img src="/lp/hero.webp" alt="Mẹ và bé cùng học trên laptop, robot AiiRob vẫy tay" width="1200" height="900" fetchpriority="high"></div>
-      <div class="bubbles" aria-label="Ví dụ hội thoại với AiiRob">
-        <div class="top"><i></i>AiiRob · Tiếng Anh cho bé</div>
-        <p class="b u">Chào cô!</p>
-        <p class="b a">Chào con! Cô với con học tiếp «Chào bạn mới» — phần 4/8 nhé?</p>
-        <p class="b u">phai</p>
-        <p class="b a"><span class="tag">Gần đúng rồi</span>Thêm «I'm» và tiếng «n» nhé: I'm fine.</p>
-      </div>
+    <div class="stage" id="xem-video">
+      <div class="art hv"><video id="hv" src="/lp/demo.mp4" poster="/lp/demo.webp" autoplay muted loop playsinline preload="auto" aria-label="Video minh hoạ: AiiRob chào bé và dẫn vào bài"></video>
+        <button class="tieng" id="tieng" type="button" aria-pressed="false">🔇 Bật tiếng</button></div>
+      <p class="cap">Video minh hoạ do AI tạo.</p>
     </div>
   </div>
 </header>
@@ -293,18 +293,6 @@
       <div class="arrow" aria-hidden="true">→</div>
       <div class="card dark reveal"><div class="ico">🗂️</div><h3>Hệ thống AiiRob</h3><ul><li>Giáo trình, câu mẫu</li><li>Chấm từng câu</li><li>Lưu tiến độ, lịch ôn</li></ul></div>
     </div>
-  </div>
-</section>
-
-<section id="xem-video" class="demo">
-  <div class="wrap split">
-    <div>
-      <p class="eyebrow">Video</p>
-      <h2>Gặp AiiRob trong 10 giây</h2>
-      <p class="lead">Người học chào, AiiRob đáp lời và dẫn vào bài ngay — giọng nói, chấm điểm và tiến độ đều chạy trong ChatGPT.</p>
-      <p class="cap">Video minh hoạ do AI tạo.</p>
-    </div>
-    <div class="art reveal"><video src="/lp/demo.mp4" poster="/lp/demo.webp" controls playsinline muted loop preload="none" aria-label="Video minh hoạ AiiRob chào bé"></video></div>
   </div>
 </section>
 
@@ -448,6 +436,16 @@
   </div>
 </footer>
 
+<script>/* video đầu trang: tự chạy không tiếng (trình duyệt chặn autoplay có tiếng), bấm để bật tiếng */
+  (function () {
+    var v = document.getElementById("hv"), b = document.getElementById("tieng");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { v.removeAttribute("autoplay"); v.pause(); v.controls = true; }
+    b.addEventListener("click", function () {
+      v.muted = !v.muted; if (!v.muted) { v.currentTime = 0; v.play(); }
+      b.textContent = v.muted ? "🔇 Bật tiếng" : "🔊 Tắt tiếng"; b.setAttribute("aria-pressed", String(!v.muted));
+    });
+  })();
+</script>
 <script>/* hiện dần khi cuộn; không có IntersectionObserver thì hiện hết */
   (function () {
     var els = document.querySelectorAll(".reveal");
