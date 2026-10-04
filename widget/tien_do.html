@@ -139,6 +139,13 @@ h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.2; }
   var CO_CHA = window.parent && window.parent !== window;
   var daVe = false, daKetNoi = false, ngucanh = {}, soId = 0;
   var choTraLoi = {};
+  // Xưng hô theo structuredContent.xung_ho ({goi, bot, tre_em}). Thiếu trường (bản server cũ) = như trước: bé, «con».
+  var xh = { goi: "con", tre: true };
+  function datXungHo(d) {
+    var x = d && d.xung_ho;
+    xh = { goi: (x && typeof x.goi === "string" && x.goi) || "con", tre: !(x && x.tre_em === false) };
+  }
+  function hoa(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
   // ---------- dựng DOM an toàn
   function e(tag, cls, text) {
@@ -168,7 +175,7 @@ h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.2; }
     c.setAttribute("aria-label", "Hồ sơ");
     c.appendChild(e("div", "avatar", (d.chu_cai || (d.hoc_vien || "?").charAt(0) || "?").toString().charAt(0).toUpperCase()));
     var t = e("div", "dau-chu");
-    t.appendChild(e("div", "ten", d.hoc_vien || "Bé"));
+    t.appendChild(e("div", "ten", d.hoc_vien || (xh.tre ? "Bé" : "Bạn")));
     var xl = d.xep_loai;
     if (xl && typeof xl === "object") {
       t.appendChild(e("span", "bac", xl.bac > 0 ? "🏅 Bậc " + xl.bac + "/" + xl.tong_bac : "🌱 Mới bắt đầu"));
@@ -204,7 +211,7 @@ h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.2; }
       ch.lastChild.appendChild(e("span", "sao", sao(k.diem_gan_nhat)));
     } else if (so(k.so_luot) > 0) {
       var p = Math.round(100 * so(k.so_dung) / so(k.so_luot));
-      ch.appendChild(e("span", null, "Nói đúng " + so(k.so_dung) + "/" + so(k.so_luot) + " câu "));
+      ch.appendChild(e("span", null, (k.kieu === "kien_thuc" ? "Làm đúng " : "Nói đúng ") + so(k.so_dung) + "/" + so(k.so_luot) + " câu "));
       ch.lastChild.appendChild(e("span", "sao", sao(p)));
     }
     c.appendChild(ch);
@@ -228,11 +235,13 @@ h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.2; }
 
   function veKyNang(d) {
     var c = e("section", "the");
-    var h = e("h2", "ten-muc"); h.appendChild(e("span", "bieu-tuong", "⭐")); h.appendChild(e("span", null, "Kỹ năng của con"));
+    var h = e("h2", "ten-muc"); h.appendChild(e("span", "bieu-tuong", "⭐")); h.appendChild(e("span", null, "Kỹ năng của " + xh.goi));
     c.appendChild(h);
-    c.appendChild(nhom("n-thuoc", "💪 Câu con đã thuộc", mang(d.cau_thuoc), "Con sẽ có câu thuộc sau khi nói đúng nhé!",
+    c.appendChild(nhom("n-thuoc", "💪 Câu " + xh.goi + " đã thuộc", mang(d.cau_thuoc),
+      xh.tre ? hoa(xh.goi) + " sẽ có câu thuộc sau khi nói đúng nhé!" : "Câu đã thuộc sẽ hiện ở đây sau khi " + xh.goi + " trả lời đúng.",
       function (x) { return x.khoa; }));
-    c.appendChild(nhom("n-sai", "🤔 Câu con hay nhầm", mang(d.cau_hay_sai), "Chưa có câu nào hay nhầm. Con giỏi quá!",
+    c.appendChild(nhom("n-sai", "🤔 Câu " + xh.goi + " hay nhầm", mang(d.cau_hay_sai),
+      xh.tre ? "Chưa có câu nào hay nhầm. " + hoa(xh.goi) + " giỏi quá!" : "Chưa có câu nào hay nhầm.",
       function (x) { return (x.loi ? "Hay nhầm: " + x.loi : "") + (x.so_lan_sai ? (x.loi ? " · " : "") + "sai " + x.so_lan_sai + " lần" : ""); }));
     c.appendChild(nhom("n-on", "🔔 Câu cần ôn hôm nay", mang(d.den_han_on), "Hôm nay không có câu nào cần ôn.",
       function (x) { return x.khoa; }));
@@ -258,14 +267,15 @@ h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.2; }
   function veTrong(d) {
     var c = e("section", "the trong");
     c.appendChild(e("div", "to", "🌟"));
-    var p = e("p", null, mang(d.khoa).length ? "Mình bắt đầu học thôi nào!" : "Chưa có bài nào cho con");
-    p.appendChild(e("small", null, mang(d.khoa).length ? "Học xong buổi đầu, trang này sẽ đầy sao." : "Nhờ thầy cô giao bài nhé."));
+    var p = e("p", null, mang(d.khoa).length ? "Mình bắt đầu học thôi nào!" : "Chưa có bài nào cho " + xh.goi);
+    p.appendChild(e("small", null, mang(d.khoa).length ? (xh.tre ? "Học xong buổi đầu, trang này sẽ đầy sao." : "Học xong buổi đầu, tiến độ sẽ hiện ở đây.") : "Nhờ thầy cô giao bài nhé."));
     c.appendChild(p);
     return c;
   }
 
   function ve(d) {
     if (!d || typeof d !== "object" || !("khoa" in d || "hoc_vien" in d)) return false;
+    datXungHo(d);
     var kids = [veDau(d)];
     var ks = mang(d.khoa);
     if (d.rong || !so(d.tong_buoi) && !ks.some(function (k) { return k.da_hoc; })) kids.push(veTrong(d));
@@ -395,7 +405,7 @@ h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.2; }
       })
       .catch(function () { thuOpenAI(); });
   }
-  setTimeout(function () { if (!daVe) { var c = app.querySelector(".cho"); if (c) c.textContent = "Đang chờ số liệu… Con đợi một chút nhé."; } }, 12000);
+  setTimeout(function () { if (!daVe) { var c = app.querySelector(".cho"); if (c) c.textContent = "Đang chờ số liệu… Đợi một chút nhé."; } }, 12000);
 })();
 </script>
 </body>

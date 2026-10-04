@@ -354,8 +354,16 @@ class XepLoai(BaseModel):
     ten: str = Field(description="Name of the course that sets this rank.")
 
 
+class XungHoTd(BaseModel):
+    goi: str = Field(description="How to address the learner: con/em (children) or bạn (adults).")
+    bot: str = Field(description="How the teacher refers to themselves: cô (children) or mình (adults).")
+    tre_em: bool = Field(description="True when the learner is a child (nearest course is a children's course).")
+
+
 class TienDo(BaseModel):
     hoc_vien: str = Field(description="Learner display name.")
+    xung_ho: XungHoTd = Field(default_factory=lambda: XungHoTd(goi="bạn", bot="mình", tre_em=False),
+                              description="Address terms. Use them in every sentence to the learner: never call an adult «con».")
     chu_cai: str = Field(description="Initial letter used as avatar.")
     xep_loai: XepLoai | None = None
     ngay_bat_dau: str = Field(default="", description="First study date YYYY-MM-DD, empty if never studied.")
@@ -676,15 +684,41 @@ def _buoc_kt(n, sp, gt, ban, lang, node_id=None):
 TD_TOI_DA = {"cau_thuoc": 30, "cau_hay_sai": 8, "den_han_on": 12, "lich_su": 14}
 
 
-def _ten_cau(nut: dict) -> str:
-    """Tên một nút cho trẻ đọc: bài nói có câu mục tiêu; khoá kiến thức có tiêu đề."""
-    for k in ("muc_tieu", "tieu_de", "tinh_huong"):
-        v = nut.get(k)
-        if isinstance(v, dict):
-            v = v.get("vi") or next((x for x in v.values() if isinstance(x, str) and x), "")
-        if isinstance(v, str) and v.strip():
-            return v.strip()
-    return str(nut.get("id") or "")
+def _chu_nut(v) -> str:
+    if isinstance(v, dict):
+        v = v.get("vi") or next((x for x in v.values() if isinstance(x, str) and x), "")
+    return v.strip() if isinstance(v, str) else ""
+
+
+def _ten_cau(nut: dict, kt: bool = False, nguon: str = "vi", thu_tu: int = 0) -> str:
+    """Tên một nút cho người học đọc. Bài nói: câu mục tiêu. Khoá kiến thức: tên phần (`ten`, rồi
+    `muc_tieu_hoc`) theo ngôn ngữ nguồn của khoá. KHÔNG BAO GIỜ trả mã nút (n01): hết cách thì «Phần N»."""
+    if kt:
+        ten = kien_thuc.chu_hoac_nguon(nut.get("ten"), nguon, nguon).strip() or _chu_nut(nut.get("muc_tieu_hoc"))
+        if ten:
+            return ten
+    else:
+        for k in ("muc_tieu", "tieu_de", "ten", "tinh_huong"):
+            v = _chu_nut(nut.get(k))
+            if v:
+                return v
+    return f"Phần {thu_tu}" if thu_tu else "Phần học"
+
+
+def _xung_ho_cua(hv: str, ds: list[dict]) -> XungHoTd:
+    """Trẻ em (khoá học gần nhất là khoá trẻ em) → xưng hô của khoá đó (mặc định cô/con);
+    người lớn → mình/bạn. Cùng nguồn với `goi_y` (engine.ca_tinh_tu_sp)."""
+    try:
+        tre = xep_loai.hoc_vien_la_tre_em(hv)
+    except Exception:
+        tre = False
+    if not tre:
+        return XungHoTd(goi="bạn", bot="mình", tre_em=False)
+    for d in ds:
+        ca = engine.ca_tinh_tu_sp(kho.doc_sp(d["ma"]))
+        if ca["tre_em"]:
+            return XungHoTd(goi=ca["xung_ho"]["hoc_vien"], bot=ca["xung_ho"]["bot"], tre_em=True)
+    return XungHoTd(goi="con", bot="cô", tre_em=True)
 
 
 def _gt_cua(sp: dict, td: dict) -> dict:
@@ -717,12 +751,17 @@ def tien_do_cua(hv: str, gv: dict | None = None) -> TienDo:
     khoa, thuoc, hay_sai, den_han, ngay_khoa = [], [], [], [], {}
     ngay_dau, hom_nay = "", time.strftime("%Y-%m-%d")
     da_xong: set[str] = set()
-    for d in ds_bai(hv, gv):
+    ds = ds_bai(hv, gv)
+    for d in ds:
         td = kho.doc_td(hv, d["ma"])
         luot = td.get("luot") or []
         sp = kho.doc_sp(d["ma"]) or {}
         gt = _gt_cua(sp, td)
+        la_kt = kien_thuc.la_kien_thuc(sp)
+        nguon = kien_thuc.nguon_cua(sp)
         theo_id = {n.get("id"): n for n in gt.get("nut") or []}
+        thu_tu = {nid: i + 1 for i, nid in enumerate(theo_id)}
+        ten_nut = lambda nid: _ten_cau(theo_id[nid], la_kt, nguon, thu_tu[nid])
         so_nut = d["so_nut"] or len(theo_id)
         pt = 100 if d["xong"] else (min(99, int(100 * d["nut_i"] / so_nut)) if so_nut else 0)
         diem = (td.get("diem") or [None])[-1]
@@ -749,14 +788,14 @@ def tien_do_cua(hv: str, gv: dict | None = None) -> TienDo:
                 sai_nut[l["nut"]] = sai_nut.get(l["nut"], 0) + 1
         for nid, n in theo_id.items():
             if nl.get(nid) == "da_dat":
-                thuoc.append(CauTd(khoa=d["ten"], cau=_ten_cau(n)))
+                thuoc.append(CauTd(khoa=d["ten"], cau=ten_nut(nid)))
             elif nl.get(nid) == "dang_luyen" and sai_nut.get(nid):
                 loi = (n.get("loi_thuong_gap") or [""])[0]
-                hay_sai.append(CauTd(khoa=d["ten"], cau=_ten_cau(n), loi=loi if isinstance(loi, str) else "",
+                hay_sai.append(CauTd(khoa=d["ten"], cau=ten_nut(nid), loi=loi if isinstance(loi, str) else "",
                                      so_lan_sai=sai_nut[nid]))
         for nid in kho.den_han_on(hv, d["ma"]):
             if nid in theo_id:
-                den_han.append(CauTd(khoa=d["ten"], cau=_ten_cau(theo_id[nid])))
+                den_han.append(CauTd(khoa=d["ten"], cau=ten_nut(nid)))
     hay_sai.sort(key=lambda c: -c.so_lan_sai)
     lich_su = [BuoiTd(ngay=ng, khoa=b["khoa"], so_cau=b["n"], so_dung=b["dung"], on_tap=b["on"])
                for (ng, _), b in sorted(ngay_khoa.items(), key=lambda kv: kv[0][0], reverse=True)]
@@ -764,7 +803,7 @@ def tien_do_cua(hv: str, gv: dict | None = None) -> TienDo:
     if gv and ten == hv:                              # học thử chưa có hồ sơ riêng: mượn tên giáo viên
         ten = gv.get("ten") or ten
     return TienDo(
-        hoc_vien=ten, chu_cai=(next((c for c in ten if c.isalpha()), "?")).upper(),
+        xung_ho=_xung_ho_cua(hv, ds), hoc_vien=ten, chu_cai=(next((c for c in ten if c.isalpha()), "?")).upper(),
         xep_loai=_xep_loai_cua(hv, da_xong), ngay_bat_dau=ngay_dau, tong_buoi=len(ngay_khoa), khoa=khoa,
         cau_thuoc=thuoc[:TD_TOI_DA["cau_thuoc"]], cau_hay_sai=hay_sai[:TD_TOI_DA["cau_hay_sai"]],
         den_han_on=den_han[:TD_TOI_DA["den_han_on"]], lich_su=lich_su[:TD_TOI_DA["lich_su"]],
@@ -772,22 +811,25 @@ def tien_do_cua(hv: str, gv: dict | None = None) -> TienDo:
 
 
 def tom_tat_tien_do(t: TienDo) -> str:
-    """Tóm tắt ngắn, dễ nghe cho Voice / client không hiện widget."""
-    ten = t.hoc_vien
+    """Tóm tắt ngắn, dễ nghe cho Voice / client không hiện widget. Xưng hô theo `t.xung_ho`:
+    trẻ em → «con», người lớn → «bạn» (không bao giờ gọi giáo viên / học viên lớn là «con»)."""
+    ten, g = t.hoc_vien, t.xung_ho.goi
+    G = g[:1].upper() + g[1:]
     if not t.khoa:
-        return f"Chào {ten}! Mình chưa thấy bài nào được giao cho con. Nhờ thầy cô giao bài nhé!"
+        return f"Chào {ten}! Mình chưa thấy bài nào được giao cho {g}. Nhờ thầy cô giao bài nhé!"
     if t.rong:
-        return f"Chào {ten}! Con chưa học buổi nào. Mình bắt đầu học thôi nào!"
+        return f"Chào {ten}! {G} chưa học buổi nào. Mình bắt đầu học thôi nào!"
     xong = [k for k in t.khoa if k.xong]
     dang = [k for k in t.khoa if k.da_hoc and not k.xong]
-    ra = [f"Chào {ten}! Con đã học {t.tong_buoi} buổi rồi, giỏi quá!"]
+    khen = "giỏi quá!" if t.xung_ho.tre_em else "tốt lắm."
+    ra = [f"Chào {ten}! {G} đã học {t.tong_buoi} buổi rồi, {khen}"]
     if xong:
-        ra.append("Con đã xong " + ", ".join(k.ten for k in xong[:3]) + ".")
+        ra.append(f"{G} đã xong " + ", ".join(k.ten for k in xong[:3]) + ".")
     if dang:
         k = dang[0]
-        ra.append(f"Bài {k.ten} con đang học được {k.phan_tram} phần trăm.")
+        ra.append(f"Bài {k.ten} {g} đang học được {k.phan_tram} phần trăm.")
     if t.cau_thuoc:
-        ra.append(f"Con đã thuộc {len(t.cau_thuoc)} câu.")
+        ra.append(f"{G} đã thuộc {len(t.cau_thuoc)} câu.")
     if t.den_han_on:
         ra.append(f"Hôm nay có {len(t.den_han_on)} câu cần ôn lại.")
     return " ".join(ra)
