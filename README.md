@@ -151,7 +151,7 @@ Sinh bài đi qua OpenRouter vì nó **nằm ngoài đường nóng**. Đường
 
 ## HTTP
 
-Luôn có: `/` · `/admin` · `/v/<mã>` (→ `/#ma=<mã>`) · `POST /admin/dang-nhap` · `/admin/do`
+Luôn có: `/` · `/gioi-thieu` (landing page tĩnh `gioi_thieu.html`, dùng `tokens.css`) · `/admin` · `/v/<mã>` (→ `/#ma=<mã>`) · `POST /admin/dang-nhap` · `/admin/do`
 (đo Redis/TTS/LLM từ chính chỗ chạy, cần đăng nhập admin) · `/admin/widget` · `/tokens.css` ·
 `/healthz` · `/healthz/tep` (gói có widget + khoá mẫu không) · `/quyen-rieng-tu` · `/dieu-khoan` ·
 WebSocket `/ws`, `/ws-admin`.
