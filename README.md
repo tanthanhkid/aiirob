@@ -42,7 +42,7 @@ Redis mà không có `ADMIN_MAT_KHAU` thì `/admin` đóng hẳn.
 ## Test
 
 ```sh
-.venv/bin/python -m pytest -q        # 342 test, ~3 s, KHÔNG gọi API nào
+.venv/bin/python -m pytest -q        # 411 test, ~3 s, KHÔNG gọi API nào
 node widget/test_bieu_thuc.mjs       # ngữ pháp biểu thức của widget, so chéo với bieu_thuc.py
 ```
 
@@ -117,8 +117,8 @@ Sinh bài đi qua OpenRouter vì nó **nằm ngoài đường nóng**. Đường
 | `so_lieu_kt.py` | số đo khoá kiến thức theo phần / phương pháp / ngôn ngữ; tiến độ lớp |
 | `tham_dinh.py` | thẩm định trước khi xuất bản: tiêu chí cố định + kiểm tự động, gắn phiên bản |
 | `oauth.py`, `trang_oauth.py` | máy chủ OAuth 2.1 tự làm, không trạng thái (JWT ký `BI_MAT`): tài khoản + mật khẩu, hoặc mã học viên / lớp / giáo viên; khoá API giáo viên |
-| `mcp_hoc.py` | tool học viên: `get_profile`, `list_lessons`, `start_lesson` (bài nói trả `mo_buoi` lời chào; không `lesson` thì chọn bài gần nhất, kèm `bai_khac`), `get_step`, `check_answer` (nhận `learner_said` hoặc `answer`; bài nói trả `goi_y`/`moi_noi_lai`/`loi_khop` khi sai, `khen` khi đúng), `save_progress` (`idempotency_key` tuỳ chọn) + tool app `render_page`, `submit_checkpoint`, `report_content` |
-| `mcp_soan.py` | tool soạn bài (16 tool, bảng ở `docs/giao-vien.md`); server này mang cả tool học viên ⇒ bộ hợp nhất 25 tool phục vụ cả `/mcp` lẫn `/mcp-soan` |
+| `mcp_hoc.py` | tool học viên: `get_profile`, `list_lessons`, `start_lesson` (bài nói trả `mo_buoi` lời chào; không `lesson` thì chọn bài gần nhất, kèm `bai_khac`), `get_step`, `check_answer` (nhận `learner_said` hoặc `answer`; bài nói trả `goi_y`/`moi_noi_lai`/`loi_khop` khi sai, `khen` khi đúng), `save_progress` (`idempotency_key` tuỳ chọn) + tool app `render_page`, `submit_checkpoint`, `report_content`, `show_progress` (trang hồ sơ tiến độ `widget/tien_do.html`, #121) |
+| `mcp_soan.py` | tool soạn bài (16 tool, bảng ở `docs/giao-vien.md`); server này mang cả tool học viên ⇒ bộ hợp nhất 26 tool phục vụ cả `/mcp` lẫn `/mcp-soan` |
 | `trang_phu.py` | trang không JS: `/quyen-rieng-tu`, `/dieu-khoan`, `/giao-vien` |
 | `index.html` | trang học viên, hands-free: màn chọn bài, VAD năng lượng ở trình duyệt gác đường lên (đệm 400 ms trước lúc nhận ra tiếng), bịt mic khi bot phát, bấm vào bot để ngắt; nút giữ-để-nói là dự phòng; Hành trình, ôn tập, Placement Test |
 | `admin.html` | trang quản trị (các tab liệt kê ở mục "Ba vai") |

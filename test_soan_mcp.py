@@ -84,7 +84,7 @@ def test_soan_bai_tron_luong(ung_dung):
             assert (await tool(c, t, "who_am_i"))["structuredContent"]["vai"] == "giao_vien"
             ten = {x["name"] for x in (await rpc(c, t, "tools/list")).json()["result"]["tools"]}
             assert {"create_course", "save_course", "review_course", "submit_review", "publish_course",
-                    "start_preview", "get_step", "render_page", "start_lesson"} <= ten
+                    "start_preview", "get_step", "render_page", "start_lesson", "show_progress"} <= ten
             # mã sai bị đếm như dò mã
             cid = (await dang_ky(c)).json()["client_id"]
             _, chal = pkce()

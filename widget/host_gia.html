@@ -132,6 +132,7 @@
     vars: q.get("vars") === "1",
     maxh: Number(q.get("maxh") || 6000)
   };
+  var TIEN_DO = q.get("widget") === "tien_do";     // ?widget=tien_do: thử widget/tien_do.html với mau_tien_do.json
   if (q.get("log") === "0") document.body.classList.add("khong-log");
 
   var MAU = [];
@@ -173,7 +174,7 @@
   function nguCanhHost() {
     var c = {
       theme: st.theme,
-      locale: MAU[st.mau] && MAU[st.mau].trang.lang === "en" ? "en-US" : "vi-VN",
+      locale: !TIEN_DO && MAU[st.mau] && MAU[st.mau].trang.lang === "en" ? "en-US" : "vi-VN",
       timeZone: "Asia/Ho_Chi_Minh",
       platform: "web",
       displayMode: "inline",
@@ -232,6 +233,17 @@
       });
     } else if (m.method === "ui/notifications/initialized") {
       var mau = MAU[st.mau];
+      if (TIEN_DO) {
+        gui({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { arguments: {} } });
+        setTimeout(function () {
+          gui({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: {
+            content: [{ type: "text", text: "Đã mở trang tiến độ." }],
+            structuredContent: mau,
+            _meta: { ui: { resourceUri: "ui://aiirob/tien-do-v1.html" } }
+          } });
+        }, 400);
+        return;
+      }
       var tr = mau.trang;
       gui({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { arguments: { lesson: tr.lesson, node_id: tr.node_id, lang: tr.lang, blocks: tr.blocks } } });
       setTimeout(function () {
@@ -298,9 +310,9 @@
     window.__log.length = 0;
     logEl.replaceChildren();
     document.getElementById("nguCanh").textContent = "(chưa có)";
-    document.getElementById("loiChat").textContent = "ChatGPT gọi render_page…";
+    document.getElementById("loiChat").textContent = TIEN_DO ? "ChatGPT gọi show_progress…" : "ChatGPT gọi render_page…";
     ifr.style.height = "240px";
-    ifr.src = "hoc.html?v=" + Date.now();
+    ifr.src = (TIEN_DO ? "tien_do.html" : "hoc.html") + "?v=" + Date.now();
   }
 
   document.getElementById("nutTheme").addEventListener("click", function () {
@@ -329,13 +341,13 @@
 
   apTheme();
   apBeNgang();
-  fetch("mau_trang.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (ds) {
+  fetch(TIEN_DO ? "mau_tien_do.json" : "mau_trang.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (ds) {
     MAU = ds;
     var chon = document.getElementById("chonMau");
     ds.forEach(function (m, i) {
       var o = document.createElement("option");
       o.value = String(i);
-      o.textContent = i + ": " + m.trang.tieu_de + " (" + m.trang.lang + ", " + m.trang.phuong_phap.ma + ")";
+      o.textContent = TIEN_DO ? i + ": " + m.ten : i + ": " + m.trang.tieu_de + " (" + m.trang.lang + ", " + m.trang.phuong_phap.ma + ")";
       chon.appendChild(o);
     });
     if (!(st.mau >= 0 && st.mau < ds.length)) st.mau = 0;

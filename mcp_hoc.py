@@ -31,6 +31,7 @@ import contextvars
 import difflib
 import hashlib
 import pathlib
+import time
 from typing import Annotated, Literal, Union
 
 from mcp.server.apps import APP_MIME_TYPE, Apps
@@ -48,6 +49,7 @@ import kien_thuc
 import loi_day
 import oauth
 import phuong_phap
+import xep_loai
 
 NGUOI: contextvars.ContextVar[dict] = contextvars.ContextVar("nguoi")
 
@@ -57,6 +59,8 @@ GAN_DUNG = 0.80        # trùng `so_lieu`: 0,80–0,93 là vùng "chấm oan" �
 TRANG_LAI_GIAY = 900   # một nút + một phương pháp: một trang mỗi 15 phút, trừ khi again=true
 WIDGET_URI = "ui://aiirob/hoc-v1.html"          # URI là khoá cache của ChatGPT: đổi HTML phá tương thích → lên v2
 WIDGET_FILE = pathlib.Path(__file__).parent / "widget" / "hoc.html"
+TIEN_DO_URI = "ui://aiirob/tien-do-v1.html"     # trang hồ sơ tiến độ (#121): cố định, chỉ số liệu đổi
+TIEN_DO_FILE = pathlib.Path(__file__).parent / "widget" / "tien_do.html"
 
 LUU_MOI_CAU = 3       # #83: check_answer báo luu_ngay khi có ngần này câu đạt chưa lưu
 
@@ -89,7 +93,9 @@ CACH_DAY_KT = """Bạn dạy một khoá KIẾN THỨC theo kịch bản của h
 HUONG_DAN = ("Học theo các khoá học viên được học. Bắt đầu bằng start_lesson (không truyền lesson là học "
              "tiếp khoá gần nhất) và làm theo trường cach_day. Bài luyện nói: nói câu mo_buoi (chào) trước khi đọc lời bot; chấm từng câu bằng check_answer, "
              "cuối buổi gọi save_progress. Khoá kiến thức (kieu = kien_thuc): gọi get_step, dựng trang bằng "
-             "render_page, học viên nộp điểm kiểm trong trang. list_lessons để xem hoặc đổi khoá.")
+             "render_page, học viên nộp điểm kiểm trong trang. list_lessons để xem hoặc đổi khoá. "
+             "Học viên hỏi về tiến độ của mình («xem tiến độ», «con học tới đâu rồi»): gọi show_progress "
+             "(hiện trang hồ sơ cố định), rồi chỉ nói ngắn, đừng đọc lại số liệu trên trang.")
 
 OAUTH = [{"type": "oauth2", "scopes": [oauth.PHAM_VI]}]
 DOC = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
@@ -304,6 +310,58 @@ class DsBai(BaseModel):
     hoc_vien: str
     bai: list[Bai] = Field(description="Most recently practised first.")
     ngon_ngu_ua_dung: str | None = Field(default=None, description="Language this learner last studied in; teach in it unless they switch.")
+
+
+# ---------------------------------------------------------------- kiểu dữ liệu: trang tiến độ (#121)
+
+class KhoaTd(BaseModel):
+    ma: str
+    ten: str
+    kieu: str = Field(default="noi", description="noi = spoken practice; kien_thuc = knowledge course.")
+    so_nut: int = Field(description="Number of items in the course.")
+    nut_i: int = Field(description="Index of the item the learner resumes at.")
+    phan_tram: int = Field(ge=0, le=100, description="Percent complete (100 when finished).")
+    xong: bool
+    da_hoc: bool
+    so_luot: int = Field(description="Answers the learner has given in this course.")
+    so_dung: int = Field(description="How many of them were correct.")
+    diem_gan_nhat: int | None = Field(default=None, description="Latest end-of-session score 0-100, if the course is graded.")
+    dat: bool | None = Field(default=None, description="Whether that latest score passed.")
+
+
+class CauTd(BaseModel):
+    khoa: str = Field(description="Course name.")
+    cau: str = Field(description="The sentence or topic.")
+    loi: str = Field(default="", description="A common mistake for this item, if known.")
+    so_lan_sai: int = Field(default=0)
+
+
+class BuoiTd(BaseModel):
+    ngay: str = Field(description="Date YYYY-MM-DD.")
+    khoa: str
+    so_cau: int
+    so_dung: int
+    on_tap: bool = False
+
+
+class XepLoai(BaseModel):
+    bac: int = Field(description="1-based rank on the learner's ladder (0 = not placed yet).")
+    tong_bac: int
+    ten: str = Field(description="Name of the course that sets this rank.")
+
+
+class TienDo(BaseModel):
+    hoc_vien: str = Field(description="Learner display name.")
+    chu_cai: str = Field(description="Initial letter used as avatar.")
+    xep_loai: XepLoai | None = None
+    ngay_bat_dau: str = Field(default="", description="First study date YYYY-MM-DD, empty if never studied.")
+    tong_buoi: int = Field(description="Study sessions (distinct course-days).")
+    khoa: list[KhoaTd]
+    cau_thuoc: list[CauTd] = Field(description="Items the learner has mastered.")
+    cau_hay_sai: list[CauTd] = Field(description="Items often answered wrong.")
+    den_han_on: list[CauTd] = Field(description="Items due for review today.")
+    lich_su: list[BuoiTd] = Field(description="Most recent sessions first.")
+    rong: bool = Field(description="True when the learner has no courses or has not studied yet.")
 
 
 class MucLuc(BaseModel):
@@ -609,6 +667,128 @@ def _buoc_kt(n, sp, gt, ban, lang, node_id=None):
     return dao_dien.buoc(sp, gt, td, ban, node_id)
 
 
+# ---------------------------------------------------------------- trang tiến độ (#121)
+
+TD_TOI_DA = {"cau_thuoc": 30, "cau_hay_sai": 8, "den_han_on": 12, "lich_su": 14}
+
+
+def _ten_cau(nut: dict) -> str:
+    """Tên một nút cho trẻ đọc: bài nói có câu mục tiêu; khoá kiến thức có tiêu đề."""
+    for k in ("muc_tieu", "tieu_de", "tinh_huong"):
+        v = nut.get(k)
+        if isinstance(v, dict):
+            v = v.get("vi") or next((x for x in v.values() if isinstance(x, str) and x), "")
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return str(nut.get("id") or "")
+
+
+def _gt_cua(sp: dict, td: dict) -> dict:
+    ban = td.get("ban") or 0
+    if ban:
+        try:
+            anh = kho.doc_ban(sp["ma"], ban)
+        except Exception:
+            anh = None
+        if anh and anh.get("giaotrinh"):
+            return anh["giaotrinh"]
+    return sp.get("giaotrinh") or {}
+
+
+def _xep_loai_cua(hv: str, da_xong: set[str]) -> XepLoai | None:
+    try:
+        thang = xep_loai.thang_cho(hv)
+    except Exception:
+        return None
+    if len(thang) < 2:
+        return None
+    dat = [i + 1 for i, x in enumerate(thang) if x["ma"] in da_xong]
+    if not dat:
+        return XepLoai(bac=0, tong_bac=len(thang), ten="")
+    return XepLoai(bac=max(dat), tong_bac=len(thang), ten=thang[max(dat) - 1]["ten"])
+
+
+def tien_do_cua(hv: str, gv: dict | None = None) -> TienDo:
+    """Hồ sơ tiến độ của ĐÚNG một học viên (`hv` lấy từ token, không từ tham số)."""
+    khoa, thuoc, hay_sai, den_han, ngay_khoa = [], [], [], [], {}
+    ngay_dau, hom_nay = "", time.strftime("%Y-%m-%d")
+    da_xong: set[str] = set()
+    for d in ds_bai(hv, gv):
+        td = kho.doc_td(hv, d["ma"])
+        luot = td.get("luot") or []
+        sp = kho.doc_sp(d["ma"]) or {}
+        gt = _gt_cua(sp, td)
+        theo_id = {n.get("id"): n for n in gt.get("nut") or []}
+        so_nut = d["so_nut"] or len(theo_id)
+        pt = 100 if d["xong"] else (min(99, int(100 * d["nut_i"] / so_nut)) if so_nut else 0)
+        diem = (td.get("diem") or [None])[-1]
+        so_dung = sum(1 for l in luot if l.get("nhan") == "dung")
+        khoa.append(KhoaTd(ma=d["ma"], ten=d["ten"], kieu=d["kieu"], so_nut=so_nut, nut_i=d["nut_i"],
+                           phan_tram=pt, xong=d["xong"], da_hoc=d["da_hoc"], so_luot=len(luot), so_dung=so_dung,
+                           diem_gan_nhat=int(diem["tong"]) if diem and isinstance(diem.get("tong"), (int, float)) else None,
+                           dat=bool(diem.get("dat")) if diem and diem.get("dat") is not None else None))
+        if d["xong"]:
+            da_xong.add(d["ma"])
+        for l in luot:
+            ngay = (l.get("luc") or "")[:10]
+            if not ngay:
+                continue
+            ngay_dau = min(ngay_dau, ngay) if ngay_dau else ngay
+            b = ngay_khoa.setdefault((ngay, d["ma"]), {"khoa": d["ten"], "n": 0, "dung": 0, "on": True})
+            b["n"] += 1
+            b["dung"] += l.get("nhan") == "dung"
+            b["on"] = b["on"] and bool(l.get("on_tap"))
+        nl = td.get("nang_luc") or {}
+        sai_nut: dict[str, int] = {}
+        for l in luot:
+            if l.get("nhan") in ("sai", "lac_de") and l.get("nut") in theo_id:
+                sai_nut[l["nut"]] = sai_nut.get(l["nut"], 0) + 1
+        for nid, n in theo_id.items():
+            if nl.get(nid) == "da_dat":
+                thuoc.append(CauTd(khoa=d["ten"], cau=_ten_cau(n)))
+            elif nl.get(nid) == "dang_luyen" and sai_nut.get(nid):
+                loi = (n.get("loi_thuong_gap") or [""])[0]
+                hay_sai.append(CauTd(khoa=d["ten"], cau=_ten_cau(n), loi=loi if isinstance(loi, str) else "",
+                                     so_lan_sai=sai_nut[nid]))
+        for nid in kho.den_han_on(hv, d["ma"]):
+            if nid in theo_id:
+                den_han.append(CauTd(khoa=d["ten"], cau=_ten_cau(theo_id[nid])))
+    hay_sai.sort(key=lambda c: -c.so_lan_sai)
+    lich_su = [BuoiTd(ngay=ng, khoa=b["khoa"], so_cau=b["n"], so_dung=b["dung"], on_tap=b["on"])
+               for (ng, _), b in sorted(ngay_khoa.items(), key=lambda kv: kv[0][0], reverse=True)]
+    ten = kho.ten_hv(hv)
+    if gv and ten == hv:                              # học thử chưa có hồ sơ riêng: mượn tên giáo viên
+        ten = gv.get("ten") or ten
+    return TienDo(
+        hoc_vien=ten, chu_cai=(next((c for c in ten if c.isalpha()), "?")).upper(),
+        xep_loai=_xep_loai_cua(hv, da_xong), ngay_bat_dau=ngay_dau, tong_buoi=len(ngay_khoa), khoa=khoa,
+        cau_thuoc=thuoc[:TD_TOI_DA["cau_thuoc"]], cau_hay_sai=hay_sai[:TD_TOI_DA["cau_hay_sai"]],
+        den_han_on=den_han[:TD_TOI_DA["den_han_on"]], lich_su=lich_su[:TD_TOI_DA["lich_su"]],
+        rong=not khoa or not any(k.da_hoc for k in khoa))
+
+
+def tom_tat_tien_do(t: TienDo) -> str:
+    """Tóm tắt ngắn, dễ nghe cho Voice / client không hiện widget."""
+    ten = t.hoc_vien
+    if not t.khoa:
+        return f"Chào {ten}! Mình chưa thấy bài nào được giao cho con. Nhờ thầy cô giao bài nhé!"
+    if t.rong:
+        return f"Chào {ten}! Con chưa học buổi nào. Mình bắt đầu học thôi nào!"
+    xong = [k for k in t.khoa if k.xong]
+    dang = [k for k in t.khoa if k.da_hoc and not k.xong]
+    ra = [f"Chào {ten}! Con đã học {t.tong_buoi} buổi rồi, giỏi quá!"]
+    if xong:
+        ra.append("Con đã xong " + ", ".join(k.ten for k in xong[:3]) + ".")
+    if dang:
+        k = dang[0]
+        ra.append(f"Bài {k.ten} con đang học được {k.phan_tram} phần trăm.")
+    if t.cau_thuoc:
+        ra.append(f"Con đã thuộc {len(t.cau_thuoc)} câu.")
+    if t.den_han_on:
+        ra.append(f"Hôm nay có {len(t.den_han_on)} câu cần ôn lại.")
+    return " ".join(ra)
+
+
 # ---------------------------------------------------------------- tool có UI (MCP Apps)
 #
 # Phải đăng ký vào `apps` TRƯỚC khi dựng `MCPServer`: server nhận extension lúc khởi tạo.
@@ -620,6 +800,34 @@ apps.add_resource(FileResource(
     meta={"ui": {"csp": {"connectDomains": [], "resourceDomains": []}, "prefersBorder": True},
           "openai/widgetDescription": "Interactive study page built from the course script.",
           "openai/widgetPrefersBorder": True}))
+
+
+apps.add_resource(FileResource(
+    uri=TIEN_DO_URI, name="aiirob-tien-do", title="AiiRob — tiến độ học", mime_type=APP_MIME_TYPE, path=TIEN_DO_FILE,
+    description="Trang hồ sơ tiến độ của học viên: khoá đang học, câu đã thuộc, câu cần ôn, lịch sử buổi học.",
+    meta={"ui": {"csp": {"connectDomains": [], "resourceDomains": []}, "prefersBorder": True},
+          "openai/widgetDescription": "The learner's progress profile page.",
+          "openai/widgetPrefersBorder": True}))
+
+
+@apps.tool(
+    resource_uri=TIEN_DO_URI,
+    name="show_progress",
+    title="Xem tiến độ",
+    description=("Show the signed-in learner's progress profile (courses and percent complete, mastered items, "
+                 "items often wrong, items due for review, session history). Use when the learner asks about their "
+                 "own progress, e.g. \"xem tiến độ\", \"con học tới đâu rồi\". Takes no parameters; the learner is "
+                 "identified by sign-in, so it can only show their own progress."),
+    annotations=DOC,
+    meta={"securitySchemes": OAUTH, "openai/outputTemplate": TIEN_DO_URI,
+          "openai/toolInvocation/invoking": "Đang mở trang tiến độ…", "openai/toolInvocation/invoked": "Đã mở trang tiến độ"},
+)
+def show_progress() -> Annotated[CallToolResult, TienDo]:
+    n, loi = _nguoi()
+    if loi:
+        return loi
+    t = tien_do_cua(n["hv"], _gv_thu(n))
+    return CallToolResult(content=_chu(tom_tat_tien_do(t)), structured_content=t.model_dump(mode="json"))
 
 
 @apps.tool(

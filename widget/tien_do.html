@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AiiRob — tiến độ học</title>
+<style>
+/* =====================================================================================
+   AiiRob · trang tiến độ của bé (MCP Apps widget, #121). Cố định cho mọi học viên: chỉ số liệu
+   (structuredContent của tool show_progress) khác nhau. Không gọi mạng, không link ngoài (CSP rỗng).
+   Mọi chữ từ dữ liệu đi qua textContent, không innerHTML.
+   ===================================================================================== */
+:root {
+  color-scheme: light;
+  --bg: var(--color-background-primary, #FFF9F1);
+  --card: var(--color-background-primary, #FFFFFF);
+  --card-2: var(--color-background-secondary, #F8FAFC);
+  --line: var(--color-border-tertiary, #E9EAF0);
+  --ink: var(--color-text-primary, #0B1F3B);
+  --ink-2: var(--color-text-secondary, #475467);
+  --muted: var(--color-text-tertiary, #667085);
+  --tim: #6C5CE7;  --tim-bg: #EEEAFE;  --tim-ink: #4A3DB8;
+  --xanh: #20B486; --xanh-bg: #E9F8F2; --xanh-ink: #15714F;
+  --vang: #FBBF24; --vang-bg: #FFF4E5; --vang-ink: #8A5306;
+  --do: #FF6B5F;   --do-bg: #FDECEC;   --do-ink: #B43A3A;
+  --lam: #3B9EFF;  --lam-bg: #E6F2FF;  --lam-ink: #1B5FA8;
+  --track: #ECEEF4;
+  --font: ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: var(--color-background-primary, #0F1522);
+    --card: var(--color-background-primary, #172033);
+    --card-2: var(--color-background-secondary, #1D2940);
+    --line: var(--color-border-tertiary, #2A3650);
+    --ink: var(--color-text-primary, #EEF2F8);
+    --ink-2: var(--color-text-secondary, #C3CBD9);
+    --muted: var(--color-text-tertiary, #9AA5B8);
+    --tim-bg: #2A2552; --tim-ink: #BDB4FF;
+    --xanh-bg: #0F2F25; --xanh-ink: #6EE7B7;
+    --vang-bg: #3A2A0A; --vang-ink: #FCD34D;
+    --do-bg: #3A1B1B; --do-ink: #FF9C94;
+    --lam-bg: #12294A; --lam-ink: #8CC5FF;
+    --track: #26324B;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: var(--color-background-primary, #0F1522);
+  --card: var(--color-background-primary, #172033);
+  --card-2: var(--color-background-secondary, #1D2940);
+  --line: var(--color-border-tertiary, #2A3650);
+  --ink: var(--color-text-primary, #EEF2F8);
+  --ink-2: var(--color-text-secondary, #C3CBD9);
+  --muted: var(--color-text-tertiary, #9AA5B8);
+  --tim-bg: #2A2552; --tim-ink: #BDB4FF;
+  --xanh-bg: #0F2F25; --xanh-ink: #6EE7B7;
+  --vang-bg: #3A2A0A; --vang-ink: #FCD34D;
+  --do-bg: #3A1B1B; --do-ink: #FF9C94;
+  --lam-bg: #12294A; --lam-ink: #8CC5FF;
+  --track: #26324B;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); }
+body { font-size: 18px; line-height: 1.45; }
+#app { max-width: 720px; margin: 0 auto; padding: 14px 14px 22px; display: grid; gap: 14px; }
+h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.2; }
+.the { background: var(--card); border: 2px solid var(--line); border-radius: 22px; padding: 14px 16px; }
+.ten-muc { display: flex; align-items: center; gap: 8px; }
+.bieu-tuong { font-size: 26px; }
+
+/* đầu trang */
+.dau { display: flex; align-items: center; gap: 14px; background: var(--tim-bg); border-color: transparent; flex-wrap: wrap; }
+.avatar { flex: none; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 40px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #6C5CE7, #FF6B5F); }
+.dau-chu { flex: 1 1 160px; min-width: 0; }
+.ten { font-size: 28px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; color: var(--tim-ink); }
+.bac { display: inline-block; margin-top: 4px; padding: 3px 12px; border-radius: 999px; font-weight: 700; font-size: 17px;
+  background: var(--vang); color: #3A2A00; }
+.so-nho { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
+.o-so { flex: 1 1 120px; background: var(--card); border-radius: 16px; padding: 8px 12px; text-align: center; }
+.o-so b { display: block; font-size: 26px; line-height: 1.1; }
+.o-so span { color: var(--ink-2); font-size: 15px; }
+
+/* khoá */
+.khoa { display: grid; gap: 8px; }
+.khoa-dau { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.khoa-ten { font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
+.huy-hieu { padding: 2px 12px; border-radius: 999px; font-weight: 700; font-size: 16px; white-space: nowrap; }
+.hh-xong { background: var(--xanh-bg); color: var(--xanh-ink); }
+.hh-dang { background: var(--lam-bg); color: var(--lam-ink); }
+.hh-chua { background: var(--card-2); color: var(--muted); }
+.thanh { height: 18px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.thanh > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #6C5CE7, #3B9EFF); }
+.khoa.da-xong .thanh > i { background: linear-gradient(90deg, #20B486, #7BE0B8); }
+.khoa-chan { display: flex; justify-content: space-between; gap: 8px; color: var(--ink-2); font-size: 16px; flex-wrap: wrap; }
+.sao { letter-spacing: 2px; }
+
+/* kỹ năng */
+.nhom { margin-top: 10px; padding: 10px 12px; border-radius: 16px; }
+.nhom h3 { margin: 0 0 6px; font-size: 18px; }
+.n-thuoc { background: var(--xanh-bg); } .n-thuoc h3 { color: var(--xanh-ink); }
+.n-sai { background: var(--do-bg); } .n-sai h3 { color: var(--do-ink); }
+.n-on { background: var(--vang-bg); } .n-on h3 { color: var(--vang-ink); }
+.ds { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ds li { background: var(--card); border-radius: 12px; padding: 6px 10px; overflow-wrap: anywhere; }
+.ds .phu { display: block; color: var(--ink-2); font-size: 15px; }
+.rong-nho { margin: 0; color: var(--ink-2); font-size: 16px; }
+
+/* lịch sử */
+.buoi { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 2px dashed var(--line); flex-wrap: wrap; }
+.buoi:first-child { border-top: 0; }
+.buoi-ngay { flex: none; min-width: 78px; font-weight: 800; color: var(--tim-ink); }
+.buoi-khoa { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.buoi-kq { flex: none; color: var(--ink-2); font-size: 16px; }
+
+/* rỗng */
+.trong { text-align: center; padding: 22px 12px; }
+.trong .to { font-size: 64px; line-height: 1.1; }
+.trong p { margin: 6px 0 0; font-size: 20px; font-weight: 700; }
+.trong small { display: block; margin-top: 4px; color: var(--ink-2); font-size: 16px; font-weight: 400; }
+.cho { text-align: center; color: var(--ink-2); padding: 30px 0; }
+
+@media (max-width: 420px) {
+  body { font-size: 17px; }
+  .avatar { width: 60px; height: 60px; font-size: 32px; }
+  .ten { font-size: 24px; }
+}
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"><p class="cho">Đang mở trang tiến độ…</p></main>
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var app = document.getElementById("app");
+  var CO_CHA = window.parent && window.parent !== window;
+  var daVe = false, daKetNoi = false, ngucanh = {}, soId = 0;
+  var choTraLoi = {};
+
+  // ---------- dựng DOM an toàn
+  function e(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+  function mang(x) { return Array.isArray(x) ? x : []; }
+  function so(x) { return typeof x === "number" && isFinite(x) ? x : 0; }
+  function ngayDep(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || "");
+    return m ? m[3] + "/" + m[2] + "/" + m[1] : "";
+  }
+  function ngayNgan(s) {
+    var m = /^\d{4}-(\d{2})-(\d{2})/.exec(s || "");
+    return m ? m[2] + "/" + m[1] : "";
+  }
+  function sao(pt) {
+    var n = pt >= 90 ? 3 : pt >= 60 ? 2 : pt > 0 ? 1 : 0;
+    return "★★★".slice(0, n) + "☆☆☆".slice(0, 3 - n);
+  }
+
+  // ---------- các khối
+  function veDau(d) {
+    var c = e("section", "the dau");
+    c.setAttribute("aria-label", "Hồ sơ");
+    c.appendChild(e("div", "avatar", (d.chu_cai || (d.hoc_vien || "?").charAt(0) || "?").toString().charAt(0).toUpperCase()));
+    var t = e("div", "dau-chu");
+    t.appendChild(e("div", "ten", d.hoc_vien || "Bé"));
+    var xl = d.xep_loai;
+    if (xl && typeof xl === "object") {
+      t.appendChild(e("span", "bac", xl.bac > 0 ? "🏅 Bậc " + xl.bac + "/" + xl.tong_bac : "🌱 Mới bắt đầu"));
+    }
+    c.appendChild(t);
+    var h = e("div", "so-nho");
+    var o1 = e("div", "o-so"); o1.appendChild(e("b", null, ngayDep(d.ngay_bat_dau) || "—")); o1.appendChild(e("span", null, "Bắt đầu học"));
+    var o2 = e("div", "o-so"); o2.appendChild(e("b", null, so(d.tong_buoi))); o2.appendChild(e("span", null, "Buổi đã học"));
+    h.appendChild(o1); h.appendChild(o2);
+    c.appendChild(h);
+    return c;
+  }
+
+  function veKhoa(k) {
+    var xong = !!k.xong, daHoc = !!k.da_hoc;
+    var pt = Math.max(0, Math.min(100, Math.round(so(k.phan_tram))));
+    var c = e("div", "the khoa" + (xong ? " da-xong" : ""));
+    var dau = e("div", "khoa-dau");
+    dau.appendChild(e("div", "khoa-ten", k.ten || k.ma || "Bài học"));
+    dau.appendChild(e("span", "huy-hieu " + (xong ? "hh-xong" : daHoc ? "hh-dang" : "hh-chua"),
+      xong ? "✅ Xong rồi!" : daHoc ? "📖 Đang học" : "🆕 Chưa học"));
+    c.appendChild(dau);
+    var th = e("div", "thanh");
+    th.setAttribute("role", "progressbar");
+    th.setAttribute("aria-valuemin", "0"); th.setAttribute("aria-valuemax", "100"); th.setAttribute("aria-valuenow", String(pt));
+    th.setAttribute("aria-label", "Hoàn thành " + pt + " phần trăm");
+    var i = e("i"); i.style.width = pt + "%"; th.appendChild(i);
+    c.appendChild(th);
+    var ch = e("div", "khoa-chan");
+    ch.appendChild(e("span", null, pt + "% hoàn thành"));
+    if (typeof k.diem_gan_nhat === "number") {
+      ch.appendChild(e("span", null, "Điểm gần nhất: " + Math.round(k.diem_gan_nhat) + " "));
+      ch.lastChild.appendChild(e("span", "sao", sao(k.diem_gan_nhat)));
+    } else if (so(k.so_luot) > 0) {
+      var p = Math.round(100 * so(k.so_dung) / so(k.so_luot));
+      ch.appendChild(e("span", null, "Nói đúng " + so(k.so_dung) + "/" + so(k.so_luot) + " câu "));
+      ch.lastChild.appendChild(e("span", "sao", sao(p)));
+    }
+    c.appendChild(ch);
+    return c;
+  }
+
+  function nhom(cls, tieu, ds, rong, phu) {
+    var n = e("div", "nhom " + cls);
+    n.appendChild(e("h3", null, tieu));
+    if (!ds.length) { n.appendChild(e("p", "rong-nho", rong)); return n; }
+    var ul = e("ul", "ds");
+    ds.forEach(function (x) {
+      var li = e("li", null, x.cau || "");
+      var p = phu(x);
+      if (p) li.appendChild(e("span", "phu", p));
+      ul.appendChild(li);
+    });
+    n.appendChild(ul);
+    return n;
+  }
+
+  function veKyNang(d) {
+    var c = e("section", "the");
+    var h = e("h2", "ten-muc"); h.appendChild(e("span", "bieu-tuong", "⭐")); h.appendChild(e("span", null, "Kỹ năng của con"));
+    c.appendChild(h);
+    c.appendChild(nhom("n-thuoc", "💪 Câu con đã thuộc", mang(d.cau_thuoc), "Con sẽ có câu thuộc sau khi nói đúng nhé!",
+      function (x) { return x.khoa; }));
+    c.appendChild(nhom("n-sai", "🤔 Câu con hay nhầm", mang(d.cau_hay_sai), "Chưa có câu nào hay nhầm. Con giỏi quá!",
+      function (x) { return (x.loi ? "Hay nhầm: " + x.loi : "") + (x.so_lan_sai ? (x.loi ? " · " : "") + "sai " + x.so_lan_sai + " lần" : ""); }));
+    c.appendChild(nhom("n-on", "🔔 Câu cần ôn hôm nay", mang(d.den_han_on), "Hôm nay không có câu nào cần ôn.",
+      function (x) { return x.khoa; }));
+    return c;
+  }
+
+  function veLichSu(d) {
+    var ds = mang(d.lich_su);
+    var c = e("section", "the");
+    var h = e("h2", "ten-muc"); h.appendChild(e("span", "bieu-tuong", "📅")); h.appendChild(e("span", null, "Các buổi đã học"));
+    c.appendChild(h);
+    if (!ds.length) { c.appendChild(e("p", "rong-nho", "Chưa có buổi học nào.")); return c; }
+    ds.forEach(function (b) {
+      var r = e("div", "buoi");
+      r.appendChild(e("span", "buoi-ngay", ngayNgan(b.ngay) || "—"));
+      r.appendChild(e("span", "buoi-khoa", (b.on_tap ? "🔁 Ôn: " : "") + (b.khoa || "")));
+      r.appendChild(e("span", "buoi-kq", so(b.so_dung) + "/" + so(b.so_cau) + " câu đúng"));
+      c.appendChild(r);
+    });
+    return c;
+  }
+
+  function veTrong(d) {
+    var c = e("section", "the trong");
+    c.appendChild(e("div", "to", "🌟"));
+    var p = e("p", null, mang(d.khoa).length ? "Mình bắt đầu học thôi nào!" : "Chưa có bài nào cho con");
+    p.appendChild(e("small", null, mang(d.khoa).length ? "Học xong buổi đầu, trang này sẽ đầy sao." : "Nhờ thầy cô giao bài nhé."));
+    c.appendChild(p);
+    return c;
+  }
+
+  function ve(d) {
+    if (!d || typeof d !== "object" || !("khoa" in d || "hoc_vien" in d)) return false;
+    var kids = [veDau(d)];
+    var ks = mang(d.khoa);
+    if (d.rong || !so(d.tong_buoi) && !ks.some(function (k) { return k.da_hoc; })) kids.push(veTrong(d));
+    if (ks.length) {
+      var t = e("h2", "ten-muc"); t.appendChild(e("span", "bieu-tuong", "📚")); t.appendChild(e("span", null, "Các bài đang học"));
+      kids.push(t);
+      ks.forEach(function (k) { kids.push(veKhoa(k)); });
+    }
+    if (!d.rong) { kids.push(veKyNang(d)); kids.push(veLichSu(d)); }
+    app.replaceChildren.apply(app, kids);
+    daVe = true;
+    return true;
+  }
+
+  // ---------- giao thức: MCP Apps (postMessage) + dự phòng window.openai (giống hoc.html)
+  function gui(m) { if (CO_CHA) window.parent.postMessage(Object.assign({ jsonrpc: "2.0" }, m), "*"); }
+  function yeuCau(method, params, ms) {
+    return new Promise(function (ok, hong) {
+      if (!CO_CHA) { hong(new Error("không có host")); return; }
+      var id = ++soId;
+      var hen = setTimeout(function () { delete choTraLoi[id]; hong(new Error("hết giờ")); }, ms || 10000);
+      choTraLoi[id] = { ok: function (r) { clearTimeout(hen); ok(r); }, hong: function (x) { clearTimeout(hen); hong(x); } };
+      gui({ id: id, method: method, params: params || {} });
+    });
+  }
+  function layStructured(r) {
+    if (!r || typeof r !== "object") return null;
+    if (r.structuredContent && typeof r.structuredContent === "object") return r.structuredContent;
+    if (r.result && r.result.structuredContent) return r.result.structuredContent;
+    return null;
+  }
+
+  var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  var bienHost = [];
+  function apDungNguCanh() {
+    var theme = ngucanh.theme;
+    if (theme !== "light" && theme !== "dark") {
+      var oa = window.openai && window.openai.theme;
+      theme = oa === "dark" || oa === "light" ? oa : (mq && mq.matches ? "dark" : "light");
+    }
+    root.setAttribute("data-theme", theme);
+    if (ngucanh.styles !== undefined) {
+      bienHost.forEach(function (k) { root.style.removeProperty(k); });
+      bienHost = [];
+      var vars = ngucanh.styles && ngucanh.styles.variables;
+      if (vars && typeof vars === "object") {
+        Object.keys(vars).forEach(function (k) {
+          var v = vars[k];
+          if (/^--[A-Za-z0-9-]+$/.test(k) && typeof v === "string" && v && !/[;{}]/.test(v)) { root.style.setProperty(k, v); bienHost.push(k); }
+        });
+      }
+    }
+  }
+  if (mq) {
+    var nghe = function () { if (ngucanh.theme !== "light" && ngucanh.theme !== "dark") apDungNguCanh(); };
+    if (mq.addEventListener) mq.addEventListener("change", nghe); else if (mq.addListener) mq.addListener(nghe);
+  }
+
+  function nhanKetQua(kq) {
+    var sc = layStructured(kq);
+    if (sc && ve(sc)) return;
+    if (!daVe && kq && kq.isError) {
+      var t = "";
+      mang(kq.content).forEach(function (c) { if (c && c.type === "text" && c.text) t += (t ? " " : "") + c.text; });
+      app.replaceChildren(e("p", "cho", t || "Chưa mở được trang tiến độ."));
+    }
+  }
+
+  window.addEventListener("message", function (ev) {
+    if (ev.source !== window.parent) return;
+    var m = ev.data;
+    if (!m || typeof m !== "object" || m.jsonrpc !== "2.0") return;
+    if (typeof m.method === "string") {
+      var p = m.params || {};
+      if (m.id !== undefined && m.id !== null) {
+        if (m.method === "ping" || m.method === "ui/resource-teardown") gui({ id: m.id, result: {} });
+        else gui({ id: m.id, error: { code: -32601, message: "Method not found: " + m.method } });
+      } else if (m.method === "ui/notifications/tool-result") nhanKetQua(p);
+      else if (m.method === "ui/notifications/host-context-changed") {
+        for (var k in p) if (Object.prototype.hasOwnProperty.call(p, k)) ngucanh[k] = p[k];
+        apDungNguCanh();
+      }
+      return;
+    }
+    if (m.id !== undefined && Object.prototype.hasOwnProperty.call(choTraLoi, m.id)) {
+      var c = choTraLoi[m.id]; delete choTraLoi[m.id];
+      if (m.error) c.hong(new Error("lỗi")); else c.ok(m.result || {});
+    }
+  });
+
+  function thuOpenAI() {
+    var oa = window.openai;
+    if (!oa) return;
+    if (!daKetNoi && !ngucanh.theme) apDungNguCanh();
+    var o = oa.toolOutput;
+    var sc = o && (o.structuredContent && typeof o.structuredContent === "object" ? o.structuredContent : o);
+    if (sc) ve(sc);
+  }
+
+  var doCo = null, daGui = "";
+  function batDoKichThuoc() {
+    if (doCo || typeof ResizeObserver !== "function") return;
+    var hen = null;
+    function doNgay() {
+      hen = null;
+      var r = app.getBoundingClientRect(), w = Math.ceil(r.width), h = Math.ceil(r.height);
+      if (w + "x" + h === daGui) return;
+      daGui = w + "x" + h;
+      gui({ method: "ui/notifications/size-changed", params: { width: w, height: h } });
+    }
+    doCo = new ResizeObserver(function () { if (hen) clearTimeout(hen); hen = setTimeout(doNgay, 80); });
+    doCo.observe(app);
+    doNgay();
+  }
+
+  apDungNguCanh();
+  thuOpenAI();
+  window.addEventListener("openai:set_globals", thuOpenAI);
+  if (CO_CHA) {
+    yeuCau("ui/initialize", { appInfo: { name: "aiirob-tien-do", version: "1" }, appCapabilities: {}, protocolVersion: "2026-01-26" }, 10000)
+      .then(function (kq) {
+        daKetNoi = true;
+        ngucanh = (kq && kq.hostContext && typeof kq.hostContext === "object") ? kq.hostContext : {};
+        apDungNguCanh();
+        gui({ method: "ui/notifications/initialized", params: {} });
+        batDoKichThuoc();
+      })
+      .catch(function () { thuOpenAI(); });
+  }
+  setTimeout(function () { if (!daVe) { var c = app.querySelector(".cho"); if (c) c.textContent = "Đang chờ số liệu… Con đợi một chút nhé."; } }, 12000);
+})();
+</script>
+</body>
+</html>

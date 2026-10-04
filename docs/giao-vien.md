@@ -20,7 +20,7 @@ thì đặt `ADMIN_DUNG_LLM=1`.
 
 ## Cửa vào
 
-`/mcp` và `/mcp-soan` phục vụ **cùng một bộ 25 tool** (server `mcp_soan.mcp`): ChatGPT chụp danh sách
+`/mcp` và `/mcp-soan` phục vụ **cùng một bộ 26 tool** (server `mcp_soan.mcp`): ChatGPT chụp danh sách
 tool lúc đăng ký nên danh sách phải cố định, không đổi theo người. **Vai quyết tool nào chạy được**:
 tool soạn bài gọi bởi học viên trả lỗi THƯỜNG (không đòi đăng nhập lại — đăng nhập lại vẫn là học
 viên, thành vòng lặp); tool học gọi bởi giáo viên chạy ở chế độ học thử. Gọi `who_am_i` để biết vai.
