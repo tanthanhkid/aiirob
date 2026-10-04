@@ -947,7 +947,7 @@ async def ws_admin(ws: WebSocket):
 def link_rieng(req):
     """`/v/<mã>` — link riêng admin gửi học viên. Mã đi sang phần `#` để trang học tự điền:
     phần sau `#` không tới máy chủ nên không nằm lại trong log truy cập lần thứ hai."""
-    return RedirectResponse("/#ma=" + kho.chuan_ma(req.path_params["ma"])[:8], 302)
+    return RedirectResponse("/hoc#ma=" + kho.chuan_ma(req.path_params["ma"])[:8], 302)
 
 
 # ---------------------------------------------------------------- trang phụ: pháp lý, giáo viên, xem thử widget
@@ -1083,8 +1083,9 @@ class McpApp:
 
 def _tuyen():
     t = [
-        Route("/", lambda r: _html("index.html")),
-        Route("/gioi-thieu", lambda r: _html("gioi_thieu.html")),     # landing page giới thiệu AiiRob
+        Route("/", lambda r: _html("gioi_thieu.html")),               # trang chủ = landing page
+        Route("/hoc", lambda r: _html("index.html")),                 # trang học viên (trước ở /)
+        Route("/gioi-thieu", lambda r: _html("gioi_thieu.html")),
         Route("/admin", trang_admin),
         Route("/v/{ma}", link_rieng),
         Route("/admin/dang-nhap", dang_nhap_admin, methods=["POST"]),
