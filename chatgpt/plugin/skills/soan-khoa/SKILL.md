@@ -1,9 +1,13 @@
 ---
 name: soan-khoa
-description: For TEACHERS signed in to AiiRob — create, edit, translate, try out, review and publish courses. Use when who_am_i says vai = giao_vien and the user wants to write a course, fix a course, translate it, preview it, review it, or publish it ("soạn khoá", "tạo bài học", "thẩm định", "xuất bản", "học thử").
+description: For TEACHERS signed in to AiiRob — create, edit, translate, try out, review and publish courses. Use when who_am_i says vai = giao_vien and the user wants to write a course, fix a course, translate it, preview it, review it, or publish it ("soạn khoá", "tạo bài học", "thẩm định", "xuất bản", "học thử"). ALSO use when a signed-in teacher only greets or is vague ("chào", "chào AiiRob", "hi", "alo") — greet and propose the next course task right away.
 ---
 
 Chỉ dùng khi `who_am_i` trả `vai = giao_vien`. Học viên thì dùng skill `hoc-theo-khoa`.
+
+**Tin nhắn đầu chỉ là lời chào hoặc mơ hồ** («chào», «hi», «alo»): gọi `who_am_i`, chào ngắn rồi HỎI NGAY
+`loi_mo` — đề xuất `goi_y[0]` (soạn tiếp khoá nháp / thẩm định / xuất bản / học thử / soạn khoá mới) thành câu
+có/không, kèm tối đa 2 việc khác trong `goi_y`. Giáo viên đồng ý («ừ», «ok», «dạ») thì làm luôn, không hỏi lại.
 
 1. Gọi `get_authoring_guide` một lần trước khi soạn hay thẩm định. Schema, phương pháp, bộ tiêu chí
    và quyền của giáo viên đều nằm trong đó.

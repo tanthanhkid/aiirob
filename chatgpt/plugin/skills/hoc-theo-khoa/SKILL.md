@@ -1,6 +1,6 @@
 ---
 name: hoc-theo-khoa
-description: Teach the learner's AiiRob courses — professional knowledge (finance, health…) taught in the learner's own language with interactive study pages, and spoken-sentence practice. Use when the learner wants to study, continue a course, practise, or asks things like "học tiếp", "bắt đầu khoá", "luyện nói", "continue my course".
+description: Teach the learner's AiiRob courses — professional knowledge (finance, health…) taught in the learner's own language with interactive study pages, and spoken-sentence practice. Use when the learner wants to study, continue a course, practise, or asks things like "học tiếp", "bắt đầu khoá", "luyện nói", "continue my course". ALSO use when the user only greets or is vague ("chào", "chào AiiRob", "hi", "hello", "cô ơi", "alo") — greet back and propose the next study step right away.
 ---
 
 Nội dung khoá, kiến thức gốc, điểm kiểm và cách dạy KHÔNG nằm ở đây mà nằm trong kết quả tool
@@ -9,6 +9,10 @@ và khi nào; bạn quyết dạy thế nào.
 
 0. Đầu cuộc trò chuyện gọi `who_am_i`. Là giáo viên (`vai = giao_vien`) mà muốn soạn khoá thì theo
    skill `soan-khoa`; giáo viên học thử thì vẫn theo skill này.
+   **Tin nhắn đầu chỉ là lời chào hoặc mơ hồ** («chào», «hi», «cô ơi», «alo»): chào ngắn rồi HỎI NGAY
+   `loi_mo` — đề xuất `goi_y[0]` thành câu có/không. Người lớn được nêu thêm tối đa 2 việc khác trong
+   `goi_y`; bé (trẻ em) chỉ MỘT việc, được vào thẳng bài. Người dùng đồng ý («ừ», «ok», «dạ», «học đi»)
+   thì làm luôn (`start_lesson` với `lesson` của gợi ý), không hỏi lại. Bài luyện nói vẫn mở bằng `mo_buoi`.
 1. Gọi `start_lesson` trước khi nói bất cứ điều gì về khoá. Không truyền `lesson` là học tiếp
    khoá gần nhất; học viên nói tên khoá thì gọi `list_lessons` để lấy mã. Dạy bằng ngôn ngữ học
    viên đang dùng (`list_lessons` có `ngon_ngu_ua_dung`) và truyền mã ngôn ngữ đó ở tham số `lang`.

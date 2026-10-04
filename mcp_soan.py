@@ -26,6 +26,7 @@ from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 
 import engine
+import goi_y
 import kho
 import kien_thuc
 import mcp_hoc
@@ -40,7 +41,7 @@ DOC = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hi
 GHI = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 META = {"securitySchemes": OAUTH}
 
-HUONG_DAN = """AiiRob — MỘT app cho cả học viên và giáo viên; vai do tài khoản đăng nhập quyết. Đầu cuộc trò chuyện gọi who_am_i.
+HUONG_DAN = """AiiRob — MỘT app cho cả học viên và giáo viên; vai do tài khoản đăng nhập quyết. Đầu cuộc trò chuyện gọi who_am_i. Tin nhắn đầu chỉ là lời chào hoặc mơ hồ («chào», «hi», «cô ơi», «alo»): gọi who_am_i, chào ngắn rồi HỎI NGAY loi_mo (goi_y[0], câu có/không; người lớn và giáo viên được nêu thêm tối đa 2 việc khác trong goi_y, bé chỉ MỘT việc, vào thẳng bài). Người dùng đồng ý («ừ», «ok», «dạ», «học đi») thì làm luôn, đừng hỏi lại.
 · HỌC VIÊN: """ + mcp_hoc.HUONG_DAN + """ Tool soạn bài (get_authoring_guide, create_course, save_course…) không dành cho học viên — đừng gọi.
 · GIÁO VIÊN: soạn khoá theo quy trình dưới đây; các tool học (start_lesson, get_step, render_page…) chạy ở chế độ HỌC THỬ trên học viên thử của giáo viên.
 
@@ -243,24 +244,30 @@ mcp = MCPServer(
 
 @mcp.tool(title="Tôi là ai",
           description=("Who is signed in: role (hoc_vien = learner, giao_vien = teacher), display name, teacher "
-                       "permissions, and what to do next. Call at the start of a conversation."),
+                       "permissions, goi_y (1-3 prioritized concrete next actions from real data; kids get one) and "
+                       "loi_mo (a ready greeting that proposes the first as a yes/no question). Call at the start of "
+                       "a conversation, especially when the user only greets (\"chào\", \"hi\", \"cô ơi\")."),
           annotations=DOC, meta=META)
-def who_am_i() -> CallToolResult:
+def who_am_i() -> Annotated[CallToolResult, goi_y.WhoAmI]:
     t = GV.get(None)
     if t:
         gv, loi = _gv()
         if loi:
             return loi
-        du = {"vai": "giao_vien", "ten": gv["ten"], "quyen": gv.get("quyen") or [],
-              "tiep_theo": "Hỏi giáo viên muốn soạn khoá mới, sửa khoá có sẵn (list_courses), hay học thử. "
-                           "Trước khi soạn gọi get_authoring_guide."}
-        return _ok(f"Giáo viên {gv['ten']}, quyền: {', '.join(du['quyen']) or 'chưa có'}.", du)
-    n, loi = mcp_hoc._nguoi()
-    if loi:
-        return loi
-    du = {"vai": "hoc_vien", "ten": kho.ten_hv(n["hv"]),
-          "tiep_theo": "Gọi list_lessons hoặc start_lesson để học tiếp."}
-    return _ok(f"Học viên {du['ten']}.", du)
+        gy, loi_mo, tiep = goi_y.cho_giao_vien(gv)
+        du = {"vai": "giao_vien", "ten": gv["ten"], "quyen": gv.get("quyen") or [], "tiep_theo": tiep,
+              "goi_y": gy, "loi_mo": loi_mo}
+        chu = f"Giáo viên {gv['ten']}, quyền: {', '.join(du['quyen']) or 'chưa có'}."
+    else:
+        n, loi = mcp_hoc._nguoi()
+        if loi:
+            return loi
+        ten = kho.ten_hv(n["hv"])
+        gy, loi_mo, tiep = goi_y.cho_hoc_vien(n["hv"], ten, mcp_hoc._gv_thu(n))
+        du = {"vai": "hoc_vien", "ten": ten, "tiep_theo": tiep, "goi_y": gy, "loi_mo": loi_mo}
+        chu = f"Học viên {ten}."
+    du = goi_y.WhoAmI(**du).model_dump(mode="json", exclude_unset=True)
+    return _ok(f"{chu} Gợi ý: {du['loi_mo']}", du)
 
 
 @mcp.tool(title="Hướng dẫn soạn bài",
