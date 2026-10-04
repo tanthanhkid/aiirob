@@ -43,7 +43,7 @@ Chín tool học viên, gắn `securitySchemes` OAuth scope `hoc` (16 tool soạ
 | `list_lessons` | ChatGPT | đọc | khoá được học, kèm `kieu`, `linh_vuc`, ngôn ngữ đã duyệt, `ngon_ngu_ua_dung` |
 | `start_lesson(lesson?, lang?)` | ChatGPT | đọc | chính sách + cách dạy; bài nói: mọi câu; khoá kiến thức: mục lục |
 | `get_step(lesson, lang, node_id?)` | ChatGPT | đọc | phần server đang mở: kiến thức gốc, thuật ngữ, mô phỏng, điểm kiểm (không đáp án), phương pháp + khối được dùng, trang mẫu |
-| `show_progress()` | học viên | đọc, có UI | trang hồ sơ tiến độ CỐ ĐỊNH (`widget/tien_do.html`, `ui://aiirob/tien-do-v1.html`), không tham số, danh tính từ token; "xem tiến độ", "con học tới đâu rồi" |
+| `show_progress()` | học viên | đọc, có UI | trang hồ sơ tiến độ CỐ ĐỊNH (`widget/tien_do.html`, `ui://aiirob/tien-do-v2.html`), không tham số, danh tính từ token; "xem tiến độ", "con học tới đâu rồi" |
 | `render_page(lesson, node_id, lang, blocks, again?)` | ChatGPT | đọc, có UI | cổng kiểm trang → widget; sai thì trả danh sách lỗi để ChatGPT sửa. Một nút + một phương pháp: một trang mỗi 15 phút, trừ khi `again=true` |
 | `submit_checkpoint` | widget | ghi | chấm theo mã, ghi tiến độ `cach: "chatgpt-ui"`, quyết bước kế |
 | `report_content` | widget | ghi | học viên báo nội dung sai → hàng duyệt của admin |
