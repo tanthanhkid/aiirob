@@ -238,7 +238,7 @@ def _luu_kich_ban(gv: dict, sp: dict, gt: dict, expected_rev: int | None, viec: 
 mcp = MCPServer(
     name="aiirob", instructions=HUONG_DAN, version="0.5.0", extensions=[mcp_hoc.apps],
     tools=[t for t in mcp_hoc.mcp._tool_manager.list_tools()
-           if t.name not in {"render_page", "submit_checkpoint", "report_content"}])
+           if t.name not in {"render_page", "submit_checkpoint", "report_content", "show_progress"}])
 
 
 @mcp.tool(title="Tôi là ai",

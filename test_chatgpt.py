@@ -309,7 +309,7 @@ def test_buoi_hoc_ghi_vao_kho_chung(ung_dung):
             # năm tool cũ giữ nguyên tên (kết nối đang có không hỏng) + ba tool của khoá kiến thức
             # #42: một bộ tool cho cả hai vai — đủ tool học + tool soạn (học viên gọi tool soạn thì bị từ chối)
             assert {"get_profile", "list_lessons", "start_lesson", "check_answer", "save_progress",
-                    "get_step", "render_page", "submit_checkpoint", "report_content",
+                    "get_step", "render_page", "submit_checkpoint", "report_content", "show_progress",
                     "who_am_i", "create_course", "save_course", "publish_course"} <= set(ten)
             p = (await tool(c, tok, "get_profile"))["structuredContent"]
             assert p["name"] == "Bé An"

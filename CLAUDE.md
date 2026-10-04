@@ -245,6 +245,7 @@ bộ khối của phương pháp). Server không gọi LLM khi học viên đang
 | `admin_kt.py` | lệnh /ws-admin mới (hợp đồng ở docstring) |
 | `so_lieu_kt.py` | số đo theo phần / phương pháp / ngôn ngữ, gắn cờ `it_mau` dưới 5 |
 | `widget/hoc.html` | widget MỘT file, URI `ui://aiirob/hoc-v1.html` (URI là khoá cache của ChatGPT) |
+| `widget/tien_do.html` | trang tiến độ cố định (#121), URI `ui://aiirob/tien-do-v1.html`, tool `show_progress`; thử bằng `host_gia.html?widget=tien_do` + `mau_tien_do.json`. File widget mới phải khai tên riêng trong `vercel.json` `includeFiles`, và tool app mới phải thêm vào tập loại trừ ở `mcp_soan.py` (không thì trùng tool) |
 
 Luật đã khoá bằng test:
 
@@ -291,7 +292,7 @@ Chi tiết, bảng tool, luật: `docs/giao-vien.md`.
 
 - **Cửa `/mcp-soan`** (`mcp_soan.py`), phạm vi OAuth `soan`. ⚠ Thiết kế #40 ban đầu (đăng nhập bằng
   MÃ GIÁO VIÊN, app ChatGPT RIÊNG, token `aud` khác nhau không mở chéo được) **đã bị #42 thay**: nay
-  `oauth.xac_thuc` nhận access token của cả hai `aud`, `/mcp` và `/mcp-soan` cùng phục vụ bộ 25 tool,
+  `oauth.xac_thuc` nhận access token của cả hai `aud`, `/mcp` và `/mcp-soan` cùng phục vụ bộ 26 tool,
   vai trong token quyết tool nào chạy. `/mcp-soan` chỉ còn là cửa cho Claude Code.
 - **Claude Code**: OAuth qua redirect loopback (tài khoản HỌC VIÊN bị chặn lúc cấp mã, `_cap_code`) hoặc **khoá API**
   (`typ=gv_api`, chỉ lưu `jti` để thu hồi; tạo ở `/giao-vien` hoặc /admin).
@@ -327,7 +328,7 @@ Bẫy cắn hôm nay:
 - Token kiểu tài khoản mang `tk` + `mm` = HMAC(BI_MAT, tên + BẢN BĂM mật khẩu) ⇒ đổi mật khẩu là kết
   nối cũ chết. Mọi chỗ kiểm danh tính đi qua `oauth.con_hieu_luc(payload)` (ba kiểu: tài khoản, mã
   giáo viên, mã học viên) — thêm kiểu thứ tư thì sửa ĐÚNG chỗ đó.
-- `/mcp` dùng server `mcp_soan.mcp` (bộ tool hợp nhất, 25 tool) cho cả hai vai: ChatGPT chụp danh sách
+- `/mcp` dùng server `mcp_soan.mcp` (bộ tool hợp nhất, 26 tool) cho cả hai vai: ChatGPT chụp danh sách
   tool lúc đăng ký nên danh sách phải CỐ ĐỊNH, không đổi theo người. Vai quyết tool nào chạy được.
 - Tool soạn bài gọi bởi học viên trả lỗi THƯỜNG, không kèm thách thức đăng nhập: kèm thách thức thì
   ChatGPT mở lại trang đăng nhập, học viên đăng nhập lại vẫn là học viên — vòng lặp.

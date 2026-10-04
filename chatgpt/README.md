@@ -30,7 +30,7 @@ server.py ─ /authorize: tài khoản + mật khẩu | mã học viên | mã l�
 | Server | `https://aiirob.aiilab.vn`, project Vercel `dulich`, deploy từ nhánh `main` (đã gồm khoá kiến thức, chế độ giáo viên #40, tài khoản #42) |
 | App ChatGPT | `asdk_app_6ab78213b2a08191b5157dd8caca432c`, tên plugin `dev-6ab78213b2a08191b5157dd8caca432c`, hiển thị **AiiRob** |
 | Gói plugin | `plugin.json` bản **1.3.1** (03/10: skill dặn "mỗi phần một trang", `soan-khoa` thêm `list_courses`/`update_course_info`) — **CHƯA upload**; bản đang chạy trên ChatGPT là **1.3.0**, upload + Refresh tools 01/10 (25 tool). Server không đổi tool nên 1.3.1 không cần Refresh tools. Lần thử thật trước đó (1.2.0): `list_lessons` ra 5 khoá; "dạy phần đầu Tài chính bằng tiếng Anh" → `render_page` dựng widget (iframe 768×3544) |
-| MCP server | tên `aiirob`, bản `0.5.0` (`mcp_soan.mcp`), 25 tool + tài nguyên widget, phục vụ cả `/mcp` lẫn `/mcp-soan`; stateless, JSON response. `mcp_hoc.mcp` (`luyen-noi-dulich` 0.4.0) chỉ còn là nguồn tool |
+| MCP server | tên `aiirob`, bản `0.5.0` (`mcp_soan.mcp`), 26 tool (thêm `show_progress`, #121 — cần Refresh tools) + tài nguyên widget, phục vụ cả `/mcp` lẫn `/mcp-soan`; stateless, JSON response. `mcp_hoc.mcp` (`luyen-noi-dulich` 0.4.0) chỉ còn là nguồn tool |
 | Test | 262 test toàn repo; phần ChatGPT: `test_chatgpt.py`, `test_kien_thuc.py` (trọn luồng get_step → render_page → submit_checkpoint), `test_soan_mcp.py`, `test_lop_admin_kt.py` |
 | Project cũ `dulich-chatgpt` | còn bản deploy trên Vercel từ trước khi gộp backend; không còn dùng |
 
@@ -43,6 +43,7 @@ Chín tool học viên, gắn `securitySchemes` OAuth scope `hoc` (16 tool soạ
 | `list_lessons` | ChatGPT | đọc | khoá được học, kèm `kieu`, `linh_vuc`, ngôn ngữ đã duyệt, `ngon_ngu_ua_dung` |
 | `start_lesson(lesson?, lang?)` | ChatGPT | đọc | chính sách + cách dạy; bài nói: mọi câu; khoá kiến thức: mục lục |
 | `get_step(lesson, lang, node_id?)` | ChatGPT | đọc | phần server đang mở: kiến thức gốc, thuật ngữ, mô phỏng, điểm kiểm (không đáp án), phương pháp + khối được dùng, trang mẫu |
+| `show_progress()` | học viên | đọc, có UI | trang hồ sơ tiến độ CỐ ĐỊNH (`widget/tien_do.html`, `ui://aiirob/tien-do-v1.html`), không tham số, danh tính từ token; "xem tiến độ", "con học tới đâu rồi" |
 | `render_page(lesson, node_id, lang, blocks, again?)` | ChatGPT | đọc, có UI | cổng kiểm trang → widget; sai thì trả danh sách lỗi để ChatGPT sửa. Một nút + một phương pháp: một trang mỗi 15 phút, trừ khi `again=true` |
 | `submit_checkpoint` | widget | ghi | chấm theo mã, ghi tiến độ `cach: "chatgpt-ui"`, quyết bước kế |
 | `report_content` | widget | ghi | học viên báo nội dung sai → hàng duyệt của admin |
@@ -55,7 +56,7 @@ cho model, chỉ widget gọi được. Mọi lời gọi kiểm lại danh tín
 
 ## Giáo viên dùng chung app này (#42; thiết kế app riêng #40 đã bỏ)
 
-Đăng nhập bằng **tài khoản + mật khẩu**; hệ thống tự nhận vai. Một bộ 25 tool cho cả hai vai, plugin
+Đăng nhập bằng **tài khoản + mật khẩu**; hệ thống tự nhận vai. Một bộ 26 tool cho cả hai vai, plugin
 **1.3.x** có hai skill: `hoc-theo-khoa` (học) và `soan-khoa` (giáo viên soạn, thẩm định, xuất bản).
 Đã upload + Refresh tools ngày 01/10. Claude Code nối `/mcp-soan` bằng OAuth loopback hoặc khoá API
 (tài khoản học viên bị chặn ở client loopback).
