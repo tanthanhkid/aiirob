@@ -33,7 +33,7 @@ def gui(pg, chu, nhac_app):
     pg.keyboard.type(chu, delay=35); pg.wait_for_timeout(400); pg.keyboard.press("Enter")
     pg.wait_for_timeout(1500)
     if pg.locator('[contenteditable=true]').first.inner_text().strip():          # bẫy 13, 18
-        nut = pg.locator('#composer-submit-button, button[data-testid="send-button"]')
+        nut = pg.locator('#composer-submit-button, button[data-testid="send-button"], button[aria-label="Send"]')
         try:
             if nut.count() and nut.first.is_visible():
                 nut.first.click(timeout=3000)
