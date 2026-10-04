@@ -227,6 +227,9 @@ có khi đã chứa đúng bản sửa.
 25. **(04/10) Nút gửi ChatGPT không còn id/testid** — chỉ còn `button[aria-label="Send"]` ⇒ bẫy 13 tái
     phát: "dạ" nằm im trong ô, chờ hết 240 s. Đã thêm selector `aria-label="Send"`. Khi kẹt: liệt kê
     `form button` kèm aria-label để dò lại, đừng đoán.
+26. **(04/10) Sửa HTML widget mà giữ URI** (agent cho là "chỉ thêm trường tuỳ chọn nên giữ v1") → ChatGPT
+    vẫn vẽ HTML CŨ dù dữ liệu mới đã về (#127: còn "Nói đúng", "của con"). ChatGPT cache HTML theo URI, Refresh
+    tools không nạp lại. Đổi HTML widget là LÊN SỐ URI (`tien-do-v2`), rồi kiểm bằng chữ đọc từ iframe.
 
 ### Vòng kiểm bổ sung (03/10 khuya): vai học viên thật, iPhone/iPad (WebKit), giọng nói thật trên web
 
