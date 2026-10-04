@@ -1,43 +1,248 @@
 [
-  {
-    "ten": "Bé An — đầy đủ",
-    "hoc_vien": "Bé An", "chu_cai": "B",
-    "xep_loai": {"bac": 2, "tong_bac": 4, "ten": "Chào hỏi cơ bản"},
-    "ngay_bat_dau": "2026-09-28", "tong_buoi": 5,
-    "khoa": [
-      {"ma": "EN-BE", "ten": "Tiếng Anh cho bé: Gia đình", "kieu": "noi", "so_nut": 8, "nut_i": 8, "phan_tram": 100, "xong": true, "da_hoc": true, "so_luot": 14, "so_dung": 11, "diem_gan_nhat": 86, "dat": true},
-      {"ma": "EN-MAU", "ten": "Màu sắc và con vật", "kieu": "noi", "so_nut": 10, "nut_i": 4, "phan_tram": 40, "xong": false, "da_hoc": true, "so_luot": 9, "so_dung": 5, "diem_gan_nhat": null, "dat": null},
-      {"ma": "EN-SO", "ten": "Đếm số từ 1 đến 10", "kieu": "noi", "so_nut": 6, "nut_i": 0, "phan_tram": 0, "xong": false, "da_hoc": false, "so_luot": 0, "so_dung": 0, "diem_gan_nhat": null, "dat": null}
-    ],
-    "cau_thuoc": [
-      {"khoa": "Tiếng Anh cho bé: Gia đình", "cau": "This is my mom."},
-      {"khoa": "Tiếng Anh cho bé: Gia đình", "cau": "I love my family."},
-      {"khoa": "Màu sắc và con vật", "cau": "It is a red cat."}
-    ],
-    "cau_hay_sai": [
-      {"khoa": "Màu sắc và con vật", "cau": "I see a green frog.", "loi": "Quên chữ a", "so_lan_sai": 3}
-    ],
-    "den_han_on": [
-      {"khoa": "Tiếng Anh cho bé: Gia đình", "cau": "This is my mom."},
-      {"khoa": "Màu sắc và con vật", "cau": "It is a red cat."}
-    ],
-    "lich_su": [
-      {"ngay": "2026-10-03", "khoa": "Màu sắc và con vật", "so_cau": 9, "so_dung": 5, "on_tap": false},
-      {"ngay": "2026-10-02", "khoa": "Tiếng Anh cho bé: Gia đình", "so_cau": 6, "so_dung": 6, "on_tap": true},
-      {"ngay": "2026-09-30", "khoa": "Tiếng Anh cho bé: Gia đình", "so_cau": 8, "so_dung": 5, "on_tap": false}
-    ],
-    "rong": false
+ {
+  "ten": "Bé An — đầy đủ",
+  "hoc_vien": "Bé An",
+  "chu_cai": "B",
+  "xep_loai": {
+   "bac": 2,
+   "tong_bac": 4,
+   "ten": "Chào hỏi cơ bản"
   },
-  {
-    "ten": "Bé mới — chưa học",
-    "hoc_vien": "Khánh Linh", "chu_cai": "K", "xep_loai": null,
-    "ngay_bat_dau": "", "tong_buoi": 0,
-    "khoa": [{"ma": "EN-BE", "ten": "Tiếng Anh cho bé: Gia đình", "kieu": "noi", "so_nut": 8, "nut_i": 0, "phan_tram": 0, "xong": false, "da_hoc": false, "so_luot": 0, "so_dung": 0, "diem_gan_nhat": null, "dat": null}],
-    "cau_thuoc": [], "cau_hay_sai": [], "den_han_on": [], "lich_su": [], "rong": true
-  },
-  {
-    "ten": "Chưa có bài nào",
-    "hoc_vien": "Minh", "chu_cai": "M", "xep_loai": null, "ngay_bat_dau": "", "tong_buoi": 0,
-    "khoa": [], "cau_thuoc": [], "cau_hay_sai": [], "den_han_on": [], "lich_su": [], "rong": true
+  "ngay_bat_dau": "2026-09-28",
+  "tong_buoi": 5,
+  "khoa": [
+   {
+    "ma": "EN-BE",
+    "ten": "Tiếng Anh cho bé: Gia đình",
+    "kieu": "noi",
+    "so_nut": 8,
+    "nut_i": 8,
+    "phan_tram": 100,
+    "xong": true,
+    "da_hoc": true,
+    "so_luot": 14,
+    "so_dung": 11,
+    "diem_gan_nhat": 86,
+    "dat": true
+   },
+   {
+    "ma": "EN-MAU",
+    "ten": "Màu sắc và con vật",
+    "kieu": "noi",
+    "so_nut": 10,
+    "nut_i": 4,
+    "phan_tram": 40,
+    "xong": false,
+    "da_hoc": true,
+    "so_luot": 9,
+    "so_dung": 5,
+    "diem_gan_nhat": null,
+    "dat": null
+   },
+   {
+    "ma": "EN-SO",
+    "ten": "Đếm số từ 1 đến 10",
+    "kieu": "noi",
+    "so_nut": 6,
+    "nut_i": 0,
+    "phan_tram": 0,
+    "xong": false,
+    "da_hoc": false,
+    "so_luot": 0,
+    "so_dung": 0,
+    "diem_gan_nhat": null,
+    "dat": null
+   }
+  ],
+  "cau_thuoc": [
+   {
+    "khoa": "Tiếng Anh cho bé: Gia đình",
+    "cau": "This is my mom."
+   },
+   {
+    "khoa": "Tiếng Anh cho bé: Gia đình",
+    "cau": "I love my family."
+   },
+   {
+    "khoa": "Màu sắc và con vật",
+    "cau": "It is a red cat."
+   }
+  ],
+  "cau_hay_sai": [
+   {
+    "khoa": "Màu sắc và con vật",
+    "cau": "I see a green frog.",
+    "loi": "Quên chữ a",
+    "so_lan_sai": 3
+   }
+  ],
+  "den_han_on": [
+   {
+    "khoa": "Tiếng Anh cho bé: Gia đình",
+    "cau": "This is my mom."
+   },
+   {
+    "khoa": "Màu sắc và con vật",
+    "cau": "It is a red cat."
+   }
+  ],
+  "lich_su": [
+   {
+    "ngay": "2026-10-03",
+    "khoa": "Màu sắc và con vật",
+    "so_cau": 9,
+    "so_dung": 5,
+    "on_tap": false
+   },
+   {
+    "ngay": "2026-10-02",
+    "khoa": "Tiếng Anh cho bé: Gia đình",
+    "so_cau": 6,
+    "so_dung": 6,
+    "on_tap": true
+   },
+   {
+    "ngay": "2026-09-30",
+    "khoa": "Tiếng Anh cho bé: Gia đình",
+    "so_cau": 8,
+    "so_dung": 5,
+    "on_tap": false
+   }
+  ],
+  "rong": false,
+  "xung_ho": {
+   "goi": "con",
+   "bot": "cô",
+   "tre_em": true
   }
+ },
+ {
+  "ten": "Bé mới — chưa học",
+  "hoc_vien": "Khánh Linh",
+  "chu_cai": "K",
+  "xep_loai": null,
+  "ngay_bat_dau": "",
+  "tong_buoi": 0,
+  "khoa": [
+   {
+    "ma": "EN-BE",
+    "ten": "Tiếng Anh cho bé: Gia đình",
+    "kieu": "noi",
+    "so_nut": 8,
+    "nut_i": 0,
+    "phan_tram": 0,
+    "xong": false,
+    "da_hoc": false,
+    "so_luot": 0,
+    "so_dung": 0,
+    "diem_gan_nhat": null,
+    "dat": null
+   }
+  ],
+  "cau_thuoc": [],
+  "cau_hay_sai": [],
+  "den_han_on": [],
+  "lich_su": [],
+  "rong": true,
+  "xung_ho": {
+   "goi": "con",
+   "bot": "cô",
+   "tre_em": true
+  }
+ },
+ {
+  "ten": "Chưa có bài nào",
+  "hoc_vien": "Minh",
+  "chu_cai": "M",
+  "xep_loai": null,
+  "ngay_bat_dau": "",
+  "tong_buoi": 0,
+  "khoa": [],
+  "cau_thuoc": [],
+  "cau_hay_sai": [],
+  "den_han_on": [],
+  "lich_su": [],
+  "rong": true,
+  "xung_ho": {
+   "goi": "con",
+   "bot": "cô",
+   "tre_em": true
+  }
+ },
+ {
+  "ten": "Người lớn — khoá kiến thức + luyện nói",
+  "hoc_vien": "Cô Lan",
+  "chu_cai": "C",
+  "xung_ho": {
+   "goi": "bạn",
+   "bot": "mình",
+   "tre_em": false
+  },
+  "xep_loai": null,
+  "ngay_bat_dau": "2026-10-01",
+  "tong_buoi": 3,
+  "khoa": [
+   {
+    "ma": "TC-CB",
+    "ten": "Tài chính cá nhân cơ bản",
+    "kieu": "kien_thuc",
+    "so_nut": 4,
+    "nut_i": 2,
+    "phan_tram": 50,
+    "xong": false,
+    "da_hoc": true,
+    "so_luot": 5,
+    "so_dung": 5,
+    "diem_gan_nhat": null,
+    "dat": null
+   },
+   {
+    "ma": "EN-DL",
+    "ten": "Tiếng Anh du lịch",
+    "kieu": "noi",
+    "so_nut": 8,
+    "nut_i": 3,
+    "phan_tram": 37,
+    "xong": false,
+    "da_hoc": true,
+    "so_luot": 6,
+    "so_dung": 4,
+    "diem_gan_nhat": null,
+    "dat": null
+   }
+  ],
+  "cau_thuoc": [
+   {
+    "khoa": "Tài chính cá nhân cơ bản",
+    "cau": "Ngân sách 50/30/20",
+    "loi": "",
+    "so_lan_sai": 0
+   },
+   {
+    "khoa": "Tiếng Anh du lịch",
+    "cau": "A table for two, please.",
+    "loi": "",
+    "so_lan_sai": 0
+   }
+  ],
+  "cau_hay_sai": [],
+  "den_han_on": [
+   {
+    "khoa": "Tài chính cá nhân cơ bản",
+    "cau": "Lãi kép",
+    "loi": "",
+    "so_lan_sai": 0
+   }
+  ],
+  "lich_su": [
+   {
+    "ngay": "2026-10-03",
+    "khoa": "Tài chính cá nhân cơ bản",
+    "so_cau": 5,
+    "so_dung": 5,
+    "on_tap": false
+   }
+  ],
+  "rong": false
+ }
 ]

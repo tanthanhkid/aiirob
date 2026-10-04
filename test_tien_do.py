@@ -3,6 +3,7 @@
 Đi đúng đường ChatGPT đi (OAuth → JSON-RPC `/mcp`), dùng fixture `ung_dung` của test_chatgpt
 (EN-T: 2 nút bản 2, EN-KS: 1 nút, EN-NHAP: nháp)."""
 import json
+import pathlib
 import re
 
 import pytest
@@ -136,3 +137,93 @@ def test_tom_tat_cho_giong_noi_ngan_gon():
     t = mcp_hoc.TienDo(hoc_vien="An", chu_cai="A", tong_buoi=2, khoa=[], cau_thuoc=[], cau_hay_sai=[],
                        den_han_on=[], lich_su=[], rong=True)
     assert "chưa thấy bài" in mcp_hoc.tom_tat_tien_do(t)
+
+
+# ---------------------------------------------------------------- #127: tên phần, «Làm đúng», xưng hô
+
+def _them_khoa_kt():
+    from pathlib import Path
+    sp = json.loads((Path(__file__).parent / "mau_kien_thuc" / "TC-CB.json").read_text())
+    kho.ghi_sp(sp)
+    kho.xuat_ban("TC-CB")
+
+
+def _hoc_kt(hv):
+    """Khoá kiến thức: n01 đã đạt, n02 đang luyện và đến hạn ôn."""
+    d = kho.doc_td(hv, "TC-CB")
+    d.update(ban=1, nut_i=1, sua_luc=kho.bay_gio(),
+             nang_luc={"n01": "da_dat", "n02": "da_dat"},
+             luot=[{"luc": "2026-10-03 09:00:00", "nut": "n01", "nhan": "dung"},
+                   {"luc": "2026-10-03 09:01:00", "nut": "n02", "nhan": "dung"}],
+             on_tap=[{"nut": "n02", "den_ngay": "2020-01-01"}])
+    kho._ghi_json(kho._p_td(hv, "TC-CB"), d)
+
+
+def test_khoa_kien_thuc_hien_ten_phan_khong_hien_ma_nut(ung_dung):
+    _them_khoa_kt()
+    hv = kho.hv_tu_ma(ma_cua("Cô Lan"))[0]
+    _hoc_kt(hv)
+    t = mcp_hoc.tien_do_cua(hv)
+    gt = kho.doc_sp("TC-CB")["giaotrinh"]["nut"]
+    ten = {n["id"]: n["ten"]["vi"] for n in gt}
+    cau = {c.cau for c in t.cau_thuoc + t.den_han_on}
+    assert ten["n01"] in cau and ten["n02"] in cau
+    assert not cau & {"n01", "n02"}
+    assert [c.cau for c in t.den_han_on] == [ten["n02"]]
+    assert all(not re.fullmatch(r"n\d+", c) for c in cau)
+
+
+def test_ten_cau_khong_bao_gio_tra_ma_nut():
+    assert mcp_hoc._ten_cau({"id": "n07"}, True, "vi", 7) == "Phần 7"
+    assert mcp_hoc._ten_cau({"id": "n07", "muc_tieu_hoc": "Hiểu lãi kép"}, True) == "Hiểu lãi kép"
+    assert mcp_hoc._ten_cau({"id": "n07", "ten": {"vi": "Lãi kép", "en": "Compound"}}, True) == "Lãi kép"
+    assert mcp_hoc._ten_cau({"id": "n01", "muc_tieu": "Hello.", "ten": "x"}) == "Hello."     # bài nói giữ câu mục tiêu
+    assert mcp_hoc._ten_cau({"id": "n01"}) == "Phần học"
+
+
+def test_widget_ghi_lam_dung_cho_khoa_kien_thuc_va_noi_dung_cho_luyen_noi():
+    html = (pathlib.Path(__file__).parent / "widget" / "tien_do.html").read_text()
+    assert 'k.kieu === "kien_thuc" ? "Làm đúng " : "Nói đúng "' in html
+    assert "diem_gan_nhat" in html
+
+
+def test_xung_ho_nguoi_lon_la_ban_tre_em_la_con(ung_dung):
+    _them_khoa_kt()
+    # người lớn: không dấu vết trẻ em
+    lon = kho.hv_tu_ma(ma_cua("Cô Lan"))[0]
+    _hoc_kt(lon)
+    t = mcp_hoc.tien_do_cua(lon)
+    assert t.xung_ho.model_dump() == {"goi": "bạn", "bot": "mình", "tre_em": False}
+    chu = mcp_hoc.tom_tat_tien_do(t)
+    assert "Con " not in chu and " con " not in chu
+    assert "Bạn đã học" in chu
+    # trẻ em: khoá trẻ em gần nhất
+    sp = kho.doc_sp("EN-T")
+    sp.update(doi_tuong="Trẻ em 6-8 tuổi", xung_ho={"bot": "cô", "hoc_vien": "con"})
+    kho.ghi_sp(sp)
+    kho.xuat_ban("EN-T")
+    be = kho.hv_tu_ma(ma_cua("Bé An"))[0]
+    _hoc(be, "EN-T", [_luot("n01", "dung", "2026-10-01 09:00:00")], 1)
+    tb = mcp_hoc.tien_do_cua(be)
+    assert tb.xung_ho.model_dump() == {"goi": "con", "bot": "cô", "tre_em": True}
+    assert "Con đã học" in mcp_hoc.tom_tat_tien_do(tb)
+
+
+def test_xung_ho_nam_trong_structured_output(ung_dung):
+    async def f():
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma_cua("Cô Lan")))[0]["access_token"]
+            r = await tool(c, tok, "show_progress")
+            assert r["structuredContent"]["xung_ho"] == {"goi": "bạn", "bot": "mình", "tre_em": False}
+            ds = {t["name"]: t for t in (await goi(c, tok, "tools/list")).json()["result"]["tools"]}
+            assert "xung_ho" in ds["show_progress"]["outputSchema"]["properties"]
+    chay(f())
+
+
+def test_mau_widget_co_ca_nguoi_lon_va_khoa_kien_thuc():
+    ds = json.loads((pathlib.Path(__file__).parent / "widget" / "mau_tien_do.json").read_text())
+    ld = [m for m in ds if m.get("xung_ho", {}).get("tre_em") is False]
+    assert ld and any(k["kieu"] == "kien_thuc" for k in ld[0]["khoa"])
+    assert all("xung_ho" in m for m in ds)
+    for m in ds:
+        mcp_hoc.TienDo.model_validate(m)
