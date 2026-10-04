@@ -95,7 +95,11 @@ HUONG_DAN = ("Học theo các khoá học viên được học. Bắt đầu b�
              "cuối buổi gọi save_progress. Khoá kiến thức (kieu = kien_thuc): gọi get_step, dựng trang bằng "
              "render_page, học viên nộp điểm kiểm trong trang. list_lessons để xem hoặc đổi khoá. "
              "Học viên hỏi về tiến độ của mình («xem tiến độ», «con học tới đâu rồi»): gọi show_progress "
-             "(hiện trang hồ sơ cố định), rồi chỉ nói ngắn, đừng đọc lại số liệu trên trang.")
+             "(hiện trang hồ sơ cố định), rồi chỉ nói ngắn, đừng đọc lại số liệu trên trang. "
+             "Tin nhắn đầu chỉ là lời chào hoặc mơ hồ («chào», «hi», «cô ơi», «alo»): gọi who_am_i, chào ngắn rồi "
+             "HỎI NGAY loi_mo (đề xuất goi_y[0], câu có/không; người lớn được nêu thêm tối đa 2 việc khác trong goi_y, bé chỉ MỘT việc "
+             "và có thể vào thẳng bài). Người dùng đồng ý («ừ», «ok», «dạ», «học đi») thì làm luôn (start_lesson…), đừng hỏi lại. "
+             "Bài luyện nói vẫn mở bằng mo_buoi.")
 
 OAUTH = [{"type": "oauth2", "scopes": [oauth.PHAM_VI]}]
 DOC = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)

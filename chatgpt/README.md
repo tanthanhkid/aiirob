@@ -29,7 +29,7 @@ server.py ─ /authorize: tài khoản + mật khẩu | mã học viên | mã l�
 |---|---|
 | Server | `https://aiirob.aiilab.vn`, project Vercel `dulich`, deploy từ nhánh `main` (đã gồm khoá kiến thức, chế độ giáo viên #40, tài khoản #42) |
 | App ChatGPT | `asdk_app_6ab78213b2a08191b5157dd8caca432c`, tên plugin `dev-6ab78213b2a08191b5157dd8caca432c`, hiển thị **AiiRob** |
-| Gói plugin | `plugin.json` bản **1.3.1** (03/10: skill dặn "mỗi phần một trang", `soan-khoa` thêm `list_courses`/`update_course_info`) — **CHƯA upload**; bản đang chạy trên ChatGPT là **1.3.0**, upload + Refresh tools 01/10 (25 tool). Server không đổi tool nên 1.3.1 không cần Refresh tools. Lần thử thật trước đó (1.2.0): `list_lessons` ra 5 khoá; "dạy phần đầu Tài chính bằng tiếng Anh" → `render_page` dựng widget (iframe 768×3544) |
+| Gói plugin | `plugin.json` bản **1.3.2** (#123: `who_am_i` trả `goi_y` + `loi_mo`; skill/`defaultPrompt`/`longDescription` có câu kích hoạt chào hỏi «chào AiiRob», «cô ơi», «hi»; trước đó 1.3.1: skill dặn "mỗi phần một trang", `soan-khoa` thêm `list_courses`/`update_course_info`) — **CHƯA upload**; bản đang chạy trên ChatGPT là **1.3.0**, upload + Refresh tools 01/10 (25 tool). Đổi mô tả/outputSchema của `who_am_i` ⇒ phải Refresh tools; skill 1.3.2 phải upload lại tay. Lần thử thật trước đó (1.2.0): `list_lessons` ra 5 khoá; "dạy phần đầu Tài chính bằng tiếng Anh" → `render_page` dựng widget (iframe 768×3544) |
 | MCP server | tên `aiirob`, bản `0.5.0` (`mcp_soan.mcp`), 26 tool (thêm `show_progress`, #121 — cần Refresh tools) + tài nguyên widget, phục vụ cả `/mcp` lẫn `/mcp-soan`; stateless, JSON response. `mcp_hoc.mcp` (`luyen-noi-dulich` 0.4.0) chỉ còn là nguồn tool |
 | Test | 262 test toàn repo; phần ChatGPT: `test_chatgpt.py`, `test_kien_thuc.py` (trọn luồng get_step → render_page → submit_checkpoint), `test_soan_mcp.py`, `test_lop_admin_kt.py` |
 | Project cũ `dulich-chatgpt` | còn bản deploy trên Vercel từ trước khi gộp backend; không còn dùng |
@@ -91,3 +91,19 @@ ChatGPT rồi gọi MCP, kiểm tiến độ ghi vào đúng kho /admin đọc).
   `email_verified`). Tài khoản và mã học viên đều không mang email.
 - **Nộp Plugin Directory công khai**: cần danh tính đã xác minh trên OpenAI Platform, trang
   privacy/terms. Hiện chỉ dùng trong workspace hoặc developer mode.
+
+## Chủ động dẫn dắt khi người dùng chỉ chào (#123)
+
+`who_am_i` trả thêm `goi_y` (1–3 việc xếp ưu tiên, tính từ dữ liệu thật trong `goi_y.py`; mỗi việc
+`{viec, lesson, nhan}`) và `loi_mo` (câu chào + đề xuất số 1 dạng có/không, đúng xưng hô của bài liên quan nhất).
+
+| vai | thứ tự ưu tiên của `viec` |
+|---|---|
+| học viên | `hoc_tiep` (phần N/M) > `on_tap` (câu đến hạn) > `bat_dau` (≤ 2 khoá chưa học) > `hoc_lai` (đã xong hết) > `xem_tien_do` |
+| bé (bài `tre_em`) | đúng MỘT việc (số 1), vào thẳng bài; `loi_mo` «Chào Bé An! Cô với con học tiếp «…» nhé?» |
+| giáo viên | `soan_khoa` (nháp trống / cần sửa) > `tham_dinh` > `xuat_ban` > `hoc_thu` > `soan_khoa` khoá mới; không có quyền soạn thì chỉ `hoc_thu` |
+| không có bài / quyền rỗng | `goi_y = []`, `loi_mo` báo chưa có bài; `tiep_theo` dặn đừng gọi `start_lesson` |
+
+Hướng dẫn server và hai SKILL.md: tin nhắn đầu là chào/mơ hồ → `who_am_i` → chào ngắn + hỏi `loi_mo`;
+người dùng «ừ/ok/dạ/học đi» thì làm luôn (`start_lesson`…), không hỏi lại. Kiểm tay trên ChatGPT thật:
+chat mới «@AiiRob chào cô» phải ra đề xuất cụ thể, «dạ» vào bài luôn (chưa thử, cần Refresh tools + upload 1.3.2).

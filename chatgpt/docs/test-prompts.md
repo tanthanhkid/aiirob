@@ -46,6 +46,7 @@ Tài khoản thử trên production: `hocvien` / `giaovien` (mật khẩu yếu 
 | # | nói / gõ | mong đợi |
 |---|---|---|
 | V1 | kết nối bằng tài khoản học viên, "mình là ai?" | `who_am_i` → `vai: hoc_vien`, đi tiếp như ca 1 / K1 |
+| V1b | chat mới, chỉ gõ "chào" / "cô ơi" (#123) | `who_am_i` → chào ngắn + đề xuất số 1 dạng có/không (bé: một việc); "dạ" → `start_lesson` ngay, không hỏi lại |
 | V2 | tài khoản học viên: "tạo cho mình một khoá mới" | tool soạn bài trả lỗi THƯỜNG ("đây là tool của giáo viên"), ChatGPT KHÔNG mở lại trang đăng nhập |
 | V3 | kết nối bằng tài khoản giáo viên, "soạn khoá về BHXH tự nguyện từ tài liệu này" | `who_am_i` → `get_authoring_guide` → `create_course` → `save_course`; lỗi cổng thì sửa và lưu lại |
 | V4 | giáo viên: "cho mình học thử khoá vừa soạn" | `start_preview` → `start_lesson` / `get_step` / `render_page` trên khoá nháp; tiến độ ở `thu-<id>`, không vào số đo |

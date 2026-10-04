@@ -421,6 +421,15 @@ Bẫy đã cắn:
 - **Bẫy #79 + #83 (#85): `check_answer` không `node_id` mặc định theo `nut_i` ĐÃ LƯU, mà `nut_i` chỉ nhích khi `save_progress`.** ChatGPT thật bỏ `node_id` và không lưu giữa các câu ⇒ bé đúng 3 lần vẫn bị chấm câu 1, `luu_ngay` không bao giờ bật. Test #79 không bắt được vì có `save_progress` chen giữa. Nay có con trỏ phiên `kho.doc_con_tro/ghi_con_tro` (`du_lieu/con_tro/<hv>__<bài>.json` = `{i, ban, luc}`, hạn 12 giờ, khác bản thì bỏ, ghi duy nhất khi `check_answer` chấm `dung`, không phải tiến độ): nút mặc định = `max(nut_i, con trỏ)`, `luu_ngay` = con trỏ − `nut_i` ≥ 3 hoặc hết bài; kết quả báo `node_id_ke` + câu "Lượt sau truyền node_id=…". `save_progress` đặt lại con trỏ (hết bài → 0). Test chuỗi bài nói phải có ca KHÔNG `node_id` + KHÔNG save.
 - **Bẫy #114: con trỏ phiên (#85) phải bị xoá ở MỌI đường đặt lại, không thì `max(nut_i, con trỏ)` đưa người học về câu cũ dù tiến độ đã về 0.** Dùng `kho.xoa_con_tro(hv, ma)`; hiện gọi ở `start_preview(reset)` (mcp_soan.py), web `bat_dau` không `tiep` (server.py; nhánh `on` ôn tập KHÔNG xoá vì không đụng bài chính) và `kho.xoa_sp` (qua `xoa_con_tro_sp`, mọi học viên của khoá). Hoàn thành bài vẫn tự đặt 0; khác `ban` thì `doc_con_tro` đã bỏ. Thêm đường nào ghi lại `_td_rong()` / xoá tiến độ thì thêm lời gọi này và một test chuỗi check_answer → đặt lại → start_lesson về n01.
 
+## Chủ động dẫn dắt khi chỉ chào (#123)
+
+`who_am_i` trả `goi_y` + `loi_mo` (`goi_y.py`, schema `goi_y.WhoAmI` → có `outputSchema`). Tính từ dữ liệu thật,
+tái dùng `mcp_hoc.ds_bai` + `kho.den_han_on` (không dựng lại thống kê của `tien_do_cua`). Thứ tự và luật: bảng ở
+`chatgpt/README.md`. Bé = bài liên quan nhất có `engine.ca_tinh_tu_sp(...)["tre_em"]` ⇒ ĐÚNG một gợi ý.
+Giáo viên không `soan`/`sua_tat_ca` thì không bao giờ có việc soạn. Hướng dẫn server (`mcp_hoc.HUONG_DAN`,
+`mcp_soan.HUONG_DAN`) và hai SKILL.md dặn: chào/mơ hồ → `who_am_i` → hỏi `loi_mo`; «ừ/ok/dạ» → làm luôn.
+Đổi mô tả/outputSchema ⇒ Refresh tools; plugin 1.3.2 phải upload tay. Test: `test_goi_y.py`.
+
 ## Chạy và dừng
 
 ```sh

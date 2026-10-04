@@ -84,7 +84,7 @@ người gọi là giáo viên — tổng 25.
 
 | tool | loại | việc |
 |---|---|---|
-| `who_am_i` | đọc | vai (`hoc_vien`/`giao_vien`), tên, quyền, việc nên làm tiếp — gọi đầu cuộc trò chuyện |
+| `who_am_i` | đọc | vai (`hoc_vien`/`giao_vien`), tên, quyền (giáo viên), `tiep_theo`, `goi_y` (1–3 việc xếp ưu tiên: `viec` + `lesson` + `nhan`; bé đúng 1) và `loi_mo` (câu chào + đề xuất số 1 dạng có/không) — gọi đầu cuộc trò chuyện (#123) |
 | `get_authoring_guide(kind, source_language, field)` | đọc | schema kịch bản, thư viện phương pháp, bộ tiêu chí thẩm định, quyền |
 | `list_courses` | đọc | khoá sửa được, cộng các khoá đã xuất bản (chỉ xem) |
 | `get_course(course)` | đọc | toàn bộ khoá **kèm đáp án**, `rev`, phiên bản, độ phủ bản dịch, tiến độ học thử, lý do bị trả lại |
