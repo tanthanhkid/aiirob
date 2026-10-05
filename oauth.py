@@ -446,7 +446,7 @@ def _tham_code(y: dict, ai: dict) -> dict:
 def _cap_code(y: dict, ai: dict) -> Response:
     if ai.get("hv") and la_loopback(y["redirect_uri"]):
         # client loopback (Claude Code) chỉ dành cho giáo viên soạn bài
-        return HTMLResponse(trang.nhap_ma(y, loi="Tài khoản học viên chỉ dùng trong ChatGPT."), 403)
+        return HTMLResponse(trang.nhap_ma(y, loi="Tài khoản học viên chỉ dùng trong ứng dụng trò chuyện AI."), 403)
     return dat_nho(_ve(y["redirect_uri"], _tham_code(y, ai)), ai)
 
 
