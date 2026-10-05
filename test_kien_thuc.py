@@ -414,7 +414,7 @@ def test_web_giong_noi_khong_nhan_khoa_kien_thuc(ung_dung_kt):
         m = ws.receive_json()
         while m.get("type") != "trang_thai":
             m = ws.receive_json()
-        assert "ChatGPT" in m["text"]
+        assert "giáo viên AI" in m["text"]
 
 
 

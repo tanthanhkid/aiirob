@@ -133,7 +133,7 @@ def _an(y: dict) -> str:
 
 def _tieu_de(y: dict) -> str:
     return (f'<h1>Đăng nhập {_ten()}</h1>'
-            f'<p class="phu">Để dùng {_ten()} trong {_e(y.get("ten_client") or "ChatGPT")}.</p>')
+            f'<p class="phu">Để học cùng giáo viên AI {_ten()}.</p>')
 
 
 def o_mat_khau(id_: str, ten: str, them: str = "") -> str:
@@ -219,7 +219,7 @@ def da_vao_lop(ten: str, ma: str, url_tiep: str) -> str:
                   f'<div class="ma-lon">{_e(ma)}</div>'
                   f'<button type="button" id="chep" class="nut-phu" hidden data-ma="{_e(ma)}">Sao chép mã</button>'
                   '<p class="ghi" style="margin-top:10px">Chụp màn hình lại cũng được.</p>'
-                  f'<a class="nut" href="{_e(url_tiep)}">Tiếp tục về ChatGPT</a>', tab="Đã vào lớp")
+                  f'<a class="nut" href="{_e(url_tiep)}">Tiếp tục học</a>', tab="Đã vào lớp")
 
 
 def _form_tk(y: dict, ten_dn: str = "", loi: str = "") -> str:
@@ -275,7 +275,7 @@ def nhap_ma_gv(y: dict, loi="", ma: str = "") -> str:
     sai = "loi" if loi else ""
     return _khung(
         f'<h1>{_ten()} — soạn bài</h1>'
-        f'<p class="phu">{_e(y.get("ten_client") or "Ứng dụng")} xin quyền soạn và sửa khoá học thay bạn.</p>'
+        '<p class="phu">Trợ lý AI của bạn xin quyền soạn và sửa khoá học thay bạn.</p>'
         + f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="gv">' + _bao(loi)
         + '<label for="ma">Mã giáo viên</label>'
         '<input id="ma" class="o ma" name="ma" type="text" required maxlength="20" autocomplete="off" '
@@ -286,5 +286,5 @@ def nhap_ma_gv(y: dict, loi="", ma: str = "") -> str:
 
 
 def loi(thong_diep: str) -> str:
-    return _khung(f'<h1>Không mở được trang đăng nhập</h1><p class="phu">Hãy quay lại ChatGPT và kết nối lại plugin.</p>'
+    return _khung(f'<h1>Không mở được trang đăng nhập</h1><p class="phu">Hãy quay lại ứng dụng trò chuyện và kết nối lại AiiRob.</p>'
                   f'<div class="loi">{_e(thong_diep)}</div>')

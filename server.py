@@ -321,7 +321,7 @@ class KetNoi:
                 await self.gui({"type": "trang_thai", "text": "Sản phẩm chưa xuất bản"})
                 return
             if kien_thuc.la_kien_thuc(sp):
-                await self.gui({"type": "trang_thai", "text": "Khoá kiến thức này học qua ChatGPT (plugin AiiRob), chưa học bằng giọng trên web"})
+                await self.gui({"type": "trang_thai", "text": "Khoá kiến thức này học qua trò chuyện với giáo viên AI, chưa học bằng giọng trên web"})
                 return
             # Lớp 2/3: dịch vụ. BR-02 nói rõ «không chỉ ẩn ở giao diện» — gõ tay vào
             # WebSocket cũng phải bị chặn ở đây.

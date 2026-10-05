@@ -43,24 +43,24 @@ def _khung(tieu_de: str, than: str) -> str:
 
 QUYEN_RIENG_TU = _khung("Quyền riêng tư", """
 <h1>Quyền riêng tư của AiiRob</h1>
-<p class="phu">Áp dụng cho trang học AiiRob, trang quản trị, và ứng dụng AiiRob trong ChatGPT. Do AiiLab vận hành.</p>
+<p class="phu">Áp dụng cho trang học AiiRob, trang quản trị, và ứng dụng giáo viên AI AiiRob trong các ứng dụng trò chuyện AI. Do AiiLab vận hành.</p>
 <h2>Chúng tôi lưu gì</h2>
 <ul>
 <li><b>Tên hiển thị</b> bạn hoặc người phụ trách lớp nhập, và <b>mã học viên</b> do hệ thống cấp. Chúng tôi không hỏi email, số điện thoại hay mật khẩu.</li>
 <li><b>Tiến độ học</b>: khoá đang học, phần đang mở, các điểm kiểm đã đạt, và câu trả lời bạn nộp cho điểm kiểm (để chấm và để giáo viên xem lại).</li>
-<li><b>Trang học</b> ChatGPT dựng cho bạn, và nội dung bạn gửi khi bấm "Báo nội dung sai". Trang được lưu để người soạn khoá kiểm tra nội dung.</li>
+<li><b>Trang học</b> giáo viên AI dựng cho bạn, và nội dung bạn gửi khi bấm "Báo nội dung sai". Trang được lưu để người soạn khoá kiểm tra nội dung.</li>
 <li><b>Ngôn ngữ</b> bạn hay học, để lần sau dạy đúng ngôn ngữ đó.</li>
 <li>Với bài luyện nói trên web: đoạn âm thanh được gửi tới dịch vụ nhận dạng giọng nói để chuyển thành chữ; chúng tôi không lưu âm thanh của bạn.</li>
 </ul>
 <h2>Chúng tôi không lưu gì</h2>
 <ul>
-<li>Nội dung cuộc trò chuyện của bạn với ChatGPT. ChatGPT chỉ gửi cho chúng tôi những gì các công cụ của AiiRob cần: mã khoá học, phần đang học, câu trả lời điểm kiểm, và trang học.</li>
+<li>Nội dung cuộc trò chuyện của bạn với giáo viên AI. Ứng dụng trò chuyện chỉ gửi cho chúng tôi những gì các công cụ của AiiRob cần: mã khoá học, phần đang học, câu trả lời điểm kiểm, và trang học.</li>
 <li>Thông tin sức khoẻ hay tài chính cá nhân. Khoá y tế và tài chính dạy kiến thức chung; đừng nhập số đo hay số liệu của chính bạn nếu không muốn nó nằm trong câu trả lời đã nộp.</li>
 </ul>
 <h2>Lưu ở đâu, ai xem được</h2>
 <p>Dữ liệu nằm trên máy chủ Vercel và cơ sở dữ liệu Upstash Redis đặt tại Singapore. Người xem được: quản trị viên AiiLab; giáo viên được giao lớp của bạn (chỉ tên, tiến độ và báo lỗi, không có mã học viên). Nhật ký máy chủ không ghi tên thật hay nội dung câu trả lời.</p>
 <h2>Quyền của bạn</h2>
-<p>Bạn có thể nhờ người phụ trách lớp hoặc AiiLab xem, sửa tên, đổi mã, hoặc xoá tiến độ của bạn. Đổi mã thì mọi kết nối cũ (kể cả ChatGPT) ngừng hoạt động ngay.</p>
+<p>Bạn có thể nhờ người phụ trách lớp hoặc AiiLab xem, sửa tên, đổi mã, hoặc xoá tiến độ của bạn. Đổi mã thì mọi kết nối cũ (kể cả ứng dụng trò chuyện AI) ngừng hoạt động ngay.</p>
 <h2>Liên hệ</h2>
 <p>AiiLab — <a href="https://aiilab.vn" rel="noopener">aiilab.vn</a>.</p>
 """)
@@ -69,12 +69,12 @@ DIEU_KHOAN = _khung("Điều khoản sử dụng", """
 <h1>Điều khoản sử dụng AiiRob</h1>
 <p class="phu">Do AiiLab vận hành.</p>
 <h2>AiiRob là gì</h2>
-<p>AiiRob là hệ thống học theo khoá: người soạn khoá quản lý kịch bản, kiến thức gốc và điểm kiểm; ChatGPT dạy theo kịch bản đó và dựng trang học cho bạn.</p>
+<p>AiiRob là hệ thống học theo khoá: người soạn khoá quản lý kịch bản, kiến thức gốc và điểm kiểm; giáo viên AI dạy theo kịch bản đó và dựng trang học cho bạn.</p>
 <h2>Nội dung chỉ để học</h2>
 <ul>
 <li>Khoá y tế không phải chẩn đoán hay chỉ định điều trị. Có triệu chứng nặng như đau ngực, khó thở, yếu liệt, lú lẫn: gọi cấp cứu 115 ngay.</li>
 <li>Khoá tài chính không phải lời khuyên đầu tư dành riêng cho bạn.</li>
-<li>Lời giảng do ChatGPT viết theo kiến thức gốc của khoá. Máy móc có thể diễn đạt sai; thấy chỗ nào sai, bấm "Báo nội dung sai" trên trang học.</li>
+<li>Lời giảng do giáo viên AI viết theo kiến thức gốc của khoá. Máy móc có thể diễn đạt sai; thấy chỗ nào sai, bấm "Báo nội dung sai" trên trang học.</li>
 </ul>
 <h2>Mã học viên</h2>
 <p>Mã là của riêng bạn, đừng chia sẻ. Ai có mã sẽ học và nộp bài dưới tên bạn. Mất mã thì nhờ người phụ trách lớp đổi mã mới.</p>
@@ -131,12 +131,12 @@ def _phan_soan(gv: dict, khoa_moi: str | None) -> str:
     ds_khoa_hoc = "".join(f'<tr><td>{_e(d["ten"])}</td><td><code>{_e(d["ma"])}</code></td><td>{_e(d["trang_thai"])}</td>'
                           f'<td>{_e((d.get("tham_dinh") or {}).get("ket_luan") or "—")}</td></tr>' for d in cua_toi)
     return (
-        '<div class="the"><h2 style="margin-top:0">Soạn bài bằng ChatGPT hoặc Claude Code</h2>'
-        '<p>Bạn soạn khoá bằng chính tài khoản ChatGPT / Claude của mình; AiiRob kiểm kịch bản, lưu, cho học thử, '
+        '<div class="the"><h2 style="margin-top:0">Soạn bài bằng trợ lý AI</h2>'
+        '<p>Bạn soạn khoá bằng chính tài khoản trợ lý AI của mình; AiiRob kiểm kịch bản, lưu, cho học thử, '
         'nhận thẩm định và xuất bản. Không tốn chi phí AI phía hệ thống.</p>'
         f'<ul>{dong_q}</ul>'
         + ('' if soan_duoc else '<p class="loi">Bạn chưa có quyền soạn. Nhờ quản trị viên cấp.</p>')
-        + '<h3>ChatGPT</h3><p>Dùng chính app <b>AiiRob</b> như học viên, đăng nhập bằng <b>tài khoản giáo viên</b>: '
+        + '<h3>Ứng dụng trò chuyện AI</h3><p>Dùng chính app <b>AiiRob</b> như học viên, đăng nhập bằng <b>tài khoản giáo viên</b>: '
         'hệ thống tự nhận ra bạn là giáo viên và mở các tool soạn bài.</p>'
         f'<h3>Claude Code</h3><p>Cách 1 — đăng nhập bằng trình duyệt: <code>claude mcp add --transport http aiirob-soan {_e(url)}</code> '
         'rồi gõ <code>/mcp</code> trong Claude Code để đăng nhập. Cách 2 — khoá API (agent chạy không có trình duyệt):</p>'
