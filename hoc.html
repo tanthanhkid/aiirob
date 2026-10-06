@@ -333,6 +333,13 @@
     color: var(--muted); font-size: var(--fs-sm); max-width: 300px;
   }
 
+  /* ---------- khuôn buổi: lọc bài, nhãn buổi/giai đoạn ---------- */
+  .loc-bai { max-width: 420px; }
+  .lc .lc-the { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag.buoi { background: var(--sys-bg); color: var(--sys-ink); }
+  .nhan-buoi { margin: 0; padding: var(--s2) var(--s4); font-size: var(--fs-sm); font-weight: 800; color: var(--sys-ink); background: var(--sys-bg); border-bottom: 1px solid var(--line); }
+  .ds-trong { color: var(--muted); font-size: var(--fs-sm); }
+
   /* ---------- B2 (#33): "Hôm nay cần ôn" trên màn chọn ---------- */
   .tag.on { background: var(--warn-bg); color: var(--warn-ink); }
   .on-the { padding: var(--s5); display: grid; gap: var(--s4); border-color: var(--warn-mark); background: linear-gradient(180deg, var(--warn-bg), var(--surface) 70%); }
@@ -517,7 +524,7 @@
   .hop h2 { font-size: 26px; font-weight: 900; margin-bottom: var(--s2); }
   .hop p { font-size: var(--fs-lg); color: var(--ink-2); margin-bottom: var(--s5); }
   .hop-nut { display: grid; gap: var(--s3); }
-  #hoithoai:empty::before { content: "Lời cô và con nói sẽ hiện ở đây."; font-size: var(--fs-md); }
+  #hoithoai:empty::before { content: attr(data-trong); font-size: var(--fs-md); }
 
   @media (prefers-reduced-motion: reduce) {
     .san-khau[data-state="speaking"] .song-am i:nth-child(odd), .san-khau[data-voice="1"] .song-am i:nth-child(odd) { transform: scaleY(.95); }
@@ -582,6 +589,10 @@
 
     <section class="muc chi-ds" id="ds_khu" aria-labelledby="ds_tieu">
       <h2 id="ds_tieu">Chọn bài nào!</h2>
+      <div id="loc_khu" class="loc-bai" hidden>
+        <label class="nhan" for="loc_bai">Tìm bài theo tên</label>
+        <input id="loc_bai" class="field" type="search" autocomplete="off" spellcheck="false" placeholder="Gõ tên bài" aria-controls="ds_sp">
+      </div>
       <div id="ds_sp" class="luoi">
         <div class="card lc xuong" aria-hidden="true"><div class="lc-anh"></div><div class="lc-than"><div class="vach ngan"></div><div class="vach"></div><div class="vach nut"></div></div></div>
         <div class="card lc xuong" aria-hidden="true"><div class="lc-anh"></div><div class="lc-than"><div class="vach ngan"></div><div class="vach"></div><div class="vach nut"></div></div></div>
@@ -619,7 +630,7 @@
       <!-- thẻ câu mục tiêu: câu tiếng Anh con cần nói, chữ rất to, tách khỏi lời tiếng Việt -->
       <div id="muctieu" class="mt-the" hidden>
         <div class="mt-chu">
-          <p class="mt-nhan">Con nói:</p>
+          <p class="mt-nhan" id="mt_nhan">Con nói:</p>
           <p id="mt_chu" class="mt-en" lang="en"></p>
           <p id="mt_vi" class="mt-vi"></p>
         </div>
@@ -678,7 +689,8 @@
 
     <section class="card noi-chuyen" aria-labelledby="nc_tieu">
       <div class="nc-dau"><span class="cham" aria-hidden="true"></span><span id="nc_tieu">Lời cô và con nói</span></div>
-      <div id="hoithoai" role="log" aria-live="polite"></div>
+      <p id="nhan_buoi" class="nhan-buoi" hidden></p>
+      <div id="hoithoai" role="log" aria-live="polite" data-trong="Lời cô và con nói sẽ hiện ở đây."></div>
     </section>
   </div>
 </div>
@@ -742,6 +754,9 @@
   var eNgat = $("ngat");
   var eMic = $("mic"), eBatDau = $("batdau"), eGo = $("go"), eLai = $("lai"), eNoiLai = $("noilai");
   var eTiep = $("tiep");
+  var MAX_KHONG_LOC = 5;      // quá 5 bài thì hiện ô lọc theo tên
+  var eLocKhu = $("loc_khu"), eLoc = $("loc_bai"), eNhanBuoi = $("nhan_buoi");
+  var soBuoiCuoi = null;      // {so, tong} của tin bot mới nhất — quyết định nút «Học buổi tiếp»
   var eChon = $("chon"), eChonTT = $("chon_tt"), eTenHV = $("ten_hv"), eDsSp = $("ds_sp");
   var maSP = null, hocVien = "", tenHV = "";   // hocVien = MÃ học viên đã dùng; tenHV = tên server trả về
   // Mã đủ 8 ký tự mới gửi: server đếm mỗi mã sai để chống dò, gõ dần "A", "AB"… mà gửi
@@ -798,10 +813,33 @@
 
   // ---------- voice orb: một trạng thái nhìn thấy được, suy ra từ trạng thái sẵn có ----------
   // loading / listening / speaking / success / retry / error (+ idle trước khi bắt đầu)
-  var NHAN_ORB = {
-    idle: "Sẵn sàng nhé", loading: "Chờ chút nhé…", listening: "Con nói đi nào!",
-    speaking: "Cô đang nói…", success: "Xong rồi, giỏi quá!", retry: "Con thử lại nhé!", error: "Chưa kết nối"
-  };
+  // ---------- xưng hô theo SẢN PHẨM ----------
+  // Server gửi `xung_ho` {bot, hoc_vien} (ds_hoc, tin bot mở buổi). Bài cho bé là «cô»/«con»; khoá người đi làm là
+  // «mình»/«bạn»… Thiếu hoặc hỏng ⇒ giữ cô/con (không đổi bài của bé). Giá trị server đã chuẩn hoá (1–3 chữ, không dấu câu).
+  var XH_MAC_DINH = { bot: "cô", hoc_vien: "con" };
+  var xh = XH_MAC_DINH;
+  function hoaDau(t) { t = String(t == null ? "" : t); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function laBe() { return xh.bot === XH_MAC_DINH.bot && xh.hoc_vien === XH_MAC_DINH.hoc_vien; }
+  function datXungHo(x) {
+    var b = x && typeof x.bot === "string" ? x.bot.trim() : "", h = x && typeof x.hoc_vien === "string" ? x.hoc_vien.trim() : "";
+    var moi = (b && h && b.length <= 20 && h.length <= 20) ? { bot: b, hoc_vien: h } : XH_MAC_DINH;
+    if (moi.bot === xh.bot && moi.hoc_vien === xh.hoc_vien) { return; }
+    xh = moi;
+    var tieu = "Lời " + xh.bot + " và " + xh.hoc_vien + " nói";
+    $("mt_nhan").textContent = hoaDau(xh.hoc_vien) + " nói:";
+    var loa = $("mt_loa"), nghe = "Nghe " + xh.bot + " đọc lại";
+    loa.setAttribute("aria-label", nghe); loa.setAttribute("title", nghe);
+    $("nc_tieu").textContent = tieu;
+    $("hoithoai").setAttribute("data-trong", tieu + " sẽ hiện ở đây.");
+    veOrb();
+  }
+  function nhanOrb() {
+    return {
+      idle: "Sẵn sàng nhé", loading: "Chờ chút nhé…", listening: hoaDau(xh.hoc_vien) + " nói đi nào!",
+      speaking: hoaDau(xh.bot) + " đang nói…", success: "Xong rồi, giỏi quá!", retry: hoaDau(xh.hoc_vien) + " thử lại nhé!",
+      error: "Chưa kết nối"
+    };
+  }
   function veOrb() {
     var mo = ws && ws.readyState === 1, s, noi = false;
     if (!mo) { s = daRot ? "error" : "loading"; }
@@ -814,11 +852,11 @@
     else if (micTT === "noi") { s = "listening"; noi = true; }
     else if (micTT === "im") { s = tone === "warn" ? "retry" : "listening"; }
     else { s = "loading"; }
-    var nhan = NHAN_ORB[s];
-    if (s === "error" && loiMic && mo) { nhan = "Mic chưa bật — nhờ người lớn nhé"; }
-    if (s === "loading" && dangXuLy) { nhan = "Chờ cô một chút…"; }
-    if (s === "listening" && noi) { nhan = "Cô đang nghe con…"; }
-    if (s === "listening" && xl && !batDauRoi) { nhan = "Đến lượt con — nhờ người lớn gõ"; }
+    var nhan = nhanOrb()[s];
+    if (s === "error" && loiMic && mo) { nhan = laBe() ? "Mic chưa bật — nhờ người lớn nhé" : "Mic chưa bật — kiểm tra quyền micro nhé"; }
+    if (s === "loading" && dangXuLy) { nhan = "Chờ " + xh.bot + " một chút…"; }
+    if (s === "listening" && noi) { nhan = hoaDau(xh.bot) + " đang nghe " + xh.hoc_vien + "…"; }
+    if (s === "listening" && xl && !batDauRoi) { nhan = "Đến lượt " + xh.hoc_vien + (laBe() ? " — nhờ người lớn gõ" : " — gõ câu trả lời"); }
     if (s === "idle" && nghi) { nhan = "Mình nghỉ một chút"; }
     eOrb.setAttribute("data-state", s);
     eSan.setAttribute("data-state", s);
@@ -831,19 +869,22 @@
   eOrb.addEventListener("click", function () { if (dangPhat) { ngatBot(); } });
 
   // ---------- coach feedback: ngữ pháp màu ok / warn / err / sys ----------
-  var COACH = {
-    dung:     ["ok", "★", "Giỏi quá!", "Mình sang câu tiếp theo nhé."],
-    sai:      ["warn", "↻", "Gần đúng rồi!", "Nghe cô đọc rồi nói lại nhé."],
-    sai2:     ["warn", "↻", "Thử lại nào!", "Nói chậm theo cô nhé."],
-    lac_de:   ["warn", "↻", "Mình quay lại nhé", "Nói câu cô vừa đọc nhé."],
-    doi_cau:  ["sys", "→", "Sang câu khác nhé", "Không sao, mình thử câu tiếp theo."],
-    nghe_lai: ["sys", "♪", "Nghe lại nhé", "Cô đọc lại câu cần nói."],
-    khac:     ["sys", "✦", "Cô đang trả lời", "Hỏi gì cũng được — xong mình học tiếp."],
-    nhac:     ["sys", "♪", "Đến lượt con", "Cô nhắc lại câu cần nói."],
-    tam_nghi: ["sys", "Ⅱ", "Mình nghỉ một chút", "Bấm nút để học tiếp nhé."]
-  };
+  function coachMau() {
+    var b = xh.bot, B = hoaDau(xh.bot), g = xh.hoc_vien;
+    return {
+      dung:     ["ok", "★", "Giỏi quá!", "Mình sang câu tiếp theo nhé."],
+      sai:      ["warn", "↻", "Gần đúng rồi!", "Nghe " + b + " đọc rồi nói lại nhé."],
+      sai2:     ["warn", "↻", "Thử lại nào!", "Nói chậm theo " + b + " nhé."],
+      lac_de:   ["warn", "↻", "Mình quay lại nhé", "Nói câu " + b + " vừa đọc nhé."],
+      doi_cau:  ["sys", "→", "Sang câu khác nhé", "Không sao, mình thử câu tiếp theo."],
+      nghe_lai: ["sys", "♪", "Nghe lại nhé", B + " đọc lại câu cần nói."],
+      khac:     ["sys", "✦", B + " đang trả lời", "Hỏi gì cũng được — xong mình học tiếp."],
+      nhac:     ["sys", "♪", "Đến lượt " + g, B + " nhắc lại câu cần nói."],
+      tam_nghi: ["sys", "Ⅱ", "Mình nghỉ một chút", "Bấm nút để học tiếp nhé."]
+    };
+  }
   function coach(k, tieu, chu, bieu) {
-    var c = COACH[k];
+    var c = coachMau()[k];
     if (!c && !tieu) { eCoach.hidden = true; tone = ""; return; }
     tone = c ? c[0] : k;
     eCoach.setAttribute("data-tone", tone);
@@ -881,7 +922,7 @@
       h += SVG_SAO.replace("{on}", i < on ? " on" : "").replace("<svg ", i === on - 1 && on > daLaiSao ? '<svg class="moi" ' : "<svg ");
     }
     eTienSao.innerHTML = h;
-    eTienSao.setAttribute("aria-label", "Con có " + on + " trên " + n + " sao");
+    eTienSao.setAttribute("aria-label", hoaDau(xh.hoc_vien) + " có " + on + " trên " + n + " sao");
     if (on > daLaiSao) { eTienSao.classList.add("nay"); }
     daLaiSao = on;
   }
@@ -1063,6 +1104,18 @@
     return w;
   }
 
+  /** «Buổi x/y» — thiếu số buổi (server cũ) thì trả "" để ẩn. buổi hiện tại 0 (chưa học) ⇒ «Buổi 1/y». */
+  function buoiTxt(x, y) {
+    y = y | 0;
+    if (y < 1) { return ""; }
+    return "Buổi " + Math.min(Math.max(x | 0, 1), y) + "/" + y;
+  }
+
+  /** Bỏ dấu + hạ chữ thường để lọc theo tên. */
+  function boDau(t) {
+    return String(t == null ? "" : t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "d").toLowerCase();
+  }
+
   /** LessonCard (board 03): chủ đề · cấp độ/kiểu · số phần · MỘT nút chính. */
   function theBai(d, nutChu, ngang) {
     var cd = chuDe(d.ma, d.ten), ten = d.ten || d.ma;
@@ -1071,6 +1124,8 @@
       + '<div class="lc-than">'
       + ((d.on_hom_nay || []).length ? '<div class="lc-the"><span class="tag on">↻ ' + d.on_hom_nay.length + " câu cần ôn</span></div>" : "")
       + "<h3>" + escHtml(ten) + "</h3>"
+      + '<div class="lc-the"><span class="tag">' + (d.kieu === "kien_thuc" ? "Kiến thức" : "Luyện nói") + "</span>"
+      + (buoiTxt(d.buoi_hien_tai, d.so_buoi) ? '<span class="tag buoi">' + escHtml(buoiTxt(d.buoi_hien_tai, d.so_buoi)) + "</span>" : "") + "</div>"
       + '<p class="meta">' + SVG_SAO.replace("{on}", " on") + escHtml(d.so_nut) + " sao</p>"
       + '<button class="btn primary sp_the" type="button" data-ma="' + escHtml(d.ma) + '" data-ten="' + escHtml(ten)
       + '" aria-label="' + escHtml(nutChu + ": " + ten) + '">' + escHtml(nutChu) + "</button>"
@@ -1139,13 +1194,27 @@
     tbChon = "";
     var cuoi = null;
     try { cuoi = localStorage.getItem("aiilab_sp"); } catch (e) {}
-    var gan = null, h = "";
+    var coLoc = ds.length > MAX_KHONG_LOC;
+    eLocKhu.hidden = !coLoc;
+    if (!coLoc) { eLoc.value = ""; }
+    veLuoi();
+  }
+
+  // Vẽ lại lưới bài theo ô lọc (chỉ có khi > 5 bài). Đang lọc thì bỏ thẻ «Tiếp tục học» riêng, mọi bài khớp nằm trong lưới.
+  function veLuoi() {
+    var ds = dsCuoi, q = eLocKhu.hidden ? "" : boDau(eLoc.value.trim());
+    var cuoi = null;
+    try { cuoi = localStorage.getItem("aiilab_sp"); } catch (e) {}
+    var gan = null, h = "", n = 0;
     ds.forEach(function (d) {
-      if (d.ma === cuoi && !gan) { gan = d; return; }
+      if (q && boDau(d.ten || d.ma).indexOf(q) < 0) { return; }
+      n++;
+      if (!q && d.ma === cuoi && !gan) { gan = d; return; }
       h += theBai(d, "Học nào!", false);
     });
     eGanDay.hidden = !gan;
     eGanDayThe.innerHTML = gan ? theBai(gan, "Học tiếp", true) : "";
+    if (q && !n) { h = '<p class="ds-trong" role="status">Không có bài nào khớp «' + escHtml(eLoc.value.trim()) + "».</p>"; }
     eDsSp.innerHTML = h;
     $("ds_khu").hidden = !h;
     [].forEach.call(document.querySelectorAll("#chon .sp_the"), function (b) {
@@ -1184,6 +1253,7 @@
     eTagHoc.hidden = !cd;
     eTagHoc.textContent = cd ? cd[1] : "";
     var sp = dsCuoi.filter(function (d) { return d.ma === ma; })[0];
+    datXungHo(sp && sp.xung_ho);
     soNut = sp ? (sp.so_nut | 0) : 0;
     nutXa = 0; daMoTien = false;
     veTien(null);
@@ -1195,6 +1265,19 @@
     trangThai("Chưa kết nối — nối xong thì bấm Bắt đầu.");
     capNhat();
   }
+
+  /** Nhãn «Buổi x/y · S4 — Giới thiệu từ mới» từ tin bot; thiếu trường nào thì bỏ phần đó, thiếu hết thì ẩn. */
+  function nhanBuoi(m) {
+    var b = m && m.buoi, so = b && (b.so | 0), tong = b && (b.tong | 0);
+    soBuoiCuoi = (so > 0 && tong > 0) ? { so: so, tong: tong } : soBuoiCuoi;
+    var p = [];
+    if (so > 0 && tong > 0) { p.push("Buổi " + so + "/" + tong); }
+    var gd = m && m.giai_doan ? String(m.giai_doan) : "", ten = m && m.ten_giai_doan ? String(m.ten_giai_doan) : "";
+    if (gd || ten) { p.push(gd && ten ? gd + " — " + ten : gd || ten); }
+    eNhanBuoi.textContent = p.join(" · ");
+    eNhanBuoi.hidden = !p.length;
+  }
+  function xoaNhanBuoi() { soBuoiCuoi = null; eNhanBuoi.textContent = ""; eNhanBuoi.hidden = true; }
 
   function tenOn(n) { return "Buổi ôn tập · " + (n | 0) + " câu"; }
 
@@ -1215,6 +1298,7 @@
     datChuDe(eHoc, cd);
     eTagHoc.hidden = !cd;
     eTagHoc.textContent = cd ? cd[1] : "";
+    datXungHo((dsCuoi.filter(function (d) { return d.ma === ma; })[0] || {}).xung_ho);
     soNut = onSoNut;
     nutXa = 0; daMoTien = false;
     veTien(null);
@@ -1390,6 +1474,8 @@
     try { localStorage.setItem("aiilab_ma", hocVien); } catch (e) {}
     xl = true;
     maSP = null;
+    xoaNhanBuoi();
+    datXungHo(null);                          // bài xếp loại không thuộc sản phẩm nào: giọng mặc định
     het = false; nghi = false; batDauRoi = false; dangXuLy = true;
     micTT = "tat"; epNut = false;
     anMucTieu();
@@ -1626,6 +1712,7 @@
         soNut = onSoNut; nutXa = 0; daMoTien = true;
         eTen.textContent = tenOn(onSoNut);
         $("tag_kieu").textContent = "Ôn tập";
+        xoaNhanBuoi();
         veTien(null);
         return;
       }
@@ -1686,14 +1773,16 @@
         dangXuLy = false;
         luuAudio = !(botNhanh === "khac" || botNhanh === "tam_nghi");
         if (luuAudio) { audioCuoi = []; }
+        if (m.xung_ho) { datXungHo(m.xung_ho); }     // tin mở buổi: xưng hô của sản phẩm (thiếu ⇒ giữ nguyên)
         capMucTieu(m);
+        if (!onTap) { nhanBuoi(m); }
         bongBot = dong("bot", m.text || "");
         if (botNhanh) { bongBot.setAttribute("data-nhanh", botNhanh); }
         coach(botNhanh);
         veTien(m.nut, botNhanh);
         xaSo();
         khoaCho();
-        trangThai("Cô đang nói — chạm vào cô để ngắt");
+        trangThai(hoaDau(xh.bot) + " đang nói — chạm vào " + xh.bot + " để ngắt");
       } else if (m.type === "noi_lai") {
         // bot còn đang đọc dở (audio đã tải về máy) thì để "ended" báo bot_xong như thường;
         // không thì mở mic ngay và báo bot_xong để server đếm im lặng lại từ đầu
@@ -1739,6 +1828,7 @@
       } else if (m.type === "ket_thuc") {
         xaSo();
         het = true;
+        if (m.buoi && m.buoi.tong) { soBuoiCuoi = m.buoi; }   // server gửi kèm het_khoa: tin này thắng tin bot cuối
         dangXuLy = false;
         eMT.hidden = true;
         if (soNut) { nutXa = soNut; veTien(null); }
@@ -1750,6 +1840,17 @@
           bv.className = "btn secondary nho"; bv.type = "button"; bv.textContent = "Về danh sách bài";
           bv.onclick = doiBai;
           w.appendChild(bv);
+        } else if (soBuoiCuoi) {
+          var sb = soBuoiCuoi, conBuoi = sb.het_khoa === undefined ? sb.so < sb.tong : !sb.het_khoa;
+          coach("dung", "Xong buổi " + sb.so + "/" + sb.tong, "Giỏi lắm. Kết quả chấm sẽ hiện trong hội thoại.", "★");
+          var wb = thePhanHoi("ok", "Xong buổi " + sb.so + "/" + sb.tong,
+            conBuoi ? "Buổi sau mình học tiếp nhé." : hoaDau(xh.hoc_vien) + " đã học hết khoá này.");
+          if (conBuoi) {
+            var bt = document.createElement("button");
+            bt.className = "btn primary nho"; bt.type = "button"; bt.textContent = "Học buổi tiếp";
+            bt.onclick = function () { bt.remove(); hocTiep(false); };   // buổi MỚI: không `tiep`, server mở buổi và chấm riêng
+            wb.appendChild(bt);
+          }
         } else {
           coach("dung", "Hoàn thành bài học!", "Giỏi lắm. Kết quả chấm sẽ hiện trong hội thoại.", "★");
         }
@@ -2054,7 +2155,7 @@
       loiMic = true;
       eNL.open = true;                    // không có mic: mở sẵn ô gõ cho người lớn
       boTam();
-      trangThai("Không dùng được micro — người lớn hãy gõ chữ ở mục Cho người lớn");
+      trangThai(laBe() ? "Không dùng được micro — người lớn hãy gõ chữ ở mục Cho người lớn" : "Không dùng được micro — hãy gõ chữ ở mục Cho người lớn");
     });
   }
 
@@ -2089,6 +2190,7 @@
     nghi = false;
     dangXuLy = false;
     anMucTieu();
+    xoaNhanBuoi();
     onCho = onTap; onXong = 0;     // buổi ôn: chờ `on_tap` — trang_thai trước đó là lời từ chối
     nutXa = 0; daMoTien = false;
     veTien(null);
@@ -2126,6 +2228,7 @@
     nghi = false;
     xl = false;
     onTap = false; onCho = false;
+    xoaNhanBuoi();
     $("tag_kieu").textContent = "Luyện nói";
     dangXuLy = false;
     coach(null);
@@ -2145,6 +2248,7 @@
     eMic.hidden = true;
     eNgat.hidden = true;
     maSP = null;
+    datXungHo(null);               // màn chọn bài chưa thuộc khoá nào: giọng mặc định
     chao();
     eChon.hidden = false;
     guiJson({ type: "ds_hoc", ma_moi: hocVien });   // danh sách có thể đã đổi từ lúc vào học (và số câu đến hạn ôn)
@@ -2153,6 +2257,7 @@
     capNhat();
   }
 
+  eLoc.addEventListener("input", veLuoi);
   $("doibai").addEventListener("click", doiBai);
   eBatDau.addEventListener("click", khoiDong);
   // ở bài xếp loại, "Bắt đầu lại" là làm lại bài kiểm tra
@@ -2168,16 +2273,17 @@
   $("hl_co").addEventListener("click", function () { eHoiLai.close(); batDauLai(); });
   eNoiLai.addEventListener("click", function () { trangThai("Đang kết nối lại..."); noi(); });
 
-  eTiep.addEventListener("click", function () {
+  function hocTiep(tiep) {
     nghi = false;
     het = false;
     eTiep.hidden = true;
     onCho = onTap;
-    guiJson(khoiTao(true));                     // server mở lại đúng nút đang học
+    guiJson(khoiTao(tiep !== false));                     // server mở lại đúng nút đang học (hoặc buổi kế tiếp sau khi hết buổi)
     moGhi();
     trangThai("Đang mở lại bài học...");
     capNhat();
-  });
+  }
+  eTiep.addEventListener("click", function () { hocTiep(true); });
 
   eGo.addEventListener("keydown", function (e) {
     if (e.key !== "Enter") { return; }

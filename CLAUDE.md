@@ -430,6 +430,30 @@ Giáo viên không `soan`/`sua_tat_ca` thì không bao giờ có việc soạn. 
 `mcp_soan.HUONG_DAN`) và hai SKILL.md dặn: chào/mơ hồ → `who_am_i` → hỏi `loi_mo`; «ừ/ok/dạ» → làm luôn.
 Đổi mô tả/outputSchema ⇒ Refresh tools; plugin 1.3.2 phải upload tay. Test: `test_goi_y.py`.
 
+## Khuôn buổi 8 giai đoạn + chọn khoá theo tên (06/10/2026, góp ý Khang, #142)
+
+Khang (coach AiiLab) dùng thử: khoá du lịch học HẾT 10 câu trong một lần, không gợi nhớ, không ôn sau chủ đề, không đọc lại
+từ mẫu; trong chat khó chọn khoá. Hợp đồng: `docs/khuon-buoi.md`. Tài liệu kiểm thử theo màn hình: `docs/sprint1-mo-ta-man-hinh.md`.
+
+- **Giáo trình đã xuất bản KHÔNG bị sửa** (bản ghim, cache audio khoá theo chữ). `khuon_buoi.dung_buoi` dựng «giáo trình buổi»
+  lúc MỞ PHIÊN (ngoài đường nóng): S1 chào → S2 gợi nhớ câu cuối buổi trước → S3 câu đến hạn ôn → S4 đọc từ mẫu rồi đọc lại →
+  S5 ≤ `SO_MOI`=4 câu mới → S6 tình huống mở (người lớn) → S7 ôn lại chủ đề → S8 tổng kết. Cùng schema giáo trình, nên
+  `Phien` + `DieuPhoi` + suy đoán trước chạy y nguyên. Giáo trình đã khai `giai_doan` (khoá B1–B2) = một buổi, giữ nguyên.
+- Id trong buổi: nút mới giữ id gốc, bản sao ôn `<id>~<vai>`, nút tổng hợp `chao`/`tu-moi`/`tong-ket`. **Ghi lượt và Leitner
+  theo `khuon_buoi.id_ghi`** (bản sao → id gốc); nút tổng hợp không vào Leitner. Mọi chỗ mới đọc `luot["nut"]` phải chịu được id này.
+- Tiến độ: `nut_i = vi_tri_goc` (câu MỚI đầu tiên chưa qua), `xong` chỉ khi hết buổi VÀ `buoi.het_khoa`. Buổi đang dở nằm ở
+  `td["buoi_dang"]` (gt buổi + chỉ số `dp.nut_hien_tai()`), nên Vercel cắt WS 300 s thì `tiep`/`noi_lai` vào đúng nút
+  (`DieuPhoi.nhay_toi`). `buoi_dang` lệch `nut_i` (MCP `save_progress` ghi chen) thì dựng lại buổi.
+- **S3 không còn bị bỏ theo `den_han_on`**: khuôn chỉ đưa nút S3 khi có câu đến hạn; khoá soạn sẵn có nút S3 là nội dung thật.
+- MCP: `start_lesson.lesson` nhận MÃ hoặc TÊN (`loi_day.chon_khoa`, bỏ dấu, khớp chứa); `list_lessons` liệt kê đủ khoá + «buổi x/y»;
+  `start_lesson` bài nói trả nút của BUỔI; `check_answer` chấm id buổi qua `khuon_buoi.tim_nut`, con trỏ #85 chỉ nhích theo nút
+  mới; `luu_ngay` ở câu mới cuối buổi. Đổi schema ⇒ Refresh tools + upload lại plugin (SKILL.md đổi).
+- `prompt_cham(..., tre_em)`: nhận xét cuối buổi gửi phụ huynh (bé) hay gửi thẳng người học (người lớn).
+- Khoá B1–B2: `EN-W-B1B2`, `EN-W-B1B2-02`, `EN-W-B1B2-03` = Buổi 1–3 của lộ trình 30 buổi, mỗi buổi 14 nút S1–S8, soạn từ
+  Master Prompt (`~/OFFLINE_FILES/Code/_inbox-dulichmvp/TiengAnhDiLam_B1B2.md`). Sinh bằng LLM ở /admin production đang TẮT
+  (`ADMIN_DUNG_LLM`) và máy không có khoá OpenRouter (biến sensitive, `vercel env pull` trả rỗng — nhớ `unset` biến rỗng, không thì
+  nó đè khoá trên máy và ra 401) ⇒ giáo trình soạn bằng LLM của người soạn, qua `soan.kiem` + `tham_dinh.kiem_tu_dong`, ghi thẳng Redis.
+
 ## Chạy và dừng
 
 ```sh

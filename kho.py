@@ -494,8 +494,12 @@ def ghi_diem(hv: str, ma: str, diem: dict):
     _ghi_json(_p_td(hv, ma), d)
 
 
-def ghi_td(hv: str, ma: str, nut_i: int, xong: bool, luot: dict | None = None, log=None):
+def ghi_td(hv: str, ma: str, nut_i: int, xong: bool, luot: dict | None = None, log=None,
+           buoi: dict | None = None, het_buoi: bool = False):
     """Cập nhật vị trí đang học; `luot` có thì nối thêm vào lịch sử.
+
+    Khuôn buổi: `buoi` = {"i", "da_qua", "nut_i"} cập nhật chỗ đang dở của `buoi_dang` NGAY TRONG lần ghi này
+    (không thêm vòng đọc-ghi trên đường lượt); `het_buoi` thì bỏ `buoi_dang`.
 
     Thiếu tên học viên hay mã sản phẩm thì KHÔNG ghi được — nhưng phải nói ra. Trước đây
     `return` lặng lẽ, nên học viên bỏ trống ô tên là học xong cả bài rồi mất sạch tiến độ
@@ -511,7 +515,39 @@ def ghi_td(hv: str, ma: str, nut_i: int, xong: bool, luot: dict | None = None, l
     d["nut_i"], d["xong"], d["sua_luc"] = nut_i, xong, bay_gio()
     if luot:
         d["luot"].append(luot)
+    if het_buoi:
+        d.pop("buoi_dang", None)
+    elif buoi and isinstance(d.get("buoi_dang"), dict):
+        d["buoi_dang"].update({k: buoi[k] for k in ("i", "da_qua", "nut_i") if k in buoi})
     _ghi_json(_p_td(hv, ma), d)
+
+
+def ghi_buoi(hv: str, ma: str, d: dict | None):
+    """Lưu / xoá BUỔI đang dở (khuôn buổi): `d` = {"gt": gt_buoi, "i", "ban", "da_qua": [_goc…], "nut_i"}
+    (`nut_i` = tiến độ lần cuối WEB ghi; khác tiến độ hiện tại ⇒ chat đã ghi đè ⇒ buổi lưu đã cũ).
+    `tiep`/`noi_lai` (Vercel cắt WebSocket mỗi 300 s) đọc lại để tiếp ĐÚNG nút, không dựng lại từ S1."""
+    if not hv or not ma:
+        return
+    td = doc_td(hv, ma)
+    if d is None:
+        if "buoi_dang" not in td:
+            return
+        td.pop("buoi_dang")
+    else:
+        td["buoi_dang"] = d
+    _ghi_json(_p_td(hv, ma), td)
+
+
+def doc_buoi(hv: str, ma: str, ban: int | None = None) -> dict | None:
+    """Buổi đang dở, hoặc None (không có / hỏng / khác `ban` khi truyền `ban`)."""
+    if not hv or not ma:
+        return None
+    d = doc_td(hv, ma).get("buoi_dang")
+    if not isinstance(d, dict) or not isinstance(d.get("gt"), dict) or not (d["gt"].get("nut")):
+        return None
+    if ban is not None and (d.get("ban") or 0) != (ban or 0):
+        return None
+    return d
 
 
 def mo_buoi(hv: str, ma: str):

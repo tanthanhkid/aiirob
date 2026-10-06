@@ -11,6 +11,8 @@ import mcp_hoc
 import tham_dinh
 
 TOI_DA = 3
+CHON_KHOA = (" Học viên hỏi có khoá/bài nào, hoặc muốn chọn/đổi khoá: gọi list_lessons rồi đọc ĐỦ tên mọi khoá "
+             "(không bịa, không bớt); họ nói tên khoá thì start_lesson(lesson=<tên hoặc mã>).")
 
 
 class GoiY(BaseModel):
@@ -79,6 +81,7 @@ def cho_hoc_vien(hv: str, ten: str, gv: dict | None = None) -> tuple[list[dict],
             + (f", lesson={ung[0][0]['lesson']}" if ung[0][0]["lesson"] else "") + ".")
     if ca["tre_em"]:
         tiep = "Bé: chào ngắn rồi vào thẳng bài (start_lesson), không bắt bé chọn trong danh sách."
+    tiep += CHON_KHOA
     return [g for g, _, _ in ung], loi_mo, tiep
 
 
@@ -132,4 +135,6 @@ def cho_giao_vien(gv: dict) -> tuple[list[dict], str, str]:
         return [], f"Chào {ten}! Tài khoản chưa có quyền soạn và chưa có khoá nào để học thử. Nhờ quản trị cấp quyền nhé.", \
             "Giáo viên chưa có quyền soạn: nói rõ, đừng gọi tool soạn."
     return [g for g, _ in ung], f"Chào {ten}! Mình {ung[0][1]} nhé?", \
-        "Chào ngắn rồi hỏi NGAY loi_mo (có/không), kèm tối đa 2 lựa chọn khác trong goi_y; đồng ý thì làm luôn."
+        "Chào ngắn rồi hỏi NGAY loi_mo (có/không), kèm tối đa 2 lựa chọn khác trong goi_y; đồng ý thì làm luôn. " \
+        "Hỏi có khoá nào của mình: list_courses; hỏi khoá để học thử: list_lessons rồi đọc ĐỦ tên (không bịa, không bớt), " \
+        "nói tên khoá thì start_lesson(lesson=<tên hoặc mã>)."

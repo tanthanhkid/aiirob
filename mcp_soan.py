@@ -43,7 +43,7 @@ META = {"securitySchemes": OAUTH}
 
 HUONG_DAN = """AiiRob — MỘT app cho cả học viên và giáo viên; vai do tài khoản đăng nhập quyết. Đầu cuộc trò chuyện gọi who_am_i. Tin nhắn đầu chỉ là lời chào hoặc mơ hồ («chào», «hi», «cô ơi», «alo»): gọi who_am_i, chào ngắn rồi HỎI NGAY loi_mo (goi_y[0], câu có/không; người lớn và giáo viên được nêu thêm tối đa 2 việc khác trong goi_y, bé chỉ MỘT việc, vào thẳng bài). Người dùng đồng ý («ừ», «ok», «dạ», «học đi») thì làm luôn, đừng hỏi lại.
 · HỌC VIÊN: """ + mcp_hoc.HUONG_DAN + """ Tool soạn bài (get_authoring_guide, create_course, save_course…) không dành cho học viên — đừng gọi.
-· GIÁO VIÊN: soạn khoá theo quy trình dưới đây; các tool học (start_lesson, get_step, render_page…) chạy ở chế độ HỌC THỬ trên học viên thử của giáo viên.
+· GIÁO VIÊN: soạn khoá theo quy trình dưới đây; các tool học (start_lesson, get_step, render_page…) chạy ở chế độ HỌC THỬ trên học viên thử của giáo viên. Giáo viên hỏi có khoá nào của mình: list_courses; muốn học thử / chọn khoá để học thử: list_lessons rồi đọc ĐỦ tên mọi khoá (không tự bịa, không bỏ bớt), họ nói tên khoá thì start_lesson(lesson=<tên hoặc mã>). Bài luyện nói chia BUỔI (S1..S8): học thử cũng đi đúng thứ tự các nút của buổi, hết S8 là hết buổi.
 
 Cổng soạn bài AiiRob cho giáo viên. Bạn (ChatGPT hoặc agent) soạn khoá học bằng chính mô hình của bạn; server kiểm, lưu, phân quyền và xuất bản.
 Quy trình:
@@ -246,7 +246,10 @@ mcp = MCPServer(
           description=("Who is signed in: role (hoc_vien = learner, giao_vien = teacher), display name, teacher "
                        "permissions, goi_y (1-3 prioritized concrete next actions from real data; kids get one) and "
                        "loi_mo (a ready greeting that proposes the first as a yes/no question). Call at the start of "
-                       "a conversation, especially when the user only greets (\"chào\", \"hi\", \"cô ơi\")."),
+                       "a conversation, especially when the user only greets (\"chào\", \"hi\", \"cô ơi\"). When the user asks "
+                       "which courses exist or wants to pick/switch one: call list_lessons (learner / teacher trial) or "
+                       "list_courses (teacher's own courses) and read out EVERY name, never invent or omit one; when they "
+                       "name a course call start_lesson with lesson = that name or code."),
           annotations=DOC, meta=META)
 def who_am_i() -> Annotated[CallToolResult, goi_y.WhoAmI]:
     t = GV.get(None)

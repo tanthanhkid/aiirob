@@ -51,6 +51,7 @@ import engine  # noqa: E402
 import kho  # noqa: E402
 import admin_kt  # noqa: E402
 import khoi  # noqa: E402
+import khuon_buoi  # noqa: E402
 import kien_thuc  # noqa: E402
 import luat  # noqa: E402
 import luu_tru  # noqa: E402
@@ -152,6 +153,54 @@ class KetNoi:
         self.hoc_vien = hv
         return hv
 
+    @staticmethod
+    def _so_buoi(hv, ma) -> dict:
+        """`so_buoi` (số buổi của khoá) và `buoi_hien_tai` (buổi đang học, 1-based; 0 nếu chưa học)."""
+        try:
+            gt, _ban, _ = kho.giao_trinh_cho(hv, ma)
+            if not gt:
+                return {"so_buoi": 0, "buoi_hien_tai": 0}
+            td = kho.doc_td(hv, ma)
+            return {"so_buoi": len(khuon_buoi.chia_buoi(gt)), "buoi_hien_tai": khuon_buoi.buoi_hien_tai(gt, td, _ban)}
+        except Exception:                                # thẻ phụ không được làm hỏng cả màn chọn bài
+            return {"so_buoi": 0, "buoi_hien_tai": 0}
+
+    @staticmethod
+    def _xung_ho(ma) -> dict | None:
+        """Xưng hô của SẢN PHẨM ({bot, hoc_vien}, cùng giá trị `engine.ca_tinh_tu_sp(sp)["xung_ho"]`) cho trang học:
+        «cô»/«con» với bé, «mình»/«bạn» với người đi làm. Không đọc khối Master Prompt (chỉ ở màn chọn bài)."""
+        try:
+            return engine.chuan_xung_ho((kho.doc_sp(ma) or {}).get("xung_ho"))[0]
+        except Exception:
+            return None
+
+    def _dung_buoi(self, gt, ban, ca, tiep):
+        """Giáo trình gốc → (gt_buoi, nút bắt đầu trong buổi, da_qua | None, nút cũ bị kẹp | None).
+
+        `tiep` mà kho có `buoi_dang` cùng bản và còn khớp tiến độ → dùng lại buổi đã lưu và tiếp ĐÚNG nút
+        (không dựng lại từ S1). Ngược lại dựng buổi mới từ `nut_i` của tiến độ (0 nếu đã xong khoá / khác
+        bản) rồi lưu. Toàn bộ làm lúc mở phiên, không đụng đường nóng."""
+        hv, ma = self.hoc_vien, self.ma_sp
+        td = kho.doc_td(hv, ma)
+        nut_i = 0 if td.get("xong") or td.get("ban") not in (0, None, ban) else max(0, int(td.get("nut_i") or 0))
+        if tiep:
+            luu = kho.doc_buoi(hv, ma, ban)
+            info = ((luu or {}).get("gt") or {}).get("buoi") or {}
+            # Còn khớp tiến độ? ChatGPT (`save_progress`) cũng ghi `nut_i` mà không biết buổi này:
+            # ngoài [tu, den] thì bản lưu đã cũ → dựng lại. Trong [tu, den] mà `nut_i` khác lần cuối web ghi
+            # (`luu["nut_i"]`, ghi cùng lần với chỗ dở) thì chat đã đẩy tiến độ đi → cũng dựng lại, kẻo web
+            # tiếp chỗ cũ rồi kéo `nut_i` lùi.
+            nut_i_web = (luu or {}).get("nut_i")
+            if luu and info.get("tu", 0) <= nut_i <= info.get("den", 0) \
+                    and (nut_i_web is None or nut_i_web == int(td.get("nut_i") or 0)):
+                gt_b, n = luu["gt"], len(luu["gt"]["nut"])
+                i = int(luu.get("i") or 0)
+                tu = max(0, min(i, n - 1))
+                return gt_b, tu, luu.get("da_qua"), (i if i > tu else None)
+        gt_b = khuon_buoi.dung_buoi(gt, nut_i, kho.den_han_on(hv, ma), ca["xung_ho"], ca["tre_em"])
+        kho.ghi_buoi(hv, ma, {"gt": gt_b, "i": 0, "ban": ban, "da_qua": [], "nut_i": int(td.get("nut_i") or 0)})
+        return gt_b, 0, [], None
+
     # ---- canh im lặng ------------------------------------------------------
 
     def canh_im_lang(self):
@@ -200,7 +249,8 @@ class KetNoi:
                                       self.hoc_vien, self.ma_sp)
                     self.phien.ghi_tien_do(xong=False)   # không đánh dấu đã xong
                     await self.gui({"type": "buoi_khong_hop_le", "vi_sao": vi_sao})
-            await self.gui({"type": "ket_thuc"})
+            b = self.phien.buoi
+            await self.gui({"type": "ket_thuc", **({"buoi": {k: b.get(k) for k in ("so", "tong", "het_khoa")}} if b else {})})
             # Chấm sau khi đã gửi `ket_thuc`: người học nghe lời kết trong lúc LLM chấm,
             # nên việc chấm không nằm trên đường chờ của ai.
             diem = await self.phien.cham_buoi()
@@ -262,6 +312,8 @@ class KetNoi:
                   if d.get("kieu") != "kien_thuc" and kho.co_quyen(hv, d["ma"])[0]]   # lớp 1/3: giao diện
             for d in ds:                                 # B2 (#33): nút đến hạn ôn hôm nay
                 d["on_hom_nay"] = so_lieu.on_hom_nay(hv, d["ma"])
+                d.update(self._so_buoi(hv, d["ma"]))     # khuôn buổi: «Buổi x/y» ở màn chọn bài
+                d["xung_ho"] = self._xung_ho(d["ma"])    # chữ trên trang học theo xưng hô của sản phẩm
             try:                                         # thang của người này có ≥ 2 bậc không (#100)
                 xl_duoc = xep_loai.moi_xep_loai(hv)
             except Exception:                            # đừng để thẻ phụ làm hỏng cả màn chọn bài
@@ -352,7 +404,9 @@ class KetNoi:
                                ", ".join(n["id"] for n in gt["nut"]))
                 self.tai = nghe.NgheLive(self.phien.log, on_tam=self.chu_tam, on_tieng=self.thoi_canh)
                 asyncio.create_task(self.tai.mo())
-                await self.gui({"type": "on_tap", "so_nut": len(gt["nut"])}, *await self.phien.bat_dau())
+                bot, mp3 = await self.phien.bat_dau()
+                bot["xung_ho"] = self.phien.xh
+                await self.gui({"type": "on_tap", "so_nut": len(gt["nut"])}, bot, mp3)
                 return
             gt, ban, co_moi = kho.giao_trinh_cho(self.hoc_vien, self.ma_sp)
             if not gt:
@@ -362,19 +416,22 @@ class KetNoi:
             if not tiep:
                 kho.mo_buoi(self.hoc_vien, self.ma_sp)     # buổi mới: mốc để tiep/noi_lai nạp lại lượt (#103)
                 kho.xoa_con_tro(self.hoc_vien, self.ma_sp)   # #114: học lại từ đầu thì con trỏ ChatGPT (#85) cũng bỏ
+            # Khuôn buổi 8 giai đoạn: dựng MỘT LẦN lúc mở phiên (ngoài đường nóng), lưu để `tiep`/`noi_lai`
+            # tiếp đúng nút. `ca` đọc ở đây rồi truyền vào Phien để khỏi đọc sản phẩm hai lần.
+            ca = engine.ca_tinh_tu_sp(sp)
+            gt, tu, da_qua, kep = self._dung_buoi(gt, ban, ca, bool(tiep))
             so_nut = len(gt["nut"])
-            tu = max(0, min(self.nut_cu, so_nut - 1)) if tiep else 0
-            bi_kep = tiep and self.nut_cu > tu
+            bi_kep = kep is not None
             self.phien = engine.Phien(gt, bat_dau_tu=tu,
                                       hoc_vien=self.hoc_vien, ma_sp=self.ma_sp, ban=ban,
-                                      nap_lai=bool(tiep))
+                                      nap_lai=bool(tiep), ca_tinh=ca, da_qua=da_qua)
             if co_moi:
                 self.phien.log("BAN", f"giữ bản {ban}",
                                f"sản phẩm đã có bản {sp.get('ban')}",
                                "học viên đang học dở nên không đổi bài giữa chừng")
             if bi_kep:
-                self.phien.log("KEP", f"bài còn {so_nut} nút",
-                               f"tiến độ cũ ở nút thứ {self.nut_cu + 1} → lùi về nút thứ {tu + 1}",
+                self.phien.log("KEP", f"buổi còn {so_nut} nút",
+                               f"tiến độ cũ ở nút thứ {kep + 1} → lùi về nút thứ {tu + 1}",
                                "bài đã được sinh lại ngắn hơn")
                 await self.gui({"type": "trang_thai",
                                 "text": f"Bài học đã được cập nhật, nay còn {so_nut} phần — "
@@ -382,6 +439,7 @@ class KetNoi:
             self.tai = nghe.NgheLive(self.phien.log, on_tam=self.chu_tam, on_tieng=self.thoi_canh)
             asyncio.create_task(self.tai.mo())           # mở kênh nghe trong lúc bot chào
             bot, mp3 = await self.phien.bat_dau()
+            bot["xung_ho"] = ca["xung_ho"]               # tin mở buổi mang xưng hô của sản phẩm (trang học đổi chữ cố định)
             if m.get("noi_lai"):
                 # Kết nối bị cắt giữa buổi (Vercel đóng WebSocket sau thời lượng tối đa của
                 # function) rồi trình duyệt tự nối lại: dựng lại phiên và các nhánh sinh sẵn,
