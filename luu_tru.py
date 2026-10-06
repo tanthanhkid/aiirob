@@ -158,6 +158,24 @@ def _p_dem(khoa: str) -> pathlib.Path:
     return _TEP_DEM / (khoa.replace(":", "__").replace("/", "_") + ".json")
 
 
+_DON_LUC = [0.0]
+
+
+def _don_het_han():
+    """Kho kiểu file: khoá hết hạn chỉ bị xoá khi được ĐỌC lại, mà khoá chống đếm trùng của mỗi mã
+    sai khác nhau thì không bao giờ được đọc lại ⇒ file dồn mãi. Quét bỏ tối đa mỗi phút một lần.
+    Redis tự hết hạn nên không cần."""
+    if time.time() - _DON_LUC[0] < 60 or not _TEP_DEM.exists():
+        return
+    _DON_LUC[0] = time.time()
+    for p in _TEP_DEM.glob("*.json"):
+        try:
+            if json.loads(p.read_text())["het"] < time.time():
+                p.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+
 def _doc_dem(khoa: str):
     p = _p_dem(khoa)
     if not p.exists():
@@ -175,6 +193,7 @@ def dat_neu_chua(khoa: str, ttl: int) -> bool:
         return redis().lenh("SET", "he:" + khoa, "1", "NX", "EX", ttl) == "OK"
     if _doc_dem(khoa):
         return False
+    _don_het_han()
     _TEP_DEM.mkdir(parents=True, exist_ok=True)
     _p_dem(khoa).write_text(json.dumps({"v": 1, "het": time.time() + ttl}))
     return True
@@ -204,6 +223,18 @@ def dem(khoa: str, ttl: int) -> int:
     n = (v["v"] if v else 0) + 1
     _TEP_DEM.mkdir(parents=True, exist_ok=True)
     _p_dem(khoa).write_text(json.dumps({"v": n, "het": v["het"] if v else time.time() + ttl}))
+    return n
+
+
+def giam(khoa: str) -> int:
+    """Trả lại một đơn vị cho bộ đếm `dem` (lượt bị từ chối không được giữ chỗ, #149)."""
+    if che_do() == "redis":
+        return int(redis().lenh("DECR", "he:" + khoa))
+    v = _doc_dem(khoa)
+    if not v:
+        return 0
+    n = max(0, int(v["v"]) - 1)
+    _p_dem(khoa).write_text(json.dumps({"v": n, "het": v["het"]}))
     return n
 
 

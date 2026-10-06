@@ -384,12 +384,12 @@ def bi_khoa(ip: str, tran: int = SAI_TOI_DA) -> bool:
     return luu_tru.doc_so(f"sai_ma:ip:{bam(ip)}") >= tran
 
 
-def ghi_sai(ip: str, gt: str = ""):
+def ghi_sai(ip: str, gt: str | None = None):
     """Một lần sai. `gt` = giá trị vừa sai (mã đã chuẩn hoá): cùng một mã sai chỉ tính MỘT lần
     trong cửa sổ khoá (#146). Trước đó một lần gõ nhầm bị đếm ba lần — `/ma/kiem` lúc gõ, `/authorize`
     lúc bấm, rồi `/ma/kiem` lần nữa khi trang báo lỗi tải lại với mã cũ — nên sai 2 lần là khoá IP.
     Kẻ dò thử mã KHÁC nhau mỗi lần nên vẫn bị đếm đủ."""
-    if gt and not luu_tru.dat_neu_chua(f"sai_ma:da:{bam(ip)}:{bam(gt)}", KHOA_GIAY):
+    if gt is not None and not luu_tru.dat_neu_chua(f"sai_ma:da:{bam(ip)}:{bam(gt)}", KHOA_GIAY):
         return
     luu_tru.dem(f"sai_ma:ip:{bam(ip)}", KHOA_GIAY)
 
@@ -417,7 +417,7 @@ def dat_nho(resp: Response, hv, mm: str | None = None) -> Response:
 
 async def kiem_ma(req: Request) -> Response:
     """POST /ma/kiem — trang đăng nhập gõ đủ 8 ký tự là hỏi ngay: đúng thì hiện tên, sai thì
-    báo trước khi bấm. Tính vào cùng bộ đếm dò mã với /authorize (5 lần sai / 15 phút / IP)."""
+    báo trước khi bấm. Tính vào cùng bộ đếm dò mã với /authorize (SAI_MA_IP mã sai khác nhau / 15 phút / IP)."""
     ip = ip_cua(req)
     if bi_khoa(ip, SAI_MA_IP):
         return JSONResponse({"loi": "Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."}, 429)
@@ -488,13 +488,19 @@ async def uy_quyen(req: Request) -> Response:
     if buoc == "tk":
         # #42: tài khoản + mật khẩu; vai do tài khoản quyết. Đếm sai theo IP VÀ theo tên đăng nhập —
         # chỉ theo IP thì kẻ dò đổi IP là dò tiếp một tài khoản mãi.
+        # Trần IP của đường MẬT KHẨU giữ SAI_TOI_DA, đếm ở khoá riêng: trần 20 của đường mã (#146) mà
+        # áp vào đây là dò kiểu "một mật khẩu, nhiều tài khoản" nhanh gấp 4.
         ten_dn = kho.chuan_ten_dn(str(q.get("ten_dn", "")))
+        if bi_khoa("tk-ip:" + ip):
+            return HTMLResponse(trang.nhap_ma(y, loi="Nhập sai nhiều lần. Chờ 15 phút rồi thử lại.",
+                                              ten_dn=ten_dn, cho="tk", nho=nho), 429)
         if bi_khoa("tk:" + ten_dn):
             return HTMLResponse(trang.nhap_ma(y, loi="Tài khoản này nhập sai nhiều lần. Chờ 15 phút rồi thử lại.",
                                               ten_dn=ten_dn, cho="tk", nho=nho), 429)
         tk = kho.dang_nhap_tk(ten_dn, str(q.get("mat_khau", "")))
         if not tk:
             ghi_sai(ip)
+            ghi_sai("tk-ip:" + ip)
             ghi_sai("tk:" + ten_dn)
             return HTMLResponse(trang.nhap_ma(y, loi="Sai tên đăng nhập hoặc mật khẩu.", ten_dn=ten_dn, cho="tk",
                                               nho=nho), 400)

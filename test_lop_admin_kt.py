@@ -63,7 +63,10 @@ def test_hoc_vien_tu_vao_lop_bang_ma_lop(ung_dung_kt):
 def test_dem_cho_nguyen_tu_khi_hai_nguoi_cung_bam(ung_dung_kt):
     lop = kho.tao_lop("Lớp một chỗ", ["TC-CB"], so_cho=1)
     kq = [kho.vao_lop(lop["ma"], f"Người {i}") for i in range(3)]
-    assert sum(1 for hv, _ in kq if hv) == 1 and kho.doc_lop(lop["ma"])["da_dung"] == 3
+    d = kho.doc_lop(lop["ma"])
+    assert sum(1 for hv, _ in kq if hv) == 1 and d["da_dung"] == 1 and d["tu_choi"] == 2
+    kho.sua_lop(lop["ma"], so_cho=2)                 # #149: nâng 1 chỗ là vào được ngay 1 người
+    assert kho.vao_lop(lop["ma"], "Người mới")[0]
 
 
 def test_bam_dup_vao_lop_khong_tao_hai_hoc_vien(ung_dung_kt):
@@ -187,6 +190,19 @@ class _Gia:
 
     class client:
         host = "127.0.0.1"
+
+
+def test_duong_mat_khau_giu_tran_ip_5(ung_dung_kt):
+    # trần 20 của đường mã (#146) không được nới cho dò mật khẩu nhiều tài khoản từ một IP
+    import oauth
+
+    async def f():
+        async with khach(ung_dung_kt) as c:
+            q = _q((await dang_ky(c)).json()["client_id"], pkce()[1])
+            ma = [(await c.post("/authorize", data={**q, "buoc": "tk", "ten_dn": f"tk{i}", "mat_khau": "x"})).status_code
+                  for i in range(oauth.SAI_TOI_DA + 1)]
+            assert ma == [400] * oauth.SAI_TOI_DA + [429]
+    chay(f())
 
 
 def test_admin_va_giao_vien_bao_loi_dung_o(ung_dung_kt, monkeypatch):

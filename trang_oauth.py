@@ -186,7 +186,8 @@ if(c===cuoi)return;cuoi=c;kq.className='kq';kq.textContent='Đang kiểm…';
 fetch('/ma/kiem',{method:'POST',body:new URLSearchParams({ma:c})}).then(function(r){return r.json()}).then(function(d){
 if(c!==cuoi)return;if(d.ten){kq.className='kq dung';kq.textContent='✓ '+d.ten;bao('Mã đúng: '+d.ten);}
 else{kq.className='kq sai';kq.textContent=d.loi||'Mã không đúng';bao(kq.textContent);}}).catch(function(){kq.className='kq';kq.textContent='';});}
-o.addEventListener('input',ve);ve();dau=false;})();
+o.addEventListener('input',function(){if(o.getAttribute('aria-invalid')){o.removeAttribute('aria-invalid');
+o.setAttribute('aria-describedby','kq');var l=document.getElementById('loi-ma');if(l)l.hidden=true;}ve();});ve();dau=false;})();
 """
 
 
