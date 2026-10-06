@@ -1281,9 +1281,19 @@ def vao_lop(ma_lop: str, ten: str, lan: str = "") -> tuple[dict | None, str]:
     if lan and not luu_tru.dat_neu_chua(f"vao_lan:{lan}", 600):
         cu = luu_tru.doc_tam(f"vao_hv:{lan}")
         hv = doc_hv(cu) if cu else None
-        return (hv, "") if hv else (None, "Lần bấm trước đang được xử lý. Chờ vài giây rồi thử lại.")
+        if not cu:
+            return None, "Lần bấm trước đang được xử lý. Chờ vài giây rồi thử lại."
+        # #149: chỉ trả người cũ khi form gửi lại đúng lớp và đúng tên. Lệch (người dùng sửa ô rồi
+        # gửi lại cùng form) là một lượt vào lớp mới, không phải bấm đúp.
+        if hv and lop["ma"] in (hv.get("lop") or []) and _gon(hv.get("ten") or "") == _gon(ten):
+            return hv, ""
+        lan = ""
     so = luu_tru.dem(f"lop_cho:{chuan_ma(ma_lop)}", 10 * 365 * 86400)
     if so > lop["so_cho"]:
+        if lan:
+            # #149: lượt hỏng không được giữ dấu `lan`, không thì gửi lại trong 10 phút nhận lời
+            # "đang được xử lý" sai sự thật
+            luu_tru.bo_tam(f"vao_lan:{lan}")
         return None, "Lớp đã đủ chỗ"
     hv = tao_hv(ten, ghi_chu=f"tự vào lớp {lop['ten']} ({lop['ma']})")
     hv["lop"] = [lop["ma"]]

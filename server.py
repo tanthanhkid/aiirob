@@ -139,12 +139,12 @@ class KetNoi:
             await self.gui({"type": "can_ma", "text": "Nhập mã học viên để bắt đầu."})
             return None
         import oauth
-        if oauth.bi_khoa(self.ip):
+        if oauth.bi_khoa(self.ip, oauth.SAI_MA_IP):
             await self.gui({"type": "can_ma", "text": "Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."})
             return None
         hv, ly_do = kho.hv_tu_ma(ma)
         if not hv:
-            oauth.ghi_sai(self.ip)
+            oauth.ghi_sai(self.ip, kho.chuan_ma(ma))
             self.sai_ma += 1
             await self.gui({"type": "can_ma", "text": ly_do, "sai": True})
             if self.sai_ma >= SAI_MA_MOT_KET_NOI:
@@ -920,7 +920,8 @@ def trang_dang_nhap_admin(loi="") -> str:
         # ô username ẩn, không có name: chỉ để trình quản lý mật khẩu lưu được tên đi kèm mật khẩu
         + '<form method="post" action="/admin/dang-nhap"><input type="text" autocomplete="username" value="admin" '
           'hidden aria-hidden="true" tabindex="-1"><label for="mk">Mật khẩu</label>'
-          + t.o_mat_khau("mk", "mk", " autofocus")
+          # autofocus + aria-invalid CHỈ khi đang báo lỗi, như các form đăng nhập khác (#150)
+          + t.o_mat_khau("mk", "mk", t._o("mk", "loi" if loi else "", "mk"))
           + '<button type="submit" data-cho="Đang vào…">Vào trang quản trị</button></form>', chan=False, tab="Quản trị")
 
 
@@ -1063,7 +1064,7 @@ async def trang_giao_vien(req: Request):
             # Một lời cho cả "sai mật khẩu" lẫn "tài khoản học viên": tách ra là lộ mật khẩu học viên đúng
             return HTMLResponse(trang_phu.gv_dang_nhap("Sai tên đăng nhập hoặc mật khẩu giáo viên.",
                                                        ten_dn=str(f.get("ten_dn")), cho="tk"), 401)
-        return HTMLResponse(trang_phu.gv_dang_nhap("Mã giáo viên không đúng.", cho="ma"), 401)
+        return HTMLResponse(trang_phu.gv_dang_nhap("Mã giáo viên không đúng.", cho="ma", ma=str(f.get("ma", ""))), 401)
     r = RedirectResponse("/giao-vien", 303)
     r.set_cookie(COOKIE_GV, oauth.ky({"gv": kho.chuan_ma(gv["ma"])}, "gv", SONG_GV), max_age=SONG_GV,
                  httponly=True, samesite="strict", secure=oauth.goc().startswith("https://"), path="/giao-vien")

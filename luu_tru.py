@@ -207,6 +207,14 @@ def dem(khoa: str, ttl: int) -> int:
     return n
 
 
+def bo_tam(khoa: str):
+    """Gỡ một khoá tạm (vd. mã `lan` của form khi lượt đầu hỏng, #149)."""
+    if che_do() == "redis":
+        redis().lenh("DEL", "he:" + khoa)
+        return
+    _p_dem(khoa).unlink(missing_ok=True)
+
+
 def doc_so(khoa: str) -> int:
     if che_do() == "redis":
         return int(redis().lenh("GET", "he:" + khoa) or 0)
