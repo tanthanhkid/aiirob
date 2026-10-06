@@ -125,6 +125,7 @@ def test_be_chi_mot_goi_y_xung_co_con(ung_dung):
             assert sc["goi_y"][0]["viec"] in ("hoc_tiep", "on_tap")
             assert sc["loi_mo"].startswith("Chào Bé Na! Cô với con") and sc["loi_mo"].endswith("nhé?")
             assert "start_lesson" in sc["tiep_theo"] and "không bắt bé chọn" in sc["tiep_theo"]
+            assert "list_lessons" in sc["tiep_theo"] and "ĐỦ tên" in sc["tiep_theo"]      # chọn khoá: đọc đủ tên, không bịa
     chay(f())
 
 
@@ -202,6 +203,7 @@ def test_output_schema_va_huong_dan(ung_dung):
             tok = (await lay_token(c, ma_cua("X")))[0]["access_token"]
             ds = {t["name"]: t for t in (await rpc(c, tok, "tools/list", duong="/mcp")).json()["result"]["tools"]}
             assert {"vai", "ten", "tiep_theo", "goi_y", "loi_mo"} <= set(ds["who_am_i"]["outputSchema"]["properties"])
+            assert "list_lessons" in ds["who_am_i"]["description"] and "EVERY name" in ds["who_am_i"]["description"]
     chay(f())
     assert "mo_buoi" in mcp_hoc.HUONG_DAN
     for h in (mcp_hoc.HUONG_DAN, mcp_soan.HUONG_DAN):

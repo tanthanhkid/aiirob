@@ -8,6 +8,7 @@ Câu cho trẻ nhỏ ≤ `engine.GIOI_HAN_TRE_TU` từ tiếng Việt MỖI câu
 import difflib
 import re
 
+import can_giup
 import engine
 
 TEN_BOT = "AiiRob"
@@ -170,3 +171,76 @@ def khen(nut: dict, i: int, xh: dict) -> str:
     w = re.sub(r"[^\w']", "", tu[-1]) if tu else "câu này"
     return _KHEN[i % len(_KHEN)].format(H=engine.hoa(xh["hoc_vien"]), B=engine.hoa(xh["bot"]),
                                         hv=xh["hoc_vien"], bot=xh["bot"], w=w)
+
+
+# ---------------------------------------------------------------- (a) chọn khoá theo mã hoặc TÊN
+
+def ten_khoa(d: dict) -> str:
+    return f"{d['ten']} ({d['ma']})"
+
+
+def liet_ke_khoa(ds: list[dict]) -> str:
+    """«1. Tên (mã); 2. …» — ĐỦ mọi khoá, đánh số (dùng trong lỗi thường)."""
+    return "; ".join(f"{i}. {ten_khoa(d)}" for i, d in enumerate(ds, 1))
+
+
+def chon_khoa(ds: list[dict], q: str) -> list[dict]:
+    """Khoá khớp `q` (mã HOẶC tên; không phân biệt hoa thường, bỏ dấu, khớp chứa). `ds` = các khoá học viên
+    được học (`mcp_hoc.ds_bai`). Ưu tiên khớp CHÍNH XÁC (mã, rồi tên); không có thì khớp chứa (cả cụm, rồi mọi
+    từ của `q` đều có trong tên/mã). Trả [] nếu không khớp; nhiều phần tử = mơ hồ."""
+    k = can_giup._khong_dau(q or "")
+    if not k:
+        return []
+    ma = [d for d in ds if can_giup._khong_dau(d["ma"]) == k]
+    if ma:
+        return ma
+    ten = [d for d in ds if can_giup._khong_dau(d["ten"]) == k]
+    if ten:
+        return ten
+    chua = [d for d in ds if k in can_giup._khong_dau(d["ten"]) or k in can_giup._khong_dau(d["ma"])]
+    if chua:
+        return chua
+    tu = k.split()
+    return [d for d in ds if all(t in f"{can_giup._khong_dau(d['ten'])} {can_giup._khong_dau(d['ma'])}" for t in tu)]
+
+
+def dong_khoa(i: int, d: dict, so_buoi: int = 0, buoi_ht: int = 0) -> str:
+    """Một dòng của text `list_lessons`: «1. Tên (mã) — buổi x/y» (bài nói) hoặc «— phần x/y» (khoá kiến thức)."""
+    if d.get("kieu", "noi") == "noi" and so_buoi:
+        if d.get("xong"):
+            tt = f"buổi {so_buoi}/{so_buoi} — đã xong"
+        elif d.get("da_hoc"):
+            tt = f"buổi {max(1, buoi_ht)}/{so_buoi}"
+        else:
+            tt = f"buổi 1/{so_buoi} — chưa học"
+    elif d.get("xong"):
+        tt = "đã xong"
+    elif d.get("da_hoc"):
+        tt = f"phần {d['nut_i'] + 1}/{d['so_nut']}"
+    else:
+        tt = "chưa học"
+    return f"{i}. {ten_khoa(d)} — {tt}"
+
+
+# ---------------------------------------------------------------- (b) khuôn buổi: luật cho `cach_day`
+
+def chi_dan_buoi(buoi: dict, tre_em: bool) -> str:
+    """Đoạn đầu `cach_day` của bài nói: `nut` là các nút của MỘT BUỔI, đi đúng thứ tự, hết S8 là hết buổi."""
+    so, tong = buoi["so"], buoi["tong"]
+    sau = ("Đây là buổi CUỐI: hết S8 thì save_progress rồi nói `ket` (lời kết khoá)." if buoi["het_khoa"] else
+           f"Hết S8 thì save_progress, chào hẹn học viên BUỔI SAU (buổi {so + 1}/{tong}) bằng một câu ngắn; "
+           "KHÔNG tự sang phần mới, KHÔNG dạy thêm câu nằm ngoài danh sách `nut`, kể cả khi học viên còn hứng.")
+    return (f"KHUÔN BUỔI {so}/{tong}: `nut` là các nút của riêng buổi này (mỗi nút có giai_doan S1..S8 và vai). "
+            "Đi ĐÚNG THỨ TỰ trong `nut`, không bỏ nút, không đảo: S1 chào xác nhận sẵn sàng; S2 gợi nhớ câu buổi trước; "
+            "S3 ôn câu đến hạn; S4 (id tu-moi) ĐỌC từ/câu mẫu rồi YÊU CẦU học viên ĐỌC LẠI theo, chờ họ đọc xong mới sang nút kế; "
+            "S5 câu mới; S6 tình huống mở hơn; S7 ÔN LẠI chủ đề vừa học (đọc lại câu đã học); S8 (id tong-ket) tổng kết. "
+            "check_answer truyền đúng id của nút đang dạy (có thể là n04~kiem, chao, tu-moi, tong-ket). "
+            + sau
+            + (" Học viên là trẻ nhỏ: mỗi nút vẫn ngắn, không giảng." if tre_em else ""))
+
+
+def tom_tat_buoi(ten_bai: str, nut: list[dict], buoi: dict) -> str:
+    gd = [n.get("giai_doan") for n in nut if n.get("giai_doan")]
+    tuyen = f" ({gd[0]}→{gd[-1]})" if gd else ""
+    return (f"Bài «{ten_bai}», buổi {buoi['so']}/{buoi['tong']}: {len(nut)} nút{tuyen}, câu mới từ câu {buoi['tu'] + 1} "
+            f"đến câu {buoi['den']}.")

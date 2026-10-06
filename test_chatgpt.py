@@ -318,7 +318,11 @@ def test_buoi_hoc_ghi_vao_kho_chung(ung_dung):
             assert {d["ma"] for d in ds} == {"EN-T", "EN-KS"}           # bài nháp không có
 
             b = (await tool(c, tok, "start_lesson", {"lesson": "EN-T"}))["structuredContent"]
-            assert b["ban"] == 2 and b["vi_tri"] == 0 and len(b["nut"]) == 2 and "Nhà hàng" in b["master_prompt"]
+            # (b) khuôn buổi: `nut` là các nút của BUỔI (chào → từ mới → 2 câu mới → mở → ôn ×2 → tổng kết), vi_tri 0
+            assert b["ban"] == 2 and b["vi_tri"] == 0 and "Nhà hàng" in b["master_prompt"]
+            assert [x["id"] for x in b["nut"]] == ["chao", "tu-moi", "n01", "n02", "n02~mo", "n01~kiem", "n02~kiem", "tong-ket"]
+            assert [x["giai_doan"] for x in b["nut"]] == ["S1", "S4", "S5", "S5", "S6", "S7", "S7", "S8"]
+            assert b["buoi"] == {"so": 1, "tong": 1, "tu": 0, "den": 2, "het_khoa": True}
             k = await tool(c, tok, "check_answer", {"lesson": "EN-T", "node_id": "n01", "learner_said": "A table for three"})
             assert k["structuredContent"]["ket_qua"] == "sai" and k["structuredContent"]["loi_thuong_gap"]
             k = await tool(c, tok, "check_answer", {"lesson": "EN-T", "node_id": "n01", "learner_said": "A table for two, please"})
@@ -344,11 +348,14 @@ def test_buoi_hoc_ghi_vao_kho_chung(ung_dung):
             assert so_lieu.hanh_trinh(hv)["hoc_vien"] == "Bé An"
 
             # không truyền lesson = học tiếp bài gần nhất; list_lessons xếp bài đó lên đầu
-            assert (await tool(c, tok, "start_lesson"))["structuredContent"]["vi_tri"] == 1
+            r = (await tool(c, tok, "start_lesson"))["structuredContent"]
+            assert r["san_pham"]["ma"] == "EN-T" and r["vi_tri"] == 0 and r["buoi"]["so"] == 1
             assert (await tool(c, tok, "list_lessons"))["structuredContent"]["bai"][0]["ma"] == "EN-T"
             # đổi bài giữa cuộc trò chuyện: không phải kết nối lại
             b = (await tool(c, tok, "start_lesson", {"lesson": "EN-KS"}))["structuredContent"]
             assert b["san_pham"]["ma"] == "EN-KS" and b["vi_tri"] == 0
+            # chọn khoá theo TÊN (bỏ dấu, không phân biệt hoa thường, khớp chứa)
+            assert (await tool(c, tok, "start_lesson", {"lesson": "khach SAN"}))["structuredContent"]["san_pham"]["ma"] == "EN-KS"
             s = await tool(c, tok, "save_progress", {"lesson": "EN-T", "idempotency_key": "khoa-0002",
                                                      "attempts": [{"node_id": "n02", "learner_said": "menu"}]})
             assert s["structuredContent"]["xong"] is False       # model khai đúng cũng vô ích: server chấm lại
@@ -511,7 +518,7 @@ def test_start_lesson_mo_buoi_lan_dau_va_hoc_tiep(ung_dung):
                                                  "attempts": [{"node_id": "n01", "learner_said": "A table for two, please"}]})
             r = await tool(c, tok, "start_lesson", {"lesson": "EN-T"})
             b = r["structuredContent"]
-            assert b["vi_tri"] == 1 and b["kieu_mo_buoi"] == "hoc_tiep" and "câu 2" in b["mo_buoi"]
+            assert b["vi_tri"] == 0 and b["kieu_mo_buoi"] == "hoc_tiep" and "câu 2" in b["mo_buoi"]
             assert "học TIẾP" in b["cach_day"] and "câu 2" in r["content"][0]["text"]
     chay(f())
 
@@ -730,7 +737,7 @@ def test_check_answer_khong_node_id_dung_nut_hien_tai(ung_dung):
             r = await tool(c, tok, "check_answer", {"lesson": "EN-T", "answer": "A table for two, please"})
             assert not r["isError"] and r["structuredContent"]["node_id"] == "n01" and r["structuredContent"]["ket_qua"] == "dung"
             s = (await tool(c, tok, "start_lesson", {"lesson": "EN-T"}))["structuredContent"]
-            assert s["vi_tri"] == 1                 # #85: con trỏ phiên (đã đúng n01 chưa lưu) → câu 2
+            assert s["vi_tri"] == 0 and s["buoi"]["so"] == 1     # #85: con trỏ phiên (đã đúng n01 chưa lưu) vẫn trong buổi 1
             # học tới câu 2 thì nút hiện tại là n02 — cùng chỗ start_lesson báo
             hv = kho.hv_tu_ma(ma)[0]
             ban = s["ban"]
@@ -739,7 +746,7 @@ def test_check_answer_khong_node_id_dung_nut_hien_tai(ung_dung):
             s = (await tool(c, tok, "start_lesson", {"lesson": "EN-T"}))["structuredContent"]
             r = await tool(c, tok, "check_answer", {"lesson": "EN-T", "learner_said": "The menu, please"})
             k = r["structuredContent"]
-            assert k["node_id"] == s["nut"][s["vi_tri"]]["id"] == "n02" and k["ket_qua"] == "dung"
+            assert k["node_id"] == "n02" and k["ket_qua"] == "dung"     # câu MỚI kế tiếp, cùng chỗ nut_i đã lưu báo
             ts = {t["name"]: t for t in (await goi(c, tok, "tools/list")).json()["result"]["tools"]}
             assert "node_id" not in ts["check_answer"]["inputSchema"].get("required", [])
     chay(f())
@@ -758,7 +765,8 @@ def test_check_answer_khong_node_id_hoc_thu(ung_dung):
                 return (await rpc(c, t, "tools/call", {"name": ten, "arguments": a}, duong="/mcp-soan")).json()["result"]
             s = (await goi_tool("start_lesson", lesson="EN-GV-NHAP"))["structuredContent"]
             r = await goi_tool("check_answer", lesson="EN-GV-NHAP", answer="A table for two, please")
-            assert not r["isError"] and r["structuredContent"]["node_id"] == s["nut"][s["vi_tri"]]["id"] == "n01"
+            assert s["nut"][0]["id"] == "chao"
+            assert not r["isError"] and r["structuredContent"]["node_id"] == "n01"
             assert r["structuredContent"]["ket_qua"] == "dung"
     chay(f())
 
@@ -771,7 +779,7 @@ GT5 = {"ten": "Năm câu", "ket": "Xong!", "nut": [
 _CAU = ["Word number one", "Word number two", "Word number three", "Word number four", "Word number five"]
 
 
-def test_check_answer_bao_luu_ngay_moi_3_cau_va_cuoi_bai(ung_dung):
+def test_check_answer_bao_luu_ngay_moi_3_cau_va_cuoi_buoi(ung_dung):
     kho.ghi_sp({"ma": "EN-5", "ten": "Năm câu", "giaotrinh": GT5})
     kho.xuat_ban("EN-5")
 
@@ -787,7 +795,7 @@ def test_check_answer_bao_luu_ngay_moi_3_cau_va_cuoi_bai(ung_dung):
             r1, r2 = await ca(0), await ca(1)
             assert not r1["structuredContent"]["luu_ngay"] and not r2["structuredContent"]["luu_ngay"]
             assert "save_progress" not in r2["content"][0]["text"]
-            r3 = await ca(2)                       # 3 câu đạt chưa lưu ⇒ lưu ngay, câu 1 đến câu 3
+            r3 = await ca(2)                       # 3 câu mới đạt chưa lưu ⇒ lưu ngay, câu 1 đến câu 3
             assert r3["structuredContent"]["luu_ngay"] is True
             assert "từ câu 1 đến câu 3" in r3["content"][0]["text"] and "save_progress" in r3["content"][0]["text"]
             sai = await tool(c, tok, "check_answer", {"lesson": "EN-5", "node_id": "m4", "learner_said": "banana"})
@@ -795,11 +803,11 @@ def test_check_answer_bao_luu_ngay_moi_3_cau_va_cuoi_bai(ung_dung):
             luot = [{"node_id": f"m{i + 1}", "learner_said": _CAU[i]} for i in range(3)]
             s = (await tool(c, tok, "save_progress", {"lesson": "EN-5", "attempts": luot}))["structuredContent"]
             assert s["da_luu"] and s["vi_tri_tiep"] == 3
-            r4 = await ca(3)                       # đếm lại từ mốc đã lưu: mới 1 câu
-            assert not r4["structuredContent"]["luu_ngay"]
-            r5 = await ca(4)                       # câu cuối ⇒ luôn báo, từ câu 4 đến câu 5
-            assert r5["structuredContent"]["luu_ngay"] is True and r5["structuredContent"]["het_bai"]
-            assert "từ câu 4 đến câu 5" in r5["content"][0]["text"]
+            # câu MỚI cuối của BUỔI 1 (m4; câu 5 thuộc buổi 2) ⇒ báo lưu, nhưng dặn làm tiếp S7/S8 rồi mới lưu
+            r4 = await ca(3)
+            assert r4["structuredContent"]["luu_ngay"] is True and not r4["structuredContent"]["het_bai"]
+            assert "S7/S8" in r4["content"][0]["text"] and "từ câu 4 đến câu 4" in r4["content"][0]["text"]
+            assert r4["structuredContent"]["node_id_ke"] == "m4~mo"
             ts = (await tool(c, tok, "start_lesson", {"lesson": "EN-5"}))["structuredContent"]
             assert "luu_ngay" in ts["cach_day"]
             assert "KỂ CẢ lượt sai" in ts["cach_day"] and "KỂ CẢ lượt sai" in r3["content"][0]["text"]  # #87
@@ -848,7 +856,7 @@ def test_khong_node_id_khong_save_cham_dung_nut_lan_luot(ung_dung):
                 assert not r["isError"]
                 return r
             s = await tool(c, tok, "start_lesson", {"lesson": "EN-5"})
-            assert "node_id=m1" in s["content"][0]["text"]
+            assert "node_id=chao" in s["content"][0]["text"]          # nút đầu của buổi là S1
             r1 = await ca(learner_said=_CAU[0])
             r2 = await ca(learner_said=_CAU[1])
             sai = await ca(learner_said="banana")          # sai: không nhích, lượt sau vẫn node m3
@@ -861,21 +869,37 @@ def test_khong_node_id_khong_save_cham_dung_nut_lan_luot(ung_dung):
             assert "node_id=m2" in r1["content"][0]["text"]
             assert [r["structuredContent"]["luu_ngay"] for r in (r1, r2, r3)] == [False, False, True]
             assert "từ câu 1 đến câu 3" in r3["content"][0]["text"]
-            assert kho.doc_td(kho.hv_tu_ma(ma_cua("Bé Na"))[0], "EN-5")["nut_i"] == 0        # chưa lưu gì
-            # start_lesson giữa chừng báo đúng câu đang học
+            hv = kho.hv_tu_ma(ma_cua("Bé Na"))[0]
+            assert kho.doc_td(hv, "EN-5")["nut_i"] == 0        # chưa lưu gì
+            # start_lesson giữa chừng: vẫn buổi 1 (câu đạt chưa lưu không đẩy sang buổi sau)
             s = (await tool(c, tok, "start_lesson", {"lesson": "EN-5"}))
-            assert s["structuredContent"]["vi_tri"] == 3 and "node_id=m4" in s["content"][0]["text"]
+            assert s["structuredContent"]["buoi"]["so"] == 1
             luot = [{"node_id": f"m{i + 1}", "learner_said": _CAU[i]} for i in range(3)]
             sv = (await tool(c, tok, "save_progress", {"lesson": "EN-5", "attempts": luot}))["structuredContent"]
             assert sv["da_luu"] and sv["vi_tri_tiep"] == 3
-            r4 = await ca(learner_said=_CAU[3])            # sau khi lưu vẫn đúng nút, không luu_ngay
-            assert r4["structuredContent"]["node_id"] == "m4" and not r4["structuredContent"]["luu_ngay"]
-            r5 = await ca(learner_said=_CAU[4])
-            assert r5["structuredContent"]["node_id"] == "m5" and r5["structuredContent"]["node_id_ke"] == ""
-            assert r5["structuredContent"]["luu_ngay"] and "từ câu 4 đến câu 5" in r5["content"][0]["text"]
-            assert "node_id=" not in r5["content"][0]["text"]
+            r4 = await ca(learner_said=_CAU[3])            # sau khi lưu vẫn đúng nút (câu mới cuối của buổi)
+            assert r4["structuredContent"]["node_id"] == "m4" and r4["structuredContent"]["luu_ngay"]
+            # đã qua hết câu mới: bỏ node_id thì nút ngay sau câu mới cuối (S6)
+            r = await ca(learner_said="Word number four")
+            assert r["structuredContent"]["node_id"] == "m4~mo"
+            for nid, noi in [("m1~kiem", "Word number one"), ("m4~kiem", "Word number four")]:
+                r = await ca(node_id=nid, learner_said=noi)
+                assert r["structuredContent"]["ket_qua"] == "dung" and not r["structuredContent"]["luu_ngay"]
+            r = await ca(node_id="tong-ket", learner_said="See you next time!")      # S8: hết buổi 1
+            assert r["structuredContent"]["het_bai"] and r["structuredContent"]["luu_ngay"] and not r["structuredContent"]["het_khoa"]
+            assert r["structuredContent"]["node_id_ke"] == "" and "HẾT BUỔI 1/2" in r["content"][0]["text"]
             sv = (await tool(c, tok, "save_progress", {"lesson": "EN-5", "attempts": [
-                {"node_id": f"m{i + 1}", "learner_said": _CAU[i]} for i in (3, 4)]}))["structuredContent"]
+                {"node_id": "m4", "learner_said": _CAU[3]}, {"node_id": "m4~kiem", "learner_said": "Word number four"},
+                {"node_id": "tong-ket", "learner_said": "See you next time!"}]}))["structuredContent"]
+            assert sv["vi_tri_tiep"] == 4 and sv["xong"] is False and sv["so_luot_moi"] == 2    # tổng hợp bị bỏ
+            s = (await tool(c, tok, "start_lesson", {"lesson": "EN-5"}))["structuredContent"]    # buổi 2/2
+            assert s["buoi"] == {"so": 2, "tong": 2, "tu": 4, "den": 5, "het_khoa": True}
+            assert [x["id"] for x in s["nut"]] == ["chao", "m4~goi_nho", "tu-moi", "m5", "m5~mo", "m5~kiem", "tong-ket"]
+            r5 = await ca(learner_said=_CAU[4])            # bỏ node_id: câu mới kế tiếp
+            assert r5["structuredContent"]["node_id"] == "m5" and r5["structuredContent"]["node_id_ke"] == "m5~mo"
+            assert r5["structuredContent"]["luu_ngay"] and "S7/S8" in r5["content"][0]["text"]
+            sv = (await tool(c, tok, "save_progress", {"lesson": "EN-5", "attempts": [
+                {"node_id": "m5", "learner_said": _CAU[4]}]}))["structuredContent"]
             assert sv["xong"]
             r = await ca(learner_said=_CAU[0])             # bài đã xong → học lại từ đầu, con trỏ cũ không dính
             assert r["structuredContent"]["node_id"] == "m1"
@@ -913,7 +937,7 @@ def test_khong_node_id_khong_save_hoc_thu(ung_dung):
                 {"node_id": f"m{i + 1}", "learner_said": _CAU[i]} for i in range(3)]))["structuredContent"]
             assert sv["vi_tri_tiep"] == 3
             r = (await goi_tool("check_answer", lesson="EN-GV-5", answer=_CAU[3]))["structuredContent"]
-            assert r["node_id"] == "m4" and not r["luu_ngay"]
+            assert r["node_id"] == "m4" and r["luu_ngay"]        # câu mới cuối của buổi 1
     chay(f())
 
 
@@ -959,16 +983,15 @@ def test_start_preview_reset_xoa_con_tro_phien(ung_dung):
             await goi_tool("start_lesson", lesson="EN-GV-NHAP")
             r = await goi_tool("check_answer", lesson="EN-GV-NHAP", answer="A table for two, please")
             assert r["structuredContent"]["ket_qua"] == "dung"
-            s = (await goi_tool("start_lesson", lesson="EN-GV-NHAP"))["structuredContent"]
-            assert s["vi_tri"] == 1                              # con trỏ đang sống
+            r = await goi_tool("check_answer", lesson="EN-GV-NHAP", answer="x")
+            assert r["structuredContent"]["node_id"] == "n02"    # con trỏ đang sống: câu mới kế tiếp
             assert not (await goi_tool("start_preview", course="EN-GV-NHAP"))["isError"]
-            s = (await goi_tool("start_lesson", lesson="EN-GV-NHAP"))["structuredContent"]
-            assert s["vi_tri"] == 0
             r = await goi_tool("check_answer", lesson="EN-GV-NHAP", answer="A table for two, please")
-            assert r["structuredContent"]["node_id"] == "n01"
+            assert r["structuredContent"]["node_id"] == "n01"    # đặt lại: về câu đầu
             # reset=false thì giữ nguyên chỗ học
             assert not (await goi_tool("start_preview", course="EN-GV-NHAP", reset=False))["isError"]
-            assert (await goi_tool("start_lesson", lesson="EN-GV-NHAP"))["structuredContent"]["vi_tri"] == 1
+            r = await goi_tool("check_answer", lesson="EN-GV-NHAP", answer="x")
+            assert r["structuredContent"]["node_id"] == "n02"
     chay(f())
 
 

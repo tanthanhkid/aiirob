@@ -23,7 +23,10 @@ có/không, kèm tối đa 2 việc khác trong `goi_y`. Giáo viên đồng ý 
 4. Dịch: gọi `get_translation_todo`, tự dịch, rồi `save_translation`. Gọi `approve_language` chỉ khi
    giáo viên đồng ý và có quyền `duyet_dich`.
 5. Học thử: gọi `start_preview`, rồi dạy chính giáo viên như dạy học viên, theo skill
-   `hoc-theo-khoa` (`start_lesson` → `get_step` → `render_page`).
+   `hoc-theo-khoa` (`start_lesson` → `get_step` → `render_page`). Giáo viên hỏi có khoá nào của mình thì
+   `list_courses`; muốn chọn khoá để học thử thì `list_lessons` rồi đọc ĐỦ tên mọi khoá (không bịa, không
+   bớt), họ nói tên khoá thì `start_lesson` với `lesson` = tên hoặc mã. Bài luyện nói học thử đi đúng
+   thứ tự các nút của buổi (S1..S8), hết S8 là hết buổi.
 6. Thẩm định:
    - Gọi `review_course` rồi làm đúng `cach_tham_dinh`: tự giải từng điểm kiểm trước khi nhìn đáp án,
      ghi bằng chứng cụ thể cho từng tiêu chí.

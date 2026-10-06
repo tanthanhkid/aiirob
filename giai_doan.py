@@ -114,6 +114,29 @@ class DieuPhoi:
             return None
         return self.nut_hien_tai()
 
+    def nhay_toi(self, i: int) -> bool:
+        """Đi thẳng tới nút `i` (nối lại giữa buổi): đặt đúng giai đoạn + vị trí trong giai đoạn,
+        `da_luot`/`da_qua` như thể đã đi từ đầu tới đó. Không log từng giai đoạn (một dòng thôi).
+        Nút không có / thuộc giai đoạn bị bỏ → False, trạng thái giữ nguyên."""
+        if not 0 <= i < len(self.nut_ds):
+            return False
+        g = cua_nut(self.nut_ds[i])
+        ds = self._con_nut(g)
+        if i not in ds:
+            return False
+        da_luot, da_qua = 0, []
+        for gg in THU_TU[:THU_TU.index(g)]:
+            truoc = self._con_nut(gg)
+            if truoc:
+                da_luot += len(truoc)
+                da_qua.append(gg)
+        self.i_gd = THU_TU.index(g)
+        self.trong_gd = ds.index(i)
+        self.da_luot = da_luot + self.trong_gd
+        self.da_qua = da_qua + [g]
+        self.log("GIAI_DOAN", f"nhảy tới {g} ({TEN[g]})", f"nút thứ {self.trong_gd + 1}/{len(ds)}")
+        return True
+
     # ---- nghiệm thu buổi -------------------------------------------------
 
     def hop_le(self) -> tuple[bool, str]:

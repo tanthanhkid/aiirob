@@ -107,3 +107,30 @@ ChatGPT rồi gọi MCP, kiểm tiến độ ghi vào đúng kho /admin đọc).
 Hướng dẫn server và hai SKILL.md: tin nhắn đầu là chào/mơ hồ → `who_am_i` → chào ngắn + hỏi `loi_mo`;
 người dùng «ừ/ok/dạ/học đi» thì làm luôn (`start_lesson`…), không hỏi lại. Kiểm tay trên ChatGPT thật:
 chat mới «@AiiRob chào cô» phải ra đề xuất cụ thể, «dạ» vào bài luôn (đã thử thật 04/10: đạt, kể cả không gõ @AiiRob).
+
+## Chọn khoá theo tên + khuôn buổi 8 giai đoạn cho bài nói (Sprint 1, góp ý Khang 05/10)
+
+Hợp đồng: `docs/khuon-buoi.md` (mục Nhóm C); lõi thuần: `khuon_buoi.py`.
+
+**(a) Chọn khoá.** `start_lesson.lesson` nhận MÃ hoặc TÊN khoá (bỏ dấu, không phân biệt hoa thường, khớp chứa;
+`loi_day.chon_khoa`). Nhiều khoá khớp → lỗi thường liệt kê các khoá khớp; không khớp → lỗi thường liệt kê TẤT CẢ
+khoá được học. Mã đúng chính xác đi đường cũ (không liệt kê thêm mỗi lượt `check_answer`). `list_lessons` trả thêm
+`so_buoi` / `buoi_hien_tai` (0 = chưa học; khoá kiến thức 0/0) và text đánh số ĐỦ mọi khoá: «1. Tên (mã) — buổi x/y».
+Số buổi tính bằng cách đọc giáo trình đã ghim của học viên (`mcp_hoc.buoi_cua_bai`) chứ không ước từ `so_nut`:
+`chia_buoi` phụ thuộc `chu_de` và giáo trình khai sẵn `giai_doan` (= một buổi), nên ceil(so_nut/4) sai đúng ở hai loại
+đó; chỉ `list_lessons` đọc (vài khoá nói), `ds_bai` vẫn không đụng giáo trình.
+
+**(b) Khuôn buổi.** `start_lesson` (bài nói) trả `nut` = các nút của MỘT buổi (`khuon_buoi.dung_buoi`, mỗi nút có
+`giai_doan` S1..S8 và `vai`), `buoi` = `{so, tong, tu, den, het_khoa}`, `vi_tri` = 0, `ket` = lời kết khoá hoặc
+«Xong buổi x/y!». `check_answer` chấm id buổi (`n04~kiem`, `chao`, `tu-moi`, `tong-ket`; `khuon_buoi.tim_nut`), báo
+`node_id_ke`/`nut_ke` theo thứ tự buổi, `het_bai` = hết S8 (`het_khoa` nếu cũng hết khoá). Con trỏ phiên (#85) chỉ nhích
+theo nút MỚI (id gốc trong `[buoi.tu, buoi.den)`); `luu_ngay` bật khi xong câu mới cuối của buổi (text: làm tiếp S7/S8 rồi
+`save_progress`), khi ≥ 3 câu mới chưa lưu, và khi hết buổi. `save_progress` quy `n04~kiem` về `n04` (ghi lượt/Leitner
+theo id gốc) nhưng bản sao ôn KHÔNG làm nhích tiến độ; nút tổng hợp bị bỏ hẳn; xong khoá chỉ khi tới cuối giáo trình gốc.
+Buổi neo vào câu đạt cuối nếu còn câu chưa lưu (`mcp_hoc._neo`), nên save sớm ở câu mới cuối không làm S7/S8 nhảy sang buổi sau.
+Khoá kiến thức không đổi.
+
+**⚠ Refresh tools** (đổi mô tả/schema): `list_lessons` (mô tả + `so_buoi`, `buoi_hien_tai`), `start_lesson` (mô tả, `lesson` nhận
+tên/mã, độ dài tối đa 80, output thêm `buoi` và `giai_doan`/`vai` ở mỗi nút), `check_answer` (mô tả, output thêm `het_khoa`, mô tả
+`het_bai`/`luu_ngay`/`node_id_ke`), `save_progress` (mô tả), `who_am_i` (mô tả), và hướng dẫn server (`instructions`). Hai SKILL.md
+đổi (chọn khoá, khuôn buổi) nên phải upload lại gói plugin bằng tay (tăng `version` trong `plugin.json`) rồi Refresh tools.

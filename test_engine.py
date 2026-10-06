@@ -637,3 +637,198 @@ def test_buoi_on_tap_khong_nap_va_khong_bi_dem_vao_buoi_chinh():
 def test_server_mo_buoi_khi_khong_tiep_va_nap_lai_khi_tiep():
     nguon = open("server.py", encoding="utf-8").read()
     assert "if not tiep:\n                kho.mo_buoi(" in nguon and "nap_lai=bool(tiep)" in nguon
+
+
+# ---------------------------------------------------------------- khuôn buổi 8 giai đoạn (docs/khuon-buoi.md, nhóm B)
+
+import khuon_buoi  # noqa: E402
+
+
+def _pb(nut_i=0, hv="an", ma="EN-8", ban=1, tiep=False, **kw):
+    """Làm như server: dựng buổi, lưu `buoi_dang`, Phien nhận `gt_buoi` (tiep → dùng lại bản đã lưu)."""
+    kho.ghim_ban(hv, ma, ban)
+    luu = kho.doc_buoi(hv, ma, ban) if tiep else None
+    if luu:
+        gt, tu, da_qua = luu["gt"], luu["i"], luu["da_qua"]
+    else:
+        kho.mo_buoi(hv, ma)
+        gt, tu, da_qua = khuon_buoi.dung_buoi(GT8, nut_i, kho.den_han_on(hv, ma)), 0, []
+        kho.ghi_buoi(hv, ma, {"gt": gt, "i": 0, "ban": ban, "da_qua": []})
+    return engine.Phien(gt, bat_dau_tu=tu, hoc_vien=hv, ma_sp=ma, ban=ban, nap_lai=tiep, da_qua=da_qua, **kw)
+
+
+async def _noi_dung(p, n):
+    """Nói ĐÚNG câu mục tiêu của nút hiện tại, n lần → tin bot / kết thúc của lượt cuối."""
+    NHAN_GIA[0] = "dung"
+    cuoi = None
+    for _ in range(n):
+        cuoi = await p.luot(p.nut()["muc_tieu"])
+    return cuoi
+
+
+def test_buoi_1_tin_bot_co_giai_doan_ten_va_buoi():
+    async def m():
+        p = _pb()
+        bot0 = (await p.bat_dau())[0]
+        _, _, bot1, _, _, _ = await _noi_dung(p, 1)           # xong S1 → S4
+        return bot0, bot1, p
+    bot0, bot1, p = kich_ban(m)
+    assert (bot0["giai_doan"], bot0["ten_giai_doan"], bot0["buoi"]) == ("S1", khuon_buoi.TEN_GD["S1"], {"so": 1, "tong": 2})
+    # giai_doan/buoi là của nút bot đang MỜI nói (nút kế sau khi con trỏ nhích), cùng chỗ với `muc_tieu`
+    assert (bot1["giai_doan"], bot1["ten_giai_doan"], bot1["buoi"]) == ("S4", khuon_buoi.TEN_GD["S4"], {"so": 1, "tong": 2})
+    assert bot1["muc_tieu"] == p.nut()["muc_tieu"] and p.nut()["id"] == "tu-moi"
+
+
+def test_giao_trinh_phang_tin_bot_khong_co_truong_giai_doan():
+    async def m():
+        p = phien()
+        bot0 = (await p.bat_dau())[0]
+        NHAN_GIA[0] = "dung"
+        return bot0, (await p.luot("A table for two, please."))[2]
+    for bot in kich_ban(m):
+        assert not {"giai_doan", "ten_giai_doan", "buoi"} & set(bot)
+
+
+def test_khuon_buoi_ghi_luot_va_leitner_theo_id_goc_khong_ghi_nut_tong_hop():
+    async def m():
+        p = _pb(4)                                              # buổi 2: có S2 gợi nhớ n04~goi_nho
+        await p.bat_dau()
+        await _noi_dung(p, len(p.nut_ds))
+    kich_ban(m)
+    td = kho.doc_td("an", "EN-8")
+    ids = [l["nut"] for l in td["luot"]]
+    assert ids[0] == "chao" and ids[-1] == "tong-ket", "lượt của nút tổng hợp vẫn ghi lại, id riêng"
+    assert "n04" in ids and not any("~" in i for i in ids), "bản sao ôn ghi về id gốc"
+    leitner = {x["nut"] for x in td["on_tap"]}
+    assert leitner == {"n04", "n05", "n06", "n07", "n08"} & leitner and "n04" in leitner
+    assert not leitner & {"chao", "tu-moi", "tong-ket"} and not any("~" in i for i in leitner)
+    assert set(td["nang_luc"]) == leitner
+
+
+def test_khuon_buoi_tien_do_theo_vi_tri_goc_va_xong_chi_khi_het_buoi_va_het_khoa():
+    async def m():
+        p = _pb()                                               # buổi 1/2: chưa hết khoá
+        await p.bat_dau()
+        thu = []
+        while p.i < len(p.nut_ds):
+            await _noi_dung(p, 1)
+            d = kho.doc_td("an", "EN-8")
+            thu.append((p.nut_ds[p.i - 1]["id"] if p.i else "", d["nut_i"], d["xong"], bool(d.get("buoi_dang"))))
+        return thu
+    thu = kich_ban(m)
+    nut_i = dict(((t[0], t[1]) for t in thu))
+    assert nut_i["tu-moi"] == 0 and nut_i["n01"] == 1 and nut_i["n03"] == 3
+    assert nut_i["n04"] == 4, "qua hết câu mới của buổi → buoi.den"
+    assert nut_i["tong-ket"] == 4 and all(not t[2] for t in thu), "hết buổi 1 chưa hết khoá: xong=False"
+    assert thu[-1][3] is False and all(t[3] for t in thu[:-1]), "hết buổi thì bỏ buoi_dang"
+
+    async def m2():                                              # buổi cuối (2/2): nối tiếp từ nut_i = 4
+        p = _pb(kho.doc_td("an", "EN-8")["nut_i"])
+        await p.bat_dau()
+        kq = await _noi_dung(p, len(p.nut_ds))
+        return p, kq
+    p, kq = kich_ban(m2)
+    d = kho.doc_td("an", "EN-8")
+    assert p.buoi["so"] == 2 and p.buoi["het_khoa"] and kq[4] is True
+    assert d["xong"] is True and d["nut_i"] == 8 and "buoi_dang" not in d
+
+
+def test_khuon_buoi_het_buoi_dung_loi_ket_cua_buoi():
+    async def m():
+        p = _pb()
+        await p.bat_dau()
+        await _noi_dung(p, len(p.nut_ds) - 1)
+        return p, await p.luot(p.nut()["muc_tieu"])
+    p, kq = kich_ban(m)
+    assert kq[4] is True and kq[2]["text"].endswith("Xong buổi 1/2! Buổi sau mình học tiếp nhé.")
+    assert kq[2]["muc_tieu"] == "" and "giai_doan" not in kq[2]
+
+
+def test_khuon_buoi_nut_ket_buoi_cuoi_dung_ket_goc():
+    async def m():
+        p = _pb(4)
+        await p.bat_dau()
+        await _noi_dung(p, len(p.nut_ds) - 1)
+        return await p.luot(p.nut()["muc_tieu"])
+    assert kich_ban(m)[2]["text"].endswith(GT8["ket"])
+
+
+def test_noi_lai_giua_buoi_tiep_dung_nut_va_giu_da_qua():
+    async def m():
+        p1 = _pb()
+        await p1.bat_dau()
+        await _noi_dung(p1, 5)                                  # chao, tu-moi, n01, n02, n03 → đang ở n04
+        d = kho.doc_td("an", "EN-8")
+        p2 = _pb(tiep=True)
+        return d, p1, p2
+    d, p1, p2 = kich_ban(m)
+    assert d["buoi_dang"]["i"] == 5 and d["buoi_dang"]["da_qua"] == [0, 1, 2]
+    assert p2.i == p1.i == 5 and p2.nut()["id"] == "n04"
+    assert p2.dp.gd_hien_tai() == "S5" and p2.dp.da_luot == 5
+    assert p2.da_qua_goc == {0, 1, 2}
+    assert [l["nut"] for l in p2.lich_su] == ["chao", "tu-moi", "n01", "n02", "n03"], "lịch sử buổi nạp lại"
+
+
+def test_noi_lai_roi_hoc_tiep_toi_het_buoi_tien_do_dung():
+    async def m():
+        p1 = _pb()
+        await p1.bat_dau()
+        await _noi_dung(p1, 4)
+        p2 = _pb(tiep=True)
+        await p2.bat_dau()
+        kq = None
+        while p2.i < len(p2.nut_ds):
+            kq = await _noi_dung(p2, 1)
+        return kq
+    assert kich_ban(m)[4] is True
+    d = kho.doc_td("an", "EN-8")
+    assert d["nut_i"] == 4 and d["xong"] is False and "buoi_dang" not in d
+    assert len([l for l in d["luot"] if l["nut"] == "n01"]) == 2, "n01 (S5) và n01~kiem (S7) đều ghi về id gốc"
+    assert not any("~" in l["nut"] for l in d["luot"])
+
+
+def test_nhay_toi_o_cac_giai_doan_khac_nhau():
+    b = khuon_buoi.dung_buoi(GT8, 4, ["n01"])
+    import giai_doan
+    dp = giai_doan.DieuPhoi(b["nut"])
+    for i in range(len(b["nut"])):
+        dp2 = giai_doan.DieuPhoi(b["nut"])
+        assert dp2.nhay_toi(i) and dp2.nut_hien_tai() == i
+        # từ đó đi tiếp phải ra ĐÚNG phần còn lại, y như đi từ đầu
+        con, k = [], dp2.nut_hien_tai()
+        while k is not None:
+            con.append(k)
+            k = dp2.xong_nut()
+        assert con == list(range(i, len(b["nut"])))
+        assert dp2.da_luot == len(b["nut"]) and dp2.hop_le()[0]
+    assert not dp.nhay_toi(99) and not dp.nhay_toi(-1)
+    assert dp.nut_hien_tai() == 0
+
+
+def test_khong_con_bo_qua_s3_theo_den_han_khoa_soan_san_co_nut_s3_chay_that():
+    gt = {"ten": "B1", "ket": "Hết.", "nut": [
+        {"id": f"b{k}", "giai_doan": g, "tinh_huong": "x", "bot": f"Hãy nói: Câu {k}.", "muc_tieu": f"Câu {k}.",
+         "chap_nhan": [], "loi_thuong_gap": []} for k, g in enumerate(["S1", "S3", "S5", "S7", "S8"])]}
+
+    async def m():
+        p = engine.Phien(gt, hoc_vien="an", ma_sp="EN-B1")       # học viên chưa có câu nào đến hạn ôn
+        NHAN_GIA[0] = "dung"
+        thu = [p.nut()["id"]]
+        for _ in range(4):
+            await p.luot(p.nut()["muc_tieu"])
+            thu.append(p.nut_ds[p.i]["id"] if p.i < len(p.nut_ds) else None)
+        return thu
+    assert kich_ban(m) == ["b0", "b1", "b2", "b3", "b4"], "S3 không bị bỏ nữa"
+
+
+def test_gt_co_giai_doan_khong_co_buoi_van_ghi_tien_do_nhu_cu():
+    """Test cũ dựng Phien(gt) trực tiếp: gt không có `buoi` → ghi `nut_i = i`, `xong` như trước."""
+    async def m():
+        p = engine.Phien({**GT, "nut": [{**n, "giai_doan": g} for n, g in zip(GT["nut"], ["S5", "S7"])]},
+                         hoc_vien="an", ma_sp="EN-X")
+        await p.bat_dau()
+        NHAN_GIA[0] = "dung"
+        await p.luot("A table for two, please.")
+        return kho.doc_td("an", "EN-X")
+    d = kich_ban(m)
+    assert d["nut_i"] == 1 and d["xong"] is False and "buoi_dang" not in d
