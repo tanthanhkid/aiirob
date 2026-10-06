@@ -57,6 +57,10 @@ SONG_ACCESS = 3600
 SONG_REFRESH = 90 * 86400
 SONG_CLIENT = 10 * 365 * 86400   # client DCR phải sống suốt đời kết nối, không thì ChatGPT báo invalid_client
 SAI_TOI_DA, KHOA_GIAY = 5, 15 * 60
+# Trần theo IP cho đường MÃ (mã học viên, mã lớp): cả lớp ngồi sau một NAT, 5 thì vài em gõ nhầm là
+# cả lớp bị khoá (#146). Mã 8 ký tự trên bảng 32 chữ = 32^8 tổ hợp, 20 lần / 15 phút vẫn vô nghĩa
+# với kẻ dò. Trần theo TÀI KHOẢN (mật khẩu) và theo IP của /admin, /giao-vien giữ SAI_TOI_DA.
+SAI_MA_IP = 20
 NHO_MA = 60                 # giây giữ kết quả "mã còn hiệu lực" trong RAM
 
 
@@ -376,11 +380,17 @@ def ip_cua(req: Request) -> str:
     return (req.headers.get("x-forwarded-for") or (req.client.host if req.client else "")).split(",")[0].strip()
 
 
-def bi_khoa(ip: str) -> bool:
-    return luu_tru.doc_so(f"sai_ma:ip:{bam(ip)}") >= SAI_TOI_DA
+def bi_khoa(ip: str, tran: int = SAI_TOI_DA) -> bool:
+    return luu_tru.doc_so(f"sai_ma:ip:{bam(ip)}") >= tran
 
 
-def ghi_sai(ip: str):
+def ghi_sai(ip: str, gt: str | None = None):
+    """Một lần sai. `gt` = giá trị vừa sai (mã đã chuẩn hoá): cùng một mã sai chỉ tính MỘT lần
+    trong cửa sổ khoá (#146). Trước đó một lần gõ nhầm bị đếm ba lần — `/ma/kiem` lúc gõ, `/authorize`
+    lúc bấm, rồi `/ma/kiem` lần nữa khi trang báo lỗi tải lại với mã cũ — nên sai 2 lần là khoá IP.
+    Kẻ dò thử mã KHÁC nhau mỗi lần nên vẫn bị đếm đủ."""
+    if gt is not None and not luu_tru.dat_neu_chua(f"sai_ma:da:{bam(ip)}:{bam(gt)}", KHOA_GIAY):
+        return
     luu_tru.dem(f"sai_ma:ip:{bam(ip)}", KHOA_GIAY)
 
 
@@ -407,14 +417,14 @@ def dat_nho(resp: Response, hv, mm: str | None = None) -> Response:
 
 async def kiem_ma(req: Request) -> Response:
     """POST /ma/kiem — trang đăng nhập gõ đủ 8 ký tự là hỏi ngay: đúng thì hiện tên, sai thì
-    báo trước khi bấm. Tính vào cùng bộ đếm dò mã với /authorize (5 lần sai / 15 phút / IP)."""
+    báo trước khi bấm. Tính vào cùng bộ đếm dò mã với /authorize (SAI_MA_IP mã sai khác nhau / 15 phút / IP)."""
     ip = ip_cua(req)
-    if bi_khoa(ip):
+    if bi_khoa(ip, SAI_MA_IP):
         return JSONResponse({"loi": "Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."}, 429)
     f = await req.form()
     hv, ly_do = kho.hv_tu_ma(str(f.get("ma", "")))
     if not hv:
-        ghi_sai(ip)
+        ghi_sai(ip, kho.chuan_ma(str(f.get("ma", ""))))
         return JSONResponse({"loi": ly_do}, 200)
     return JSONResponse({"ten": kho.ten_hv(hv)}, headers={"Cache-Control": "no-store"})
 
@@ -423,13 +433,13 @@ async def nho_ma(req: Request) -> Response:
     """POST /nho-ma — trang học viên gọi sau khi mã đúng, để lần kết nối ChatGPT trên CÙNG
     trình duyệt khỏi gõ lại mã."""
     ip = ip_cua(req)
-    if bi_khoa(ip):
+    if bi_khoa(ip, SAI_MA_IP):
         return JSONResponse({"ok": False}, 429)
     f = await req.form()
     ma = str(f.get("ma", ""))
     hv, _ = kho.hv_tu_ma(ma)
     if not hv:
-        ghi_sai(ip)
+        ghi_sai(ip, kho.chuan_ma(ma))
         return JSONResponse({"ok": False})
     return dat_nho(JSONResponse({"ok": True}), hv, dau_ma(ma))
 
@@ -469,26 +479,35 @@ async def uy_quyen(req: Request) -> Response:
             return HTMLResponse(trang.nhap_ma(y, loi="Không nhận ra bạn nữa. Đăng nhập lại nhé."), 400)
         return _cap_code(y, nho)
 
+    # Mọi trang báo lỗi dưới đây giữ `nho` (#147): gõ sai một lần ở form phụ từng làm mất luôn
+    # thẻ "Tiếp tục với tên …", phải tải lại trang mới thấy lại.
     ip = ip_cua(req)
-    if bi_khoa(ip):
-        return HTMLResponse(trang.nhap_ma(y, loi="Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."), 429)
+    if bi_khoa(ip, SAI_MA_IP):
+        return HTMLResponse(trang.nhap_ma(y, loi="Nhập sai nhiều lần. Chờ 15 phút rồi thử lại.", nho=nho), 429)
 
     if buoc == "tk":
         # #42: tài khoản + mật khẩu; vai do tài khoản quyết. Đếm sai theo IP VÀ theo tên đăng nhập —
         # chỉ theo IP thì kẻ dò đổi IP là dò tiếp một tài khoản mãi.
+        # Trần IP của đường MẬT KHẨU giữ SAI_TOI_DA, đếm ở khoá riêng: trần 20 của đường mã (#146) mà
+        # áp vào đây là dò kiểu "một mật khẩu, nhiều tài khoản" nhanh gấp 4.
         ten_dn = kho.chuan_ten_dn(str(q.get("ten_dn", "")))
+        if bi_khoa("tk-ip:" + ip):
+            return HTMLResponse(trang.nhap_ma(y, loi="Nhập sai nhiều lần. Chờ 15 phút rồi thử lại.",
+                                              ten_dn=ten_dn, cho="tk", nho=nho), 429)
         if bi_khoa("tk:" + ten_dn):
             return HTMLResponse(trang.nhap_ma(y, loi="Tài khoản này nhập sai nhiều lần. Chờ 15 phút rồi thử lại.",
-                                              ten_dn=ten_dn, cho="tk"), 429)
+                                              ten_dn=ten_dn, cho="tk", nho=nho), 429)
         tk = kho.dang_nhap_tk(ten_dn, str(q.get("mat_khau", "")))
         if not tk:
             ghi_sai(ip)
+            ghi_sai("tk-ip:" + ip)
             ghi_sai("tk:" + ten_dn)
-            return HTMLResponse(trang.nhap_ma(y, loi="Sai tên đăng nhập hoặc mật khẩu.", ten_dn=ten_dn, cho="tk"), 400)
+            return HTMLResponse(trang.nhap_ma(y, loi="Sai tên đăng nhập hoặc mật khẩu.", ten_dn=ten_dn, cho="tk",
+                                              nho=nho), 400)
         ai = {("gv" if tk["vai"] == "giao_vien" else "hv"): tk.get("gv") or tk.get("hv"),
               "mm": dau_tk(tk), "tk": tk["ten_dang_nhap"]}
         if not con_hieu_luc(ai):
-            return HTMLResponse(trang.nhap_ma(y, loi="Tài khoản đang bị khoá.", ten_dn=ten_dn, cho="tk"), 403)
+            return HTMLResponse(trang.nhap_ma(y, loi="Tài khoản đang bị khoá.", ten_dn=ten_dn, cho="tk", nho=nho), 403)
         return _cap_code(y, ai)
 
     if buoc == "lop":
@@ -496,8 +515,9 @@ async def uy_quyen(req: Request) -> Response:
         hv_moi, ly_do = kho.vao_lop(str(q.get("ma_lop", "")), str(q.get("ten", "")), str(q.get("lan", "")))
         if not hv_moi:
             if ly_do == "Mã lớp không đúng":
-                ghi_sai(ip)
-            return HTMLResponse(trang.nhap_ma(y, loi=ly_do, cho="lop", giu={"ma_lop": q.get("ma_lop", ""), "ten": q.get("ten", "")}), 400)
+                ghi_sai(ip, "lop:" + kho.chuan_ma(str(q.get("ma_lop", ""))))
+            return HTMLResponse(trang.nhap_ma(y, loi=ly_do, cho="lop", nho=nho,
+                                              giu={"ma_lop": q.get("ma_lop", ""), "ten": q.get("ten", "")}), 400)
         ai = {"hv": hv_moi["id"], "mm": dau_ma(hv_moi["ma"])}
         url = y["redirect_uri"] + ("&" if "?" in y["redirect_uri"] else "?") + urllib.parse.urlencode(_tham_code(y, ai))
         # Không chuyển thẳng về ChatGPT: học viên phải THẤY mã cá nhân một lần, không thì lần sau
@@ -513,8 +533,8 @@ async def uy_quyen(req: Request) -> Response:
     gv = kho.doc_gv(ma) if len(kho.chuan_ma(ma)) == 10 else None
     if gv and gv.get("trang_thai") == "hoat_dong":
         return _cap_code(y, {"gv": gv["id"], "mm": dau_ma(gv["ma"])})
-    ghi_sai(ip)
-    return HTMLResponse(trang.nhap_ma(y, loi=ly_do, cho="ma", giu={"ma": ma}), 400)
+    ghi_sai(ip, kho.chuan_ma(ma))
+    return HTMLResponse(trang.nhap_ma(y, loi=ly_do, cho="ma", nho=nho, giu={"ma": ma}), 400)
 
 
 # ---------------------------------------------------------------- /token

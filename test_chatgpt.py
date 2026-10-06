@@ -186,9 +186,17 @@ def test_ma_sai_va_khoa_tam(ung_dung):
             cid = (await dang_ky(c)).json()["client_id"]
             _, chal = pkce()
             q = _q(cid, chal)
-            for _ in range(5):
-                r = await c.post("/authorize", data={**q, "buoc": "ma", "ma": "ZZZZ-ZZZZ"})
+            import oauth
+            # #146: CÙNG một mã sai gửi nhiều lần (qua /ma/kiem rồi /authorize) chỉ tính một lần
+            for _ in range(oauth.SAI_MA_IP + 3):
+                await c.post("/ma/kiem", data={"ma": "ZZZZ-ZZZZ"})
+                r = await c.post("/authorize", data={**q, "buoc": "ma", "ma": "zzzzzzzz"})
                 assert r.status_code == 400 and "không đúng" in r.text
+            # mã KHÁC nhau thì đếm đủ: tới trần là khoá
+            for i in range(oauth.SAI_MA_IP - 1):
+                khac = "ZZZZ" + "".join("ABCDEFGHJK"[int(x)] for x in f"{i:04d}")
+                r = await c.post("/authorize", data={**q, "buoc": "ma", "ma": khac})
+                assert r.status_code == 400
             r = await c.post("/authorize", data={**q, "buoc": "ma", "ma": ma})
             assert r.status_code == 429          # đúng mã cũng bị chặn khi IP đang bị khoá
     chay(f())

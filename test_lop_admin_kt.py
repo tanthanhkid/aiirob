@@ -63,7 +63,10 @@ def test_hoc_vien_tu_vao_lop_bang_ma_lop(ung_dung_kt):
 def test_dem_cho_nguyen_tu_khi_hai_nguoi_cung_bam(ung_dung_kt):
     lop = kho.tao_lop("Lớp một chỗ", ["TC-CB"], so_cho=1)
     kq = [kho.vao_lop(lop["ma"], f"Người {i}") for i in range(3)]
-    assert sum(1 for hv, _ in kq if hv) == 1 and kho.doc_lop(lop["ma"])["da_dung"] == 3
+    d = kho.doc_lop(lop["ma"])
+    assert sum(1 for hv, _ in kq if hv) == 1 and d["da_dung"] == 1 and d["tu_choi"] == 2
+    kho.sua_lop(lop["ma"], so_cho=2)                 # #149: nâng 1 chỗ là vào được ngay 1 người
+    assert kho.vao_lop(lop["ma"], "Người mới")[0]
 
 
 def test_bam_dup_vao_lop_khong_tao_hai_hoc_vien(ung_dung_kt):
@@ -106,7 +109,7 @@ def test_loi_dang_nhap_nam_trong_dung_form_va_giu_gia_tri(ung_dung_kt):
         async with khach(ung_dung_kt) as c:
             q = _q((await dang_ky(c)).json()["client_id"], pkce()[1])
             trong = (await c.get("/authorize", params=q)).text
-            assert "autofocus" not in trong and "aria-invalid" not in trong        # chưa lỗi: không bật bàn phím
+            assert "autofocus" not in trong and 'aria-invalid="true"' not in trong        # chưa lỗi: không bật bàn phím
 
             t = (await c.post("/authorize", data={**q, "buoc": "ma", "ma": "ZZZZ-ZZZZ"})).text
             k = _form(t, "ma")
@@ -142,6 +145,83 @@ def test_trang_giao_vien_giu_ten_dang_nhap_khi_sai(ung_dung_kt):
             assert "Sai tên đăng nhập hoặc mật khẩu giáo viên." in t and 'value="hv-mot"' in t
         t = tc.post("/giao-vien", data={"ma": "SAIS-AISAI"}).text
         assert "Mã giáo viên không đúng." in t and "<details open>" in t
+
+
+def test_lan_khong_tra_nguoi_cu_khi_lech_lop_ten_va_lan_hong_khong_giu_dau(ung_dung_kt):
+    # #149: gửi lại cùng `lan` mà đổi tên = người mới; lượt hỏng (lớp đủ chỗ) không giữ dấu `lan`
+    lop = kho.tao_lop("Lớp lan", ["TC-CB"], so_cho=5)
+    a, _ = kho.vao_lop(lop["ma"], "Bé An", lan="lan-a")
+    b, _ = kho.vao_lop(lop["ma"], "Bé Bình", lan="lan-a")
+    assert a and b and a["id"] != b["id"] and b["ten"] == "Bé Bình"
+    day = kho.tao_lop("Lớp đầy", ["TC-CB"], so_cho=1)
+    assert kho.vao_lop(day["ma"], "Người một")[0]
+    assert kho.vao_lop(day["ma"], "Người hai", lan="lan-b") == (None, "Lớp đã đủ chỗ")
+    assert kho.vao_lop(day["ma"], "Người hai", lan="lan-b") == (None, "Lớp đã đủ chỗ")   # không phải "đang xử lý"
+
+
+def test_trang_dang_nhap_vong_3(ung_dung_kt):
+    # #146 mã sai không tính nhiều lần, #147 giữ thẻ nhớ khi lỗi, #148 [hidden] thắng display:flex,
+    # #150 viền ô sai, placeholder không giả làm mã
+    import oauth
+    import luu_tru
+    ma = kho.tao_hv("Bé Nhớ")["ma"]
+
+    async def f():
+        async with khach(ung_dung_kt) as c:
+            q = _q((await dang_ky(c)).json()["client_id"], pkce()[1])
+            for _ in range(3):
+                assert "loi" in (await c.post("/ma/kiem", data={"ma": "ZZZZ-ZZZZ"})).json()
+                await c.post("/authorize", data={**q, "buoc": "ma", "ma": "ZZZZ-ZZZZ"})
+            assert luu_tru.doc_so(f"sai_ma:ip:{oauth.bam(oauth.ip_cua(_Gia()))}") == 1
+
+            await c.post("/nho-ma", data={"ma": ma})
+            for buoc, them in (("ma", {"ma": "ZZZZ-ZZZZ"}), ("tk", {"ten_dn": "khongco", "mat_khau": "x"}),
+                               ("lop", {"ma_lop": "QQQQ-QQQQ", "ten": "X"})):
+                t = (await c.post("/authorize", data={**q, "buoc": buoc, **them})).text
+                assert "Tiếp tục với tên Bé Nhớ" in t, buoc
+            assert "[hidden]{display:none!important}" in t and ".o[aria-invalid=true]{border-color" in t
+            assert 'placeholder="ABCD' not in t
+    chay(f())
+
+
+class _Gia:
+    """Request giả cho `oauth.ip_cua`: httpx ASGITransport đặt client = 127.0.0.1."""
+    headers = {}
+
+    class client:
+        host = "127.0.0.1"
+
+
+def test_duong_mat_khau_giu_tran_ip_5(ung_dung_kt):
+    # trần 20 của đường mã (#146) không được nới cho dò mật khẩu nhiều tài khoản từ một IP
+    import oauth
+
+    async def f():
+        async with khach(ung_dung_kt) as c:
+            q = _q((await dang_ky(c)).json()["client_id"], pkce()[1])
+            ma = [(await c.post("/authorize", data={**q, "buoc": "tk", "ten_dn": f"tk{i}", "mat_khau": "x"})).status_code
+                  for i in range(oauth.SAI_TOI_DA + 1)]
+            assert ma == [400] * oauth.SAI_TOI_DA + [429]
+    chay(f())
+
+
+def test_admin_va_giao_vien_bao_loi_dung_o(ung_dung_kt, monkeypatch):
+    # #150: /admin chỉ autofocus khi lỗi và ô có aria-invalid; /giao-vien giữ mã vừa gõ sai
+    from starlette.testclient import TestClient
+    monkeypatch.setenv("ADMIN_MAT_KHAU", "mat-khau-admin")
+    with TestClient(ung_dung_kt, base_url="https://testserver") as tc:
+        t = tc.get("/admin").text
+        assert "autofocus" not in t and 'aria-invalid="true"' not in t
+        t = tc.post("/admin/dang-nhap", data={"mk": "sai"}).text
+        assert 'aria-invalid="true" aria-describedby="loi" autofocus' in t
+        t = tc.post("/giao-vien", data={"ma": "SAISA-ISAIS"}).text
+        assert 'value="SAISA-ISAIS"' in t
+
+
+def test_quyen_rieng_tu_noi_dung_ve_mat_khau():
+    import trang_phu
+    assert "không hỏi email, số điện thoại hay mật khẩu" not in trang_phu.QUYEN_RIENG_TU
+    assert "bản băm" in trang_phu.QUYEN_RIENG_TU
 
 
 # ---------------------------------------------------------------- L3, L5: giáo viên, trang pháp lý

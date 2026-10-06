@@ -46,7 +46,7 @@ QUYEN_RIENG_TU = _khung("Quyền riêng tư", """
 <p class="phu">Áp dụng cho trang học AiiRob, trang quản trị, và ứng dụng giáo viên AI AiiRob trong các ứng dụng trò chuyện AI. Do AiiLab vận hành.</p>
 <h2>Chúng tôi lưu gì</h2>
 <ul>
-<li><b>Tên hiển thị</b> bạn hoặc người phụ trách lớp nhập, và <b>mã học viên</b> do hệ thống cấp. Chúng tôi không hỏi email, số điện thoại hay mật khẩu.</li>
+<li><b>Tên hiển thị</b> bạn hoặc người phụ trách lớp nhập, và <b>mã học viên</b> do hệ thống cấp. Nếu bạn đăng nhập bằng tài khoản, chúng tôi lưu <b>tên đăng nhập</b> và <b>bản băm</b> của mật khẩu (không lưu mật khẩu gốc). Chúng tôi không hỏi email hay số điện thoại.</li>
 <li><b>Tiến độ học</b>: khoá đang học, phần đang mở, các điểm kiểm đã đạt, và câu trả lời bạn nộp cho điểm kiểm (để chấm và để giáo viên xem lại).</li>
 <li><b>Trang học</b> giáo viên AI dựng cho bạn, và nội dung bạn gửi khi bấm "Báo nội dung sai". Trang được lưu để người soạn khoá kiểm tra nội dung.</li>
 <li><b>Ngôn ngữ</b> bạn hay học, để lần sau dạy đúng ngôn ngữ đó.</li>
@@ -85,8 +85,8 @@ DIEU_KHOAN = _khung("Điều khoản sử dụng", """
 """)
 
 
-def gv_dang_nhap(loi: str = "", ten_dn: str = "", cho: str = "") -> str:
-    """`cho` = "tk" | "ma": lỗi nằm trong đúng form đó, form mở, giữ tên đăng nhập (#47)."""
+def gv_dang_nhap(loi: str = "", ten_dn: str = "", cho: str = "", ma: str = "") -> str:
+    """`cho` = "tk" | "ma": lỗi nằm trong đúng form đó, form mở, giữ tên đăng nhập / mã (#47, #150)."""
     import trang_oauth as t
     cho = cho or ("tk" if loi and ten_dn else "")
     sai_tk, sai_ma = ("loi-tk" if cho == "tk" else ""), ("loi-ma" if cho == "ma" else "")
@@ -107,7 +107,8 @@ def gv_dang_nhap(loi: str = "", ten_dn: str = "", cho: str = "") -> str:
                 '<form method="post" action="/giao-vien">' + (t._bao(loi, "loi-ma") if sai_ma else "")
                 + '<label for="ma">Mã giáo viên</label>'
                 '<input id="ma" class="o ma" name="ma" required maxlength="20" autocomplete="off" '
-                f'autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK"{t._o("ma", sai_ma, "ma")}>'
+                f'autocapitalize="characters" spellcheck="false" placeholder="Nhập mã giáo viên" value="{_e(ma)}"'
+                f'{t._o("ma", sai_ma, "ma")}>'
                 '<button type="submit" data-cho="Đang kiểm mã…">Tiếp tục bằng mã</button></form>', cho == "ma")
         + '<p class="ghi">Tài khoản và mã giáo viên do quản trị viên cấp.</p>', tab="Giáo viên")
 

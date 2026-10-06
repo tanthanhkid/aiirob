@@ -1195,6 +1195,7 @@ def doc_lop(ma: str) -> dict | None:
     except Exception:
         return None
     d["da_dung"] = luu_tru.doc_so(f"lop_cho:{chuan_ma(ma)}")
+    d["tu_choi"] = luu_tru.doc_so(f"lop_tu_choi:{chuan_ma(ma)}")
     return d
 
 
@@ -1206,6 +1207,7 @@ def ds_lop() -> list[dict]:
         except Exception:
             continue
         d["da_dung"] = luu_tru.doc_so(f"lop_cho:{p.stem}")
+        d["tu_choi"] = luu_tru.doc_so(f"lop_tu_choi:{p.stem}")
         out.append(d)
     return sorted(out, key=lambda d: d.get("tao_luc", ""), reverse=True)
 
@@ -1281,9 +1283,23 @@ def vao_lop(ma_lop: str, ten: str, lan: str = "") -> tuple[dict | None, str]:
     if lan and not luu_tru.dat_neu_chua(f"vao_lan:{lan}", 600):
         cu = luu_tru.doc_tam(f"vao_hv:{lan}")
         hv = doc_hv(cu) if cu else None
-        return (hv, "") if hv else (None, "Lần bấm trước đang được xử lý. Chờ vài giây rồi thử lại.")
+        if not cu:
+            return None, "Lần bấm trước đang được xử lý. Chờ vài giây rồi thử lại."
+        # #149: chỉ trả người cũ khi form gửi lại đúng lớp và đúng tên. Lệch (người dùng sửa ô rồi
+        # gửi lại cùng form) là một lượt vào lớp mới, không phải bấm đúp.
+        if hv and lop["ma"] in (hv.get("lop") or []) and _gon(hv.get("ten") or "") == _gon(ten)[:60]:
+            return hv, ""
+        lan = ""
     so = luu_tru.dem(f"lop_cho:{chuan_ma(ma_lop)}", 10 * 365 * 86400)
     if so > lop["so_cho"]:
+        # Trả chỗ lại và đếm lượt từ chối RIÊNG: trước đây lượt bị từ chối nằm luôn trong `lop_cho`, nên
+        # admin nâng `so_cho` ít hơn số lượt đã bị từ chối thì lớp vẫn báo đủ.
+        luu_tru.giam(f"lop_cho:{chuan_ma(ma_lop)}")
+        luu_tru.dem(f"lop_tu_choi:{chuan_ma(ma_lop)}", 10 * 365 * 86400)
+        if lan:
+            # #149: lượt hỏng không được giữ dấu `lan`, không thì gửi lại trong 10 phút nhận lời
+            # "đang được xử lý" sai sự thật
+            luu_tru.bo_tam(f"vao_lan:{lan}")
         return None, "Lớp đã đủ chỗ"
     hv = tao_hv(ten, ghi_chu=f"tự vào lớp {lop['ten']} ({lop['ma']})")
     hv["lop"] = [lop["ma"]]

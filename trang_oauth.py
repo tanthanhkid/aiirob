@@ -21,6 +21,7 @@ CSS = """
 --vien:rgba(255,255,255,.13);--vien-o:#737370;--o:#202020;--lop:#262626;
 --chinh:#5aa9f0;--chinh-dam:#7db9f2;--chinh-chu:#191919;--logo:brightness(0) invert(1);--loi:#ff7b72;--loi-nen:rgba(255,123,114,.12);--dung:#4dab9a}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100vh;background:var(--nen);color:var(--chu);
 font:15px/1.5 Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
@@ -36,7 +37,9 @@ font:inherit;font-size:16px;outline:none;transition:border-color .12s,box-shadow
 .o:hover{border-color:var(--chu)}
 .o:focus{border-color:var(--chinh);box-shadow:0 0 0 1px var(--chinh)}
 .o.ma{letter-spacing:.12em;text-transform:uppercase;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-.o.ma::placeholder{letter-spacing:.12em}
+.o.ma::placeholder{letter-spacing:0;text-transform:none;font-family:inherit}
+.o[aria-invalid=true]{border-color:var(--loi)}
+.o[aria-invalid=true]:focus{box-shadow:0 0 0 1px var(--loi)}
 button,.nut{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:18px;padding:10px 14px;border:0;
 border-radius:8px;background:var(--chinh);color:var(--chinh-chu);font:inherit;font-size:15px;font-weight:500;cursor:pointer;
 text-decoration:none;transition:background .12s}
@@ -88,7 +91,8 @@ MO_RONG = ('<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 
 
 # Gửi form thì khoá nút và đổi chữ (#48): bấm đúp "Vào lớp" từng tạo hai học viên. Không có JS thì
 # form vẫn gửi bình thường; server còn chặn trùng bằng mã `lan`. Quay lại bằng nút Back (bfcache)
-# thì mở khoá lại, không thì nút kẹt "Đang …" mãi.
+# thì mở khoá lại, không thì nút kẹt "Đang …" mãi. Gõ lại vào một ô đang báo sai thì gỡ dấu sai của
+# CẢ form (ô, aria-describedby trỏ hộp lỗi, hộp lỗi) — lời báo cũ không còn đúng với giá trị mới.
 JS_GUI = """
 (function(){var ds=document.querySelectorAll('form');
 function mo(){ds.forEach(function(f){var b=f.querySelector('button[type=submit]');if(b&&b.dataset.goc){b.disabled=false;
@@ -105,6 +109,12 @@ var o=document.getElementById(h.getAttribute('aria-controls'));if(o)o.type='pass
 var b=f.querySelector('button[type=submit]');if(!b)return;
 if(b.disabled){e.preventDefault();return;}b.dataset.goc=b.textContent;b.textContent=b.dataset.cho||'Đang xử lý…';
 b.setAttribute('aria-busy','true');setTimeout(function(){b.disabled=true;},0);});});
+document.querySelectorAll('.o[aria-invalid=true]').forEach(function(o){o.addEventListener('input',function(){
+if(!o.getAttribute('aria-invalid'))return;var f=o.form;f.querySelectorAll('.o[aria-invalid]').forEach(function(x){
+x.removeAttribute('aria-invalid');var d=(x.getAttribute('aria-describedby')||'').split(' ').filter(function(k){
+var e=document.getElementById(k);return !(e&&e.classList.contains('loi'));}).join(' ');
+if(d)x.setAttribute('aria-describedby',d);else x.removeAttribute('aria-describedby');});
+f.querySelectorAll('.loi').forEach(function(l){l.hidden=true;});});});
 addEventListener('pageshow',function(e){if(e.persisted)mo();});})();
 """
 
@@ -166,12 +176,15 @@ def _mo(nhan: str, than: str, mo: bool = False) -> str:
     return f'<details{" open" if mo else ""}><summary>{MO_RONG}{nhan}</summary>{than}</details>'
 
 
+# Trang báo lỗi điền lại mã vừa sai (#47). Lần chạy `ve()` lúc TẢI TRANG thì không hỏi lại /ma/kiem
+# cho mã đó (#146): hỏi lại là đếm thêm một lần sai và hiện lời báo thứ hai dưới hộp lỗi của server.
 JS_KIEM = """
 (function(){var o=document.getElementById('ma'),kq=document.getElementById('kq'),doc=document.getElementById('kq-doc');if(!o||!doc)return;
 function bao(t){doc.textContent=t;}
-var CHU='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',cuoi='';
+var CHU='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',cuoi='',dau=true;
 function ve(){var c=o.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10);
 var h=c.length>8?c.slice(0,5)+'-'+c.slice(5):c.length>4?c.slice(0,4)+'-'+c.slice(4):c;if(o.value!==h)o.value=h;
+if(dau&&o.getAttribute('aria-invalid')==='true'){cuoi=c;return;}
 if(c.length>8){kq.className='kq';kq.textContent=c.length==10?'Mã giáo viên':'';cuoi='';return;}
 if(c.length<8){kq.className='kq';kq.textContent=c.length?'Còn '+(8-c.length)+' ký tự':'';cuoi='';return;}
 for(var i=0;i<8;i++){if(CHU.indexOf(c[i])<0){kq.className='kq sai';
@@ -180,7 +193,8 @@ if(c===cuoi)return;cuoi=c;kq.className='kq';kq.textContent='Đang kiểm…';
 fetch('/ma/kiem',{method:'POST',body:new URLSearchParams({ma:c})}).then(function(r){return r.json()}).then(function(d){
 if(c!==cuoi)return;if(d.ten){kq.className='kq dung';kq.textContent='✓ '+d.ten;bao('Mã đúng: '+d.ten);}
 else{kq.className='kq sai';kq.textContent=d.loi||'Mã không đúng';bao(kq.textContent);}}).catch(function(){kq.className='kq';kq.textContent='';});}
-o.addEventListener('input',ve);ve();})();
+o.addEventListener('input',function(){if(o.getAttribute('aria-invalid')){o.removeAttribute('aria-invalid');
+o.setAttribute('aria-describedby','kq');var l=document.getElementById('loi-ma');if(l)l.hidden=true;}ve();});ve();dau=false;})();
 """
 
 
@@ -190,7 +204,7 @@ def _form_ma(y: dict, loi: str = "", ma: str = "") -> str:
             + _bao(loi, "loi-ma", "Kiểm lại từng ký tự, hoặc hỏi người phụ trách lớp.")
             + '<label for="ma">Mã học viên hoặc mã giáo viên</label>'
             '<input id="ma" class="o ma" name="ma" type="text" required maxlength="20" autocomplete="off" '
-            f'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" inputmode="text" value="{_e(ma)}"'
+            f'autocapitalize="characters" spellcheck="false" placeholder="Nhập mã" inputmode="text" value="{_e(ma)}"'
             f'{_o("ma", sai, "ma", "kq")}>'
             '<div id="kq" class="kq"></div><span id="kq-doc" class="an" aria-live="polite"></span>'
             '<button type="submit" data-cho="Đang kiểm mã…">Tiếp tục bằng mã</button></form>')
@@ -204,7 +218,7 @@ def _form_lop(y: dict, loi: str = "", ma_lop: str = "", ten: str = "") -> str:
             + _bao(loi, "loi-lop", "Hỏi người phụ trách lớp nếu chưa có mã." if "Mã lớp" in loi else "")
             + '<label for="ma_lop">Mã lớp</label>'
             '<input id="ma_lop" class="o ma" name="ma_lop" type="text" required maxlength="20" autocomplete="off" '
-            f'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" value="{_e(ma_lop)}"'
+            f'autocapitalize="characters" spellcheck="false" placeholder="Nhập mã lớp" value="{_e(ma_lop)}"'
             f'{_o("ma_lop", sai, nhay)}>'
             '<label for="ten">Tên của bạn</label>'
             '<input id="ten" class="o" name="ten" type="text" required maxlength="60" autocomplete="name" '
@@ -279,7 +293,7 @@ def nhap_ma_gv(y: dict, loi="", ma: str = "") -> str:
         + f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="gv">' + _bao(loi)
         + '<label for="ma">Mã giáo viên</label>'
         '<input id="ma" class="o ma" name="ma" type="text" required maxlength="20" autocomplete="off" '
-        f'autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" value="{_e(ma)}"{_o("ma", sai, "ma")}>'
+        f'autocapitalize="characters" spellcheck="false" placeholder="Nhập mã giáo viên" value="{_e(ma)}"{_o("ma", sai, "ma")}>'
         '<button type="submit" data-cho="Đang kiểm mã…">Cho phép</button></form>'
         '<p class="ghi">Mã giáo viên do quản trị viên AiiRob cấp. Chỉ cho phép ứng dụng bạn vừa tự kết nối.</p>',
         tab="Soạn bài")
