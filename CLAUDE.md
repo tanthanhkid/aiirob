@@ -338,6 +338,13 @@ Bẫy cắn hôm nay:
   hướng dẫn "mỗi nút một trang", và `render_page` chặn trang thứ hai cùng nút + phương pháp 15 phút
   (`again=true` để vượt). Đổi tham số tool là phải bấm Refresh tools — bấm xong KIỂM `updated_at`
   qua `/backend-api/aip/connectors/<id>`: lần bấm đầu có khi không ăn.
+- **Bộ đếm sai có HAI trần, đừng gộp** (#146, 06/10): đường MÃ (mã học viên, mã lớp) trần IP
+  `SAI_MA_IP` = 20 mã sai KHÁC nhau / 15 phút — cả lớp ngồi sau một NAT, và một lần gõ nhầm từng bị
+  đếm 3 lần (`/ma/kiem` lúc gõ, `/authorize`, `/ma/kiem` lần nữa khi trang lỗi tải lại với mã cũ) nên
+  sai 2 lần là khoá cả lớp. Đường MẬT KHẨU giữ trần 5 ở khoá riêng `tk-ip:` + trần 5 theo tài khoản.
+  Lượt sửa đầu dùng chung trần 20 cho cả hai ⇒ dò "một mật khẩu, nhiều tài khoản" nhanh gấp 4; agent
+  kiểm độc lập bắt được, test không. Lượt vào lớp bị từ chối vì đủ chỗ đếm ở `lop_tu_choi`, không
+  nằm trong `lop_cho`.
 - Log Vercel KHÔNG có tên tool; soi hành vi ChatGPT bằng dữ liệu đã lưu (`kho.trang_gan_day`, tiến độ).
 - Tài khoản thử trên production: `hocvien/hocvien`, `giaovien/giaovien` (giáo viên có soan, dich,
   duyet_dich, xuat_ban). Mật khẩu yếu cố ý để test — đổi trước khi đưa người thật vào.
