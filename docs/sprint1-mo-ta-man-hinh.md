@@ -65,7 +65,7 @@ Tài liệu viết theo góc nhìn người dùng và nghiệp vụ, không đi 
 
 **Ba điều cần biết trước khi test:**
 
-1. **Trang học bằng giọng nói `/hoc` KHÔNG đăng nhập bằng tên đăng nhập.** Nó hỏi **mã học viên** (8 ký tự dạng `ABCD-EFGH`, mã không dùng chữ O, I và số 0, 1). Mã của tài khoản thử `hocvien` xem ở `/admin` → tab **Quyền truy cập**, hoặc xin anh Thành. **⚠ cần xác nhận:** mã học viên gắn với tài khoản `hocvien` và các khoá đã được cấp quyền cho tài khoản này.
+1. **Trang học bằng giọng nói `/hoc` KHÔNG đăng nhập bằng tên đăng nhập.** Nó hỏi **mã học viên** (8 ký tự dạng `ABCD-EFGH`, mã không dùng chữ O, I và số 0, 1). Mã của tài khoản thử `hocvien` là **`43QQ-QFG8`** (link vào thẳng: https://aiirob.aiilab.vn/v/43QQ-QFG8). Production chưa bật siết quyền nên mọi khoá đã xuất bản đều học được.
 2. Học viên và giáo viên dùng **chung một app AiiRob** trong ứng dụng trò chuyện AI. Hệ thống tự nhận vai theo tài khoản đăng nhập.
 3. Khi test bằng giọng nói cần **micro**. Không có micro thì dùng ô "Gõ câu trả lời" trong mục **Cho người lớn** (xem MH-03).
 
@@ -1948,15 +1948,15 @@ Cuối buổi (sau S8) hệ thống chấm **cả buổi** và hiện bảng nh�
 
 ## 7. Danh sách «⚠ cần xác nhận» (gom từ toàn bộ tài liệu)
 
-1. **Mã học viên của tài khoản thử `hocvien`** và các khoá đã được cấp quyền cho tài khoản này (MH-02, MH-03…). Xin anh Thành.
-2. **Giọng cô–con cố định ở `/hoc`** (thẻ «Con nói:», «Con thử lại nhé!», «Cô đang nghe con…», «Lời cô và con nói»…) có phù hợp cho khoá người đi làm (B1–B2) không.
-3. **Giọng nhận xét AI «cho phụ huynh»** có phù hợp cho người đi làm không (MH-04, Mục 6.3).
+1. ✅ *Đã xác nhận 06/10:* mã `43QQ-QFG8`; chưa siết quyền nên học được mọi khoá đã xuất bản.
+2. ✅ *Đã sửa 06/10:* chữ trên màn học theo xưng hô của khoá (B1–B2: mình/bạn; bé: cô/con). Màn chọn bài (trước khi chọn khoá) vẫn giọng cô/con. — Trước đây: **Giọng cô–con cố định ở `/hoc`** (thẻ «Con nói:», «Con thử lại nhé!», «Cô đang nghe con…», «Lời cô và con nói»…) có phù hợp cho khoá người đi làm (B1–B2) không.
+3. ✅ *Đã sửa 06/10:* khoá người lớn nhận xét gửi thẳng người học (chạy thật Buổi 1 B1–B2: «Anh/chị đã hoàn thành xuất sắc buổi học…», 96/100).
 4. **Bộ tiêu chí chấm của khoá B1–B2** (mặc định 40/30/30, đạt ≥ 60, hay tiêu chí riêng).
-5. **Khoá B1–B2 đã được xuất bản và cấp quyền** cho học viên thử; tên, mã đúng như bảng ở Mục 6.1.
+5. ✅ *Đã xác nhận 06/10:* 3 khoá đã xuất bản (bản 1), hiện ở màn chọn bài và trong danh sách khoá của ứng dụng trò chuyện AI.
 6. **Nhãn giai đoạn trên màn học** («Buổi x/y · S4 — …»): chữ hiển thị có thể khác tên nghiệp vụ trong bảng 6.2; cách ghi «x/y» với khoá một buổi.
 7. **S6 «giao tiếp tự do»** vẫn chấm theo câu mẫu (đánh đổi để giữ phản hồi nhanh): có chấp nhận câu nói tự do thật sự không.
-8. **Ô lọc theo tên khi có hơn 5 bài** và hiển thị «Buổi x/y», «Học buổi tiếp» ở web (đang được làm song song với tài liệu): kiểm lại khi test.
-9. **Chia buổi khoá phẳng** (du lịch 10 câu = 3 buổi), nối lại mạng giữa buổi, gợi nhớ ở buổi 2: kiểm lại khi test.
+8. ✅ *Đã có trên production 06/10* (đã chụp màn hình). — **Ô lọc theo tên khi có hơn 5 bài** và hiển thị «Buổi x/y», «Học buổi tiếp» ở web (đang được làm song song với tài liệu): kiểm lại khi test.
+9. ✅ *Đã chạy thật 06/10:* khoá du lịch = 3 buổi; buổi 2/3 có S1, S2 gợi nhớ, S3 ôn, S4, S5, S6, S7 ôn chủ đề, S8, «Xong buổi 2/3». Nối lại giữa buổi có test tự động; vẫn nên thử tay. — **Chia buổi khoá phẳng** (du lịch 10 câu = 3 buổi), nối lại mạng giữa buổi, gợi nhớ ở buổi 2: kiểm lại khi test.
 10. **Nút «Sinh bài từ Master Prompt»** ở `/admin` trên production có hiện không (mặc định tắt).
 11. **Lời bot tạm nghỉ nói «bấm Mở phiên học mới»** nhưng nút trên màn hình tên «Học tiếp nào!» — lệch chữ.
 12. **Trang `/quyen-rieng-tu`** còn ghi «không hỏi email, số điện thoại hay mật khẩu» trong khi hệ thống đã có tài khoản mật khẩu; **trang `/dieu-khoan`** chưa nói về tài khoản + mật khẩu.
@@ -1965,7 +1965,7 @@ Cuối buổi (sau S8) hệ thống chấm **cả buổi** và hiện bảng nh�
 15. **Hành vi nút Back sau màn «đã vào lớp»**, thông báo khi danh sách khoá trống, nội dung chính xác của lỗi `/authorize` mở trực tiếp.
 16. **Vị trí chính xác liên kết «Tôi là giáo viên»** trên landing và cách chuyển của link cũ `/#ma=…`.
 17. **Cách hiển thị khi giáo viên tạo quá 5 khoá API.**
-18. **Khoảng thời gian thực của một buổi 14 câu** (10–15 phút) và nội dung từng nút S2/S3 soạn sẵn.
+18. **Khoảng thời gian thực của một buổi 14 câu** (10–15 phút) khi nói bằng giọng. Nội dung S2/S3 soạn sẵn đã xác nhận (Mục 6). Lưu ý: 3 buổi B1–B2 trên màn chọn xếp theo lần sửa gần nhất nên có thể hiện thứ tự 2, 3, 1.
 
 ---
 
