@@ -91,7 +91,8 @@ MO_RONG = ('<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 
 
 # Gửi form thì khoá nút và đổi chữ (#48): bấm đúp "Vào lớp" từng tạo hai học viên. Không có JS thì
 # form vẫn gửi bình thường; server còn chặn trùng bằng mã `lan`. Quay lại bằng nút Back (bfcache)
-# thì mở khoá lại, không thì nút kẹt "Đang …" mãi.
+# thì mở khoá lại, không thì nút kẹt "Đang …" mãi. Gõ lại vào một ô đang báo sai thì gỡ dấu sai của
+# CẢ form (ô, aria-describedby trỏ hộp lỗi, hộp lỗi) — lời báo cũ không còn đúng với giá trị mới.
 JS_GUI = """
 (function(){var ds=document.querySelectorAll('form');
 function mo(){ds.forEach(function(f){var b=f.querySelector('button[type=submit]');if(b&&b.dataset.goc){b.disabled=false;
@@ -108,6 +109,12 @@ var o=document.getElementById(h.getAttribute('aria-controls'));if(o)o.type='pass
 var b=f.querySelector('button[type=submit]');if(!b)return;
 if(b.disabled){e.preventDefault();return;}b.dataset.goc=b.textContent;b.textContent=b.dataset.cho||'Đang xử lý…';
 b.setAttribute('aria-busy','true');setTimeout(function(){b.disabled=true;},0);});});
+document.querySelectorAll('.o[aria-invalid=true]').forEach(function(o){o.addEventListener('input',function(){
+if(!o.getAttribute('aria-invalid'))return;var f=o.form;f.querySelectorAll('.o[aria-invalid]').forEach(function(x){
+x.removeAttribute('aria-invalid');var d=(x.getAttribute('aria-describedby')||'').split(' ').filter(function(k){
+var e=document.getElementById(k);return !(e&&e.classList.contains('loi'));}).join(' ');
+if(d)x.setAttribute('aria-describedby',d);else x.removeAttribute('aria-describedby');});
+f.querySelectorAll('.loi').forEach(function(l){l.hidden=true;});});});
 addEventListener('pageshow',function(e){if(e.persisted)mo();});})();
 """
 
