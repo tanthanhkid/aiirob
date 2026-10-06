@@ -1046,5 +1046,6 @@ def test_landing_anh_video(ung_dung):
         assert tc.get("/lp/khong-co.webp").status_code == 404
         assert tc.get("/lp/..%2Fserver.py").status_code == 404
         assert tc.get("/lp/server.py").status_code == 404
-    lon = [t for t in tep if (goc / "lp" / t).stat().st_size > 3_000_000]
+    # video đầu trang ~1 phút (#141) nặng 3,7 MB; ảnh vẫn nhỏ hơn nhiều
+    lon = [t for t in tep if (goc / "lp" / t).stat().st_size > 5_000_000]
     assert not lon, f"tệp quá nặng cho landing: {lon}"
