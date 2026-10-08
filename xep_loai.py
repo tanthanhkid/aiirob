@@ -14,7 +14,6 @@ Hai luật cứng của FRD được tôn trọng:
   · **Độ tin cậy dưới ngưỡng thì gắn cờ cần rà soát thủ công**, không tự xếp bậc.
 """
 import random
-import time
 
 import ca_tinh
 import kho
@@ -93,6 +92,33 @@ class PhienXepLoai:
         self.dung_vong = 0
         self.da_thu = set()
         self.xong = False
+
+    # ---- lưu / nạp (MCP không trạng thái: mỗi lần gọi tool là một tiến trình có thể khác) ----
+
+    def thanh_dict(self) -> dict:
+        return {"thang": [x["ma"] for x in self.thang], "i_bac": self.i_bac, "vong": self.vong,
+                "ket_qua": self.ket_qua, "hang_doi": [n["id"] for n in self.hang_doi],
+                "dung_vong": self.dung_vong, "da_thu": sorted(self.da_thu), "xong": self.xong,
+                "vi_sao": getattr(self, "vi_sao", None)}
+
+    @classmethod
+    def tu_dict(cls, hoc_vien, d: dict, log) -> "PhienXepLoai | None":
+        """Dựng lại phiên từ kho. Thang đã đổi (khoá bị gỡ / gỡ xuất bản giữa chừng) → None: làm lại."""
+        p = cls(hoc_vien, log)
+        theo_ma = {x["ma"]: x for x in p.thang}
+        if any(m not in theo_ma for m in d.get("thang") or []) or not d.get("thang"):
+            return None
+        p.thang = [theo_ma[m] for m in d["thang"]]
+        p.i_bac, p.vong = int(d.get("i_bac") or 0), int(d.get("vong") or 0)
+        p.ket_qua, p.dung_vong = list(d.get("ket_qua") or []), int(d.get("dung_vong") or 0)
+        p.da_thu, p.xong = set(d.get("da_thu") or []), bool(d.get("xong"))
+        if d.get("vi_sao"):
+            p.vi_sao = d["vi_sao"]
+        nut = {n["id"]: n for n in p.bac_hien_tai()["nut"]}
+        if any(i not in nut for i in d.get("hang_doi") or []):
+            return None
+        p.hang_doi = [nut[i] for i in d.get("hang_doi") or []]
+        return p
 
     def co_bai(self) -> bool:
         return len(self.thang) >= 1

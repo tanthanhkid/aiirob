@@ -365,6 +365,56 @@ def xoa_con_tro_sp(ma: str) -> int:
     return n
 
 
+# ---------------------------------------------------------------- khoá đang chọn (#153)
+#
+# Học viên chọn khoá ở web (`/chon-khoa`) HOẶC qua MCP `select_course` — cùng một hàm
+# (`mcp_hoc.chon_khoa`), cùng một bản ghi. `start_lesson` không tham số mở khoá này. Không phải
+# quyền: mỗi lần dùng vẫn kiểm `co_quyen` + đã xuất bản; khoá bị gỡ thì rơi về khoá học gần nhất.
+
+def _p_khoa_chon(hv: str) -> pathlib.Path:
+    return DU_LIEU / "khoa_chon" / f"{an_toan(hv)}.json"
+
+
+def doc_khoa_chon(hv: str) -> str | None:
+    p = _p_khoa_chon(hv)
+    try:
+        return json.loads(_doc(p)).get("ma") if hv and _co(p) else None
+    except Exception:
+        return None
+
+
+def ghi_khoa_chon(hv: str, ma: str) -> bool:
+    """→ True nếu vừa đổi. Chọn lại đúng khoá đang chọn thì không ghi (ghi trùng an toàn)."""
+    if not hv or not ma:
+        return False
+    if doc_khoa_chon(hv) == ma:
+        return False
+    _ghi_json(_p_khoa_chon(hv), {"ma": ma, "luc": bay_gio()})
+    return True
+
+
+# ---------------------------------------------------------------- bài xếp loại đang làm (#153)
+#
+# Placement Test chạy qua MCP (`placement_start` / `placement_answer`): serverless không giữ RAM
+# giữa hai lần gọi, nên trạng thái `xep_loai.PhienXepLoai` nằm ở kho, mỗi học viên một bản.
+
+def _p_xep_loai(hv: str) -> pathlib.Path:
+    return DU_LIEU / "xep_loai" / f"{an_toan(hv)}.json"
+
+
+def doc_xep_loai(hv: str) -> dict | None:
+    p = _p_xep_loai(hv)
+    try:
+        return json.loads(_doc(p)) if hv and _co(p) else None
+    except Exception:
+        return None
+
+
+def ghi_xep_loai(hv: str, d: dict):
+    if hv:
+        _ghi_json(_p_xep_loai(hv), {**d, "sua_luc": bay_gio()})
+
+
 def _td_rong() -> dict:
     """Bản ghi tiến độ rỗng. Phải là HÀM, không phải hằng số: list và dict trong một hằng
     số là đối tượng dùng chung, `append` vào đó sửa luôn hằng số cho mọi lần gọi sau —
@@ -486,12 +536,33 @@ def den_han_on(hv: str, ma: str) -> list[str]:
             if x.get("den_ngay") and x["den_ngay"] <= hom_nay]
 
 
-def ghi_diem(hv: str, ma: str, diem: dict):
+def ghi_diem(hv: str, ma: str, diem: dict, khoa: str | None = None) -> bool:
+    """Nối một lần chấm cuối buổi → False nếu `khoa` đã ghi rồi (gửi lại = không ghi đôi)."""
     if not hv or not ma:
-        return
+        return False
     d = doc_td(hv, ma)
-    d["diem"].append({**diem, "luc": bay_gio()})
+    if khoa and any(x.get("khoa") == khoa for x in d["diem"]):
+        return False
+    d["diem"].append({**diem, "luc": bay_gio(), **({"khoa": khoa} if khoa else {})})
+    d["diem"] = d["diem"][-50:]
     _ghi_json(_p_td(hv, ma), d)
+    return True
+
+
+def ghi_on(hv: str, ma: str, luot_ds: list[dict], khoa: str | None = None) -> tuple[dict, bool]:
+    """Lưu lượt ÔN (`start_review`) → (tiến độ, trùng?). Chỉ nối lượt + cập nhật Leitner/năng lực:
+    KHÔNG đụng `nut_i`, `xong`, `ban` — ôn khoá đã xong không được kéo khoá về đầu như `ghi_loat`."""
+    d = doc_td(hv, ma)
+    if khoa and khoa in d.get("khoa_da_ghi", []):
+        return d, True
+    for l in luot_ds:
+        d["luot"].append({**l, "on_tap": True})
+        _ap_hoc(d, l["nut"], l["nhan"])
+    d["sua_luc"] = bay_gio()
+    if khoa:
+        d["khoa_da_ghi"] = (d.get("khoa_da_ghi", []) + [khoa])[-50:]
+    _ghi_json(_p_td(hv, ma), d)
+    return d, False
 
 
 def ghi_td(hv: str, ma: str, nut_i: int, xong: bool, luot: dict | None = None, log=None,
