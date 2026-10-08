@@ -15,8 +15,8 @@ gọi LLM nào trong lúc soạn. Server giữ bốn việc sau:
 - **Thẩm định:** chỉ xuất bản được khi có một lần thẩm định "đạt" đúng phiên bản nội dung hiện tại.
 - **Học thử:** giáo viên học chính khoá nháp của mình, trên học viên thử của riêng họ.
 
-/admin web đổi vai: chỉ để **xem và chỉnh tay**. Các nút soạn và dịch bằng LLM đã tắt; muốn bật lại
-thì đặt `ADMIN_DUNG_LLM=1`.
+/admin web đổi vai: chỉ để **xem và chỉnh tay**. Các nút soạn và dịch bằng LLM đã gỡ hẳn (#153, 08/10/2026):
+máy chủ không gọi AI nào, `ADMIN_DUNG_LLM` không còn tác dụng.
 
 ## Cửa vào
 

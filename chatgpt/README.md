@@ -23,7 +23,24 @@ server.py ─ /authorize: tài khoản + mật khẩu | mã học viên | mã l�
                                ── dao_dien · cong_kiem · cham_kt ── kho.py (Redis | du_lieu/)
 ```
 
-## Hiện trạng (soát 03/10/2026)
+## ⚠ 08/10/2026 (#153): máy chủ không có AI — plugin 1.5.0, 31 tool, PHẢI Refresh tools
+
+Máy chủ AiiRob không còn gọi LLM/TTS/STT nào; trang học giọng nói trên web đã gỡ. Thêm 5 tool học viên:
+
+| tool | loại | làm gì |
+|---|---|---|
+| `select_course(lesson)` | ghi, idempotent | lưu khoá đang chọn (mã hoặc tên); `start_lesson` không tham số mở khoá này. Cùng hàm với trang web `/chon-khoa` |
+| `start_review(lesson?)` | đọc | câu đến hạn ôn (Leitner), id đuôi `~on`; chấm bằng `check_answer`, lưu bằng `save_progress` (chỉ cập nhật Leitner, không đổi chỗ đang học) |
+| `placement_start(restart?)` | ghi, idempotent | mở / tiếp bài xếp loại thích ứng; trạng thái lưu ở kho |
+| `placement_answer(question_id, learner_said)` | ghi, idempotent | chấm khớp chuỗi (không LLM); gửi lại câu đã chấm thì trả câu hiện tại |
+| `submit_session_review(lesson, criteria, comment, …)` | ghi, idempotent | AI của người dùng chấm buổi theo `rubric` (có trong `start_lesson`), server tính điểm có trọng số và lưu |
+
+**Sau deploy phải làm trên ChatGPT** (phiên trợ lý, Chrome của Thanh): Settings → Plugins → AiiRob →
+**Refresh tools** (kiểm `updated_at` qua `/backend-api/aip/connectors/<app id>?include_actions=true` — phải
+thấy 31 tool), rồi **Upload new version** gói 1.5.0 (`sh chatgpt/scripts/dong_goi_plugin.sh`, skill
+`hoc-theo-khoa` đổi). Không Refresh thì ChatGPT không thấy 5 tool mới.
+
+## Hiện trạng (soát 03/10/2026 — lịch sử)
 
 | thứ | trạng thái |
 |---|---|

@@ -528,9 +528,9 @@ async def ws_admin(ws: WebSocket):
 
 
 def trang_cu(req):
-    """Link cũ `/hoc`, `/v/<mã>` (trang học giọng nói, gỡ #153) → landing. Không 500, không lộ mã:
-    phần mã của `/v/<mã>` bị bỏ."""
-    return RedirectResponse("/", 302)
+    """Link cũ `/hoc`, `/v/<mã>` (trang học giọng nói, gỡ #153) → trang chọn giáo trình khi có OAuth, không
+    thì landing. Không 500, không lộ mã: phần mã của `/v/<mã>` bị bỏ."""
+    return RedirectResponse("/chon-khoa" if os.environ.get("BASE_URL") and os.environ.get("BI_MAT") else "/", 302)
 
 
 # ---------------------------------------------------------------- trang phụ: pháp lý, giáo viên, xem thử widget
@@ -706,6 +706,8 @@ def _tuyen():
             # giáo viên dùng cùng khoá ký BI_MAT nên chỉ bật khi đã cấu hình OAuth
             Route("/giao-vien", trang_giao_vien, methods=["GET", "POST"]),
             Route("/giao-vien/thoat", thoat_giao_vien),
+            # #153: trang web duy nhất của học viên — chọn giáo trình (cùng hàm với MCP select_course)
+            Route("/chon-khoa", __import__("trang_chon_khoa").trang, methods=["GET", "POST"]),
         ]
     return t
 
