@@ -16,7 +16,7 @@ Hai luật cứng của FRD được tôn trọng:
 import random
 import time
 
-import engine
+import ca_tinh
 import kho
 import kien_thuc
 
@@ -29,8 +29,7 @@ TIN_CAY_TOI_THIEU = 0.6  # dưới mức này thì gắn cờ cần rà soát th
 
 def _bai_noi_xuat_ban() -> list[dict]:
     """Sản phẩm luyện nói đã xuất bản, kèm giáo trình và giọng (`ca`). Khoá KIẾN THỨC bị loại:
-    nút của nó không có `bot`/`muc_tieu` (engine giọng nói không chấm được) và web giọng nói
-    không nhận nó (#100)."""
+    nút của nó không có `bot`/`muc_tieu` (chấm khớp chuỗi không làm được) (#100)."""
     ds = []
     for d in kho.ds_san_pham(chi_xuat_ban=True):
         sp = kho.doc_sp(d["ma"])
@@ -39,8 +38,8 @@ def _bai_noi_xuat_ban() -> list[dict]:
         ds.append({"ma": sp["ma"], "ten": sp.get("ten") or sp["ma"],
                    "bac": int(sp.get("bac") or 0), "nut": sp["giaotrinh"]["nut"],
                    # giọng của sản phẩm chứa nút (xưng hô quyết định «con không biết» có nhận không);
-                   # `tre_em` là cùng phép nhận diện engine dùng từ #64, không phải một luật thứ hai
-                   "ca": (ca := engine.ca_tinh_tu_sp(sp)), "tre_em": ca["tre_em"]})
+                   # `tre_em` là cùng phép nhận diện `ca_tinh` dùng từ #64, không phải một luật thứ hai
+                   "ca": (ca := ca_tinh.ca_tinh_tu_sp(sp)), "tre_em": ca["tre_em"]})
     return ds
 
 

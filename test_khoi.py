@@ -102,7 +102,7 @@ def test_san_pham_chi_co_chuoi_van_sinh_duoc_prompt():
     assert "Dạy tiếng Anh nhà hàng." in van
     assert "không bịa" in van.lower() or "KHÔNG bịa" in van, "khối khoá của nhóm phải có mặt"
     # và prompt sinh bài nhận thẳng bộ khối, không cần đổi dạng trước
-    assert "Dạy tiếng Anh nhà hàng." in soan.prompt_soan(hn, 4)
+    assert "Dạy tiếng Anh nhà hàng." in soan.huong_dan_soan(hn, 4)
 
 
 def test_khong_co_nhom_thi_van_chay():
@@ -111,9 +111,9 @@ def test_khong_co_nhom_thi_van_chay():
     assert khoi.thanh_van(hn).strip().endswith("chuỗi")
 
 
-def test_prompt_soan_nhan_ca_chuoi_lan_khoi():
-    assert "abc" in soan.prompt_soan("abc", 3)
-    assert "abc" in soan.prompt_soan([k("SCOPE", "abc", "OVERRIDE")], 3)
+def test_huong_dan_soan_nhan_ca_chuoi_lan_khoi():
+    assert "abc" in soan.huong_dan_soan("abc", 3)
+    assert "abc" in soan.huong_dan_soan([k("SCOPE", "abc", "OVERRIDE")], 3)
 
 
 def test_chuoi_cu_khong_bi_nuot_khi_co_khoi_khac(monkeypatch):

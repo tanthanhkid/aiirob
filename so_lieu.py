@@ -26,7 +26,7 @@ TOI_THIEU = 5
 SAI_CAO = 0.40          # ≥40% lượt ở nút này là `sai`
 TRUNG_THAP = 0.60       # <60% lượt ra tiếng bằng audio SINH SẴN
 
-# Ngưỡng A2. Trên 0,93 thì khớp chuỗi đã tha rồi (engine.khop_chuoi); dưới 0,80 thì thường
+# Ngưỡng A2. Trên 0,93 thì khớp chuỗi đã tha rồi (`mcp_hoc.cham`); dưới 0,80 thì thường
 # là sai thật. Khoảng giữa là chỗ bộ chấm NGHIÊM có thể mắng oan một câu nói đúng ý.
 GAN_TU, GAN_DEN = 0.80, 0.93
 TIN_THAP = 0.60         # Jev tự khai tin cậy dưới mức này
@@ -35,8 +35,7 @@ NHAN = ("dung", "sai", "lac_de", "doi_cau", "nghe_lai", "khac")
 
 
 def chuan(s: str) -> str:
-    # cùng phép chuẩn hoá với engine.chuan — chép lại để khỏi import engine (kéo theo models,
-    # keys, mạng) chỉ để đọc JSON
+    # cùng phép chuẩn hoá với `ca_tinh.chuan` (chép lại: so_lieu không cần kéo theo kho khối)
     return re.sub(r"[^a-z0-9' ]+", " ", (s or "").lower().replace("’", "'")).strip()
 
 

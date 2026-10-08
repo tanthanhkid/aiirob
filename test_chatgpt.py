@@ -113,15 +113,14 @@ async def tool(c, tok, ten, args=None):
 
 # ---------------------------------------------------------------- chấm
 
-def test_cham_trung_luat_engine():
-    """`mcp_hoc.cham` và `engine.Phien.khop_chuoi` phải cùng kết luận đúng/sai."""
-    import engine
+def test_cham_khop_chuoi_nghiem():
+    """`mcp_hoc.cham` (luật chấm duy nhất từ khi gỡ engine giọng nói, #153): khớp chứa hoặc ≥ 0,93 là đúng."""
     import mcp_hoc
     nut = GT2["nut"][0]
-    p = engine.Phien.de_cham(nut)
-    for noi in ["a table for two please", "Um, table for two, please.", "A table for three, please.",
-                "hello", "", "A TABLE FOR TWO, PLEASE!!"]:
-        assert (mcp_hoc.cham(noi, nut)["ket_qua"] == "dung") == (p.khop_chuoi(noi) is not None), noi
+    for noi, dung in [("a table for two please", True), ("Um, table for two, please.", True),
+                      ("A table for three, please.", False), ("hello", False), ("", False),
+                      ("A TABLE FOR TWO, PLEASE!!", True)]:
+        assert (mcp_hoc.cham(noi, nut)["ket_qua"] == "dung") == dung, noi
     g = mcp_hoc.cham("A table for three, please.", nut)
     assert g["ket_qua"] == "sai" and g["gan_dung"]
 
@@ -235,8 +234,8 @@ def test_nho_nguoi_va_kiem_ma(ung_dung):
             assert (await c.post("/nho-ma", data={"ma": "ZZZZ-ZZZZ"})).json()["ok"] is False
             assert (await c.post("/nho-ma", data={"ma": m2})).json()["ok"] is True
             assert "Tiếp tục với tên Chị Lan" in (await c.get("/authorize", params=q)).text
-            r = await c.get("/v/" + m2, follow_redirects=False)
-            assert r.status_code == 302 and r.headers["location"] == "/hoc#ma=" + m2.replace("-", "")
+            r = await c.get("/v/" + m2, follow_redirects=False)       # trang học giọng nói đã gỡ (#153): không lộ mã
+            assert r.status_code == 302 and m2.replace("-", "") not in r.headers["location"]
     chay(f())
 
 
@@ -412,31 +411,6 @@ def test_client_sdk_hai_the_he_giao_thuc(ung_dung, che_do):
 
 # ---------------------------------------------------------------- web: mã học viên + admin
 
-def test_ws_hoc_can_ma(ung_dung):
-    from starlette.testclient import TestClient
-    ma = ma_cua("Bé An")
-    with TestClient(ung_dung) as tc, tc.websocket_connect("/ws") as ws:
-        ws.send_json({"type": "ds_hoc", "hoc_vien": "Mạo Danh"})       # tên tự khai: không nhận
-        assert ws.receive_json()["type"] == "can_ma"
-        ws.send_json({"type": "ds_hoc", "ma_moi": "zzzz zzzz"})
-        m = ws.receive_json()
-        assert m["type"] == "can_ma" and m["sai"]
-        ws.send_json({"type": "ds_hoc", "ma_moi": ma.lower()})
-        m = ws.receive_json()
-        assert m["type"] == "ds_hoc" and m["hoc_vien"] == "Bé An" and {d["ma"] for d in m["ds"]} == {"EN-T", "EN-KS"}
-
-
-def test_ws_hoc_sai_ma_nhieu_lan_thi_dong(ung_dung):
-    from starlette.testclient import TestClient
-    from starlette.websockets import WebSocketDisconnect
-    with TestClient(ung_dung) as tc, tc.websocket_connect("/ws") as ws:
-        with pytest.raises(WebSocketDisconnect) as e:
-            for _ in range(10):
-                ws.send_json({"type": "ds_hoc", "ma_moi": "ZZZZ-ZZZZ"})
-                ws.receive_json()
-        assert e.value.code == 4429
-
-
 def test_admin_can_dang_nhap(ung_dung):
     from starlette.testclient import TestClient
     from starlette.websockets import WebSocketDisconnect
@@ -488,18 +462,18 @@ def test_admin_tren_redis_ma_khong_dat_mat_khau_thi_dong(ung_dung, monkeypatch):
 # ---------------------------------------------------------------- #72: mở buổi có lời chào
 
 def test_mo_buoi_loi_chao_theo_xung_ho():
-    import engine
+    import ca_tinh
     import loi_day
     xh_co = {"bot": "cô", "hoc_vien": "con"}
     k, m = loi_day.mo_buoi(xh_co, True, 0, False)
     assert k == "lan_dau" and m == "Chào con! Cô là cô AiiRob nè."
     k, m = loi_day.mo_buoi(xh_co, True, 7, False)
     assert k == "hoc_tiep" and "câu 8" in m and m.startswith("Chào con")
-    k, m = loi_day.mo_buoi(engine.XUNG_HO_MAC_DINH, False, 0, False)
+    k, m = loi_day.mo_buoi(ca_tinh.XUNG_HO_MAC_DINH, False, 0, False)
     assert "Mình là AiiRob" in m and "cô" not in m.lower()          # «mình» thì không xưng «cô AiiRob»
     assert loi_day.mo_buoi(xh_co, True, 0, True)[0] == "hoc_lai"
     for vt in (0, 7):                                                # trẻ nhỏ: ≤ 12 từ tiếng Việt
-        assert len(loi_day.mo_buoi(xh_co, True, vt, False)[1].split()) <= engine.GIOI_HAN_TRE_TU
+        assert len(loi_day.mo_buoi(xh_co, True, vt, False)[1].split()) <= ca_tinh.GIOI_HAN_TRE_TU
 
 
 def test_start_lesson_mo_buoi_lan_dau_va_hoc_tiep(ung_dung):
@@ -552,25 +526,25 @@ def test_goi_y_sai_chi_dung_chu_sai():
     assert "thừa «um»" in loi_day.goi_y_sai("um the menu please", MENU, XH_CO)["goi_y"]
     assert "chưa nghe rõ" in loi_day.goi_y_sai("", MENU, XH_CO)["goi_y"]
     # xưng hô mặc định mình/bạn; tất định: gọi hai lần ra cùng chữ
-    import engine
-    assert loi_day.goi_y_sai("a ken", CAT, engine.XUNG_HO_MAC_DINH) == loi_day.goi_y_sai("a ken", CAT, engine.XUNG_HO_MAC_DINH)
-    assert loi_day.goi_y_sai("a ken", CAT, engine.XUNG_HO_MAC_DINH)["goi_y"].startswith("Bạn nói «ken»")
+    import ca_tinh
+    assert loi_day.goi_y_sai("a ken", CAT, ca_tinh.XUNG_HO_MAC_DINH) == loi_day.goi_y_sai("a ken", CAT, ca_tinh.XUNG_HO_MAC_DINH)
+    assert loi_day.goi_y_sai("a ken", CAT, ca_tinh.XUNG_HO_MAC_DINH)["goi_y"].startswith("Bạn nói «ken»")
 
 
 def test_khen_xoay_vong_va_ngan_cho_be():
-    import engine
+    import ca_tinh
     import loi_day
     cac = [loi_day.khen(CAT, i, XH_CO) for i in range(8)]
     assert len(set(cac)) == 8 and all(cac[i] != cac[i + 1] for i in range(7))      # liền nhau không trùng
     assert loi_day.khen(CAT, 0, XH_CO) == "Con nói rõ chữ «cat» lắm!"
     for i in range(8):                                                # trẻ nhỏ: ≤ 12 từ tiếng Việt (chữ trong «» là tiếng Anh)
         vn = re.sub(r"«[^»]*»", "", cac[i]).split()
-        assert len(vn) <= engine.GIOI_HAN_TRE_TU, cac[i]
+        assert len(vn) <= ca_tinh.GIOI_HAN_TRE_TU, cac[i]
     for i in range(8):                                                # câu gợi ý sai cũng vậy
         for noi in ("a ken", "a", "the dog"):
             g = loi_day.goi_y_sai(noi, CAT, XH_CO)
             for k in ("goi_y", "moi_noi_lai"):
-                assert len(re.sub(r"«[^»]*»", "", g[k].split(":")[0]).split()) <= engine.GIOI_HAN_TRE_TU, g[k]
+                assert len(re.sub(r"«[^»]*»", "", g[k].split(":")[0]).split()) <= ca_tinh.GIOI_HAN_TRE_TU, g[k]
 
 
 def test_check_answer_sai_dung_co_goi_y(ung_dung):
@@ -1020,29 +994,6 @@ def test_con_tro_khac_ban_khong_tinh(ung_dung):
     assert kho.doc_con_tro("hv1", "EN-T", 1) == 1 and kho.doc_con_tro("hv1", "EN-T", 2) == 0
 
 
-def test_web_bat_dau_lai_xoa_con_tro_con_tiep_va_on_thi_giu(ung_dung, monkeypatch):
-    from starlette.testclient import TestClient
-    ma = ma_cua("Bé An")
-    hv = kho.hv_tu_ma(ma)[0]
-
-    def ket_noi(tc, **them):
-        with tc.websocket_connect("/ws") as ws:
-            ws.send_json({"type": "bat_dau", "san_pham": "EN-KS", "ma_moi": ma, **them})
-            for _ in range(20):
-                m = ws.receive_json()
-                if m.get("type") in ("bot", "trang_thai", "on_tap"):
-                    break
-
-    with TestClient(ung_dung) as tc:
-        kho.ghi_con_tro(hv, "EN-KS", 1, 1)
-        ket_noi(tc, tiep=True)                                   # tiếp: giữ
-        assert kho.doc_con_tro(hv, "EN-KS", 1) == 1
-        ket_noi(tc, **{"on": True})                              # buổi ôn: không đụng bài chính
-        assert kho.doc_con_tro(hv, "EN-KS", 1) == 1
-        ket_noi(tc)                                              # bắt đầu lại
-        assert kho.doc_con_tro(hv, "EN-KS", 1) == 0
-
-
 def test_gioi_thieu_landing(ung_dung):
     """Landing page /gioi-thieu: 200, dùng tokens.css, chỉ gọi Google Fonts ngoài trang."""
     import re
@@ -1051,11 +1002,12 @@ def test_gioi_thieu_landing(ung_dung):
         r = tc.get("/gioi-thieu")
     assert r.status_code == 200 and "text/html" in r.headers["content-type"]
     assert "AiiRob" in r.text and "/tokens.css" in r.text and 'id="bat-dau"' in r.text
-    assert 'location.replace("/hoc"' in r.text            # link cũ /#ma=… của trang học vẫn tới trang học
+    assert "history.replaceState" in r.text               # link cũ /#ma=…: bỏ mã khỏi thanh địa chỉ
     with TestClient(ung_dung) as tc:
         assert tc.get("/").text == r.text
-        hoc = tc.get("/hoc")
-    assert hoc.status_code == 200 and "new WebSocket" in hoc.text
+        hoc = tc.get("/hoc", follow_redirects=False)
+        assert tc.get("/v/ABCD1234", follow_redirects=False).status_code == 302
+    assert hoc.status_code == 302 and "WebSocket" not in hoc.text
     ngoai = set(re.findall(r'(?:src|href)="(https?://[^/"]+)', r.text))
     assert ngoai <= {"https://fonts.googleapis.com", "https://fonts.gstatic.com"}, ngoai
 

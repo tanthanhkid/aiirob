@@ -6,6 +6,28 @@ giới của dự án.
 
 Repo đã đẩy: `github.com/tanthanhkid/dulich-mvp` (private), nhánh `main`.
 
+## ⚠ Từ 08/10/2026 (#153): AiiRob CHỈ MCP — máy chủ KHÔNG gọi AI nào
+
+Thanh 08/10: *"aiirob chỉ có giao diện mcp với AI, web ko có giao diện học, chỉ cho chọn giáo trình ở
+trên giao diện web thôi … tôi sẽ không bao giờ tốn API token gì ở trên web của tôi hết mà toàn bộ thông
+qua AI của người sử dụng thôi"*. Kế hoạch: vault `AiiLab/AiiRob - chỉ MCP, không tốn token AI.md`.
+
+- **ĐÃ GỠ**: `engine.py` (phiên giọng nói, suy đoán trước, phân loại Jev/Gemini, TTS, chấm rubric bằng
+  LLM), `nghe.py` (Gemini Live), `models.py`, `keys.py`, `hoc.html`, route `/hoc` `/ws` `/admin/do`,
+  Placement Test trên web, nút Sinh bài / Hâm nóng / Chạy thử / Dịch LLM ở /admin, `soan.sinh`,
+  `soan_kt.sinh/dich`, `bench/`, `cache/*.mp3`. Biến `OPENAI_API_KEY`, `GOOGLE_API_KEY`,
+  `OPENROUTER_API_KEY`, `ADMIN_DUNG_LLM` không còn tác dụng — đã gỡ khỏi Vercel.
+- **Còn**: hàm thuần ở `ca_tinh.py` (`chuan`, xưng hô, nhận diện trẻ em, `RUBRIC_MAC_DINH`); chấm khớp
+  chuỗi `mcp_hoc.cham`; khuôn buổi; Leitner; widget ChatGPT (`widget/hoc.html`, `widget/tien_do.html`);
+  /admin + /giao-vien (soạn tay, duyệt, tiến độ). `soan.huong_dan_soan` / `soan_kt.huong_dan_soan` là
+  CHỮ hướng dẫn trả cho AI của giáo viên (`get_authoring_guide`), không phải prompt máy chủ gọi.
+- **Đừng thêm lại** bất cứ lệnh gọi nhà cung cấp AI nào ở máy chủ. Cần "thông minh" thì để AI của người
+  dùng làm rồi NỘP qua tool MCP (mẫu: `submit_session_review` — AI tự chấm rubric, server chỉ cộng điểm
+  và lưu). Kiểm: `git grep -n -i "generativelanguage\|openrouter\|gemini\|tts(\|_API_KEY"` trên mã chạy = 0
+  (chữ `openai/…` còn lại là khoá metadata của ChatGPT Apps SDK, không phải gọi API).
+- Mọi mục bên dưới nói về `/hoc`, `/ws`, Gemini, TTS, Jev, `bench/`, `ADMIN_DUNG_LLM` là **tài liệu lịch
+  sử** — giữ để hiểu quyết định cũ, không còn đúng với mã.
+
 ## Đây là super MVP chứng minh MỘT concept
 
 Concept: **suy đoán trước**. Bot cầm lái bài học, nên trong lúc bot đang đọc câu yêu cầu,
@@ -143,10 +165,10 @@ gói **Hobby**), region `sin1`. DNS ở Cloudflare zone `aiilab.vn`: CNAME `aiir
 | biến | ý |
 |---|---|
 | `DULICH_KHO=redis` + `KV_REST_API_URL/TOKEN` | kho ở Redis (Upstash `dulich-kv`, **sin1**). Không đặt = file JSON như cũ |
-| `OPENAI_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY` | `keys.py` đọc env TRƯỚC hai file trên máy Thanh |
+| ~~`OPENAI_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY`~~ | gỡ #153 — máy chủ không còn khoá AI |
 | `ADMIN_MAT_KHAU` | mật khẩu /admin. Kho Redis mà không đặt thì /admin ĐÓNG hẳn |
 | `BASE_URL`, `BI_MAT` | OAuth cho ChatGPT. Thiếu thì không có route `/mcp` |
-| `ADMIN_DUNG_LLM=1` | bật lại nút soạn/dịch LLM ở /admin (#40, mặc định tắt). Bảng biến đầy đủ: `README.md` |
+| ~~`ADMIN_DUNG_LLM=1`~~ | gỡ #153 (nút LLM ở /admin đã xoá hẳn). Bảng biến đầy đủ: `README.md` |
 
 Đo từ trong Vercel: `GET /admin/do` (cần đăng nhập admin) — Redis, TTS, LLM từ chính chỗ chạy.
 Số đo 26/09 sau khi dời Redis về sin1: Redis 2 ms, mở bài 364 ms, câu đúng **TỔNG 0 ms** với
@@ -555,9 +577,9 @@ Các bước log, theo thứ tự thường gặp:
 | `KET_THUC` | hết 10 nút |
 | `LOI` | phân loại trả chữ lạ, hoặc task suy đoán hỏng phải rơi về dự phòng |
 
-## Khoá API
+## Khoá API (LỊCH SỬ — `keys.py` đã gỡ #153, máy chủ không còn khoá AI nào)
 
-`keys.py` đọc theo thứ tự, nguồn trước thắng:
+`keys.py` từng đọc theo thứ tự, nguồn trước thắng:
 
 - **biến môi trường** `OPENAI_API_KEY` / `GOOGLE_API_KEY` / `OPENROUTER_API_KEY` — Vercel, VPS.
   (Trước 26/09 KHÔNG đọc env: lên máy không có hai file dưới là mọi lệnh LLM nhận khoá `None`.)

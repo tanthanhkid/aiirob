@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-import engine
+import ca_tinh
 import giai_doan
 import khuon_buoi as kb
 import soan
@@ -226,4 +226,4 @@ def test_loi_co_dinh_cho_be_khong_qua_12_tu_viet():
         for x in b["nut"]:
             if x["_vai"] in ("chao", "tong_ket", "tu_moi"):
                 tu = _tu_viet(x["bot"].replace(x["muc_tieu"], " "))
-                assert len(tu) <= engine.GIOI_HAN_TRE_TU, (x["id"], tu)
+                assert len(tu) <= ca_tinh.GIOI_HAN_TRE_TU, (x["id"], tu)

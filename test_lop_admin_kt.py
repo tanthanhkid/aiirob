@@ -1,6 +1,5 @@
 """Login hoàn thiện (mã lớp, giáo viên, ngôn ngữ ưa dùng, trang pháp lý) và lệnh admin của khoá
 kiến thức (soạn, dịch, duyệt ngôn ngữ, xem thử, phương pháp, số đo, duyệt trang)."""
-import asyncio
 import copy
 import json
 import urllib.parse
@@ -264,17 +263,8 @@ def test_ban_dich_chua_duyet_khong_toi_hoc_vien(ung_dung_kt):
 
 # ---------------------------------------------------------------- lệnh admin
 
-def test_admin_kt_du_luong(ung_dung_kt, monkeypatch):
+def test_admin_kt_du_luong(ung_dung_kt):
     from starlette.testclient import TestClient
-    import models
-
-    async def llm_gia(prompt, max_tokens=8192):
-        if "Dịch các chuỗi" in prompt:
-            bang = json.loads(prompt[prompt.index("{"):])
-            return json.dumps({k: f"[fr] {v}" for k, v in bang.items()}, ensure_ascii=False)
-        gt = copy.deepcopy(TC["giaotrinh"])
-        return json.dumps(gt, ensure_ascii=False)
-    monkeypatch.setattr(models, "llm_soan", llm_gia)
 
     with TestClient(ung_dung_kt, base_url="https://testserver") as tc, _admin(tc) as ws:
         def gui(d):
@@ -289,23 +279,27 @@ def test_admin_kt_du_luong(ung_dung_kt, monkeypatch):
                                                      "linh_vuc": "tai_chinh", "so_nut": 3, "master_prompt": "Tài chính nhập môn.",
                                                      "an_toan": "Để học thôi."}})
         assert m["type"] == "da_luu" and m["sp"]["ngon_ngu_ho_tro"] == ["vi"]
-        # #40: mặc định /admin không gọi LLM — soạn bằng ChatGPT/Claude Code của giáo viên
+        # #153: /admin không gọi AI nào — soạn/dịch bằng ChatGPT/Claude Code của giáo viên qua /mcp-soan
         assert "mcp-soan" in gui({"type": "sinh", "ma": "TC-2"})["text"]
         assert "mcp-soan" in gui({"type": "kt_dich", "ma": "TC-2", "lang": "en"})["text"]
-        monkeypatch.setenv("ADMIN_DUNG_LLM", "1")
-        m = gui({"type": "sinh", "ma": "TC-2", "tai_lieu": "Quy tắc 50/30/20…"})        # sinh rẽ sang soan_kt
-        assert m["type"] == "da_sinh" and m["sp"]["kieu"] == "kien_thuc" and len(m["sp"]["giaotrinh"]["nut"]) == 3
+        # kịch bản do giáo viên soạn (ở đây: dán tay) qua cổng kien_thuc
+        m = gui({"type": "kt_kich_ban_luu", "ma": "TC-2", "giaotrinh": copy.deepcopy(TC["giaotrinh"])})
+        assert m["type"] == "da_luu" and m["sp"]["kieu"] == "kien_thuc" and len(m["sp"]["giaotrinh"]["nut"]) == 3
         assert gui({"type": "xuat_ban", "ma": "TC-2"})["sp"]["ban"] == 1              # cổng kien_thuc, không phải soan
         m = gui({"type": "kt_thieu_dich", "ma": "TC-2", "lang": "fr"})
         assert m["thieu"]
         m = gui({"type": "kt_duyet_ngon_ngu", "ma": "TC-2", "lang": "fr"})
         assert m["type"] == "loi" and "chưa dịch" in m["text"]                          # thiếu bản dịch: không duyệt được
-        m = gui({"type": "kt_dich", "ma": "TC-2", "lang": "fr"})
-        assert m["type"] == "da_luu" and m["sp"]["ban_dich"]["fr"]["trang_thai"] == "cho_duyet"
-        assert "fr" not in m["sp"]["ngon_ngu_ho_tro"]                                  # dịch nháp ≠ duyệt
-        c1 = m["sp"]["giaotrinh"]["nut"][1]["diem_kiem"][0]
-        assert c1["de"]["fr"].startswith("[fr] Gửi") and c1["de"]["vi"].startswith("Gửi")
-        assert m["sp"]["an_toan"]["fr"] == "[fr] Để học thôi."
+        # bản dịch nháp do AI của giáo viên nộp (save_translation): ghi thẳng, về «chờ duyệt»
+        sp = kho.doc_sp("TC-2")
+        goc = {"an_toan": sp.get("an_toan"), **copy.deepcopy(sp["giaotrinh"])}
+        for k, v in soan_kt.can_dich(sp, sp["giaotrinh"], "fr").items():
+            soan_kt._dat(goc, k, "fr", "vi", "[fr] " + (v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)))
+        sp["an_toan"] = goc.pop("an_toan")
+        sp["giaotrinh"] = goc
+        sp.setdefault("ban_dich", {})["fr"] = {"trang_thai": "cho_duyet", "luc": kho.bay_gio()}
+        kho.ghi_sp(sp)
+        assert "fr" not in kho.doc_sp("TC-2")["ngon_ngu_ho_tro"]                         # dịch nháp ≠ duyệt
         assert gui({"type": "kt_thieu_dich", "ma": "TC-2", "lang": "fr"})["thieu"] == []
         m = gui({"type": "kt_duyet_ngon_ngu", "ma": "TC-2", "lang": "fr"})
         assert "fr" in m["sp"]["ngon_ngu_ho_tro"]
@@ -368,28 +362,6 @@ def test_soan_kt_dat_ban_dich_dung_cho(ung_dung_kt):
     sp["an_toan"] = goc.pop("an_toan")
     sp["giaotrinh"] = goc
     assert kien_thuc.thieu_ban_dich(sp, sp["giaotrinh"], "ja") == []
-
-
-def test_dich_thu_lai_khi_model_tra_rong(monkeypatch):
-    """Đo 30/09: cùng prompt, một lần model về rỗng, lần sau về đủ. Rỗng hai lần mới báo lỗi."""
-    import models
-    lan = {"n": 0}
-
-    async def llm(prompt, max_tokens=8192):
-        lan["n"] += 1
-        if lan["n"] == 1:
-            return ""
-        bang = json.loads(prompt[prompt.index("{"):])
-        return "```json\n" + json.dumps({k: "x" for k in bang}) + "\n```"
-    monkeypatch.setattr(models, "llm_soan", llm)
-    moi, bang, thieu = asyncio.run(soan_kt.dich(copy.deepcopy(TC), "de", log=lambda *a: None))
-    assert lan["n"] == 2 and bang and thieu == []
-
-    async def rong(prompt, max_tokens=8192):
-        return ""
-    monkeypatch.setattr(models, "llm_soan", rong)
-    with pytest.raises(ValueError, match="hai lần"):
-        asyncio.run(soan_kt.dich(copy.deepcopy(TC), "de", log=lambda *a: None))
 
 
 # ---------------------------------------------------------------- #107: server không nhận giá trị vô lý

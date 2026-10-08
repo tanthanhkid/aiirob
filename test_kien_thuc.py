@@ -400,30 +400,12 @@ def test_widget_la_tai_nguyen_mcp_apps(ung_dung_kt):
     chay(f())
 
 
-def test_web_giong_noi_khong_nhan_khoa_kien_thuc(ung_dung_kt):
-    """Engine giọng nói cần câu mẫu `muc_tieu`; khoá kiến thức chỉ học qua ChatGPT."""
-    from starlette.testclient import TestClient
-
-    from test_chatgpt import ma_cua
-    ma = ma_cua("Web Giọng")
-    with TestClient(ung_dung_kt) as tc, tc.websocket_connect("/ws") as ws:
-        ws.send_json({"type": "ds_hoc", "ma_moi": ma})
-        m = ws.receive_json()
-        assert m["type"] == "ds_hoc" and {d["ma"] for d in m["ds"]} == {"EN-DL"}
-        ws.send_json({"type": "bat_dau", "san_pham": "TC-CB", "ma_moi": ma})
-        m = ws.receive_json()
-        while m.get("type") != "trang_thai":
-            m = ws.receive_json()
-        assert "giáo viên AI" in m["text"]
-
-
-
 # ---------------------------------------------------------------- «con không biết» ở điểm kiểm (#117)
 
 def test_la_bi_dung_chung_bo_nhan_dien_voi_bai_noi():
     import can_giup
-    import engine
-    assert engine.la_can_giup is can_giup.la_can_giup          # một bộ nhận diện, bài nói giữ nguyên hành vi
+    import loi_day
+    assert loi_day.can_giup is can_giup                        # một bộ nhận diện cho bài nói (loi_day) và khoá kiến thức
     tn = next(d for d in TC["giaotrinh"]["nut"][1]["diem_kiem"] if d["loai"] == "trac_nghiem")
     ts = TC["giaotrinh"]["nut"][0]["diem_kiem"][0]
     for dk in (ts, tn):

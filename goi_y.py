@@ -5,7 +5,7 @@ Tính từ dữ liệu thật (tiến độ, ôn đến hạn, khoá nháp), kh�
 đúng xưng hô của sản phẩm liên quan nhất (bé: cô/con)."""
 from pydantic import BaseModel, ConfigDict, Field
 
-import engine
+import ca_tinh
 import kho
 import mcp_hoc
 import tham_dinh
@@ -34,9 +34,9 @@ class WhoAmI(BaseModel):
 
 def _cau_hoi(xh: dict, noi: str) -> str:
     """«<Cô với con | Bạn> <việc> nhé?» — xưng hô riêng của sản phẩm thì cả hai cùng làm."""
-    if xh != engine.XUNG_HO_MAC_DINH:
-        return f"{engine.hoa(xh['bot'])} với {xh['hoc_vien']} {noi} nhé?"
-    return f"{engine.hoa(xh['hoc_vien'])} {noi} nhé?"
+    if xh != ca_tinh.XUNG_HO_MAC_DINH:
+        return f"{ca_tinh.hoa(xh['bot'])} với {xh['hoc_vien']} {noi} nhé?"
+    return f"{ca_tinh.hoa(xh['hoc_vien'])} {noi} nhé?"
 
 
 def cho_hoc_vien(hv: str, ten: str, gv: dict | None = None) -> tuple[list[dict], str, str]:
@@ -71,7 +71,7 @@ def cho_hoc_vien(hv: str, ten: str, gv: dict | None = None) -> tuple[list[dict],
         ung.append(({"viec": "xem_tien_do", "lesson": None, "nhan": "Xem tiến độ học"}, ds[0], "xem tiến độ học"))
     # Bài liên quan nhất = bài của đề xuất số 1: xưng hô và độ tuổi theo đó
     sp = kho.doc_sp(ung[0][1]["ma"])
-    ca = engine.ca_tinh_tu_sp(sp)
+    ca = ca_tinh.ca_tinh_tu_sp(sp)
     if ca["tre_em"]:
         ung = ung[:1]                                   # bé: MỘT việc, vào thẳng, không bắt chọn
     ung = ung[:TOI_DA]

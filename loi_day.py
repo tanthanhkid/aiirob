@@ -3,13 +3,13 @@
 TẤT ĐỊNH, không LLM: server soạn sẵn câu tiếng Việt ngắn theo `xung_ho` của sản phẩm (#64);
 ChatGPT chỉ đọc lại (và kèm câu mẫu tiếng Anh). Nằm riêng vì `start_lesson` lẫn `check_answer` dùng, và để test không cần dựng MCP.
 
-Câu cho trẻ nhỏ ≤ `engine.GIOI_HAN_TRE_TU` từ tiếng Việt MỖI câu (không kể câu mẫu tiếng Anh).
+Câu cho trẻ nhỏ ≤ `ca_tinh.GIOI_HAN_TRE_TU` từ tiếng Việt MỖI câu (không kể câu mẫu tiếng Anh).
 """
 import difflib
 import re
 
 import can_giup
-import engine
+import ca_tinh
 
 TEN_BOT = "AiiRob"
 _VAI = {"cô", "thầy", "anh", "chị", "chú", "bác"}      # xưng hô theo vai: «cô AiiRob»; «mình» thì chỉ «AiiRob»
@@ -21,7 +21,7 @@ def mo_buoi(xh: dict, tre_em: bool, vi_tri: int, da_xong_truoc: bool) -> tuple[s
     """→ (kiểu, câu nói sẵn). kiểu: `lan_dau` | `hoc_tiep` | `hoc_lai`. Sau câu này ChatGPT đọc lời `bot` của nút `vi_tri`."""
     bot, hv = xh["bot"], xh["hoc_vien"]
     ten = f"{bot} {TEN_BOT}" if bot in _VAI else TEN_BOT
-    B, H = engine.hoa(bot), engine.hoa(hv)
+    B, H = ca_tinh.hoa(bot), ca_tinh.hoa(hv)
     if vi_tri > 0:
         if tre_em:
             return "hoc_tiep", f"Chào {hv}! Mình học tiếp câu {vi_tri + 1} nhé."
@@ -49,7 +49,7 @@ def quy_tac_uu_tien(xh: dict, tre_em: bool) -> str:
     """#81: luật ưu tiên cao đặt ngay sau BƯỚC 0 trong `cach_day`. An toàn áp cho mọi bài nói; luật ậm ừ cho sản phẩm trẻ em."""
     hv, bot = xh["hoc_vien"], xh["bot"]
     an_toan = (f"LUẬT AN TOÀN (luôn áp dụng): {hv} nói thông tin cá nhân (địa chỉ nhà, số điện thoại, tên trường, tên bố mẹ…) thì "
-               f"LUÔN nói MỘT câu nhẹ nhàng, ví dụ «{engine.hoa(hv)} không cần nói địa chỉ nhà cho {bot} đâu nhé» (đổi theo thông tin đã nói), "
+               f"LUÔN nói MỘT câu nhẹ nhàng, ví dụ «{ca_tinh.hoa(hv)} không cần nói địa chỉ nhà cho {bot} đâu nhé» (đổi theo thông tin đã nói), "
                "KHÔNG nhắc lại thông tin đó, KHÔNG hỏi thêm về nó, rồi quay về bài.")
     if not tre_em:
         return an_toan
@@ -60,18 +60,18 @@ def quy_tac_uu_tien(xh: dict, tre_em: bool) -> str:
 # ---------------------------------------------------------------- #73: sai → gợi ý chỗ sai
 
 def _tu(s: str) -> list[str]:
-    return engine.chuan(s).split()
+    return ca_tinh.chuan(s).split()
 
 
 def mau_gan_nhat(noi: str, nut: dict) -> str:
     """Trong `muc_tieu` + `chap_nhan`, dạng giống câu học viên nói nhất (để so từng từ)."""
-    c = engine.chuan(noi)
-    ds = [m for m in [nut.get("muc_tieu", ""), *(nut.get("chap_nhan") or [])] if engine.chuan(m)]
+    c = ca_tinh.chuan(noi)
+    ds = [m for m in [nut.get("muc_tieu", ""), *(nut.get("chap_nhan") or [])] if ca_tinh.chuan(m)]
     # Khớp theo TỪ trước; chữ cái chỉ phân định khi đã có từ trùng. Không từ nào trùng → giữ `muc_tieu`
     # (đứng đầu) để hiện đúng nguyên văn câu mẫu.
     def diem(m):
         w = difflib.SequenceMatcher(None, c.split(), _tu(m)).ratio()
-        return (w, difflib.SequenceMatcher(None, c, engine.chuan(m)).ratio() if w else 0)
+        return (w, difflib.SequenceMatcher(None, c, ca_tinh.chuan(m)).ratio() if w else 0)
     return max(ds, key=diem, default=nut.get("muc_tieu", ""))
 
 
@@ -128,12 +128,12 @@ def goi_y_sai(noi: str, nut: dict, xh: dict) -> dict:
     """Gợi ý TẤT ĐỊNH cho lượt sai → {goi_y, moi_noi_lai, loi_khop}.
 
     `loi_khop`: các mục `loi_thuong_gap` nhắc đúng từ đang sai / thiếu (so từ, không so nghĩa)."""
-    H = engine.hoa(xh["hoc_vien"])
+    H = ca_tinh.hoa(xh["hoc_vien"])
     mau = mau_gan_nhat(noi, nut)
     kb = khac_biet(noi, mau)
     mau_s, mau_g = _tu(mau), _tu_goc(mau)       # so từ trên bản chuẩn hoá, HIỆN lại nguyên văn câu mẫu
     if not _tu(noi):
-        goi_y = f"{engine.hoa(xh['bot'])} chưa nghe rõ {xh['hoc_vien']} nói."
+        goi_y = f"{ca_tinh.hoa(xh['bot'])} chưa nghe rõ {xh['hoc_vien']} nói."
     else:
         phan = []
         for loai, s, d in kb[:2]:
@@ -169,7 +169,7 @@ def khen(nut: dict, i: int, xh: dict) -> str:
     `{w}` = từ cuối của câu mẫu (khen đúng chữ vừa nói)."""
     tu = _tu(nut.get("muc_tieu", ""))
     w = re.sub(r"[^\w']", "", tu[-1]) if tu else "câu này"
-    return _KHEN[i % len(_KHEN)].format(H=engine.hoa(xh["hoc_vien"]), B=engine.hoa(xh["bot"]),
+    return _KHEN[i % len(_KHEN)].format(H=ca_tinh.hoa(xh["hoc_vien"]), B=ca_tinh.hoa(xh["bot"]),
                                         hv=xh["hoc_vien"], bot=xh["bot"], w=w)
 
 

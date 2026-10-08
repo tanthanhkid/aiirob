@@ -170,17 +170,3 @@ def test_on_hom_nay_va_giao_trinh_on_rut_gon():
     assert [n["id"] for n in gt["nut"]] == ["n02"]
     assert gt["luat"] == []                  # rỗng, KHÔNG thiếu: thiếu thì ra luật mặc định
     assert soan.kiem(gt) == []               # vẫn là giáo trình hợp lệ
-
-
-def test_buoi_on_khong_dung_vi_tri_bai_chinh():
-    import engine
-    dung_sp()
-    kho.ghim_ban("an", "EN-X", 1)
-    kho.ghi_td("an", "EN-X", 1, False)
-    _den_han("an", "EN-X", "n02")
-    p = engine.Phien(so_lieu.gt_on("an", "EN-X"), hoc_vien="an", ma_sp="EN-X", ban=1, on_tap=True)
-    assert p.dp is None and p.luat.ds == []
-    p.ghi_tien_do(xong=True, luot=luot("n02", "x", "dung", on_tap=True))
-    td = kho.doc_td("an", "EN-X")
-    assert td["nut_i"] == 1 and td["xong"] is False      # vị trí bài chính còn nguyên
-    assert td["luot"][-1]["on_tap"] is True

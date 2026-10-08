@@ -7,12 +7,12 @@ Hợp đồng lệnh (vào → ra):
 
 VAI TRÒ MỚI (#40): /admin là chỗ XEM và CHỈNH TAY. Soạn và dịch bằng LLM đã chuyển sang ChatGPT /
 Claude Code của giáo viên qua `/mcp-soan` (`mcp_soan.py`), nên `kt_sinh`, `kt_dich` và `sinh` (bài luyện
-nói) trả lỗi trừ khi đặt `ADMIN_DUNG_LLM=1`.
+nói) trả lỗi. Từ #153 gỡ hẳn: máy chủ không gọi AI nào, biến `ADMIN_DUNG_LLM` không còn tác dụng.
 
   kt_kich_ban_luu {ma, giaotrinh}            → da_luu {sp}          sửa tay cả kịch bản, qua cổng kien_thuc.kiem
-  kt_sinh {ma, tai_lieu?}                    → da_sinh {sp}         (tắt mặc định) LLM soạn từ master prompt + tài liệu nguồn
+  kt_sinh {ma, tai_lieu?}                    → loi                  (gỡ #153) — soạn bằng AI của giáo viên qua /mcp-soan
   kt_thieu_dich {ma, lang}                   → kt_thieu_dich {ma, lang, thieu[]}
-  kt_dich {ma, lang}                         → da_luu {sp, text}    (tắt mặc định) LLM dịch nháp, ngôn ngữ về «chờ duyệt»
+  kt_dich {ma, lang}                         → loi                  (gỡ #153) — dịch qua get_translation_todo/save_translation
   kt_cho_duyet                               → kt_cho_duyet {ds}    khoá giáo viên gửi lên chờ xuất bản (#40)
   kt_tham_dinh {ma}                          → kt_tham_dinh {ma, phien_ban, trang_thai, lich_su, kiem_tu_dong}
   kt_tra_lai {ma, ly_do}                     → kt_cho_duyet {ds, text}   trả khoá chờ duyệt về nháp kèm lý do
@@ -35,28 +35,19 @@ nói) trả lỗi trừ khi đặt `ADMIN_DUNG_LLM=1`.
   bao_loi_ds                                 → bao_loi_ds {ds}
   bao_loi_xong {trang}                       → bao_loi_ds {ds, text}
 """
-import os
-import time
 
 import cong_kiem
 import kho
 import kien_thuc
-import models
 import phuong_phap
 import so_lieu_kt
-import soan_kt
 import tham_dinh
 
 TIEN_TO = ("kt_", "pp_", "lop_", "gv_", "trang_", "bao_loi_", "tk_")
 
 
-def dung_llm() -> bool:
-    """/admin còn được gọi LLM soạn/dịch không. Mặc định KHÔNG (#40)."""
-    return os.environ.get("ADMIN_DUNG_LLM") == "1"
-
-
-TAT_LLM = ("Soạn và dịch bằng AI đã chuyển sang ChatGPT / Claude Code của giáo viên (cổng /mcp-soan), "
-           "không tốn token của hệ thống. Ở đây chỉ xem và chỉnh tay. Cần bật lại: đặt ADMIN_DUNG_LLM=1.")
+TAT_LLM = ("Máy chủ AiiRob không gọi AI nào (#153). Soạn và dịch bằng ChatGPT / Claude Code của giáo viên "
+           "(cổng /mcp-soan); ở đây chỉ xem, chỉnh tay, duyệt và xuất bản.")
 
 
 def la_lenh(loai: str) -> bool:
@@ -192,7 +183,7 @@ async def xu_ly(a, m: dict):
         a.log("KT", sp["ma"], "sửa tay kịch bản", f"{len(gt['nut'])} nút")
         return await a.gui({"type": "da_luu", "sp": kho.ghi_sp(sp), "text": "Đã lưu kịch bản (về nháp, xuất bản lại để học viên thấy)"})
 
-    if loai in ("kt_sinh", "kt_dich") and not dung_llm():
+    if loai in ("kt_sinh", "kt_dich"):            # nút LLM cũ (#40 tắt, #153 gỡ hẳn)
         return await a.gui({"type": "loi", "text": TAT_LLM})
 
     if loai == "kt_cho_duyet":
@@ -219,58 +210,12 @@ async def xu_ly(a, m: dict):
         a.log("KT", sp["ma"], "trả lại", ly_do[:80])
         return await _gui_cho_duyet(a, f"Đã trả «{sp['ma']}» về nháp. Giáo viên thấy lý do trong get_course.")
 
-    if loai == "kt_sinh":
-        sp = kho.doc_sp(m.get("ma") or "")
-        if not sp:
-            return await a.gui({"type": "loi", "text": "Không có khoá này"})
-        hn, _chu = kho.khoi_cho(sp)
-        import khoi
-        master = khoi.thanh_van(hn)
-        if not master.strip():
-            return await a.gui({"type": "loi", "text": "Master prompt còn trống"})
-        if m.get("tai_lieu") is not None:
-            sp["tai_lieu"] = m["tai_lieu"]
-        await a.gui({"type": "dang", "text": f"Đang soạn kịch bản kiến thức bằng {models.SOAN_MODEL}…"})
-        t0 = time.monotonic()
-        try:
-            gt = await soan_kt.sinh(master, sp.get("tai_lieu") or "", int(sp.get("so_nut") or 4),
-                                    kien_thuc.nguon_cua(sp), sp.get("linh_vuc") or "khac", log=a.log,
-                                    bao=lambda t: a.gui({"type": "dang", "text": t}))
-        except Exception as e:
-            a.log("KT", sp["ma"], f"sinh HỎNG sau {(time.monotonic() - t0) * 1000:.0f} ms", str(e)[:300])
-            return await a.gui({"type": "loi", "text": str(e)})
-        sp["giaotrinh"], sp["kieu"], sp["so_nut"], sp["trang_thai"] = gt, "kien_thuc", len(gt["nut"]), kho.NHAP
-        # soạn lại thì bản dịch cũ không còn khớp: các ngôn ngữ đã duyệt phải duyệt lại
-        sp["ngon_ngu_ho_tro"] = [kien_thuc.nguon_cua(sp)]
-        sp["ban_dich"] = {}
-        a.log("KT", sp["ma"], f"sinh xong {(time.monotonic() - t0) * 1000:.0f} ms", f"{len(gt['nut'])} nút")
-        return await a.gui({"type": "da_sinh", "sp": kho.ghi_sp(sp)})
-
     if loai == "kt_thieu_dich":
         sp = kho.doc_sp(m.get("ma") or "")
         if not sp:
             return await a.gui({"type": "loi", "text": "Không có khoá này"})
         return await a.gui({"type": "kt_thieu_dich", "ma": sp["ma"], "lang": m.get("lang"),
                             "thieu": kien_thuc.thieu_ban_dich(sp, sp.get("giaotrinh") or {}, m.get("lang") or "")})
-
-    if loai == "kt_dich":
-        sp = kho.doc_sp(m.get("ma") or "")
-        lang = (m.get("lang") or "").strip().lower()
-        if not sp or not kien_thuc.la_kien_thuc(sp):
-            return await a.gui({"type": "loi", "text": "Không có khoá kiến thức này"})
-        await a.gui({"type": "dang", "text": f"Đang dịch nháp sang «{lang}»…"})
-        try:
-            moi, bang, thieu = await soan_kt.dich(sp, lang, log=a.log)
-        except Exception as e:
-            return await a.gui({"type": "loi", "text": f"Dịch hỏng: {e}"})
-        moi.setdefault("ban_dich", {})[lang] = {"trang_thai": "cho_duyet", "luc": kho.bay_gio(),
-                                                "so_chuoi": len(bang), "thieu": thieu}
-        # bản dịch nháp KHÔNG tự vào ngon_ngu_ho_tro: phải có người đọc và bấm duyệt
-        moi["ngon_ngu_ho_tro"] = [l for l in (moi.get("ngon_ngu_ho_tro") or []) if l != lang]
-        moi["trang_thai"] = kho.NHAP
-        a.log("KT", sp["ma"], f"dịch nháp {lang}", f"{len(bang)} chuỗi", f"thiếu {len(thieu)}")
-        return await a.gui({"type": "da_luu", "sp": kho.ghi_sp(moi),
-                            "text": f"Đã dịch nháp {len(bang)} chuỗi sang «{lang}». Đọc lại rồi bấm Duyệt."})
 
     if loai == "kt_duyet_ngon_ngu":
         sp = kho.doc_sp(m.get("ma") or "")

@@ -9,7 +9,7 @@ chỉ mục `dl-idx:san_pham` để liệt kê — Redis không có `glob` rẻ 
 Nhờ vậy chuyển đi đâu cũng chỉ là đổi một biến môi trường: Redis nào nói REST kiểu Upstash
 cũng được, hoặc quay về đĩa.
 
-Gọi ĐỒNG BỘ: `kho` được gọi từ khắp nơi (engine, so_lieu, test), đổi sang async là đụng mọi
+Gọi ĐỒNG BỘ: `kho` được gọi từ khắp nơi (MCP, so_lieu, test), đổi sang async là đụng mọi
 chỗ gọi. Redis cùng region với function (Singapore) nên mỗi lệnh vài ms.
 """
 import fnmatch
@@ -130,23 +130,6 @@ def ds(thu_muc: pathlib.Path, goc: pathlib.Path, mau: str = "*.json") -> list[pa
     rel = _rel(thu_muc, goc) if pathlib.PurePath(thu_muc) != pathlib.PurePath(goc) else ""
     ten = redis().lenh("SMEMBERS", "dl-idx:" + rel) or []
     return [thu_muc / t for t in sorted(ten) if fnmatch.fnmatch(t, mau)]
-
-
-# ---------------------------------------------------------------- audio (engine.tts_cache)
-
-def doc_bin(ten: str) -> bytes | None:
-    import base64
-    v = redis().lenh("GET", "tts:" + ten)
-    return base64.b64decode(v) if v else None
-
-
-def ghi_bin(ten: str, b: bytes):
-    import base64
-    redis().lenh("SET", "tts:" + ten, base64.b64encode(b).decode())
-
-
-def co_bin(ten: str) -> bool:
-    return bool(redis().lenh("EXISTS", "tts:" + ten))
 
 
 # ---------------------------------------------------------------- bộ đếm có hạn (OAuth)
