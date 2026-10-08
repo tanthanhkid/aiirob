@@ -1,18 +1,16 @@
-"""Soạn khoá KIẾN THỨC bằng LLM (qua OpenRouter, ngoài đường nóng) — và dịch nháp phần phải duyệt.
+"""Soạn và dịch khoá KIẾN THỨC — phần TẤT ĐỊNH (máy chủ không gọi LLM nào, #153).
 
-Hai việc, đều qua cổng chặn như `soan.py` của bài luyện nói:
-  · `sinh`: Master Prompt + TÀI LIỆU NGUỒN admin dán vào → kịch bản bản 2 (`kien_thuc.kiem`).
+Giáo viên soạn/dịch bằng AI của CHÍNH HỌ qua `/mcp-soan` (`mcp_soan.py`). Ở đây chỉ còn:
+  · `huong_dan_soan`: schema + ràng buộc kịch bản bản 2 gửi cho AI của giáo viên (`get_authoring_guide`).
     Tài liệu nguồn là chỗ khác biệt lớn nhất: khoá y tế, tài chính phải bám một hướng dẫn cụ thể,
     không bám "hiểu biết chung" của model — hai hướng dẫn huyết áp xếp 135/85 vào hai nhóm khác nhau.
-  · `dich`: chỉ dịch những chữ PHẢI duyệt (tên nút, đề + lựa chọn điểm kiểm, thuật ngữ, khối an
-    toàn, nhãn mô phỏng). Bản dịch về trạng thái CHỜ DUYỆT; ngôn ngữ chỉ vào `ngon_ngu_ho_tro`
-    khi admin bấm duyệt. Kiến thức gốc không dịch sẵn — ChatGPT dịch lúc dạy.
+  · `can_dich` / `_dat` / `luat_dich`: chỉ dịch những chữ PHẢI duyệt (tên nút, đề + lựa chọn điểm kiểm,
+    thuật ngữ, khối an toàn, nhãn mô phỏng). Bản dịch về trạng thái CHỜ DUYỆT; ngôn ngữ chỉ vào
+    `ngon_ngu_ho_tro` khi admin bấm duyệt. Kiến thức gốc không dịch sẵn — ChatGPT dịch lúc dạy.
 """
-import copy
 import json
 
 import kien_thuc
-import models
 import phuong_phap
 
 TEN_NGON_NGU = {"vi": "tiếng Việt", "en": "tiếng Anh", "ja": "tiếng Nhật", "zh": "tiếng Trung", "ko": "tiếng Hàn",
@@ -29,12 +27,8 @@ def _ds_phuong_phap() -> str:
     return "\n".join(out)
 
 
-def prompt_sinh(master: str, tai_lieu: str, so_nut: int, nguon: str, linh_vuc: str,
-                loi_lan_truoc: list[str] | None = None) -> str:
+def huong_dan_soan(master: str, tai_lieu: str, so_nut, nguon: str, linh_vuc: str) -> str:
     vet = ""
-    if loi_lan_truoc:
-        vet = ("\n\nBẢN TRƯỚC BỊ TỪ CHỐI vì các lỗi sau. Sửa hết rồi trả lại bản ĐẦY ĐỦ:\n"
-               + "\n".join(f"- {e}" for e in loi_lan_truoc))
     ten_nn = TEN_NGON_NGU.get(nguon, nguon)
     return f"""Bạn soạn kịch bản cho một khoá học KIẾN THỨC (lĩnh vực: {linh_vuc}), dạy qua ChatGPT.
 Mọi chữ viết bằng {ten_nn}. Môn học là kiến thức chuyên môn, KHÔNG phải học ngoại ngữ.
@@ -105,29 +99,6 @@ def _kiem_them(gt: dict) -> list[str]:
         if "mo_phong" in pp and not n.get("mo_phong"):
             loi.append(f"{n.get('id')}: gán phương pháp mo_phong mà không khai mo_phong")
     return loi
-
-
-async def sinh(master: str, tai_lieu: str, so_nut: int, nguon: str = "vi", linh_vuc: str = "khac",
-               log=print, bao=None) -> dict:
-    """→ kịch bản đã qua cổng. Thử lại đúng một lần kèm danh sách lỗi; hỏng nữa thì raise."""
-    loi = None
-    for lan in (1, 2):
-        log("SOAN_KT", f"lần {lan}", models.SOAN_MODEL, f"{so_nut} nút", linh_vuc)
-        if lan == 2 and bao:
-            await bao(f"Bản đầu không đạt ({len(loi)} lỗi) — đang soạn lại lần hai…")
-        raw = await models.llm_soan(prompt_sinh(master, tai_lieu, so_nut, nguon, linh_vuc, loi), max_tokens=16384)
-        try:
-            gt = _doc_json(raw)
-        except Exception as e:
-            loi = [f"JSON không parse được: {e}"]
-            log("SOAN_KT", f"lần {lan} hỏng", loi[0])
-            continue
-        loi = kien_thuc.kiem(gt, nguon, phuong_phap.ma_co()) + _kiem_them(gt)
-        if not loi:
-            log("SOAN_KT", "ĐẠT", f"{len(gt['nut'])} nút", f"«{gt.get('ten', '')}»")
-            return gt
-        log("SOAN_KT", f"lần {lan} bị từ chối", f"{len(loi)} lỗi", "; ".join(loi[:4]))
-    raise ValueError("Kịch bản sinh ra không đạt:\n" + "\n".join(f"• {e}" for e in loi))
 
 
 # ---------------------------------------------------------------- dịch nháp
@@ -204,59 +175,10 @@ def _dat(goc: dict, duong: str, lang: str, nguon: str, chu: str):
     cha[key] = d
 
 
-def _doc_json(raw: str) -> dict:
-    t = (raw or "").strip()
-    if t.startswith("```"):
-        t = t.split("\n", 1)[1] if "\n" in t else ""
-        t = t.rsplit("```", 1)[0]
-    if not t:
-        raise ValueError("phản hồi rỗng")
-    try:
-        d = json.loads(t)
-    except json.JSONDecodeError as e:
-        raise ValueError(f"JSON không đọc được: {e}") from e
-    if not isinstance(d, dict):
-        raise ValueError("JSON không phải object")
-    return d
-
-
-def prompt_dich(bang: dict, nguon: str, lang: str, linh_vuc: str) -> str:
+def luat_dich(bang: dict, nguon: str, lang: str, linh_vuc: str) -> str:
     return f"""Dịch các chuỗi sau từ {TEN_NGON_NGU.get(nguon, nguon)} sang {TEN_NGON_NGU.get(lang, lang)} cho một khoá học
 lĩnh vực {linh_vuc}. Thuật ngữ chuyên môn dùng từ CHUẨN của ngành bằng ngôn ngữ đích, không dịch từng chữ. Giữ nguyên
 số liệu, đơn vị đo quốc tế (mmHg, mg/dL, kg), ký hiệu ___ và dấu | (ngăn các đáp án chấp nhận). Tiền đồng Việt Nam
 ghi là VND. Trả về JSON đúng các khoá đã cho, giá trị là bản dịch, không thêm khoá khác.
 
 {json.dumps(bang, ensure_ascii=False, indent=1)}"""
-
-
-async def dich(sp: dict, lang: str, log=print) -> tuple[dict, dict, list[str]]:
-    """→ (sản phẩm đã gắn bản dịch nháp, bảng đã dịch, các khoá còn thiếu). Không ghi kho."""
-    gt = sp.get("giaotrinh") or {}
-    nguon = kien_thuc.nguon_cua(sp)
-    if lang == nguon:
-        raise ValueError("Ngôn ngữ đích trùng ngôn ngữ nguồn")
-    bang = can_dich(sp, gt, lang)
-    if not bang:
-        return sp, {}, []
-    log("DICH", sp["ma"], f"{nguon}→{lang}", f"{len(bang)} chuỗi", models.SOAN_MODEL)
-    kq = None
-    for lan in (1, 2):
-        # Đo 30/09: cùng một prompt, một lần về RỖNG (finish STOP, 0 ký tự), lần sau về đủ 71 chuỗi
-        # sau 41 s. Thử lại một lần; hai lần rỗng liền thì báo lỗi thật.
-        raw = await models.llm_soan(prompt_dich(bang, nguon, lang, sp.get("linh_vuc") or "khac"), max_tokens=16384)
-        try:
-            kq = _doc_json(raw)
-            break
-        except ValueError as e:
-            log("DICH", sp["ma"], f"lần {lan} hỏng", str(e)[:200])
-    if kq is None:
-        raise ValueError("Model dịch trả về rỗng hoặc không phải JSON hai lần liền — thử lại sau")
-    moi = copy.deepcopy(sp)
-    goc = {"an_toan": moi.get("an_toan"), **moi["giaotrinh"]}
-    for duong, chu in kq.items():
-        if duong in bang and isinstance(chu, str) and chu.strip():
-            _dat(goc, duong, lang, nguon, chu.strip())
-    moi["an_toan"] = goc.pop("an_toan")
-    moi["giaotrinh"] = goc
-    thieu = [k for k in bang if k not in kq]
-    return moi, kq, thieu

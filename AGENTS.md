@@ -3,6 +3,11 @@
 > **Tài liệu ngữ cảnh và quy chuẩn cốt lõi dành cho AI Agent (Antigravity).**
 > File này được Antigravity nạp tự động khi bắt đầu làm việc trong workspace `AiiRob`.
 
+> ⚠ **Từ 08/10/2026 (#153): máy chủ AiiRob KHÔNG gọi AI nào** (không LLM/TTS/STT, không khoá API).
+> Trang học giọng nói `/hoc`, `/ws`, `engine.py`, `nghe.py`, `models.py`, `keys.py` đã gỡ. Học viên và
+> giáo viên dùng AI của CHÍNH HỌ qua MCP (`/mcp`, `/mcp-soan`). Mục 1 bên dưới là **tài liệu lịch sử**.
+> Đọc `CLAUDE.md` mục "AiiRob CHỈ MCP" trước khi sửa mã.
+
 ---
 
 ## 1. Cốt Lõi Dự Án & Concept "Suy Đoán Trước" (0 ms Hot Path)

@@ -2,5 +2,6 @@ mcp==2.2.0
 httpx>=0.28
 pyjwt>=2.10
 starlette>=1.0
+# websockets: uvicorn cần để phục vụ /ws-admin khi chạy máy (máy chủ không còn gọi STT/TTS/LLM nào, #153)
 websockets>=15
 uvicorn>=0.30

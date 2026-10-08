@@ -43,7 +43,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 import cham_kt
 import cong_kiem
 import dao_dien
-import engine
+import ca_tinh
 import kho
 import khuon_buoi
 import kien_thuc
@@ -54,7 +54,7 @@ import xep_loai
 
 NGUOI: contextvars.ContextVar[dict] = contextvars.ContextVar("nguoi")
 
-NGUONG = 0.93          # trùng `engine.Phien.khop_chuoi`: từ đây trở lên là đúng
+NGUONG = 0.93          # khớp chuỗi: từ đây trở lên là đúng (luật cũ của bản web giọng nói, gỡ #153)
 GAN_DUNG = 0.80        # trùng `so_lieu`: 0,80–0,93 là vùng "chấm oan" — động viên, cho nói lại
 
 TRANG_LAI_GIAY = 900   # một nút + một phương pháp: một trang mỗi 15 phút, trừ khi again=true
@@ -112,12 +112,12 @@ TRUONG_NUT = ("id", "tinh_huong", "bot", "muc_tieu", "chap_nhan", "loi_thuong_ga
 # ---------------------------------------------------------------- tiện ích
 
 def cham(noi: str, nut: dict) -> dict:
-    """Luật chấm của `engine.Phien.khop_chuoi`, cộng điểm gần đúng. NGHIÊM: cùng nghĩa mà khác
+    """Luật chấm khớp chuỗi (không LLM), cộng điểm gần đúng. NGHIÊM: cùng nghĩa mà khác
     từ khoá là sai; muốn nới một câu thì thêm vào `chap_nhan` của nút."""
-    c = engine.chuan(noi or "")
+    c = ca_tinh.chuan(noi or "")
     diem = 0.0
     for mau in [nut.get("muc_tieu", ""), *(nut.get("chap_nhan") or [])]:
-        m = engine.chuan(mau)
+        m = ca_tinh.chuan(mau)
         if not m:
             continue
         ti_le = difflib.SequenceMatcher(None, c, m).ratio()
@@ -750,7 +750,7 @@ def _ten_cau(nut: dict, kt: bool = False, nguon: str = "vi", thu_tu: int = 0) ->
 
 def _xung_ho_cua(hv: str, ds: list[dict]) -> XungHoTd:
     """Trẻ em (khoá học gần nhất là khoá trẻ em) → xưng hô của khoá đó (mặc định cô/con);
-    người lớn → mình/bạn. Cùng nguồn với `goi_y` (engine.ca_tinh_tu_sp)."""
+    người lớn → mình/bạn. Cùng nguồn với `goi_y` (ca_tinh.ca_tinh_tu_sp)."""
     try:
         tre = xep_loai.hoc_vien_la_tre_em(hv)
     except Exception:
@@ -758,7 +758,7 @@ def _xung_ho_cua(hv: str, ds: list[dict]) -> XungHoTd:
     if not tre:
         return XungHoTd(goi="bạn", bot="mình", tre_em=False)
     for d in ds:
-        ca = engine.ca_tinh_tu_sp(kho.doc_sp(d["ma"]))
+        ca = ca_tinh.ca_tinh_tu_sp(kho.doc_sp(d["ma"]))
         if ca["tre_em"]:
             return XungHoTd(goi=ca["xung_ho"]["hoc_vien"], bot=ca["xung_ho"]["bot"], tre_em=True)
     return XungHoTd(goi="con", bot="cô", tre_em=True)
@@ -1182,7 +1182,7 @@ def start_lesson(
     td_ = kho.doc_td(n["hv"], sp["ma"])
     luu_tu, con_tro, p = _neo(n, sp, td_, ban, len(gt["nut"]))
     xong_truoc = _vi_tri(td_, ban, len(gt["nut"]))[1]
-    ca = engine.ca_tinh_tu_sp(sp)
+    ca = ca_tinh.ca_tinh_tu_sp(sp)
     tre_em = ca["tre_em"]
     # (b) khuôn buổi: giáo trình gốc + chỗ đang học + câu đến hạn ôn → các nút của BUỔI (khuon_buoi, lõi thuần)
     gb = khuon_buoi.dung_buoi(gt, p, kho.den_han_on(n["hv"], sp["ma"]), ca["xung_ho"], tre_em)
@@ -1318,7 +1318,7 @@ def check_answer(
     # ---- bài nói, theo KHUÔN BUỔI: nút của buổi (n04~kiem, chao, tu-moi, tong-ket…) chấm được như nút gốc
     td_ = kho.doc_td(n_["hv"], sp["ma"])
     luu_tu, con_tro, p = _neo(n_, sp, td_, _ban, len(gt["nut"]), node_id)
-    ca = engine.ca_tinh_tu_sp(sp)
+    ca = ca_tinh.ca_tinh_tu_sp(sp)
     xh, tre_em = ca["xung_ho"], ca["tre_em"]
     gb = khuon_buoi.dung_buoi(gt, p, kho.den_han_on(n_["hv"], sp["ma"]), xh, tre_em)
     ds_b, info = gb["nut"], gb["buoi"]

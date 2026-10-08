@@ -13,8 +13,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&family=Patrick+Hand&display=swap">
 <link rel="stylesheet" href="/tokens.css">
-<script>/* link cũ của trang học dạng /#ma=… (trước khi trang chủ là landing) → /hoc */
-  if (/^#(ma|server)=/.test(location.hash) || /[?&]server=/.test(location.search)) location.replace("/hoc" + location.search + location.hash);</script>
+<script>/* link cũ của trang học dạng /#ma=… (trang học giọng nói đã gỡ, #153): bỏ mã khỏi thanh địa chỉ */
+  if (/^#(ma|server)=/.test(location.hash) || /[?&]server=/.test(location.search)) history.replaceState(null, "", "/");</script>
 <style>
   /* Phong cách "vở học sinh": giấy ô li, mực bút bi xanh, bút đỏ cô giáo chấm, ảnh polaroid dán băng keo */
   :root { --giay: #FBFCFE; --o: #D6E4F2; --o-dam: #B9CFE6; --le: #F2B8BE;

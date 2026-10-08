@@ -1,7 +1,7 @@
 """Cổng MCP SOẠN BÀI cho giáo viên (#40) — `/mcp-soan`, dùng từ ChatGPT hoặc Claude Code.
 
-Vì sao có: soạn khoá bằng LLM của server (OpenRouter) tốn token của AiiLab cho mỗi lần admin bấm
-nút. Giáo viên đã trả tiền ChatGPT (hoặc Claude) rồi; để LLM CỦA HỌ soạn, server chỉ làm ba việc
+Vì sao có: soạn khoá bằng LLM trên máy chủ tốn token của AiiLab cho mỗi lần admin bấm
+nút (đã gỡ hẳn, #153). Giáo viên đã trả tiền ChatGPT (hoặc Claude) rồi; để LLM CỦA HỌ soạn, server chỉ làm ba việc
 không LLM nào tự làm đáng tin được:
 
   · CỔNG: mọi lần ghi đi qua cùng cổng với /admin (`kien_thuc.kiem`, `soan.kiem`). LLM soạn sai thì
@@ -25,7 +25,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 
-import engine
+import ca_tinh
 import goi_y
 import kho
 import kien_thuc
@@ -288,11 +288,11 @@ def get_authoring_guide(
         return loi
     if kind == "kien_thuc":
         import soan_kt
-        schema = soan_kt.prompt_sinh("<master prompt của khoá — xem get_course>", "<tài liệu nguồn của khoá — xem get_course>",
+        schema = soan_kt.huong_dan_soan("<master prompt của khoá — xem get_course>", "<tài liệu nguồn của khoá — xem get_course>",
                                      "N (theo master prompt, thường 3–6)", source_language, field)
     else:
         import soan
-        schema = soan.prompt_soan("<master prompt của khoá — xem get_course>", "N (thường 6–10)")
+        schema = soan.huong_dan_soan("<master prompt của khoá — xem get_course>", "N (thường 6–10)")
     pp = [{"ma": d["ma"], "ten": phuong_phap.ten(d, "vi"), "mo_ta": d.get("mo_ta"), "hop_voi": d.get("hop_voi"),
            "can_mo_phong": bool(d.get("can_mo_phong")), "khoi": phuong_phap.khoi_duoc_dung(d)}
           for d in phuong_phap.ds() if not d.get("chi_kich_ban_1")]
@@ -357,7 +357,7 @@ def get_course(course: Annotated[str, Field(max_length=40, description="Course c
         thu = {"nut_i": td.get("nut_i", 0), "xong": bool(td.get("xong")), "so_luot": len(td.get("luot") or [])}
     du = {**_tom_sp(sp, gv), "phien_ban": tham_dinh.phien_ban(sp) if gt.get("nut") else None,
           "master_prompt": khoi.thanh_van(kho.khoi_cho(sp)[0]), "master_prompt_rieng": sp.get("master_prompt") or "",
-          "doi_tuong": sp.get("doi_tuong"), "xung_ho": engine.chuan_xung_ho(sp.get("xung_ho"))[0],
+          "doi_tuong": sp.get("doi_tuong"), "xung_ho": ca_tinh.chuan_xung_ho(sp.get("xung_ho"))[0],
           "tai_lieu": sp.get("tai_lieu") or "", "an_toan": sp.get("an_toan"),
           "diem_kiem_chua_dich": sp.get("diem_kiem_chua_dich"), "kich_ban": gt or None, "dich": dich,
           "tham_dinh_cuoi": (sp.get("tham_dinh") or [None])[-1], "hoc_thu": thu,
@@ -367,13 +367,13 @@ def get_course(course: Annotated[str, Field(max_length=40, description="Course c
 
 
 def _xung_ho_tu_address(address) -> tuple[dict | None, str | None]:
-    """`address` {bot, learner} (nhận thêm `hoc_vien`) → (xung_ho, lỗi). CÙNG luật với `luu` ở /admin: engine.chuan_xung_ho."""
+    """`address` {bot, learner} (nhận thêm `hoc_vien`) → (xung_ho, lỗi). CÙNG luật với `luu` ở /admin: ca_tinh.chuan_xung_ho."""
     if not isinstance(address, dict):
         return None, "address phải là {bot, learner}, ví dụ {\"bot\": \"cô\", \"learner\": \"con\"}"
     la = [k for k in address if k not in ("bot", "learner", "hoc_vien")]
     if la:
         return None, f"address chỉ nhận bot và learner, không có: {', '.join(map(str, la))}"
-    xh, loi = engine.chuan_xung_ho({"bot": address.get("bot"), "hoc_vien": address.get("learner", address.get("hoc_vien"))})
+    xh, loi = ca_tinh.chuan_xung_ho({"bot": address.get("bot"), "hoc_vien": address.get("learner", address.get("hoc_vien"))})
     return (None, "\n".join(loi)) if loi else (xh, None)
 
 
@@ -543,7 +543,7 @@ def get_translation_todo(
     if lang == kien_thuc.nguon_cua(sp):
         return _loi("Đó là ngôn ngữ nguồn của khoá.")
     bang = soan_kt.can_dich(sp, sp["giaotrinh"], lang)
-    luat = soan_kt.prompt_dich({}, kien_thuc.nguon_cua(sp), lang, sp.get("linh_vuc") or "khac").split("{}")[0].strip()
+    luat = soan_kt.luat_dich({}, kien_thuc.nguon_cua(sp), lang, sp.get("linh_vuc") or "khac").split("{}")[0].strip()
     return _ok(f"Còn {len(bang)} chuỗi phải dịch sang «{lang}».", {"lang": lang, "chuoi": bang, "luat_dich": luat})
 
 

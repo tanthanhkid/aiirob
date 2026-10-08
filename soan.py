@@ -1,21 +1,19 @@
-"""Master Prompt → giáo trình (schema `giaotrinh.json`), bằng một lệnh LLM qua OpenRouter.
+"""Giáo trình bài LUYỆN NÓI (schema `giaotrinh.json`): hướng dẫn soạn + cổng chặn. Không gọi LLM.
 
-Đây là mắt xích mà POC dựng lên để chứng minh: người soạn nội dung chỉ viết Master Prompt,
-hệ thống sinh ra bài. Không ai phải gõ JSON bằng tay nữa.
+Từ #153 máy chủ không sinh bài nữa: giáo viên soạn bằng AI của chính họ qua `/mcp-soan`
+(`get_authoring_guide` trả `huong_dan_soan`), hoặc sửa tay ở /admin. Mọi đường đều qua `kiem()`.
 
 `kiem()` là cổng chặn, không phải thủ tục cho có: concept suy đoán trước sống được LÀ NHỜ
 biết trước câu đúng của từng nút. Giáo trình mà `muc_tieu` không xác định, hoặc `bot` không
 đọc ra câu mẫu, thì bot vẫn chạy nhưng cả cơ chế sinh sẵn 3 nhánh trở thành vô nghĩa —
 hỏng theo kiểu im lặng, chỉ thấy chậm chứ không thấy lỗi. Nên chặn ngay ở đây.
 """
-import json
 
 import giai_doan
 import khoi
-import models
 
 
-def prompt_soan(master, so_nut: int, loi_lan_truoc: list[str] | None = None, xung_ho: dict | None = None) -> str:
+def huong_dan_soan(master, so_nut, xung_ho: dict | None = None) -> str:
     """`master` là bộ khối đã hợp nhất (danh sách) hoặc chuỗi cũ — nhận cả hai.
 
     Nhận cả hai vì sản phẩm sinh trước 23/09 giữ master prompt dạng chuỗi, và bắt chúng đổi
@@ -28,9 +26,6 @@ def prompt_soan(master, so_nut: int, loi_lan_truoc: list[str] | None = None, xun
     if xung_ho and xung_ho.get("bot") and xung_ho.get("hoc_vien"):
         xh = f'\n   Xưng hô trong `bot`: bot tự xưng "{xung_ho["bot"]}", gọi học viên là "{xung_ho["hoc_vien"]}".'
     vet = ""
-    if loi_lan_truoc:
-        vet = ("\n\nBẢN TRƯỚC BẠN TRẢ VỀ BỊ TỪ CHỐI vì các lỗi sau. Sửa hết rồi trả lại bản đầy đủ:\n"
-               + "\n".join(f"- {e}" for e in loi_lan_truoc))
     return f"""Bạn là người soạn giáo trình luyện NÓI cho người Việt mới học ngoại ngữ, dạy qua giọng nói.
 
 MASTER PROMPT của sản phẩm (nguồn chân lý, bám sát tuyệt đối):
@@ -143,32 +138,3 @@ def kiem(gt) -> list[str]:
         if "S7" not in gds:
             loi.append("thiếu nút giai đoạn S7 (Kiểm tra nắm bài) — BR-12: buổi không qua S7 là không hợp lệ")
     return loi
-
-
-async def sinh(master, so_nut: int, log=print, bao=None, xung_ho: dict | None = None) -> dict:
-    """Master prompt → giáo trình đã qua kiểm. Hỏng thì raise, KHÔNG trả bản lỗi.
-
-    Thử lại đúng một lần, kèm danh sách lỗi vào prompt — LLM sửa được lỗi schema rất tốt
-    khi biết mình sai chỗ nào, nhưng thử vòng ba thì chỉ tốn tiền chứ không đổi kết quả.
-    """
-    loi = None
-    for lan in (1, 2):
-        log("SOAN", f"lần {lan}", models.SOAN_MODEL, f"{so_nut} nút")
-        if lan == 2 and bao:
-            await bao(f"Bản đầu không đạt ({len(loi)} lỗi schema) — đang sinh lại lần hai…")
-        raw = await models.llm_soan(prompt_soan(master, so_nut, loi, xung_ho))
-        try:
-            gt = json.loads(raw)
-        except Exception as e:
-            loi = [f"JSON không parse được: {e}"]
-            log("SOAN", f"lần {lan} hỏng", loi[0])
-            continue
-        loi = kiem(gt)
-        if not loi:
-            n = len(gt.get("nut", []))
-            log("SOAN", "ĐẠT", f"{n} nút", f"«{gt.get('ten', '')}»")
-            if n != so_nut:      # không phải lỗi chặn: bài vẫn học được, chỉ lệch số lượng
-                log("SOAN", f"lưu ý: xin {so_nut} nút, nhận {n} nút")
-            return gt
-        log("SOAN", f"lần {lan} bị từ chối", f"{len(loi)} lỗi", "; ".join(loi[:4]))
-    raise ValueError("Giáo trình sinh ra không đạt:\n" + "\n".join(f"• {e}" for e in loi))

@@ -1332,7 +1332,7 @@ def dat_ngon_ngu_hv(hv: str, lang: str):
 # Giáo viên KHÔNG vào /admin (một mật khẩu chung, có quyền xoá). Họ có mã riêng, dùng ở hai chỗ:
 #   · /giao-vien (web, chỉ đọc): tiến độ + báo lỗi của các lớp được giao, tạo khoá cho Claude Code;
 #   · /mcp-soan (ChatGPT hoặc Claude Code): SOẠN khoá bằng LLM của chính giáo viên (#40) — server
-#     không tốn token OpenRouter nào. Được làm gì do `quyen` quyết (QUYEN_GV), kiểm ở MỌI tool.
+#     máy chủ không tốn token AI nào. Được làm gì do `quyen` quyết (QUYEN_GV), kiểm ở MỌI tool.
 #
 # File vẫn khoá theo MÃ (như trước), cộng một `id` ổn định để token mang: token không được mang
 # chính mã (mã không hết hạn), mà dấu HMAC của mã thì không đảo ngược ra tên file được.

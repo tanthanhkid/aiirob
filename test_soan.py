@@ -89,12 +89,3 @@ def test_bao_du_moi_loi_chu_khong_dung_o_cai_dau():
     """Sửa một vòng một lỗi thì người soạn phải sinh lại năm lần."""
     loi = soan.kiem(gt(nut(id="", tinh_huong="", bot="", muc_tieu="")))
     assert len(loi) >= 4
-
-
-def test_prompt_soan_co_kem_loi_lan_truoc():
-    p = soan.prompt_soan("master", 5, ["nút n01: thiếu `bot`"])
-    assert "thiếu `bot`" in p and "BỊ TỪ CHỐI" in p
-
-
-def test_prompt_soan_khong_co_loi_thi_khong_nhac_lan_truoc():
-    assert "BỊ TỪ CHỐI" not in soan.prompt_soan("master", 5)

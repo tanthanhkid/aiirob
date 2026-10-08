@@ -159,15 +159,15 @@ GIOI_HAN_TU_BOT_TRE = 35          # lời bot cho bé: quá chừng này từ ti
 
 def _kiem_tu_dong_noi(sp: dict, gt) -> tuple[list[str], list[str]]:
     """Khoá luyện nói: lỗi = cổng `soan.kiem`; cảnh báo = chỗ máy ngờ nhưng không chắc."""
-    import engine
+    import ca_tinh
     import soan
     loi = soan.kiem(gt)
     if loi:
         return loi, []
-    ca = engine.ca_tinh_tu_sp(sp)
+    ca = ca_tinh.ca_tinh_tu_sp(sp)
     tre = ca["tre_em"]
     canh = []
-    if tre and ca["xung_ho"] == engine.XUNG_HO_MAC_DINH:
+    if tre and ca["xung_ho"] == ca_tinh.XUNG_HO_MAC_DINH:
         canh.append("khoá cho trẻ em mà chưa đặt xung_ho (đang mình/bạn) — dùng address {bot: cô, learner: con}")
     for n in gt["nut"]:
         nid, mt = n["id"], n["muc_tieu"].strip()
@@ -182,7 +182,7 @@ def _kiem_tu_dong_noi(sp: dict, gt) -> tuple[list[str], list[str]]:
             canh.append(f"{nid}: chưa có loi_thuong_gap — bot không có gì để gợi ý khi học viên nói sai")
         if len(mt.split()) > 12:
             canh.append(f"{nid}: câu mẫu {len(mt.split())} từ — dài để nói lại một lần")
-        if tre and ca["xung_ho"] != engine.XUNG_HO_MAC_DINH:
+        if tre and ca["xung_ho"] != ca_tinh.XUNG_HO_MAC_DINH:
             bot_xh = ca["xung_ho"]["bot"]
             if bot_xh not in n["bot"].lower() and ca["xung_ho"]["hoc_vien"] not in n["bot"].lower():
                 canh.append(f"{nid}: lời bot không có xưng hô «{bot_xh}/{ca['xung_ho']['hoc_vien']}» của khoá")
@@ -262,7 +262,7 @@ def goi_tham_dinh(sp: dict) -> dict:
             "ngon_ngu_nguon": kien_thuc.nguon_cua(sp), "phien_ban": phien_ban(sp),
             "master_prompt": khoi.thanh_van(hn), "doi_tuong": sp.get("doi_tuong"),
             "kieu": "kien_thuc" if kien_thuc.la_kien_thuc(sp) else "luyen_noi",
-            "xung_ho": __import__("engine").chuan_xung_ho(sp.get("xung_ho"))[0],
+            "xung_ho": __import__("ca_tinh").chuan_xung_ho(sp.get("xung_ho"))[0],
             "tai_lieu": sp.get("tai_lieu") or "", "an_toan": sp.get("an_toan"),
             "kich_ban": _chieu_nguon(sp.get("giaotrinh") or {}, kien_thuc.nguon_cua(sp)),
             "kiem_tu_dong": {"loi": loi, "canh_bao": canh},

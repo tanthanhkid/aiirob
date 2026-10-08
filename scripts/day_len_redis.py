@@ -1,12 +1,11 @@
-"""Đẩy dữ liệu từ đĩa (`du_lieu/`, `cache/`) lên Redis — một lần khi chuyển backend lên Vercel,
+"""Đẩy dữ liệu từ đĩa (`du_lieu/`) lên Redis — một lần khi chuyển backend lên Vercel,
 hoặc khi dựng lại kho ở chỗ mới.
 
-    DULICH_KHO=redis KV_REST_API_URL=… KV_REST_API_TOKEN=… .venv/bin/python scripts/day_len_redis.py [--audio]
+    DULICH_KHO=redis KV_REST_API_URL=… KV_REST_API_TOKEN=… .venv/bin/python scripts/day_len_redis.py
 
 Đi qua CHÍNH `luu_tru` mà backend dùng, nên khoá và chỉ mục giống hệt lúc chạy. Ghi đè khoá
 trùng tên; khoá có trên Redis mà không có trên đĩa thì để nguyên (không xoá gì).
 """
-import os
 import pathlib
 import sys
 
@@ -28,11 +27,3 @@ for p in sorted(DU_LIEU.rglob("*.json")):
     n += 1
     print("dl:", rel)
 print(f"→ {n} tệp dữ liệu")
-
-if "--audio" in sys.argv:
-    m = 0
-    for p in sorted((GOC / "cache").glob("*.mp3")):
-        if not luu_tru.co_bin(p.name):
-            luu_tru.ghi_bin(p.name, p.read_bytes())
-            m += 1
-    print(f"→ {m} file audio mới (đã có thì bỏ qua)")

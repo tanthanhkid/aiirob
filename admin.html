@@ -299,10 +299,6 @@
   #hopNhat { white-space: pre-wrap; background: var(--surface-2); border: 1px solid var(--line); padding: var(--s3) var(--s4);
              border-radius: var(--r-ctl); font-size: 12.5px; max-height: 360px; overflow: auto; margin: var(--s3) 0 0; }
 
-  /* chạy thử */
-  #thu { border-color: var(--sys); }
-  #thuHT { max-height: 320px; overflow-y: auto; margin-bottom: var(--s3); padding: var(--s2); background: var(--surface-2);
-           border-radius: var(--r-ctl); display: flex; flex-direction: column; gap: var(--s2); min-height: 80px; }
   .msg { padding: var(--s2) var(--s3); border-radius: 14px; max-width: 85%; font-size: var(--fs-sm); overflow-wrap: anywhere; }
   .msg.bot { background: var(--surface); border: 1px solid var(--line); align-self: flex-start; border-bottom-left-radius: 4px; }
   .msg.nguoi { background: var(--sys-ink); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
@@ -670,7 +666,6 @@
     <button class="nav" id="tCb"><svg aria-hidden="true"><use href="#i-cb"/></svg>Cảnh báo</button>
     <button class="nav" id="tCd"><svg aria-hidden="true"><use href="#i-cd"/></svg>Cài đặt</button>
     <div class="day">
-      <a class="nav" id="lienHv" href="/hoc" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-ra"/></svg>Trang học viên</a>
     </div>
   </nav>
 
@@ -772,14 +767,11 @@
                       <button id="bHuyXb" hidden>Gỡ xuất bản…</button>
                     </span>
                     <span class="lenh-ngat" aria-hidden="true"></span>
-                    <button class="sys" id="bSinh"><svg width="16" height="16" aria-hidden="true"><use href="#i-sao"/></svg><span id="bSinhChu">Sinh bài từ Master Prompt</span></button>
                     <button class="sys-nhe" id="bTd" hidden title="Xem kết quả thẩm định: kiểm tự động, tiêu chí, vấn đề, lịch sử">Thẩm định</button>
-                    <button class="sys-nhe" id="bThu">Chạy thử</button>
                     <button class="sys-nhe" id="bKtXem" hidden>Xem thử trang</button>
-                    <button id="bHamNong">Hâm nóng cache</button>
                     <button id="bSoDo" title="Sức khoẻ từng nút và hàng chờ chấm oan của sản phẩm này">Số đo</button>
                   </div>
-                  <div class="ghi-chu" id="gyChuaGt" hidden>Chưa có giáo trình nên chưa dùng được Chạy thử, Hâm nóng cache và Số đo.</div>
+                  <div class="ghi-chu" id="gyChuaGt" hidden>Chưa có giáo trình nên chưa dùng được Số đo.</div>
                   <div class="ghi-chu" id="gyLlm" hidden>Soạn và dịch bằng ChatGPT / Claude Code của giáo viên (cổng /mcp-soan). Ở đây chỉ xem và chỉnh tay.</div>
                 </div>
               </div>
@@ -832,7 +824,7 @@
                   <div><label for="fXhBot">Bot tự xưng</label><input id="fXhBot" maxlength="20" spellcheck="false" placeholder="mình" aria-describedby="fXhGy"></div>
                   <div><label for="fXhHv">Gọi học viên là</label><input id="fXhHv" maxlength="20" spellcheck="false" placeholder="bạn" aria-describedby="fXhGy"></div>
                 </div>
-                <div class="goi-y" id="fXhGy">Dùng ở mọi câu cố định (đổi câu, nhắc, tạm nghỉ, ôn lại…) và trong lời LLM sinh. Ví dụ bé nhỏ: «cô» / «con». Để trống = «mình» / «bạn». Đổi xưng hô thì câu cố định mới được tổng hợp giọng lại (bấm «Hâm nóng» để làm trước).</div>
+                <div class="goi-y" id="fXhGy">Dùng trong lời chào, lời khen, gợi ý sửa mà AI của học viên đọc ra (qua MCP). Ví dụ bé nhỏ: «cô» / «con». Để trống = «mình» / «bạn».</div>
               </div>
 
               <div class="the">
@@ -869,14 +861,6 @@
                     <textarea id="fLuat" class="mono" rows="10" spellcheck="false"></textarea>
                   </div>
                 </details>
-              </div>
-
-              <div id="thu" class="the" hidden>
-                <div class="the-dau"><h3>Chạy thử</h3><span class="nh sy tron">AI</span>
-                  <span class="phu">gõ câu trả lời như học viên; không ghi vào tiến độ thật</span>
-                  <span class="gian"></span><button class="nho ghost" id="bDongThu">Đóng</button></div>
-                <div id="thuHT" aria-live="polite"></div>
-                <input id="thuGo" placeholder="Gõ câu trả lời rồi Enter…" autocomplete="off" aria-label="Câu trả lời chạy thử">
               </div>
 
               <div id="gt"></div>
@@ -1126,7 +1110,7 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var ws = null, dsSp = [], sp = null, tab = "sp";
-  var dungLlm = true;     // server báo trong gói `ds`; thiếu trường (server cũ) = còn LLM như trước
+  var dungLlm = false;    // #153: máy chủ AiiRob không gọi AI nào — mọi nút soạn/dịch LLM ẩn hẳn     // server báo trong gói `ds`; thiếu trường (server cũ) = còn LLM như trước
   var choNoi = null, treNoi = 2000;
 
   // ---------- kết nối ----------
@@ -1312,7 +1296,6 @@
   function nhan(m) {
     if (m.type === "ds") {
       dsSp = m.ds;
-      if (m.dung_llm !== undefined) dungLlm = !!m.dung_llm;
       veDs(); veSkChon(); apDungLlm();
       if (sp) { veDauSp(); veLenhTheoKieu(); }
       if (m.text) bao(m.text, "ok");
@@ -1394,16 +1377,10 @@
     else if (m.type === "hv_ds") { veHv(m); if (m.text) bao(m.text, "ok"); }
     else if (m.type === "hv_trung") { veTrung(m); }
     else if (m.type === "canh_bao_ds") { veCb(m); if (m.text) bao(m.text, "ok"); }
-    else if (m.type === "thu_bot") {
-      var phu = m.do ? (m.nhanh + " · " + (m.do.trung ? "audio sinh sẵn" : "đường đầy đủ")
-        + " · " + m.do.cach + " · " + m.do.tong_ms + " ms") : m.nut;
-      thuDong("bot", m.text, phu);
-      if (m.het) thuDong("bot", "— hết bài —");
-    }
   }
 
   function khoa(x) {
-    ["bLuu", "bSinh", "bXb", "bXoa"].forEach(function (id) { $(id).disabled = x; });
+    ["bLuu", "bXb", "bXoa"].forEach(function (id) { $(id).disabled = x; });
     [].forEach.call(document.querySelectorAll(".kt-khoa"), function (b) { b.disabled = x; });
   }
 
@@ -1427,7 +1404,6 @@
   }
   /** Ẩn / hiện mọi nút gọi LLM theo `dung_llm` của server (#40: soạn và dịch là việc của giáo viên qua /mcp-soan). */
   function apDungLlm() {
-    $("bSinh").hidden = !dungLlm;
     $("gyLlm").hidden = dungLlm;
     if (sp && laKt(sp) && kt.tab === "dich" && kt.nhap && $("ktPan_dich") && !$("ktPan_dich").hidden && dungLlmVe !== dungLlm) veKtDichBang();
     dungLlmVe = dungLlm;
@@ -2035,59 +2011,11 @@
     infoCho = true;
     guiWs({ type: "luu", sp: d });
   };
-  $("bSinh").onclick = function () {
-    var d = spTuForm(), l = loiForm(d);
-    if (l) { bao(l, "loi"); return; }
-    d.ma = sp.ma;
-    var gui = function () { guiWs({ type: "luu", sp: d }); guiWs({ type: "sinh", ma: sp.ma }); };
-    if (d.kieu === "kien_thuc") {
-      // soạn kịch bản kiến thức gọi LLM (tốn tiền, ~vài chục giây) và THAY toàn bộ kịch bản + bỏ duyệt bản dịch
-      var hoi = [];
-      if (!(d.tai_lieu || "").trim()) hoi.push("Chưa có tài liệu nguồn — LLM không có số liệu nào để bám và dễ bịa.");
-      if (ktBan()) hoi.push("Kịch bản đang có thay đổi chưa lưu — soạn lại sẽ bỏ chúng.");   // Thông tin được lưu ngay trước khi soạn
-      if (sp.giaotrinh && (sp.giaotrinh.nut || []).length) hoi.push("Soạn lại sẽ THAY toàn bộ kịch bản hiện có và BỎ DUYỆT mọi bản dịch (phải dịch, duyệt lại).");
-      if (hoi.length) { xacNhan({ tieu: "Soạn lại kịch bản bằng LLM?", noi: hoi.concat(["Tốn tiền, mất vài chục giây. Vẫn soạn?"]), ok: "Vẫn soạn", kieu: "nguy" }, gui); return; }
-    }
-    gui();
-  };
   $("bKtXem").onclick = function () {
     if (!sp || !laKt(sp)) return;
     ktDoiTab("xem");
     $("gt").scrollIntoView({ block: "start" });
   };
-  // ---------- chạy thử ----------
-  function thuDong(ai, text, phu) {
-    var d = document.createElement("div");
-    d.className = "msg " + (ai === "nguoi" ? "nguoi" : "bot");
-    d.textContent = text;
-    if (phu) {
-      var s = document.createElement("div");
-      s.className = "msg-phu";
-      s.textContent = phu;
-      d.appendChild(s);
-    }
-    $("thuHT").appendChild(d);
-    $("thuHT").scrollTop = $("thuHT").scrollHeight;
-  }
-
-  $("bThu").onclick = function () {
-    $("thu").hidden = false;
-    $("thuHT").innerHTML = "";
-    bao("");
-    guiWs({ type: "thu_mo", ma: sp.ma });
-    $("thuGo").focus();
-  };
-  $("bDongThu").onclick = function () { $("thu").hidden = true; };
-  $("thuGo").onkeydown = function (e) {
-    if (e.key !== "Enter") return;
-    var t = $("thuGo").value.trim();
-    if (!t) return;
-    thuDong("nguoi", t);
-    $("thuGo").value = "";
-    guiWs({ type: "thu_noi", text: t });
-  };
-
-  $("bHamNong").onclick = function () { if (sp) { khoa(true); guiWs({ type: "ham_nong", ma: sp.ma }); } };
   $("bXb").onclick = function () {
     var ma = sp.ma;
     xacNhan({ tieu: "Xuất bản «" + ma + "»?", noi: ["Học viên sẽ học được ngay bản đang lưu trên máy chủ."].concat(suaDoSp() ? ["Lưu ý: " + suaDoSp().toLowerCase() + " đang sửa có thay đổi chưa lưu — phần đó chưa được xuất bản."] : []), ok: "Xuất bản", kieu: "luc" },
@@ -2751,12 +2679,11 @@
     demTaiLieu();
     $("theKt").hidden = !laK;
     veLenhTheoKieu();
-    if (laK) $("thu").hidden = true;
   }
-  /** Số đo, Chạy thử, Hâm nóng cần giáo trình: chưa có thì khoá kèm lý do (trước đây bấm ra lỗi). */
+  /** Số đo cần giáo trình: chưa có thì khoá kèm lý do (trước đây bấm ra lỗi). */
   function capNhatLenhGt() {
-    var co = coBai(sp), ly = "Chưa có giáo trình — soạn hoặc sinh bài trước.";
-    ["bSoDo", "bThu", "bHamNong"].forEach(function (id) {
+    var co = coBai(sp), ly = "Chưa có giáo trình — soạn bài trước (tay, hoặc bằng AI của giáo viên qua /mcp-soan).";
+    ["bSoDo"].forEach(function (id) {
       var b = $(id);
       if (!b.dataset.tieuGoc) b.dataset.tieuGoc = b.getAttribute("title") || "";
       b.dataset.khoaGt = co ? "" : "1";
@@ -2767,12 +2694,8 @@
   }
   function veLenhTheoKieu() {
     var k = $("fKieu").value === "kien_thuc";
-    $("bSinh").hidden = !dungLlm;
     $("gyLlm").hidden = dungLlm;
     $("bTd").hidden = !(k && sp && laKt(sp) && ((sp.giaotrinh || {}).nut || []).length);
-    $("bSinhChu").textContent = k ? "Soạn kịch bản bằng LLM" : "Sinh bài từ Master Prompt";
-    $("bSinh").title = k ? "LLM soạn kịch bản kiến thức từ Master Prompt + tài liệu nguồn (tốn tiền, vài chục giây)" : "";
-    $("bThu").hidden = k; $("bHamNong").hidden = k;
     capNhatLenhGt();
     $("bKtXem").hidden = !(k && laKt(sp));
     $("dLuat").closest(".the").hidden = k;       // luật rẽ nhánh là của bài luyện nói; khoá kiến thức dùng luật của phương pháp
@@ -5192,13 +5115,6 @@
   $("tSk").onclick = function () { doiTab("sk"); };
   $("tCb").onclick = function () { doiTab("cb"); };
   $("tCd").onclick = function () { doiTab("cd"); };
-
-  // link sang trang học viên mang theo ?server=… nếu đang trỏ máy chủ khác
-  (function () {
-    var s = new URLSearchParams(location.search).get("server");
-    if (!s) { try { s = localStorage.getItem("aiilab_server"); } catch (e) {} }
-    if (s) $("lienHv").href = "./?server=" + encodeURIComponent(s);
-  })();
 
   veDs();
   noi();
