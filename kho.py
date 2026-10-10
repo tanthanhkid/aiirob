@@ -1151,14 +1151,14 @@ def seed_kien_thuc():
     Tệp mẫu nằm trong repo nên đọc từ đĩa, kể cả khi kho ở Redis."""
     if _co(DU_LIEU / "_seed_kt.json") or not MAU_KT.exists():
         return
-    for nh in json.loads((MAU_KT / "nhom.json").read_text()):
+    for nh in json.loads((MAU_KT / "nhom.json").read_text(encoding="utf-8")):
         if not _co(NHOM / f"{an_toan(nh['ma'])}.json"):
             ghi_nhom({"ma": nh["ma"], "ten": nh["ten"],
                       "khoi": [khoi.khoi_rong(l, nd, kt) for l, kt, nd in nh["khoi"]]})
     for p in sorted(MAU_KT.glob("*.json")):
         if p.name == "nhom.json":
             continue
-        d = json.loads(p.read_text())
+        d = json.loads(p.read_text(encoding="utf-8"))
         if doc_sp(d["ma"]):
             continue
         d["so_nut"] = len(d["giaotrinh"]["nut"])
