@@ -49,7 +49,8 @@ def dang_nhap(loi: str = "", cho: str = "", ten_dn: str = "", ma: str = "") -> s
         + form_tk + '<div class="chia">hoặc</div>' + t._mo("Dùng mã học viên", form_ma, cho == "ma"))
 
 
-def ds_khoa(ten: str, ds: list[dict], chon: str | None, bao: str = "", loi: str = "") -> str:
+def ds_khoa(ten: str, ds: list[dict], chon: str | None, bao: str = "", loi: str = "", ho_so: list[dict] | None = None,
+            dang: str = "") -> str:
     if not ds:
         than = '<p class="ghi">Bạn chưa được cấp khoá nào. Hỏi người phụ trách lớp học.</p>'
     else:
@@ -69,14 +70,45 @@ def ds_khoa(ten: str, ds: list[dict], chon: str | None, bao: str = "", loi: str 
         f'<h1>Chọn giáo trình</h1><p class="phu">Xin chào {t._e(ten)}. Chọn khoá muốn học; rồi mở ChatGPT, gọi '
         f'{t._ten()} và nói «học tiếp» — {t._ten()} sẽ mở đúng khoá này.</p>'
         + (f'<div class="nguoi" role="status"><span><b>{t._e(bao)}</b></span></div>' if bao else "")
-        + t._bao(loi) + than
+        + t._bao(loi) + _phan_ho_so(ho_so or [], dang) + than
         + f'<form method="post" action="{DUONG}"><input type="hidden" name="buoc" value="thoat">'
           '<button type="submit" class="nut-phu">Đăng xuất</button></form>')
 
 
+def _phan_ho_so(ho_so: list[dict], dang: str) -> str:
+    """Một tài khoản nhiều hồ sơ (#156 mục 5): chọn ai đang học + thêm người học. Mỗi hồ sơ có khoá đã chọn và tiến độ riêng."""
+    nut = ""
+    for h in ho_so:
+        dang_h = h["id"] == dang
+        nut += (f'<form method="post" action="{DUONG}" style="margin-top:10px"><input type="hidden" name="buoc" value="ho_so">'
+                f'<input type="hidden" name="hv" value="{t._e(h["id"])}">'
+                f'<div class="nguoi"><span class="vong-ten">{"✓" if dang_h else t._e(h["ten"][:1].upper())}</span>'
+                f'<span><b>{t._e(h["ten"])}</b><small>{"ĐANG HỌC" if dang_h else "hồ sơ riêng, tiến độ riêng"}</small></span></div>'
+                + ('' if dang_h else f'<button type="submit" class="nut-phu" data-cho="Đang đổi…">Đổi sang «{t._e(h["ten"])}»</button>')
+                + '</form>')
+    them = (f'<form method="post" action="{DUONG}"><input type="hidden" name="buoc" value="them_ho_so">'
+            '<label for="ten_hs">Tên người học mới</label>'
+            '<input id="ten_hs" class="o" name="ten" type="text" required maxlength="60" placeholder="VD: Bé Na">'
+            '<button type="submit" data-cho="Đang thêm…">Thêm người học</button></form>')
+    return ('<h2 style="margin-top:18px">Ai đang học?</h2>'
+            + (nut if len(ho_so) > 1 else
+               '<p class="phu">Tài khoản này đang có một người học. Nhà có nhiều bé? Thêm hồ sơ — mỗi bé tiến độ riêng.</p>')
+            + t._mo("Thêm người học", them, False))
+
+
 def _nguoi_hv(req: Request) -> dict | None:
+    """Cookie mang ID chủ tài khoản; trang làm việc trên hồ sơ ĐANG HỌC (giống `mcp_hoc._nguoi`)."""
     ai = oauth.nguoi_nho(req)
-    return ai if ai and ai.get("hv") else None
+    if not ai or not ai.get("hv"):
+        return None
+    dang = kho.ho_so_dang(ai["hv"])
+    return {**ai, "chu": ai["hv"], "hv": dang, "ten": kho.ten_hv(dang) or ai.get("ten", "")}
+
+
+def _trang_ds(ai: dict, bao: str = "", loi: str = "") -> str:
+    import mcp_hoc
+    return ds_khoa(ai["ten"], mcp_hoc.ds_bai(ai["hv"]), kho.doc_khoa_chon(ai["hv"]), bao, loi,
+                   ho_so=kho.ds_ho_so(ai["chu"]), dang=ai["hv"])
 
 
 async def trang(req: Request):
@@ -91,7 +123,9 @@ async def trang(req: Request):
                                               "viên; giáo viên dùng /giao-vien."), headers=h)
             return HTMLResponse(dang_nhap(), headers=h)
         bao = "Đã chọn khoá. Mở ChatGPT và nói «học tiếp»." if req.query_params.get("ok") else ""
-        return HTMLResponse(ds_khoa(ai["ten"], mcp_hoc.ds_bai(ai["hv"]), kho.doc_khoa_chon(ai["hv"]), bao), headers=h)
+        if req.query_params.get("hs"):
+            bao = f"Đang học: {ai['ten']}. Mở ChatGPT và nói «hôm nay {ai['ten']} học»."
+        return HTMLResponse(_trang_ds(ai, bao), headers=h)
 
     f = await req.form()
     buoc = str(f.get("buoc", ""))
@@ -99,13 +133,23 @@ async def trang(req: Request):
         r = RedirectResponse(DUONG, 303)
         r.delete_cookie(oauth.COOKIE_NHO, path="/")
         return r
+    if buoc in ("ho_so", "them_ho_so"):
+        if not ai:
+            return HTMLResponse(dang_nhap("Phiên đăng nhập đã hết. Đăng nhập lại nhé."), 401, headers=h)
+        try:
+            if buoc == "ho_so":
+                kho.chon_ho_so(ai["chu"], str(f.get("hv", "")))
+            else:
+                kho.chon_ho_so(ai["chu"], kho.them_ho_so(ai["chu"], str(f.get("ten", "")))["id"])
+        except ValueError as e:
+            return HTMLResponse(_trang_ds(ai, loi=str(e)), 400, headers=h)
+        return RedirectResponse(DUONG + "?hs=1", 303)
     if buoc == "chon":
         if not ai:
             return HTMLResponse(dang_nhap("Phiên đăng nhập đã hết. Đăng nhập lại nhé."), 401, headers=h)
         d, _doi, bao = mcp_hoc.chon_khoa(ai["hv"], str(f.get("ma", "")))
         if not d:
-            return HTMLResponse(ds_khoa(ai["ten"], mcp_hoc.ds_bai(ai["hv"]), kho.doc_khoa_chon(ai["hv"]), loi=bao),
-                                400, headers=h)
+            return HTMLResponse(_trang_ds(ai, loi=bao), 400, headers=h)
         return RedirectResponse(DUONG + "?ok=1", 303)
 
     ip = oauth.ip_cua(req)

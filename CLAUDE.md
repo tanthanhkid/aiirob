@@ -807,4 +807,14 @@ giữa các buổi. (Tỉ lệ TTS tụt từ ~90% xuống ~66% chính vì cache
   → `start_lesson(mode=on_lai|tu_dau|tiep, day, extra)`. `kho.hoc_lai_tu_dau` đặt lại mà giữ lịch sử (kt → kt_cu) + xoá con trỏ.
 - **Đúc kết**: CACH_DAY luật 9 / CACH_DAY_KT 8b / CACH_DAY_GOI — hỏi «Hôm nay … đã học được gì?» trước khi chốt; lưu ở
   `submit_session_review(reflection)` / `finish_day(reflection)`. Gói có thể đặt câu riêng (`goi.cau_dut_ket`).
-- Mục 5 (một tài khoản nhiều hồ sơ học viên) chưa làm.
+- **Một tài khoản nhiều hồ sơ (mục 5)**: hồ sơ = học viên đầy đủ có `chu` (không mã riêng), chủ giữ `ho_so` + `ho_so_dang`
+  (`kho.ds_ho_so/them_ho_so/tim_ho_so/chon_ho_so/ho_so_dang`). Token/cookie vẫn mang ID CHỦ (kiểm dấu theo chủ); `mcp_hoc._nguoi`
+  và `trang_chon_khoa._nguoi_hv` đổi sang hồ sơ đang học SAU khi kiểm → mọi thứ khoá theo hv tự tách. Quyền: hồ sơ dùng chung quyền
+  của chủ (`co_quyen`). Tool `list_learners` / `switch_learner` / `add_learner`; `start_lesson(learner)` đổi hẳn, `open_course(learner)`
+  chỉ xem (ghi `xem` vào dict NGUOI của chính request — tool DOC không được đổi trạng thái). Nhiều hồ sơ thì MỌI kết quả tool học viên
+  mở đầu «[Hồ sơ đang học: …]» (`_NHAN_HO_SO`, đặt ở `_nguoi`, `_chu` gắn) — Haiku từng trả tiến độ của Bin khi hỏi «Na học tới
+  đâu?» vì chỉ `who_am_i` có nhắc. Web /chon-khoa có mục «Ai đang học?» + «Thêm người học». Giới hạn: hồ sơ đang học là MỘT cho cả
+  tài khoản (hai bé học cùng lúc hai cuộc trò chuyện thì đổi bên này là đổi bên kia).
+- **Dừng giữa chừng ở gói** (Haiku 13/10: bé nói «mệt rồi, nghỉ nhé» là chào luôn, không finish_day → mất buổi): CACH_DAY_GOI 4b +
+  câu trong tóm tắt start_lesson — muốn nghỉ thì hỏi đúc kết rồi finish_day TRƯỚC khi chào, đứng trên prompt tác giả.
+- Nút `chao` của khuôn buổi chào bằng tên (`khuon_buoi.dung_buoi(ten=…)`), không chỉ `mo_buoi`.

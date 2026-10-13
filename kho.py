@@ -780,7 +780,10 @@ def bang_hv() -> list[dict]:
     for d in ds_td():
         td.setdefault(d["hoc_vien"], []).append(
             {k: d[k] for k in ("san_pham", "nut_i", "xong", "so_luot", "sua_luc")})
-    return [{**d, "quyen": quyen.get(d["id"], []), "tien_do": td.get(d["id"], [])} for d in ds_hv()]
+    ds = ds_hv()
+    ten = {d["id"]: d.get("ten") or d["id"] for d in ds}
+    return [{**d, "quyen": quyen.get(d["id"], []), "tien_do": td.get(d["id"], []),
+             **({"chu_ten": ten.get(d["chu"], d["chu"])} if d.get("chu") else {})} for d in ds]
 
 
 def co_quyen(hv: str, ma: str) -> tuple[bool, str]:
@@ -794,7 +797,8 @@ def co_quyen(hv: str, ma: str) -> tuple[bool, str]:
     if not hv:
         return False, "chưa có tên học viên"
     hom_nay = time.strftime("%Y-%m-%d")
-    for q in doc_quyen(hv).get("quyen", []):
+    chu = (doc_hv(hv) or {}).get("chu")             # hồ sơ con: dùng chung quyền của chủ tài khoản
+    for q in doc_quyen(hv).get("quyen", []) + (doc_quyen(chu).get("quyen", []) if chu else []):
         if q.get("trang_thai") not in (None, "hoat_dong"):
             continue
         if q.get("den_ngay") and q["den_ngay"] < hom_nay:
@@ -951,6 +955,92 @@ def dat_trang_thai_hv(hv: str, trang_thai: str) -> dict | None:
     d["trang_thai"], d["sua_luc"] = trang_thai, bay_gio()
     _ghi_json(_p_hv(hv), d)
     return d
+
+
+# ---------------------------------------------------------------- nhiều hồ sơ trong một tài khoản (#156 mục 5)
+#
+# Phụ huynh mua cho hai con: MỘT đăng nhập, mỗi con một HỒ SƠ có tiến độ riêng. Hồ sơ là một học viên
+# đầy đủ (`hoc_vien/<id>`, có `chu` = ID chủ tài khoản), nên mọi thứ khoá theo ID — tiến độ, khoá đã
+# chọn, xếp loại, con trỏ — tự tách mà không sửa chỗ nào. Bản ghi chủ giữ `ho_so` (ID các hồ sơ thêm) và
+# `ho_so_dang` (hồ sơ đang học). Token/cookie vẫn mang ID chủ (dấu băm kiểm theo chủ); đổi sang hồ sơ
+# đang học xảy ra SAU khi kiểm danh tính (`mcp_hoc._nguoi`, `trang_chon_khoa._nguoi_hv`).
+# Giới hạn: hồ sơ đang học là MỘT cho cả tài khoản — hai con học cùng lúc trên hai cuộc trò chuyện thì
+# đổi hồ sơ ở bên này là đổi luôn bên kia.
+
+HO_SO_TOI_DA = 6
+
+
+def ds_ho_so(chu: str) -> list[dict]:
+    """[chủ, *hồ sơ thêm] — chỉ hồ sơ còn bản ghi và còn hoạt động. Tài khoản một người → [chủ]."""
+    d = doc_hv(chu)
+    if not d:
+        return []
+    out = [d]
+    for i in d.get("ho_so") or []:
+        h = doc_hv(i)
+        if h and h.get("chu") == chu and h.get("trang_thai") == "hoat_dong":
+            out.append(h)
+    return out
+
+
+def them_ho_so(chu: str, ten: str) -> dict:
+    """Hồ sơ mới trong tài khoản `chu` (không cấp mã đăng nhập riêng: vào bằng tài khoản của chủ)."""
+    d = doc_hv(chu)
+    if not d:
+        raise ValueError("Không có học viên chủ tài khoản")
+    if d.get("chu"):
+        raise ValueError("Hồ sơ con không tự thêm hồ sơ được")
+    ten = _gon(ten)[:60]
+    if not ten:
+        raise ValueError("Thiếu tên hồ sơ")
+    ds = ds_ho_so(chu)
+    if any(khong_dau(h.get("ten", "")) == khong_dau(ten) for h in ds):
+        raise ValueError(f"Đã có hồ sơ «{ten}»")
+    if len(ds) >= HO_SO_TOI_DA:
+        raise ValueError(f"Mỗi tài khoản tối đa {HO_SO_TOI_DA} hồ sơ")
+    import secrets
+    while True:
+        hv_id = "hv-" + "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(6))
+        if not _co(_p_hv(hv_id)):
+            break
+    h = {"id": hv_id, "ten": ten, "chu": chu, "ghi_chu": "", "trang_thai": "hoat_dong", "tao_luc": bay_gio()}
+    _ghi_json(_p_hv(hv_id), h)
+    d["ho_so"] = [*(d.get("ho_so") or []), hv_id]
+    d["sua_luc"] = bay_gio()
+    _ghi_json(_p_hv(chu), d)
+    return h
+
+
+def tim_ho_so(chu: str, ten_hoac_id: str) -> list[dict]:
+    """Hồ sơ khớp ID, tên đúng (bỏ dấu), rồi tên chứa chuỗi — để AI gọi theo lời người học («bé Na»)."""
+    ds = ds_ho_so(chu)
+    q = khong_dau(ten_hoac_id)
+    for kt in (lambda h: h["id"] == ten_hoac_id, lambda h: khong_dau(h.get("ten", "")) == q,
+               lambda h: q and (q in khong_dau(h.get("ten", "")) or khong_dau(h.get("ten", "")).split()[-1:] == q.split()[-1:])):
+        khop = [h for h in ds if kt(h)]
+        if khop:
+            return khop
+    return []
+
+
+def chon_ho_so(chu: str, hv_id: str) -> dict:
+    d = doc_hv(chu)
+    if not d or hv_id not in {h["id"] for h in ds_ho_so(chu)}:
+        raise ValueError("Hồ sơ không thuộc tài khoản này")
+    d["ho_so_dang"] = None if hv_id == chu else hv_id
+    _ghi_json(_p_hv(chu), d)
+    return doc_hv(hv_id)
+
+
+def ho_so_dang(chu: str) -> str:
+    """ID hồ sơ đang học của tài khoản `chu` (chính `chu` nếu chưa chọn / hồ sơ đã bị gỡ)."""
+    d = doc_hv(chu) or {}
+    i = d.get("ho_so_dang")
+    if i and i in (d.get("ho_so") or []):
+        h = doc_hv(i)
+        if h and h.get("chu") == chu and h.get("trang_thai") == "hoat_dong":
+            return i
+    return chu
 
 
 def hv_tu_ma(ma: str) -> tuple[str | None, str]:

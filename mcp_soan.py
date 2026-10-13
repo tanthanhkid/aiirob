@@ -275,7 +275,7 @@ def who_am_i() -> Annotated[CallToolResult, goi_y.WhoAmI]:
         ten = kho.ten_hv(n["hv"])
         gy, loi_mo, tiep = goi_y.cho_hoc_vien(n["hv"], ten, mcp_hoc._gv_thu(n))
         du = {"vai": "hoc_vien", "ten": ten, "tiep_theo": tiep, "goi_y": gy, "loi_mo": loi_mo}
-        chu = f"Học viên {ten}."
+        chu = mcp_hoc._nhac_ho_so(n) + f"Học viên {ten}."
     du = goi_y.WhoAmI(**du).model_dump(mode="json", exclude_unset=True)
     return _ok(f"{chu} Gợi ý: {du['loi_mo']}", du)
 
