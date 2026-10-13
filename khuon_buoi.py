@@ -110,16 +110,18 @@ def _tong_hop(id_: str, vai: str, gd: str, tinh_huong: str, bot: str, muc_tieu: 
             "_vai": vai, "_goc": None, "_id_goc": None}
 
 
-def _chao(xh: dict, tre_em: bool, so: int, tong: int) -> dict:
+def _chao(xh: dict, tre_em: bool, so: int, tong: int, ten: str = "") -> dict:
+    """`ten` = tên gọi của học viên (góp ý Khang: chào bằng tên tài khoản); thiếu thì chào bằng xưng hô."""
     hv = xh["hoc_vien"]
+    goi = ten or hv
     if tre_em:
         # lời cố định cho bé: ≤ 12 từ tiếng Việt (không kể câu mẫu tiếng Anh)
         return _tong_hop("chao", "chao", "S1", "Chào đầu buổi",
-                         f"Chào {hv}! Mình học nhé. {hv.capitalize()} nói: Hello!",
+                         f"Chào {goi}! Mình học nhé. {hv.capitalize()} nói: Hello!",
                          "Hello!", ["Hi!", "Hello teacher!", "Hi teacher!"], ["Nói thiếu âm h đầu"])
     buoi = f"Buổi {so}/{tong}. " if tong > 1 else ""
     return _tong_hop("chao", "chao", "S1", "Chào đầu buổi, xác nhận sẵn sàng",
-                     f"Chào {hv}! {buoi}Sẵn sàng thì {hv} nói: I'm ready!",
+                     f"Chào {goi}! {buoi}Sẵn sàng thì {hv} nói: I'm ready!",
                      "I'm ready!", ["I am ready.", "Ready!", "I'm ready to start."],
                      ["Nói thành I ready, thiếu 'm", "Nuốt âm d cuối trong ready"])
 
@@ -168,7 +170,7 @@ def _tong_ket(xh: dict, tre_em: bool, so_moi: int, so: int, tong: int, het_khoa:
 
 
 def dung_buoi(gt: dict, nut_i: int, den_han: list[str] | None = None, xh: dict | None = None,
-              tre_em: bool = False) -> dict:
+              tre_em: bool = False, ten: str = "") -> dict:
     """Giáo trình gốc + vị trí đang học + id câu đến hạn ôn → giáo trình của BUỔI này.
 
     `nut_i` là chỉ số câu đang học trong giáo trình gốc (tiến độ). `den_han` là id nút đến hạn ôn
@@ -191,7 +193,7 @@ def dung_buoi(gt: dict, nut_i: int, den_han: list[str] | None = None, xh: dict |
     moi = [copy.deepcopy(x) for x in nut[a:b]]
     for j, x in enumerate(moi):
         x.update({"giai_doan": "S5", "_vai": "moi", "_goc": a + j, "_id_goc": x["id"]})
-    ds_nut = [_chao(xh, tre_em, info["so"], info["tong"])]
+    ds_nut = [_chao(xh, tre_em, info["so"], info["tong"], ten)]
     hv = xh["hoc_vien"]
     if a > 0:                                           # S2: gợi nhớ câu cuối của buổi trước
         i = a - 1

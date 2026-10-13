@@ -2112,6 +2112,7 @@
       }).join("") || '<span class="mo">chưa học</span>';
       h += '<tr data-dong="' + esc(d.id) + '"' + (mo ? "" : ' class="hv-khoa"') + "><td><b>" + esc(d.ten) + "</b>"
         + (d.ghi_chu ? '<div class="mo">' + esc(d.ghi_chu) + "</div>" : "")
+        + (d.chu ? '<div class="mo">hồ sơ trong tài khoản của ' + esc(d.chu_ten || d.chu) + "</div>" : "")
         + (mo ? "" : '<div class="mo"><b>đã khoá mã</b></div>')
         + '<div><button class="nho" data-sua="' + esc(d.id) + '">Sửa tên</button></div></td>'
         + '<td><span class="ma-chu">' + esc(d.ma || "—") + "</span><div>"

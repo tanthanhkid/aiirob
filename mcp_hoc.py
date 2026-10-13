@@ -113,6 +113,7 @@ HUONG_DAN = ("Học theo các khoá học viên được học. Bắt đầu b�
              "Máy chủ AiiRob không có AI: mọi việc nghe, nói, giảng, nhận xét là của bạn; chấm câu và lưu là của tool. "
              "TÊN HỌC VIÊN lấy từ tài khoản đã đăng nhập (who_am_i.ten, trường hoc_vien của start_lesson/open_course): KHÔNG "
              "BAO GIỜ hỏi họ tên hay tên để «xác định» học viên; gọi theo tên đó (bài tập tự giới thiệu trong giáo trình thì vẫn làm). "
+             "MỘT TÀI KHOẢN NHIỀU HỒ SƠ (vd phụ huynh cho hai con): kết quả có câu «Tài khoản có N hồ sơ…» thì đầu cuộc trò chuyện hỏi «Hôm nay ai học?» (đọc tên các hồ sơ, KHÔNG hỏi họ tên) rồi switch_learner(name) nếu khác hồ sơ đang học; mỗi hồ sơ có tiến độ riêng. Người dùng nhắc tên một người («Na học tới đâu?», «hôm nay Bin học») thì truyền learner=<tên đó> cho open_course (chỉ xem) / start_lesson (đổi sang người đó để học). Người dùng muốn thêm người học: add_learner(name). Xem các hồ sơ: list_learners. "
              "ĐIỀU HƯỚNG: học viên nói muốn học một khoá («hôm nay học German», «học tiếng Đức») hoặc hỏi «mình đang ở đâu?», "
              "«học tới đâu rồi?»: gọi open_course(lesson=<điều họ nói, bỏ trống nếu không nêu khoá>), nói ngắn đang ở đâu rồi đưa "
              "ĐÚNG ba lựa chọn trong lua_chon (Ôn lại / Học lại từ đầu / Học tiếp), chờ học viên chọn rồi gọi đúng lời gọi ghi trong "
@@ -143,8 +144,13 @@ def cham(noi: str, nut: dict) -> dict:
     return {"ket_qua": "sai", "diem": round(diem, 2), "gan_dung": diem >= GAN_DUNG}
 
 
+# Nhãn hồ sơ (#156 mục 5): tài khoản nhiều hồ sơ thì MỌI kết quả tool học viên mở đầu bằng hồ sơ đang học — AI thấy
+# ngay khi số liệu là của người khác người dùng đang hỏi («Na học tới đâu?» mà đang ở hồ sơ Bin). Đặt ở `_nguoi`.
+_NHAN_HO_SO: contextvars.ContextVar[str] = contextvars.ContextVar("nhan_ho_so", default="")
+
+
 def _chu(s: str) -> list[TextContent]:
-    return [TextContent(type="text", text=s)]
+    return [TextContent(type="text", text=_NHAN_HO_SO.get() + s)]
 
 
 def _loi(s: str, dang_nhap_lai=False) -> CallToolResult:
@@ -159,6 +165,7 @@ def _loi(s: str, dang_nhap_lai=False) -> CallToolResult:
 
 def _nguoi():
     """→ (người, None) hoặc (None, lỗi đòi đăng nhập lại)."""
+    _NHAN_HO_SO.set("")
     n = NGUOI.get(None)
     if not n:
         return None, _loi("Chưa đăng nhập.", dang_nhap_lai=True)
@@ -168,7 +175,43 @@ def _nguoi():
         return n, None
     if not oauth.con_hieu_luc(n):
         return None, _loi("Tài khoản hoặc mã không còn dùng được. Đăng nhập lại.", dang_nhap_lai=True)
+    # Nhiều hồ sơ (#156 mục 5): token mang ID chủ tài khoản (kiểm dấu ở trên theo chủ); từ đây mọi tool
+    # chạy trên hồ sơ ĐANG HỌC, nên tiến độ mỗi hồ sơ tách riêng mà không tool nào phải biết.
+    dang = kho.ho_so_dang(n["hv"])
+    if n.get("xem") and n["xem"] in {h["id"] for h in kho.ds_ho_so(n["hv"])}:
+        dang = n["xem"]                               # tool chỉ đọc hỏi về hồ sơ khác (`_theo_nguoi(doi=False)`)
+    n = {**n, "hv": dang, "chu": n["hv"]}
+    _NHAN_HO_SO.set(_nhac_ho_so(n))
     return n, None
+
+
+LEARNER = Field(max_length=60, description=("Only for accounts with several learner profiles: name of the person this is "
+                                            "for, as the user said it (e.g. «Na» in «Na học tới đâu rồi?»). The server "
+                                            "switches to that profile first. Omit when the user did not name anyone."))
+
+
+def _theo_nguoi(learner: str | None, doi: bool) -> CallToolResult | None:
+    """`learner` có tên → tool chạy trên hồ sơ người đó (None = ổn). `doi=True` (start_lesson) đổi hẳn hồ sơ đang học;
+    `doi=False` (tool chỉ đọc) chỉ xem hồ sơ đó trong lượt gọi này — ghi vào dict NGUOI của CHÍNH request, nên không
+    lọt sang request khác. Tài khoản một hồ sơ thì bỏ qua tên (học viên tự xưng tên mình là chuyện thường)."""
+    if not (learner or "").strip():
+        return None
+    n, loi = _nguoi()
+    if loi:
+        return loi
+    if n.get("thu") or len(kho.ds_ho_so(n["chu"])) < 2:
+        return None
+    khop = kho.tim_ho_so(n["chu"], learner.strip())
+    if len(khop) != 1:
+        ds = ", ".join(h["ten"] for h in kho.ds_ho_so(n["chu"]))
+        return _loi((f"«{learner}» khớp nhiều hồ sơ" if khop else f"Không có hồ sơ «{learner}»")
+                    + f". Các hồ sơ: {ds}. Hỏi người dùng là ai (thêm người học mới: add_learner).")
+    if doi:
+        if khop[0]["id"] != n["hv"]:
+            kho.chon_ho_so(n["chu"], khop[0]["id"])
+    else:
+        NGUOI.get()["xem"] = khop[0]["id"]
+    return None
 
 
 def _gv_thu(n: dict) -> dict | None:
@@ -1225,7 +1268,10 @@ def start_lesson(
     mode: Annotated[Literal["tiep", "on_lai", "tu_dau"] | None, Field(description="tiep (default) = continue where the learner is; tu_dau = restart the course from the beginning (ONLY after the learner chose «Học lại từ đầu»); on_lai = review: prompt packages reopen the last day passed, spoken lessons → use start_review.")] = None,
     day: Annotated[int | None, Field(ge=1, le=5000, description="Prompt packages only: open this day (must be <= the furthest day unlocked) — to redo a day a card asks for, or to review.")] = None,
     extra: Annotated[int | None, Field(ge=1, le=50, description="Prompt packages only: open extra review prompt number N (goi.on_tap_phu, 1-based).")] = None,
+    learner: Annotated[str | None, LEARNER] = None,
 ) -> Annotated[CallToolResult, BaiHoc]:
+    if (l := _theo_nguoi(learner, doi=True)):
+        return l
     nc, loi = _ngu_canh(lesson, cho_goi=True)
     if loi:
         return loi
@@ -1266,7 +1312,7 @@ def start_lesson(
     ca = ca_tinh.ca_tinh_tu_sp(sp)
     tre_em = ca["tre_em"]
     # (b) khuôn buổi: giáo trình gốc + chỗ đang học + câu đến hạn ôn → các nút của BUỔI (khuon_buoi, lõi thuần)
-    gb = khuon_buoi.dung_buoi(gt, p, kho.den_han_on(n["hv"], sp["ma"]), ca["xung_ho"], tre_em)
+    gb = khuon_buoi.dung_buoi(gt, p, kho.den_han_on(n["hv"], sp["ma"]), ca["xung_ho"], tre_em, loi_day.ten_goi(ten_hv))
     info = gb["buoi"]
     # lời chào theo chỗ BUỔI này bắt đầu: buổi sau câu đầu tiên → «học tiếp từ câu N»
     vi_mo = max(info["tu"], luu_tu) if (luu_tu > 0 or con_tro > 0) and not xong_truoc else 0
@@ -1404,7 +1450,7 @@ def check_answer(
     luu_tu, con_tro, p = _neo(n_, sp, td_, _ban, len(gt["nut"]), node_id)
     ca = ca_tinh.ca_tinh_tu_sp(sp)
     xh, tre_em = ca["xung_ho"], ca["tre_em"]
-    gb = khuon_buoi.dung_buoi(gt, p, kho.den_han_on(n_["hv"], sp["ma"]), xh, tre_em)
+    gb = khuon_buoi.dung_buoi(gt, p, kho.den_han_on(n_["hv"], sp["ma"]), xh, tre_em, loi_day.ten_goi(_ten_that(n_)))
     ds_b, info = gb["nut"], gb["buoi"]
     if not node_id:       # #79: bỏ node_id → nút MỚI kế tiếp chưa qua (không lộ đáp án); đã qua hết câu mới thì nút ngay sau câu mới cuối
         moi = [x for x in ds_b if x.get("_vai") == "moi" and x["_goc"] >= max(luu_tu, con_tro)]
@@ -1933,6 +1979,7 @@ CACH_DAY_GOI = """Đây là GÓI GIÁO TRÌNH soạn sẵn: master_prompt và go
 2. Các ô prompt bảo học viên tự dán («…» sau [LAST SESSION CARD], [ERRORS FROM LAST TIME], [FRAGE FÜR HEUTE], [ERRORS OF THE WEEK]…): đã có trong goi.the_truoc (thẻ tổng kết các buổi trước, cũ trước mới sau) — tự lấy đúng phần cần, KHÔNG bắt học viên dán. Không có thẻ thì coi như ô trống.
 3. Tên học viên: trường hoc_vien (từ tài khoản). Không hỏi họ tên.
 4. ĐÚC KẾT (bắt buộc, thêm vào cuối mọi buổi): khi buổi đã qua cổng kiểm cuối (hoặc học viên gõ FINISH / muốn dừng), TRƯỚC khi viết thẻ tổng kết, hỏi học viên câu dut_ket (nói bằng ngôn ngữ học viên hiểu), chờ trả lời, đáp 1–2 câu (khen điều cụ thể, nhắc thêm MỘT ý quan trọng nếu thiếu). Rồi mới viết thẻ tổng kết đúng mẫu của prompt.
+4b. DỪNG GIỮA CHỪNG (luật AiiRob, đứng trên prompt của tác giả kể cả khi prompt bảo không dừng): học viên nói bất cứ ý nào là muốn nghỉ — mệt, bận, buồn ngủ, thôi, nghỉ nhé, mai học tiếp, bye — thì KHÔNG chào tạm biệt ngay: hỏi câu đúc kết (mục 4), viết thẻ tổng kết (chưa qua cổng kiểm thì REPEAT), gọi finish_day (mục 5), rồi mới chào. Chưa gọi finish_day là buổi KHÔNG được lưu.
 5. Viết xong thẻ tổng kết thì gọi finish_day(lesson, day = goi.ngay, passed, decision, card = NGUYÊN VĂN thẻ, reflection = lời học viên trả lời câu đúc kết). passed = true chỉ khi thẻ ghi đạt (PASSED / ADVANCE / READY …); học viên dừng sớm thì REPEAT, passed = false — vẫn gọi finish_day để lưu thẻ. Nếu ChatGPT hỏi duyệt thì nhắc học viên bấm duyệt.
 6. goi.on_lai = true: đang ôn lại ngày đã qua — dạy y như vậy; finish_day không đổi chỗ đang học.
 7. Không tự nhảy ngày. Thẻ bảo làm lại ngày nào thì start_lesson(lesson, day = N) (N ≤ goi.xa_nhat); thẻ bảo ôn theo cấp (REVIEW) thì start_lesson(lesson, extra = số thứ tự trong goi.on_tap_phu)."""
@@ -1981,6 +2028,7 @@ def _mo_goi(n, sp, gt, ban, mode, day, extra, khac, ten_hv):
                 hoc_vien=ten_hv, dut_ket=_cau_dut_ket(sp), goi=goi)
     tom = (f"GÓI GIÁO TRÌNH «{kq.san_pham.ten}» — {ten_ngay} ({'ÔN LẠI' if on_lai else f'ngày {so}/{len(so_ds)}'}). "
            + (f"Học viên: {ten_hv} (từ tài khoản, không hỏi tên). " if ten_hv else "")
+           + "Học viên muốn nghỉ/dừng lúc nào (mệt, bận, thôi…): hỏi đúc kết rồi finish_day TRƯỚC khi chào. "
            + "Làm NGAY theo master_prompt + goi.prompt_ngay (nguyên văn, xem cach_day); ô cần dán lấy từ goi.the_truoc "
            + f"({len(the)} thẻ). Trước thẻ tổng kết hỏi đúc kết «{kq.dut_ket}», xong gọi finish_day(lesson=\"{sp['ma']}\", day={so}, …).")
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
@@ -2080,7 +2128,10 @@ class ChoDangHoc(BaseModel):
 )
 def open_course(
     lesson: Annotated[str | None, Field(max_length=80, description="Course name / code / keyword the learner said. Omit if none.")] = None,
+    learner: Annotated[str | None, LEARNER] = None,
 ) -> Annotated[CallToolResult, ChoDangHoc]:
+    if (l := _theo_nguoi(learner, doi=False)):
+        return l
     nc, loi = _ngu_canh(lesson, cho_goi=True)
     if loi:
         return loi
@@ -2130,3 +2181,125 @@ def open_course(
               if da_hoc else "Học viên chưa học khoá này: mời bắt đầu (start_lesson).")
            + (f" Học viên: {ten_hv} — không hỏi tên." if ten_hv else ""))
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
+
+
+# ---------------------------------------------------------------- nhiều hồ sơ trong một tài khoản (#156 mục 5)
+
+def _nhac_ho_so(n: dict) -> str:
+    """Một câu cho AI khi tài khoản có từ hai hồ sơ: ai đang học, và phải hỏi lại đầu cuộc trò chuyện."""
+    if n.get("thu") or not n.get("chu"):
+        return ""
+    ds = kho.ds_ho_so(n["chu"])
+    if len(ds) < 2:
+        return ""
+    ten = ", ".join(h["ten"] for h in ds)
+    return (f"[Hồ sơ đang học: {kho.ten_hv(n['hv'])}. Tài khoản có {len(ds)} hồ sơ ({ten}), mỗi hồ sơ tiến độ riêng — số liệu "
+            "dưới đây là của hồ sơ đang học. Người dùng hỏi/nói về người khác thì switch_learner(name) rồi gọi lại tool; "
+            "đầu cuộc trò chuyện chưa rõ ai học thì hỏi «Hôm nay ai học?».] ")
+
+
+class HoSoHv(BaseModel):
+    id: str
+    ten: str
+    dang_hoc: bool = Field(description="True for the profile whose progress tools use now.")
+    chu_tai_khoan: bool = Field(description="True for the account owner's own profile.")
+
+
+class DsHoSo(BaseModel):
+    ho_so: list[HoSoHv]
+    dang_hoc: str = Field(description="Name of the active profile.")
+    thong_diep: str
+
+
+def _ds_ho_so_kq(n: dict, thong_diep: str) -> CallToolResult:
+    chu = n.get("chu") or n["hv"]
+    dang = kho.ho_so_dang(chu)
+    ds = [HoSoHv(id=h["id"], ten=h["ten"], dang_hoc=h["id"] == dang, chu_tai_khoan=h["id"] == chu)
+          for h in kho.ds_ho_so(chu)]
+    kq = DsHoSo(ho_so=ds, dang_hoc=kho.ten_hv(dang), thong_diep=thong_diep)
+    return CallToolResult(content=[TextContent(type="text", text=thong_diep)], structured_content=kq.model_dump(mode="json"))
+
+
+def _chi_hv_that(n: dict) -> CallToolResult | None:
+    if n.get("thu"):
+        return _loi("Học thử của giáo viên chỉ có một hồ sơ.")
+    return None
+
+
+@mcp.tool(
+    title="Các hồ sơ học viên",
+    description=("Learner profiles in this account (e.g. a parent's account with one profile per child). Each profile has its "
+                 "own progress. Use when the learner asks who is learning / which profiles exist, or before switch_learner "
+                 "if unsure of the name. Reads only."),
+    annotations=DOC,
+    meta={"securitySchemes": OAUTH},
+)
+def list_learners() -> Annotated[CallToolResult, DsHoSo]:
+    n, loi = _nguoi()
+    if loi:
+        return loi
+    if (l := _chi_hv_that(n)):
+        return l
+    ds = kho.ds_ho_so(n["chu"])
+    dang = kho.ten_hv(n["hv"])
+    tom = (f"Tài khoản có {len(ds)} hồ sơ: {', '.join(h['ten'] for h in ds)}. Đang học: {dang}."
+           if len(ds) > 1 else f"Tài khoản có một hồ sơ: {dang}. Muốn thêm người học (vd con thứ hai) thì dùng add_learner.")
+    return _ds_ho_so_kq(n, tom)
+
+
+@mcp.tool(
+    title="Đổi người học",
+    description=("Switch the active learner profile in this account («hôm nay bé Na học», «đổi sang anh Minh»), and also "
+                 "BEFORE answering about another profile («Na học tới đâu rồi?» while the active profile is Bin). name = the "
+                 "profile name the user said (full or part, e.g. «Na»). From then on lessons, progress and reviews belong "
+                 "to that profile until switched again. Does not create profiles: if no match, ask the user, or use "
+                 "add_learner when they want a new one."),
+    annotations=GHI,
+    meta={"securitySchemes": OAUTH, "openai/toolInvocation/invoking": "Đang đổi người học…",
+          "openai/toolInvocation/invoked": "Đã đổi người học"},
+)
+def switch_learner(
+    name: Annotated[str, Field(min_length=1, max_length=60, description="Profile name (or part of it) the user said.")],
+) -> Annotated[CallToolResult, DsHoSo]:
+    n, loi = _nguoi()
+    if loi:
+        return loi
+    if (l := _chi_hv_that(n)):
+        return l
+    khop = kho.tim_ho_so(n["chu"], name)
+    ds = kho.ds_ho_so(n["chu"])
+    if not khop:
+        return _loi(f"Không có hồ sơ «{name}». Các hồ sơ: {', '.join(h['ten'] for h in ds)}. Hỏi lại người dùng; "
+                    "nếu họ muốn tạo hồ sơ mới thì gọi add_learner.")
+    if len(khop) > 1:
+        return _loi(f"«{name}» khớp {len(khop)} hồ sơ: {', '.join(h['ten'] for h in khop)}. Hỏi người dùng là ai.")
+    h = kho.chon_ho_so(n["chu"], khop[0]["id"])
+    return _ds_ho_so_kq(n, f"Đã đổi sang hồ sơ {h['ten']}. Từ giờ tiến độ ghi cho {h['ten']}. Gọi open_course hoặc "
+                           "start_lesson để vào bài của hồ sơ này (mỗi hồ sơ có chỗ đang học riêng).")
+
+
+@mcp.tool(
+    title="Thêm người học",
+    description=("Add a learner profile to this account (e.g. a parent adds a second child) and switch to it. Use only when "
+                 "the user clearly asks to add a new learner; name = that person's name. The new profile starts with no "
+                 "progress and can study the same courses as the account."),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False),
+    meta={"securitySchemes": OAUTH, "openai/toolInvocation/invoking": "Đang thêm người học…",
+          "openai/toolInvocation/invoked": "Đã thêm người học"},
+)
+def add_learner(
+    name: Annotated[str, Field(min_length=1, max_length=60, description="New learner's name, as the user said it.")],
+) -> Annotated[CallToolResult, DsHoSo]:
+    n, loi = _nguoi()
+    if loi:
+        return loi
+    if (l := _chi_hv_that(n)):
+        return l
+    try:
+        h = kho.them_ho_so(n["chu"], name)
+    except ValueError as e:
+        return _loi(f"{e}. Hồ sơ hiện có: {', '.join(x['ten'] for x in kho.ds_ho_so(n['chu']))}.")
+    kho.chon_ho_so(n["chu"], h["id"])
+    return _ds_ho_so_kq(n, f"Đã thêm hồ sơ {h['ten']} và đổi sang {h['ten']}. Hồ sơ mới chưa học gì: gọi open_course "
+                           "để chọn khoá và bắt đầu.")
+
