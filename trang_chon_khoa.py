@@ -57,7 +57,7 @@ def ds_khoa(ten: str, ds: list[dict], chon: str | None, bao: str = "", loi: str 
         for d in ds:
             dang = d["ma"] == chon
             tt = ("đã xong" if d.get("xong") else "đang học" if d.get("da_hoc") else "chưa học")
-            loai = "kiến thức" if d.get("kieu") == "kien_thuc" else "luyện nói"
+            loai = {"kien_thuc": "kiến thức", "goi_prompt": "gói giáo trình"}.get(d.get("kieu"), "luyện nói")
             than += (f'<form method="post" action="{DUONG}" style="margin-top:14px"><input type="hidden" name="buoc" value="chon">'
                      f'<input type="hidden" name="ma" value="{t._e(d["ma"])}">'
                      f'<div class="nguoi"><span class="vong-ten">{"✓" if dang else t._e(d["ten"][:1].upper())}</span>'

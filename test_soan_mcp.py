@@ -342,7 +342,7 @@ def test_address_create_va_update_cho_xung_ho(ung_dung):
             assert not (await tool(c, t, "save_course", course="BE-1", script=GT_NOI))["isError"]
             assert not (await tool(c, t, "start_preview", course="BE-1"))["isError"]
             b = (await tool(c, t, "start_lesson", lesson="BE-1"))["structuredContent"]
-            assert b["mo_buoi"] == "Chào con! Cô là cô AiiRob nè."
+            assert b["mo_buoi"].startswith("Chào ") and b["mo_buoi"].endswith("! Cô là cô AiiRob nè.")   # học thử: gọi tên giáo viên
             g = (await tool(c, t, "get_course", course="BE-1"))["structuredContent"]
             assert g["xung_ho"] == {"bot": "cô", "hoc_vien": "con"}
             # update: đổi, báo lỗi, không đụng thì giữ nguyên
@@ -352,7 +352,7 @@ def test_address_create_va_update_cho_xung_ho(ung_dung):
             assert kho.doc_sp("BE-1")["xung_ho"]["bot"] == "cô"
             r = await tool(c, t, "update_course_info", course="BE-1", address={"bot": "thầy", "learner": "em"})
             assert not r["isError"] and kho.doc_sp("BE-1")["xung_ho"] == {"bot": "thầy", "hoc_vien": "em"}
-            assert "Chào em! Thầy là thầy AiiRob nè." == (await tool(c, t, "start_lesson", lesson="BE-1"))["structuredContent"]["mo_buoi"]
+            assert "Chào Hoa! Thầy là thầy AiiRob nè." == (await tool(c, t, "start_lesson", lesson="BE-1"))["structuredContent"]["mo_buoi"]   # tên giáo viên học thử
             # hướng dẫn nhắc xưng hô
             gd = (await tool(c, t, "get_authoring_guide", kind="luyen_noi"))["structuredContent"]
             assert any("address" in x for x in gd["luu_y"])

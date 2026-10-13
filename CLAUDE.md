@@ -793,3 +793,18 @@ giữa các buổi. (Tỉ lệ TTS tụt từ ~90% xuống ~66% chính vì cache
   Bài bé mới phải khai `doi_tuong` (tuổi ≤ 12) hoặc ROLE/TONE trẻ em, và `bac` (EN-BE ghi `bac: 0`), nếu không nó rơi vào thang người lớn.
 - **#103 lịch sử buổi sống qua `tiep`/`noi_lai`**: `Phien.lich_su` trước đây rỗng mỗi lần dựng phiên, nên Vercel cắt WebSocket mỗi 300 s là rubric `cham_buoi`, `luat.trang_thai` và AL-B01 chỉ thấy các lượt SAU lần nối lại («5/5 lượt từ n04 đến n08» sau bài 8 nút). Nay `bat_dau` KHÔNG `tiep` (và không `on`) gọi `kho.mo_buoi` ghi `buoi_tu` (= số lượt đã lưu, chỉ số chứ không phải thời điểm vì `luc` chỉ chính xác tới giây) + `buoi_luc` vào tiến độ; `tiep` (kể cả `noi_lai`, vốn gửi `tiep=true`) dựng `Phien(nap_lai=True)` → `kho.lich_su_buoi` nạp lại các lượt từ `buoi_tu`, cùng `ban`, bỏ `on_tap`, đúng thứ tự. Một lần lúc dựng phiên, không đụng đường nóng. Tiến độ cũ không có `buoi_tu` ⇒ không nạp gì (như trước). Buổi ôn không nạp và không mở buổi. Test: `test_engine.py` (`GT8`, `_p8` mô phỏng đúng thứ tự gọi của server).
 - **#117 «con không biết» ở điểm kiểm khoá kiến thức**: `la_can_giup` (và `CAN_GIUP`, `_khong_dau`) chuyển sang `can_giup.py`, `engine` import lại nên bài nói giữ nguyên. `cham_kt.la_bi(dk, noi, tra)` chỉ true khi `hieu()` KHÔNG đọc được đáp án (nên «a» vẫn là lựa chọn A, «không biết, chắc 5» vẫn là 5; `dien_cho_trong` thì khi chữ không khớp đáp án nào). `check_answer` trả `ket_qua="can_giup"` + `huong_dan` (không lỗi, không lộ đáp án); rác số vẫn là lỗi «không đọc được số». `save_progress` → `dao_dien.ap_nop(can_giup=True)`: tính là chưa đạt (`sai_lien`/`nop` tăng, đổi phương pháp sau 2 lần liền, Leitner như sai) nhưng `luot.nhan="can_giup"`, và `so_lieu_kt` bỏ nó khỏi `nop`/`dung`/lần đầu (chỉ đếm `can_giup` riêng). Thêm nhãn lượt mới phải xét mọi nơi đọc `luot.nhan`.
+
+## Góp ý Khang 10/10 (#156) — gói giáo trình "ăn liền", điều hướng, đúc kết, không hỏi tên
+
+- **Không hỏi tên**: AI hỏi họ tên vì `start_lesson` chỉ trả xưng hô. Nay `start_lesson`/`open_course` trả `hoc_vien` (tên tài khoản;
+  học thử = tên giáo viên, qua `mcp_hoc._ten_that`), `loi_day.mo_buoi(ten=…)` chào bằng tên (`ten_goi` bỏ «(…)», lấy chữ cuối), HUONG_DAN cấm hỏi tên.
+- **Gói `goi_prompt`** (`goi_prompt.py`): file .docx/.txt có `=== MASTER PROMPT … ===` + mục «Ngày N ·» (cả Day/Tag/Buổi/Bài/Lesson) + mục ★/Review Day
+  → `goi/<ma>/master.json` + `goi/<ma>/<n>.json`, GIỮ NGUYÊN VĂN. Server không dạy, chỉ nhớ ngày (`td["goi"]`) + thẻ tổng kết (7 thẻ cuối gửi lại AI).
+  Tool `finish_day(passed, card, reflection)` — PASSED mới sang ngày kế (chỉ khi ngày vừa xong là ngày hiện tại). Nạp: form /giao-vien
+  (`/giao-vien/nap-goi`, quyền soan; xuat_ban thì xuất bản luôn) hoặc `scripts/nap_goi.py`. Tool soạn khoá (save_course/save_node/review…)
+  và tool chấm (check_answer, get_step, start_review…) từ chối gói (`_ngu_canh(cho_goi=False)` mặc định). Mẫu: Deutsch 350 ngày của anh Lực = 350 ngày + 5 Review Day, 0 cảnh báo.
+- **Điều hướng**: `open_course(lesson)` (khớp cả `tu_khoa`, vd "German") trả `dang_o` + đúng 3 lựa chọn Ôn lại / Học lại từ đầu / Học tiếp
+  → `start_lesson(mode=on_lai|tu_dau|tiep, day, extra)`. `kho.hoc_lai_tu_dau` đặt lại mà giữ lịch sử (kt → kt_cu) + xoá con trỏ.
+- **Đúc kết**: CACH_DAY luật 9 / CACH_DAY_KT 8b / CACH_DAY_GOI — hỏi «Hôm nay … đã học được gì?» trước khi chốt; lưu ở
+  `submit_session_review(reflection)` / `finish_day(reflection)`. Gói có thể đặt câu riêng (`goi.cau_dut_ket`).
+- Mục 5 (một tài khoản nhiều hồ sơ học viên) chưa làm.

@@ -45,6 +45,7 @@ import cham_kt
 import cong_kiem
 import dao_dien
 import ca_tinh
+import goi_prompt
 import kho
 import khuon_buoi
 import kien_thuc
@@ -74,7 +75,8 @@ CACH_DAY = """Bạn là giáo viên luyện nói, dạy theo kịch bản của 
 5. Khi nói chuyện bằng giọng: mỗi lượt 1–3 câu. Không đọc id, điểm số hay tên trường dữ liệu.
 6. Lưu tiến độ định kỳ: mỗi khi check_answer báo luu_ngay = true (cứ 3 câu đạt, và khi hết bài) thì gọi save_progress ngay rồi mới đọc câu tiếp; cũng gọi khi học viên muốn dừng. Bé bỏ đi giữa chừng không báo trước, nên không dồn đến cuối buổi. Truyền MỌI lượt đã chấm chưa lưu, KỂ CẢ lượt sai (đừng chỉ gửi lượt đúng), đúng nguyên lời bé nói, theo thứ tự. Nếu ChatGPT hỏi duyệt thì nhắc học viên bấm duyệt trên màn hình.
 7. Học viên hỏi có khoá/bài nào, hoặc muốn chọn/đổi khoá: gọi list_lessons rồi đọc ĐỦ tên mọi khoá (không bịa, không bớt); học viên nói tên khoá thì start_lesson(lesson=<tên hoặc mã>). Mọi lần gọi check_answer và save_progress truyền đúng mã bài đang dạy (san_pham.ma).
-8. Khuôn buổi: đi đúng thứ tự các nút; id nút của buổi (n04~kiem, chao, tu-moi, tong-ket) truyền nguyên vào check_answer. Nút S4 (tu-moi): đọc từ mẫu rồi YÊU CẦU học viên đọc lại. S7: ôn lại chủ đề vừa học. Hết S8 là hết BUỔI: save_progress rồi hẹn buổi sau, KHÔNG tự sang phần mới."""
+8. Khuôn buổi: đi đúng thứ tự các nút; id nút của buổi (n04~kiem, chao, tu-moi, tong-ket) truyền nguyên vào check_answer. Nút S4 (tu-moi): đọc từ mẫu rồi YÊU CẦU học viên đọc lại. S7: ôn lại chủ đề vừa học. Hết S8 là hết BUỔI: save_progress rồi hẹn buổi sau, KHÔNG tự sang phần mới.
+9. ĐÚC KẾT (bắt buộc mỗi buổi): ngay TRƯỚC khi đọc lời bot của nút S8 (tong-ket), hỏi học viên câu `dut_ket` («Hôm nay … đã học được gì?»), chờ trả lời, đáp 1–2 câu (khen điều cụ thể học viên nhớ, nhắc thêm MỘT câu quan trọng nếu thiếu), rồi mới sang S8. Câu trả lời của học viên truyền vào submit_session_review(reflection=…)."""
 
 CACH_DAY_KT = """Bạn dạy một khoá KIẾN THỨC theo kịch bản của hệ thống. Thứ tự ưu tiên: an toàn trong chinh_sach, rồi yêu cầu trực tiếp của học viên, rồi chinh_sach, rồi các quy tắc dưới đây.
 1. Gọi get_step trước khi dạy nút nào. Server quyết nút đang mở và phương pháp; không tự nhảy nút.
@@ -91,6 +93,7 @@ CACH_DAY_KT = """Bạn dạy một khoá KIẾN THỨC theo kịch bản của h
    Học viên bấm gợi ý / gửi câu trả lời mở trên trang cũng đáp bằng lời, không dựng trang mới.
 7. Không có widget, hoặc đang nói bằng giọng: dạy bằng lời, đọc đề điểm kiểm (lấy từ get_step), học viên trả lời, gọi check_answer với lesson, node_id, checkpoint_id và nguyên văn câu trả lời. check_answer không lưu: qua hết điểm kiểm của nút thì gọi save_progress MỘT lần với các lượt đó (kèm checkpoint_id), rồi gọi get_step.
 8. Phần suy ngẫm, giảng lại: nhận xét theo kien_thuc, ghi vào evidence của save_progress. Phần này không mở khoá nút.
+8b. ĐÚC KẾT cuối buổi (bắt buộc): khi học viên muốn dừng, hoặc vừa xong một phần, hỏi câu `dut_ket` («Hôm nay … đã học được gì?»), chờ trả lời, đáp 1–2 câu theo kien_thuc, rồi ghi vào evidence của save_progress (loai = suy_ngam).
 9. Mỗi lượt trò chuyện ngắn. Không đọc mã (K1, C1, n02), tên trường hay điểm số thô cho học viên."""
 
 HUONG_DAN = ("Học theo các khoá học viên được học. Bắt đầu bằng start_lesson (không truyền lesson là học "
@@ -107,7 +110,14 @@ HUONG_DAN = ("Học theo các khoá học viên được học. Bắt đầu b�
              "không tham số mở đúng khoá đó (học viên cũng chọn được ở trang web /chon-khoa). Muốn ôn câu đến hạn: start_review. "
              "Muốn biết trình độ / nên học khoá nào: placement_start rồi placement_answer từng câu. Hết buổi luyện nói (het_bai): "
              "TỰ chấm buổi theo rubric của start_lesson (dẫn chứng là lời học viên nói) rồi submit_session_review. "
-             "Máy chủ AiiRob không có AI: mọi việc nghe, nói, giảng, nhận xét là của bạn; chấm câu và lưu là của tool.")
+             "Máy chủ AiiRob không có AI: mọi việc nghe, nói, giảng, nhận xét là của bạn; chấm câu và lưu là của tool. "
+             "TÊN HỌC VIÊN lấy từ tài khoản đã đăng nhập (who_am_i.ten, trường hoc_vien của start_lesson/open_course): KHÔNG "
+             "BAO GIỜ hỏi họ tên hay tên để «xác định» học viên; gọi theo tên đó (bài tập tự giới thiệu trong giáo trình thì vẫn làm). "
+             "ĐIỀU HƯỚNG: học viên nói muốn học một khoá («hôm nay học German», «học tiếng Đức») hoặc hỏi «mình đang ở đâu?», "
+             "«học tới đâu rồi?»: gọi open_course(lesson=<điều họ nói, bỏ trống nếu không nêu khoá>), nói ngắn đang ở đâu rồi đưa "
+             "ĐÚNG ba lựa chọn trong lua_chon (Ôn lại / Học lại từ đầu / Học tiếp), chờ học viên chọn rồi gọi đúng lời gọi ghi trong "
+             "lựa chọn đó. GÓI GIÁO TRÌNH (kieu = goi_prompt, prompt soạn sẵn từng ngày): start_lesson trả master_prompt + "
+             "goi.prompt_ngay NGUYÊN VĂN — làm đúng theo đó, hết buổi hỏi câu đúc kết rồi finish_day.")
 
 OAUTH = [{"type": "oauth2", "scopes": [oauth.PHAM_VI]}]
 DOC = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
@@ -199,7 +209,7 @@ def ds_bai(hv: str, gv: dict | None = None) -> list[dict]:
                     "da_hoc": bool(td.get("luot")), "sua_luc": td.get("sua_luc", ""), "ban_td": td.get("ban") or 0,
                     "xuat_ban": d.get("trang_thai") == kho.XUAT_BAN,
                     "kieu": d.get("kieu") or "noi", "linh_vuc": d.get("linh_vuc") or "",
-                    "ngon_ngu": d.get("ngon_ngu_ho_tro") or []})
+                    "ngon_ngu": d.get("ngon_ngu_ho_tro") or [], "tu_khoa": d.get("tu_khoa") or []})
     out.sort(key=lambda x: x["sua_luc"], reverse=True)
     out.sort(key=lambda x: not x["da_hoc"])          # sort ổn định: đã học (mới nhất trước) rồi mới tới chưa học
     return out
@@ -230,8 +240,11 @@ def chon_khoa(hv: str, lesson: str, gv: dict | None = None) -> tuple[dict | None
     return d, kho.ghi_khoa_chon(hv, d["ma"]), f"Đã chọn khoá «{d['ten']}» ({d['ma']})."
 
 
-def _ngu_canh(lesson: str | None):
-    """→ ((người, sản phẩm, giáo trình, bản), None) hoặc (None, CallToolResult lỗi)."""
+def _ngu_canh(lesson: str | None, cho_goi: bool = False):
+    """→ ((người, sản phẩm, giáo trình, bản), None) hoặc (None, CallToolResult lỗi).
+
+    Gói giáo trình (`goi_prompt`) không có câu mẫu để chấm: chỉ start_lesson / open_course / finish_day được mở
+    (`cho_goi`); tool khác nhận lời chỉ đường thay vì chạy trên các «nút» chỉ là mục lục ngày."""
     n, loi = _nguoi()
     if loi:
         return None, loi
@@ -257,6 +270,9 @@ def _ngu_canh(lesson: str | None):
         else:
             return None, _loi(f"Không có khoá nào tên hoặc mã «{lesson}». Các khoá học viên được học ({len(ds)}): "
                               f"{loi_day.liet_ke_khoa(ds) or 'chưa có khoá nào'}. Đọc đủ cho học viên rồi hỏi chọn khoá nào.")
+    if sp and goi_prompt.la_goi(sp) and not cho_goi:
+        return None, _loi(f"«{sp.get('ten') or sp['ma']}» là GÓI GIÁO TRÌNH (prompt soạn sẵn từng ngày), không chấm từng câu: "
+                          f"mở bằng start_lesson(lesson=\"{sp['ma']}\"), dạy theo prompt của ngày, hết buổi gọi finish_day.")
     if gv and sp and kho.gv_sua_duoc(gv, sp) and (sp.get("giaotrinh") or {}).get("nut"):
         # học thử bản SỐNG (kể cả nháp): không ghim bản, không qua co_quyen
         return (n, sp_thu(sp), sp["giaotrinh"], ban_thu(sp)), None
@@ -450,6 +466,25 @@ class BuoiHoc(BaseModel):
     het_khoa: bool = Field(description="True when this is the last session of the lesson.")
 
 
+class TheTruoc(BaseModel):
+    ngay: int = Field(description="Day number of that session.")
+    qua: bool = Field(description="True when that day was passed.")
+    quyet_dinh: str = Field(default="", description="Decision line as written on the card (PASSED, REPEAT, ADVANCE…).")
+    the: str = Field(description="The wrap-up card, verbatim.")
+
+
+class GoiNgay(BaseModel):
+    ngay: int = Field(description="Day number opened now — pass it to finish_day.")
+    tong_ngay: int = Field(description="Number of days in the package.")
+    ten_ngay: str = Field(description="Title of the day, verbatim.")
+    prompt_ngay: str = Field(description="The day's prompt, VERBATIM from the author. Act on it exactly as if the learner had pasted master_prompt and this prompt in one message.")
+    on_lai: bool = Field(default=False, description="True when this is a review of a day already passed (finish_day will not move the learner's place).")
+    ngay_dang_hoc: int = Field(description="Learner's current day (the next day to pass).")
+    xa_nhat: int = Field(description="Furthest day the learner has unlocked; days 1..xa_nhat can be reopened with start_lesson(day=N).")
+    the_truoc: list[TheTruoc] = Field(default_factory=list, description="Wrap-up cards of the learner's previous sessions, oldest first. Use them to fill the prompt's paste-in slots (e.g. [LAST SESSION CARD] = the last card, [ERRORS FROM LAST TIME] = its error line, week/level checks = the cards of that week) — never ask the learner to paste them.")
+    on_tap_phu: list[str] = Field(default_factory=list, description="Extra review prompts of the package (e.g. Review Day per level), open with start_lesson(extra=<1-based index>) when a card says so.")
+
+
 class BaiHoc(BaseModel):
     san_pham: SanPham
     ban: int = Field(description="Course version the learner is pinned to.")
@@ -463,10 +498,13 @@ class BaiHoc(BaseModel):
     mo_buoi: str = Field(default="", description="Spoken lessons: ready-to-say greeting (Vietnamese, already in the product's tone). Say it verbatim BEFORE the first item's `bot` line, in the same turn.")
     kieu_mo_buoi: str = Field(default="", description="Spoken lessons: lan_dau (first time), hoc_tiep (resuming at vi_tri > 0) or hoc_lai (restarting a finished lesson).")
     bai_khac: list[SanPham] = Field(default_factory=list, description="Other lessons this learner may study (code + name), so switching needs no list_lessons call.")
-    kieu: str = Field(default="noi", description="noi or kien_thuc.")
+    kieu: str = Field(default="noi", description="noi, kien_thuc or goi_prompt.")
     muc_luc: list[MucLuc] = Field(default_factory=list, description="Knowledge course outline (kien_thuc only).")
     ngon_ngu_ho_tro: list[str] = Field(default_factory=list, description="Languages with approved checkpoint translations.")
     buoi: BuoiHoc | None = Field(default=None, description="Spoken lessons: which session `nut` belongs to (nut = the items of THIS session only, S1..S8, in order).")
+    hoc_vien: str = Field(default="", description="Learner's display name from their signed-in account. Address them by it; NEVER ask for their name.")
+    dut_ket: str = Field(default="", description="End-of-session reflection question to ask before wrapping up (ready to say).")
+    goi: "GoiNgay | None" = Field(default=None, description="Prompt-package courses (kieu = goi_prompt): today's verbatim day prompt and the learner's saved session cards.")
     rubric: dict | None = Field(default=None, description="Spoken lessons: end-of-session rubric {tieu_chi: [{ma, ten, trong_so}], nguong_dat}. When the session ends, grade the learner yourself on each criterion (0-100, quote the learner as evidence) and call submit_session_review.")
 
 
@@ -1184,12 +1222,25 @@ def list_lessons() -> Annotated[CallToolResult, DsBai]:
 def start_lesson(
     lesson: Annotated[str | None, Field(max_length=80, description="Course CODE (from list_lessons) or course NAME as the learner says it (case/accent-insensitive, partial match; several matches or none return a plain error listing the courses). Omit to continue the most recent lesson.")] = None,
     lang: Annotated[str | None, Field(max_length=12, description="Knowledge courses: learner's language code (vi, en…).")] = None,
+    mode: Annotated[Literal["tiep", "on_lai", "tu_dau"] | None, Field(description="tiep (default) = continue where the learner is; tu_dau = restart the course from the beginning (ONLY after the learner chose «Học lại từ đầu»); on_lai = review: prompt packages reopen the last day passed, spoken lessons → use start_review.")] = None,
+    day: Annotated[int | None, Field(ge=1, le=5000, description="Prompt packages only: open this day (must be <= the furthest day unlocked) — to redo a day a card asks for, or to review.")] = None,
+    extra: Annotated[int | None, Field(ge=1, le=50, description="Prompt packages only: open extra review prompt number N (goi.on_tap_phu, 1-based).")] = None,
 ) -> Annotated[CallToolResult, BaiHoc]:
-    nc, loi = _ngu_canh(lesson)
+    nc, loi = _ngu_canh(lesson, cho_goi=True)
     if loi:
         return loi
     n, sp, gt, ban = nc
     khac = [SanPham(ma=d["ma"], ten=d["ten"]) for d in ds_bai(n["hv"], _gv_thu(n)) if d["ma"] != sp["ma"]][:8]
+    ten_hv = _ten_that(n)
+    if goi_prompt.la_goi(sp):
+        return _mo_goi(n, sp, gt, ban, mode, day, extra, khac, ten_hv)
+    if mode == "on_lai":
+        if kien_thuc.la_kien_thuc(sp):
+            return _loi(f"Ôn lại khoá kiến thức «{sp.get('ten') or sp['ma']}»: gọi get_step(lesson, lang, node_id=<id phần đã học>) "
+                        "— mục lục có trong start_lesson (muc_luc, xong = true).")
+        return _loi(f"Ôn lại bài luyện nói «{sp.get('ten') or sp['ma']}»: gọi start_review(lesson=\"{sp['ma']}\").")
+    if mode == "tu_dau":
+        kho.hoc_lai_tu_dau(n["hv"], sp["ma"])
     if kien_thuc.la_kien_thuc(sp):
         l = kien_thuc.chuan_lang(lang, sp)
         nguon = kien_thuc.nguon_cua(sp)
@@ -1203,8 +1254,9 @@ def start_lesson(
                     ten_bai=kien_thuc.chu_hoac_nguon(gt.get("ten"), l, nguon), master_prompt=khoi_van(sp),
                     cach_day=CACH_DAY_KT, nut=[], vi_tri=i, da_xong_truoc_do=xong,
                     ket=kien_thuc.chu_hoac_nguon(gt.get("ket"), l, nguon), kieu="kien_thuc", muc_luc=muc,
-                    ngon_ngu_ho_tro=kien_thuc.ho_tro_cua(sp), bai_khac=khac)
-        tom = (f"Khoá «{kq.ten_bai}», {len(gt['nut'])} phần. "
+                    ngon_ngu_ho_tro=kien_thuc.ho_tro_cua(sp), bai_khac=khac, hoc_vien=ten_hv,
+                    dut_ket=_cau_dut_ket(sp))
+        tom = (f"Học viên: {ten_hv or 'chưa có tên'} (từ tài khoản, không hỏi tên). " if ten_hv else "") + (f"Khoá «{kq.ten_bai}», {len(gt['nut'])} phần. "
                + ("Đã xong cả khoá; có thể ôn lại bằng get_step với node_id." if xong else f"Đang ở phần {i + 1}.")
                + " Gọi get_step để lấy bước học, dạy theo cach_day.")
         return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
@@ -1218,7 +1270,7 @@ def start_lesson(
     info = gb["buoi"]
     # lời chào theo chỗ BUỔI này bắt đầu: buổi sau câu đầu tiên → «học tiếp từ câu N»
     vi_mo = max(info["tu"], luu_tu) if (luu_tu > 0 or con_tro > 0) and not xong_truoc else 0
-    kieu, mo = loi_day.mo_buoi(ca["xung_ho"], tre_em, vi_mo, xong_truoc)
+    kieu, mo = loi_day.mo_buoi(ca["xung_ho"], tre_em, vi_mo, xong_truoc, ten=ten_hv)
     buoc0 = loi_day.chi_dan_mo_buoi(kieu, tre_em)
     cach = (f"0. {buoc0}\n0b. {loi_day.quy_tac_uu_tien(ca['xung_ho'], tre_em)}\n"
             f"0c. {loi_day.chi_dan_buoi(info, tre_em)}\n{CACH_DAY}")
@@ -1227,14 +1279,16 @@ def start_lesson(
                 ten_bai=gt.get("ten", ""), master_prompt=khoi_van(sp), cach_day=cach,
                 nut=[_n(x) for x in ds_nut], vi_tri=0, da_xong_truoc_do=xong_truoc,
                 ket=gb.get("ket", ""), mo_buoi=mo, kieu_mo_buoi=kieu, bai_khac=khac, buoi=BuoiHoc(**info),
-                rubric=gt.get("rubric") or ca_tinh.RUBRIC_MAC_DINH)
+                rubric=gt.get("rubric") or ca_tinh.RUBRIC_MAC_DINH, hoc_vien=ten_hv, dut_ket=_cau_dut_ket(sp))
     tom = (f"MỞ BUỔI: nói nguyên văn «{mo}» rồi đọc ngay lời bot của nút đầu (id {ds_nut[0]['id']}) trong CÙNG lượt. "
            + loi_day.tom_tat_buoi(gt.get("ten", ""), ds_nut, info)
            + (" Đi ĐÚNG thứ tự các nút; hết S8 là hết BUỔI: save_progress, hẹn buổi sau, không tự sang phần mới."
               if not info["het_khoa"] else " Đi đúng thứ tự các nút; hết S8 là hết khoá: save_progress rồi nói câu ket.")
            + f" Nút đang học có node_id={ds_nut[0]['id']}; mỗi lượt check_answer sẽ báo node_id của nút kế."
            + " Dạy theo trường cach_day, nhớ LUẬT AN TOÀN (bé nói địa chỉ/số điện thoại thì dặn nhẹ không cần nói)"
-           + (" và LUẬT ƯU TIÊN (ậm ừ «dạ» không phải câu trả lời: không khen, không check_answer)." if tre_em else "."))
+           + (" và LUẬT ƯU TIÊN (ậm ừ «dạ» không phải câu trả lời: không khen, không check_answer)." if tre_em else ".")
+           + f" Trước S8 hỏi câu đúc kết «{kq.dut_ket}» (luật 9)."
+           + (f" Học viên tên {ten_hv} (từ tài khoản) — không hỏi tên." if ten_hv else ""))
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
 
 
@@ -1820,6 +1874,7 @@ def submit_session_review(
     comment: Annotated[str, Field(min_length=1, max_length=500, description="1-2 sentences in Vietnamese, specific.")],
     to_practice: Annotated[list[Annotated[str, Field(max_length=200)]] | None, Field(default=None, max_length=5, description="Concrete things to practise next.")] = None,
     idempotency_key: Annotated[str | None, Field(min_length=8, max_length=80, description="Optional; the server derives one from the content.")] = None,
+    reflection: Annotated[str, Field(max_length=1500, description="The learner's own answer to the end-of-session reflection question (dut_ket), as they said it.")] = "",
 ) -> Annotated[CallToolResult, DaChamBuoi]:
     nc, loi = _ngu_canh(lesson)
     if loi:
@@ -1841,6 +1896,8 @@ def submit_session_review(
     d = {"tieu_chi": {m: {"diem": co[m].score, "dan_chung": co[m].evidence} for m in can},
          "nhan_xet": comment, "can_luyen_them": list(to_practice or []), "tong": tong, "dat": tong >= nguong,
          "ban": ban, "nguon": "ai_nguoi_dung"}
+    if reflection.strip():
+        d["dut_ket"] = reflection.strip()
     if not idempotency_key:
         raw = json.dumps([lesson, d["tieu_chi"], comment, time.strftime("%Y-%m-%d")], sort_keys=True, ensure_ascii=False)
         idempotency_key = "rv-" + hashlib.sha256(raw.encode()).hexdigest()[:24]
@@ -1848,4 +1905,228 @@ def submit_session_review(
     kq = DaChamBuoi(tong=tong, dat=tong >= nguong, nguong_dat=nguong, trung_lap=not moi)
     tom = (f"Đã lưu nhận xét buổi: {tong}/100 — {'ĐẠT' if kq.dat else 'chưa đạt'} (ngưỡng {nguong})."
            if moi else "Nhận xét này đã lưu từ trước, không ghi lại.")
+    return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
+
+
+# ---- góp ý Khang 10/10: tên từ tài khoản, đúc kết, điều hướng, gói giáo trình ăn liền ------------------
+
+def _ten_that(n: dict) -> str:
+    """Tên hiển thị THẬT của học viên (hồ sơ có `ten`), "" khi chỉ có ID — để AI không phải hỏi tên (lỗi Khang báo:
+    đã đăng nhập mà AiiRob vẫn hỏi họ tên, vì start_lesson chỉ trả xưng hô «bạn»/«con», không trả tên)."""
+    ten = ((kho.doc_hv(n["hv"]) or {}).get("ten") or "").strip()
+    if not ten and n.get("thu"):
+        ten = ((_gv_thu(n) or {}).get("ten") or "").strip()
+    return ten
+
+
+def _cau_dut_ket(sp: dict) -> str:
+    """Câu hỏi đúc kết cuối buổi, đúng xưng hô của khoá. Gói giáo trình đặt câu riêng được (`goi.cau_dut_ket`)."""
+    rieng = ((sp.get("goi") or {}).get("cau_dut_ket") or "").strip()
+    if rieng:
+        return rieng
+    xh = ca_tinh.ca_tinh_tu_sp(sp)["xung_ho"]
+    return f"Hôm nay {xh['hoc_vien']} đã học được gì?"
+
+
+CACH_DAY_GOI = """Đây là GÓI GIÁO TRÌNH soạn sẵn: master_prompt và goi.prompt_ngay là NGUYÊN VĂN của tác giả. Máy chủ không sửa chữ nào.
+1. Làm như thể học viên vừa dán master_prompt rồi goi.prompt_ngay trong CÙNG một tin nhắn: theo đúng vai, ngôn ngữ, các pha, cổng kiểm, thẻ tổng kết mà prompt quy định, kể cả câu lệnh bắt đầu ở cuối prompt (thường là «Start now…»). Không tóm tắt hướng dẫn, không hỏi «sẵn sàng chưa», không nhắc tới MCP hay tool.
+2. Các ô prompt bảo học viên tự dán («…» sau [LAST SESSION CARD], [ERRORS FROM LAST TIME], [FRAGE FÜR HEUTE], [ERRORS OF THE WEEK]…): đã có trong goi.the_truoc (thẻ tổng kết các buổi trước, cũ trước mới sau) — tự lấy đúng phần cần, KHÔNG bắt học viên dán. Không có thẻ thì coi như ô trống.
+3. Tên học viên: trường hoc_vien (từ tài khoản). Không hỏi họ tên.
+4. ĐÚC KẾT (bắt buộc, thêm vào cuối mọi buổi): khi buổi đã qua cổng kiểm cuối (hoặc học viên gõ FINISH / muốn dừng), TRƯỚC khi viết thẻ tổng kết, hỏi học viên câu dut_ket (nói bằng ngôn ngữ học viên hiểu), chờ trả lời, đáp 1–2 câu (khen điều cụ thể, nhắc thêm MỘT ý quan trọng nếu thiếu). Rồi mới viết thẻ tổng kết đúng mẫu của prompt.
+5. Viết xong thẻ tổng kết thì gọi finish_day(lesson, day = goi.ngay, passed, decision, card = NGUYÊN VĂN thẻ, reflection = lời học viên trả lời câu đúc kết). passed = true chỉ khi thẻ ghi đạt (PASSED / ADVANCE / READY …); học viên dừng sớm thì REPEAT, passed = false — vẫn gọi finish_day để lưu thẻ. Nếu ChatGPT hỏi duyệt thì nhắc học viên bấm duyệt.
+6. goi.on_lai = true: đang ôn lại ngày đã qua — dạy y như vậy; finish_day không đổi chỗ đang học.
+7. Không tự nhảy ngày. Thẻ bảo làm lại ngày nào thì start_lesson(lesson, day = N) (N ≤ goi.xa_nhat); thẻ bảo ôn theo cấp (REVIEW) thì start_lesson(lesson, extra = số thứ tự trong goi.on_tap_phu)."""
+
+
+def _mo_goi(n, sp, gt, ban, mode, day, extra, khac, ten_hv):
+    """start_lesson của gói giáo trình: master prompt + prompt NGÀY (nguyên văn) + thẻ các buổi trước."""
+    if mode == "tu_dau":
+        goi_prompt.hoc_lai_tu_dau(n["hv"], sp)
+    td = kho.doc_td(n["hv"], sp["ma"])
+    g = goi_prompt.td_goi(td, sp)
+    so_ds = goi_prompt.ds_so_ngay(sp)
+    mp = goi_prompt.doc_master(sp["ma"])
+    phu = mp.get("phu") or []
+    on_lai, ten_ngay, chu = False, "", ""
+    so = g["ngay"]
+    if extra:
+        if extra > len(phu):
+            return _loi(f"Gói này có {len(phu)} prompt ôn tập phụ: " + "; ".join(f"{i}. {x['ten']}" for i, x in enumerate(phu, 1)) + ".")
+        x = phu[extra - 1]
+        ten_ngay, chu, on_lai = x["ten"], x["text"], True
+    else:
+        if mode == "on_lai" and not day:
+            qua = [t["ngay"] for t in g["the"] if t.get("qua")]
+            day = qua[-1] if qua else None
+            if not day:
+                return _loi("Học viên chưa qua ngày nào để ôn lại. Gợi ý: Học tiếp (start_lesson không mode).")
+        if day:
+            if day not in so_ds:
+                return _loi(f"Gói có các ngày {so_ds[0]}–{so_ds[-1]}; không có ngày {day}.")
+            if day > g["xa_nhat"]:
+                return _loi(f"Học viên mới mở tới ngày {g['xa_nhat']}; chưa được mở ngày {day}. Học tiếp ngày {g['ngay']}.")
+            so, on_lai = day, day != g["ngay"]
+        d = goi_prompt.doc_ngay(sp["ma"], so)
+        if not d:
+            return _loi(f"Nội dung ngày {so} chưa nạp lên máy chủ. Báo người phụ trách khoá.")
+        ten_ngay, chu = d["ten"], d["text"]
+    the = [TheTruoc(ngay=t["ngay"], qua=t.get("qua", False), quyet_dinh=t.get("quyet_dinh", ""),
+                    the=(t.get("the") or "")[:1500]) for t in g["the"][-goi_prompt.THE_TRA:]]
+    goi = GoiNgay(ngay=so, tong_ngay=len(so_ds), ten_ngay=ten_ngay, prompt_ngay=chu, on_lai=on_lai,
+                  ngay_dang_hoc=g["ngay"], xa_nhat=g["xa_nhat"], the_truoc=the, on_tap_phu=[x["ten"] for x in phu])
+    vi = so_ds.index(so) if so in so_ds else 0
+    kq = BaiHoc(san_pham=SanPham(ma=sp["ma"], ten=sp.get("ten") or sp["ma"]), ban=ban, ten_bai=sp.get("ten") or "",
+                master_prompt=mp.get("text") or "", cach_day=CACH_DAY_GOI, nut=[], vi_tri=vi,
+                da_xong_truoc_do=bool(td.get("xong")), ket="", bai_khac=khac, kieu=goi_prompt.KIEU,
+                hoc_vien=ten_hv, dut_ket=_cau_dut_ket(sp), goi=goi)
+    tom = (f"GÓI GIÁO TRÌNH «{kq.san_pham.ten}» — {ten_ngay} ({'ÔN LẠI' if on_lai else f'ngày {so}/{len(so_ds)}'}). "
+           + (f"Học viên: {ten_hv} (từ tài khoản, không hỏi tên). " if ten_hv else "")
+           + "Làm NGAY theo master_prompt + goi.prompt_ngay (nguyên văn, xem cach_day); ô cần dán lấy từ goi.the_truoc "
+           + f"({len(the)} thẻ). Trước thẻ tổng kết hỏi đúc kết «{kq.dut_ket}», xong gọi finish_day(lesson=\"{sp['ma']}\", day={so}, …).")
+    return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
+
+
+class KetQuaNgay(BaseModel):
+    ngay_vua_hoc: int
+    qua: bool
+    on_lai: bool = Field(description="True when the day was a review (the learner's place did not move).")
+    ngay_dang_hoc: int = Field(description="The learner's current day after this result (next session opens it).")
+    tong_ngay: int
+    xong_khoa: bool = Field(description="True when the last day was passed.")
+    trung_lap: bool = Field(description="True when the same card was already saved; nothing re-recorded.")
+
+
+@mcp.tool(
+    title="Kết thúc buổi (gói giáo trình)",
+    description=("Prompt-package courses (kieu = goi_prompt) only: save the result of today's session after you wrote the "
+                 "wrap-up card the day prompt asks for. card = the card verbatim; passed = true only if the card says the day "
+                 "was passed (PASSED / ADVANCE / ready); decision = its decision line; reflection = the learner's answer to "
+                 "the end-of-session reflection question (dut_ket). Passing the current day unlocks the next one; a review "
+                 "or a repeat only stores the card. The cards are given back at the next start_lesson to fill the paste-in "
+                 "slots, so the learner never copies anything. Re-sending the same card is ignored."),
+    annotations=GHI,
+    meta={"securitySchemes": OAUTH, "openai/toolInvocation/invoking": "Đang lưu buổi học…",
+          "openai/toolInvocation/invoked": "Đã lưu buổi học"},
+)
+def finish_day(
+    lesson: Annotated[str, Field(max_length=80, description="Course code (san_pham.ma).")],
+    day: Annotated[int, Field(ge=1, le=5000, description="goi.ngay from start_lesson.")],
+    passed: Annotated[bool, Field(description="True only when the card's decision is a pass.")],
+    card: Annotated[str, Field(min_length=1, max_length=6000, description="The wrap-up card, verbatim.")],
+    decision: Annotated[str, Field(max_length=80, description="Decision line, e.g. «DAY DECISION: PASSED (Day 3)».")] = "",
+    reflection: Annotated[str, Field(max_length=1500, description="The learner's own answer to the reflection question.")] = "",
+) -> Annotated[CallToolResult, KetQuaNgay]:
+    nc, loi = _ngu_canh(lesson, cho_goi=True)
+    if loi:
+        return loi
+    n, sp, gt, ban = nc
+    if not goi_prompt.la_goi(sp):
+        return _loi("finish_day chỉ dành cho gói giáo trình. Bài luyện nói: save_progress + submit_session_review; "
+                    "khoá kiến thức: save_progress.")
+    so_ds = goi_prompt.ds_so_ngay(sp)
+    if day not in so_ds:
+        return _loi(f"Gói có các ngày {so_ds[0]}–{so_ds[-1]}; không có ngày {day}.")
+    truoc = goi_prompt.td_goi(kho.doc_td(n["hv"], sp["ma"]), sp)
+    if day > truoc["xa_nhat"]:
+        return _loi(f"Học viên mới mở tới ngày {truoc['xa_nhat']}; không nộp được kết quả ngày {day}.")
+    so_the = len(truoc["the"])
+    td = goi_prompt.ghi_ket_qua(n["hv"], sp, day, passed, decision, card, reflection)
+    g = td["goi"]
+    trung = len(g["the"]) == so_the and so_the > 0 and g["the"][-1]["the"] == card.strip()[:goi_prompt.THE_DAI] \
+        and truoc["ngay"] == g["ngay"]
+    kq = KetQuaNgay(ngay_vua_hoc=day, qua=passed, on_lai=day != truoc["ngay"], ngay_dang_hoc=g["ngay"],
+                    tong_ngay=len(so_ds), xong_khoa=bool(td.get("xong")), trung_lap=trung)
+    if kq.trung_lap:
+        tom = "Thẻ này đã lưu từ trước, không ghi lại."
+    elif kq.xong_khoa:
+        tom = f"Đã lưu. Học viên đã xong cả gói ({len(so_ds)} ngày) — chúc mừng!"
+    elif kq.on_lai:
+        tom = f"Đã lưu thẻ buổi ôn ngày {day}. Chỗ đang học vẫn là ngày {g['ngay']}."
+    elif passed:
+        tom = f"Đã lưu. Ngày {day} ĐẠT — buổi sau mở ngày {g['ngay']}/{len(so_ds)}. Hẹn học viên buổi sau."
+    else:
+        tom = f"Đã lưu thẻ. Ngày {day} chưa đạt — buổi sau học lại ngày {day}."
+    return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
+
+
+class LuaChon(BaseModel):
+    ma: str = Field(description="on_lai | hoc_lai | hoc_tiep")
+    nhan: str = Field(description="Label to read out: Ôn lại / Học lại từ đầu / Học tiếp.")
+    mo_ta: str = Field(description="One short line on what it does for this learner.")
+    goi: str = Field(description="Exact tool call to make if the learner picks it.")
+
+
+class ChoDangHoc(BaseModel):
+    hoc_vien: str = Field(description="Learner's name from the account. Never ask for it.")
+    san_pham: SanPham
+    kieu: str
+    dang_o: str = Field(description="Where the learner is, ready to say (e.g. «Ngày 12/350 · A1 · …», «buổi 3/8»).")
+    da_hoc: bool
+    xong: bool
+    lua_chon: list[LuaChon] = Field(description="The choices to offer, in this order. Read them out and wait for the learner's pick.")
+    khoa_khac_dang_hoc: list[SanPham] = Field(default_factory=list, description="Other courses in progress (mention briefly only if the learner did not name a course).")
+
+
+@mcp.tool(
+    title="Mở khoá & chỗ đang học",
+    description=("Navigation. Use when the learner says they want to study a course («hôm nay học German», «học tiếng Đức "
+                 "đi») or asks where they are («mình đang ở đâu?», «học tới đâu rồi?»). lesson = what they said (course name, "
+                 "code or keyword such as German); omit when they did not name one (selected / most recent course). Returns "
+                 "where the learner is and the choices Ôn lại / Học lại từ đầu / Học tiếp, each with the exact call to make. "
+                 "Say where they are in one sentence, read the choices, wait. Reads only — changes nothing."),
+    annotations=DOC,
+    meta={"securitySchemes": OAUTH, "openai/toolInvocation/invoking": "Đang mở khoá học…",
+          "openai/toolInvocation/invoked": "Đã mở khoá học"},
+)
+def open_course(
+    lesson: Annotated[str | None, Field(max_length=80, description="Course name / code / keyword the learner said. Omit if none.")] = None,
+) -> Annotated[CallToolResult, ChoDangHoc]:
+    nc, loi = _ngu_canh(lesson, cho_goi=True)
+    if loi:
+        return loi
+    n, sp, gt, ban = nc
+    gv = _gv_thu(n)
+    ds = ds_bai(n["hv"], gv)
+    d = next((x for x in ds if x["ma"] == sp["ma"]), None) or {"da_hoc": False, "xong": False, "nut_i": 0,
+                                                                  "so_nut": len(gt.get("nut") or [])}
+    ten, ma = sp.get("ten") or sp["ma"], sp["ma"]
+    td = kho.doc_td(n["hv"], ma)
+    if goi_prompt.la_goi(sp):
+        g = goi_prompt.td_goi(td, sp)
+        so_ds = goi_prompt.ds_so_ngay(sp)
+        dn = goi_prompt.doc_ngay(ma, g["ngay"]) or {"ten": f"Ngày {g['ngay']}"}
+        da_hoc = bool(g["the"])
+        dang_o = ("đã xong cả gói" if td.get("xong") else f"{dn['ten']} (ngày {g['ngay']}/{len(so_ds)})")
+        qua = [t["ngay"] for t in g["the"] if t.get("qua")]
+        on = (LuaChon(ma="on_lai", nhan="Ôn lại", mo_ta=f"Học lại ngày {qua[-1]} đã qua; không đổi chỗ đang học.",
+                      goi=f'start_lesson(lesson="{ma}", mode="on_lai")') if qua else
+              LuaChon(ma="on_lai", nhan="Ôn lại", mo_ta="Chưa qua ngày nào — ôn lại chính ngày đang học.",
+                      goi=f'start_lesson(lesson="{ma}")'))
+        tiep = LuaChon(ma="hoc_tiep", nhan="Học tiếp", mo_ta=f"Vào {dn['ten']}.", goi=f'start_lesson(lesson="{ma}")')
+    else:
+        la_kt = kien_thuc.la_kien_thuc(sp)
+        da_hoc = d["da_hoc"]
+        if la_kt:
+            dang_o = "đã xong cả khoá" if d["xong"] else f"phần {d['nut_i'] + 1}/{d['so_nut']}"
+            on = LuaChon(ma="on_lai", nhan="Ôn lại", mo_ta="Xem lại một phần đã học.",
+                         goi=f'start_lesson(lesson="{ma}") rồi get_step(lesson="{ma}", lang, node_id=<phần đã xong>)')
+        else:
+            so_buoi, buoi_ht = buoi_cua_bai(n["hv"], d, gv)
+            dang_o = ("đã xong cả khoá" if d["xong"] else f"buổi {max(1, buoi_ht)}/{so_buoi}" if so_buoi
+                      else f"câu {d['nut_i'] + 1}/{d['so_nut']}")
+            on = LuaChon(ma="on_lai", nhan="Ôn lại", mo_ta="Ôn các câu đã học đến hạn ôn hôm nay.",
+                         goi=f'start_review(lesson="{ma}")')
+        tiep = LuaChon(ma="hoc_tiep", nhan="Học tiếp", mo_ta=("Học lại vòng mới." if d["xong"] else "Vào đúng chỗ đang học."),
+                       goi=f'start_lesson(lesson="{ma}")')
+    lai = LuaChon(ma="hoc_lai", nhan="Học lại từ đầu", mo_ta="Quay về bài đầu tiên (lịch sử vẫn giữ). Hỏi lại học viên cho chắc trước khi gọi.",
+                  goi=f'start_lesson(lesson="{ma}", mode="tu_dau")')
+    lua = [on, lai, tiep] if da_hoc else [tiep.model_copy(update={"nhan": "Bắt đầu học", "mo_ta": "Vào bài đầu tiên."})]
+    dang = [SanPham(ma=x["ma"], ten=x["ten"]) for x in ds if x["ma"] != ma and x["da_hoc"] and not x["xong"]][:5]
+    ten_hv = _ten_that(n)
+    kq = ChoDangHoc(hoc_vien=ten_hv, san_pham=SanPham(ma=ma, ten=ten), kieu=d.get("kieu") or "noi", dang_o=dang_o,
+                    da_hoc=da_hoc, xong=bool(d["xong"] or td.get("xong")), lua_chon=lua, khoa_khac_dang_hoc=dang)
+    tom = (f"Khoá «{ten}»: {'chưa học' if not da_hoc else 'đang ở ' + dang_o}. "
+           + ("Đưa ĐÚNG ba lựa chọn rồi chờ học viên chọn: " + " / ".join(x.nhan for x in lua) + "."
+              if da_hoc else "Học viên chưa học khoá này: mời bắt đầu (start_lesson).")
+           + (f" Học viên: {ten_hv} — không hỏi tên." if ten_hv else ""))
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))

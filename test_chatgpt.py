@@ -485,7 +485,8 @@ def test_start_lesson_mo_buoi_lan_dau_va_hoc_tiep(ung_dung):
             tok = (await lay_token(c, ma))[0]["access_token"]
             r = await tool(c, tok, "start_lesson", {"lesson": "EN-KS"})
             b = r["structuredContent"]
-            assert b["kieu_mo_buoi"] == "lan_dau" and b["mo_buoi"] == "Chào con! Cô là cô AiiRob nè."
+            assert b["kieu_mo_buoi"] == "lan_dau" and b["mo_buoi"] == "Chào An! Cô là cô AiiRob nè."   # góp ý Khang: gọi tên từ tài khoản
+            assert b["hoc_vien"] == "Bé An" and "không hỏi tên" in r["content"][0]["text"] and b["dut_ket"] == "Hôm nay con đã học được gì?"
             assert b["mo_buoi"] in r["content"][0]["text"] and b["cach_day"].startswith("0. BƯỚC 0")
             assert "trẻ nhỏ" in b["cach_day"]
             # #81: ậm ừ không phải câu trả lời + dặn không nói thông tin cá nhân (cả cach_day lẫn tóm tắt)

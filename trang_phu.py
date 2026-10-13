@@ -113,6 +113,26 @@ def gv_dang_nhap(loi: str = "", ten_dn: str = "", cho: str = "", ma: str = "") -
         + '<p class="ghi">Tài khoản và mã giáo viên do quản trị viên cấp.</p>', tab="Giáo viên")
 
 
+def _phan_nap_goi(gv: dict, bao: str | None = None) -> str:
+    """Nạp gói giáo trình soạn sẵn (góp ý Khang 10/10): file có Master Prompt + prompt từng ngày → khoá học được ngay."""
+    if not any(q in (gv.get("quyen") or []) for q in ("soan", "sua_tat_ca")):
+        return ""
+    return (
+        '<div class="the"><h2 style="margin-top:0">Nạp gói giáo trình soạn sẵn</h2>'
+        '<p>File <b>.docx</b> hoặc <b>.txt</b> có sẵn <b>Master Prompt</b> (giữa hai dòng <code>=== MASTER PROMPT … ===</code> và '
+        '<code>=== END OF MASTER PROMPT ===</code>) và prompt từng ngày (mỗi ngày bắt đầu bằng dòng <code>Ngày N · …</code>). '
+        'Hệ thống giữ <b>nguyên văn</b>, tự nhớ ngày học và thẻ tổng kết của từng học viên — học viên không phải copy-dán gì. '
+        'Nạp lại cùng mã là thay nội dung, tiến độ học viên giữ nguyên.</p>'
+        + (f'<p class="ok" role="status">{_e(bao)}</p>' if bao else '')
+        + '<form method="post" action="/giao-vien/nap-goi" enctype="multipart/form-data">'
+          '<label>File giáo trình<input type="file" name="tep" accept=".docx,.txt" required></label>'
+          '<label>Mã khoá<input name="ma" maxlength="30" required placeholder="vd. DE-350" style="text-transform:none"></label>'
+          '<label>Tên khoá<input name="ten" maxlength="80" required placeholder="vd. German A1–C1 · Deutsch Sprechen 350 ngày" style="text-transform:none;letter-spacing:0"></label>'
+          '<label>Từ khoá học viên hay gọi (cách nhau dấu phẩy)<input name="tu_khoa" maxlength="200" placeholder="German, tiếng Đức, Deutsch" style="text-transform:none;letter-spacing:0"></label>'
+          '<label>Câu hỏi đúc kết cuối buổi (bỏ trống = «Hôm nay bạn đã học được gì?»)<input name="cau_dut_ket" maxlength="200" style="text-transform:none;letter-spacing:0"></label>'
+          '<button type="submit">Nạp gói</button></form></div>')
+
+
 def _phan_soan(gv: dict, khoa_moi: str | None) -> str:
     goc = os.environ.get("BASE_URL", "").rstrip("/")
     url = f"{goc}/mcp-soan"
@@ -150,12 +170,12 @@ def _phan_soan(gv: dict, khoa_moi: str | None) -> str:
         + '</div>')
 
 
-def gv_trang(gv: dict, loi: str | None = None, khoa_moi: str | None = None) -> str:
+def gv_trang(gv: dict, loi: str | None = None, khoa_moi: str | None = None, bao_goi: str | None = None) -> str:
     lop_ds = kho.lop_cua_gv(gv["ma"])
     phan = [f'<h1>Chào {_e(gv["ten"])}</h1><p class="phu">{len(lop_ds)} lớp được giao. '
             f'<a href="/giao-vien/thoat">Đăng xuất</a></p>'
             + (f'<p class="loi" role="alert">{_e(loi)}</p>' if loi else ''),
-            _phan_soan(gv, khoa_moi)]
+            _phan_soan(gv, khoa_moi), _phan_nap_goi(gv, bao_goi)]
     if not lop_ds:
         phan.append('<div class="the">Chưa có lớp nào được giao cho bạn. Nhờ quản trị viên gắn bạn vào lớp.</div>')
     for lop in lop_ds:
