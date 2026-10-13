@@ -87,13 +87,17 @@ def _gv():
     return gv, None
 
 
-def _sp_sua(gv: dict, ma: str):
-    """→ (sản phẩm, None) nếu giáo viên sửa được khoá này, hoặc (None, lỗi)."""
+def _sp_sua(gv: dict, ma: str, cho_goi: bool = True):
+    """→ (sản phẩm, None) nếu giáo viên sửa được khoá này, hoặc (None, lỗi). `cho_goi=False`: tool soạn kịch bản
+    (save_course, save_node, review_course, submit_review) không chạy trên gói giáo trình nguyên văn."""
     sp = kho.doc_sp(ma or "")
     if not sp:
         return None, _loi(f"Không có khoá «{ma}». Gọi list_courses.")
     if not kho.gv_sua_duoc(gv, sp):
         return None, _loi(f"Bạn không sửa được khoá «{ma}» (chỉ sửa khoá mình tạo, trừ khi có quyền sua_tat_ca).")
+    if not cho_goi and sp.get("kieu") == "goi_prompt":
+        return None, _loi(f"«{ma}» là GÓI GIÁO TRÌNH soạn sẵn (giữ nguyên văn file của tác giả): không sửa/thẩm định kịch bản "
+                          "bằng tool. Muốn đổi nội dung thì sửa file rồi nạp lại ở trang /giao-vien (mục «Nạp gói giáo trình»).")
     return sp, None
 
 
@@ -107,7 +111,10 @@ def _rev(sp: dict) -> int:
 
 
 def _tom_sp(sp: dict, gv: dict) -> dict:
-    td = tham_dinh.trang_thai(sp) if (sp.get("giaotrinh") or {}).get("nut") else {"dat": False, "ly_do": "chưa có kịch bản"}
+    if sp.get("kieu") == "goi_prompt":
+        td = {"dat": True, "ly_do": "gói giáo trình nguyên văn — không thẩm định kịch bản"}
+    else:
+        td = tham_dinh.trang_thai(sp) if (sp.get("giaotrinh") or {}).get("nut") else {"dat": False, "ly_do": "chưa có kịch bản"}
     gt = sp.get("giaotrinh") or {}
     nguon = kien_thuc.nguon_cua(sp)
     return {"ma": sp["ma"], "ten": sp.get("ten"), "kieu": "kien_thuc" if kien_thuc.la_kien_thuc(sp) else "luyen_noi",
@@ -488,7 +495,7 @@ def save_course(
     gv, loi = _gv()
     if loi:
         return loi
-    sp, loi = _sp_sua(gv, course)
+    sp, loi = _sp_sua(gv, course, cho_goi=False)
     if loi:
         return loi
     return _luu_kich_ban(gv, sp, copy.deepcopy(script), expected_rev, "kịch bản")
@@ -506,7 +513,7 @@ def save_node(
     gv, loi = _gv()
     if loi:
         return loi
-    sp, loi = _sp_sua(gv, course)
+    sp, loi = _sp_sua(gv, course, cho_goi=False)
     if loi:
         return loi
     gt = copy.deepcopy(sp.get("giaotrinh") or {"ten": sp.get("ten"), "ket": "", "nut": []})
@@ -666,7 +673,7 @@ def review_course(course: Annotated[str, Field(max_length=40)]) -> CallToolResul
     gv, loi = _gv()
     if loi:
         return loi
-    sp, loi = _sp_sua(gv, course)
+    sp, loi = _sp_sua(gv, course, cho_goi=False)
     if loi:
         return loi
     if not (sp.get("giaotrinh") or {}).get("nut"):
@@ -692,7 +699,7 @@ def submit_review(
     gv, loi = _gv()
     if loi:
         return loi
-    sp, loi = _sp_sua(gv, course)
+    sp, loi = _sp_sua(gv, course, cho_goi=False)
     if loi:
         return loi
     issues = issues or []
@@ -724,11 +731,12 @@ def publish_course(
         return loi
     if not (sp.get("giaotrinh") or {}).get("nut"):
         return _loi("Khoá chưa có kịch bản.")
-    tt = tham_dinh.trang_thai(sp)
+    la_goi = sp.get("kieu") == "goi_prompt"          # gói nguyên văn: không có kịch bản để thẩm định
+    tt = {"dat": True} if la_goi else tham_dinh.trang_thai(sp)
     if not tt["dat"]:
         return _loi(f"Chưa xuất bản được: {tt['ly_do']}. Gọi review_course rồi submit_review cho phiên bản hiện tại.")
     sp["gui_duyet"] = {"id": gv["id"], "ten": gv["ten"], "luc": kho.bay_gio(), "ghi_chu": note,
-                       "phien_ban": tham_dinh.phien_ban(sp)}
+                       "phien_ban": "goi" if la_goi else tham_dinh.phien_ban(sp)}
     sp.pop("tra_lai", None)
     if kho.gv_co_quyen(gv, "xuat_ban"):
         kho.ghi_sp(sp)

@@ -600,6 +600,46 @@ async def tao_khoa_api_gv(req: Request):
                         headers={"Cache-Control": "no-store"})
 
 
+async def nap_goi_gv(req: Request):
+    """POST /giao-vien/nap-goi — giáo viên nạp gói giáo trình soạn sẵn (.docx/.txt, `goi_prompt`). Không gọi AI nào."""
+    import goi_prompt
+    import trang_phu
+    gv = _gv_tu_cookie(req)
+    if not gv:
+        return RedirectResponse("/giao-vien", 303)
+    if not any(kho.gv_co_quyen(gv, q) for q in ("soan", "sua_tat_ca")):
+        return HTMLResponse(trang_phu.gv_trang(gv, loi="Bạn chưa có quyền soạn bài."), 403)
+    f = await req.form()
+    tep, ma, ten = f.get("tep"), kho.chuan_ma(str(f.get("ma") or ""))[:30], str(f.get("ten") or "").strip()[:80]
+    if not tep or not hasattr(tep, "read") or not ma or not ten:
+        return HTMLResponse(trang_phu.gv_trang(gv, loi="Cần file, mã khoá và tên khoá."), 400)
+    du_lieu = await tep.read()
+    if len(du_lieu) > 8 * 1024 * 1024:
+        return HTMLResponse(trang_phu.gv_trang(gv, loi="File quá 8 MB."), 413)
+    cu = kho.doc_sp(ma)
+    if cu and not kho.gv_sua_duoc(gv, cu):
+        return HTMLResponse(trang_phu.gv_trang(gv, loi=f"Mã «{ma}» đã là khoá của người khác. Chọn mã khác."), 409)
+    if cu and not goi_prompt.la_goi(cu):
+        return HTMLResponse(trang_phu.gv_trang(gv, loi=f"Mã «{ma}» đang là khoá loại khác, không ghi đè được."), 409)
+    try:
+        goi = goi_prompt.tach(goi_prompt.chu_tu_file(getattr(tep, "filename", "") or "", du_lieu))
+        xb = kho.gv_co_quyen(gv, "xuat_ban") or kho.gv_co_quyen(gv, "sua_tat_ca")
+        sp = goi_prompt.luu(ma, ten, goi, tu_khoa=str(f.get("tu_khoa") or "").split(","),
+                            nguon=getattr(tep, "filename", "") or "", cau_dut_ket=str(f.get("cau_dut_ket") or ""),
+                            tac_gia={"tac_gia": gv.get("id"), "tac_gia_ten": gv.get("ten")} if not cu else None,
+                            xuat_ban=xb)
+        if not xb:
+            sp["trang_thai"] = kho.CHO_DUYET
+            kho.ghi_sp(sp)
+    except Exception as e:                             # file hỏng / không tách được: nói rõ, không 500
+        return HTMLResponse(trang_phu.gv_trang(gv, loi=f"Không nạp được: {e}"), 400)
+    bao = (f"Đã nạp «{ten}» ({ma}): {len(goi['ngay'])} ngày, Master Prompt {len(goi['master']):,} ký tự, "
+           f"{len(goi['phu'])} prompt ôn tập phụ. "
+           + ("Đã xuất bản — học viên học được ngay." if xb else "Đang chờ quản trị viên duyệt xuất bản.")
+           + (" Lưu ý: " + " ".join(goi["canh_bao"]) if goi["canh_bao"] else ""))
+    return HTMLResponse(trang_phu.gv_trang(kho.doc_gv(gv["ma"]), bao_goi=bao), headers={"Cache-Control": "no-store"})
+
+
 async def thoat_giao_vien(req: Request):
     r = RedirectResponse("/giao-vien", 303)
     r.delete_cookie(COOKIE_GV, path="/giao-vien")
@@ -703,6 +743,7 @@ def _tuyen():
             Route("/.well-known/oauth-protected-resource/mcp-soan", oauth.metadata_resource_soan),
             Route("/mcp-soan", McpApp(soan=True), methods=["GET", "POST", "DELETE"]),
             Route("/giao-vien/khoa-api", tao_khoa_api_gv, methods=["POST"]),
+            Route("/giao-vien/nap-goi", nap_goi_gv, methods=["POST"]),
             # giáo viên dùng cùng khoá ký BI_MAT nên chỉ bật khi đã cấu hình OAuth
             Route("/giao-vien", trang_giao_vien, methods=["GET", "POST"]),
             Route("/giao-vien/thoat", thoat_giao_vien),

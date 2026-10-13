@@ -17,9 +17,22 @@ _VAI = {"cô", "thầy", "anh", "chị", "chú", "bác"}      # xưng hô theo v
 
 # ---------------------------------------------------------------- #72: mở buổi
 
-def mo_buoi(xh: dict, tre_em: bool, vi_tri: int, da_xong_truoc: bool) -> tuple[str, str]:
-    """→ (kiểu, câu nói sẵn). kiểu: `lan_dau` | `hoc_tiep` | `hoc_lai`. Sau câu này ChatGPT đọc lời `bot` của nút `vi_tri`."""
+def ten_goi(ten: str) -> str:
+    """«Nguyễn Văn An» → «An»: người Việt gọi bằng tên cuối. Tên một chữ / tên nước ngoài một chữ giữ nguyên."""
+    phan = re.sub(r"\([^)]*\)", " ", ten or "").split()          # «Lan (học thử)» → «Lan»
+    return phan[-1] if phan else ""
+
+
+def mo_buoi(xh: dict, tre_em: bool, vi_tri: int, da_xong_truoc: bool, ten: str = "") -> tuple[str, str]:
+    """→ (kiểu, câu nói sẵn). kiểu: `lan_dau` | `hoc_tiep` | `hoc_lai`. Sau câu này ChatGPT đọc lời `bot` của nút `vi_tri`.
+
+    `ten` (tên thật từ tài khoản, góp ý Khang 10/10): lời chào gọi đúng tên — có tên trong câu đầu thì AI không còn
+    hỏi «bạn tên gì?». Xưng hô (`hoc_vien`) vẫn dùng cho phần còn lại của câu."""
     bot, hv = xh["bot"], xh["hoc_vien"]
+    if ten_goi(ten):
+        mo_kieu, mo = mo_buoi(xh, tre_em, vi_tri, da_xong_truoc)
+        goi = ten_goi(ten)
+        return mo_kieu, mo.replace(f"Chào mừng {hv} quay lại!", f"Chào mừng {goi} quay lại!", 1).replace(f"Chào {hv}!", f"Chào {goi}!", 1)
     ten = f"{bot} {TEN_BOT}" if bot in _VAI else TEN_BOT
     B, H = ca_tinh.hoa(bot), ca_tinh.hoa(hv)
     if vi_tri > 0:
@@ -200,6 +213,12 @@ def chon_khoa(ds: list[dict], q: str) -> list[dict]:
     chua = [d for d in ds if k in can_giup._khong_dau(d["ten"]) or k in can_giup._khong_dau(d["ma"])]
     if chua:
         return chua
+    # từ khoá của khoá (gói giáo trình khai «German», «tiếng Đức»): «hôm nay học German» → khoá tiếng Đức
+    tk = [d for d in ds if any(can_giup._khong_dau(t) and (can_giup._khong_dau(t) == k or can_giup._khong_dau(t) in k.split()
+                                                            or (" " in t and can_giup._khong_dau(t) in k))
+                               for t in d.get("tu_khoa") or [])]
+    if tk:
+        return tk
     tu = k.split()
     return [d for d in ds if all(t in f"{can_giup._khong_dau(d['ten'])} {can_giup._khong_dau(d['ma'])}" for t in tu)]
 
@@ -215,6 +234,8 @@ def dong_khoa(i: int, d: dict, so_buoi: int = 0, buoi_ht: int = 0) -> str:
             tt = f"buổi 1/{so_buoi} — chưa học"
     elif d.get("xong"):
         tt = "đã xong"
+    elif d.get("kieu") == "goi_prompt":
+        tt = f"ngày {d['nut_i'] + 1}/{d['so_nut']}" + ("" if d.get("da_hoc") else " — chưa học")
     elif d.get("da_hoc"):
         tt = f"phần {d['nut_i'] + 1}/{d['so_nut']}"
     else:

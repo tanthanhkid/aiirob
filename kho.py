@@ -115,7 +115,8 @@ def ds_san_pham(chi_xuat_ban=False) -> list[dict]:
         out.append({"ma": d.get("ma"), "ten": d.get("ten"), "trang_thai": d.get("trang_thai", NHAP),
                     "so_nut": len(gt.get("nut", [])), "sua_luc": d.get("sua_luc", ""),
                     # bài luyện nói (kịch bản bản 1) hay kịch bản kiến thức: web giọng nói chỉ chạy được loại đầu
-                    "kieu": "kien_thuc" if kien_thuc.la_kien_thuc(d) else "noi",
+                    "kieu": "kien_thuc" if kien_thuc.la_kien_thuc(d) else ("goi_prompt" if d.get("kieu") == "goi_prompt" else "noi"),
+                    "tu_khoa": d.get("tu_khoa") or [],      # gói giáo trình: «German», «tiếng Đức» → đúng khoá
                     "linh_vuc": d.get("linh_vuc"), "ngon_ngu_nguon": d.get("ngon_ngu_nguon"),
                     "ngon_ngu_ho_tro": d.get("ngon_ngu_ho_tro") or [],
                     # #40: ai soạn, và lần thẩm định cuối (không kèm chi tiết cho nhẹ)
@@ -525,6 +526,19 @@ def sua_td(hv: str, ma: str, ban: int, ham, khoa: str | None = None):
     d["sua_luc"] = bay_gio()
     _ghi_json(_p_td(hv, ma), d)
     return kq, False
+
+
+def hoc_lai_tu_dau(hv: str, ma: str) -> dict:
+    """«Học lại từ đầu» (góp ý Khang 10/10) cho bài nói / khoá kiến thức: về câu đầu, bỏ buổi đang dở và con trỏ phiên.
+    GIỮ lượt đã học, Leitner và điểm (lịch sử thật của học viên); kết quả từng nút khoá kiến thức cất sang `kt_cu`."""
+    d = doc_td(hv, ma)
+    d["nut_i"], d["xong"], d["sua_luc"] = 0, False, bay_gio()
+    d.pop("buoi_dang", None)
+    if d.get("kt"):
+        d["kt_cu"], d["kt"] = d["kt"], {}
+    _ghi_json(_p_td(hv, ma), d)
+    xoa_con_tro(hv, ma)
+    return d
 
 
 def den_han_on(hv: str, ma: str) -> list[str]:
