@@ -100,6 +100,7 @@ def _doc_het(thu_muc: pathlib.Path, mau: str = "*.json") -> list[tuple[pathlib.P
 def ds_san_pham(chi_xuat_ban=False) -> list[dict]:
     """Danh sách sản phẩm, KHÔNG kèm giáo trình (cho nhẹ). Mới sửa xếp trước."""
     _mkdir()
+    import ngay_hoc              # nạp muộn: ngay_hoc → goi_prompt → kho
     out = []
     for p, chu in _doc_het(SAN_PHAM):
         try:
@@ -113,7 +114,7 @@ def ds_san_pham(chi_xuat_ban=False) -> list[dict]:
             continue
         gt = d.get("giaotrinh") or {}
         out.append({"ma": d.get("ma"), "ten": d.get("ten"), "trang_thai": d.get("trang_thai", NHAP),
-                    "so_nut": len(gt.get("nut", [])), "sua_luc": d.get("sua_luc", ""),
+                    "so_nut": len(gt.get("nut", [])), "so_ngay": ngay_hoc.ngay_cua(d, {})[1], "sua_luc": d.get("sua_luc", ""),
                     # bài luyện nói (kịch bản bản 1) hay kịch bản kiến thức: web giọng nói chỉ chạy được loại đầu
                     "kieu": "kien_thuc" if kien_thuc.la_kien_thuc(d) else ("goi_prompt" if d.get("kieu") == "goi_prompt" else "noi"),
                     "tu_khoa": d.get("tu_khoa") or [],      # gói giáo trình: «German», «tiếng Đức» → đúng khoá
@@ -683,10 +684,13 @@ def ds_td(ma: str | None = None) -> list[dict]:
     _mkdir()
     con = {p.stem for p in _ds(SAN_PHAM, "*.json")}
     ban_moi = {}                 # mã sản phẩm → số bản hiện hành, để chỉ ra ai đang ở bản cũ
+    sp_theo_ma = {}              # để đếm tiến độ theo NGÀY (ngay_hoc), không theo «nút»
+    import ngay_hoc              # nạp muộn: ngay_hoc → goi_prompt → kho
     for q, chu in _doc_het(SAN_PHAM):
         try:
             sp = json.loads(chu)
             ban_moi[sp.get("ma")] = sp.get("ban") or 0
+            sp_theo_ma[sp.get("ma")] = sp
         except Exception:
             continue
     out = []
@@ -714,6 +718,7 @@ def ds_td(ma: str | None = None) -> list[dict]:
                     "on_tap": len(on), "sua_luc": d.get("sua_luc", ""),
                     "ban": d.get("ban", 0),
                     "ban_moi": ban_moi.get(d.get("san_pham"), 0)})
+        out[-1]["ngay"], out[-1]["so_ngay"] = ngay_hoc.ngay_cua(sp_theo_ma.get(d.get("san_pham")), d)
     return sorted(out, key=lambda d: d.get("sua_luc", ""), reverse=True)
 
 
@@ -779,7 +784,7 @@ def bang_hv() -> list[dict]:
     td: dict[str, list] = {}
     for d in ds_td():
         td.setdefault(d["hoc_vien"], []).append(
-            {k: d[k] for k in ("san_pham", "nut_i", "xong", "so_luot", "sua_luc")})
+            {k: d[k] for k in ("san_pham", "nut_i", "ngay", "so_ngay", "xong", "so_luot", "sua_luc")})
     ds = ds_hv()
     ten = {d["id"]: d.get("ten") or d["id"] for d in ds}
     return [{**d, "quyen": quyen.get(d["id"], []), "tien_do": td.get(d["id"], []),

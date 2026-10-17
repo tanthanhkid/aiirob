@@ -92,7 +92,8 @@ def gv_dang_nhap(loi: str = "", ten_dn: str = "", cho: str = "", ma: str = "") -
     sai_tk, sai_ma = ("loi-tk" if cho == "tk" else ""), ("loi-ma" if cho == "ma" else "")
     nhay = "mk" if ten_dn else "ten_dn"
     return t._khung(
-        '<h1>Trang giáo viên</h1><p class="phu">Xem tiến độ các lớp được giao và soạn bài.</p>'
+        '<h1>Trang giáo viên</h1><p class="phu">Xem tiến độ các lớp được giao và soạn bài. '
+        'Lần đầu dùng? <a href="/huong-dan#giao-vien">Hướng dẫn từng bước</a>.</p>'
         + ("" if cho else t._bao(loi))
         + '<form method="post" action="/giao-vien">' + (t._bao(loi, "loi-tk") if sai_tk else "")
         + '<label for="ten_dn">Tên đăng nhập</label>'
@@ -170,12 +171,36 @@ def _phan_soan(gv: dict, khoa_moi: str | None) -> str:
         + '</div>')
 
 
+def _bat_dau(gv: dict, lop_ds: list) -> str:
+    """Khung onboard của giáo viên (góp ý Khang 17/10): các bước tự đánh dấu theo dữ liệu thật — không hỏi AI, không đoán.
+    "Đã kết nối AI" chỉ suy được gián tiếp: có khoá nháp / khoá API thì chắc chắn đã nối."""
+    quyen = gv.get("quyen") or []
+    cua_toi = [d for d in kho.ds_san_pham() if d.get("tac_gia") == gv.get("id")]
+    buoc = [
+        ("Có quyền soạn bài", any(q in quyen for q in ("soan", "sua_tat_ca")), "Nhờ quản trị viên cấp quyền «soạn»."),
+        ("Kết nối trợ lý AI (ChatGPT hoặc Claude Code)", bool(cua_toi or gv.get("khoa_api")),
+         'Làm theo <a href="/huong-dan#giao-vien">bước 2 trang hướng dẫn</a>, rồi gõ «Mình là ai?» trong chat để kiểm.'),
+        ("Soạn khoá đầu tiên (bản nháp)", bool(cua_toi), "Nói với AI «Soạn khoá … cho trẻ …», hoặc nạp gói giáo trình bên dưới."),
+        ("Thẩm định đạt", any((d.get("tham_dinh") or {}).get("ket_luan") == "dat" or d.get("kieu") == "goi_prompt" for d in cua_toi),
+         "Nói «Thẩm định khoá &lt;mã&gt;»."),
+        ("Gửi duyệt / xuất bản", any(d.get("trang_thai") in (kho.CHO_DUYET, kho.XUAT_BAN) for d in cua_toi),
+         "Nói «Xuất bản khoá &lt;mã&gt;» — chưa có quyền xuất bản thì khoá vào hàng chờ duyệt."),
+        ("Được giao lớp", bool(lop_ds), "Nhờ quản trị viên gắn bạn vào lớp."),
+    ]
+    xong = sum(1 for _, ok, _ in buoc if ok)
+    dong = "".join(f'<li>{"<span class=ok>✓</span>" if ok else "○"} <b>{_e(ten)}</b>'
+                   + ("" if ok else f'<br><span class="phu">{goi_y}</span>') + '</li>' for ten, ok, goi_y in buoc)
+    return ('<div class="the"><h2 style="margin-top:0">Bắt đầu — ' + f'{xong}/{len(buoc)} bước</h2>'
+            f'<ul style="list-style:none;padding:0;margin:0">{dong}</ul>'
+            '<p class="phu" style="margin-top:10px">Hướng dẫn từng bước cho mọi vai: <a href="/huong-dan#giao-vien">/huong-dan</a></p></div>')
+
+
 def gv_trang(gv: dict, loi: str | None = None, khoa_moi: str | None = None, bao_goi: str | None = None) -> str:
     lop_ds = kho.lop_cua_gv(gv["ma"])
     phan = [f'<h1>Chào {_e(gv["ten"])}</h1><p class="phu">{len(lop_ds)} lớp được giao. '
             f'<a href="/giao-vien/thoat">Đăng xuất</a></p>'
             + (f'<p class="loi" role="alert">{_e(loi)}</p>' if loi else ''),
-            _phan_soan(gv, khoa_moi), _phan_nap_goi(gv, bao_goi)]
+            _bat_dau(gv, lop_ds), _phan_soan(gv, khoa_moi), _phan_nap_goi(gv, bao_goi)]
     if not lop_ds:
         phan.append('<div class="the">Chưa có lớp nào được giao cho bạn. Nhờ quản trị viên gắn bạn vào lớp.</div>')
     for lop in lop_ds:
@@ -184,7 +209,7 @@ def gv_trang(gv: dict, loi: str | None = None, khoa_moi: str | None = None, bao_
         for hv in bang:
             for k in hv["khoa"]:
                 tt = ('<span class="ok">xong</span>' if k["xong"] else
-                      f'phần {k["nut_i"] + 1}/{k["so_nut"]}' if k["lan_cuoi"] else '<span class="phu">chưa học</span>')
+                      f'ngày {k["ngay"]}/{k["so_ngay"]}' if k["lan_cuoi"] else '<span class="phu">chưa học</span>')
                 dk = f'{k["diem_kiem_dat"]}/{k["diem_kiem_tong"]}' if k["diem_kiem_tong"] else "—"
                 dong.append(f'<tr><td>{_e(hv["hoc_vien"])}</td><td>{_e(k["ten"])}</td><td>{tt}</td>'
                             f'<td>{dk}</td><td>{_e(hv.get("ngon_ngu") or "—")}</td><td>{_e(k["lan_cuoi"] or "—")}</td></tr>')

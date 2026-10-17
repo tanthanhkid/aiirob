@@ -666,6 +666,7 @@
     <button class="nav" id="tCb"><svg aria-hidden="true"><use href="#i-cb"/></svg>Cảnh báo</button>
     <button class="nav" id="tCd"><svg aria-hidden="true"><use href="#i-cd"/></svg>Cài đặt</button>
     <div class="day">
+      <a class="nav" href="/huong-dan#quan-tri" target="_blank" rel="noopener">Hướng dẫn 4 vai ↗</a>
     </div>
   </nav>
 
@@ -735,7 +736,7 @@
                 <div><label for="mNhom">Nhóm (L1)</label><select id="mNhom"></select></div>
               </div>
               <fieldset class="nhom-o"><legend>Loại khoá</legend>
-                <label class="chon-kieu"><input type="radio" name="mKieu" value="" checked><span><b>Luyện nói</b>Mỗi nút một câu mẫu, chấm khớp chuỗi. Chạy trên web giọng nói và ChatGPT.</span></label>
+                <label class="chon-kieu"><input type="radio" name="mKieu" value="" checked><span><b>Luyện nói</b>Mỗi câu một câu mẫu, chia thành từng ngày học, chấm khớp chuỗi. Chạy trên web giọng nói và ChatGPT.</span></label>
                 <label class="chon-kieu"><input type="radio" name="mKieu" value="kien_thuc"><span><b>Kiến thức</b>Tài chính, y tế…: kiến thức gốc, điểm kiểm chấm ở server, dạy bằng nhiều ngôn ngữ qua ChatGPT.</span></label>
               </fieldset>
               <div class="hang" style="margin-top:var(--s3)"><button class="chinh" id="bTaoSp">Tạo sản phẩm</button><button class="ghost" id="bHuySp">Huỷ</button></div>
@@ -744,7 +745,7 @@
             <div id="trong" class="the trong-tt">
               <div class="ic"><svg aria-hidden="true"><use href="#i-sp"/></svg></div>
               <b>Chọn một sản phẩm để sửa</b>
-              <p>Chọn ở danh sách bên trái, hoặc bấm <b style="display:inline">+ Sản phẩm mới</b>. Ở đây chỉ xem và chỉnh tay: giáo viên soạn bài bằng ChatGPT / Claude Code (cổng /mcp-soan) rồi gửi lên Chờ duyệt; bạn soát từng nút → Xuất bản.</p>
+              <p>Chọn ở danh sách bên trái, hoặc bấm <b style="display:inline">+ Sản phẩm mới</b>. Ở đây chỉ xem và chỉnh tay: giáo viên soạn bài bằng ChatGPT / Claude Code (cổng /mcp-soan) rồi gửi lên Chờ duyệt; bạn soát từng ngày học → Xuất bản.</p>
             </div>
 
             <div id="form" hidden>
@@ -760,7 +761,7 @@
                     <span class="nh tron" id="hdTd" hidden></span>
                   </div>
                   <div class="lenh" role="toolbar" aria-label="Lệnh sản phẩm">
-                    <button class="chinh" id="bLuu" title="Lưu mục Thông tin (tên, nhóm, prompt, khối…). Kịch bản và nút lưu riêng bằng nút của chúng.">Lưu thông tin</button>
+                    <button class="chinh" id="bLuu" title="Lưu mục Thông tin (tên, nhóm, prompt, khối…). Kịch bản và từng câu/ngày lưu riêng bằng nút Lưu của chúng.">Lưu thông tin</button>
                     <span class="nh dg" id="infoBan" hidden>Thông tin chưa lưu</span>
                     <span class="nhom-xb">
                       <button class="luc" id="bXb">Xuất bản…</button>
@@ -769,7 +770,7 @@
                     <span class="lenh-ngat" aria-hidden="true"></span>
                     <button class="sys-nhe" id="bTd" hidden title="Xem kết quả thẩm định: kiểm tự động, tiêu chí, vấn đề, lịch sử">Thẩm định</button>
                     <button class="sys-nhe" id="bKtXem" hidden>Xem thử trang</button>
-                    <button id="bSoDo" title="Sức khoẻ từng nút và hàng chờ chấm oan của sản phẩm này">Số đo</button>
+                    <button id="bSoDo" title="Sức khoẻ từng câu và hàng chờ chấm oan của sản phẩm này">Số đo</button>
                   </div>
                   <div class="ghi-chu" id="gyChuaGt" hidden>Chưa có giáo trình nên chưa dùng được Số đo.</div>
                   <div class="ghi-chu" id="gyLlm" hidden>Soạn và dịch bằng ChatGPT / Claude Code của giáo viên (cổng /mcp-soan). Ở đây chỉ xem và chỉnh tay.</div>
@@ -783,13 +784,13 @@
                 <div class="o4">
                   <div><label for="fMa">Mã</label><input id="fMa" placeholder="EN-NH" spellcheck="false"></div>
                   <div><label for="fTen">Tên sản phẩm</label><input id="fTen" placeholder="Tiếng Anh nhà hàng A1"></div>
-                  <div><label for="fSoNut" id="fSoNutNhan">Số nút dự kiến</label><input id="fSoNut" type="number" min="2" max="20" value="8" aria-describedby="fSoNutGy"><div class="goi-y" id="fSoNutGy" hidden></div></div>
+                  <div><label for="fSoNut" id="fSoNutNhan">Số câu / ngày dự kiến</label><input id="fSoNut" type="number" min="2" max="20" value="8" aria-describedby="fSoNutGy"><div class="goi-y" id="fSoNutGy" hidden></div></div>
                   <div><label for="fNhom">Nhóm (L1)</label><select id="fNhom"></select></div>
                 </div>
                 <div style="margin-top:var(--s3)">
                   <div><label for="fKieu">Loại khoá</label>
                     <select id="fKieu" aria-describedby="fKieuGy">
-                      <option value="">Luyện nói — mỗi nút một câu mẫu</option>
+                      <option value="">Luyện nói — mỗi câu một câu mẫu, chia theo ngày</option>
                       <option value="kien_thuc">Kiến thức — tài chính, y tế…, nhiều ngôn ngữ</option>
                     </select>
                     <div class="goi-y" id="fKieuGy"></div></div>
@@ -849,7 +850,7 @@
               <div class="the">
                 <details class="gon" id="dLuat">
                   <summary><svg class="mui" aria-hidden="true"><use href="#i-mui"/></svg><h3>Luật rẽ nhánh</h3>
-                    <span class="phu">chèn nút ôn bù khi học viên yếu; <code>max_lap</code> là trần lặp bắt buộc</span><span class="gian"></span></summary>
+                    <span class="phu">chèn câu ôn bù khi học viên yếu; <code>max_lap</code> là trần lặp bắt buộc</span><span class="gian"></span></summary>
                   <div class="hang" style="margin-bottom:var(--s3)">
                     <button class="nho" id="bDocLuat">Nạp luật</button>
                     <button class="nho chinh" id="bLuuLuat">Lưu luật</button>
@@ -957,7 +958,7 @@
           </div>
         </div>
         <div class="the-tab" role="tablist" aria-label="Loại số đo">
-          <button type="button" role="tab" id="skTabNut" aria-controls="skPanNut" aria-selected="true">Sức khoẻ từng nút</button>
+          <button type="button" role="tab" id="skTabNut" aria-controls="skPanNut" aria-selected="true">Sức khoẻ từng câu</button>
           <button type="button" role="tab" id="skTabOan" aria-controls="skPanOan" aria-selected="false" tabindex="-1">Hàng chờ chấm oan <span class="nh hg tron" id="oanDem" hidden></span></button>
         </div>
         <div id="skPanNut" role="tabpanel" aria-labelledby="skTabNut">
@@ -1068,8 +1069,8 @@
           <div class="nguong">
             <div><label for="ngLech" title="Mã AL-B01">Tỷ lệ lạc đề tối đa (từ 0,01 đến 1)</label><input id="ngLech" type="number" step="0.05" min="0.01" max="1" aria-describedby="ngLechGy">
               <div class="goi-y" id="ngLechGy">Ví dụ 0,3 = hơn 30% lượt nói của một học viên lạc đề thì báo.</div></div>
-            <div><label for="ngSai" title="Mã AL-B06">Số lần sai liền ở một nút (lần)</label><input id="ngSai" type="number" min="2" max="20" step="1" aria-describedby="ngSaiGy">
-              <div class="goi-y" id="ngSaiGy">Từ 2 đến 20. Ví dụ 3 = sai 3 lần liên tiếp ở cùng một nút thì báo.</div></div>
+            <div><label for="ngSai" title="Mã AL-B06">Số lần sai liền ở một câu (lần)</label><input id="ngSai" type="number" min="2" max="20" step="1" aria-describedby="ngSaiGy">
+              <div class="goi-y" id="ngSaiGy">Từ 2 đến 20. Ví dụ 3 = sai 3 lần liên tiếp ở cùng một câu thì báo.</div></div>
             <div><label for="ngTre" title="Mã AL-B09">Độ trễ tối đa một lượt (mili giây)</label><input id="ngTre" type="number" min="500" max="60000" step="500" aria-describedby="ngTreGy">
               <div class="goi-y" id="ngTreGy">Từ 500 đến 60000. Ví dụ 4000 ms = 4 giây; một lượt chậm hơn thì báo. Để trống ô nào thì ô đó giữ giá trị mặc định.</div></div>
             <button class="chinh" id="bNguong">Lưu ngưỡng</button>
@@ -1338,7 +1339,7 @@
     }
     else if (m.type === "da_sinh") {
       sp = m.sp; ktNap(true); veSp(); khoa(false);
-      bao("Đã " + (laKt(sp) ? "soạn kịch bản " : "sinh ") + (sp.giaotrinh.nut || []).length + " nút. Soát lại rồi bấm Xuất bản.", "ok");
+      bao("Đã " + (laKt(sp) ? "soạn kịch bản " : "sinh ") + (sp.giaotrinh.nut || []).length + (laKt(sp) ? " ngày học" : " câu") + ". Soát lại rồi bấm Xuất bản.", "ok");
       guiWs({ type: "ds" });
     }
     else if (m.type === "dang") { dangCho(m.text); khoa(true); }
@@ -1447,7 +1448,7 @@
         + '<span class="d2"><span class="ma">' + esc(d.ma) + "</span>"
         + (d.kieu === "kien_thuc" ? '<span class="nh sy tron">kiến thức</span>' : "")
         + nhanTdHtml(d) + "</span>"
-        + '<span class="d3"><span>' + (d.so_nut || 0) + " nút</span>"
+        + '<span class="d3"><span>' + soNgayH(d) + "</span>"
         + (d.tac_gia_ten ? "<span>GV " + esc(d.tac_gia_ten) + "</span>" : "")
         + (d.sua_luc ? "<span>" + esc(chuNgay(d.sua_luc)) + "</span>" : "") + "</span></button>";
     });
@@ -1576,8 +1577,9 @@
     var canSoat = 0;
     gt.nut.forEach(function (n) { if (!khopMt(n)) canSoat++; });
     var h = '<div class="gt-dau"><h2>Giáo trình</h2>' + nhanTt(sp)
-      + '<span class="mo">' + gt.nut.length + " nút · sửa xong bấm Lưu nút</span>"
-      + (canSoat ? '<span class="nh dg">' + canSoat + " nút cần soát</span>" : "")
+      + '<span class="mo">' + (sp.kieu === "goi_prompt" ? gt.nut.length + " ngày · nội dung từng ngày nạp lại ở /giao-vien"
+          : gt.nut.length + " câu" + (sp.so_ngay ? " · " + sp.so_ngay + " ngày học" : "") + " · sửa xong bấm Lưu câu") + "</span>"
+      + (canSoat ? '<span class="nh dg">' + canSoat + " câu cần soát</span>" : "")
       + '<span class="gian"></span>'
       + '<button class="nho ghost" id="gtMoTat">Mở tất cả</button>'
       + '<button class="nho ghost" id="gtDongTat">Thu gọn</button></div>';
@@ -1614,7 +1616,7 @@
         + esc((n.ngu_lieu || []).map(function (m) {
             return [m.noi_dung || "", m.nghia || "", m.phien_am || ""].join(" | ").replace(/( \| )+$/, "");
           }).join("\n")) + "</textarea></div></div>"
-        + '<div class="hang"><button class="chinh nho" data-luu="' + i + '">Lưu nút ' + esc(n.id) + "</button></div></div></details>";
+        + '<div class="hang"><button class="chinh nho" data-luu="' + i + '">Lưu câu ' + esc(n.id) + "</button></div></div></details>";
     });
     $("gt").innerHTML = h;
 
@@ -1664,19 +1666,22 @@
   function tenQuyen(q) { return TEN_QUYEN[q] || q; }
   var TEN_MUC = { cao: "Cao", trung_binh: "Trung bình", thap: "Thấp", nghiem_trong: "Nghiêm trọng", vua: "Vừa", nhe: "Nhẹ" };
   function tenMuc(m) { return TEN_MUC[m] || m || "—"; }
-  var TEN_AL = { al_b01: "Học viên lạc đề", al_b06: "Sai liên tiếp ở một nút", al_b09: "Phản hồi chậm",
+  var TEN_AL = { al_b01: "Học viên lạc đề", al_b06: "Sai liên tiếp ở một câu", al_b09: "Phản hồi chậm",
                  al_b11: "Buổi học sai cấu trúc", al_b19: "Ôn bù chạm trần", al_u02: "Kết quả xếp loại cần rà soát" };
   function maAl(c) { return String(c || "").toLowerCase().replace(/-/g, "_"); }
   function tenAl(c, tenSv) { return TEN_AL[maAl(c)] || tenSv || c || "Cảnh báo"; }
   var TEN_KE_THUA = { INHERIT: "Kế thừa", OVERRIDE: "Cho phép ghi đè", LOCK: "Khoá" };
   var TEN_TT_CB = { moi: "Mới", da_xu_ly: "Đã xử lý" };
   /** n02 -> «nút 2»; mã gốc nằm trong tooltip. Không giống dạng nXX thì giữ nguyên. */
-  function tenNut(id) { var k = /^n0*(\d+)$/i.exec(String(id || "")); return k ? "nút " + k[1] : String(id || "?"); }
-  function chipNutH(id) { return '<span class="ma" title="Mã nút: ' + esc(id) + '">' + esc(tenNut(id)) + "</span>"; }
-  function chipNutEl(id) { var e = tao("span", "ma", tenNut(id)); e.title = "Mã nút: " + (id || "?"); return e; }
-  var TEN_TRUONG_LUAT = { sai_lien_tiep: "Sai", ti_le_sai_buoi: "Tỉ lệ sai trong buổi", so_luot: "Số lượt", so_nut_can_on: "Số nút cần ôn",
+  // Tiến độ đếm theo NGÀY (góp ý Khang 17/10): server gửi ngay/so_ngay (ngay_hoc.py) — gói: ngày; luyện nói: buổi; kiến thức: phần
+  function ngayH(x) { return x && x.so_ngay ? "ngày " + (x.ngay || 1) + "/" + x.so_ngay : "ngày " + (((x && x.nut_i) || 0) + 1); }
+  function soNgayH(d) { return (d.so_ngay != null ? d.so_ngay : (d.so_nut || 0)) + " ngày"; }
+  function tenNut(id) { var k = /^n0*(\d+)$/i.exec(String(id || "")); return k ? "câu " + k[1] : String(id || "?"); }
+  function chipNutH(id) { return '<span class="ma" title="Mã: ' + esc(id) + '">' + esc(tenNut(id)) + "</span>"; }
+  function chipNutEl(id) { var e = tao("span", "ma", tenNut(id)); e.title = "Mã: " + (id || "?"); return e; }
+  var TEN_TRUONG_LUAT = { sai_lien_tiep: "Sai", ti_le_sai_buoi: "Tỉ lệ sai trong buổi", so_luot: "Số lượt", so_nut_can_on: "Số câu cần ôn",
                           ti_le_lech: "Tỉ lệ lạc đề", so_lan_nop: "Số lần nộp" };
-  var TEN_HANH_DONG = { DOI_PHUONG_PHAP: "đổi phương pháp", GOI_Y_ON: "gợi ý ôn tập", CHEN_ON: "chèn nút ôn tập" };
+  var TEN_HANH_DONG = { DOI_PHUONG_PHAP: "đổi phương pháp", GOI_Y_ON: "gợi ý ôn tập", CHEN_ON: "chèn câu ôn tập" };
   /** {sai_lien_tiep >= 2, DOI_PHUONG_PHAP} -> «Sai 2 lần liền → đổi phương pháp» */
   function cauLuat(r) {
     var dk = r.dieu_kien || {}, tri = dk.tri, hd = (r.hanh_dong || {}).kieu;
@@ -1918,7 +1923,7 @@
   }
   function veTd(ds) {
     if (!ds.length) { $("bangTd").innerHTML = '<div class="the trong-tt"><b>Chưa có học viên nào học.</b></div>'; $("tdLoc").textContent = ""; return; }
-    var h = '<div class="bang"><table><thead><tr><th>Học viên</th><th>Sản phẩm</th><th>Bản</th><th>Đang ở nút</th><th>Số lượt</th>'
+    var h = '<div class="bang"><table><thead><tr><th>Học viên</th><th>Sản phẩm</th><th>Bản</th><th>Đang ở ngày</th><th>Số lượt</th>'
       + "<th>Điểm buổi</th><th>Năng lực · ôn tập</th><th>Lượt gần nhất</th><th>Lúc</th></tr></thead><tbody>";
     ds.forEach(function (d) {
       var c = d.cuoi;
@@ -1929,11 +1934,11 @@
         + "<td>" + (thu ? "<span class='nh np tron'>Học thử</span>" : d.ban ? (cu
             ? "<b>" + d.ban + "</b> <span class='nh dg tron'>mới: " + d.ban_moi + "</span>"
             : String(d.ban)) : "—") + "</td>"
-        + "<td>" + (d.xong ? "<span class='nh xb'>đã xong</span>" : "nút thứ " + (d.nut_i + 1)) + "</td><td>" + d.so_luot + "</td>"
+        + "<td>" + (d.xong ? "<span class='nh xb'>đã xong</span>" : ngayH(d)) + "</td><td>" + d.so_luot + "</td>"
         + "<td>" + (d.diem ? "<b>" + d.diem.tong + "/100</b> "
             + (d.diem.dat ? "<span class='nh xb'>đạt</span>" : "<span class='nh dg'>chưa đạt</span>")
             + (d.diem.nhan_xet ? "<br>" + ctCat(d.diem.nhan_xet) : "") : "—") + "</td>"
-        + "<td>" + d.da_dat + " nút đạt · " + d.on_tap + " chờ ôn"
+        + "<td>" + d.da_dat + " câu đạt · " + d.on_tap + " chờ ôn"
             + (Object.keys(d.loi_hay_mac || {}).length
                ? "<br><span class=mo>hay mắc: " + esc(Object.keys(d.loi_hay_mac).slice(0,2).join("; ")) + "</span>" : "")
         + "</td>"
@@ -2108,7 +2113,7 @@
       });
       var td = (d.tien_do || []).map(function (t) {
         var n = (tenSp[t.san_pham] || {}).so_nut || 0;
-        return '<div><span class="ma">' + esc(t.san_pham) + "</span> " + (t.xong ? "xong" : (t.nut_i || 0) + (n ? "/" + n : "")) + "</div>";
+        return '<div><span class="ma">' + esc(t.san_pham) + "</span> " + (t.xong ? "xong" : ngayH(t)) + "</div>";
       }).join("") || '<span class="mo">chưa học</span>';
       h += '<tr data-dong="' + esc(d.id) + '"' + (mo ? "" : ' class="hv-khoa"') + "><td><b>" + esc(d.ten) + "</b>"
         + (d.ghi_chu ? '<div class="mo">' + esc(d.ghi_chu) + "</div>" : "")
@@ -2364,7 +2369,7 @@
 
     if (!b.so_luot) {
       $("skBang").innerHTML = '<div class="the trong-tt"><b>Bản ' + b.ban + ' chưa có lượt học nào</b>'
-        + "<p>Khi có học viên học, số đo từng nút sẽ hiện ở đây" + ((b.nut || []).length ? " (" + b.nut.length + " nút)" : "") + ".</p></div>";
+        + "<p>Khi có học viên học, số đo từng câu sẽ hiện ở đây" + ((b.nut || []).length ? " (" + b.nut.length + " câu)" : "") + ".</p></div>";
       return;
     }
     var nut = b.nut || [], soCanh = 0, soIt = 0;
@@ -2373,13 +2378,13 @@
       + "<span><b>" + b.so_luot + "</b> lượt</span>"
       + "<span>trúng nhánh sinh sẵn <b>" + pt(b.ti_le_trung) + "</b></span>"
       + (b.hien_hanh ? '<span class="nh xb">bản hiện hành</span>' : '<span class="nh np">bản cũ — có học viên còn ghim</span>')
-      + (soCanh ? '<span class="nh hg">' + soCanh + " nút cần xem</span>" : "")
-      + (soIt ? '<span class="phu">' + soIt + " nút dưới " + d.toi_thieu + " lượt: chưa đủ dữ liệu để kết luận</span>" : "")
+      + (soCanh ? '<span class="nh hg">' + soCanh + " câu cần xem</span>" : "")
+      + (soIt ? '<span class="phu">' + soIt + " câu dưới " + d.toi_thieu + " lượt: chưa đủ dữ liệu để kết luận</span>" : "")
       + '</div><div class="chu-giai" aria-hidden="true">'
       + NHAN_SK.map(function (x) { return '<span><i class="m-' + x[0] + '"></i>' + x[1] + "</span>"; }).join("")
       + "</div></div>";
 
-    h += '<div class="bang"><table><thead><tr><th>#</th><th>Nút</th><th>Câu mục tiêu</th><th>Lượt</th><th>HV</th>'
+    h += '<div class="bang"><table><thead><tr><th>#</th><th>Câu</th><th>Câu mục tiêu</th><th>Lượt</th><th>HV</th>'
       + "<th>Phân bố nhãn</th><th>Trúng sinh sẵn</th><th>Ôn bù</th><th>Trung vị</th><th><span class=skip>Sửa</span></th></tr></thead><tbody>";
     nut.forEach(function (n) {
       var canh = n.canh || [], it = n.so_luot < d.toi_thieu;
@@ -2395,7 +2400,7 @@
         + '<td class="so">' + (it ? '<span class="mo">—</span>' : "<b>" + pt(n.ti_le_trung) + "</b>") + "</td>"
         + '<td class="so">' + (n.on_bu || 0) + "</td>"
         + '<td class="so">' + (n.ms_trung_vi == null ? "—" : n.ms_trung_vi + " ms") + "</td>"
-        + '<td><button class="nho ' + (canh.length ? "do" : "ghost") + '" data-sua="' + n.i + '">Sửa nút</button></td></tr>';
+        + '<td><button class="nho ' + (canh.length ? "do" : "ghost") + '" data-sua="' + n.i + '">Sửa câu</button></td></tr>';
     });
     $("skBang").innerHTML = h + "</tbody></table></div>";
     [].forEach.call($("skBang").querySelectorAll("tbody tr"), function (tr) {
@@ -2418,7 +2423,7 @@
     if (!m || !sp || sp.ma !== m.ma) return;
     var ds = (sp.giaotrinh && sp.giaotrinh.nut) || [], j = -1;
     ds.forEach(function (n, k) { if (j < 0 && n.id === m.id) j = k; });
-    if (j < 0) { bao("Nút " + m.id + " không còn trong giáo trình hiện hành (có thể đã sinh lại bài).", "loi"); return; }
+    if (j < 0) { bao("Câu " + m.id + " không còn trong giáo trình hiện hành (có thể đã sinh lại bài).", "loi"); return; }
     var el = $("gt").querySelector('details.nut[data-nut="' + j + '"]');
     if (!el) return;
     el.open = true;
@@ -2436,7 +2441,7 @@
     var g = d.nguong || {};
     var dau = '<div class="ghi-chu" style="margin:0 0 var(--s3)"><span>Câu học viên nói bị chấm <b>sai</b> hoặc <b>lạc đề</b>, nhưng giống câu mẫu '
       + pt(g.gan_tu) + "–" + pt(g.gan_den) + ", hoặc bộ chấm tự khai tin cậy dưới " + (g.tin_thap != null ? String(g.tin_thap).replace(".", ",") : "—")
-      + ". Chấp nhận = thêm đúng câu đó vào <code>chap_nhan</code> của đúng nút đó — không nới prompt cho cả bài.</span></div>";
+      + ". Chấp nhận = thêm đúng câu đó vào <code>chap_nhan</code> của đúng câu đó — không nới prompt cho cả bài.</span></div>";
     if (!n) {
       $("oanDs").innerHTML = dau + '<div class="the trong-tt"><div class="ic"><svg aria-hidden="true"><use href="#i-sk"/></svg></div>'
         + "<b>Không có câu nào chờ chấm lại</b><p>Chưa thấy lượt nào bị chấm sai mà trông giống câu đúng.</p></div>";
@@ -2722,7 +2727,7 @@
     var that = ((sp.giaotrinh && sp.giaotrinh.nut) || []).length, o = $("fSoNut"), gy = $("fSoNutGy");
     o.disabled = !!that;
     o.value = that || sp.so_nut || 8;
-    $("fSoNutNhan").textContent = that ? "Số nút (theo giáo trình)" : "Số nút dự kiến";
+    $("fSoNutNhan").textContent = that ? "Số câu / ngày (theo giáo trình)" : "Số câu / ngày dự kiến";
     gy.hidden = !that;
     gy.textContent = that ? "Đếm từ giáo trình hiện có; muốn thêm bớt thì sửa ở kịch bản." : "";
   }
@@ -2731,7 +2736,7 @@
     if (!d.ten) { $("fTen").focus(); return "Tên sản phẩm không được để trống."; }
     if (!$("fSoNut").disabled) {
       var n = Number($("fSoNut").value);
-      if ($("fSoNut").value === "" || !isFinite(n) || n % 1 !== 0 || n < 2 || n > 20) { $("fSoNut").focus(); return "Số nút dự kiến: số nguyên từ 2 đến 20."; }
+      if ($("fSoNut").value === "" || !isFinite(n) || n % 1 !== 0 || n < 2 || n > 20) { $("fSoNut").focus(); return "Số câu / ngày dự kiến: số nguyên từ 2 đến 20."; }
     }
     return "";
   }
@@ -2827,7 +2832,7 @@
     g.replaceChildren();
     var dau = tao("div", "gt-dau");
     them(dau, tao("h2", "", "Kịch bản kiến thức"), nhanTtEl(sp),
-         tao("span", "mo", kt.nhap.nut.length + " nút · ngôn ngữ nguồn «" + nguonSp() + "»"));
+         tao("span", "mo", kt.nhap.nut.length + " ngày học · ngôn ngữ nguồn «" + nguonSp() + "»"));
     var ban = nhanNh("Có thay đổi chưa lưu", "dg");
     ban.id = "ktBan"; ban.hidden = !ktBan();
     dau.appendChild(ban);
@@ -2987,10 +2992,10 @@
     ck.appendChild(o2);
     p.appendChild(ck);
     if (!kt.nhap.nut.length) {
-      p.appendChild(trongTT("Chưa có nút nào", "Bấm «Soạn kịch bản bằng LLM» ở thanh lệnh (cần tài liệu nguồn), hoặc thêm nút tay bên dưới."));
+      p.appendChild(trongTT("Chưa có ngày học nào", "Giáo viên soạn bằng trợ lý AI của mình (cổng /mcp-soan), hoặc thêm ngày học tay bên dưới."));
     }
     kt.nhap.nut.forEach(function (n, i) { p.appendChild(veNutKt(n, i)); });
-    var bThem = nutB("+ Thêm nút", "", function () {
+    var bThem = nutB("+ Thêm ngày học", "", function () {
       var so = kt.nhap.nut.reduce(function (m, n) { var k = /^n(\d+)$/.exec(n.id || ""); return k ? Math.max(m, +k[1]) : m; }, 0) + 1;
       kt.nhap.nut.push({ id: "n" + (so < 10 ? "0" + so : so), ten: "", muc_tieu_hoc: "",
                          kien_thuc: [{ id: "K1", noi_dung: "" }], diem_kiem: [] });
@@ -3022,21 +3027,21 @@
     var b = tao("div", "nut-than");
     var r1 = tao("div", "o-nut"), lenh = tao("div", "hang lenh-nut");
     them(lenh,
-      nutIc("↑", "Đưa nút " + n.id + " lên", function () { if (doiCho(kt.nhap.nut, i, i - 1)) { doiMo(i, i - 1); ktVeLai(); } }),
-      nutIc("↓", "Đưa nút " + n.id + " xuống", function () { if (doiCho(kt.nhap.nut, i, i + 1)) { doiMo(i, i + 1); ktVeLai(); } }),
-      nutB("Xoá nút", "nho do", function () {
-        xacNhan({ tieu: "Xoá nút " + n.id + "?", noi: "Chưa lưu thì còn lấy lại được bằng «Bỏ thay đổi».", ok: "Xoá nút", kieu: "nguy" },
+      nutIc("↑", "Đưa ngày " + n.id + " lên", function () { if (doiCho(kt.nhap.nut, i, i - 1)) { doiMo(i, i - 1); ktVeLai(); } }),
+      nutIc("↓", "Đưa ngày " + n.id + " xuống", function () { if (doiCho(kt.nhap.nut, i, i + 1)) { doiMo(i, i + 1); ktVeLai(); } }),
+      nutB("Xoá ngày này", "nho do", function () {
+        xacNhan({ tieu: "Xoá ngày " + n.id + "?", noi: "Chưa lưu thì còn lấy lại được bằng «Bỏ thay đổi».", ok: "Xoá ngày", kieu: "nguy" },
           function () { kt.nhap.nut.splice(i, 1); kt.mo = {}; ktVeLai(); });
       }));
-    them(r1, oTron("Mã nút", n, "id", { ph: "n01", tap: tp + ".id" }),
-      oChu("Tên nút", n, "ten", { tap: tp + ".ten", sau: function (v) { tomTen.textContent = v || "(chưa đặt tên)"; } }), lenh);
+    them(r1, oTron("Mã ngày", n, "id", { ph: "n01", tap: tp + ".id" }),
+      oChu("Tên ngày học", n, "ten", { tap: tp + ".ten", sau: function (v) { tomTen.textContent = v || "(chưa đặt tên)"; } }), lenh);
     b.appendChild(r1);
     b.appendChild(oChu("Mục tiêu học — viết sao cho đo được", n, "muc_tieu_hoc", { dai: true }));
     b.appendChild(khuKienThuc(n, tp));
     b.appendChild(khuDiemKiem(n, tp));
     b.appendChild(khuThuatNgu(n, tp));
     var gh = khu("Giới hạn");
-    gh.appendChild(oChu("Điều ChatGPT không được làm ở nút này", n, "gioi_han", { dai: true, tuyChon: true }));
+    gh.appendChild(oChu("Điều ChatGPT không được làm trong ngày này", n, "gioi_han", { dai: true, tuyChon: true }));
     b.appendChild(gh);
     b.appendChild(khuPhuongPhap(n, tp));
     b.appendChild(khuMoPhong(n, tp));
@@ -3050,7 +3055,7 @@
   }
 
   function khuKienThuc(n, tp) {
-    var k = khu("Kiến thức gốc", "nguồn chân lý của nút — ChatGPT diễn đạt lại nhưng không thêm số liệu; khối trang ghi nguồn bằng mã K1, K2…");
+    var k = khu("Kiến thức gốc", "nguồn chân lý của ngày học — ChatGPT diễn đạt lại nhưng không thêm số liệu; khối trang ghi nguồn bằng mã K1, K2…");
     var ds = n.kien_thuc || [];
     if (!ds.length) k.appendChild(tao("div", "goi-y hong", "Chưa có mục kiến thức nào — server sẽ chặn."));
     ds.forEach(function (x, j) {
@@ -3076,7 +3081,7 @@
     if (!ds.length) k.appendChild(tao("div", "goi-y hong", "Chưa có điểm kiểm — server sẽ chặn: không có thì không biết học viên đã nắm bài chưa."));
     ds.forEach(function (d, j) { k.appendChild(veDk(ds, d, j, tp)); });
     var hang = tao("div", "hang"), chon = oChon(LOAI_DK, "trac_nghiem");
-    chon.setAttribute("aria-label", "Loại điểm kiểm mới cho nút " + n.id);
+    chon.setAttribute("aria-label", "Loại điểm kiểm mới cho ngày " + n.id);
     chon.style.width = "auto";
     them(hang, chon, nutB("+ Thêm điểm kiểm", "nho", function () {
       var d = { id: soKe(ds, "C"), loai: chon.value, de: "" };
@@ -3352,11 +3357,11 @@
       var li = tao("li", "dong-lc"), ten = tao("span", "pp-ten"), d = ppCua(ma);
       them(ten, tao("b", "", tenPp(ma)), " ", tao("span", "ma", ma));
       if (!d && ppDs.length) ten.appendChild(tao("span", "goi-y hong", "Không có trong thư viện — server sẽ chặn."));
-      else if (d && d.can_mo_phong && !(n.mo_phong || []).length) ten.appendChild(tao("span", "goi-y canh", "Cần mô phỏng mà nút chưa khai — sẽ bị bỏ qua."));
+      else if (d && d.can_mo_phong && !(n.mo_phong || []).length) ten.appendChild(tao("span", "goi-y canh", "Cần mô phỏng mà ngày này chưa khai — sẽ bị bỏ qua."));
       them(li, ten,
         nutIc("↑", "Ưu tiên " + ma + " hơn", function () { if (doiCho(ds, j, j - 1)) ktVeLai(); }),
         nutIc("↓", "Hạ ưu tiên " + ma, function () { if (doiCho(ds, j, j + 1)) ktVeLai(); }),
-        nutIc("✕", "Bỏ " + ma + " khỏi nút", function () { ds.splice(j, 1); if (!ds.length) delete n.phuong_phap; ktVeLai(); }, "do"));
+        nutIc("✕", "Bỏ " + ma + " khỏi ngày này", function () { ds.splice(j, 1); if (!ds.length) delete n.phuong_phap; ktVeLai(); }, "do"));
       ol.appendChild(li);
     });
     k.appendChild(ol);
@@ -3367,7 +3372,7 @@
       if (d.chi_kich_ban_1 || ds.indexOf(d.ma) >= 0) return;
       var o = tao("option", "", tenPpD(d) + " (" + d.ma + ")"); o.value = d.ma; s.appendChild(o);
     });
-    s.setAttribute("aria-label", "Thêm phương pháp cho nút " + n.id);
+    s.setAttribute("aria-label", "Thêm phương pháp cho ngày " + n.id);
     s.dataset.tap = tp + ".pp";
     s.onchange = function () { if (!s.value) return; ds.push(s.value); n.phuong_phap = ds; ktVeLai(tp + ".pp"); };
     k.appendChild(s);
@@ -3580,7 +3585,7 @@
     chu("Cấp khoá", "Lời kết khoá", "ket", g, "ket");
     g.nut.forEach(function (n) {
       var nh = (n.id || "?") + " · " + (layChu(n.ten, ng) || "(chưa đặt tên)");
-      chu(nh, "Tên nút", n.id + ".ten", n, "ten");
+      chu(nh, "Tên ngày học", n.id + ".ten", n, "ten");
       (n.thuat_ngu || []).forEach(function (x) {
         if (!String(x.goc || "").trim()) return;
         out.push({ nhom: nh, ten: "Thuật ngữ", duong: n.id + ".thuat_ngu", goc: x.goc,
@@ -3804,8 +3809,8 @@
       sPp.replaceChildren();
       var n = gt.filter(function (x) { return x.id === sNut.value; })[0] || gt[0];
       var cua = n.phuong_phap && n.phuong_phap.length ? n.phuong_phap : [sp.phuong_phap_mac_dinh || "vi_du_mau"];
-      var o0 = tao("option", "", "Theo nút — server chọn " + cua[0]); o0.value = ""; sPp.appendChild(o0);
-      var g1 = tao("optgroup"); g1.label = "Phương pháp của nút";
+      var o0 = tao("option", "", "Theo ngày học — server chọn " + cua[0]); o0.value = ""; sPp.appendChild(o0);
+      var g1 = tao("optgroup"); g1.label = "Phương pháp của ngày học";
       cua.forEach(function (ma) { var o = tao("option", "", tenPp(ma) + " (" + ma + ")"); o.value = ma; g1.appendChild(o); });
       sPp.appendChild(g1);
       var g2 = tao("optgroup"); g2.label = "Thử phương pháp khác";
@@ -3829,7 +3834,7 @@
     bD.id = "ktXemDung";
     var oN = tao("div", "truong");
     oN.appendChild(bD);
-    them(cc, truong("Nút", sNut), truong("Ngôn ngữ học viên", sLang), truong("Phương pháp", sPp), oN);
+    them(cc, truong("Ngày học", sNut), truong("Ngôn ngữ học viên", sLang), truong("Phương pháp", sPp), oN);
     the.appendChild(cc);
     p.appendChild(the);
     var kq = tao("div");
@@ -3994,13 +3999,13 @@
       + "hay phương pháp nào tốt hơn. Đúng NGAY LẦN ĐẦU đo phần khó; so phương pháp chỉ có nghĩa trong CÙNG một phần."));
     the.appendChild(gc);
     k.appendChild(the);
-    if (!(m.nut || []).length) { k.appendChild(trongTT("Kịch bản chưa có nút nào")); return; }
+    if (!(m.nut || []).length) { k.appendChild(trongTT("Kịch bản chưa có ngày học nào")); return; }
     if (!(m.hoc_vien || 0) && m.nut.every(function (n) { return !n.toi; })) {
       // chưa ai nộp điểm kiểm: không dựng bảng toàn «—», chỉ nói rõ và liệt kê nút
       k.replaceChildren();
       var tt = tao("div", "the trong-tt");
       tt.appendChild(tao("b", "", "Chưa có học viên nào nộp điểm kiểm"));
-      tt.appendChild(tao("p", "", "Khi có học viên học khoá này, số đo từng nút và từng điểm kiểm sẽ hiện ở đây. Khoá đang có " + m.nut.length + " nút."));
+      tt.appendChild(tao("p", "", "Khi có học viên học khoá này, số đo từng ngày học và từng điểm kiểm sẽ hiện ở đây. Khoá đang có " + m.nut.length + " ngày học."));
       k.appendChild(tt);
       return;
     }
@@ -4098,7 +4103,7 @@
       hoiBoSuaPp(function () {
         ppUi.moi = true; ppUi.loi = null; ppUi.luatChu = null;
         ppUi.sua = { ma: "", ten: { vi: "", en: "" }, mo_ta: "", hop_voi: [],
-                     pha: [{ ma: "kiem", y_do: "Điểm kiểm của nút", khoi: ["diem_kiem"], cham: "server", bat_buoc: true }] };
+                     pha: [{ ma: "kiem", y_do: "Điểm kiểm của ngày học", khoi: ["diem_kiem"], cham: "server", bat_buoc: true }] };
         vePp();
         var e = $("ppMa"); if (e) e.focus();
       });
@@ -4149,7 +4154,7 @@
         function () { ppUi.cho = true; guiWs({ type: "pp_xoa", ma: d.ma }); });
     }));
     if (d.nguon === "admin") dau.appendChild(nutB("Xoá phương pháp", "nho do", function () {
-      xacNhan({ tieu: "Xoá hẳn phương pháp «" + d.ma + "»?", noi: "Nút nào đang dùng nó sẽ rơi về phương pháp kế hoặc mặc định.", ok: "Xoá phương pháp", kieu: "nguy" },
+      xacNhan({ tieu: "Xoá hẳn phương pháp «" + d.ma + "»?", noi: "Ngày học nào đang dùng nó sẽ rơi về phương pháp kế hoặc mặc định.", ok: "Xoá phương pháp", kieu: "nguy" },
         function () { ppUi.cho = true; guiWs({ type: "pp_xoa", ma: d.ma }); });
     }));
     the.appendChild(dau);
@@ -4158,7 +4163,7 @@
     tt.style.marginBottom = "var(--s3)";
     if (d.ten && d.ten.en) tt.appendChild(tao("span", "mo", "Tên tiếng Anh: " + d.ten.en));
     (d.hop_voi || []).forEach(function (x) { tt.appendChild(nhanNh(x, "cd tron")); });
-    if (d.can_mo_phong) tt.appendChild(nhanNh("cần nút có mô phỏng", "dg tron"));
+    if (d.can_mo_phong) tt.appendChild(nhanNh("cần ngày học có mô phỏng", "dg tron"));
     if (d.chi_kich_ban_1) tt.appendChild(nhanNh("chỉ cho bài luyện nói — không dựng trang", "np tron"));
     the.appendChild(tt);
     var bg = bangMoi(["Pha", "Ý đồ sư phạm", "Khối trang", "Cách chấm"], "bang-pha");
@@ -4201,7 +4206,7 @@
     var oVi = oNhap(d.ten.vi); oVi.oninput = function () { d.ten.vi = oVi.value; };
     var oEn = oNhap(d.ten.en); oEn.oninput = function () { if (oEn.value.trim()) d.ten.en = oEn.value; else delete d.ten.en; };
     var tk = tao("div", "truong");
-    tk.appendChild(oTick("Cần nút có mô phỏng", d.can_mo_phong, function (bat) { if (bat) d.can_mo_phong = true; else delete d.can_mo_phong; }));
+    tk.appendChild(oTick("Cần ngày học có mô phỏng", d.can_mo_phong, function (bat) { if (bat) d.can_mo_phong = true; else delete d.can_mo_phong; }));
     them(o, truong("Mã", oMa, ppUi.moi ? "chữ thường không dấu, số, gạch dưới" : "không đổi được"),
       truong("Tên tiếng Việt", oVi), truong("Tên tiếng Anh", oEn), tk);
     the.appendChild(o);
@@ -4214,7 +4219,7 @@
     var hv = truong("Hợp với (cách nhau bằng dấu phẩy)", oHv);
     hv.style.marginTop = "var(--s3)";
     the.appendChild(hv);
-    var kh = khu("Các pha, theo thứ tự dạy", "cần ít nhất một pha BẮT BUỘC có khối diem_kiem — không có thì học viên đi hết nút mà không ai biết đã nắm bài chưa");
+    var kh = khu("Các pha, theo thứ tự dạy", "cần ít nhất một pha BẮT BUỘC có khối diem_kiem — không có thì học viên đi hết ngày học mà không ai biết đã nắm bài chưa");
     kh.style.marginTop = "var(--s4)";
     var chuGiai = tao("details");
     chuGiai.appendChild(tao("summary", "mo", "Các khối trang và ý nghĩa"));
@@ -4525,7 +4530,7 @@
       var o = tao("div"), cuoi = "";
       (h.khoa || []).forEach(function (x) {
         var d = tao("div", "quyen-dong");
-        them(d, tao("span", "ma", x.ma), x.xong ? nhanNh("xong", "xb tron") : tao("span", "", "nút " + Math.min((x.nut_i || 0) + 1, x.so_nut || 1) + "/" + (x.so_nut || 0)));
+        them(d, tao("span", "ma", x.ma), x.xong ? nhanNh("xong", "xb tron") : tao("span", "", ngayH(x)));
         if (x.diem_kiem_tong) d.appendChild(tao("span", "mo", "· điểm kiểm " + x.diem_kiem_dat + "/" + x.diem_kiem_tong));
         o.appendChild(d);
         if (x.lan_cuoi && x.lan_cuoi > cuoi) cuoi = x.lan_cuoi;
@@ -4605,7 +4610,7 @@
     var biBao = {};
     trUi.bl.forEach(function (x) { biBao[x.trang] = x.so; });
     k.appendChild(tao("p", "mo trang-ghi", "Hiện " + trUi.ds.length + " trang gần nhất (kho giữ tối đa 200 trang), mới nhất ở trên."));
-    var bg = bangMoi(["Lúc", "Khoá", "Nút", "Ngôn ngữ", "Phương pháp", "Khối", "Cảnh báo", ""]);
+    var bg = bangMoi(["Lúc", "Khoá", "Ngày học", "Ngôn ngữ", "Phương pháp", "Khối", "Cảnh báo", ""]);
     trUi.ds.forEach(function (t) {
       var tr = tao("tr");
       if (trUi.chon === t.id) tr.className = "chon";
@@ -4627,7 +4632,7 @@
     k.replaceChildren();
     if (!trUi.bl.length) { k.appendChild(trongTT("Không có trang nào bị báo sai", "Học viên bấm «Báo nội dung sai» trong widget thì trang hiện ở đây.")); return; }
     k.appendChild(tao("p", "mo trang-ghi", trUi.bl.length + " trang đang bị báo sai chưa xử lý."));
-    var bg = bangMoi(["Khoá · nút", "Số lần báo", "Mới nhất", ""]);
+    var bg = bangMoi(["Khoá · ngày học", "Số lần báo", "Mới nhất", ""]);
     trUi.bl.forEach(function (x) {
       var tr = tao("tr");
       if (trUi.chon === x.trang) tr.className = "chon";
@@ -4714,7 +4719,7 @@
       kh.appendChild(trUi.ifr);
       kw.appendChild(kh);
       h.nap(m.trang_day_du, t.canh_bao || []);
-    } else kw.appendChild(tao("p", "mo", "Không dựng lại được (khoá hoặc nút đã đổi, hoặc trang không còn qua cổng kiểm với kịch bản hiện tại)."));
+    } else kw.appendChild(tao("p", "mo", "Không dựng lại được (khoá hoặc ngày học đã đổi, hoặc trang không còn qua cổng kiểm với kịch bản hiện tại)."));
     the.appendChild(kw);
     k.appendChild(the);
   }
@@ -4846,7 +4851,7 @@
         var o1 = tao("div");
         them(o1, tao("b", "", d.ten || d.ma), tao("div", "", ""));
         o1.lastChild.appendChild(tao("span", "ma", d.ma));
-        o1.appendChild(tao("div", "mo", (d.so_nut || 0) + " nút" + (d.tac_gia_ten ? " · tác giả " + d.tac_gia_ten : "")));
+        o1.appendChild(tao("div", "mo", soNgayH(d) + (d.tac_gia_ten ? " · tác giả " + d.tac_gia_ten : "")));
         oTd(tr, o1);
         var o2 = tao("div");
         them(o2, tao("b", "", g.ten || "—"), tao("div", "mo", chuNgay(g.luc) || "—"));
@@ -4868,7 +4873,7 @@
           nutB("Xem thẩm định", "nho", function () { choUi.td = d.ma; hoiThamDinh(d.ma, "cho"); }),
           nutB("Trả lại…", "nho do", function () {
             xacNhan({ tieu: "Trả lại «" + d.ma + "» cho giáo viên", noi: "Giáo viên sẽ đọc lý do này để biết sửa gì.",
-              nhap: { nhan: "Lý do trả lại (bắt buộc)", dong: true, batBuoc: true, goiY: "Ví dụ: nút 3 thiếu nguồn, câu hỏi 2 sai đáp án…" }, ok: "Trả lại", kieu: "nguy" },
+              nhap: { nhan: "Lý do trả lại (bắt buộc)", dong: true, batBuoc: true, goiY: "Ví dụ: ngày 3 thiếu nguồn, câu hỏi 2 sai đáp án…" }, ok: "Trả lại", kieu: "nguy" },
               function (ly) { guiWs({ type: "kt_tra_lai", ma: d.ma, ly_do: ly }); });
           }),
           nhomXb);
@@ -5002,11 +5007,11 @@
     nh: { nut: "tNh", khung: "khungNh", tieu: "Nhóm sản phẩm (L1)",
           mo: "Master Prompt dùng chung cho cả nhóm; sản phẩm kế thừa hoặc ghi đè từng khối." },
     td: { nut: "tTd", khung: "khungTd", tieu: "Tiến độ học viên",
-          mo: "Học viên đang ở nút nào, lượt gần nhất ra nhãn gì, mất bao nhiêu ms." },
+          mo: "Học viên đang ở ngày nào, lượt gần nhất ra nhãn gì, mất bao nhiêu ms." },
     qu: { nut: "tQu", khung: "khungQu", tieu: "Quyền truy cập",
           mo: "Cấp và thu hồi quyền học từng sản phẩm; bật siết quyền để cưỡng chế." },
     sk: { nut: "tSk", khung: "khungSk", tieu: "Sức khoẻ bài học",
-          mo: "Nút nào học viên hay vấp, nút nào trượt nhánh sinh sẵn, và câu nào có thể đã bị chấm oan." },
+          mo: "Câu nào học viên hay vấp, câu nào trượt nhánh sinh sẵn, và câu nào có thể đã bị chấm oan." },
     cb: { nut: "tCb", khung: "khungCb", tieu: "Cảnh báo",
           mo: "Ngưỡng kích hoạt và hàng đợi cảnh báo từ dữ liệu buổi học." },
     cd: { nut: "tCd", khung: "khungCd", tieu: "Cài đặt",

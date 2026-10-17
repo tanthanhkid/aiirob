@@ -56,15 +56,20 @@ def ds_khoa(ten: str, ds: list[dict], chon: str | None, bao: str = "", loi: str 
     else:
         than = ""
         for d in ds:
-            dang = d["ma"] == chon
+            chon_d = d["ma"] == chon          # đừng đè `dang` (hồ sơ đang học) — _phan_ho_so cần nó ở dưới
             tt = ("đã xong" if d.get("xong") else "đang học" if d.get("da_hoc") else "chưa học")
+            if d.get("so_ngay") and d.get("da_hoc") and not d.get("xong"):
+                tt += f' · ngày {d["ngay"]}/{d["so_ngay"]}'
+            elif d.get("so_ngay"):
+                tt += f' · {d["so_ngay"]} ngày'
+
             loai = {"kien_thuc": "kiến thức", "goi_prompt": "gói giáo trình"}.get(d.get("kieu"), "luyện nói")
             than += (f'<form method="post" action="{DUONG}" style="margin-top:14px"><input type="hidden" name="buoc" value="chon">'
                      f'<input type="hidden" name="ma" value="{t._e(d["ma"])}">'
-                     f'<div class="nguoi"><span class="vong-ten">{"✓" if dang else t._e(d["ten"][:1].upper())}</span>'
+                     f'<div class="nguoi"><span class="vong-ten">{"✓" if chon_d else t._e(d["ten"][:1].upper())}</span>'
                      f'<span><b>{t._e(d["ten"])}</b><small>{t._e(d["ma"])} · {loai} · {tt}'
-                     f'{" · ĐANG CHỌN" if dang else ""}</small></span></div>'
-                     + ('' if dang else f'<button type="submit" data-cho="Đang chọn…">Chọn «{t._e(d["ten"])}»</button>')
+                     f'{" · ĐANG CHỌN" if chon_d else ""}</small></span></div>'
+                     + ('' if chon_d else f'<button type="submit" data-cho="Đang chọn…">Chọn «{t._e(d["ten"])}»</button>')
                      + '</form>')
     return _trang(
         f'<h1>Chọn giáo trình</h1><p class="phu">Xin chào {t._e(ten)}. Chọn khoá muốn học; rồi mở ChatGPT, gọi '
@@ -72,7 +77,9 @@ def ds_khoa(ten: str, ds: list[dict], chon: str | None, bao: str = "", loi: str 
         + (f'<div class="nguoi" role="status"><span><b>{t._e(bao)}</b></span></div>' if bao else "")
         + t._bao(loi) + _phan_ho_so(ho_so or [], dang) + than
         + f'<form method="post" action="{DUONG}"><input type="hidden" name="buoc" value="thoat">'
-          '<button type="submit" class="nut-phu">Đăng xuất</button></form>')
+          '<button type="submit" class="nut-phu">Đăng xuất</button></form>'
+        + '<p class="phu" style="margin-top:18px">Chưa biết bắt đầu từ đâu? <a href="/huong-dan#hoc-vien">Hướng dẫn từng bước</a>'
+          ' · <a href="/huong-dan#cha-me">dành cho cha mẹ</a></p>')
 
 
 def _phan_ho_so(ho_so: list[dict], dang: str) -> str:
@@ -107,7 +114,12 @@ def _nguoi_hv(req: Request) -> dict | None:
 
 def _trang_ds(ai: dict, bao: str = "", loi: str = "") -> str:
     import mcp_hoc
-    return ds_khoa(ai["ten"], mcp_hoc.ds_bai(ai["hv"]), kho.doc_khoa_chon(ai["hv"]), bao, loi,
+    import ngay_hoc
+    ds = mcp_hoc.ds_bai(ai["hv"])
+    for d in ds:                      # tiến độ đếm theo NGÀY (góp ý Khang 17/10), không theo «nút»
+        sp, td = kho.doc_sp(d["ma"]) or {}, kho.doc_td(ai["hv"], d["ma"])
+        d["ngay"], d["so_ngay"] = ngay_hoc.ngay_cua(sp, td, mcp_hoc._gt_cua(sp, td))
+    return ds_khoa(ai["ten"], ds, kho.doc_khoa_chon(ai["hv"]), bao, loi,
                    ho_so=kho.ds_ho_so(ai["chu"]), dang=ai["hv"])
 
 

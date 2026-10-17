@@ -835,3 +835,17 @@ nhất (`dang[0]`), không phải khoá đang chọn.
   hồ sơ khác mà KHÔNG đổi người đang học.
 - Đúc kết: HUONG_DAN + SKILL.md cấm liệt kê hộ từ/câu đã học trước khi học viên tự trả lời (TC10).
 - Test: `test_dong_bo_khoa.py`. Plugin **1.5.1** (SKILL.md `hoc-theo-khoa` đổi) — phải upload tay + Refresh tools như mọi lần.
+
+## Đơn vị NGÀY thay «nút» + trang /huong-dan onboard 4 vai (17/10/2026 tối, góp ý Khang)
+
+Khang: *"bỏ khái niệm nút, đổi thành khái niệm ngày"* + *"onboard cho từng role … một trang web các bước hướng dẫn kết nối | 1 chat bot để hỗ trợ"*.
+- **«Nút» chỉ còn là tên trong code/dữ liệu** (`giaotrinh.nut`, `nut_i` giữ nguyên). Ra người dùng đếm theo NGÀY: `ngay_hoc.ngay_cua(sp, td, gt)`
+  → (ngày, tổng) — gói giáo trình: ngày; luyện nói: một ngày = một buổi (`khuon_buoi.chia_buoi`); kiến thức: mỗi phần một ngày.
+  `KhoaTd.ngay/so_ngay`, `kho.ds_td` + `ds_san_pham.so_ngay`, `so_lieu_kt.tien_do_lop`, `open_course.dang_o` = «ngày N/M». /admin: soạn
+  kiến thức gọi là «ngày học», luyện nói gọi từng mục là «câu»; tiến độ «ngày N/M» (`ngayH`, `soNgayH`). `HUONG_DAN` cấm AI nói «nút».
+  Test `test_admin_va_widget_het_chu_nut` chặn chữ «nút» quay lại /admin (trừ nghĩa cái nút bấm và comment).
+- **`/huong-dan`** (`trang_huong_dan.py`, `/bat-dau` chuyển về đây): tab Học viên · Cha mẹ · Giáo viên · Quản trị, các bước có ô «Đã xong»
+  (localStorage) + nút Chép địa chỉ `/mcp`, `/mcp-soan`. «Cần giúp?» là hỏi-đáp SOẠN SẴN (`HOI_DAP`, khớp NGUYÊN TỪ không dấu, chạy trong
+  trình duyệt, không fetch — máy chủ không gọi AI); không khớp → hỏi AiiRob trong ChatGPT / hotline. `tra_loi()` là bản Python để test.
+  /giao-vien có khung **Bắt đầu** (`trang_phu._bat_dau`) tự đánh dấu theo dữ liệu thật (quyền, khoá nháp, thẩm định, gửi duyệt, lớp).
+- Sửa kèm: `/chon-khoa` vòng lặp khoá đè biến `dang` (hồ sơ đang học) → nhà nhiều bé không thấy dấu «ĐANG HỌC» từ #158.
