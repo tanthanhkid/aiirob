@@ -12,7 +12,7 @@ import tham_dinh
 
 TOI_DA = 3
 CHON_KHOA = (" Học viên hỏi có khoá/bài nào, hoặc muốn chọn/đổi khoá: gọi list_lessons rồi đọc ĐỦ tên mọi khoá "
-             "(không bịa, không bớt); họ nói tên khoá thì start_lesson(lesson=<tên hoặc mã>).")
+             "(không bịa, không bớt); họ nói tên khoá thì open_course(lesson=<tên hoặc mã>) rồi đưa lựa chọn.")
 
 
 class GoiY(BaseModel):

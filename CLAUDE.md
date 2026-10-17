@@ -818,3 +818,20 @@ giữa các buổi. (Tỉ lệ TTS tụt từ ~90% xuống ~66% chính vì cache
 - **Dừng giữa chừng ở gói** (Haiku 13/10: bé nói «mệt rồi, nghỉ nhé» là chào luôn, không finish_day → mất buổi): CACH_DAY_GOI 4b +
   câu trong tóm tắt start_lesson — muốn nghỉ thì hỏi đúc kết rồi finish_day TRƯỚC khi chào, đứng trên prompt tác giả.
 - Nút `chao` của khuôn buổi chào bằng tên (`khuon_buoi.dung_buoi(ten=…)`), không chỉ `mo_buoi`.
+
+## Khoá đang chọn đồng bộ web ↔ chat (17/10/2026, sheet kiểm thử Khang)
+
+Khang: *"Chọn khóa trên /khoa-hoc và chọn khóa qua câu lệnh AiiRob chưa đồng bộ"* (TC13 + ghi chú TC08). Gốc: học viên nói
+tên khoá trong chat → AI gọi `start_lesson(lesson=…)` (hướng dẫn cũ bảo vậy), tool mở đúng khoá nhưng KHÔNG ghi `khoa_chon`
+→ /chon-khoa vẫn hiện khoá cũ, `open_course()`/`start_lesson()` không tham số đi khoá cũ; `show_progress` thì nói khoá học gần
+nhất (`dang[0]`), không phải khoá đang chọn.
+- `start_lesson` có `lesson` (không phải học thử GV) ⇒ `kho.ghi_khoa_chon` — cùng bản ghi với `select_course` và /chon-khoa.
+  `open_course` vẫn CHỈ ĐỌC (xem khoá khác không đổi lựa chọn). `show_progress` nói «Khoá đang chọn: …».
+- Hướng dẫn từng có HAI luật đá nhau: «nói tên khoá → start_lesson» và «ĐIỀU HƯỚNG → open_course + 3 lựa chọn» — AI chọn
+  luật đầu nên vào thẳng bài (TC05 Fail). Nay mọi chỗ (HUONG_DAN, `list_lessons`, `goi_y.CHON_KHOA`, SKILL.md) chỉ về
+  `open_course`; `start_lesson` mô tả rõ «chỉ gọi sau khi học viên chọn, hoặc họ nói rõ học tiếp».
+- `add_learner(name="Na, Bin")` tạo nhiều hồ sơ một lần (`tach_ten`: phẩy, «và», &…); so trùng theo `ten_goi` (bỏ danh xưng
+  «bé/con/anh/chị…», bỏ dấu) — «Na» không tạo thêm khi đã có «bé Na». `select_course(lesson, learner=…)` gán khoá cho
+  hồ sơ khác mà KHÔNG đổi người đang học.
+- Đúc kết: HUONG_DAN + SKILL.md cấm liệt kê hộ từ/câu đã học trước khi học viên tự trả lời (TC10).
+- Test: `test_dong_bo_khoa.py`. Plugin **1.5.1** (SKILL.md `hoc-theo-khoa` đổi) — phải upload tay + Refresh tools như mọi lần.
