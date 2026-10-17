@@ -269,10 +269,13 @@ def test_huong_dan_goi_y_va_skill_noi_ve_chon_khoa():
     import mcp_hoc
     import mcp_soan
     for t in (mcp_hoc.HUONG_DAN, mcp_soan.HUONG_DAN):
-        assert "list_lessons" in t and "ĐỦ tên" in t and "start_lesson(lesson=<tên hoặc mã>)" in t
+        assert "list_lessons" in t and "ĐỦ tên" in t
         assert "bịa" in t and "bớt" in t
+    assert "start_lesson(lesson=<tên hoặc mã>)" in mcp_soan.HUONG_DAN
+    # học viên nói tên khoá → open_course đưa lựa chọn trước (Khang 17/10 TC05), không vào thẳng bài
+    assert "mục ĐIỀU HƯỚNG (open_course)" in mcp_hoc.HUONG_DAN
     assert "S1..S8" in mcp_soan.HUONG_DAN and "hết S8" in mcp_hoc.HUONG_DAN
-    assert "ĐỦ tên" in goi_y.CHON_KHOA and "start_lesson(lesson=<tên hoặc mã>)" in goi_y.CHON_KHOA
+    assert "ĐỦ tên" in goi_y.CHON_KHOA and "open_course(lesson=<tên hoặc mã>)" in goi_y.CHON_KHOA
     for ten in ("hoc-theo-khoa", "soan-khoa"):
         sk = (RE / "chatgpt" / "plugin" / "skills" / ten / "SKILL.md").read_text(encoding="utf-8")
         assert "list_lessons" in sk and "ĐỦ" in sk and "không" in sk and "start_lesson" in sk and "tên" in sk

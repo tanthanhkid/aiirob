@@ -23,7 +23,7 @@ server.py ─ /authorize: tài khoản + mật khẩu | mã học viên | mã l�
                                ── dao_dien · cong_kiem · cham_kt ── kho.py (Redis | du_lieu/)
 ```
 
-## ⚠ 08/10/2026 (#153): máy chủ không có AI — plugin 1.5.0, 31 tool, PHẢI Refresh tools
+## ⚠ 08/10/2026 (#153): máy chủ không có AI — plugin 1.5.0 (17/10: 1.5.1, SKILL.md điều hướng + khoá đang chọn), PHẢI Refresh tools
 
 Máy chủ AiiRob không còn gọi LLM/TTS/STT nào; trang học giọng nói trên web đã gỡ. Thêm 5 tool học viên:
 
