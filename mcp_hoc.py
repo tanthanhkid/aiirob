@@ -47,6 +47,7 @@ import cong_kiem
 import dao_dien
 import ca_tinh
 import goi_prompt
+import ngay_hoc
 import kho
 import khuon_buoi
 import kien_thuc
@@ -122,7 +123,11 @@ HUONG_DAN = ("Học theo các khoá học viên được học. Bắt đầu b�
              "lựa chọn đó — KHÔNG tự vào bài trước khi học viên chọn (trừ khi họ đã nói rõ «học tiếp»). ĐÚC KẾT khi học viên muốn nghỉ / hết buổi: "
              "hỏi câu MỞ dut_ket («Hôm nay … đã học được gì?») rồi CHỜ học viên tự trả lời; KHÔNG tự liệt kê lại từ, câu hay ý đã học "
              "trước khi họ trả lời; sau đó mới lưu (save_progress / finish_day). GÓI GIÁO TRÌNH (kieu = goi_prompt, prompt soạn sẵn từng ngày): start_lesson trả master_prompt + "
-             "goi.prompt_ngay NGUYÊN VĂN — làm đúng theo đó, hết buổi hỏi câu đúc kết rồi finish_day.")
+             "goi.prompt_ngay NGUYÊN VĂN — làm đúng theo đó, hết buổi hỏi câu đúc kết rồi finish_day. "
+             "NÓI VỚI NGƯỜI DÙNG THEO NGÀY: «nút» chỉ là tên nội bộ, KHÔNG BAO GIỜ nói chữ «nút» với học viên / phụ huynh; tiến độ "
+             "nói «ngày N/tổng» (ngay/so_ngay, dang_o) — gói giáo trình: ngày; luyện nói: một ngày là một buổi; khoá kiến thức: mỗi "
+             "phần là một ngày. Người dùng hỏi cách kết nối, cách dùng, gặp lỗi đăng nhập: trả lời ngắn rồi chỉ trang "
+             "https://aiirob.aiilab.vn/huong-dan (hướng dẫn từng bước theo vai: học viên, cha mẹ, giáo viên, quản trị).")
 
 OAUTH = [{"type": "oauth2", "scopes": [oauth.PHAM_VI]}]
 DOC = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
@@ -447,6 +452,8 @@ class KhoaTd(BaseModel):
     so_nut: int = Field(description="Number of items in the course.")
     nut_i: int = Field(description="Index of the item the learner resumes at.")
     phan_tram: int = Field(ge=0, le=100, description="Percent complete (100 when finished).")
+    ngay: int = Field(default=0, description="Study day the learner is on (1-based). Talk to learners in days («Ngày 3/12»), never «nút».")
+    so_ngay: int = Field(default=0, description="Total study days in the course (prompt package: days; spoken: sessions; knowledge: parts).")
     xong: bool
     da_hoc: bool
     so_luot: int = Field(description="Answers the learner has given in this course.")
@@ -923,8 +930,9 @@ def tien_do_cua(hv: str, gv: dict | None = None) -> TienDo:
         pt = 100 if d["xong"] else (min(99, int(100 * d["nut_i"] / so_nut)) if so_nut else 0)
         diem = (td.get("diem") or [None])[-1]
         so_dung = sum(1 for l in luot if l.get("nhan") == "dung")
+        ngay, so_ngay = ngay_hoc.ngay_cua(sp, td, gt)
         khoa.append(KhoaTd(ma=d["ma"], ten=d["ten"], kieu=d["kieu"], so_nut=so_nut, nut_i=d["nut_i"],
-                           phan_tram=pt, xong=d["xong"], da_hoc=d["da_hoc"], so_luot=len(luot), so_dung=so_dung,
+                           phan_tram=pt, ngay=ngay, so_ngay=so_ngay, xong=d["xong"], da_hoc=d["da_hoc"], so_luot=len(luot), so_dung=so_dung,
                            diem_gan_nhat=int(diem["tong"]) if diem and isinstance(diem.get("tong"), (int, float)) else None,
                            dat=bool(diem.get("dat")) if diem and diem.get("dat") is not None else None))
         if d["xong"]:
@@ -985,7 +993,8 @@ def tom_tat_tien_do(t: TienDo, khoa_chon: str | None = None) -> str:
         ra.append(f"{G} đã xong " + ", ".join(k.ten for k in xong[:3]) + ".")
     if dang:
         k = next((x for x in dang if x.ten == khoa_chon), dang[0])
-        ra.append(f"Bài {k.ten} {g} đang học được {k.phan_tram} phần trăm.")
+        ra.append(f"Bài {k.ten} {g} đang ở ngày {k.ngay}/{k.so_ngay}, được {k.phan_tram} phần trăm."
+                  if k.so_ngay else f"Bài {k.ten} {g} đang học được {k.phan_tram} phần trăm.")
     if khoa_chon:
         ra.append(f"Khoá đang chọn: {khoa_chon}.")
     if t.cau_thuoc:
@@ -2136,7 +2145,7 @@ class ChoDangHoc(BaseModel):
     hoc_vien: str = Field(description="Learner's name from the account. Never ask for it.")
     san_pham: SanPham
     kieu: str
-    dang_o: str = Field(description="Where the learner is, ready to say (e.g. «Ngày 12/350 · A1 · …», «buổi 3/8»).")
+    dang_o: str = Field(description="Where the learner is, ready to say (e.g. «Ngày 12/350 · A1 · …», «ngày 3/8»). Progress is always counted in DAYS.")
     da_hoc: bool
     xong: bool
     lua_chon: list[LuaChon] = Field(description="The choices to offer, in this order. Read them out and wait for the learner's pick.")
@@ -2186,13 +2195,13 @@ def open_course(
         la_kt = kien_thuc.la_kien_thuc(sp)
         da_hoc = d["da_hoc"]
         if la_kt:
-            dang_o = "đã xong cả khoá" if d["xong"] else f"phần {d['nut_i'] + 1}/{d['so_nut']}"
+            dang_o = "đã xong cả khoá" if d["xong"] else f"ngày {min(d['nut_i'] + 1, d['so_nut'])}/{d['so_nut']}"
             on = LuaChon(ma="on_lai", nhan="Ôn lại", mo_ta="Xem lại một phần đã học.",
                          goi=f'start_lesson(lesson="{ma}") rồi get_step(lesson="{ma}", lang, node_id=<phần đã xong>)')
         else:
             so_buoi, buoi_ht = buoi_cua_bai(n["hv"], d, gv)
-            dang_o = ("đã xong cả khoá" if d["xong"] else f"buổi {max(1, buoi_ht)}/{so_buoi}" if so_buoi
-                      else f"câu {d['nut_i'] + 1}/{d['so_nut']}")
+            dang_o = ("đã xong cả khoá" if d["xong"] else f"ngày {max(1, buoi_ht)}/{so_buoi}" if so_buoi
+                      else f"ngày 1/1")
             on = LuaChon(ma="on_lai", nhan="Ôn lại", mo_ta="Ôn các câu đã học đến hạn ôn hôm nay.",
                          goi=f'start_review(lesson="{ma}")')
         tiep = LuaChon(ma="hoc_tiep", nhan="Học tiếp", mo_ta=("Học lại vòng mới." if d["xong"] else "Vào đúng chỗ đang học."),

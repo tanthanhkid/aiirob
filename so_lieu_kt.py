@@ -14,6 +14,7 @@ from collections import defaultdict
 
 import kho
 import kien_thuc
+import ngay_hoc
 
 MAU_TOI_THIEU = 5
 
@@ -140,5 +141,6 @@ def tien_do_lop(ma_lop: str) -> list[dict]:
                                  "so_nut": len(gt.get("nut", [])), "xong": bool(td.get("xong")),
                                  "diem_kiem_dat": dat, "diem_kiem_tong": tong_dk,
                                  "lan_cuoi": td.get("sua_luc", "") if td.get("luot") else ""})
+            dong["khoa"][-1]["ngay"], dong["khoa"][-1]["so_ngay"] = ngay_hoc.ngay_cua(sp, td)
         out.append(dong)
     return out

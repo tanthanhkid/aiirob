@@ -721,6 +721,8 @@ def _tuyen():
             "widget": (HERE / "widget" / "hoc.html").exists(),
             "mau_kien_thuc": len(list((HERE / "mau_kien_thuc").glob("*.json"))),
             "giaotrinh": (HERE / "giaotrinh.json").exists()})),
+        Route("/huong-dan", lambda r: HTMLResponse(__import__("trang_huong_dan").trang())),   # onboard 4 vai (Khang 17/10)
+        Route("/bat-dau", lambda r: RedirectResponse("/huong-dan", 302)),
         Route("/quyen-rieng-tu", lambda r: HTMLResponse(__import__("trang_phu").QUYEN_RIENG_TU)),
         Route("/dieu-khoan", lambda r: HTMLResponse(__import__("trang_phu").DIEU_KHOAN)),
         Route("/admin/widget", trang_widget_admin),
