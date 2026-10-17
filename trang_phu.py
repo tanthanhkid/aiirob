@@ -192,7 +192,7 @@ def _bat_dau(gv: dict, lop_ds: list) -> str:
                    + ("" if ok else f'<br><span class="phu">{goi_y}</span>') + '</li>' for ten, ok, goi_y in buoc)
     return ('<div class="the"><h2 style="margin-top:0">Bắt đầu — ' + f'{xong}/{len(buoc)} bước</h2>'
             f'<ul style="list-style:none;padding:0;margin:0">{dong}</ul>'
-            '<p class="phu" style="margin-top:10px">Hướng dẫn từng bước cho mọi vai: <a href="/huong-dan#giao-vien">/huong-dan</a></p></div>')
+            '<p class="phu" style="margin-top:10px">Hướng dẫn từng bước cho mọi vai: <a href="/huong-dan#giao-vien">/huong-dan</a> · <a href="/giao-vien/bat-dau?lai=1">Kết nối lại / đổi trợ lý AI</a></p></div>')
 
 
 def gv_trang(gv: dict, loi: str | None = None, khoa_moi: str | None = None, bao_goi: str | None = None) -> str:

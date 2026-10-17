@@ -1803,3 +1803,52 @@ def dat_trang_thai_tk(ten_dn: str, trang_thai: str) -> dict | None:
     d["trang_thai"], d["sua_luc"] = trang_thai, bay_gio()
     _ghi_json(_p_tk(ten_dn), d)
     return {k: v for k, v in d.items() if k != "mat_khau"}
+
+
+# ---------------------------------------------------------------- onboard bắt buộc (Thanh 17/10)
+#
+# Lần đầu vào web, mọi vai đi qua một chuỗi màn — mỗi màn MỘT bước — rồi mới dùng được trang chính.
+# Trạng thái lưu theo NGƯỜI (khoá `hv:<chủ tài khoản>` / `gv:<id>` / `admin`), không theo trình duyệt:
+# đăng nhập máy khác không phải làm lại. `ket_noi` do MÁY CHỦ ghi khi một lượt MCP có token hợp lệ
+# của người đó tới (server.McpApp) — người dùng không tự đánh dấu được.
+
+def _p_ob(khoa: str) -> pathlib.Path:
+    return DU_LIEU / "onboard" / f"{an_toan(khoa.replace(':', '-'))}.json"
+
+
+def doc_ob(khoa: str) -> dict:
+    p = _p_ob(khoa)
+    if not _co(p):
+        return {}
+    try:
+        return json.loads(_doc(p))
+    except Exception:
+        return {}
+
+
+def sua_ob(khoa: str, **doi) -> dict:
+    """Gộp `doi` vào bản ghi; giá trị None = xoá trường đó."""
+    d = doc_ob(khoa)
+    for k, v in doi.items():
+        if v is None:
+            d.pop(k, None)
+        else:
+            d[k] = v
+    d["sua_luc"] = bay_gio()
+    _ghi_json(_p_ob(khoa), d)
+    return d
+
+
+_KN_GAN: dict[str, float] = {}       # khoá → lần ghi kết nối gần nhất trong tiến trình này
+KN_GIAN_CACH = 60                    # giây: một người gọi MCP liên tục thì mỗi phút ghi tối đa một lần
+
+
+def ghi_ket_noi(khoa: str, client: str = "") -> bool:
+    """Máy chủ vừa nhận một lượt MCP hợp lệ của `khoa` qua client `client`. → True nếu đã ghi."""
+    import time as _t
+    bay = _t.time()
+    if bay - _KN_GAN.get(khoa, 0) < KN_GIAN_CACH:
+        return False
+    _KN_GAN[khoa] = bay
+    sua_ob(khoa, ket_noi={"luc": bay_gio(), "ts": int(bay), "client": (client or "")[:60]})
+    return True

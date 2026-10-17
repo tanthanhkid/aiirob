@@ -272,6 +272,7 @@ def ung_dung_kt(tmp_path, monkeypatch):
     import luu_tru
     monkeypatch.setattr(luu_tru, "_TEP_DEM", tmp_path / "_dem")
     monkeypatch.setenv("BASE_URL", "https://hoc.example.test")
+    monkeypatch.setenv("ONBOARD", "0")      # cổng onboard có test riêng (test_onboard.py)
     monkeypatch.setenv("BI_MAT", "b" * 40)
     monkeypatch.setenv("ADMIN_MAT_KHAU", "mat-khau-admin")
     for k in ("DULICH_KHO", "CHO_LOCALHOST"):

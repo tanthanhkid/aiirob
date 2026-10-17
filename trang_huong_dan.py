@@ -109,6 +109,10 @@ VAI = [
 # (câu hỏi; từ khoá — không dấu, chữ thường, khớp NGUYÊN TỪ; câu trả lời HTML; vai được ưu tiên khi đang mở tab đó)
 
 HOI_DAP = [
+    ('Muốn kết nối lại hoặc đổi sang trợ lý AI khác?', ["ket noi lai", "doi tro ly", "doi cong cu", "mat ket noi", "claude", "codex", "openclaw", "doi sang"],
+     "Học viên/cha mẹ: mở <a href='/chon-khoa/bat-dau?lai=1'>{goc}/chon-khoa/bat-dau?lai=1</a>; giáo viên: "
+     "<a href='/giao-vien/bat-dau?lai=1'>{goc}/giao-vien/bat-dau?lai=1</a>. Chọn trợ lý (ChatGPT, Claude; giáo viên thêm Claude Code, "
+     "Codex, OpenClaw), làm từng bước trên màn hình — AiiRob tự báo khi nhận được tin đầu tiên từ trợ lý mới.", ""),
     ('Kết nối AiiRob vào ChatGPT thế nào?', ["ket noi", "noi chatgpt", "them aiirob", "cai aiirob", "add", "connector", "ung dung", "plugin", "mcp"],
      "Kết nối AiiRob vào ChatGPT làm một lần trên chatgpt.com: Cài đặt → Ứng dụng → Thêm/Tạo, dán địa chỉ "
      "<code>{goc}/mcp</code>, chọn OAuth, rồi đăng nhập bằng tài khoản AiiRob. Xem bước 3 ở tab <a href='#hoc-vien'>Học viên</a>.", ""),
