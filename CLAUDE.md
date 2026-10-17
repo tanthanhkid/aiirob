@@ -849,3 +849,20 @@ Khang: *"bỏ khái niệm nút, đổi thành khái niệm ngày"* + *"onboard 
   trình duyệt, không fetch — máy chủ không gọi AI); không khớp → hỏi AiiRob trong ChatGPT / hotline. `tra_loi()` là bản Python để test.
   /giao-vien có khung **Bắt đầu** (`trang_phu._bat_dau`) tự đánh dấu theo dữ liệu thật (quyền, khoá nháp, thẩm định, gửi duyệt, lớp).
 - Sửa kèm: `/chon-khoa` vòng lặp khoá đè biến `dang` (hồ sơ đang học) → nhà nhiều bé không thấy dấu «ĐANG HỌC» từ #158.
+
+## Onboard BẮT BUỘC mọi vai (Thanh 17/10 22:2x) — `trang_onboard.py`
+
+Lần đầu vào web là bị dẫn vào chuỗi màn, **mỗi màn một bước**, xong mới vào trang chính. Trạng thái lưu theo
+người (`kho.doc_ob/sua_ob`, khoá `hv:<chủ tài khoản>` · `gv:<id>` · `admin`), không theo trình duyệt.
+- Học viên `/chon-khoa/bat-dau`: ai học (mình/con) → chọn trợ lý AI (ChatGPT, Claude) → từng màn nối → chờ máy chủ
+  xác nhận → (cha mẹ: thêm bé) → chọn khoá → xong. Giáo viên `/giao-vien/bat-dau`: chọn AI (thêm Claude Code, Codex,
+  OpenClaw, Công cụ khác) → nối → xác nhận → khoá nháp đầu tiên (sp có `tac_gia` = mình; không có quyền soạn thì bỏ) → xong.
+  Quản trị `/admin/bat-dau`: tài khoản giáo viên đầu tiên → học viên đầu tiên → gửi đường vào.
+- **«Đã kết nối» do máy chủ ghi**: `server.McpApp` gọi `kho.ghi_ket_noi(oauth.khoa_ob(nguoi), oauth.ten_client(nguoi))`
+  ở mỗi lượt MCP có token hợp lệ (mỗi phút tối đa một lần/tiến trình). Tên công cụ đi trong token (`cn`, từ
+  `client_name` lúc DCR/CIMD). Màn chờ hỏi `…/bat-dau/kiem` mỗi 3 giây.
+- Kết nối lại / đổi công cụ: `…/bat-dau?lai=1` — đặt `moc`, chỉ lượt MCP SAU mốc mới tính; đang `lai` vẫn dùng web được.
+- OAuth mở cho Claude: callback `https://claude.ai|claude.com/api/mcp/auth_callback`, CIMD host `claude.ai`/`claude.com`
+  (Claude Code dùng CIMD `https://claude.ai/oauth/claude-code-client-metadata`), loopback khớp **bỏ qua cổng**
+  (`oauth.khop_redirect`, RFC 8252). Học viên vẫn bị chặn ở client loopback (`_cap_code`).
+- Test cũ chạy với `ONBOARD=0` (fixture `ung_dung`); test cổng ở `test_onboard.py`.

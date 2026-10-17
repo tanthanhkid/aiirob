@@ -78,7 +78,8 @@ def ds_khoa(ten: str, ds: list[dict], chon: str | None, bao: str = "", loi: str 
         + t._bao(loi) + _phan_ho_so(ho_so or [], dang) + than
         + f'<form method="post" action="{DUONG}"><input type="hidden" name="buoc" value="thoat">'
           '<button type="submit" class="nut-phu">Đăng xuất</button></form>'
-        + '<p class="phu" style="margin-top:18px">Chưa biết bắt đầu từ đâu? <a href="/huong-dan#hoc-vien">Hướng dẫn từng bước</a>'
+        + '<p class="phu" style="margin-top:18px"><a href="/chon-khoa/bat-dau?lai=1">Kết nối lại / đổi trợ lý AI</a>'
+          ' · <a href="/huong-dan#hoc-vien">Hướng dẫn từng bước</a>'
           ' · <a href="/huong-dan#cha-me">dành cho cha mẹ</a></p>')
 
 
@@ -134,6 +135,9 @@ async def trang(req: Request):
                 return HTMLResponse(dang_nhap("Bạn đang đăng nhập bằng tài khoản giáo viên. Trang này dành cho học "
                                               "viên; giáo viên dùng /giao-vien."), headers=h)
             return HTMLResponse(dang_nhap(), headers=h)
+        import trang_onboard
+        if trang_onboard.can_onboard(f"hv:{ai['chu']}"):     # lần đầu: onboard từng bước trước (Thanh 17/10)
+            return RedirectResponse(trang_onboard.D_HV, 303)
         bao = "Đã chọn khoá. Mở ChatGPT và nói «học tiếp»." if req.query_params.get("ok") else ""
         if req.query_params.get("hs"):
             bao = f"Đang học: {ai['ten']}. Mở ChatGPT và nói «hôm nay {ai['ten']} học»."

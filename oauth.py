@@ -172,6 +172,18 @@ def ai_cua(d: dict) -> dict:
     return {k: d[k] for k in ("hv", "gv", "mm", "tk") if d.get(k)}
 
 
+def khoa_ob(ai: dict) -> str:
+    """Khoá bản ghi onboard của một danh tính (token/cookie): giáo viên theo id, học viên theo CHỦ tài khoản."""
+    return f"gv:{ai['gv']}" if ai.get("gv") else f"hv:{ai.get('hv', '')}"
+
+
+def ten_client(d: dict) -> str:
+    """Tên công cụ AI của một payload token, để báo «đã kết nối qua …»."""
+    if d.get("typ") == "gv_api":
+        return "Claude Code (khoá API)"
+    return d.get("cn") or "trợ lý AI"
+
+
 def ten_cua(ai: dict) -> str:
     if ai.get("gv"):
         return (kho.doc_gv_id(ai["gv"]) or {}).get("ten") or "giáo viên"
@@ -219,13 +231,17 @@ def redirect_duoc_phep(uri: str, loopback: bool = False) -> bool:
     p = urllib.parse.urlsplit(uri or "")
     if p.scheme == "https" and p.hostname == "chatgpt.com":
         return True
+    # Claude web / Desktop / di động (Connectors): đúng MỘT callback của Anthropic, khai cả claude.com
+    # vì Anthropic báo trước có thể đổi sang đó (onboard 17/10: học viên chọn được Claude)
+    if p.scheme == "https" and p.hostname in ("claude.ai", "claude.com") and p.path == "/api/mcp/auth_callback":
+        return True
     if la_loopback(uri) and (loopback or os.environ.get("CHO_LOCALHOST") == "1"):
         return True
     return False
 
 
 _CIMD: dict[str, tuple[float, dict]] = {}
-CIMD_HOST = ("chatgpt.com",)
+CIMD_HOST = ("chatgpt.com", "claude.ai", "claude.com")   # claude.ai: Claude Code + Claude web dùng CIMD
 
 
 async def _tai_cimd(url: str) -> dict | None:
@@ -336,6 +352,21 @@ class LoiTruocRedirect(Exception):
     redirect về một URI chưa kiểm là biến máy chủ thành bàn đạp chuyển hướng."""
 
 
+def khop_redirect(ru: str, ds: list[str]) -> bool:
+    """`ru` có trong danh sách đăng ký không. Loopback thì BỎ QUA CỔNG (RFC 8252 §7.3): CIMD của Claude
+    Code khai `http://localhost/callback` còn lúc chạy nó nghe một cổng ngẫu nhiên."""
+    if ru in ds:
+        return True
+    if not la_loopback(ru):
+        return False
+    a = urllib.parse.urlsplit(ru)
+    for u in ds:
+        b = urllib.parse.urlsplit(u)
+        if la_loopback(u) and (a.scheme, a.hostname, a.path or "/") == (b.scheme, b.hostname, b.path or "/"):
+            return True
+    return False
+
+
 async def _kiem_yeu_cau(q) -> dict:
     client = await doc_client(q.get("client_id", ""))
     if not client:
@@ -346,7 +377,7 @@ async def _kiem_yeu_cau(q) -> dict:
     soan = loai_resource(res) == "soan"
     # loopback (Claude Code) qua được tới màn đăng nhập ở cả hai resource; tài khoản HỌC VIÊN bị
     # chặn lúc cấp mã (`_cap_code`) — chỉ giáo viên dùng client loopback.
-    if ru not in client["redirect_uris"] or not redirect_duoc_phep(ru, loopback=True):
+    if not khop_redirect(ru, client["redirect_uris"]) or not redirect_duoc_phep(ru, loopback=True):
         raise LoiTruocRedirect("redirect_uri không khớp client")
     return {"client_id": q.get("client_id"), "redirect_uri": ru, "state": q.get("state", ""),
             "code_challenge": q.get("code_challenge", ""), "method": q.get("code_challenge_method", ""),
@@ -445,7 +476,7 @@ async def nho_ma(req: Request) -> Response:
 
 
 def _tham_code(y: dict, ai: dict) -> dict:
-    code = ky({**ai_cua(ai), "cid": bam(y["client_id"]), "ru": y["redirect_uri"],
+    code = ky({**ai_cua(ai), "cid": bam(y["client_id"]), "cn": str(y.get("ten_client") or "")[:40], "ru": y["redirect_uri"],
                "cc": y["code_challenge"], "res": y["resource"], "scope": y["scope"]}, "code", SONG_MA)
     tham = {"code": code, "iss": issuer()}
     if y["state"]:
@@ -554,7 +585,7 @@ def _cap(m: dict) -> Response:
     refresh token chỉ dùng được đến lần chủ thật refresh kế tiếp, rồi cả hai cùng bị đá ra —
     chủ thật nhập lại mã là xong, kẻ kia thì hết đường."""
     soan = loai_resource(m.get("res")) == "soan" if m.get("res") else m.get("scope") == PHAM_VI_SOAN
-    ton = {k: m[k] for k in ("hv", "gv", "mm", "tk", "cid") if k in m} | {
+    ton = {k: m[k] for k in ("hv", "gv", "mm", "tk", "cid", "cn") if k in m} | {
         "scope": PHAM_VI_SOAN if soan else PHAM_VI, "res": resource_soan() if soan else resource(),
         "fam": m.get("fam") or secrets.token_urlsafe(9)}
     return JSONResponse({"access_token": ky(ton, "access", SONG_ACCESS, aud=resource_soan() if soan else resource()),

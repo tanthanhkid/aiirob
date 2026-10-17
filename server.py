@@ -484,6 +484,9 @@ def trang_dang_nhap_admin(loi="") -> str:
 
 async def trang_admin(req: Request):
     if admin_mo(req.cookies.get(COOKIE_ADMIN)):
+        import trang_onboard
+        if trang_onboard.can_onboard("admin"):          # lần đầu: đi hết các bước onboard đã (Thanh 17/10)
+            return RedirectResponse(trang_onboard.D_AD, 303)
         return _html("admin.html")
     if not os.environ.get("ADMIN_MAT_KHAU"):
         return PlainTextResponse("Trang quản trị chưa bật: đặt ADMIN_MAT_KHAU.", 403)
@@ -558,6 +561,9 @@ async def trang_giao_vien(req: Request):
     import trang_phu
     if req.method == "GET":
         gv = _gv_tu_cookie(req)
+        import trang_onboard
+        if gv and trang_onboard.can_onboard(f"gv:{gv['id']}"):
+            return RedirectResponse(trang_onboard.D_GV, 303)
         return HTMLResponse(trang_phu.gv_trang(gv) if gv else trang_phu.gv_dang_nhap(),
                             headers={"Cache-Control": "no-store"})
     ip = "gv:" + oauth.ip_cua(req)
@@ -674,6 +680,10 @@ class McpApp:
                                headers={"WWW-Authenticate": oauth.thach_thuc(*loi, soan=self.soan)})(scope, receive, send)
             return
         t0 = time.monotonic()
+        try:                                       # onboard: máy chủ xác nhận «đã kết nối» (không để người dùng tự tích)
+            kho.ghi_ket_noi(oauth.khoa_ob(nguoi), oauth.ten_client(nguoi))
+        except Exception as e:                     # ghi hỏng không được chặn lượt học
+            print(json.dumps({"su_kien": "loi_ghi_ket_noi", "loi": str(e)[:200]}), flush=True)
         tok_gv = None
         import mcp_soan
         server = mcp_soan.mcp                      # một bộ tool hợp nhất; vai quyết tool nào chạy được
@@ -748,6 +758,12 @@ def _tuyen():
             Route("/giao-vien/nap-goi", nap_goi_gv, methods=["POST"]),
             # giáo viên dùng cùng khoá ký BI_MAT nên chỉ bật khi đã cấu hình OAuth
             Route("/giao-vien", trang_giao_vien, methods=["GET", "POST"]),
+            # onboard bắt buộc mọi vai (Thanh 17/10): trang_onboard.py
+            Route("/giao-vien/bat-dau", __import__("trang_onboard").giao_vien, methods=["GET", "POST"]),
+            Route("/giao-vien/bat-dau/kiem", __import__("trang_onboard").giao_vien_kiem),
+            Route("/chon-khoa/bat-dau", __import__("trang_onboard").hoc_vien, methods=["GET", "POST"]),
+            Route("/chon-khoa/bat-dau/kiem", __import__("trang_onboard").hoc_vien_kiem),
+            Route("/admin/bat-dau", __import__("trang_onboard").quan_tri, methods=["GET", "POST"]),
             Route("/giao-vien/thoat", thoat_giao_vien),
             # #153: trang web duy nhất của học viên — chọn giáo trình (cùng hàm với MCP select_course)
             Route("/chon-khoa", __import__("trang_chon_khoa").trang, methods=["GET", "POST"]),
