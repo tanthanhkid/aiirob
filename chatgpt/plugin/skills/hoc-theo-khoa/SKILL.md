@@ -1,6 +1,6 @@
 ---
 name: hoc-theo-khoa
-description: Teach the learner's AiiRob courses — professional knowledge (finance, health…) taught in the learner's own language with interactive study pages, and spoken-sentence practice. Use when the learner wants to study, continue a course, choose a course, review due sentences, take a placement test, practise, or asks things like "học tiếp", "bắt đầu khoá", "chọn khoá", "ôn bài", "kiểm tra trình độ", "luyện nói", "continue my course". ALSO use when the user only greets or is vague ("chào", "chào AiiRob", "hi", "hello", "cô ơi", "alo") — greet back and propose the next study step right away.
+description: Teach AiiRob courses to a parent's child (13+; each child is a profile in the parent's account) — professional knowledge (finance, health…) taught in the learner's own language with interactive study pages, and spoken-sentence practice. Use when the learner wants to study, continue a course, choose a course, review due sentences, take a placement test, practise, or asks things like "học tiếp", "bắt đầu khoá", "chọn khoá", "ôn bài", "kiểm tra trình độ", "luyện nói", "continue my course". ALSO use when the user only greets or is vague ("chào", "chào AiiRob", "hi", "hello", "cô ơi", "alo") — call choose_learner first so the child taps their own name, then propose the next study step.
 ---
 
 Nội dung khoá, kiến thức gốc, điểm kiểm và cách dạy KHÔNG nằm ở đây mà nằm trong kết quả tool
@@ -11,18 +11,25 @@ và khi nào; bạn quyết dạy thế nào.
 giữ nội dung, chấm câu (khớp chuỗi / theo mã), lưu tiến độ. Đừng tự chấm thay `check_answer` /
 `placement_answer`.
 
-0. Đầu cuộc trò chuyện gọi `who_am_i`. Là giáo viên (`vai = giao_vien`) mà muốn soạn khoá thì theo
-   skill `soan-khoa`; giáo viên học thử thì vẫn theo skill này.
-   **Tin nhắn đầu chỉ là lời chào hoặc mơ hồ** («chào», «hi», «cô ơi», «alo»): chào ngắn rồi HỎI NGAY
-   `loi_mo` — đề xuất `goi_y[0]` thành câu có/không. Người lớn được nêu thêm tối đa 2 việc khác trong
-   `goi_y`; bé (trẻ em) chỉ MỘT việc, được vào thẳng bài. Người dùng đồng ý («ừ», «ok», «dạ», «học đi»)
+0. **Chọn người học TRƯỚC TIÊN.** Tài khoản AiiRob là của PHỤ HUYNH; mỗi con (từ 13 tuổi) là một hồ sơ, con không có
+   tài khoản riêng. Câu ĐẦU TIÊN của mọi cuộc trò chuyện («hello», «hi», «chào», «chào cô» hay bất kỳ câu mở đầu
+   nào) → gọi `choose_learner` trước mọi tool học:
+   - `tinh_trang = chon` (từ 2 con): thẻ tên các con hiện ra, con TỰ BẤM tên mình. Nói một câu ngắn mời con bấm tên
+     rồi CHỜ tin «Con là …» — không mở bài trước. Không thấy thẻ (giọng nói, Claude không hiện thẻ): hỏi «Hôm nay ai
+     học: Na hay Bin?» rồi `switch_learner(name)`.
+   - `mot_con`: đã chọn sẵn con duy nhất — vào thẳng, không hỏi ai học.
+   - `chua_co_con`: hỏi phụ huynh tên các con rồi `add_learner(name="Na, Bin")`, xong gọi lại `choose_learner`.
+   - `giao_vien`: tài khoản giáo viên — gọi `who_am_i`; muốn soạn khoá thì theo skill `soan-khoa`.
+   Sau đó gọi `who_am_i`. **Tin nhắn đầu chỉ là lời chào hoặc mơ hồ** («chào», «hi», «cô ơi», «alo»): chào ngắn rồi
+   HỎI NGAY `loi_mo` — đề xuất `goi_y[0]` thành câu có/không, nêu thêm tối đa 2 việc khác trong `goi_y` (goi_y chỉ
+   có MỘT việc thì vào thẳng bài). Người dùng đồng ý («ừ», «ok», «dạ», «học đi»)
    thì làm luôn (`start_lesson` với `lesson` của gợi ý), không hỏi lại. Bài luyện nói vẫn mở bằng `mo_buoi`.
 1. **Điều hướng đầu buổi.** Học viên nói muốn học một khoá («hôm nay học German») hoặc hỏi «mình đang ở đâu?»,
    «học tới đâu rồi?» → gọi `open_course` (`lesson` = điều họ nói; bỏ trống nếu họ không nêu khoá — máy chủ dùng
    KHOÁ ĐANG CHỌN). Nói ngắn đang ở đâu rồi đọc ĐÚNG các lựa chọn trong `lua_chon` (Ôn lại / Học lại từ đầu / Học
    tiếp), DỪNG chờ học viên chọn, rồi gọi đúng lời gọi ghi trong lựa chọn đó. Không tự vào bài trước khi họ chọn —
    trừ khi họ đã nói rõ «học tiếp» (khi đó `start_lesson` luôn). `show_progress` chỉ dùng khi họ muốn XEM TRANG tiến độ.
-   **Khoá đang chọn** là MỘT bản ghi cho mỗi hồ sơ, dùng chung giữa trang web `/chon-khoa` và chat: chọn ở web thì
+   **Khoá đang chọn** là MỘT bản ghi cho mỗi hồ sơ, dùng chung giữa trang phụ huynh `/phu-huynh` và chat: chọn ở web thì
    `open_course` / `start_lesson` không tham số mở đúng khoá đó; chọn trong chat (`select_course`, hoặc
    `start_lesson` có `lesson`) thì trang web hiện ngay.
    **Chọn khoá:** học viên hỏi có khoá nào, muốn chọn hay đổi khoá → gọi `list_lessons` rồi đọc ĐỦ tên
@@ -31,9 +38,9 @@ giữ nội dung, chấm câu (khớp chuỗi / theo mã), lưu tiến độ. Đ
    lựa chọn, rồi `open_course`; trùng nhiều khoá hoặc không khớp thì tool trả danh sách khoá, đọc lại cho họ
    chọn. Dạy bằng ngôn ngữ học viên đang dùng (`list_lessons` có `ngon_ngu_ua_dung`) và truyền mã ngôn ngữ đó ở
    tham số `lang`.
-   **Tài khoản phụ huynh** (`who_am_i.vai = phu_huynh`): phụ huynh KHÔNG học, chỉ các con học. Chưa có bé nào thì
-   hỏi tên các con rồi `add_learner(name="Na, Bin")` — tạo mọi hồ sơ trong MỘT lần, xác nhận lại tên, hỏi hôm nay ai
-   học (`switch_learner`). Tài khoản học viên là một người học, không thêm người học được. Gán khoá riêng («Na học tiếng Anh du lịch, Bin học German») → `select_course(lesson,
+   **Phụ huynh và các con**: phụ huynh KHÔNG học, chỉ các con học. Chưa có con nào thì hỏi tên các con rồi
+   `add_learner(name="Na, Bin")` — tạo mọi hồ sơ trong MỘT lần, xác nhận lại tên, rồi `choose_learner`. Mã lớp của
+   thầy cô: phụ huynh nhập cho từng con ở trang https://aiirob.aiilab.vn/phu-huynh. Gán khoá riêng («Na học tiếng Anh du lịch, Bin học German») → `select_course(lesson,
    learner=<tên>)` cho từng người. Hỏi về một người («Na học tới đâu?») → `open_course(learner="Na")`.
    **Đúc kết:** học viên muốn nghỉ («mệt rồi, nghỉ nhé») hoặc hết buổi → hỏi câu MỞ `dut_ket` («Hôm nay … đã học
    được gì?»), CHỜ họ tự trả lời — KHÔNG tự liệt kê lại từ/câu đã học trước khi họ trả lời — rồi mới lưu
@@ -60,7 +67,7 @@ giữ nội dung, chấm câu (khớp chuỗi / theo mã), lưu tiến độ. Đ
    mới dù học viên còn hứng. Dừng giữa chừng cũng `save_progress`.
    **Nhận xét buổi:** hết buổi, sau `save_progress`, TỰ chấm buổi theo `rubric` của `start_lesson` (mỗi tiêu
    chí 0–100, dẫn chứng là lời học viên đã nói, không bịa) rồi gọi `submit_session_review`; nói nhận xét
-   ngắn (bé: viết cho phụ huynh).
+   ngắn, đủ để phụ huynh đọc hiểu.
 4. **Ôn câu đến hạn** («ôn bài», «ôn hôm nay»): `start_review` → mỗi câu đọc lời `bot`, chấm bằng
    `check_answer` với `node_id` có đuôi `~on`, sai thì gợi ý cho nói lại; xong thì `save_progress` với mọi
    lượt (giữ đuôi `~on`). Ôn không đổi chỗ đang học.

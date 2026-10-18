@@ -46,23 +46,11 @@ def test_phu_huynh_khong_hoc_cac_con_hoc_qua_mcp(ung_dung):
             r = await tool(c, tok, "open_course", {"lesson": "German"})
             t = r["content"][0]["text"]
             assert "Tài khoản có 2 hồ sơ (Bin, Bé Na)" in t or "Tài khoản có 2 hồ sơ (Bé Na, Bin)" in t
-            assert "Chị Lan" not in t and "Hôm nay ai học?" in t
+            assert "Chị Lan" not in t and "choose_learner" in t
             assert (await tool(c, tok, "switch_learner", {"name": "Lan"}))["isError"]       # phụ huynh không là người học
             assert _sc(await tool(c, tok, "switch_learner", {"name": "na"}))["dang_hoc"] == "Bé Na"
             o = _sc(await tool(c, tok, "open_course", {"lesson": "German"}))
             assert o["hoc_vien"] == "Bé Na" and "ngày 2/3" in o["dang_o"]
-    chay(f())
-
-
-def test_hoc_vien_khong_them_nguoi_hoc(ung_dung):
-    async def f():
-        async with khach(ung_dung) as c:
-            tok = (await lay_token(c, ma_cua("Anh Minh")))[0]["access_token"]
-            ds = _sc(await tool(c, tok, "list_learners"))
-            assert [h["ten"] for h in ds["ho_so"]] == ["Anh Minh"]
-            r = await tool(c, tok, "add_learner", {"name": "Bé Bông"})
-            assert r["isError"] and "HỌC VIÊN" in r["content"][0]["text"] and "phụ huynh" in r["content"][0]["text"]
-            assert (await tool(c, tok, "who_am_i"))["structuredContent"]["vai"] == "hoc_vien"
     chay(f())
 
 
@@ -85,50 +73,13 @@ def test_ho_so_dung_chung_quyen_cua_chu(ung_dung):
     assert next(d for d in kho.bang_hv() if d["id"] == chu["id"])["phu_huynh"]
 
 
-def test_chuyen_tai_khoan_cu_co_con_thanh_phu_huynh_khong_mat_ket_noi(ung_dung):
-    """Tài khoản trước 18/10: vai «hoc_vien», bản ghi có `ho_so` nhưng chưa có cờ. Token ChatGPT cấp TRƯỚC khi chuyển
-    vẫn dùng được sau khi chuyển (không đổi ID, không đổi mật khẩu ⇒ dấu `dau_tk` giữ nguyên)."""
-    dn = ma_cua("Chị Hoa")
-    chu = hv_cua(dn)
-    na = kho.them_ho_so(chu, "Bé Na")
-    d = kho.doc_hv(chu)
-    d.pop("phu_huynh")                                         # giả dữ liệu cũ: chưa có cờ, tài khoản vẫn ghi «hoc_vien»
-    kho._ghi_json(kho._p_hv(chu), d)
-    tk = kho.doc_tk(dn)
-    tk["vai"] = "hoc_vien"
-    kho._ghi_json(kho._p_tk(dn), tk)
-    cu = ma_cua("Anh Một")                                     # tài khoản cũ không con: vẫn là học viên
-    ob_con = ma_cua("Mẹ Bống")                                 # chưa thêm bé nhưng onboard đã chọn «cho con học»
-    kho.sua_ob(f"hv:{hv_cua(ob_con)}", ai_hoc="con")
-    d = kho.doc_hv(hv_cua(ob_con))
-    d.pop("phu_huynh", None)
-    kho._ghi_json(kho._p_hv(hv_cua(ob_con)), d)
-    assert kho.la_phu_huynh(chu)                               # luật lười: có con là phụ huynh, kể cả trước khi chuyển
-
-    async def f():
-        async with khach(ung_dung) as c:
-            tok = (await lay_token(c, dn))[0]["access_token"]
-            assert _sc(await tool(c, tok, "list_learners"))["ho_so"][0]["ten"] == "Bé Na"
-            ra = kho.chuyen_phu_huynh()
-            assert set(ra) == {chu, hv_cua(ob_con)}
-            assert kho.doc_tk(dn)["vai"] == "phu_huynh" and kho.doc_hv(chu)["phu_huynh"] is True
-            assert kho.doc_tk(cu)["vai"] == "hoc_vien" and not kho.la_phu_huynh(hv_cua(cu))
-            assert kho.chuyen_phu_huynh() == []                # chạy lại vô hại
-            import oauth
-            oauth._MA_RAM.clear()
-            r = await tool(c, tok, "list_learners")             # token cũ vẫn chạy: không bị đá ra
-            assert not r.get("isError") and [h["id"] for h in r["structuredContent"]["ho_so"]] == [na["id"]]
-            assert kho.ho_so_dang(chu) == na["id"]
-    chay(f())
-
-
 def test_trang_phu_huynh_xem_moi_con_khong_doi_be_dang_hoc(ung_dung):
     """Lỗi 1 (Thanh 18/10): xem tiến độ một con trên web từng đổi luôn bé đang học trong ChatGPT (`chon_ho_so`)."""
     dn = ma_ph("Chị Hoa")
     chu = hv_cua(dn)
     with _tc(ung_dung) as tc:
         r = tc.get("/phu-huynh")
-        assert "Đăng nhập phụ huynh" in r.text and 'href="/chon-khoa"' in r.text
+        assert "Phụ huynh đăng nhập" in r.text and 'href="/chon-khoa"' not in r.text and "Tôi là giáo viên" in r.text
         r = tc.post("/phu-huynh", data={"buoc": "tk", "ten_dn": dn, "mat_khau": MK}, follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"] == "/phu-huynh"
         assert "Chưa có con nào" in tc.get("/phu-huynh").text
@@ -147,33 +98,23 @@ def test_trang_phu_huynh_xem_moi_con_khong_doi_be_dang_hoc(ung_dung):
         assert kho.ho_so_dang(chu) == na["id"]                 # xem cũng không đổi
         assert tc.post("/phu-huynh", data={"buoc": "chon", "hv": chu, "ma": "EN-KS"}).status_code == 400   # không phải con
         assert tc.post("/phu-huynh", data={"buoc": "chon", "hv": "hv-khac", "ma": "EN-KS"}).status_code == 400
-        # phụ huynh mở trang học viên → tự chuyển sang trang phụ huynh
+        # link cũ trang học viên → trang phụ huynh
         r = tc.get("/chon-khoa", follow_redirects=False)
-        assert r.status_code == 303 and r.headers["location"] == "/phu-huynh?nham=1"
-        assert "đã chuyển bạn sang trang phụ huynh" in tc.get("/phu-huynh?nham=1").text
+        assert r.status_code == 303 and r.headers["location"] == "/phu-huynh"
 
 
 def test_vao_nham_cua_tu_chuyen(ung_dung):
-    """Câu 2 = ok: đăng nhập nhầm cửa (mật khẩu đúng) thì sang đúng trang của vai đó, không báo lỗi."""
-    hv, ph = ma_cua("Bé Tôm"), ma_ph("Mẹ Tôm")
+    """Phụ huynh đăng nhập ở cửa giáo viên (mật khẩu đúng) → sang trang phụ huynh; /dang-nhap chỉ còn phụ huynh + lối nhỏ giáo viên."""
+    ph = ma_ph("Mẹ Tôm")
     with _tc(ung_dung) as tc:
-        r = tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": ph, "mat_khau": MK}, follow_redirects=False)
-        assert r.headers["location"] == "/phu-huynh?nham=1"
-        tc.post("/phu-huynh", data={"buoc": "thoat"})
-        r = tc.post("/phu-huynh", data={"buoc": "tk", "ten_dn": hv, "mat_khau": MK}, follow_redirects=False)
-        assert r.headers["location"] == "/chon-khoa?nham=1"
-        assert "đã chuyển bạn sang trang học viên" in tc.get("/chon-khoa?nham=1").text
-        assert tc.get("/phu-huynh", follow_redirects=False).headers["location"] == "/chon-khoa?nham=1"
-        tc.post("/chon-khoa", data={"buoc": "thoat"})
+        r = tc.get("/dang-nhap").text
+        assert "Phụ huynh đăng nhập" in r and 'href="/giao-vien">Tôi là giáo viên' in r and "Học viên" not in r
         r = tc.post("/giao-vien", data={"ten_dn": ph, "mat_khau": MK}, follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"] == "/phu-huynh?nham=1"
+        assert tc.get("/dang-nhap", follow_redirects=False).headers["location"] == "/phu-huynh"   # đã đăng nhập
+        tc.post("/phu-huynh", data={"buoc": "thoat"})
         r = tc.post("/giao-vien", data={"ten_dn": ph, "mat_khau": "sai-sai"}, follow_redirects=False)
         assert r.status_code == 401 and "Sai tên đăng nhập hoặc mật khẩu" in r.text
-        r = tc.get("/dang-nhap").text                           # màn «Bạn là…» 3 thẻ, mỗi thẻ một câu
-        for ten, mo, duong in (("Học viên", "Tôi tự học trong ChatGPT hoặc Claude.", "/chon-khoa"),
-                               ("Phụ huynh", "Tôi cho con học và muốn xem con học tới đâu.", "/phu-huynh"),
-                               ("Giáo viên", "Tôi soạn khoá và theo dõi lớp.", "/giao-vien")):
-            assert f"<b>{ten}</b><small>{mo}</small>" in r and f'href="{duong}"' in r
 
 
 def test_giao_vien_thay_con_cua_phu_huynh_khi_quan_tri_gan_lop(ung_dung):
@@ -186,7 +127,7 @@ def test_giao_vien_thay_con_cua_phu_huynh_khi_quan_tri_gan_lop(ung_dung):
     kho.tao_lop("Lớp khác", ["EN-T"], so_cho=10)
     chu = hv_cua(ma_ph("Mẹ Na"))
     na = kho.them_ho_so(chu, "Bé Na")
-    hv = hv_cua(ma_cua("Anh Ba"))                              # học viên do quản trị tạo, không vào bằng mã lớp
+    hv = hv_cua(ma_cua("Anh Ba"))                              # con duy nhất của một tài khoản phụ huynh khác
     assert so_lieu_kt.tien_do_lop(lop["ma"]) == []
     assert "Bé Na" not in trang_phu.gv_trang(kho.doc_gv(gv["ma"]))
     try:

@@ -510,7 +510,7 @@ async def _khong_co(req: Request, exc=None):
     return HTMLResponse(t._khung(
         f'<div class="trong" style="margin-top:8px">{gd.robot("nghi", 96)}<b>Không có trang này</b>'
         '<p>Đường dẫn có thể gõ nhầm hoặc trang đã đổi chỗ. Chọn nơi bạn muốn đến:</p></div>'
-        '<a class="nut" href="/chon-khoa">Trang học viên</a>'
+        '<a class="nut" href="/phu-huynh">Trang phụ huynh</a>'
         '<a class="nut nut-phu" href="/giao-vien">Trang giáo viên</a>'
         '<p class="ghi">Cần giúp? <a href="/huong-dan">Hướng dẫn &amp; hỏi đáp</a> · Hotline 0707 678 469</p>', tab="Không có trang"),
         404)
@@ -583,7 +583,7 @@ async def ws_admin(ws: WebSocket):
 def trang_cu(req):
     """Link cũ `/hoc`, `/v/<mã>` (trang học giọng nói, gỡ #153) → trang chọn giáo trình khi có OAuth, không
     thì landing. Không 500, không lộ mã: phần mã của `/v/<mã>` bị bỏ."""
-    return RedirectResponse("/chon-khoa" if os.environ.get("BASE_URL") and os.environ.get("BI_MAT") else "/", 302)
+    return RedirectResponse("/phu-huynh" if os.environ.get("BASE_URL") and os.environ.get("BI_MAT") else "/", 302)
 
 
 # ---------------------------------------------------------------- trang phụ: pháp lý, giáo viên, xem thử widget
@@ -633,7 +633,7 @@ async def trang_giao_vien(req: Request):
     if f.get("ten_dn"):                              # #42: tài khoản + mật khẩu
         tk = kho.dang_nhap_tk(str(f.get("ten_dn")), str(f.get("mat_khau", "")))
         if tk and tk.get("vai") != "giao_vien":
-            # Vào nhầm cửa (Thanh 18/10): mật khẩu ĐÚNG của học viên/phụ huynh → đăng nhập và chuyển sang trang đúng vai.
+            # Vào nhầm cửa (Thanh 18/10): mật khẩu ĐÚNG của phụ huynh → đăng nhập và chuyển sang trang đúng vai.
             # Mật khẩu đã đúng nên chuyển không lộ gì; sai thì vẫn một lời chung như trước.
             import trang_chon_khoa
             ai = {"hv": tk.get("hv"), "mm": oauth.dau_tk(tk), "tk": tk["ten_dang_nhap"]}
@@ -645,7 +645,7 @@ async def trang_giao_vien(req: Request):
     if not gv or gv.get("trang_thai") != "hoat_dong":
         oauth.ghi_sai(ip)
         if f.get("ten_dn"):
-            # Một lời cho cả "sai mật khẩu" lẫn "tài khoản học viên": tách ra là lộ mật khẩu học viên đúng
+            # Một lời cho cả "sai mật khẩu" lẫn "tài khoản phụ huynh": tách ra là lộ mật khẩu phụ huynh đúng
             return HTMLResponse(trang_phu.gv_dang_nhap("Sai tên đăng nhập hoặc mật khẩu giáo viên.",
                                                        ten_dn=str(f.get("ten_dn")), cho="tk"), 401)
         return HTMLResponse(trang_phu.gv_dang_nhap("Mã giáo viên không đúng.", cho="ma", ma=str(f.get("ma", ""))), 401)
@@ -838,6 +838,9 @@ def _tuyen():
             Route("/phu-huynh/bat-dau", __import__("trang_onboard").phu_huynh, methods=["GET", "POST"]),
             Route("/phu-huynh/bat-dau/kiem", __import__("trang_onboard").phu_huynh_kiem),
             Route("/dang-nhap", __import__("trang_phu_huynh").chon_vai),
+            # Google / Facebook (Thanh 18/10 tối) — bật theo env, thiếu env thì 404 và nút ẩn
+            Route("/dang-nhap/{nha:str}", __import__("dang_nhap_mxh").bat_dau),
+            Route("/dang-nhap/{nha:str}/ve", __import__("dang_nhap_mxh").ve),
             # thu tiền theo tháng qua SePay (thu_tien.py) — mặc định TẮT, thiếu env thì trang ghi «sắp mở»
             Route("/thanh-toan", __import__("trang_thanh_toan").trang, methods=["GET", "POST"]),
             Route("/thanh-toan/don/{ma}", __import__("trang_thanh_toan").trang_don_get),

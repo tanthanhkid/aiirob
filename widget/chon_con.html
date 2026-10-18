@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AiiRob — chọn người học</title>
+<style>
+/* =====================================================================================
+   AiiRob · thẻ chọn người học đầu buổi (MCP Apps widget, Thanh 18/10 tối). Dữ liệu = structuredContent của tool
+   choose_learner. Con bấm tên mình → widget gọi switch_learner(name=<id>) rồi gửi «Con là <tên>…» vào khung chat.
+   Không gọi mạng (CSP rỗng). Mọi chữ từ dữ liệu đi qua textContent, không innerHTML. Tối ưu điện thoại: thẻ cao ≥ 72px.
+   ===================================================================================== */
+:root {
+  color-scheme: light;
+  --bg: var(--color-background-primary, #FFF9F1);
+  --card: var(--color-background-primary, #FFFFFF);
+  --line: var(--color-border-tertiary, #E9EAF0);
+  --ink: var(--color-text-primary, #0B1F3B);
+  --ink-2: var(--color-text-secondary, #475467);
+  --ai: #5443D6; --ai-bg: #EEEAFE; --ai-sang: #8B7CF6;
+  --ok: #167357; --ok-bg: #E9F8F2;
+  --do: #B43A3A; --do-bg: #FDECEC;
+  --font: ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: var(--color-background-primary, #0E1420); --card: var(--color-background-primary, #161E2E);
+    --line: var(--color-border-tertiary, #2A3650); --ink: var(--color-text-primary, #E8ECF4); --ink-2: var(--color-text-secondary, #B6BFCE);
+    --ai: #B4A9FF; --ai-bg: rgba(180,169,255,.14); --ok: #4FD1A5; --ok-bg: rgba(79,209,165,.12); --do: #FF9C94; --do-bg: rgba(255,107,95,.14);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: var(--color-background-primary, #0E1420); --card: var(--color-background-primary, #161E2E);
+  --line: var(--color-border-tertiary, #2A3650); --ink: var(--color-text-primary, #E8ECF4); --ink-2: var(--color-text-secondary, #B6BFCE);
+  --ai: #B4A9FF; --ai-bg: rgba(180,169,255,.14); --ok: #4FD1A5; --ok-bg: rgba(79,209,165,.12); --do: #FF9C94; --do-bg: rgba(255,107,95,.14);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; color: var(--ink); font-family: var(--font); }
+#app { padding: 16px; max-width: 560px; margin: 0 auto; }
+.dau { display: flex; align-items: center; gap: 8px; font: 800 14px var(--font); color: var(--ai); letter-spacing: .02em; }
+.dau .cham { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, var(--ai), var(--ai-sang)); }
+h1 { font-size: 24px; line-height: 1.25; margin: 8px 0 4px; }
+p.phu { margin: 0 0 14px; color: var(--ink-2); font-size: 16px; line-height: 1.45; }
+.ds { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+button.ten {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 12px 16px;
+  border: 2px solid var(--line); border-radius: 18px; background: var(--card); color: var(--ink);
+  font: 800 24px var(--font); text-align: left; cursor: pointer; transition: transform .08s, border-color .15s, background .15s;
+}
+button.ten:hover { border-color: var(--ai); background: var(--ai-bg); }
+button.ten:active { transform: scale(.98); }
+button.ten:focus-visible { outline: 3px solid var(--ai); outline-offset: 2px; }
+button.ten[disabled] { opacity: .55; cursor: default; }
+button.ten.chon { opacity: 1; border-color: var(--ai); background: var(--ai-bg); }
+.vong { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--ai), var(--ai-sang)); color: #fff; font-size: 22px; }
+.chu { display: flex; flex-direction: column; min-width: 0; }
+.chu small { font: 600 13px var(--font); color: var(--ink-2); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bao { margin-top: 14px; padding: 12px 14px; border-radius: 12px; font-size: 16px; line-height: 1.4; }
+.bao.ok { background: var(--ok-bg); color: var(--ok); font-weight: 700; }
+.bao.loi { background: var(--do-bg); color: var(--do); }
+label { display: block; font-weight: 700; margin: 4px 0 6px; }
+input.o { width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px;
+  font: 600 18px var(--font); background: var(--card); color: var(--ink); }
+input.o:focus { outline: none; border-color: var(--ai); }
+button.chinh { width: 100%; min-height: 52px; margin-top: 12px; border: 0; border-radius: 14px; background: var(--ai); color: #fff;
+  font: 800 18px var(--font); cursor: pointer; }
+button.chinh[disabled] { opacity: .6; }
+.cho { color: var(--ink-2); font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="app"><p class="cho">Đang mở…</p></div>
+<script>
+(function () {
+  "use strict";
+  var app = document.getElementById("app"), root = document.documentElement;
+  var CO_CHA = window.parent && window.parent !== window;
+  var soId = 0, choTraLoi = {}, daKetNoi = false, daVe = false, dangGui = false, ngucanh = {};
+
+  function e(tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = String(text); return x; }
+  function mang(x) { return Array.isArray(x) ? x : []; }
+
+  // ---------- giao thức: MCP Apps (postMessage) + dự phòng window.openai (giống tien_do.html)
+  function gui(m) { if (CO_CHA) window.parent.postMessage(Object.assign({ jsonrpc: "2.0" }, m), "*"); }
+  function yeuCau(method, params, ms) {
+    return new Promise(function (ok, hong) {
+      if (!CO_CHA) { hong(new Error("không có host")); return; }
+      var id = ++soId;
+      var hen = setTimeout(function () { delete choTraLoi[id]; hong(new Error("hết giờ")); }, ms || 10000);
+      choTraLoi[id] = { ok: function (r) { clearTimeout(hen); ok(r); }, hong: function (x) { clearTimeout(hen); hong(x); } };
+      gui({ id: id, method: method, params: params || {} });
+    });
+  }
+  function goiTool(name, args) {
+    if (daKetNoi) return yeuCau("tools/call", { name: name, arguments: args }, 30000);
+    var oa = window.openai;
+    if (oa && typeof oa.callTool === "function") return Promise.resolve(oa.callTool(name, args));
+    return Promise.reject(new Error("không gọi được tool"));
+  }
+  function guiTin(text) {
+    if (daKetNoi) return yeuCau("ui/message", { role: "user", content: [{ type: "text", text: text }] }, 30000);
+    var oa = window.openai;
+    if (oa && typeof oa.sendFollowUpMessage === "function") return Promise.resolve(oa.sendFollowUpMessage({ prompt: text }));
+    return Promise.reject(new Error("không gửi được"));
+  }
+  function layStructured(r) {
+    if (!r || typeof r !== "object") return null;
+    if (r.structuredContent && typeof r.structuredContent === "object") return r.structuredContent;
+    if (r.result && r.result.structuredContent) return r.result.structuredContent;
+    return null;
+  }
+  function loiCua(r) { return r && (r.isError || (r.result && r.result.isError)); }
+
+  // ---------- vẽ
+  function dau(tieuDe, phu) {
+    var k = [];
+    var d = e("div", "dau"); d.appendChild(e("span", "cham")); d.appendChild(e("span", null, "AiiRob")); k.push(d);
+    k.push(e("h1", null, tieuDe));
+    if (phu) k.push(e("p", "phu", phu));
+    return k;
+  }
+  function bao(loai, chu) { var b = e("div", "bao " + loai, chu); b.setAttribute("role", loai === "loi" ? "alert" : "status"); return b; }
+
+  function veChon(ds, dangChon) {
+    var kids = dau("Ai đang học hôm nay?", "Bấm vào tên của con nhé.");
+    var luoi = e("div", "ds");
+    ds.forEach(function (c) {
+      var b = e("button", "ten"); b.type = "button"; b.setAttribute("data-id", c.id);
+      var v = e("span", "vong", c.chu_cai || (c.ten || "?").charAt(0).toUpperCase()); v.setAttribute("aria-hidden", "true");
+      var chu = e("span", "chu"); chu.appendChild(e("span", null, c.ten));
+      if (c.khoa) chu.appendChild(e("small", null, c.khoa));
+      b.appendChild(v); b.appendChild(chu);
+      b.addEventListener("click", function () { chon(c, ds); });
+      if (dangChon) { b.disabled = true; if (dangChon === c.id) b.className = "ten chon"; }
+      luoi.appendChild(b);
+    });
+    kids.push(luoi);
+    return kids;
+  }
+
+  function chon(c, ds) {
+    if (dangGui) return;
+    dangGui = true;
+    var kids = veChon(ds, c.id); kids.push(bao("ok", "Đang mở bài cho " + c.ten + "…"));
+    app.replaceChildren.apply(app, kids);
+    goiTool("switch_learner", { name: c.id }).then(function (r) {
+      if (loiCua(r)) throw new Error("đổi hồ sơ lỗi");
+      var kids2 = veChon(ds, c.id); kids2.push(bao("ok", "Chào " + c.ten + "! Bắt đầu thôi."));
+      app.replaceChildren.apply(app, kids2);
+      return guiTin("Con là " + c.ten + ". Bắt đầu học nhé!");
+    }).catch(function () {
+      dangGui = false;
+      var kids3 = veChon(ds, ""); kids3.push(bao("loi", "Chưa chọn được. Con gõ tên mình vào khung chat nhé: «Con là " + c.ten + "»."));
+      app.replaceChildren.apply(app, kids3);
+    });
+  }
+
+  function veThem(d, loi) {
+    var kids = dau("Chào " + (d.phu_huynh || "phụ huynh") + "!", "Tài khoản chưa có tên con nào. Nhập tên các con — mỗi con một hồ sơ, tiến độ riêng.");
+    var f = e("form");
+    var l = e("label", null, "Tên các con (cách nhau dấu phẩy)"); l.htmlFor = "ten-con";
+    var o = e("input", "o"); o.id = "ten-con"; o.maxLength = 200; o.placeholder = "VD: Na, Bin"; o.required = true;
+    var b = e("button", "chinh", "Thêm"); b.type = "submit";
+    f.appendChild(l); f.appendChild(o); f.appendChild(b);
+    f.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var ten = (o.value || "").trim();
+      if (!ten || dangGui) return;
+      dangGui = true; b.disabled = true; b.textContent = "Đang thêm…";
+      goiTool("add_learner", { name: ten }).then(function (r) {
+        dangGui = false;
+        var sc = layStructured(r);
+        if (loiCua(r) || !sc) throw new Error("lỗi");
+        var ds = mang(sc.ho_so).map(function (h) { return { id: h.id, ten: h.ten, chu_cai: (h.ten || "?").charAt(0).toUpperCase(), khoa: "" }; });
+        if (ds.length > 1) { app.replaceChildren.apply(app, veChon(ds, "")); }
+        else { app.replaceChildren.apply(app, dau("Đã thêm " + (ds[0] ? ds[0].ten : ten), "Bắt đầu học thôi!")); }
+        return guiTin("Đã thêm tên các con: " + ten + ".");
+      }).catch(function () {
+        dangGui = false;
+        app.replaceChildren.apply(app, veThem(d, "Chưa thêm được. Gõ tên các con vào khung chat nhé."));
+      });
+    });
+    kids.push(f);
+    if (loi) kids.push(bao("loi", loi));
+    return kids;
+  }
+
+  function ve(d) {
+    if (!d || typeof d !== "object" || !d.tinh_trang) return false;
+    var ds = mang(d.con), kids;
+    if (d.tinh_trang === "chon") kids = veChon(ds, "");
+    else if (d.tinh_trang === "chua_co_con") kids = veThem(d, "");
+    else if (d.tinh_trang === "mot_con" && ds[0]) {
+      kids = dau("Chào " + ds[0].ten + "!", ds[0].khoa ? "Khoá đang học: " + ds[0].khoa + "." : "Bắt đầu học thôi.");
+    } else kids = dau("Học thử", "Chế độ học thử của giáo viên — không cần chọn người học.");
+    app.replaceChildren.apply(app, kids);
+    daVe = true;
+    return true;
+  }
+
+  // ---------- giao diện host: theme + kích thước
+  var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  function apDungNguCanh() {
+    var theme = ngucanh.theme;
+    if (theme !== "light" && theme !== "dark") {
+      var oa = window.openai && window.openai.theme;
+      theme = oa === "dark" || oa === "light" ? oa : (mq && mq.matches ? "dark" : "light");
+    }
+    root.setAttribute("data-theme", theme);
+  }
+  function nhanKetQua(kq) {
+    var sc = layStructured(kq);
+    if (sc && ve(sc)) return;
+    if (!daVe && kq && kq.isError) {
+      var t = "";
+      mang(kq.content).forEach(function (c) { if (c && c.type === "text" && c.text) t += (t ? " " : "") + c.text; });
+      app.replaceChildren(e("p", "cho", t || "Chưa mở được thẻ chọn người học."));
+    }
+  }
+  window.addEventListener("message", function (ev) {
+    if (ev.source !== window.parent) return;
+    var m = ev.data;
+    if (!m || typeof m !== "object" || m.jsonrpc !== "2.0") return;
+    if (typeof m.method === "string") {
+      var p = m.params || {};
+      if (m.id !== undefined && m.id !== null) {
+        if (m.method === "ping" || m.method === "ui/resource-teardown") gui({ id: m.id, result: {} });
+        else gui({ id: m.id, error: { code: -32601, message: "Method not found: " + m.method } });
+      } else if (m.method === "ui/notifications/tool-result") nhanKetQua(p);
+      else if (m.method === "ui/notifications/host-context-changed") {
+        for (var k in p) if (Object.prototype.hasOwnProperty.call(p, k)) ngucanh[k] = p[k];
+        apDungNguCanh();
+      }
+      return;
+    }
+    if (m.id !== undefined && Object.prototype.hasOwnProperty.call(choTraLoi, m.id)) {
+      var c = choTraLoi[m.id]; delete choTraLoi[m.id];
+      if (m.error) c.hong(new Error("lỗi")); else c.ok(m.result || {});
+    }
+  });
+  function thuOpenAI() {
+    var oa = window.openai;
+    if (!oa) return;
+    if (!daKetNoi && !ngucanh.theme) apDungNguCanh();
+    var o = oa.toolOutput;
+    var sc = o && (o.structuredContent && typeof o.structuredContent === "object" ? o.structuredContent : o);
+    if (sc && !daVe) ve(sc);
+  }
+  var daGui = "";
+  function batDoKichThuoc() {
+    if (typeof ResizeObserver !== "function") return;
+    var hen = null;
+    function doNgay() {
+      hen = null;
+      var r = app.getBoundingClientRect(), w = Math.ceil(r.width), h = Math.ceil(r.height);
+      if (w + "x" + h === daGui) return;
+      daGui = w + "x" + h;
+      gui({ method: "ui/notifications/size-changed", params: { width: w, height: h } });
+    }
+    new ResizeObserver(function () { if (hen) clearTimeout(hen); hen = setTimeout(doNgay, 80); }).observe(app);
+    doNgay();
+  }
+
+  apDungNguCanh();
+  thuOpenAI();
+  window.addEventListener("openai:set_globals", thuOpenAI);
+  if (CO_CHA) {
+    yeuCau("ui/initialize", { appInfo: { name: "aiirob-chon-con", version: "1" }, appCapabilities: {}, protocolVersion: "2026-01-26" }, 10000)
+      .then(function (kq) {
+        daKetNoi = true;
+        ngucanh = (kq && kq.hostContext && typeof kq.hostContext === "object") ? kq.hostContext : {};
+        apDungNguCanh();
+        gui({ method: "ui/notifications/initialized", params: {} });
+        batDoKichThuoc();
+      })
+      .catch(function () { thuOpenAI(); });
+  }
+  window.__aiirobVe = ve;          // cho host thử (widget/host_gia.html) và test
+})();
+</script>
+</body>
+</html>

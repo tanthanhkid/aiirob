@@ -505,7 +505,7 @@ async def uy_quyen(req: Request) -> Response:
             ghi_sai(ip)
             ghi_sai("tk-ip:" + ip)
             ghi_sai("tk:" + ten_dn)
-            return HTMLResponse(trang.nhap_ma(y, loi="Sai tên đăng nhập hoặc mật khẩu.", ten_dn=ten_dn, cho="tk",
+            return HTMLResponse(trang.nhap_ma(y, loi="Sai email/số điện thoại hoặc mật khẩu.", ten_dn=ten_dn, cho="tk",
                                               nho=nho), 400)
         ai = {("gv" if tk["vai"] == "giao_vien" else "hv"): tk.get("gv") or tk.get("hv"),
               "mm": dau_tk(tk), "tk": tk["ten_dang_nhap"]}
@@ -513,23 +513,20 @@ async def uy_quyen(req: Request) -> Response:
             return HTMLResponse(trang.nhap_ma(y, loi="Tài khoản đang bị khoá.", ten_dn=ten_dn, cho="tk", nho=nho), 403)
         return _cap_code(y, ai)
 
-    if buoc == "lop":
-        # L2: tự vào lớp bằng mã lớp, tự đặt tên đăng nhập + mật khẩu (mã học viên bỏ hẳn 18/10). Tính vào CÙNG bộ
-        # đếm dò mã — mã lớp cũng là thứ đoán được.
-        giu = {"ma_lop": q.get("ma_lop", ""), "ten": q.get("ten", ""), "ten_dn": q.get("ten_dn", "")}
-        ai, ly_do, ten = vao_lop_tk(q, ip)
-        if not ai:
-            return HTMLResponse(trang.nhap_ma(y, loi=ly_do, cho="lop", nho=nho, giu=giu), 400)
-        url = y["redirect_uri"] + ("&" if "?" in y["redirect_uri"] else "?") + urllib.parse.urlencode(_tham_code(y, ai))
-        # Không chuyển thẳng về ChatGPT: học viên phải THẤY tên đăng nhập một lần, không thì lần sau
-        # (trình duyệt khác, trang web) họ không nhớ mình đăng nhập bằng gì.
-        return dat_nho(HTMLResponse(trang.da_vao_lop(ten, ai["tk"], url), headers={"Cache-Control": "no-store"}), ai)
+    if buoc == "dang_ky":
+        # Thanh 18/10 tối: phụ huynh ĐĂNG KÝ NGAY trong luồng kết nối của ChatGPT/Claude (kho ChatGPT từ chối app bắt người
+        # dùng đăng ký ở nơi khác). Trần đăng ký theo IP chống tạo tài khoản hàng loạt.
+        giu = {"ten": q.get("ten", ""), "dinh_danh": q.get("dinh_danh", "")}
+        tk, ly_do = dang_ky_tk(q, ip)
+        if not tk:
+            return HTMLResponse(trang.nhap_ma(y, loi=ly_do, cho="dk", nho=nho, giu=giu), 400)
+        return _cap_code(y, {"hv": tk["hv"], "mm": dau_tk(tk), "tk": tk["ten_dang_nhap"]})
 
     # đường lui: mã giáo viên (10 ký tự). Mã học viên (8 ký tự) đã bỏ hẳn (Thanh 18/10 câu 5).
     ma = str(q.get("ma", ""))
     if len(kho.chuan_ma(ma)) == 8:
-        return HTMLResponse(trang.nhap_ma(y, loi="Mã học viên không còn dùng. Đăng nhập bằng tên đăng nhập và mật khẩu; "
-                                                 "chưa có thì hỏi thầy cô hoặc AiiLab.", cho="ma", nho=nho, giu={"ma": ma}), 400)
+        return HTMLResponse(trang.nhap_ma(y, loi="Mã học viên không còn dùng. Phụ huynh đăng nhập hoặc đăng ký bằng email / số điện thoại; "
+                                                 "con học bằng hồ sơ trong tài khoản phụ huynh.", cho="ma", nho=nho, giu={"ma": ma}), 400)
     gv = kho.doc_gv(ma) if len(kho.chuan_ma(ma)) == 10 else None
     if gv and gv.get("trang_thai") == "hoat_dong":
         return _cap_code(y, {"gv": gv["id"], "mm": dau_ma(gv["ma"])})
@@ -537,20 +534,19 @@ async def uy_quyen(req: Request) -> Response:
     return HTMLResponse(trang.nhap_ma(y, loi="Mã giáo viên không đúng", cho="ma", nho=nho, giu={"ma": ma}), 400)
 
 
-def vao_lop_tk(f, ip: str) -> tuple[dict | None, str, str]:
-    """Vào lớp bằng mã lớp + tự đặt tài khoản (dùng chung /authorize và web /chon-khoa). → (danh tính | None, lý do, tên).
-    Bấm đúp cùng `lan`: `kho.vao_lop` trả lại đúng người vừa tạo, tài khoản đã có và trỏ đúng người đó thì dùng luôn."""
-    ten_dn = kho.chuan_ten_dn(str(f.get("ten_dn", "")))
-    hv_moi, ly_do = kho.vao_lop(str(f.get("ma_lop", "")), str(f.get("ten", "")), str(f.get("lan", "")),
-                                ten_dn=ten_dn, mat_khau=str(f.get("mat_khau", "")))
-    if not hv_moi:
-        if ly_do == "Mã lớp không đúng":
-            ghi_sai(ip, "lop:" + kho.chuan_ma(str(f.get("ma_lop", ""))))
-        return None, ly_do, ""
-    tk = kho.doc_tk(ten_dn)
-    if not tk or tk.get("hv") != hv_moi["id"]:
-        return None, "Lần bấm trước đang được xử lý. Chờ vài giây rồi đăng nhập bằng tên vừa đặt.", ""
-    return {"hv": hv_moi["id"], "mm": dau_tk(tk), "tk": tk["ten_dang_nhap"]}, "", hv_moi["ten"]
+DK_TOI_DA_IP = 10           # tài khoản tự đăng ký mỗi IP mỗi giờ
+
+
+def dang_ky_tk(f, ip: str) -> tuple[dict | None, str]:
+    """Phụ huynh tự đăng ký (dùng chung /authorize và web /dang-nhap) → (tài khoản KÈM băm | None, lý do)."""
+    if luu_tru.doc_so(f"dk:ip:{bam(ip)}") >= DK_TOI_DA_IP:
+        return None, "Đăng ký quá nhiều lần từ mạng này. Chờ một giờ rồi thử lại."
+    try:
+        tk = kho.dang_ky_ph(str(f.get("ten", "")), str(f.get("dinh_danh", "")), str(f.get("mat_khau", "")))
+    except ValueError as e:
+        return None, str(e)
+    luu_tru.dem(f"dk:ip:{bam(ip)}", 3600)
+    return kho.doc_tk(tk["ten_dang_nhap"]), ""
 
 
 # ---------------------------------------------------------------- /token

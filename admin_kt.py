@@ -27,8 +27,7 @@ nói) trả lỗi. Từ #153 gỡ hẳn: máy chủ không gọi AI nào, biến
   gv_khoa_api {ma, nhan?}                    → lop_ds {…, khoa_moi}  khoá API cho Claude Code, hiện MỘT lần
   gv_thu_hoi_api {ma, jti?}                  → lop_ds {…}           thu hồi một khoá (hoặc tất cả khi không có jti)
   tk_ds                                      → tk_ds {ds, quyen_gv}  tài khoản đăng nhập (#42), KHÔNG kèm băm mật khẩu
-  tk_tao {ten_dang_nhap, mat_khau, vai, ten, quyen?, noi_voi?} → tk_ds {…, text}   vai: hoc_vien | phu_huynh | giao_vien
-  tk_loai {ten_dang_nhap, loai}              → tk_ds              học viên ↔ phụ huynh (giữ kết nối)
+  tk_tao {ten_dang_nhap, mat_khau, vai, ten, quyen?, noi_voi?} → tk_ds {…, text}   vai: phu_huynh | giao_vien
   tk_doi_mk {ten_dang_nhap, mat_khau}        → tk_ds {…, text}      đặt lại mật khẩu: mọi kết nối cũ chết
   tk_trang_thai {ten_dang_nhap, trang_thai}  → tk_ds {…, text}      hoat_dong | khoa
   trang_ds                                   → trang_ds {ds}        200 trang gần nhất
@@ -83,7 +82,7 @@ async def _gui_cho_duyet(a, text=None):
     await a.gui(out)
 
 
-TEN_LOAI = {"hoc_vien": "học viên", "phu_huynh": "phụ huynh", "giao_vien": "giáo viên"}
+TEN_LOAI = {"phu_huynh": "phụ huynh", "giao_vien": "giáo viên"}
 
 
 async def _gui_tk(a, text=None):
@@ -113,15 +112,6 @@ async def _xu_ly_tk(a, m, loai):
                            m.get("quyen") if m.get("vai") == "giao_vien" else None, m.get("noi_voi") or None)
             a.log("TAI_KHOAN", "tạo", d["ten_dang_nhap"], d["vai"])      # không ghi mật khẩu
             return await _gui_tk(a, f"Đã tạo tài khoản «{d['ten_dang_nhap']}» ({TEN_LOAI.get(d['vai'], d['vai'])}).")
-        if loai == "tk_loai":
-            # học viên ↔ phụ huynh (Thanh 18/10). Không đổi ID/mật khẩu ⇒ kết nối ChatGPT đang có không bị đá ra.
-            tk = kho.doc_tk(ten_dn)
-            moi = m.get("loai")
-            if not tk or not tk.get("hv") or moi not in ("hoc_vien", "phu_huynh"):
-                return await a.gui({"type": "loi", "text": "Chỉ đổi được giữa học viên và phụ huynh"})
-            kho.dat_phu_huynh(tk["hv"], moi == "phu_huynh")
-            a.log("TAI_KHOAN", "đổi loại", ten_dn, moi)
-            return await _gui_tk(a, f"«{ten_dn}» giờ là {TEN_LOAI[moi]}.")
         if loai == "tk_doi_mk":
             d = kho.doi_mk_tk(ten_dn, m.get("mat_khau") or "")
             if not d:

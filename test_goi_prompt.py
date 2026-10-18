@@ -87,7 +87,7 @@ def test_hoc_goi_qua_mcp(ung_dung):
             assert k["ngay_dang_hoc"] == 2 and not k["trung_lap"]
             k = (await tool(c, tok, "finish_day", arg))["structuredContent"]
             assert k["ngay_dang_hoc"] == 2 and k["trung_lap"]
-            td = kho.doc_td(next(d["id"] for d in kho.ds_hv() if d["ten"] == "Trần Minh Khang"), "DE-TEST")
+            td = kho.doc_td(next(d["id"] for d in kho.ds_hv() if d["ten"] == "Trần Minh Khang" and d.get("chu")), "DE-TEST")
             assert td["goi"]["the"][-1]["dut_ket"] == "Em biết chào và giới thiệu tên"
             # mở lại: ngày 2 + thẻ hôm trước để điền ô [LAST SESSION CARD]
             b = (await tool(c, tok, "start_lesson", {"lesson": "DE-TEST"}))["structuredContent"]

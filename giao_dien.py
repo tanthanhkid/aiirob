@@ -9,7 +9,7 @@ Luật (vault `Trinity software/Tiêu chí giao diện Trinity.md` + bài heyric
   vàng chờ 5,82 · đỏ lỗi 5,76 · viền ô nhập 3,37. Tối: chữ 15,6 · chữ nhạt 6,71 · AI 7,99.
 - Vùng chạm ≥ 44px, ô nhập 16px (iOS khỏi phóng to), lề 16px trên điện thoại.
 - Thành phần AI-native: `pill` trạng thái AI (chữ mono), `vach` tiến độ chia vạch, `chuoi` «AiiRob đã làm gì» (thẻ dọc nối
-  đường mảnh, có bằng chứng), `ds_buoc` checklist «Bắt đầu i/n», `robot` minh hoạ vẽ tay cho trẻ 8–15 tuổi, `trong` màn rỗng.
+  đường mảnh, có bằng chứng), `ds_buoc` checklist «Bắt đầu i/n», `robot` minh hoạ vẽ tay (linh vật AiiRob), `trong` màn rỗng.
 """
 import html
 
@@ -75,6 +75,7 @@ button:focus-visible,.nut:focus-visible,summary:focus-visible,a:focus-visible{ou
 text-decoration:underline;text-decoration-color:var(--vien-o);text-underline-offset:3px}
 .nut-chu:hover{background:none;color:var(--chu)}
 .kq{min-height:20px;margin-top:6px;font-size:14px;color:var(--mo)}.kq.dung{color:var(--dung);font-weight:700}.kq.sai{color:var(--loi);font-weight:700}
+.mxh{display:grid;gap:10px;margin-top:6px}.nut-mxh{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:10px 16px;border:1px solid var(--vien-o);border-radius:12px;background:var(--the);color:var(--chu);font-weight:700;text-decoration:none}.nut-mxh:hover{background:var(--lop)}
 .chia{display:flex;align-items:center;gap:12px;margin:26px 0 14px;color:var(--nhat);font-size:14px}
 .chia::before,.chia::after{content:"";flex:1;height:1px;background:var(--vien)}
 details{margin-top:10px}
@@ -280,7 +281,7 @@ def trong(tieu: str, loi: str, hanh_dong: str = "", hinh: str = "nghi") -> str:
 
 
 def robot(kieu: str = "chao", co: int = 88) -> str:
-    """Minh hoạ AiiRob vẽ tay (nét navy hơi lệch, màu pastel AiiLab) — cho trẻ 8–15 tuổi, không ảnh AI vô hồn.
+    """Minh hoạ AiiRob vẽ tay (nét navy hơi lệch, màu pastel AiiLab) — linh vật AiiRob, không ảnh AI vô hồn.
     kieu: chao (vẫy tay) · cho (đèn ăng-ten nhấp nháy, đang chờ) · xong (pháo giấy) · nghi (tay chống cằm)."""
     tay = {
         "chao": '<path d="M84 86c9-3 15-10 17-19" fill="none" stroke="#0B1F3B" stroke-width="2.6" stroke-linecap="round"/>'

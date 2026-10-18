@@ -1,7 +1,7 @@
 """Trang thanh toán `/thanh-toan` + webhook SePay `/api/sepay/webhook` (mô hình ở `thu_tien.py`).
 
 Ai trả: CHỈ phụ huynh, cho từng con (chọn con ở đây, hoặc bấm «Gia hạn» trên thẻ con ở /phu-huynh → `?hv=<id bé>`).
-Tài khoản học viên vào đây thấy «không cần trả» (học viên đang được ân hạn). Chưa đủ cấu hình (env SePay, khoá webhook, giá) hoặc công tắc thu tiền đang tắt ⇒ trang ghi
+Từ 18/10 tối không còn tài khoản học viên — mọi tài khoản là phụ huynh. Chưa đủ cấu hình (env SePay, khoá webhook, giá) hoặc công tắc thu tiền đang tắt ⇒ trang ghi
 «sắp mở», không lỗi, không tạo đơn.
 
 Màn đơn `/thanh-toan/don/<MÃ>`: QR VietQR (ảnh từ qr.sepay.vn, trình duyệt tự tải — máy chủ không gọi ra ngoài), số tài
@@ -47,7 +47,7 @@ def _tien(n) -> str:
 
 
 def mo_ta_goi(x: dict) -> str:
-    """Một dòng trạng thái gói cho người dùng (thẻ con, trang học viên, màn thanh toán)."""
+    """Một dòng trạng thái gói cho người dùng (thẻ con, màn thanh toán)."""
     k = x["trang_thai"]
     if k == "tat":
         return ""
@@ -68,7 +68,7 @@ def pill_goi(x: dict) -> str:
 
 
 def khoi_goi(hv: str, ten: str) -> str:
-    """Khối nhỏ trạng thái gói + nút Gia hạn — đặt trên thẻ con (/phu-huynh) và trang học viên. Công tắc tắt ⇒ rỗng."""
+    """Khối nhỏ trạng thái gói + nút Gia hạn — đặt trên thẻ con (/phu-huynh). Công tắc tắt ⇒ rỗng."""
     c = tt.cau_hinh()
     if not tt.dang_thu(c):
         return ""
@@ -85,18 +85,12 @@ def khoi_goi(hv: str, ten: str) -> str:
 
 
 def _sap_mo(ai: dict | None, ly_do: str = "") -> str:
-    ve = "/phu-huynh" if ai and kho.la_phu_huynh(ai["hv"]) else "/chon-khoa"
+    ve = "/phu-huynh"
     return t._khung(
         '<section class="the">' + gd.trong("Thanh toán sắp mở", "AiiRob đang chuẩn bị nhận thanh toán theo tháng. "
                                          "Hiện bạn vẫn học bình thường, chưa cần trả gì.", hinh="nghi")
         + f'<a class="nut nut-phu" href="{ve}">Về trang của bạn</a></section>'
         + '<p class="ghi">Cần hỏi? Hotline 0707 678 469.</p>', tab="Thanh toán")
-
-
-def _hoc_vien() -> str:
-    return t._khung('<section class="the">' + gd.trong("Bạn chưa cần trả gì", "Gói tháng do phụ huynh trả cho từng con. "
-                                                     "Tài khoản học viên của bạn vẫn học bình thường.", hinh="chao")
-                    + '<a class="nut" href="/chon-khoa">Về trang học viên</a></section>', tab="Thanh toán")
 
 
 def _chua_dang_nhap() -> str:
@@ -154,7 +148,7 @@ def trang_don(don: dict) -> str:
     ck = tt.thong_tin_ck(don)
     k = don["trang_thai"]
     ten = t._e(don.get("ten") or kho.ten_hv(don["hv"]))
-    ve = "/phu-huynh" if kho.la_phu_huynh(don["chu"]) else "/chon-khoa"
+    ve = "/phu-huynh"
     if k == "da_tra":
         than = ('<section class="the">' + gd.trong("Đã kích hoạt", f"Gói học của <b>{ten}</b> đã gia hạn"
                                                 + (f" tới <b>{_dmy(don.get('han_moi', ''))}</b>" if don.get("han_moi") else "")
@@ -194,8 +188,6 @@ async def trang(req: Request):
         return HTMLResponse(_sap_mo(ai, ly_do), headers=H)
     if not ai:
         return HTMLResponse(_chua_dang_nhap(), headers=H)
-    if not kho.la_phu_huynh(ai["hv"]):
-        return HTMLResponse(_hoc_vien(), headers=H)
     if req.method == "GET":
         return HTMLResponse(trang_chon(ai, str(req.query_params.get("hv", ""))), headers=H)
     f = await req.form()

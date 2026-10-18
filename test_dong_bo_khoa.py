@@ -1,4 +1,4 @@
-"""Khoá đang chọn đồng bộ giữa web /chon-khoa và chat (Khang 17/10, sheet kiểm thử TC05/07/08/10/11/13)."""
+"""Khoá đang chọn đồng bộ giữa web /phu-huynh (trước 18/10 tối: /chon-khoa) và chat (Khang 17/10, sheet kiểm thử TC05/07/08/10/11/13)."""
 import goi_prompt
 import kho
 import mcp_hoc
@@ -27,11 +27,11 @@ def test_chon_trong_chat_thi_web_thay_va_nguoc_lai(ung_dung):
     assert kho.doc_khoa_chon(hv) == "DE-TEST"
 
     with TestClient(ung_dung, base_url="https://hoc.example.test") as tc:
-        tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": ma, "mat_khau": MK})
-        r = tc.get("/chon-khoa").text
-        i = r.index("aria-current=true><span class=\"bieu\">✓")             # thẻ khoá đang chọn (thiết kế 18/10)
-        assert "German A1 (thử)" in r[i:i + 200] and "ĐANG CHỌN" in r[i:i + 300]   # web hiện đúng khoá vừa chọn trong chat
-        assert tc.post("/chon-khoa", data={"buoc": "chon", "ma": "EN-KS"}, follow_redirects=False).status_code == 303
+        tc.post("/phu-huynh", data={"buoc": "tk", "ten_dn": ma, "mat_khau": MK})
+        r = tc.get("/phu-huynh").text
+        i = r.index('class="chon dang"')                                    # thẻ khoá đang chọn của con
+        assert "German A1 (thử)" in r[i:i + 300] and "ĐANG HỌC" in r[i:i + 400]   # web hiện đúng khoá vừa chọn trong chat
+        assert tc.post("/phu-huynh", data={"buoc": "chon", "hv": hv, "ma": "EN-KS"}, follow_redirects=False).status_code == 303
 
     async def chat_hoi_toi_dau():
         async with khach(ung_dung) as c:
@@ -65,7 +65,7 @@ def test_nhieu_ho_so_mot_lan_va_chon_khoa_tung_nguoi(ung_dung):
             r = await tool(c, tok, "add_learner", {"name": "bé Na và bé Bin"})
             ds = _sc(r)
             assert [h["ten"] for h in ds["ho_so"]] == ["bé Na", "bé Bin"]           # phụ huynh không nằm trong danh sách học
-            assert ds["dang_hoc"] == "bé Na" and "hôm nay ai học" in r["content"][0]["text"]
+            assert ds["dang_hoc"] == "bé Na" and "choose_learner" in r["content"][0]["text"]
             # gán khoá riêng: Na → Khách sạn, Bin → German; người đang học vẫn là Na
             r = await tool(c, tok, "select_course", {"lesson": "EN-KS", "learner": "Na"})
             assert "bé Na" in r["content"][0]["text"]
@@ -103,7 +103,8 @@ def test_huong_dan_dieu_huong_dut_ket_va_ho_so():
     h = mcp_hoc.HUONG_DAN
     assert "KHÔNG tự vào bài trước khi học viên chọn" in h and "KHÔNG tự liệt kê lại" in h
     assert "add_learner(name=" in h and "select_course(lesson, learner=" in h
-    assert "KHOÁ ĐANG CHỌN" in h and "/chon-khoa" in h
+    assert "KHOÁ ĐANG CHỌN" in h and "/phu-huynh" in h and "/chon-khoa" not in h
+    assert h.startswith("MỞ ĐẦU MỌI CUỘC TRÒ CHUYỆN") and "choose_learner" in h
     sk = (pathlib.Path(__file__).parent / "chatgpt" / "plugin" / "skills" / "hoc-theo-khoa" / "SKILL.md").read_text("utf-8")
     assert "open_course" in sk and "DỪNG chờ học viên chọn" in sk and "KHÔNG tự liệt kê lại" in sk
     assert 'add_learner(name="Na, Bin")' in sk and "learner=<tên>" in sk

@@ -24,7 +24,7 @@ class GoiY(BaseModel):
 
 
 class WhoAmI(BaseModel):
-    vai: str = Field(description="hoc_vien = learner, phu_huynh = parent account (only the children learn; ten = child now learning), giao_vien = teacher.")
+    vai: str = Field(description="phu_huynh = parent account (only the children learn, each child is a profile; ten = child now learning), giao_vien = teacher.")
     ten: str
     quyen: list[str] | None = Field(default=None, description="Teacher permissions (teachers only).")
     tiep_theo: str = Field(description="Instruction for the assistant on what to do next.")
@@ -80,7 +80,7 @@ def cho_hoc_vien(hv: str, ten: str, gv: dict | None = None) -> tuple[list[dict],
             + ("start_lesson (không hỏi lại)" if ung[0][0]["viec"] != "xem_tien_do" else "show_progress")
             + (f", lesson={ung[0][0]['lesson']}" if ung[0][0]["lesson"] else "") + ".")
     if ca["tre_em"]:
-        tiep = "Bé: chào ngắn rồi vào thẳng bài (start_lesson), không bắt bé chọn trong danh sách."
+        tiep = "Chào ngắn rồi vào thẳng bài (start_lesson), không bắt người học chọn trong danh sách."
     tiep += CHON_KHOA
     return [g for g, _, _ in ung], loi_mo, tiep
 

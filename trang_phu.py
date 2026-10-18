@@ -32,11 +32,13 @@ QUYEN_RIENG_TU = _khung("Quyền riêng tư", """
 <p class="phu">Áp dụng cho trang học AiiRob, trang quản trị, và ứng dụng giáo viên AI AiiRob trong các ứng dụng trò chuyện AI. Do AiiLab vận hành.</p>
 <h2>Chúng tôi lưu gì</h2>
 <ul>
-<li><b>Tên hiển thị</b> bạn, phụ huynh hoặc người phụ trách lớp nhập, <b>tên đăng nhập</b> và <b>bản băm</b> của mật khẩu (không lưu mật khẩu gốc). Tài khoản phụ huynh lưu thêm tên các con phụ huynh tự thêm. Chúng tôi không hỏi email hay số điện thoại.</li>
+<li><b>Tài khoản phụ huynh</b>: tên phụ huynh, <b>email hoặc số điện thoại</b> dùng để đăng nhập, <b>bản băm</b> của mật khẩu (không lưu mật khẩu gốc). Đăng nhập bằng Google hoặc Facebook: chúng tôi nhận mã định danh tài khoản, tên và email từ Google/Facebook (không nhận mật khẩu, không đăng gì thay bạn).</li>
+<li><b>Tên các con</b> phụ huynh tự thêm (tên gọi, không cần họ tên đầy đủ). Con không có tài khoản, không đăng nhập; chúng tôi không hỏi tuổi, trường hay thông tin liên lạc của con.</li>
+<li>Tài khoản giáo viên: tên hiển thị, tên đăng nhập và bản băm mật khẩu.</li>
 <li><b>Tiến độ học</b>: khoá đang học, phần đang mở, các điểm kiểm đã đạt, và câu trả lời bạn nộp cho điểm kiểm (để chấm và để giáo viên xem lại).</li>
 <li><b>Trang học</b> giáo viên AI dựng cho bạn, và nội dung bạn gửi khi bấm "Báo nội dung sai". Trang được lưu để người soạn khoá kiểm tra nội dung.</li>
 <li><b>Ngôn ngữ</b> bạn hay học, để lần sau dạy đúng ngôn ngữ đó.</li>
-<li>Với bài luyện nói trên web: đoạn âm thanh được gửi tới dịch vụ nhận dạng giọng nói để chuyển thành chữ; chúng tôi không lưu âm thanh của bạn.</li>
+<li>Gói học và giao dịch chuyển khoản (khi thu tiền được bật): mã đơn, số tiền, thời điểm — để kích hoạt gói cho đúng con.</li>
 </ul>
 <h2>Chúng tôi không lưu gì</h2>
 <ul>
@@ -44,9 +46,9 @@ QUYEN_RIENG_TU = _khung("Quyền riêng tư", """
 <li>Thông tin sức khoẻ hay tài chính cá nhân. Khoá y tế và tài chính dạy kiến thức chung; đừng nhập số đo hay số liệu của chính bạn nếu không muốn nó nằm trong câu trả lời đã nộp.</li>
 </ul>
 <h2>Lưu ở đâu, ai xem được</h2>
-<p>Dữ liệu nằm trên máy chủ Vercel và cơ sở dữ liệu Upstash Redis đặt tại Singapore. Người xem được: quản trị viên AiiLab; phụ huynh (tiến độ các con trong tài khoản của mình); giáo viên được giao lớp của bạn hoặc lớp quản trị gắn con bạn vào (chỉ tên, tiến độ và báo lỗi). Nhật ký máy chủ không ghi tên thật hay nội dung câu trả lời.</p>
+<p>Dữ liệu nằm trên máy chủ Vercel và cơ sở dữ liệu Upstash Redis đặt tại Singapore. Người xem được: quản trị viên AiiLab; phụ huynh (tiến độ các con trong tài khoản của mình); giáo viên của lớp mà phụ huynh nhập mã lớp cho con, hoặc quản trị gắn con vào (chỉ tên, tiến độ và báo lỗi). Nhật ký máy chủ không ghi tên thật hay nội dung câu trả lời.</p>
 <h2>Quyền của bạn</h2>
-<p>Bạn có thể nhờ người phụ trách lớp hoặc AiiLab xem, sửa tên, đặt lại mật khẩu, hoặc xoá tiến độ của bạn. Đặt lại mật khẩu thì mọi kết nối cũ (kể cả ứng dụng trò chuyện AI) phải đăng nhập lại.</p>
+<p>Phụ huynh có thể nhờ AiiLab xem, sửa tên, đặt lại mật khẩu, xoá tiến độ hoặc xoá hẳn tài khoản cùng hồ sơ các con. Đặt lại mật khẩu thì mọi kết nối cũ (kể cả ứng dụng trò chuyện AI) phải đăng nhập lại.</p>
 <h2>Liên hệ</h2>
 <p>AiiLab — <a href="https://aiilab.vn" rel="noopener">aiilab.vn</a>.</p>
 """)
@@ -62,8 +64,10 @@ DIEU_KHOAN = _khung("Điều khoản sử dụng", """
 <li>Khoá tài chính không phải lời khuyên đầu tư dành riêng cho bạn.</li>
 <li>Lời giảng do giáo viên AI viết theo kiến thức gốc của khoá. Máy móc có thể diễn đạt sai; thấy chỗ nào sai, bấm "Báo nội dung sai" trên trang học.</li>
 </ul>
+<h2>Ai dùng AiiRob</h2>
+<p>Người đăng ký và sở hữu tài khoản là <b>phụ huynh hoặc người lớn</b> (từ 18 tuổi). Người học là các con của phụ huynh — học bằng hồ sơ trong tài khoản phụ huynh, không có tài khoản riêng. Nội dung khoá học phù hợp người học <b>từ 13 tuổi</b>; phụ huynh chịu trách nhiệm cho việc con dùng AiiRob và ứng dụng trò chuyện AI (ChatGPT, Claude) theo điều khoản của các ứng dụng đó.</p>
 <h2>Tài khoản</h2>
-<p>Tên đăng nhập và mật khẩu là của riêng bạn, đừng chia sẻ. Ai có chúng sẽ học và nộp bài dưới tên bạn (tài khoản phụ huynh: dưới tên các con). Quên mật khẩu thì nhờ AiiLab đặt lại.</p>
+<p>Email/số điện thoại và mật khẩu là của riêng bạn, đừng chia sẻ. Ai có chúng sẽ học và nộp bài dưới tên các con trong tài khoản. Mỗi email hoặc số điện thoại chỉ đăng ký một tài khoản. Quên mật khẩu thì nhờ AiiLab đặt lại.</p>
 <h2>Sử dụng hợp lý</h2>
 <p>Không dùng AiiRob để dò mật khẩu hay mã lớp của người khác, làm quá tải hệ thống, hay đưa nội dung trái pháp luật vào phần báo lỗi. Chúng tôi có thể khoá tài khoản vi phạm.</p>
 <h2>Liên hệ</h2>
@@ -165,7 +169,7 @@ def _buoc_gv(gv: dict, lop_ds: list) -> list:
         ("Kết nối trợ lý AI", bool(trang_onboard.da_ket_noi(ob) or cua_toi or gv.get("khoa_api")),
          "Làm lại bước kết nối — chỉ mất 2 phút.", ""),
         ("Soạn khoá đầu tiên (bản nháp)", bool(cua_toi), "Dán câu này vào trợ lý AI:",
-         "Dùng công cụ AiiRob: tạo cho tôi một khoá học NHÁP 3 ngày cho trẻ 8–12 tuổi, chủ đề chào hỏi tiếng Anh. Mỗi ngày 10–15 phút, "
+         "Dùng công cụ AiiRob: tạo cho tôi một khoá học NHÁP 3 ngày cho học sinh lớp 8, chủ đề chào hỏi tiếng Anh. Mỗi ngày 10–15 phút, "
          "có trò chơi nhỏ và câu hỏi đúc kết cuối buổi. Lưu bản nháp, chưa xuất bản."),
         ("Thẩm định đạt", any((d.get("tham_dinh") or {}).get("ket_luan") == "dat" or d.get("kieu") == "goi_prompt" for d in cua_toi),
          "Dán câu này vào trợ lý AI:", f"Dùng công cụ AiiRob: thẩm định khoá «{ten}», chỉ ra chỗ chưa đạt và sửa giúp tôi."),

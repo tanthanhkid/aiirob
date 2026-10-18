@@ -83,15 +83,17 @@ MK = "matkhau-thu"
 
 
 def ma_cua(ten):
-    """Người học mới có tài khoản đăng nhập → TÊN ĐĂNG NHẬP (mã học viên bỏ hẳn 18/10; tên hàm giữ để test cũ đọc quen)."""
+    """Người học mới → TÊN ĐĂNG NHẬP của tài khoản đăng nhập được. Từ 18/10 tối không còn vai Học viên: đây là tài khoản
+    PHỤ HUYNH có đúng MỘT con cùng tên (con duy nhất ⇒ mọi tool học tự chạy trên con đó). Tên hàm giữ cho test cũ."""
     d = kho.tao_hv(ten)
     ten_dn = "hv" + d["id"][3:]
-    kho.tao_tk(ten_dn, MK, "hoc_vien", ten, noi_voi=d["id"])
+    kho.tao_tk(ten_dn, MK, "phu_huynh", ten, noi_voi=d["id"])
+    kho.them_ho_so(d["id"], ten)
     return ten_dn
 
 
 def ma_ph(ten):
-    """Tài khoản PHỤ HUYNH mới (Thanh 18/10) → tên đăng nhập."""
+    """Tài khoản PHỤ HUYNH mới, CHƯA có con (Thanh 18/10) → tên đăng nhập."""
     d = kho.tao_hv(ten)
     ten_dn = "ph" + d["id"][3:]
     kho.tao_tk(ten_dn, MK, "phu_huynh", ten, noi_voi=d["id"])
@@ -99,9 +101,14 @@ def ma_ph(ten):
 
 
 def hv_cua(dn):
-    """Tên đăng nhập (hoặc mã giáo viên/mã cũ) → ID học viên."""
+    """Tên đăng nhập → ID NGƯỜI HỌC (con đang học của tài khoản phụ huynh; chưa có con thì ID phụ huynh)."""
     tk = kho.doc_tk(dn)
-    return tk["hv"] if tk else hv_cua(dn)
+    return kho.ho_so_dang(tk["hv"]) if tk else hv_cua(dn)
+
+
+def chu_cua(dn):
+    """Tên đăng nhập → ID chủ tài khoản (phụ huynh)."""
+    return kho.doc_tk(dn)["hv"]
 
 
 async def lay_token(c, ma):
@@ -109,9 +116,10 @@ async def lay_token(c, ma):
     ver, chal = pkce()
     q = _q(cid, chal)
     r = await c.get("/authorize", params=q)
-    assert r.status_code == 200 and "Tên đăng nhập" in r.text
-    if not kho.doc_tk(ma) and kho.hv_tu_ma(ma)[0]:            # test cũ đưa mã (cũ) của học viên: đổi sang tài khoản của người đó
-        hv = kho.hv_tu_ma(ma)[0]
+    assert r.status_code == 200 and "Email hoặc số điện thoại" in r.text
+    if not kho.doc_tk(ma) and (kho.hv_tu_ma(ma)[0] or kho.doc_hv(ma)):   # test đưa mã cũ / ID người học: tài khoản PHỤ HUYNH chủ
+        hv = kho.hv_tu_ma(ma)[0] or ma
+        hv = (kho.doc_hv(hv) or {}).get("chu") or hv
         ma = next((t["ten_dang_nhap"] for t in kho.ds_tk() if t.get("hv") == hv), None) or ma
     du = ({"buoc": "tk", "ten_dn": ma, "mat_khau": MK} if kho.doc_tk(ma) else {"buoc": "ma", "ma": ma})
     r = await c.post("/authorize", data={**q, **du})
@@ -272,7 +280,7 @@ def test_token_dung_lai_refresh_thu_hoi(ung_dung):
             assert r.status_code == 200
             assert (await goi(c, tok["refresh_token"], "tools/list")).status_code == 401
             # khoá mã: refresh bị từ chối, tool đòi đăng nhập lại
-            kho.dat_trang_thai_hv(hv_cua(ma), "thu_hoi")
+            kho.dat_trang_thai_hv(chu_cua(ma), "thu_hoi")
             import oauth
             oauth._MA_RAM.clear()
             r = await c.post("/token", data={"grant_type": "refresh_token", "refresh_token": tok["refresh_token"],

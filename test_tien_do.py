@@ -101,7 +101,7 @@ def test_nhieu_khoa_so_lieu_va_khong_lo_nguoi_khac(ung_dung):
     async def f():
         async with khach(ung_dung) as c:
             # `ma_cua` tạo học viên MỚI cùng tên, nên đăng nhập bằng mã của chính `an`
-            tok = (await lay_token(c, kho.doc_hv(an)["ma"]))[0]["access_token"]
+            tok = (await lay_token(c, an))[0]["access_token"]
             r = await tool(c, tok, "show_progress", {})
             sc = r["structuredContent"]
             khoa = {k["ma"]: k for k in sc["khoa"]}
