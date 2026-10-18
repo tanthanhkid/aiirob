@@ -13,7 +13,7 @@
   "khoa": [
    {
     "ma": "EN-BE",
-    "ten": "Tiếng Anh cho bé: Gia đình",
+    "ten": "Tiếng Anh: Gia đình",
     "kieu": "noi",
     "so_nut": 8,
     "nut_i": 8,
@@ -56,11 +56,11 @@
   ],
   "cau_thuoc": [
    {
-    "khoa": "Tiếng Anh cho bé: Gia đình",
+    "khoa": "Tiếng Anh: Gia đình",
     "cau": "This is my mom."
    },
    {
-    "khoa": "Tiếng Anh cho bé: Gia đình",
+    "khoa": "Tiếng Anh: Gia đình",
     "cau": "I love my family."
    },
    {
@@ -78,7 +78,7 @@
   ],
   "den_han_on": [
    {
-    "khoa": "Tiếng Anh cho bé: Gia đình",
+    "khoa": "Tiếng Anh: Gia đình",
     "cau": "This is my mom."
    },
    {
@@ -96,14 +96,14 @@
    },
    {
     "ngay": "2026-10-02",
-    "khoa": "Tiếng Anh cho bé: Gia đình",
+    "khoa": "Tiếng Anh: Gia đình",
     "so_cau": 6,
     "so_dung": 6,
     "on_tap": true
    },
    {
     "ngay": "2026-09-30",
-    "khoa": "Tiếng Anh cho bé: Gia đình",
+    "khoa": "Tiếng Anh: Gia đình",
     "so_cau": 8,
     "so_dung": 5,
     "on_tap": false
@@ -126,7 +126,7 @@
   "khoa": [
    {
     "ma": "EN-BE",
-    "ten": "Tiếng Anh cho bé: Gia đình",
+    "ten": "Tiếng Anh: Gia đình",
     "kieu": "noi",
     "so_nut": 8,
     "nut_i": 0,

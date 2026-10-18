@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "dev-6ab78213b2a08191b5157dd8caca432c",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Học và soạn khoá học trên AiiRob: các con của phụ huynh (từ 13 tuổi) học theo khoá, giáo viên soạn, thẩm định, xuất bản.",
   "author": {
     "name": "AiiLab"
@@ -19,7 +19,7 @@
       "interface": {
         "displayName": "AiiRob",
         "shortDescription": "Con học theo khoá, giáo viên soạn khoá — một app",
-        "longDescription": "Phụ huynh đăng nhập hoặc đăng ký ngay khi kết nối (email, số điện thoại, Google, Facebook); mỗi con từ 13 tuổi là một hồ sơ trong tài khoản phụ huynh, đầu buổi con bấm tên mình trên thẻ. Giáo viên đăng nhập bằng tài khoản giáo viên. Con học kiến thức chuyên môn như tài chính, sức khoẻ bằng ngôn ngữ của mình, với trang học có mô phỏng, tình huống và điểm kiểm ngay trong cuộc trò chuyện. Giáo viên soạn khoá từ tài liệu nguồn, dịch, học thử, thẩm định theo bộ tiêu chí và xuất bản. Chỉ cần chào («hello», «chào AiiRob», «hi») — AiiRob hiện thẻ chọn tên rồi đề xuất ngay việc nên làm tiếp.",
+        "longDescription": "Phụ huynh đăng nhập hoặc đăng ký ngay khi kết nối (email, số điện thoại, Google, Facebook); mỗi con từ 13 tuổi là một hồ sơ trong tài khoản phụ huynh, đầu buổi con bấm tên mình trên thẻ. Giáo viên đăng nhập bằng tài khoản giáo viên. Con học kiến thức chuyên môn như tài chính, sức khoẻ, hoặc luyện nói ngoại ngữ, bằng ngôn ngữ của mình, với trang học có mô phỏng, tình huống và điểm kiểm ngay trong cuộc trò chuyện; tiến độ được lưu để học tiếp ở buổi sau. Giáo viên soạn khoá từ tài liệu nguồn, dịch, học thử, thẩm định theo bộ tiêu chí và xuất bản. Mở đầu bằng «Chào AiiRob» — AiiRob hiện thẻ chọn tên rồi đề xuất việc nên học tiếp.",
         "developerName": "AiiLab",
         "category": "Education",
         "capabilities": [
@@ -31,7 +31,7 @@
           "Tiếp tục khoá học của tôi",
           "Soạn một khoá mới từ tài liệu của tôi"
         ],
-        "brandColor": "#0F7A5C",
+        "brandColor": "#2369B7",
         "composerIcon": "./assets/icon.png",
         "logo": "./assets/logo.png"
       }

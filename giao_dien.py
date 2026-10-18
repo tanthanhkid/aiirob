@@ -12,8 +12,11 @@ Luật (vault `Trinity software/Tiêu chí giao diện Trinity.md` + bài heyric
   đường mảnh, có bằng chứng), `ds_buoc` checklist «Bắt đầu i/n», `robot` minh hoạ vẽ tay (linh vật AiiRob), `trong` màn rỗng.
 """
 import html
+import pathlib
 
 import icon_hang
+
+LP = pathlib.Path(__file__).resolve().parent / "lp"
 
 FONT = ('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
         '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800'
@@ -39,11 +42,11 @@ font:16px/1.55 Nunito,ui-rounded,-apple-system,BlinkMacSystemFont,"Segoe UI",Rob
 a{color:inherit;text-decoration:underline;text-decoration-color:var(--vien-o);text-underline-offset:3px}
 a:hover{text-decoration-color:currentColor}
 .tren{display:flex;align-items:center;gap:10px;width:100%;max-width:var(--rong,440px);margin:0 auto;padding:16px 16px 0}
-.tren .ten-sp{font-weight:800;font-size:17px;letter-spacing:-.01em;color:var(--dam);text-decoration:none}
+.tren .ten-sp{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .tren .phai{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 main{width:100%;max-width:var(--rong,440px);margin:0 auto;padding:28px 16px 40px;flex:1}
 body.rong{--rong:880px}
-.logo{width:26px;height:30px;display:block;filter:var(--logo,none)}
+.logo{width:auto;height:28px;display:block;filter:var(--logo,none)}
 h1{font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-.02em;color:var(--dam);margin:0 0 6px}
 h2{font-size:19px;line-height:1.3;font-weight:800;color:var(--dam);margin:28px 0 10px}
 h3{font-size:16px;font-weight:800;color:var(--dam);margin:18px 0 6px}
@@ -202,7 +205,7 @@ background:var(--lop);font-size:20px;font-weight:800;color:var(--dam)}
 .ic-chu{white-space:nowrap}.ic-chu>.ic-tron,.ic-chu>.ic-em{margin-right:.3em}
 """
 
-LOGO_SVG = None   # logo PNG nằm ở trang_oauth.LOGO (data URI) — dùng chung, không nhân bản
+LOGO_SVG = None   # logo ở trang_oauth.LOGO (tệp lp/aiirob-logo-ngang.svg) — dùng chung, không nhân bản
 
 
 def e(s) -> str:
@@ -280,9 +283,33 @@ def trong(tieu: str, loi: str, hanh_dong: str = "", hinh: str = "nghi") -> str:
     return f'<div class="trong">{robot(hinh)}<b>{e(tieu)}</b><p>{loi}</p>{hanh_dong}</div>'
 
 
+def anh_tinh(ten: str) -> str:
+    """Đường tới ảnh tĩnh `lp/<ten>.webp|.png` nếu có, không thì "". Ảnh minh hoạ/icon vai do master tạo (Thanh 18/10:
+    bỏ robot SVG vẽ tay + emoji vai, thay bằng ảnh) — chưa có tệp thì nơi gọi giữ hình cũ làm dự phòng."""
+    for duoi in (".webp", ".png"):
+        if (LP / f"{ten}{duoi}").is_file():
+            return f"/lp/{ten}{duoi}"
+    return ""
+
+
+def icon_vai(vai: str, du_phong: str = "", co: int = 22) -> str:
+    """Icon vai (phu-huynh, giao-vien, quan-tri): ảnh `lp/vai-<vai>.webp|png` nếu đã có, không thì `du_phong` (emoji cũ)."""
+    duong = anh_tinh(f"vai-{vai}")
+    if duong:
+        return (f'<img class="icon-vai" src="{duong}" width="{co}" height="{co}" alt="" '
+                'style="vertical-align:-0.2em;display:inline-block">')
+    return du_phong
+
+
 def robot(kieu: str = "chao", co: int = 88) -> str:
     """Minh hoạ AiiRob vẽ tay (nét navy hơi lệch, màu pastel AiiLab) — linh vật AiiRob, không ảnh AI vô hồn.
-    kieu: chao (vẫy tay) · cho (đèn ăng-ten nhấp nháy, đang chờ) · xong (pháo giấy) · nghi (tay chống cằm)."""
+    kieu: chao (vẫy tay) · cho (đèn ăng-ten nhấp nháy, đang chờ) · xong (pháo giấy) · nghi (tay chống cằm).
+    Có ảnh `lp/robot-<kieu>.webp|png` (master tạo, Thanh 18/10 bỏ SVG vẽ tay) thì trả <img> cùng class `robot <kieu>`;
+    chưa có tệp thì vẽ SVG cũ làm dự phòng."""
+    duong = anh_tinh(f"robot-{kieu}") if kieu in ("chao", "cho", "xong", "nghi") else ""
+    if duong:
+        return (f'<img class="robot {e(kieu)}" src="{duong}" width="{co}" height="{co}" alt="" decoding="async" '
+                f'style="width:{co}px;height:{co}px;object-fit:contain">')
     tay = {
         "chao": '<path d="M84 86c9-3 15-10 17-19" fill="none" stroke="#0B1F3B" stroke-width="2.6" stroke-linecap="round"/>'
                 '<path d="M97 62c3-3 8-1 8 3s-3 6-6 6" fill="#fff" stroke="#0B1F3B" stroke-width="2.4" stroke-linecap="round"/>',

@@ -950,3 +950,35 @@ viên cũ … cứ xóa đi»* · *«định vị lại là cho trẻ em từ 13
   nội dung phù hợp từ 13 tuổi. Dữ liệu KHOÁ (vd khoá `doi_tuong` «Bé 6 tuổi» trên PROD) là nội dung giáo viên soạn — chưa sửa.
 - Test: `test_bo_hoc_vien.py`; helper `ma_cua()` (test_chatgpt) nay tạo phụ huynh + MỘT con cùng tên, `hv_cua()` trả ID con.
   Plugin **1.6.0** (SKILL + mô tả đổi) — phải upload tay + Refresh tools.
+
+## Nộp kho ứng dụng ChatGPT + logo AiiRob mới (18/10/2026 tối, nhánh `nop-kho-chatgpt`)
+
+Thanh: *«chỉnh lại rồi xong rồi bạn nạp giùm tôi luôn đi»* + logo mới. Checklist chính thức:
+https://developers.openai.com/apps-sdk/app-submission-guidelines. Hồ sơ nộp: vault `AiiLab/AiiRob - hồ sơ nộp kho ChatGPT.md`.
+- **Chú thích tool**: readOnlyHint=true CHỈ khi tool không lưu gì. `start_lesson` (khoá đang chọn), `get_step` (ngôn ngữ),
+  `render_page` (lưu trang), `check_answer` (con trỏ phiên) có ghi phụ ⇒ `GHI_NHE` (ghi, không phá, gọi lại an toàn). Ghi ĐÈ
+  hoặc bỏ dữ liệu ⇒ destructiveHint=true: `placement_start` (restart), `update_course_info`, `save_course`, `save_node`,
+  `save_translation`, `approve_language` (rút duyệt), `start_preview` (reset), `publish_course`. Mọi tool openWorldHint=false.
+  Đổi lại là kho bắt lỗi khai sai. Test `test_nop_kho.py`.
+- **Không lái model**: mô tả `choose_learner`/`who_am_i`, HUONG_DAN, SKILL không còn «gọi ở MỌI cuộc trò chuyện / mọi câu chào»
+  — chỉ khi người dùng mở buổi với AiiRob.
+- **Thương mại** (kho cấm bán hàng số/subscription trong app): gói hết hạn ⇒ tool chỉ nói «mở bài mới cần gói đang hiệu lực» +
+  link trang THÔNG TIN `/goi` (`trang_phu.GOI` — không giá, không nút trả, không link /thanh-toan). Không được đưa link
+  `/thanh-toan` vào tool/widget/SKILL; test quét `mcp_hoc.py`, `mcp_soan.py`, `goi_y.py`, widget. Thanh toán chỉ trên web.
+- **Widget**: `mcp_hoc.WIDGET_META` — CSP rỗng (widget tự chứa) + `ui.domain` / `openai/widgetDomain` = BASE_URL.
+- **Quyền riêng tư** viết lại đủ mục kho đòi (thu gì, không thu gì, mục đích, bên nhận, thời hạn, quyền, trẻ em, tóm tắt
+  tiếng Anh); liên hệ `trang_phu.LIEN_HE` (hotline, fanpage, địa chỉ — chưa có email hỗ trợ).
+- **Tài khoản demo cho người duyệt** trên PROD: `demo.openai@aiilab.vn` (mật khẩu ở vault `TroLy/Tài khoản dịch vụ.md`), 2 con
+  Minh/Lan có tiến độ, gói «miễn». Xoá sau khi được duyệt.
+- **Logo**: `lp/aiirob-logo-ngang.svg` (header mọi trang qua `trang_oauth.LOGO`, chữ `.ten-sp` chỉ còn cho trình đọc màn
+  hình; chế độ tối CSS `--logo` lật trắng), `lp/aiirob-icon.svg` (nền trong), favicon `server.FAVICON_SVG`, apple-touch
+  `lp/aiirob-icon-180.png`, OG `lp/og-aiirob.png` (thay ảnh cậu bé cũ), widget hạt cà phê SVG dựng bằng DOMParser (test
+  cấm `.innerHTML`), plugin `assets/icon.png`/`logo.png` + brandColor `#2369B7`. Nguồn: vault `AiiLab/logo-aiirob/`.
+- **Ảnh thay robot/emoji vai** (master tạo bằng Gemini): thả `lp/robot-<chao|cho|xong|nghi>.webp|png` và
+  `lp/vai-<phu-huynh|giao-vien|quan-tri>.webp|png` là `gd.robot()` / `gd.icon_vai()` tự dùng ảnh; chưa có tệp thì giữ SVG/emoji.
+  `lp/*.{webp,png,svg}` đã vào `includeFiles` để hàm Python thấy tệp.
+- **Bỏ «cho bé»** (Thanh 18/10): PROD đổi tên EN-BE «Tiếng Anh — Chào bạn mới», TV-BE-CHAO «Tiếng Việt — Lời chào lễ phép»
+  (sp + mọi bản chụp), đối tượng/master prompt bỏ «mầm non/5–7 tuổi», Roblox bỏ «8–14 tuổi». Sao lưu trước khi sửa:
+  `~/OFFLINE_FILES/Code/aiirob-backup/prod-khoa-truoc-bo-cho-be-18-10.json`. Nội dung từng câu của hai khoá này vẫn là bài
+  cho người mới (câu 1–4 từ) — chưa soạn lại.
+- Plugin **1.7.0** (SKILL + mô tả + icon đổi) — phải upload tay + Refresh tools.

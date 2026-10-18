@@ -480,7 +480,7 @@ async def _giao_dien_css(req: Request):
     return Response(gd.CSS, headers={"Cache-Control": "public, max-age=300", "Content-Type": "text/css; charset=utf-8"})
 
 
-LP_KIEU = {".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4"}
+LP_KIEU = {".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4", ".svg": "image/svg+xml"}
 
 
 async def anh_landing(req: Request):
@@ -493,11 +493,11 @@ async def anh_landing(req: Request):
     return FileResponse(HERE / "lp" / ten, media_type=LP_KIEU[duoi], headers={"Cache-Control": "public, max-age=86400"})
 
 
-# Favicon = mặt robot AiiRob (thiết kế 18/10): ô navy, mắt mint — cùng hình minh hoạ trên các trang.
-FAVICON_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0B1F3B"/>'
-               '<circle cx="16" cy="5.5" r="2.4" fill="#FF6B5F"/><rect x="6" y="9" width="20" height="16" rx="5" fill="#EEEAFE"/>'
-               '<rect x="9" y="12" width="14" height="9" rx="3" fill="#0B1F3B"/>'
-               '<path d="M13 15v2M19 15v2" stroke="#7CF2D6" stroke-width="2" stroke-linecap="round"/></svg>')
+# Favicon = biểu tượng AiiRob (hạt cà phê AiiCafe, #2369B7) trên ô trắng bo góc — cùng lp/aiirob-icon.svg.
+FAVICON_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">'
+               '<rect width="1024" height="1024" rx="224" fill="#fff"/>'
+               '<g fill="#2369B7"><g transform="translate(103.8840579710145,192.0) scale(0.5797101449275363)"><g transform="translate(0,1104) scale(0.1,-0.1)"><path d="M6893 10956 c-125 -41 -414 -202 -678 -379 -161 -108 -299 -209 -345 -252 -25 -23 -106 -91 -180 -151 -794 -635 -1500 -1393 -2024 -2173 -64 -95 -128 -196 -143 -225 -14 -28 -34 -63 -44 -78 -28 -38 -150 -251 -212 -368 -89 -168 -131 -251 -183 -365 -30 -66 -65 -140 -76 -165 -51 -111 -178 -447 -219 -580 -78 -256 -135 -475 -164 -640 -15 -80 -33 -179 -40 -221 -50 -272 -65 -879 -31 -1234 17 -176 90 -581 122 -678 9 -26 28 -93 44 -150 35 -128 73 -241 110 -332 16 -38 37 -90 45 -115 20 -57 58 -139 163 -349 122 -243 221 -401 432 -693 375 -520 941 -998 1548 -1310 236 -121 404 -190 692 -287 223 -76 334 -105 490 -130 155 -26 196 -37 221 -62 18 -18 36 -19 343 -19 l323 0 6 67 c4 38 7 2490 7 5451 0 4782 -2 5386 -15 5412 -29 57 -77 63 -192 26z"/><path d="M7621 10516 c-53 -30 -50 124 -51 -2507 l0 -2446 23 -21 c12 -11 35 -25 50 -31 36 -14 4254 -15 4290 -2 65 25 70 60 28 200 -17 53 -39 125 -49 161 -80 264 -201 559 -357 875 -98 197 -125 248 -245 450 -183 310 -395 615 -639 920 -53 66 -116 147 -141 179 -205 271 -809 870 -1225 1217 -298 247 -674 520 -930 674 -44 27 -108 67 -142 90 -126 86 -504 256 -567 255 -11 -1 -32 -7 -45 -14z"/><path d="M7650 5030 c-19 -5 -45 -20 -57 -35 l-23 -26 0 -2447 c0 -1346 3 -2464 6 -2485 l7 -37 332 0 c310 0 333 1 349 18 21 24 63 36 214 62 714 121 1561 526 2093 1000 218 196 290 265 407 393 228 250 411 497 574 772 100 169 241 460 289 595 11 30 33 89 49 130 113 295 195 673 240 1115 26 253 5 795 -34 889 -29 69 -9 67 -669 64 -481 -2 -597 -6 -619 -17 -61 -31 -58 43 -58 -1356 l0 -1277 -29 -29 c-36 -35 -55 -36 -112 -5 -180 99 -715 359 -749 363 -34 5 -56 -2 -147 -47 -60 -29 -231 -113 -382 -188 -151 -74 -291 -137 -311 -139 -29 -4 -42 0 -66 20 l-29 25 -5 1295 c-6 1424 0 1315 -67 1344 -26 10 -145 13 -600 12 -312 -1 -584 -5 -603 -9z"/></g></g></g>'
+               '</svg>')
 
 
 async def _khong_co(req: Request, exc=None):
@@ -801,6 +801,7 @@ def _tuyen():
         Route("/bat-dau", lambda r: RedirectResponse("/huong-dan", 302)),
         Route("/quyen-rieng-tu", lambda r: HTMLResponse(__import__("trang_phu").QUYEN_RIENG_TU)),
         Route("/dieu-khoan", lambda r: HTMLResponse(__import__("trang_phu").DIEU_KHOAN)),
+        Route("/goi", lambda r: HTMLResponse(__import__("trang_phu").GOI)),          # trang THÔNG TIN gói (luật kho ChatGPT)
         Route("/admin/widget", trang_widget_admin),
         WebSocketRoute("/ws-admin", ws_admin),
         # SePay gọi vào — không phụ thuộc OAuth; thiếu SEPAY_WEBHOOK_KEY thì mọi lượt 401

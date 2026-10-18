@@ -1054,7 +1054,7 @@ def test_landing_anh_video(ung_dung):
         for t in sorted(tep):
             r = tc.get("/lp/" + t)
             assert r.status_code == 200, t
-            assert r.headers["content-type"].split(";")[0] in {"image/webp", "image/jpeg", "image/png", "video/mp4"}, t
+            assert r.headers["content-type"].split(";")[0] in {"image/webp", "image/jpeg", "image/png", "video/mp4", "image/svg+xml"}, t
         assert tc.get("/lp/khong-co.webp").status_code == 404
         assert tc.get("/lp/..%2Fserver.py").status_code == 404
         assert tc.get("/lp/server.py").status_code == 404

@@ -218,4 +218,4 @@ def test_skill_va_plugin_co_loi_chao():
     pj = json.loads((g / "plugin.json").read_text())
     gd = pj["extensions"]["com.openai"]["interface"]
     assert tuple(map(int, pj["version"].split("."))) >= (1, 3, 2)
-    assert any("Chào" in x for x in gd["defaultPrompt"]) and "chào AiiRob" in gd["longDescription"]
+    assert any("Chào" in x for x in gd["defaultPrompt"]) and "Chào AiiRob" in gd["longDescription"]

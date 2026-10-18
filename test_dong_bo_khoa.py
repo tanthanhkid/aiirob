@@ -104,7 +104,7 @@ def test_huong_dan_dieu_huong_dut_ket_va_ho_so():
     assert "KHÔNG tự vào bài trước khi học viên chọn" in h and "KHÔNG tự liệt kê lại" in h
     assert "add_learner(name=" in h and "select_course(lesson, learner=" in h
     assert "KHOÁ ĐANG CHỌN" in h and "/phu-huynh" in h and "/chon-khoa" not in h
-    assert h.startswith("MỞ ĐẦU MỌI CUỘC TRÒ CHUYỆN") and "choose_learner" in h
+    assert h.startswith("MỞ ĐẦU BUỔI HỌC VỚI AIIROB") and "choose_learner" in h
     sk = (pathlib.Path(__file__).parent / "chatgpt" / "plugin" / "skills" / "hoc-theo-khoa" / "SKILL.md").read_text("utf-8")
     assert "open_course" in sk and "DỪNG chờ học viên chọn" in sk and "KHÔNG tự liệt kê lại" in sk
     assert 'add_learner(name="Na, Bin")' in sk and "learner=<tên>" in sk

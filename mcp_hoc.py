@@ -101,7 +101,7 @@ CACH_DAY_KT = """Bạn dạy một khoá KIẾN THỨC theo kịch bản của h
 8b. ĐÚC KẾT cuối buổi (bắt buộc): khi học viên muốn dừng, hoặc vừa xong một phần, hỏi câu `dut_ket` («Hôm nay … đã học được gì?»), chờ trả lời, đáp 1–2 câu theo kien_thuc, rồi ghi vào evidence của save_progress (loai = suy_ngam).
 9. Mỗi lượt trò chuyện ngắn. Không đọc mã (K1, C1, n02), tên trường hay điểm số thô cho học viên."""
 
-HUONG_DAN = ("MỞ ĐẦU MỌI CUỘC TRÒ CHUYỆN (câu chào «hello», «hi», «chào», «chào cô» hay bất kỳ câu mở đầu nào): gọi choose_learner "
+HUONG_DAN = ("MỞ ĐẦU BUỔI HỌC VỚI AIIROB (người dùng chào AiiRob, vd «chào AiiRob», «hello cô», hoặc nói muốn học): gọi choose_learner "
              "TRƯỚC mọi tool học — tài khoản là của PHỤ HUYNH, mỗi con một hồ sơ; có từ 2 con thì thẻ hiện tên các con để con TỰ "
              "BẤM tên mình, CHỜ tin «Con là …» rồi mới học; 1 con thì vào thẳng; không hiện được thẻ thì hỏi bằng lời theo danh "
              "sách tên trong kết quả rồi switch_learner. "
@@ -140,6 +140,12 @@ HUONG_DAN = ("MỞ ĐẦU MỌI CUỘC TRÒ CHUYỆN (câu chào «hello», «hi
 OAUTH = [{"type": "oauth2", "scopes": [oauth.PHAM_VI]}]
 DOC = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 GHI = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
+# Kho ChatGPT (app-submission-guidelines): readOnlyHint=true CHỈ khi tool không lưu gì. Bốn tool học có ghi trạng thái phụ —
+# start_lesson (khoá đang chọn), get_step (ngôn ngữ ưa dùng), render_page (lưu trang để người soạn kiểm), check_answer
+# (con trỏ phiên) — nên khai GHI, không phá dữ liệu, gọi lại an toàn. Đừng đổi về DOC: khai sai bị loại khi duyệt.
+GHI_NHE = GHI
+# Ghi có thể BỎ dữ liệu (placement_start restart=true bỏ bài xếp loại dở) ⇒ destructiveHint=true.
+GHI_XOA = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False)
 TRUONG_NUT = ("id", "tinh_huong", "bot", "muc_tieu", "chap_nhan", "loi_thuong_gap", "ngu_lieu")
 
 
@@ -212,9 +218,13 @@ def _nguoi(cho_phu_huynh: bool = False):
 
 
 def _het_han(n: dict) -> CallToolResult | None:
-    """Gói tháng (thu_tien.py) hết hạn ⇒ chặn tool HỌC (mở bài, mở bước, dựng trang, ôn, kiểm tra xếp loại), báo nhẹ nhàng
-    kèm link gia hạn. Tool lưu (save_progress, finish_day, submit_*) và xem tiến độ vẫn chạy — hết hạn giữa buổi không
-    mất kết quả. Công tắc thu tiền tắt (mặc định) hoặc thiếu cấu hình SePay ⇒ không chặn ai. Học thử giáo viên không chặn."""
+    """Gói tháng (thu_tien.py) hết hạn ⇒ chặn tool HỌC (mở bài, mở bước, dựng trang, ôn, kiểm tra xếp loại), báo nhẹ nhàng.
+    Tool lưu (save_progress, finish_day, submit_*) và xem tiến độ vẫn chạy — hết hạn giữa buổi không mất kết quả. Công tắc
+    thu tiền tắt (mặc định) hoặc thiếu cấu hình SePay ⇒ không chặn ai. Học thử giáo viên không chặn.
+
+    LUẬT KHO CHATGPT (app-submission-guidelines, «Plan-gated features»): trong app chỉ được nói tính năng cần gói đang hiệu
+    lực và link tới trang THÔNG TIN (/goi). KHÔNG hiện giá/gói, KHÔNG link trang thanh toán hay trang bắt đầu mua/gia hạn, KHÔNG
+    mời nâng cấp. Thanh toán chỉ diễn ra trên web (phụ huynh tự vào). Test: test_nop_kho.py."""
     if n.get("thu"):
         return None
     import thu_tien
@@ -224,9 +234,10 @@ def _het_han(n: dict) -> CallToolResult | None:
     ten = kho.ten_hv(n["hv"])
     goc = (os.environ.get("BASE_URL") or "").rstrip("/")
     ngay = f"{x['den'][8:10]}/{x['den'][5:7]}/{x['den'][:4]}"
-    return _loi(f"Gói học của {ten} đã hết hạn từ {ngay}, nên chưa mở bài mới được. Tiến độ vẫn giữ nguyên — gia hạn xong là "
-                f"học tiếp đúng chỗ cũ. Link gia hạn (chuyển khoản VietQR, tự kích hoạt sau vài giây): {goc}/thanh-toan?hv={n['hv']} . "
-                "Nói với người học thật nhẹ nhàng, KHÔNG trách, đưa đúng link này (gói do phụ huynh trả: nhờ con báo ba mẹ). "
+    return _loi(f"Mở bài mới cần gói học đang hiệu lực cho {ten}; gói hiện tại đã hết hạn từ {ngay}. Tiến độ vẫn giữ nguyên. "
+                f"Thông tin về gói học: {goc}/goi . "
+                "Nói với người học thật nhẹ nhàng, KHÔNG trách, chỉ đưa đúng link thông tin này (gói do phụ huynh quản lý trên "
+                "trang web AiiRob: nhờ con báo ba mẹ). Không nói giá, không mời mua hay gia hạn. "
                 "Vẫn xem được tiến độ (show_progress).")
 
 
@@ -1044,11 +1055,20 @@ def tom_tat_tien_do(t: TienDo, khoa_chon: str | None = None) -> str:
 #
 # Phải đăng ký vào `apps` TRƯỚC khi dựng `MCPServer`: server nhận extension lúc khởi tạo.
 
+# CSP + miền riêng của widget (kho ChatGPT: «UI … CSP», `_meta.ui.domain` bắt buộc khi nộp app có UI). Widget tự chứa:
+# không fetch, không tải tài nguyên ngoài, không iframe ⇒ mọi danh sách miền RỖNG. `openai/widgetCSP` + `openai/widgetDomain`
+# là khoá cũ ChatGPT còn đọc. Miền = BASE_URL (aiirob.aiilab.vn), cùng miền máy chủ MCP.
+_MIEN_WIDGET = (os.environ.get("BASE_URL") or "https://aiirob.aiilab.vn").rstrip("/")
+WIDGET_META = {"ui": {"csp": {"connectDomains": [], "resourceDomains": [], "frameDomains": []}, "prefersBorder": True,
+                      "domain": _MIEN_WIDGET},
+               "openai/widgetCSP": {"connect_domains": [], "resource_domains": [], "frame_domains": []},
+               "openai/widgetDomain": _MIEN_WIDGET}
+
 apps = Apps()
 apps.add_resource(FileResource(
     uri=WIDGET_URI, name="aiirob-hoc", title="AiiRob — trang học", mime_type=APP_MIME_TYPE, path=WIDGET_FILE,
     description="Trang học tương tác của AiiRob: giải thích, mô phỏng, tình huống, điểm kiểm.",
-    meta={"ui": {"csp": {"connectDomains": [], "resourceDomains": []}, "prefersBorder": True},
+    meta={**WIDGET_META,
           "openai/widgetDescription": "Interactive study page built from the course script.",
           "openai/widgetPrefersBorder": True}))
 
@@ -1056,7 +1076,7 @@ apps.add_resource(FileResource(
 apps.add_resource(FileResource(
     uri=TIEN_DO_URI, name="aiirob-tien-do", title="AiiRob — tiến độ học", mime_type=APP_MIME_TYPE, path=TIEN_DO_FILE,
     description="Trang hồ sơ tiến độ của học viên: khoá đang học, câu đã thuộc, câu cần ôn, lịch sử buổi học.",
-    meta={"ui": {"csp": {"connectDomains": [], "resourceDomains": []}, "prefersBorder": True},
+    meta={**WIDGET_META,
           "openai/widgetDescription": "The learner's progress profile page.",
           "openai/widgetPrefersBorder": True}))
 
@@ -1092,7 +1112,7 @@ def show_progress() -> Annotated[CallToolResult, TienDo]:
                  "page from the blocks allowed by the method returned by get_step; checkpoints are only "
                  "{\"type\":\"diem_kiem\",\"ref\":\"C1\"}. The server checks the page and returns a list of errors "
                  "to fix if it breaks the script."),
-    annotations=DOC,
+    annotations=GHI_NHE,
     meta={"securitySchemes": OAUTH, "openai/outputTemplate": WIDGET_URI, "openai/widgetAccessible": True,
           "openai/toolInvocation/invoking": "Đang dựng trang học…", "openai/toolInvocation/invoked": "Đã dựng trang học"},
 )
@@ -1232,7 +1252,7 @@ def report_content(
 
 # ---------------------------------------------------------------- chọn con đầu buổi (Thanh 18/10 tối)
 #
-# «phụ huynh đưa điện thoại cho bé … bé hello hay là chào … thì hiện cái form … cho bé tự chọn tên của mình». Máy chủ
+# «phụ huynh đưa điện thoại cho con … con hello hay là chào … thì hiện cái form … cho con tự chọn tên của mình». Máy chủ
 # stateless, không biết đâu là «cuộc trò chuyện mới» — nên tool này là việc ĐẦU TIÊN của mọi cuộc trò chuyện (mô tả tool +
 # HUONG_DAN + SKILL bảo model gọi ở câu mở đầu), và nó LUÔN hiện thẻ khi có từ 2 con, bất kể hồ sơ đang học là ai.
 # 1 con ⇒ chọn luôn, không hỏi. 0 con ⇒ thẻ mời phụ huynh thêm con (widget gọi add_learner). Host không hiện widget
@@ -1241,7 +1261,7 @@ def report_content(
 apps.add_resource(FileResource(
     uri=CHON_URI, name="aiirob-chon-con", title="AiiRob — chọn người học", mime_type=APP_MIME_TYPE, path=CHON_FILE,
     description="Thẻ tên các con trong tài khoản phụ huynh: con bấm tên mình để bắt đầu học.",
-    meta={"ui": {"csp": {"connectDomains": [], "resourceDomains": []}, "prefersBorder": True},
+    meta={**WIDGET_META,
           "openai/widgetDescription": "Big name cards so the child taps their own name to start.",
           "openai/widgetPrefersBorder": True,
           "openai/widgetAccessible": True}))
@@ -1269,9 +1289,9 @@ class ChonCon(BaseModel):
     resource_uri=CHON_URI,
     name="choose_learner",
     title="Chọn người học",
-    description=("CALL THIS FIRST at the start of EVERY conversation — when the first message is a greeting («hello», «hi», "
-                 "«chào», «chào cô», «alo») or any opening line, before any lesson tool — unless a learner was already "
-                 "chosen earlier in THIS conversation. AiiRob accounts belong to parents; each child is a profile. With 2+ "
+    description=("Start of an AiiRob study session: call this before any lesson tool when the user opens a session with "
+                 "AiiRob (greets AiiRob, e.g. «chào AiiRob», «hello cô», or says they want to study), unless a learner was "
+                 "already chosen earlier in this conversation. AiiRob accounts belong to parents; each child is a profile. With 2+ "
                  "children it shows big name cards so the child taps their own name (the card then switches the profile and "
                  "sends «Con là <tên>…»): WAIT for that message, do not start a lesson before. With one child it selects "
                  "that child and you continue straight to the lesson. With no child it asks the parent to add children. "
@@ -1409,7 +1429,7 @@ def list_lessons() -> Annotated[CallToolResult, DsBai]:
                  "(same record as select_course and the web page /chon-khoa). In a new conversation, when the learner only names a "
                  "course or asks where they are, call open_course FIRST and wait for their choice (Ôn lại / Học lại từ đầu / Học "
                  "tiếp); call start_lesson once they chose, or right away when they plainly said «học tiếp»."),
-    annotations=DOC,
+    annotations=GHI_NHE,
     meta={"securitySchemes": OAUTH, "openai/toolInvocation/invoking": "Đang mở bài học…",
           "openai/toolInvocation/invoked": "Đã mở bài học"},
 )
@@ -1501,7 +1521,7 @@ def start_lesson(
                  "(K1…), glossary for the learner's language, simulations, checkpoints (no answers), the teaching "
                  "method with its allowed blocks, and an example page. Call before teaching each node and after "
                  "every checkpoint result that says sang_nut or doi_phuong_phap."),
-    annotations=DOC,
+    annotations=GHI_NHE,
     meta={"securitySchemes": OAUTH, "openai/toolInvocation/invoking": "Đang lấy bước học…",
           "openai/toolInvocation/invoked": "Đã lấy bước học"},
 )
@@ -1559,7 +1579,7 @@ def get_step(
                  "(n04, n04~kiem, chao, tu-moi, tong-ket); the result gives node_id_ke (next item of the session). het_bai true = the session's last "
                  "item (S8) is done: save, say goodbye, no new material. luu_ngay true: follow the result text (after the last NEW sentence of the "
                  "session: finish the S7/S8 items, then call save_progress; otherwise save now) with every unsaved attempt including wrong ones."),
-    annotations=DOC,
+    annotations=GHI_NHE,
     meta={"securitySchemes": OAUTH},
 )
 def check_answer(
@@ -1985,7 +2005,7 @@ def _xl_kl(kl: dict) -> KetLuanXepLoai:
                  "test is unfinished, the current) question: say `dan` then the `bot` line verbatim, then pass the learner's "
                  "exact words to placement_answer. restart=true discards an unfinished test and starts over. Grading is "
                  "strict string matching on the server — never grade or hint the answer yourself."),
-    annotations=GHI,
+    annotations=GHI_XOA,
     meta={"securitySchemes": OAUTH, "openai/toolInvocation/invoking": "Đang mở bài xếp loại…",
           "openai/toolInvocation/invoked": "Đã mở bài xếp loại"},
 )

@@ -297,7 +297,7 @@ def test_chat_het_han_chan_hoc_kem_link_van_xem_tien_do(app_tt):
             r = await tool(c, tok, "start_lesson", {"lesson": "EN-T"})
             if mong_chan:
                 t = r["content"][0]["text"]
-                assert r["isError"] and "hết hạn" in t and f"/thanh-toan?hv={na}" in t and "Tiến độ vẫn giữ nguyên" in t
+                assert r["isError"] and "hết hạn" in t and "/goi" in t and "/thanh-toan" not in t and "VietQR" not in t and "Tiến độ vẫn giữ nguyên" in t
                 assert not (await tool(c, tok, "show_progress"))["isError"]
                 assert not (await tool(c, tok, "list_lessons"))["isError"]
                 assert (await tool(c, tok, "start_review", {"lesson": "EN-T"}))["isError"]

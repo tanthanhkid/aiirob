@@ -298,7 +298,7 @@ def test_choose_learner_mot_con_vao_thang_hai_con_hien_the(ung_dung):
             assert kho.ho_so_dang(chu) == sc["con"][0]["id"]
             lst = (await __import__("test_chatgpt").goi(c, tok, "tools/list")).json()["result"]["tools"]
             t = next(x for x in lst if x["name"] == "choose_learner")
-            assert t["_meta"]["openai/outputTemplate"] == mcp_hoc.CHON_URI and "FIRST" in t["description"]
+            assert t["_meta"]["openai/outputTemplate"] == mcp_hoc.CHON_URI and "Start of an AiiRob study session" in t["description"] and "EVERY conversation" not in t["description"]
             res = (await __import__("test_chatgpt").goi(c, tok, "resources/read", {"uri": mcp_hoc.CHON_URI})).json()
             assert "switch_learner" in res["result"]["contents"][0]["text"]
     chay(f())
@@ -312,7 +312,7 @@ def test_widget_chon_con_dung_giao_thuc_va_khong_goi_mang():
     assert "min-height: 76px" in h                                                # thẻ to, dễ bấm trên điện thoại
     vc = json.loads((HERE / "vercel.json").read_text())
     assert "widget/chon_con.html" in vc["functions"]["api/index.py"]["includeFiles"]
-    assert "choose_learner" in mcp_hoc.HUONG_DAN and mcp_hoc.HUONG_DAN.startswith("MỞ ĐẦU MỌI CUỘC TRÒ CHUYỆN")
+    assert "choose_learner" in mcp_hoc.HUONG_DAN and mcp_hoc.HUONG_DAN.startswith("MỞ ĐẦU BUỔI HỌC VỚI AIIROB")
     sk = (HERE / "chatgpt" / "plugin" / "skills" / "hoc-theo-khoa" / "SKILL.md").read_text("utf-8")
     assert "choose_learner" in sk and "Con là" in sk
 

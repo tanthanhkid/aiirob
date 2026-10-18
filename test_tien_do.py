@@ -47,7 +47,7 @@ def test_tool_va_resource_dang_ky(ung_dung):
             html = nd["text"]
             assert "ui/initialize" in html and "toolOutput" in html and "tool-result" in html
             assert not re.search(r"(?:src|href)\s*=\s*[\"']https?:", html) and "fetch(" not in html
-            assert nd["_meta"]["ui"]["csp"] == {"connectDomains": [], "resourceDomains": []}
+            assert nd["_meta"]["ui"]["csp"] == {"connectDomains": [], "resourceDomains": [], "frameDomains": []}
     chay(f())
 
 

@@ -1,6 +1,6 @@
 ---
 name: hoc-theo-khoa
-description: Teach AiiRob courses to a parent's child (13+; each child is a profile in the parent's account) — professional knowledge (finance, health…) taught in the learner's own language with interactive study pages, and spoken-sentence practice. Use when the learner wants to study, continue a course, choose a course, review due sentences, take a placement test, practise, or asks things like "học tiếp", "bắt đầu khoá", "chọn khoá", "ôn bài", "kiểm tra trình độ", "luyện nói", "continue my course". ALSO use when the user only greets or is vague ("chào", "chào AiiRob", "hi", "hello", "cô ơi", "alo") — call choose_learner first so the child taps their own name, then propose the next study step.
+description: Teach AiiRob courses to a parent's child (13+; each child is a profile in the parent's account) — professional knowledge (finance, health…) taught in the learner's own language with interactive study pages, and spoken-sentence practice. Use when the learner wants to study, continue a course, choose a course, review due sentences, take a placement test, practise, or asks things like "học tiếp", "bắt đầu khoá", "chọn khoá", "ôn bài", "kiểm tra trình độ", "luyện nói", "continue my course". ALSO use when the user greets AiiRob or its teacher without saying more ("chào AiiRob", "hello AiiRob", "cô ơi" in an AiiRob study chat) — call choose_learner first so the child taps their own name, then propose the next study step.
 ---
 
 Nội dung khoá, kiến thức gốc, điểm kiểm và cách dạy KHÔNG nằm ở đây mà nằm trong kết quả tool
@@ -12,8 +12,8 @@ giữ nội dung, chấm câu (khớp chuỗi / theo mã), lưu tiến độ. Đ
 `placement_answer`.
 
 0. **Chọn người học TRƯỚC TIÊN.** Tài khoản AiiRob là của PHỤ HUYNH; mỗi con (từ 13 tuổi) là một hồ sơ, con không có
-   tài khoản riêng. Câu ĐẦU TIÊN của mọi cuộc trò chuyện («hello», «hi», «chào», «chào cô» hay bất kỳ câu mở đầu
-   nào) → gọi `choose_learner` trước mọi tool học:
+   tài khoản riêng. Câu đầu tiên của buổi học với AiiRob («chào AiiRob», «hello cô», «học tiếp») → gọi
+   `choose_learner` trước mọi tool học:
    - `tinh_trang = chon` (từ 2 con): thẻ tên các con hiện ra, con TỰ BẤM tên mình. Nói một câu ngắn mời con bấm tên
      rồi CHỜ tin «Con là …» — không mở bài trước. Không thấy thẻ (giọng nói, Claude không hiện thẻ): hỏi «Hôm nay ai
      học: Na hay Bin?» rồi `switch_learner(name)`.
@@ -82,3 +82,8 @@ Không làm:
 - Không tự đổi khoá khi học viên không yêu cầu. Muốn đổi thì `list_lessons` rồi `select_course`.
 - Không tự vào bài khi học viên mới hỏi «học tới đâu rồi?» — đưa lựa chọn trước.
 - Nếu ChatGPT hỏi duyệt một thao tác lưu, nhắc học viên bấm duyệt trên màn hình.
+
+**Gói học hết hạn** (tool trả «Mở bài mới cần gói học đang hiệu lực…»): nói nhẹ nhàng đúng ý đó, đưa ĐÚNG link thông tin
+trong kết quả (`…/goi`), nhờ con báo ba mẹ. KHÔNG nói giá, KHÔNG liệt kê gói, KHÔNG mời mua/gia hạn, KHÔNG đưa link trang
+thanh toán — gói do phụ huynh quản lý trên trang web AiiRob, không mua trong cuộc trò chuyện. Tiến độ vẫn giữ; vẫn lưu
+kết quả buổi và xem tiến độ được.
