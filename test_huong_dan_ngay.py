@@ -135,4 +135,4 @@ def test_khung_bat_dau_giao_vien():
     import trang_phu
     gv = {"id": "gv-x", "ma": "GV-X", "ten": "Cô Thử", "quyen": ["soan"]}
     h = trang_phu._bat_dau(gv, [])
-    assert "1/6 bước" in h and "Kết nối trợ lý AI" in h and "/huong-dan#giao-vien" in h
+    assert "1/6 xong" in h and "Kết nối trợ lý AI" in h and "/huong-dan#giao-vien" in h

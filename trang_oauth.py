@@ -6,83 +6,15 @@ import secrets
 GIU = ("client_id", "redirect_uri", "state", "code_challenge", "method", "response_type", "resource", "scope")
 TEN_FORM = {"method": "code_challenge_method"}
 
-# Kiểu Notion: nền phẳng, không thẻ bao, một cột hẹp, ô nhập mảnh, một nút xanh; đường đăng nhập
-# phụ là nút viền (`details`) bấm mới mở. MỌI ô nhập đi chung một luật `.o` — trước đây CSS chỉ
-# nhắm `input[type=text]` nên ô mật khẩu ra ô mặc định của trình duyệt.
-# Ô nhập 16px: dưới 16px iOS tự phóng to cả trang khi chạm (#46). Vùng chạm 44px, cao theo
-# nội dung (min-height) để nhãn dài xuống dòng ở khổ 320px không tràn.
-# Màu đo 02/10 (#45): chữ nút 7,2 (tối 7,01); viền ô 3,37 (3,43); chữ phụ ≥ 4,8. Nút dùng xanh logo
-# AiiLab `#2155a6`, không dùng xanh Notion `#2383e2` (3,88 — dưới 4,5). Viền mờ `--vien` chỉ để trang trí.
-CSS = """
-:root{--nen:#fff;--chu:#37352f;--dam:#1f1e1b;--mo:#6f6e69;--nhat:#73726e;--vien:rgba(55,53,47,.16);--vien-o:#8d8c88;
---o:#fff;--lop:#f2f2f1;--chinh:#2155a6;--chinh-dam:#1a4689;--chinh-chu:#fff;
---loi:#c4302b;--loi-nen:#fdebec;--dung:#0f7b6c}
-@media (prefers-color-scheme:dark){:root{--nen:#191919;--chu:#e6e6e4;--dam:#f5f5f4;--mo:#a3a3a0;--nhat:#8f8f8c;
---vien:rgba(255,255,255,.13);--vien-o:#737370;--o:#202020;--lop:#262626;
---chinh:#5aa9f0;--chinh-dam:#7db9f2;--chinh-chu:#191919;--logo:brightness(0) invert(1);--loi:#ff7b72;--loi-nen:rgba(255,123,114,.12);--dung:#4dab9a}}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;min-height:100vh;background:var(--nen);color:var(--chu);
-font:15px/1.5 Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
--webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
-main{width:100%;max-width:352px;margin:0 auto;padding:max(48px,11vh) 16px 32px;flex:1}
-.logo{width:38px;height:44px;margin:0 0 22px;display:block;filter:var(--logo,none)}
-h1{font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.02em;color:var(--dam);margin:0 0 6px}
-p.phu{color:var(--mo);margin:0 0 28px;font-size:15px}
-label{display:block;font-size:12px;font-weight:500;color:var(--mo);margin:14px 0 6px}
-.o{width:100%;height:44px;padding:0 12px;border:1px solid var(--vien-o);border-radius:8px;background:var(--o);color:var(--chu);
-font:inherit;font-size:16px;outline:none;transition:border-color .12s,box-shadow .12s;-webkit-appearance:none;appearance:none}
-.o::placeholder{color:var(--nhat)}
-.o:hover{border-color:var(--chu)}
-.o:focus{border-color:var(--chinh);box-shadow:0 0 0 1px var(--chinh)}
-.o.ma{letter-spacing:.12em;text-transform:uppercase;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-.o.ma::placeholder{letter-spacing:0;text-transform:none;font-family:inherit}
-.o[aria-invalid=true]{border-color:var(--loi)}
-.o[aria-invalid=true]:focus{box-shadow:0 0 0 1px var(--loi)}
-button,.nut{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:18px;padding:10px 14px;border:0;
-border-radius:8px;background:var(--chinh);color:var(--chinh-chu);font:inherit;font-size:15px;font-weight:500;cursor:pointer;
-text-decoration:none;transition:background .12s}
-button:hover,.nut:hover{background:var(--chinh-dam)}
-button:focus-visible,.nut:focus-visible,summary:focus-visible{outline:2px solid var(--chinh);outline-offset:2px}
-.kq{min-height:20px;margin-top:6px;font-size:13px;color:var(--mo)}.kq.dung{color:var(--dung);font-weight:500}.kq.sai{color:var(--loi);font-weight:500}
-.chia{display:flex;align-items:center;gap:12px;margin:26px 0 14px;color:var(--nhat);font-size:12px}
-.chia::before,.chia::after{content:"";flex:1;height:1px;background:var(--vien)}
-details{margin-top:8px}
-summary{list-style:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 14px;text-align:center;
-border:1px solid var(--vien-o);border-radius:8px;background:var(--o);color:var(--chu);font-size:14px;font-weight:500;cursor:pointer;
-transition:background .12s;user-select:none}
-summary::-webkit-details-marker{display:none}
-summary:hover{background:var(--lop)}
-summary svg{width:16px;height:16px;flex:none;color:var(--mo);transition:transform .15s}
-details[open]>summary svg{transform:rotate(180deg)}
-.an{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-details[open]>summary{background:var(--lop)}
-details>form{padding:4px 0 6px}
-details>form>label:first-of-type{margin-top:12px}
-details>form>.loi{margin:12px 0 0}
-.loi{background:var(--loi-nen);color:var(--loi);padding:9px 12px;border-radius:8px;font-size:14px;margin:0 0 18px}
-.nguoi{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--vien-o);border-radius:10px}
-.vong-ten{width:36px;height:36px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
-background:var(--lop);color:var(--dam);font-weight:600;font-size:15px}
-.nguoi b{display:block;color:var(--dam);font-weight:600}.nguoi small{color:var(--mo);font-size:13px}
-.ma-lon{font:600 26px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;text-align:center;color:var(--dam);
-margin:8px 0 4px;padding:18px 12px;border:1px dashed var(--vien-o);border-radius:10px;user-select:all}
-.ghi{color:var(--mo);font-size:13px;margin:22px 0 0;line-height:1.55}
-.mk{position:relative}.mk .o{padding-right:72px}
-.hien{position:absolute;top:4px;right:4px;width:auto;min-height:36px;height:36px;margin:0;padding:0 12px;background:transparent;
-color:var(--chinh);font-size:14px;font-weight:600;border-radius:6px}
-.hien:hover{background:var(--lop)}
-.nut-phu{background:var(--o);color:var(--chu);border:1px solid var(--vien-o);margin-top:12px}.nut-phu:hover{background:var(--lop)}
-footer{text-align:center;color:var(--nhat);font-size:12px;padding:0 16px 28px}
-footer a{display:inline-block;padding:8px 4px}
-footer a,.ghi a{color:inherit;text-decoration:underline;text-decoration-color:var(--vien-o);text-underline-offset:2px}
-footer a:hover{color:var(--chu)}
-"""
+# CSS chung nằm ở `giao_dien.py` (thiết kế lại 18/10 — token AiiLab, AI-native). Giữ tên lớp cũ (.o, .phu, .nguoi,
+# .nut-phu, .loi, .chia, .ghi…) để mọi trang đăng nhập dùng tiếp không phải sửa.
+import giao_dien as gd
+
+CSS = gd.CSS
 
 # Logo AiiLab lấy từ aiilab.vn (/landing/aiilab-logo-blue.png), thu về 91×104 cho màn retina.
 # Nhúng thẳng data URI: khỏi thêm route, khỏi khai thêm `includeFiles` trong vercel.json.
-LOGO = ('<img class="logo" width="38" height="44" alt="AiiLab" '
+LOGO = ('<img class="logo" width="26" height="30" alt="AiiLab" '
         'src="data:image/png;base64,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">')
 
 MO_RONG = ('<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" '
@@ -127,14 +59,20 @@ def _ten() -> str:
     return _e(os.environ.get("TEN_TRO_LY", "AiiRob"))
 
 
-def _khung(than: str, chan: bool = True, tab: str = "Đăng nhập") -> str:
-    cuoi = ('<footer><a href="/quyen-rieng-tu" target="_blank" rel="noopener">Quyền riêng tư</a> · '
+def _khung(than: str, chan: bool = True, tab: str = "Đăng nhập", ai: str = "", rong: bool = False, phai: str = "") -> str:
+    """Khung mọi trang: thanh trên (logo + tên + `ai` = pill trạng thái AI + `phai`), nội dung, chân trang.
+    `rong` = trang tổng quan (880px); mặc định cột hẹp 440px cho một việc một màn."""
+    cuoi = ('<footer><a href="/huong-dan" target="_blank" rel="noopener">Hướng dẫn</a> · '
+            '<a href="/quyen-rieng-tu" target="_blank" rel="noopener">Quyền riêng tư</a> · '
             '<a href="/dieu-khoan" target="_blank" rel="noopener">Điều khoản</a></footer>') if chan else ""
     return (f'<!doctype html><html lang="vi"><head><meta charset="utf-8">'
-            f'<meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             f'<meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light dark">'
-            f'<title>{_e(tab)} — {_ten()}</title><style>{CSS}</style></head>'
-            f'<body><main>{LOGO}{than}</main>{cuoi}<script>{JS_GUI}</script></body></html>')
+            f'<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
+            f'<title>{_e(tab)} — {_ten()}</title>{gd.FONT}<style>{CSS}</style></head>'
+            f'<body{" class=rong" if rong else ""}><header class="tren"><a href="/" aria-label="{_ten()} — trang chủ">{LOGO}</a>'
+            f'<a class="ten-sp" href="/">{_ten()}</a><span class="phai">{phai}{ai}</span></header>'
+            f'<main>{than}</main>{cuoi}<script>{JS_GUI}{gd.JS_CHEP}</script></body></html>')
 
 
 def _an(y: dict) -> str:
@@ -300,5 +238,7 @@ def nhap_ma_gv(y: dict, loi="", ma: str = "") -> str:
 
 
 def loi(thong_diep: str) -> str:
-    return _khung(f'<h1>Không mở được trang đăng nhập</h1><p class="phu">Hãy quay lại ứng dụng trò chuyện và kết nối lại AiiRob.</p>'
-                  f'<div class="loi">{_e(thong_diep)}</div>')
+    return _khung(f'<div class="hinh-dau">{gd.robot("nghi", 76)}</div>'
+                  f'<h1>Không mở được trang đăng nhập</h1><div class="loi">{_e(thong_diep)}</div>'
+                  '<p>Việc tiếp theo: quay lại ChatGPT hoặc Claude, xoá kết nối AiiRob cũ rồi thêm lại theo '
+                  '<a href="/huong-dan">hướng dẫn</a>. Vẫn lỗi thì gọi hotline 0707 678 469.</p>', tab="Lỗi kết nối")

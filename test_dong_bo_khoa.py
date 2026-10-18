@@ -29,8 +29,8 @@ def test_chon_trong_chat_thi_web_thay_va_nguoc_lai(ung_dung):
     with TestClient(ung_dung, base_url="https://hoc.example.test") as tc:
         tc.post("/chon-khoa", data={"buoc": "ma", "ma": ma})
         r = tc.get("/chon-khoa").text
-        i = r.index("German A1 (thử)")
-        assert "ĐANG CHỌN" in r[i:i + 200]                                   # web hiện đúng khoá vừa chọn trong chat
+        i = r.index("aria-current=true><span class=\"bieu\">✓")             # thẻ khoá đang chọn (thiết kế 18/10)
+        assert "German A1 (thử)" in r[i:i + 200] and "ĐANG CHỌN" in r[i:i + 300]   # web hiện đúng khoá vừa chọn trong chat
         assert tc.post("/chon-khoa", data={"buoc": "chon", "ma": "EN-KS"}, follow_redirects=False).status_code == 303
 
     async def chat_hoi_toi_dau():
