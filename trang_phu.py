@@ -13,32 +13,18 @@ import os
 import kho
 import so_lieu_kt
 
-CSS = """
-:root{--nen:#FFF9F1;--the:#fff;--chu:#0B1F3B;--mo:#667085;--vien:#E9EAF0;--chinh:#6C5CE7;--ok:#1B8C69;--loi:#D94D4D}
-@media (prefers-color-scheme:dark){:root{--nen:#0E1420;--the:#161E2E;--chu:#E8ECF4;--mo:#8C97AA;--vien:#273248;--chinh:#9A8CFF;--ok:#4FD1A5;--loi:#FF8A80}}
-*{box-sizing:border-box}body{margin:0;background:var(--nen);color:var(--chu);font:16px/1.6 ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
-h1{font-size:28px;margin:0 0 6px;line-height:1.2}h2{font-size:20px;margin:28px 0 8px}p,li{max-width:70ch}
-.phu{color:var(--mo);font-size:14px}.the{background:var(--the);border:1px solid var(--vien);border-radius:16px;padding:20px;margin-top:16px}
-table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--vien);vertical-align:top}
-th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mo)}.cuon{overflow-x:auto}
-input{font:inherit;padding:10px 12px;border:1px solid var(--vien);border-radius:10px;background:var(--nen);color:var(--chu);width:100%;letter-spacing:.1em;text-transform:uppercase}
-button{font:inherit;font-weight:700;margin-top:12px;padding:10px 18px;border:0;border-radius:999px;background:var(--chinh);color:#fff;cursor:pointer}
-.ok{color:var(--ok);font-weight:700}code,pre{font:13.5px ui-monospace,Menlo,monospace;background:var(--nen);border:1px solid var(--vien);border-radius:8px}
-code{padding:1px 6px}pre{padding:10px 12px;white-space:pre-wrap;word-break:break-all;margin:8px 0}
-button.phu{background:transparent;color:var(--loi);border:1px solid var(--vien);margin:0;padding:4px 12px;font-size:13px}
-.ok{color:var(--ok);font-weight:700}.loi{color:var(--loi);font-weight:700}a{color:var(--chinh)}
-"""
+import giao_dien as gd
+
+CSS = gd.CSS
 
 
 def _e(s) -> str:
     return html.escape(str(s if s is not None else ""), quote=True)
 
 
-def _khung(tieu_de: str, than: str) -> str:
-    return (f'<!doctype html><html lang="vi"><head><meta charset="utf-8">'
-            f'<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">'
-            f'<title>{_e(tieu_de)} — AiiRob</title><style>{CSS}</style></head><body><main>{than}</main></body></html>')
+def _khung(tieu_de: str, than: str, ai: str = "", rong: bool = True) -> str:
+    import trang_oauth as t
+    return t._khung(than, tab=tieu_de, ai=ai, rong=rong)
 
 
 QUYEN_RIENG_TU = _khung("Quyền riêng tư", """
@@ -118,101 +104,176 @@ def _phan_nap_goi(gv: dict, bao: str | None = None) -> str:
     """Nạp gói giáo trình soạn sẵn (góp ý Khang 10/10): file có Master Prompt + prompt từng ngày → khoá học được ngay."""
     if not any(q in (gv.get("quyen") or []) for q in ("soan", "sua_tat_ca")):
         return ""
-    return (
-        '<div class="the"><h2 style="margin-top:0">Nạp gói giáo trình soạn sẵn</h2>'
-        '<p>File <b>.docx</b> hoặc <b>.txt</b> có sẵn <b>Master Prompt</b> (giữa hai dòng <code>=== MASTER PROMPT … ===</code> và '
-        '<code>=== END OF MASTER PROMPT ===</code>) và prompt từng ngày (mỗi ngày bắt đầu bằng dòng <code>Ngày N · …</code>). '
-        'Hệ thống giữ <b>nguyên văn</b>, tự nhớ ngày học và thẻ tổng kết của từng học viên — học viên không phải copy-dán gì. '
-        'Nạp lại cùng mã là thay nội dung, tiến độ học viên giữ nguyên.</p>'
-        + (f'<p class="ok" role="status">{_e(bao)}</p>' if bao else '')
-        + '<form method="post" action="/giao-vien/nap-goi" enctype="multipart/form-data">'
-          '<label>File giáo trình<input type="file" name="tep" accept=".docx,.txt" required></label>'
-          '<label>Mã khoá<input name="ma" maxlength="30" required placeholder="vd. DE-350" style="text-transform:none"></label>'
-          '<label>Tên khoá<input name="ten" maxlength="80" required placeholder="vd. German A1–C1 · Deutsch Sprechen 350 ngày" style="text-transform:none;letter-spacing:0"></label>'
-          '<label>Từ khoá học viên hay gọi (cách nhau dấu phẩy)<input name="tu_khoa" maxlength="200" placeholder="German, tiếng Đức, Deutsch" style="text-transform:none;letter-spacing:0"></label>'
-          '<label>Câu hỏi đúc kết cuối buổi (bỏ trống = «Hôm nay bạn đã học được gì?»)<input name="cau_dut_ket" maxlength="200" style="text-transform:none;letter-spacing:0"></label>'
-          '<button type="submit">Nạp gói</button></form></div>')
+    o = 'class="o"'
+    than = ('<p class="phu" style="margin:12px 0 0">File <b>.docx</b> hoặc <b>.txt</b> có sẵn <b>Master Prompt</b> (giữa hai dòng '
+            '<code>=== MASTER PROMPT … ===</code> và <code>=== END OF MASTER PROMPT ===</code>) và prompt từng ngày (mỗi ngày bắt đầu '
+            'bằng dòng <code>Ngày N · …</code>). AiiRob giữ nguyên văn, tự nhớ ngày học của từng học viên. Nạp lại cùng mã là thay '
+            'nội dung, tiến độ học viên giữ nguyên.</p>'
+            '<form method="post" action="/giao-vien/nap-goi" enctype="multipart/form-data">'
+            f'<label for="tep">File giáo trình</label><input id="tep" {o} type="file" name="tep" accept=".docx,.txt" required>'
+            f'<label for="ma-g">Mã khoá</label><input id="ma-g" {o} name="ma" maxlength="30" required placeholder="VD: DE-350">'
+            f'<label for="ten-g">Tên khoá</label><input id="ten-g" {o} name="ten" maxlength="80" required '
+            'placeholder="VD: German A1–C1 · Deutsch Sprechen 350 ngày">'
+            f'<label for="tk-g">Từ học viên hay gọi khoá này (cách nhau dấu phẩy)</label><input id="tk-g" {o} name="tu_khoa" '
+            'maxlength="200" placeholder="German, tiếng Đức, Deutsch">'
+            f'<label for="dk-g">Câu hỏi đúc kết cuối buổi</label><input id="dk-g" {o} name="cau_dut_ket" maxlength="200" '
+            'placeholder="Bỏ trống = «Hôm nay bạn đã học được gì?»">'
+            '<button type="submit" class="nut-phu" data-cho="Đang nạp…">Nạp gói</button></form>')
+    return ((f'<div class="ok" role="status"><span>{_e(bao)}</span></div>' if bao else '')
+            + '<details' + (' open' if bao else '') + '><summary>Nạp gói giáo trình soạn sẵn (.docx, .txt)</summary>' + than + '</details>')
 
 
-def _phan_soan(gv: dict, khoa_moi: str | None) -> str:
+def _phan_ket_noi(gv: dict, khoa_moi: str | None) -> str:
+    """Cách kết nối dành cho người rành máy (gập sẵn): lệnh Claude Code, khoá cho máy chạy tự động."""
     goc = os.environ.get("BASE_URL", "").rstrip("/")
     url = f"{goc}/mcp-soan"
     quyen = gv.get("quyen") or []
     soan_duoc = any(q in quyen for q in ("soan", "sua_tat_ca"))
-    dong_q = "".join(f'<li>{"✓" if q in quyen else "—"} <b>{_e(q)}</b>: {_e(m)}</li>' for q, m in kho.QUYEN_GV.items())
     khoa = ""
     if khoa_moi:
-        khoa = ('<div class="the" style="border-color:var(--ok)"><b class="ok">Khoá mới — chép ngay, trang này không hiện lại.</b>'
-                '<p class="phu">Chạy trong terminal của máy có Claude Code:</p>'
-                f'<pre>claude mcp add --transport http aiirob-soan {_e(url)} --header "Authorization: Bearer {_e(khoa_moi)}"</pre></div>')
+        khoa = ('<div class="ok" role="status"><span><b>Khoá mới — chép ngay, trang này không hiện lại.</b></span></div>'
+                + gd.chep(f'claude mcp add --transport http aiirob-soan {url} --header "Authorization: Bearer {khoa_moi}"',
+                          "lệnh Terminal (máy có Claude Code)"))
     ds_khoa = "".join(
-        f'<tr><td>{_e(k.get("nhan"))}</td><td>{_e(k.get("luc"))}</td><td><form method="post" action="/giao-vien/khoa-api" style="margin:0">'
-        f'<input type="hidden" name="thu_hoi" value="{_e(k["jti"])}"><button class="phu" type="submit">Thu hồi</button></form></td></tr>'
-        for k in gv.get("khoa_api") or [])
+        f'<tr><td>{_e(k.get("nhan"))}</td><td class="so-may">{_e(k.get("luc"))}</td><td><form method="post" action="/giao-vien/khoa-api" '
+        f'style="margin:0"><input type="hidden" name="thu_hoi" value="{_e(k["jti"])}"><button class="nut-chu" type="submit" '
+        'style="color:var(--loi)">Thu hồi</button></form></td></tr>' for k in gv.get("khoa_api") or [])
+    than = ('<p class="phu" style="margin:12px 0 0">Trong ChatGPT hoặc Claude: dùng chính ứng dụng AiiRob như học viên, đăng nhập '
+            'bằng tài khoản giáo viên — AiiRob tự mở phần soạn bài cho bạn.</p>'
+            '<h3>Claude Code — đăng nhập bằng trình duyệt</h3>'
+            + gd.chep(f"claude mcp add --transport http aiirob-soan {url}", "lệnh Terminal")
+            + '<p class="phu">Rồi trong Claude Code gõ <code>/mcp</code> → chọn aiirob-soan → đăng nhập.</p>'
+            '<h3>Máy chạy tự động (không có trình duyệt)</h3>' + khoa
+            + (f'<form method="post" action="/giao-vien/khoa-api"><label for="nhan-k">Tên máy</label>'
+               '<input id="nhan-k" class="o" name="nhan" maxlength="40" placeholder="VD: MacBook của cô Hoa">'
+               '<button type="submit" class="nut-phu">Tạo khoá cho máy này</button></form>' if soan_duoc else '')
+            + (f'<div class="cuon" style="margin-top:12px"><table><thead><tr><th>Máy</th><th>Tạo lúc</th><th></th></tr></thead>'
+               f'<tbody>{ds_khoa}</tbody></table></div>' if ds_khoa else ''))
+    return ('<details' + (' open' if khoa_moi else '') + '><summary>Cách kết nối khác (Claude Code, máy chạy tự động)</summary>'
+            + than + '</details>')
+
+
+def _buoc_gv(gv: dict, lop_ds: list) -> list:
+    """Các bước đo bằng dữ liệu thật (góp ý Khang 17/10) — không hỏi AI, không đoán. Mỗi bước kèm câu chép cho AI."""
+    import trang_onboard
+    quyen = gv.get("quyen") or []
     cua_toi = [d for d in kho.ds_san_pham() if d.get("tac_gia") == gv.get("id")]
-    ds_khoa_hoc = "".join(f'<tr><td>{_e(d["ten"])}</td><td><code>{_e(d["ma"])}</code></td><td>{_e(d["trang_thai"])}</td>'
-                          f'<td>{_e((d.get("tham_dinh") or {}).get("ket_luan") or "—")}</td></tr>' for d in cua_toi)
-    return (
-        '<div class="the"><h2 style="margin-top:0">Soạn bài bằng trợ lý AI</h2>'
-        '<p>Bạn soạn khoá bằng chính tài khoản trợ lý AI của mình; AiiRob kiểm kịch bản, lưu, cho học thử, '
-        'nhận thẩm định và xuất bản. Không tốn chi phí AI phía hệ thống.</p>'
-        f'<ul>{dong_q}</ul>'
-        + ('' if soan_duoc else '<p class="loi">Bạn chưa có quyền soạn. Nhờ quản trị viên cấp.</p>')
-        + '<h3>Ứng dụng trò chuyện AI</h3><p>Dùng chính app <b>AiiRob</b> như học viên, đăng nhập bằng <b>tài khoản giáo viên</b>: '
-        'hệ thống tự nhận ra bạn là giáo viên và mở các tool soạn bài.</p>'
-        f'<h3>Claude Code</h3><p>Cách 1 — đăng nhập bằng trình duyệt: <code>claude mcp add --transport http aiirob-soan {_e(url)}</code> '
-        'rồi gõ <code>/mcp</code> trong Claude Code để đăng nhập. Cách 2 — khoá API (agent chạy không có trình duyệt):</p>'
-        + khoa
-        + (f'<form method="post" action="/giao-vien/khoa-api"><input name="nhan" maxlength="40" placeholder="Tên máy, vd. MacBook" '
-           'style="text-transform:none;letter-spacing:0"><button type="submit">Tạo khoá API</button></form>' if soan_duoc else '')
-        + (f'<div class="cuon"><table><thead><tr><th>Khoá</th><th>Tạo lúc</th><th></th></tr></thead><tbody>{ds_khoa}</tbody></table></div>' if ds_khoa else '')
-        + (f'<h3>Khoá bạn đã tạo</h3><div class="cuon"><table><thead><tr><th>Tên</th><th>Mã</th><th>Trạng thái</th><th>Thẩm định</th></tr></thead>'
-           f'<tbody>{ds_khoa_hoc}</tbody></table></div>' if ds_khoa_hoc else '')
-        + '</div>')
+    ob = kho.doc_ob(f"gv:{gv['id']}")
+    ten = (cua_toi[0].get("ten") or cua_toi[0]["ma"]) if cua_toi else "của tôi"
+    return [
+        ("Có quyền soạn bài", any(q in quyen for q in ("soan", "sua_tat_ca")), "Nhờ quản trị viên cấp quyền soạn bài.", ""),
+        ("Kết nối trợ lý AI", bool(trang_onboard.da_ket_noi(ob) or cua_toi or gv.get("khoa_api")),
+         "Làm lại bước kết nối — chỉ mất 2 phút.", ""),
+        ("Soạn khoá đầu tiên (bản nháp)", bool(cua_toi), "Dán câu này vào trợ lý AI:",
+         "Dùng công cụ AiiRob: tạo cho tôi một khoá học NHÁP 3 ngày cho trẻ 8–12 tuổi, chủ đề chào hỏi tiếng Anh. Mỗi ngày 10–15 phút, "
+         "có trò chơi nhỏ và câu hỏi đúc kết cuối buổi. Lưu bản nháp, chưa xuất bản."),
+        ("Thẩm định đạt", any((d.get("tham_dinh") or {}).get("ket_luan") == "dat" or d.get("kieu") == "goi_prompt" for d in cua_toi),
+         "Dán câu này vào trợ lý AI:", f"Dùng công cụ AiiRob: thẩm định khoá «{ten}», chỉ ra chỗ chưa đạt và sửa giúp tôi."),
+        ("Gửi duyệt / xuất bản", any(d.get("trang_thai") in (kho.CHO_DUYET, kho.XUAT_BAN) for d in cua_toi),
+         "Dán câu này vào trợ lý AI:", f"Dùng công cụ AiiRob: xuất bản khoá «{ten}» (chưa có quyền xuất bản thì gửi duyệt)."),
+        ("Được giao lớp", bool(lop_ds), "Nhờ quản trị viên gắn bạn vào lớp — có lớp là tiến độ học viên hiện ở đây.", ""),
+    ]
 
 
 def _bat_dau(gv: dict, lop_ds: list) -> str:
-    """Khung onboard của giáo viên (góp ý Khang 17/10): các bước tự đánh dấu theo dữ liệu thật — không hỏi AI, không đoán.
-    "Đã kết nối AI" chỉ suy được gián tiếp: có khoá nháp / khoá API thì chắc chắn đã nối."""
-    quyen = gv.get("quyen") or []
+    """Checklist «Bắt đầu i/6» kiểu heyrico: bước đầu tiên chưa xong mở rộng, có câu chép cho AI (nút chính duy nhất)."""
+    buoc = _buoc_gv(gv, lop_ds)
+    dang = next((k for k, b in enumerate(buoc) if not b[1]), len(buoc))
+    if dang == len(buoc):
+        return ""
+    ten, _ok, goi_y, cau = buoc[dang]
+    than = f'<p class="phu" style="margin:0 0 4px">{goi_y}</p>'
+    if cau:
+        than += gd.chep(cau, "câu dán vào trợ lý AI", True, chinh="Chép câu này")
+    elif dang == 1:
+        than += '<a class="nut" href="/giao-vien/bat-dau?lai=1">Kết nối trợ lý AI</a>'
+    than += '<p class="ghi" style="margin-top:12px">Kẹt? <a href="/huong-dan#giao-vien">Hướng dẫn từng bước</a></p>'
+    # bước đã xong phía sau bước đang làm vẫn hiện tick: ds_buoc đánh dấu theo vị trí, nên xếp bước xong lên trước
+    thu_tu = [b for b in buoc if b[1]] + [buoc[dang]] + [b for k, b in enumerate(buoc) if not b[1] and k != dang]
+    return gd.ds_buoc(f"Bắt đầu soạn bài", [b[0] for b in thu_tu], sum(1 for b in buoc if b[1]), than)
+
+
+def _da_lam_gv(gv: dict, lop_ds: list) -> str:
+    """«AiiRob đã làm gì» cho giáo viên — bằng chứng đọc từ dữ liệu thật."""
+    import trang_onboard
+    ob = kho.doc_ob(f"gv:{gv['id']}")
+    kn = ob.get("ket_noi") or {}
+    cua_toi = sorted([d for d in kho.ds_san_pham() if d.get("tac_gia") == gv.get("id")],
+                     key=lambda d: d.get("sua_luc", ""), reverse=True)
+    muc = []
+    if trang_onboard.da_ket_noi(ob):
+        muc.append({"nhan": "kết nối", "tieu": f'Đã kết nối với {_e(kn.get("client") or "trợ lý AI")}',
+                    "bc": [_gio(kn.get("luc")), kn.get("client") or ""]})
+    if cua_toi:
+        d = cua_toi[0]
+        tt = {"nhap": "bản nháp", kho.CHO_DUYET: "chờ duyệt", kho.XUAT_BAN: "đã xuất bản"}.get(d.get("trang_thai"), d.get("trang_thai"))
+        muc.append({"nhan": "soạn khoá", "tieu": f"Đã lưu {len(cua_toi)} khoá bạn soạn",
+                    "mo": f'Gần nhất: «{_e(d.get("ten") or d["ma"])}» — {_e(tt)}.', "bc": [d["ma"], _gio(d.get("sua_luc"))]})
+        td = [x for x in cua_toi if (x.get("tham_dinh") or {}).get("ket_luan")]
+        if td:
+            kl = (td[0].get("tham_dinh") or {}).get("ket_luan")
+            muc.append({"nhan": "thẩm định", "tieu": f'Đã thẩm định «{_e(td[0].get("ten") or td[0]["ma"])}»',
+                        "mo": "Đạt — sẵn sàng xuất bản." if kl == "dat" else "Chưa đạt — nhờ AI sửa theo góp ý.",
+                        "bc": [td[0]["ma"], kl]})
+    if lop_ds:
+        muc.append({"nhan": "lớp", "tieu": f"Theo dõi {len(lop_ds)} lớp của bạn",
+                    "mo": "Tiến độ từng học viên ở bên dưới.", "bc": [l["ma"] for l in lop_ds[:3]]})
+    if not muc:
+        return ('<section><h2 style="margin-top:0">AiiRob đã làm gì</h2>'
+                + gd.trong("Chưa có gì", "Kết nối trợ lý AI và soạn khoá đầu tiên — mọi việc AiiRob làm sẽ hiện ở đây kèm bằng chứng.")
+                + '</section>')
+    return '<section><h2 style="margin-top:0">AiiRob đã làm gì</h2>' + gd.chuoi(muc) + '</section>'
+
+
+def _gio(luc) -> str:
+    x = str(luc or "")
+    return f"{x[8:10]}/{x[5:7]} {x[11:16]}" if len(x) >= 16 else x
+
+
+def _khoa_da_tao(gv: dict) -> str:
     cua_toi = [d for d in kho.ds_san_pham() if d.get("tac_gia") == gv.get("id")]
-    buoc = [
-        ("Có quyền soạn bài", any(q in quyen for q in ("soan", "sua_tat_ca")), "Nhờ quản trị viên cấp quyền «soạn»."),
-        ("Kết nối trợ lý AI (ChatGPT hoặc Claude Code)", bool(cua_toi or gv.get("khoa_api")),
-         'Làm theo <a href="/huong-dan#giao-vien">bước 2 trang hướng dẫn</a>, rồi gõ «Mình là ai?» trong chat để kiểm.'),
-        ("Soạn khoá đầu tiên (bản nháp)", bool(cua_toi), "Nói với AI «Soạn khoá … cho trẻ …», hoặc nạp gói giáo trình bên dưới."),
-        ("Thẩm định đạt", any((d.get("tham_dinh") or {}).get("ket_luan") == "dat" or d.get("kieu") == "goi_prompt" for d in cua_toi),
-         "Nói «Thẩm định khoá &lt;mã&gt;»."),
-        ("Gửi duyệt / xuất bản", any(d.get("trang_thai") in (kho.CHO_DUYET, kho.XUAT_BAN) for d in cua_toi),
-         "Nói «Xuất bản khoá &lt;mã&gt;» — chưa có quyền xuất bản thì khoá vào hàng chờ duyệt."),
-        ("Được giao lớp", bool(lop_ds), "Nhờ quản trị viên gắn bạn vào lớp."),
-    ]
-    xong = sum(1 for _, ok, _ in buoc if ok)
-    dong = "".join(f'<li>{"<span class=ok>✓</span>" if ok else "○"} <b>{_e(ten)}</b>'
-                   + ("" if ok else f'<br><span class="phu">{goi_y}</span>') + '</li>' for ten, ok, goi_y in buoc)
-    return ('<div class="the"><h2 style="margin-top:0">Bắt đầu — ' + f'{xong}/{len(buoc)} bước</h2>'
-            f'<ul style="list-style:none;padding:0;margin:0">{dong}</ul>'
-            '<p class="phu" style="margin-top:10px">Hướng dẫn từng bước cho mọi vai: <a href="/huong-dan#giao-vien">/huong-dan</a> · <a href="/giao-vien/bat-dau?lai=1">Kết nối lại / đổi trợ lý AI</a></p></div>')
+    if not cua_toi:
+        return ""
+    tt_p = {"nhap": ("tat", "nháp"), kho.CHO_DUYET: ("cho", "chờ duyệt"), kho.XUAT_BAN: ("ok", "đã xuất bản")}
+    dong = "".join(
+        f'<tr><td><b>{_e(d["ten"])}</b><br><span class="so-may">{_e(d["ma"])}</span></td>'
+        f'<td>{gd.pill(*tt_p.get(d.get("trang_thai"), ("tat", d.get("trang_thai") or "—")))}</td>'
+        f'<td>{_e({"dat": "đạt", "chua_dat": "chưa đạt"}.get((d.get("tham_dinh") or {}).get("ket_luan"), "—"))}</td></tr>'
+        for d in cua_toi)
+    return (f'<h2>Khoá bạn đã soạn <span class="so-may">({len(cua_toi)})</span></h2><div class="the" style="padding:6px 14px">'
+            f'<div class="cuon"><table><thead><tr><th>Khoá</th><th>Trạng thái</th><th>Thẩm định</th></tr></thead><tbody>{dong}'
+            '</tbody></table></div></div>')
 
 
 def gv_trang(gv: dict, loi: str | None = None, khoa_moi: str | None = None, bao_goi: str | None = None) -> str:
+    import trang_onboard
     lop_ds = kho.lop_cua_gv(gv["ma"])
-    phan = [f'<h1>Chào {_e(gv["ten"])}</h1><p class="phu">{len(lop_ds)} lớp được giao. '
-            f'<a href="/giao-vien/thoat">Đăng xuất</a></p>'
-            + (f'<p class="loi" role="alert">{_e(loi)}</p>' if loi else ''),
-            _bat_dau(gv, lop_ds), _phan_soan(gv, khoa_moi), _phan_nap_goi(gv, bao_goi)]
+    ob = kho.doc_ob(f"gv:{gv['id']}")
+    kn = ob.get("ket_noi") if trang_onboard.da_ket_noi(ob) else None
+    soan_duoc = any(q in (gv.get("quyen") or []) for q in ("soan", "sua_tat_ca"))
+    bd = _bat_dau(gv, lop_ds)
+    phan = [f'<h1>Chào {_e(gv["ten"])}</h1><p class="phu">{len(lop_ds)} lớp được giao · soạn bài bằng '
+            f'{_e((kn or {}).get("client") or "trợ lý AI")} của bạn.</p>'
+            + (f'<div class="loi" role="alert">{_e(loi)}</div>' if loi else ''),
+            f'<div class="the-ngang">{bd or ""}{_da_lam_gv(gv, lop_ds)}</div>' if bd else _da_lam_gv(gv, lop_ds),
+            _khoa_da_tao(gv)]
+    if not soan_duoc:
+        phan.append('<div class="loi" style="margin-top:16px">Bạn chưa có quyền soạn bài. Nhờ quản trị viên cấp.</div>')
+    quyen = [m for q, m in kho.QUYEN_GV.items() if q in (gv.get("quyen") or [])]
+    phan.append('<h2>Lớp của bạn</h2>')
     if not lop_ds:
-        phan.append('<div class="the">Chưa có lớp nào được giao cho bạn. Nhờ quản trị viên gắn bạn vào lớp.</div>')
+        phan.append(gd.trong("Chưa có lớp nào", "Nhờ quản trị viên gắn bạn vào lớp — có lớp là tiến độ từng học viên hiện ở đây."))
     for lop in lop_ds:
         bang = so_lieu_kt.tien_do_lop(lop["ma"])
         dong = []
         for hv in bang:
             for k in hv["khoa"]:
-                tt = ('<span class="ok">xong</span>' if k["xong"] else
+                tt = ('<span style="color:var(--ok);font-weight:800">xong</span>' if k["xong"] else
                       f'ngày {k["ngay"]}/{k["so_ngay"]}' if k["lan_cuoi"] else '<span class="phu">chưa học</span>')
                 dk = f'{k["diem_kiem_dat"]}/{k["diem_kiem_tong"]}' if k["diem_kiem_tong"] else "—"
                 dong.append(f'<tr><td>{_e(hv["hoc_vien"])}</td><td>{_e(k["ten"])}</td><td>{tt}</td>'
-                            f'<td>{dk}</td><td>{_e(hv.get("ngon_ngu") or "—")}</td><td>{_e(k["lan_cuoi"] or "—")}</td></tr>')
+                            f'<td class="so-may">{dk}</td><td>{_e(hv.get("ngon_ngu") or "—")}</td>'
+                            f'<td class="so-may">{_e(k["lan_cuoi"] or "—")}</td></tr>')
         ten_hv = {h.get("ten") for h in kho.hv_cua_lop(lop["ma"])}
         id_hv = {h["id"] for h in kho.hv_cua_lop(lop["ma"])}
         bao = []
@@ -220,16 +281,20 @@ def gv_trang(gv: dict, loi: str | None = None, khoa_moi: str | None = None, bao_
             t = kho.doc_trang(b["trang"]) or {}
             if t.get("hv") in id_hv:
                 for x in t.get("bao_loi", []):
-                    bao.append(f'<tr><td>{_e(x.get("luc"))}</td><td>{_e(t.get("lesson"))} · {_e(t.get("node_id"))}</td>'
+                    bao.append(f'<tr><td class="so-may">{_e(x.get("luc"))}</td><td>{_e(t.get("lesson"))} · {_e(t.get("node_id"))}</td>'
                                f'<td>{_e(x.get("ly_do"))}</td></tr>')
         phan.append(
-            f'<div class="the"><h2 style="margin-top:0">{_e(lop["ten"])}</h2>'
-            f'<p class="phu">{len(ten_hv)} học viên · {lop.get("da_dung", 0)}/{lop["so_cho"]} chỗ'
+            f'<div class="the"><h3>{_e(lop["ten"])}</h3>'
+            f'<p class="phu" style="margin:0 0 8px">{len(ten_hv)} học viên · {lop.get("da_dung", 0)}/{lop["so_cho"]} chỗ'
             + (f' · hạn {_e(lop["han"])}' if lop.get("han") else "") + '</p>'
             + ('<div class="cuon"><table><thead><tr><th>Học viên</th><th>Khoá</th><th>Tiến độ</th><th>Điểm kiểm</th>'
                '<th>Ngôn ngữ</th><th>Lần cuối</th></tr></thead><tbody>' + "".join(dong) + '</tbody></table></div>'
-               if dong else '<p>Chưa có học viên nào vào lớp.</p>')
-            + ('<h2>Báo nội dung sai</h2><div class="cuon"><table><thead><tr><th>Lúc</th><th>Trang</th><th>Lý do</th></tr></thead>'
+               if dong else '<p class="phu">Chưa có học viên nào vào lớp. Gửi mã lớp cho học viên để họ tự vào.</p>')
+            + ('<h3>Học viên báo nội dung sai</h3><div class="cuon"><table><thead><tr><th>Lúc</th><th>Trang</th><th>Lý do</th></tr></thead>'
                '<tbody>' + "".join(bao) + '</tbody></table></div>' if bao else '')
             + '</div>')
-    return _khung("Giáo viên", "".join(phan))
+    phan.append('<h2>Công cụ</h2>' + _phan_nap_goi(gv, bao_goi) + _phan_ket_noi(gv, khoa_moi)
+                + (f'<p class="phu" style="margin-top:14px">Quyền của bạn: {_e(" · ".join(quyen))}.</p>' if quyen else ""))
+    phan.append('<nav class="duoi"><a href="/giao-vien/bat-dau?lai=1">Kết nối lại / đổi trợ lý AI</a>'
+                '<a href="/huong-dan#giao-vien">Hướng dẫn</a><a href="/giao-vien/thoat">Đăng xuất</a></nav>')
+    return _khung("Giáo viên", "".join(phan), ai=gd.pill_ket_noi(kn))

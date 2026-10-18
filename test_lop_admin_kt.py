@@ -37,7 +37,7 @@ def test_hoc_vien_tu_vao_lop_bang_ma_lop(ung_dung_kt):
             assert r.status_code == 200 and "bạn đã vào lớp" in r.text and "dulich_hv" in r.headers["set-cookie"]
             hv = kho.hv_cua_lop(lop["ma"])[0]
             assert hv["ten"] == "Bé An" and hv["ma"] in r.text                    # thấy mã cá nhân một lần
-            url = urllib.parse.unquote(r.text.split('href="')[1].split('"')[0]).replace("&amp;", "&")
+            url = urllib.parse.unquote(r.text.split('class="nut" href="')[1].split('"')[0]).replace("&amp;", "&")
             tham = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
             assert url.startswith(RU) and tham["state"] == "st-1" and tham["iss"] == GOC
             r = await c.post("/token", data={"grant_type": "authorization_code", "code": tham["code"], "client_id": cid,

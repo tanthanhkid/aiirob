@@ -447,6 +447,19 @@ def _html(ten, kieu="text/html"):
                     headers={"Cache-Control": "no-store", "Content-Type": f"{kieu}; charset=utf-8"})
 
 
+def _trang_chu():
+    """Landing: thay <!--ROBOT:kieu:co--> bằng robot vẽ tay của giao_dien (một nguồn hình)."""
+    import giao_dien as gd
+    h = (HERE / "gioi_thieu.html").read_text(encoding="utf-8")
+    h = re.sub(r"<!--ROBOT:(\w+):(\d+)-->", lambda m: gd.robot(m.group(1), int(m.group(2))), h)
+    return HTMLResponse(h, headers={"Cache-Control": "no-store"})
+
+
+async def _giao_dien_css(req: Request):
+    import giao_dien as gd
+    return Response(gd.CSS, headers={"Cache-Control": "public, max-age=300", "Content-Type": "text/css; charset=utf-8"})
+
+
 LP_KIEU = {".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4"}
 
 
@@ -460,10 +473,27 @@ async def anh_landing(req: Request):
     return FileResponse(HERE / "lp" / ten, media_type=LP_KIEU[duoi], headers={"Cache-Control": "public, max-age=86400"})
 
 
-# Chưa có logo: một ô vuông tím với chữ A. SVG gọn, trình duyệt nhận cả ở /favicon.ico.
-FAVICON_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#5b4bd6"/>'
-               '<path d="M9 23 16 8l7 15M11.6 18h8.8" fill="none" stroke="#fff" stroke-width="2.6" '
-               'stroke-linecap="round" stroke-linejoin="round"/></svg>')
+# Favicon = mặt robot AiiRob (thiết kế 18/10): ô navy, mắt mint — cùng hình minh hoạ trên các trang.
+FAVICON_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0B1F3B"/>'
+               '<circle cx="16" cy="5.5" r="2.4" fill="#FF6B5F"/><rect x="6" y="9" width="20" height="16" rx="5" fill="#EEEAFE"/>'
+               '<rect x="9" y="12" width="14" height="9" rx="3" fill="#0B1F3B"/>'
+               '<path d="M13 15v2M19 15v2" stroke="#7CF2D6" stroke-width="2" stroke-linecap="round"/></svg>')
+
+
+async def _khong_co(req: Request, exc=None):
+    """404 cho người: nói chuyện gì xảy ra + đường đi tiếp (tiêu chí: lỗi có câu tiếng Việt chỉ việc tiếp theo).
+    API/MCP vẫn nhận 404 chữ thường như cũ."""
+    if req.url.path.startswith(("/mcp", "/api", "/token", "/register", "/ws")) or "text/html" not in req.headers.get("accept", ""):
+        return PlainTextResponse(getattr(exc, "detail", None) or "không có", status_code=404)
+    import giao_dien as gd
+    import trang_oauth as t
+    return HTMLResponse(t._khung(
+        f'<div class="trong" style="margin-top:8px">{gd.robot("nghi", 96)}<b>Không có trang này</b>'
+        '<p>Đường dẫn có thể gõ nhầm hoặc trang đã đổi chỗ. Chọn nơi bạn muốn đến:</p></div>'
+        '<a class="nut" href="/chon-khoa">Trang học viên</a>'
+        '<a class="nut nut-phu" href="/giao-vien">Trang giáo viên</a>'
+        '<p class="ghi">Cần giúp? <a href="/huong-dan">Hướng dẫn &amp; hỏi đáp</a> · Hotline 0707 678 469</p>', tab="Không có trang"),
+        404)
 
 
 async def favicon(req: Request):
@@ -473,7 +503,7 @@ async def favicon(req: Request):
 def trang_dang_nhap_admin(loi="") -> str:
     import trang_oauth as t
     return t._khung(
-        "<h1>Quản trị AiiRob</h1><p class=\"phu\">Nhập mật khẩu quản trị để tiếp tục.</p>" + t._bao(loi)
+        "<h1>Quản trị AiiRob</h1><p class=\"phu\">Dành cho người vận hành AiiLab. Nhập mật khẩu quản trị.</p>" + t._bao(loi)
         # ô username ẩn, không có name: chỉ để trình quản lý mật khẩu lưu được tên đi kèm mật khẩu
         + '<form method="post" action="/admin/dang-nhap"><input type="text" autocomplete="username" value="admin" '
           'hidden aria-hidden="true" tabindex="-1"><label for="mk">Mật khẩu</label>'
@@ -716,13 +746,14 @@ class McpApp:
 
 def _tuyen():
     t = [
-        Route("/", lambda r: _html("gioi_thieu.html")),               # trang chủ = landing page
+        Route("/", lambda r: _trang_chu()),                           # trang chủ = landing page
         Route("/hoc", trang_cu),                                      # trang học giọng nói cũ — gỡ #153
-        Route("/gioi-thieu", lambda r: _html("gioi_thieu.html")),
+        Route("/gioi-thieu", lambda r: _trang_chu()),
         Route("/admin", trang_admin),
         Route("/v/{ma}", trang_cu),
         Route("/admin/dang-nhap", dang_nhap_admin, methods=["POST"]),
         Route("/tokens.css", lambda r: _html("tokens.css", "text/css")),
+        Route("/giao-dien.css", _giao_dien_css),
         Route("/lp/{ten}", anh_landing),
         Route("/favicon.ico", favicon), Route("/favicon.svg", favicon),
         Route("/healthz", lambda r: PlainTextResponse("ok")),
@@ -773,7 +804,7 @@ def _tuyen():
 
 def tao_app() -> Starlette:
     kho.seed()
-    return Starlette(routes=_tuyen())
+    return Starlette(routes=_tuyen(), exception_handlers={404: _khong_co})
 
 
 app = tao_app()

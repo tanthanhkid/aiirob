@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quản trị — AiiLab</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Crect%20width=%2232%22%20height=%2232%22%20rx=%227%22%20fill=%22%235b4bd6%22/%3E%3Cpath%20d=%22M9%2023%2016%208l7%2015M11.6%2018h8.8%22%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%222.6%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
@@ -617,6 +617,16 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
   }
+
+  /* ---------- Thiết kế lại 18/10 (AI-native, cùng giao_dien.py): viền ấm 1px, tím AI đậm hơn cho chữ (5,7:1),
+     pill trạng thái kiểu máy (mono), nền kem. Chỉ đè token, không đổi cấu trúc. */
+  :root { --line: #ECE4D7; --line-2: #8d8c88; --sys-ink: #5443D6; --sys: #5443D6; --sys-bg: #EEEAFE;
+          --focus: 0 0 0 3px rgba(84, 67, 214, .35); }
+  .noi { font: 600 12px/1.2 var(--mono); letter-spacing: 0; background: var(--surface); }
+  .noi.ok { color: var(--ok-ink); background: #E9F8F2; border-color: transparent; }
+  .noi.loi { color: var(--err-ink); background: #FDECEC; border-color: transparent; }
+  .noi.cho { color: var(--warn-ink); background: #FFF4E5; border-color: transparent; }
+  .brand .logo { background: var(--sys-ink); }
 </style>
 </head>
 <body>
@@ -745,7 +755,7 @@
             <div id="trong" class="the trong-tt">
               <div class="ic"><svg aria-hidden="true"><use href="#i-sp"/></svg></div>
               <b>Chọn một sản phẩm để sửa</b>
-              <p>Chọn ở danh sách bên trái, hoặc bấm <b style="display:inline">+ Sản phẩm mới</b>. Ở đây chỉ xem và chỉnh tay: giáo viên soạn bài bằng ChatGPT / Claude Code (cổng /mcp-soan) rồi gửi lên Chờ duyệt; bạn soát từng ngày học → Xuất bản.</p>
+              <p>Chọn ở danh sách bên trái, hoặc bấm <b style="display:inline">+ Sản phẩm mới</b>. Ở đây chỉ xem và chỉnh tay: giáo viên soạn bài trong trợ lý AI của mình (ChatGPT, Claude…) rồi gửi lên Chờ duyệt; bạn soát từng ngày học → Xuất bản.</p>
             </div>
 
             <div id="form" hidden>
@@ -773,7 +783,7 @@
                     <button id="bSoDo" title="Sức khoẻ từng câu và hàng chờ chấm oan của sản phẩm này">Số đo</button>
                   </div>
                   <div class="ghi-chu" id="gyChuaGt" hidden>Chưa có giáo trình nên chưa dùng được Số đo.</div>
-                  <div class="ghi-chu" id="gyLlm" hidden>Soạn và dịch bằng ChatGPT / Claude Code của giáo viên (cổng /mcp-soan). Ở đây chỉ xem và chỉnh tay.</div>
+                  <div class="ghi-chu" id="gyLlm" hidden>Giáo viên soạn và dịch trong trợ lý AI của mình. Ở đây chỉ xem và chỉnh tay.</div>
                 </div>
               </div>
 
@@ -825,7 +835,7 @@
                   <div><label for="fXhBot">Bot tự xưng</label><input id="fXhBot" maxlength="20" spellcheck="false" placeholder="mình" aria-describedby="fXhGy"></div>
                   <div><label for="fXhHv">Gọi học viên là</label><input id="fXhHv" maxlength="20" spellcheck="false" placeholder="bạn" aria-describedby="fXhGy"></div>
                 </div>
-                <div class="goi-y" id="fXhGy">Dùng trong lời chào, lời khen, gợi ý sửa mà AI của học viên đọc ra (qua MCP). Ví dụ bé nhỏ: «cô» / «con». Để trống = «mình» / «bạn».</div>
+                <div class="goi-y" id="fXhGy">Dùng trong lời chào, lời khen, gợi ý sửa mà trợ lý AI của học viên đọc ra. Ví dụ bé nhỏ: «cô» / «con». Để trống = «mình» / «bạn».</div>
               </div>
 
               <div class="the">
@@ -995,12 +1005,12 @@
         </details>
         <div class="the">
           <div class="the-dau"><h3>Giáo viên</h3></div>
-          <div class="ghi-chu" style="margin:0 0 var(--s3)"><span>Giáo viên đăng nhập ở <a id="lienGv" href="/giao-vien" target="_blank" rel="noopener">/giao-vien</a> bằng mã riêng: xem tiến độ, báo lỗi của lớp được giao và tạo khoá cho Claude Code. Soạn bài theo quyền dưới đây, qua cổng /mcp-soan; không vào /admin.</span></div>
+          <div class="ghi-chu" style="margin:0 0 var(--s3)"><span>Giáo viên đăng nhập ở <a id="lienGv" href="/giao-vien" target="_blank" rel="noopener">/giao-vien</a> bằng mã riêng: xem tiến độ, báo lỗi của lớp được giao và kết nối trợ lý AI để soạn bài theo quyền dưới đây; không vào /admin.</span></div>
           <div class="dong-form" style="grid-template-columns:minmax(0,1fr) auto">
             <div><label for="gvTen">Tên giáo viên</label><input id="gvTen" maxlength="60" placeholder="Cô Hoa"></div>
             <button class="chinh" id="bTaoGv">Tạo giáo viên</button>
           </div>
-          <div class="ghi-chu" style="margin:var(--s3) 0 0"><span id="gvHd">Giáo viên tự đăng nhập /giao-vien để lấy khoá API, hoặc nối ChatGPT vào cổng /mcp-soan (OAuth, đăng nhập bằng mã giáo viên).</span></div>
+          <div class="ghi-chu" style="margin:var(--s3) 0 0"><span id="gvHd">Giáo viên tự đăng nhập /giao-vien — trang đó dẫn từng bước kết nối ChatGPT, Claude hoặc Claude Code.</span></div>
           <fieldset class="nhom-o"><legend>Quyền của giáo viên mới</legend><div id="gvQuyenTao"></div></fieldset>
           <div id="gvMoi" class="hop-ma" hidden role="status"></div>
           <div id="gvKhoa" class="hop-ma canh" hidden role="status"></div>
@@ -1570,7 +1580,7 @@
     if (!gt || !gt.nut) {
       $("gt").innerHTML = '<div class="the trong-tt"><div class="ic"><svg aria-hidden="true"><use href="#i-sao"/></svg></div>'
         + "<b>Chưa có giáo trình</b><p>" + (dungLlm ? "Viết Master Prompt rồi bấm <b style=\"display:inline\">Sinh bài từ Master Prompt</b>."
-          : "Giáo viên soạn bài bằng ChatGPT / Claude Code (cổng /mcp-soan); ở đây chỉ xem và chỉnh tay.") + "</p></div>";
+          : "Giáo viên soạn bài trong trợ lý AI của mình; ở đây chỉ xem và chỉnh tay.") + "</p></div>";
       return;
     }
     var mo = moNut[sp.ma] || (moNut[sp.ma] = {});
@@ -2688,7 +2698,7 @@
   }
   /** Số đo cần giáo trình: chưa có thì khoá kèm lý do (trước đây bấm ra lỗi). */
   function capNhatLenhGt() {
-    var co = coBai(sp), ly = "Chưa có giáo trình — soạn bài trước (tay, hoặc bằng AI của giáo viên qua /mcp-soan).";
+    var co = coBai(sp), ly = "Chưa có giáo trình — soạn bài trước (tay, hoặc trong trợ lý AI của giáo viên).";
     ["bSoDo"].forEach(function (id) {
       var b = $(id);
       if (!b.dataset.tieuGoc) b.dataset.tieuGoc = b.getAttribute("title") || "";
@@ -2992,7 +3002,7 @@
     ck.appendChild(o2);
     p.appendChild(ck);
     if (!kt.nhap.nut.length) {
-      p.appendChild(trongTT("Chưa có ngày học nào", "Giáo viên soạn bằng trợ lý AI của mình (cổng /mcp-soan), hoặc thêm ngày học tay bên dưới."));
+      p.appendChild(trongTT("Chưa có ngày học nào", "Giáo viên soạn bằng trợ lý AI của mình, hoặc thêm ngày học tay bên dưới."));
     }
     kt.nhap.nut.forEach(function (n, i) { p.appendChild(veNutKt(n, i)); });
     var bThem = nutB("+ Thêm ngày học", "", function () {
@@ -3551,7 +3561,7 @@
       dungLlm ? nutB("Dịch nháp bằng LLM", "sys-nhe kt-khoa", function () { var l = chuanL(o.value); if (l) ktDichNhap(l); }) : null,
       nutB("Soạn tay", "", function () { var l = chuanL(o.value); if (!l) return; kt.dich = l; kt.chiThieu = false; veKtDich($("ktPan_dich")); cuonToi("ktDichSua"); }));
     k.appendChild(f);
-    if (!dungLlm) k.appendChild(tao("div", "ghi-chu", "Soạn và dịch bằng ChatGPT / Claude Code của giáo viên (cổng /mcp-soan). Ở đây chỉ xem và chỉnh tay."));
+    if (!dungLlm) k.appendChild(tao("div", "ghi-chu", "Giáo viên soạn và dịch trong trợ lý AI của mình. Ở đây chỉ xem và chỉnh tay."));
   }
   function cuonToi(id) { var e = $(id); if (e) e.scrollIntoView({ block: "start" }); }
   function chuanL(v) {
@@ -5001,7 +5011,7 @@
   // ---------- điều hướng ----------
   var TAB = {
     sp: { nut: "tSp", khung: "khungSp", tieu: "Nội dung",
-          mo: "Xem và chỉnh tay bài học, rồi xuất bản. Soạn bằng AI là việc của giáo viên qua ChatGPT / Claude Code (cổng /mcp-soan)." },
+          mo: "Xem và chỉnh tay bài học, rồi xuất bản. Soạn bằng AI là việc của giáo viên, trong trợ lý AI của họ." },
     cho: { nut: "tCho", khung: "khungCho", tieu: "Chờ duyệt",
            mo: "Khoá giáo viên đã gửi lên: xem thẩm định, rồi xuất bản hoặc trả lại kèm lý do." },
     nh: { nut: "tNh", khung: "khungNh", tieu: "Nhóm sản phẩm (L1)",
@@ -5106,8 +5116,7 @@
     if (t === "cd") $("cdUrl").value = urlHienTai();
     if (t === "pp") { vePp(); guiWs({ type: "pp_ds" }); }
     if (t === "lop") { $("lienGv").href = httpGoc() + "/giao-vien";
-      $("gvHd").textContent = "Giáo viên tự đăng nhập " + httpGoc() + "/giao-vien để lấy khoá API cho Claude Code, hoặc nối ChatGPT vào "
-        + httpGoc() + "/mcp-soan (OAuth, đăng nhập bằng mã giáo viên)."; veLop(); guiWs({ type: "lop_ds" }); }
+      $("gvHd").textContent = "Giáo viên tự đăng nhập " + httpGoc() + "/giao-vien — trang đó dẫn từng bước kết nối ChatGPT, Claude hoặc Claude Code."; veLop(); guiWs({ type: "lop_ds" }); }
     if (t === "tk") { veTk(); guiWs({ type: "tk_ds" }); }
     if (t === "tr") { veTrDs(); veTrBl(); guiWs({ type: "trang_ds" }); guiWs({ type: "bao_loi_ds" }); }
   }

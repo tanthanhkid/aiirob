@@ -188,55 +188,57 @@ def bo_dau(s: str) -> str:
 
 # ---------------------------------------------------------------- dựng trang
 
-CSS = """
-:root{--nen:#FFF9F1;--the:#fff;--chu:#0B1F3B;--mo:#5d6677;--vien:#E9EAF0;--chinh:#6C5CE7;--chinh-nhat:#EEEBFF;--ok:#1B8C69;--ok-nhat:#E3F6EE}
-@media (prefers-color-scheme:dark){:root{--nen:#0E1420;--the:#161E2E;--chu:#E8ECF4;--mo:#9AA4B6;--vien:#273248;--chinh:#9A8CFF;--chinh-nhat:#262046;--ok:#4FD1A5;--ok-nhat:#11302A}}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;background:var(--nen);color:var(--chu);font:16px/1.6 ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:880px;margin:0 auto;padding:28px 16px 120px}
-h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:22px;margin:0 0 4px}a{color:var(--chinh)}
-.phu{color:var(--mo);font-size:15px;margin:0}
-.dau{display:flex;gap:10px;align-items:center;margin-bottom:6px}.dau b{font-size:15px;color:var(--chinh);letter-spacing:.04em}
+# Dùng chung bộ giao diện `giao_dien.py` (18/10); khối dưới chỉ là phần riêng của trang hướng dẫn. Màu nhấn của trang
+# là màu AI (indigo); nút tô đặc duy nhất là «Cần giúp?».
+import giao_dien as gd
+import trang_oauth as t
+
+CSS = gd.CSS + """
+:root{--chinh-nhat:var(--ai-nen);--ok-nhat:var(--ok-nen)}
+html{scroll-behavior:smooth}
+main{padding-bottom:120px}
+h2{margin:0 0 4px}
+.vai .phu{margin:0}
 .tab{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 16px;padding:0;list-style:none}
-.tab a{display:inline-flex;gap:6px;align-items:center;padding:9px 16px;border-radius:999px;border:1px solid var(--vien);background:var(--the);
+.tab a{display:inline-flex;gap:6px;align-items:center;min-height:44px;padding:9px 16px;border-radius:999px;border:1px solid var(--vien);background:var(--the);
   color:var(--chu);text-decoration:none;font-weight:700;font-size:15px}
-.tab a[aria-current=true]{background:var(--chinh);border-color:var(--chinh);color:#fff}
+.tab a[aria-current=true]{background:var(--ai-nen);border-color:var(--ai);color:var(--ai)}
 .vai{background:var(--the);border:1px solid var(--vien);border-radius:18px;padding:22px 20px;margin-bottom:18px;scroll-margin-top:12px}
 .tien{display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-size:14px;color:var(--mo)}
-.thanh{flex:1;height:8px;background:var(--vien);border-radius:99px;overflow:hidden}.thanh i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s}
+.thanh{flex:1;height:8px;background:var(--vien);border-radius:99px;overflow:hidden}.thanh i{display:block;height:100%;width:0;background:var(--ai);transition:width .3s}
 ol.buoc{list-style:none;margin:14px 0 0;padding:0;counter-reset:b}
 ol.buoc>li{counter-increment:b;position:relative;padding:14px 14px 14px 58px;border:1px solid var(--vien);border-radius:14px;margin-top:10px}
 ol.buoc>li::before{content:counter(b);position:absolute;left:14px;top:14px;width:30px;height:30px;border-radius:50%;background:var(--chinh-nhat);
-  color:var(--chinh);font-weight:800;display:flex;align-items:center;justify-content:center}
-ol.buoc>li.xong{background:var(--ok-nhat);border-color:transparent}ol.buoc>li.xong::before{content:"✓";background:var(--ok);color:#fff}
+  color:var(--ai);font-weight:800;display:flex;align-items:center;justify-content:center}
+ol.buoc>li{background:var(--the)}ol.buoc>li.xong{background:var(--ok-nhat);border-color:transparent}ol.buoc>li.xong::before{content:"✓";background:var(--ai);color:#fff}ol.buoc>li.xong h3{text-decoration:line-through;text-decoration-color:var(--vien-o)}
 ol.buoc h3{font-size:17px;margin:2px 0 4px}ol.buoc p{margin:0}
 ol.con{margin:6px 0;padding-left:20px}ol.con li{margin:3px 0}
 label.da{display:inline-flex;gap:6px;align-items:center;margin-top:8px;font-size:14px;color:var(--mo);cursor:pointer}
 label.da input{width:18px;height:18px;accent-color:var(--ok)}
-code{font:13.5px ui-monospace,Menlo,monospace;background:var(--nen);border:1px solid var(--vien);border-radius:7px;padding:1px 6px;overflow-wrap:anywhere}
-.chep button{font:inherit;font-size:12.5px;font-weight:700;margin-left:6px;padding:2px 10px;border:1px solid var(--chinh);border-radius:99px;
-  background:transparent;color:var(--chinh);cursor:pointer}
-details{margin:6px 0}summary{cursor:pointer;color:var(--chinh);font-weight:700}
+code{overflow-wrap:anywhere}
+.chep button{display:inline-flex;width:auto;min-height:32px;margin:0 0 0 6px;font-size:14px;font-weight:800;padding:2px 12px;border:1px solid var(--vien-o);border-radius:8px;
+  background:var(--the);color:var(--chu);cursor:pointer}
+
 .hd{background:var(--the);border:1px solid var(--vien);border-radius:18px;padding:20px;margin-top:8px}
 .hd dl{margin:8px 0 0}.hd dt{font-weight:700;margin-top:10px}.hd dd{margin:2px 0 0}
-#mo-hoi{position:fixed;right:16px;bottom:16px;z-index:5;font:inherit;font-weight:800;padding:12px 18px;border:0;border-radius:99px;
-  background:var(--chinh);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.18);cursor:pointer}
+#mo-hoi{position:fixed;right:16px;bottom:16px;z-index:5;width:auto;margin:0;font:inherit;font-weight:800;padding:12px 18px;border:0;border-radius:99px;
+  background:var(--chinh);color:var(--chinh-chu);box-shadow:0 6px 20px rgba(0,0,0,.18);cursor:pointer}
 #hoi{position:fixed;right:16px;bottom:16px;z-index:6;width:min(380px,calc(100vw - 32px));height:min(540px,calc(100vh - 32px));display:flex;
   flex-direction:column;background:var(--the);border:1px solid var(--vien);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
 #hoi[hidden]{display:none}
-#hoi header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--vien)}
-#hoi header button{font:inherit;border:0;background:transparent;color:var(--mo);font-size:22px;cursor:pointer;line-height:1}
+#hoi header{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--vien)}
+#hoi header button{width:44px;min-height:44px;margin:0;padding:0;border:0;background:transparent;color:var(--mo);font-size:24px;cursor:pointer;line-height:1}
 #log{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
-.bong{max-width:88%;padding:9px 12px;border-radius:14px;font-size:14.5px}.bong.toi{align-self:flex-end;background:var(--chinh);color:#fff}
+.bong{max-width:88%;padding:9px 12px;border-radius:14px;font-size:14.5px}.bong.toi{align-self:flex-end;background:var(--chinh);color:var(--chinh-chu)}
 .bong.rob{align-self:flex-start;background:var(--nen);border:1px solid var(--vien)}.bong.rob a{font-weight:700}
 .goi-y{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 8px}
-.goi-y button{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--vien);border-radius:99px;background:var(--nen);color:var(--chu);cursor:pointer}
+.goi-y button{width:auto;min-height:36px;margin:0;font:inherit;font-size:14px;font-weight:600;padding:5px 12px;border:1px solid var(--vien);border-radius:99px;background:var(--nen);color:var(--chu);cursor:pointer}
 #hoi form{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--vien)}
-#hoi input{flex:1;min-width:0;font:inherit;padding:9px 12px;border:1px solid var(--vien);border-radius:99px;background:var(--nen);color:var(--chu)}
-#hoi form button{font:inherit;font-weight:700;padding:9px 16px;border:0;border-radius:99px;background:var(--chinh);color:#fff;cursor:pointer}
+#hoi input{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 14px;border:1px solid var(--vien);border-radius:99px;background:var(--nen);color:var(--chu)}
+#hoi form button{width:auto;min-height:44px;margin:0;padding:9px 18px;border-radius:99px}
 .an{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-footer{text-align:center;color:var(--mo);font-size:13px;padding:0 16px 90px}
-@media (max-width:560px){h1{font-size:25px}ol.buoc>li{padding-left:50px}ol.buoc>li::before{left:10px}}
+footer{padding-bottom:90px}
+@media (max-width:560px){ol.buoc>li{padding-left:50px}ol.buoc>li::before{left:10px}}
 """
 
 JS = r"""
@@ -316,19 +318,20 @@ def trang() -> str:
         '<!doctype html><html lang="vi"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">'
         '<meta name="description" content="Hướng dẫn từng bước dùng AiiRob cho học viên, cha mẹ, giáo viên và quản trị.">'
-        f'<title>Hướng dẫn — AiiRob</title><style>{CSS}</style></head><body><main>'
-        '<div class="dau"><b>AiiRob · AiiLab</b></div>'
+        f'<link rel="icon" href="/favicon.svg" type="image/svg+xml"><title>Hướng dẫn — AiiRob</title>{gd.FONT}<style>{CSS}</style></head>'
+        f'<body class="rong"><header class="tren"><a href="/" aria-label="AiiRob — trang chủ">{t.LOGO}</a><a class="ten-sp" href="/">AiiRob</a>'
+        '<span class="phai"><span class="tay">hướng dẫn 4 vai</span></span></header><main>'
         '<h1>Bắt đầu với AiiRob</h1>'
-        '<p class="phu">Chọn vai của bạn và làm lần lượt từng bước. Học diễn ra ngay trong ChatGPT của bạn; tiến độ đếm theo '
-        '<b>ngày học</b>. Bí ở đâu thì bấm <b>Cần giúp?</b> ở góc dưới.</p>'
+        '<p class="phu">Chọn vai của bạn và làm lần lượt từng bước. Học diễn ra ngay trong ChatGPT hoặc Claude của bạn; tiến độ '
+        'đếm theo <b>ngày học</b>. Bí ở đâu thì bấm <b>Cần giúp?</b> ở góc dưới.</p>'
         f'<ul class="tab" aria-label="Chọn vai">{tab}</ul>{vai}'
         f'<section class="hd" id="hd-tinh"><h2>Câu hỏi thường gặp</h2><dl>{tinh}</dl>'
         f'<p class="phu" style="margin-top:12px">{_e(CHU_KHONG_KHOP)}</p></section>'
         '</main>'
         f'<footer>AiiLab · Hotline {HOTLINE} · <a href="/quyen-rieng-tu">Quyền riêng tư</a> · <a href="/dieu-khoan">Điều khoản</a></footer>'
-        '<button id="mo-hoi" type="button" hidden>💬 Cần giúp?</button>'
+        '<button id="mo-hoi" type="button" hidden>Cần giúp?</button>'
         '<div id="hoi" role="dialog" aria-label="Hỏi về cách dùng AiiRob" hidden>'
-        '<header><b>Hỏi về cách dùng AiiRob</b><button type="button" id="dong-hoi" aria-label="Đóng">×</button></header>'
+        '<header><b>Hỏi về cách dùng AiiRob</b><span class="pill" style="margin-left:auto">trả lời soạn sẵn</span><button type="button" id="dong-hoi" aria-label="Đóng">×</button></header>'
         '<div id="log" aria-live="polite"></div>'
         f'<div class="goi-y">{goi_y}</div>'
         '<form id="f-hoi"><label for="o-hoi" class="an">Câu hỏi</label>'

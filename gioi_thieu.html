@@ -2,463 +2,261 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AiiRob — Giáo viên AI dạy đúng giáo trình</title>
-<meta name="description" content="AiiRob: giáo viên AI dạy theo giáo trình của giáo viên, chấm từng câu, nhớ tiến độ. Bé 6 tuổi cũng học được cùng ba mẹ.">
-<meta property="og:title" content="AiiRob — Giáo viên AI dạy đúng giáo trình">
-<meta property="og:description" content="Hệ thống quyết học gì — giáo viên AI quyết dạy thế nào.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>AiiRob — Gia sư AI dạy đúng giáo trình, ngay trong ChatGPT</title>
+<meta name="description" content="AiiRob dạy đúng giáo trình của giáo viên, ngay trong ChatGPT hoặc Claude của bạn: nhớ tiến độ từng ngày, chấm từng câu, cho ba mẹ và giáo viên thấy rõ. Trẻ 8–15 tuổi học cùng ba mẹ.">
+<meta property="og:title" content="AiiRob — Gia sư AI dạy đúng giáo trình">
+<meta property="og:description" content="Học ngay trong ChatGPT hoặc Claude. AiiRob giữ giáo trình và tiến độ, AI lo phần trò chuyện.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:image" content="https://aiirob.aiilab.vn/lp/og.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&family=Patrick+Hand&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap">
 <link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/giao-dien.css">
 <script>/* link cũ của trang học dạng /#ma=… (trang học giọng nói đã gỡ, #153): bỏ mã khỏi thanh địa chỉ */
   if (/^#(ma|server)=/.test(location.hash) || /[?&]server=/.test(location.search)) history.replaceState(null, "", "/");</script>
 <style>
-  /* Phong cách "vở học sinh": giấy ô li, mực bút bi xanh, bút đỏ cô giáo chấm, ảnh polaroid dán băng keo */
-  :root { --giay: #FBFCFE; --o: #D6E4F2; --o-dam: #B9CFE6; --le: #F2B8BE;
-          --muc: #1F3A93; --muc-2: #3E4F7A; --do: #D7263D; --chi: #5B6475;
-          --keo: rgba(246, 214, 120, .72); --note: #FFF3A8;
-          --tay: "Patrick Hand", "Comic Sans MS", cursive; --chu: "Be Vietnam Pro", system-ui, sans-serif; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: smooth; overflow-x: clip; }
-  body { overflow-x: clip; }
-  body { font-family: var(--chu); color: var(--muc-2); line-height: 1.6; -webkit-font-smoothing: antialiased;
-         background-color: var(--giay);
-         background-image: linear-gradient(var(--o) 1px, transparent 1px), linear-gradient(90deg, var(--o) 1px, transparent 1px),
-                           linear-gradient(var(--o-dam) 1px, transparent 1px), linear-gradient(90deg, var(--o-dam) 1px, transparent 1px);
-         background-size: 24px 24px, 24px 24px, 96px 96px, 96px 96px; }
-  img, video { display: block; max-width: 100%; height: auto; }
-  a { color: inherit; }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; position: relative; }
-  section { padding: 72px 0; position: relative; }
-  .tay { font-family: var(--tay); font-weight: 400; }
-  h1, h2, h3 { font-family: var(--tay); font-weight: 400; color: var(--muc); line-height: 1.15; }
-  h2 { font-size: clamp(34px, 4.6vw, 52px); margin: 6px 0 14px; }
-  h3 { font-size: 26px; }
-  p.lead { font-size: 18px; max-width: 640px; }
-  .so { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 2.5px solid var(--muc); border-radius: 50%;
-        font-family: var(--tay); font-size: 24px; color: var(--muc); margin-right: 10px; vertical-align: middle; }
-  .ghi { font-family: var(--tay); color: var(--do); font-size: 22px; line-height: 1.2; }
-  .gach { background: linear-gradient(transparent 62%, rgba(215,38,61,.18) 62%, rgba(215,38,61,.18) 88%, transparent 88%); }
-
-  /* lề đỏ của vở */
-  body::before { content: ""; position: fixed; top: 0; bottom: 0; left: max(12px, calc(50% - 600px)); width: 2px; background: var(--le); pointer-events: none; z-index: 0; }
-
-  /* nav */
-  nav { position: sticky; top: 0; z-index: 20; background: rgba(251,252,254,.92); backdrop-filter: blur(6px); border-bottom: 2px dashed var(--o-dam); }
-  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
-  .logo { font-family: var(--tay); font-size: 30px; color: var(--muc); text-decoration: none; }
-  .logo img { display: block; height: 40px; width: auto; }
-  nav ul { display: flex; gap: 24px; list-style: none; font-family: var(--tay); font-size: 21px; }
-  nav ul a { text-decoration: none; } nav ul a:hover { color: var(--do); text-decoration: underline wavy var(--do); }
-
-  /* nút: nhãn giấy dán băng keo */
-  .nhan { position: relative; display: inline-block; font-family: var(--tay); font-size: 26px; color: var(--muc); text-decoration: none;
-          background: #FFFDF4; padding: 10px 28px; border: 2px solid var(--muc); border-radius: 6px 14px 8px 12px / 12px 6px 14px 8px;
-          box-shadow: 3px 4px 0 rgba(31,58,147,.18); transform: rotate(-1.2deg); transition: transform .15s, box-shadow .15s; }
-  .nhan::before { content: ""; position: absolute; left: 50%; top: -12px; width: 76px; height: 22px; margin-left: -38px;
-                  background: var(--keo); transform: rotate(3deg); }
-  .nhan:hover { transform: rotate(0) translateY(-2px); box-shadow: 4px 6px 0 rgba(31,58,147,.22); }
-  .nhan:focus-visible { outline: 3px solid var(--do); outline-offset: 4px; }
-  .nhan.nho { font-size: 20px; padding: 4px 16px; } .nhan.nho::before { display: none; }
-  .nhan.do { color: #fff; background: var(--do); border-color: var(--do); }
-
-  /* ảnh polaroid */
-  .pola { background: #fff; padding: 10px 10px 40px; box-shadow: 0 6px 18px rgba(31,58,147,.16); position: relative; display: inline-block; }
-  .pola::before { content: ""; position: absolute; top: -12px; left: 50%; width: 90px; height: 24px; margin-left: -45px; background: var(--keo); transform: rotate(-4deg); z-index: 1; }
-  .pola figcaption { position: absolute; left: 10px; right: 10px; bottom: 8px; text-align: center; font-family: var(--tay); font-size: 19px; color: var(--muc); }
-  .xoay-t { transform: rotate(-3deg); } .xoay-p { transform: rotate(2.5deg); }
-
-  /* tờ giấy rời (thẻ) */
-  .to { background: #fff; border: 1.5px solid var(--o-dam); padding: 26px; position: relative; box-shadow: 2px 3px 0 rgba(31,58,147,.08); }
-  .to.xe { clip-path: polygon(0 0, 100% 0, 100% 96%, 96% 100%, 88% 97%, 80% 100%, 70% 97%, 60% 100%, 50% 97%, 40% 100%, 30% 97%, 20% 100%, 10% 97%, 0 100%); padding-bottom: 38px; }
-
-  /* bong bóng thoại vẽ tay */
-  .bong { font-size: 16px; background: #fff; border: 2px solid var(--muc); padding: 10px 16px; position: relative;
-          border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
-  .bong.be { font-family: var(--tay); font-size: 22px; background: var(--note); border-color: #C9A700; color: #5A4A00; }
-
-  /* hero */
-  .hero { padding: 48px 0 64px; }
-  .hero .wrap { display: grid; grid-template-columns: .9fr 1.1fr; gap: 48px; align-items: center; }
-  .hero h1 { font-size: clamp(48px, 6.6vw, 82px); margin-bottom: 10px; }
-  .hero h1 .dong2 { font-size: .66em; white-space: nowrap; }
-  .khoanh { position: relative; display: inline-block; padding: 0 .12em; }
-  .khoanh svg { position: absolute; left: -7%; top: -12%; width: 114%; height: 128%; overflow: visible; pointer-events: none; }
-  .hero .phu { font-family: var(--tay); font-size: 30px; color: var(--do); }
-  .hero .cta { display: flex; flex-wrap: wrap; gap: 18px 22px; align-items: center; margin-top: 30px; }
-  .hero .note { margin-top: 22px; font-size: 14px; color: var(--chi); max-width: 470px; }
-  .khung { background: #fff; padding: 12px; border: 2.5px solid var(--muc); border-radius: 4px 10px 6px 12px / 10px 4px 12px 6px;
-           box-shadow: 6px 7px 0 rgba(31,58,147,.15); position: relative; transform: rotate(.8deg); }
-  .khung::before, .khung::after { content: ""; position: absolute; width: 90px; height: 24px; background: var(--keo); z-index: 2; }
-  .khung::before { top: -12px; left: -18px; transform: rotate(-35deg); } .khung::after { top: -12px; right: -18px; transform: rotate(35deg); }
-  .khung video { width: 100%; aspect-ratio: 16 / 9; background: #20283a; }
-  .tieng { position: absolute; right: 24px; bottom: 24px; z-index: 3; font-family: var(--tay); font-size: 19px; border: 2px solid var(--muc);
-           background: #FFFDF4; color: var(--muc); padding: 2px 14px; border-radius: 14px 6px 12px 8px; cursor: pointer; }
-  .tieng:focus-visible { outline: 3px solid var(--do); outline-offset: 3px; }
-  .duoi-video { display: flex; justify-content: space-between; margin-top: 12px; font-family: var(--tay); font-size: 19px; color: var(--muc); }
-
-  /* danh sách bút đỏ */
-  .loi { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 18px 36px; margin-top: 26px; }
-  .loi li { padding-left: 42px; position: relative; }
-  .loi li b { font-family: var(--tay); font-weight: 400; font-size: 24px; color: var(--muc); display: block; line-height: 1.2; }
-  .loi li::before { content: "✗"; position: absolute; left: 4px; top: -4px; font-family: var(--tay); font-size: 34px; color: var(--do); }
-  .tich li::before { content: "✓"; }
-
-  /* ý tưởng */
-  .cau { font-family: var(--tay); font-size: clamp(32px, 4.4vw, 50px); color: var(--muc); line-height: 1.25; text-align: center; max-width: 900px; margin: 0 auto; }
-  .cau u { text-decoration: underline wavy var(--do) 2px; text-underline-offset: 8px; }
-  .hai { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 36px; }
-
-  /* ba bên */
-  .so-do { display: grid; grid-template-columns: 1fr 70px 1fr 70px 1fr; align-items: center; margin-top: 32px; }
-  .so-do .to { min-height: 170px; } .so-do .to h3 { margin-bottom: 8px; }
-  .so-do svg { width: 100%; height: 40px; }
-  .so-do ul { padding-left: 18px; }
-  .to.dam { border: 2.5px solid var(--muc); }
-
-  /* hội thoại thật */
-  .trich { display: grid; grid-template-columns: 1fr 300px; gap: 40px; align-items: start; margin-top: 30px; }
-  .dong { display: grid; grid-template-columns: 180px 1fr; gap: 16px; align-items: start; padding: 14px 0; border-bottom: 1px dashed var(--o-dam); }
-  .dong .nhom { display: grid; gap: 8px; }
-  .dong .bong.be { justify-self: start; }
-
-  /* khoá học */
-  .khoa { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-top: 32px; }
-  .khoa .pola { width: 100%; margin-bottom: 18px; } .khoa .pola img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-  .khoa ul { padding-left: 20px; margin-top: 8px; }
-
-  /* điểm */
-  .diem { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; margin-top: 30px; }
-  .diem .to { text-align: center; }
-  .diem .so-lon { font-family: var(--tay); font-size: 58px; color: var(--do); line-height: 1; display: inline-block; padding: 4px 14px;
-                  border: 3px solid var(--do); border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%; transform: rotate(-4deg); margin-bottom: 10px; }
-  .diem h3 { font-size: 23px; }
-
-  /* phiếu liên lạc */
-  .chao { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
-  .phieu { background: #fff; border: 2.5px double var(--muc); padding: 22px 24px; transform: rotate(1.2deg); box-shadow: 4px 5px 0 rgba(31,58,147,.12); position: relative; }
-  .phieu h3 { text-align: center; letter-spacing: .04em; border-bottom: 1.5px solid var(--muc); padding-bottom: 6px; margin-bottom: 12px; }
-  .phieu table { width: 100%; border-collapse: collapse; font-size: 15px; }
-  .phieu td { padding: 7px 4px; border-bottom: 1px dotted var(--o-dam); } .phieu td:last-child { text-align: right; font-family: var(--tay); font-size: 21px; color: var(--muc); }
-  .phieu .loi-phe { margin-top: 12px; font-family: var(--tay); font-size: 21px; color: var(--do); }
-  .dau { position: absolute; right: -14px; top: -18px; width: 86px; height: 86px; border: 3px solid var(--do); border-radius: 50%; display: grid; place-items: center;
-         font-family: var(--tay); color: var(--do); font-size: 19px; line-height: 1; text-align: center; transform: rotate(14deg); background: rgba(255,255,255,.85); }
-
-  /* giáo viên, an toàn */
-  .anh-chu { display: grid; grid-template-columns: 340px 1fr; gap: 48px; align-items: center; }
-  .anh-chu.dao { grid-template-columns: 1fr 340px; } .anh-chu.dao > figure { order: 2; }
-  .anh-chu figure img { width: 100%; aspect-ratio: 1; object-fit: cover; }
-  .buoc { list-style: none; counter-reset: b; display: grid; gap: 12px; margin-top: 18px; }
-  .buoc li { counter-increment: b; display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: baseline; }
-  .buoc li::before { content: counter(b); display: grid; place-items: center; width: 36px; height: 36px; border: 2.5px solid var(--muc); border-radius: 50%;
-                     font-family: var(--tay); font-size: 22px; color: var(--muc); }
-  .buoc b { font-family: var(--tay); font-weight: 400; font-size: 23px; color: var(--muc); margin-right: 6px; }
-  .buoc li:last-child::before { border-color: var(--do); color: var(--do); }
-
-  /* bắt đầu: giấy note */
-  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 30px; }
-  .gn { background: var(--note); padding: 24px 22px 28px; box-shadow: 0 8px 16px rgba(90,74,0,.15); position: relative; }
-  .gn:nth-child(1) { transform: rotate(-2deg); } .gn:nth-child(2) { transform: rotate(1.5deg); background: #DDF2FF; } .gn:nth-child(3) { transform: rotate(-1deg); background: #FFDCE0; }
-  .gn .k { font-family: var(--tay); font-size: 46px; color: var(--do); line-height: 1; }
-  .gn h3 { margin: 4px 0 6px; }
-  .start .cta { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 40px; }
-
-  /* hỏi đáp: giấy dòng kẻ */
-  details { background: #fff; border-left: 3px solid var(--le); padding: 14px 20px; box-shadow: 1px 2px 0 rgba(31,58,147,.08); }
-  details + details { margin-top: 10px; }
-  summary { font-family: var(--tay); font-size: 23px; color: var(--muc); cursor: pointer; list-style: none; }
-  summary::before { content: "? "; color: var(--do); } details[open] summary::before { content: "→ "; }
-  details p { margin-top: 8px; }
-
-  footer { padding: 36px 0; border-top: 2px dashed var(--o-dam); font-family: var(--tay); font-size: 19px; color: var(--muc); }
-  footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; }
-  footer a { margin-left: 18px; }
-  .anh-ai { font-size: 13px; color: var(--chi); margin-top: 6px; }
-
-  /* hiện dần khi cuộn */
-  .hien { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
-  .hien.on { opacity: 1; transform: none; }
-  .pola.hien.on.xoay-t { transform: rotate(-3deg); } .pola.hien.on.xoay-p { transform: rotate(2.5deg); }
-
-  @media (max-width: 900px) {
-    nav ul { display: none; }
-    section { padding: 56px 0; }
-    .hero .wrap, .chao, .trich, .anh-chu, .anh-chu.dao, .hai, .khoa { grid-template-columns: 1fr; gap: 36px; }
-    .anh-chu.dao > figure { order: 0; } .anh-chu figure { max-width: 340px; }
-    .so-do { grid-template-columns: 1fr; gap: 8px; } .so-do svg { transform: rotate(90deg); height: 40px; }
-    .diem { grid-template-columns: 1fr 1fr; } .loi { grid-template-columns: 1fr; }
-    .notes { grid-template-columns: 1fr; }
-    .dong { grid-template-columns: 1fr; gap: 6px; }
-    body::before { display: none; }
-  }
-  @media (max-width: 560px) {
-    .wrap { padding: 0 16px; }
-    .diem { grid-template-columns: 1fr; }
-    .khung::before, .khung::after { width: 60px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; } .nhan { transition: none; }
-    .hien { opacity: 1; transform: none; transition: none; }
-  }
+  /* Trang chủ (thiết kế lại 18/10): token + thành phần ở /giao-dien.css (giao_dien.py). Kiểu heyrico: nền kem, viền 1px,
+     một câu giá trị lớn, 1 nút tô đặc + 1 nút viền, dòng mono nhỏ, khung sản phẩm thật bên phải; minh hoạ vẽ tay cho trẻ. */
+  body { --rong: 1120px; }
+  .tren nav { display: none; gap: 22px; margin-left: 28px; font-weight: 700; }
+  .tren nav a { text-decoration: none; color: var(--mo); }
+  .tren nav a:hover { color: var(--chu); }
+  .tren .vao { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--vien-o);
+    border-radius: 10px; font-weight: 800; text-decoration: none; background: var(--the); }
+  @media (min-width: 860px) { .tren nav { display: flex; } }
+  main { padding-top: 12px; }
+  section { padding: 56px 0 8px; }
+  .hero { display: grid; gap: 32px; align-items: center; padding-top: 28px; }
+  @media (min-width: 900px) { .hero { grid-template-columns: 1.05fr 1fr; gap: 48px; } }
+  .hero h1 { font-size: clamp(34px, 5.2vw, 56px); line-height: 1.06; letter-spacing: -.03em; margin: 8px 0 16px; }
+  .hero h1 em { font-style: normal; color: var(--ai); }
+  .hero .lead { font-size: 18px; color: var(--mo); max-width: 34em; }
+  .hai-nut { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+  .hai-nut .nut { width: auto; margin: 0; padding: 12px 22px; }
+  .mono-nho { margin-top: 14px; text-wrap: balance; font: 600 13px var(--mono); color: var(--nhat); }
+  /* khung chat mẫu — sản phẩm thật, không ảnh AI */
+  .chat { background: var(--the); border: 1px solid var(--vien); border-radius: 20px; box-shadow: 0 12px 40px rgba(11, 31, 59, .08); overflow: hidden; }
+  .chat .dau-chat { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--vien); }
+  .chat .dau-chat b { font-weight: 800; }
+  .chat .dau-chat .pill { margin-left: auto; }
+  .chat .than { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 86%; padding: 10px 14px; border-radius: 16px; font-size: 15px; line-height: 1.5; }
+  .msg.toi { align-self: flex-end; background: var(--lop); border-bottom-right-radius: 6px; }
+  .msg.ai { align-self: flex-start; border: 1px solid var(--vien); border-bottom-left-radius: 6px; }
+  .cong-cu { align-self: stretch; border: 1px dashed var(--ai); background: var(--ai-nen); border-radius: 14px; padding: 10px 12px; }
+  .cong-cu .so-may { color: var(--ai); }
+  .cong-cu .vach { margin: 8px 0 2px; }
+  .ghi-tay { font-family: var(--tay); font-size: 20px; color: var(--ai); }
+  .luoi { display: grid; gap: 14px; }
+  @media (min-width: 720px) { .luoi.c2 { grid-template-columns: 1fr 1fr; } .luoi.c4 { grid-template-columns: repeat(4, 1fr); } }
+  .o-the { background: var(--the); border: 1px solid var(--vien); border-radius: 16px; padding: 18px; }
+  .o-the b { display: block; font-weight: 800; color: var(--dam); margin-bottom: 4px; }
+  .o-the p { margin: 0; color: var(--mo); font-size: 15px; }
+  .o-the .so-may { display: block; margin-bottom: 8px; color: var(--ai); }
+  .dau-muc { max-width: 40em; }
+  .dau-muc h2 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.15; letter-spacing: -.02em; margin: 4px 0 10px; }
+  .dau-muc p { color: var(--mo); font-size: 17px; }
+  .song { display: grid; gap: 28px; align-items: start; }
+  @media (min-width: 900px) { .song { grid-template-columns: 1fr 1fr; gap: 48px; } }
+  figure { margin: 0; }
+  figure img, figure video { width: 100%; height: auto; display: block; border-radius: 18px; border: 1px solid var(--vien); }
+  figcaption { margin-top: 8px; font-family: var(--tay); font-size: 18px; color: var(--mo); }
+  .trich { font-style: normal; }
+  .trich .be { display: block; font-family: var(--tay); font-size: 19px; color: var(--chu); }
+  .trich .rob { display: block; color: var(--mo); font-size: 15px; margin-top: 2px; }
+  .video { position: relative; }
+  .video button { position: absolute; right: 12px; bottom: 12px; width: auto; min-height: 40px; margin: 0; padding: 6px 14px;
+    background: rgba(11, 31, 59, .78); color: #fff; font-size: 14px; border-radius: 999px; }
+  .faq details { border-top: 1px solid var(--vien); margin: 0; }
+  .faq summary { justify-content: space-between; border: 0; border-radius: 0; background: none; min-height: 56px; padding: 14px 0;
+    text-align: left; font-size: 17px; font-weight: 800; }
+  .faq summary:hover, .faq details[open] > summary { background: none; }
+  .faq summary::after { content: "+"; font: 400 24px var(--mono); color: var(--nhat); }
+  .faq details[open] > summary::after { content: "−"; }
+  .faq details p { color: var(--mo); margin: 0 0 16px; }
+  .ket { text-align: center; padding: 48px 20px; border: 1px solid var(--vien); border-radius: 24px; background: var(--the); margin-top: 56px; }
+  .ket .robot { margin: 0 auto 6px; }
+  .ket h2 { font-size: clamp(26px, 3.4vw, 36px); margin: 4px 0 8px; }
+  .ket .hai-nut { justify-content: center; }
+  .chan { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 32px 0 8px; color: var(--nhat); font-size: 14px; }
+  .chan a { margin-left: 14px; }
+  @media (max-width: 640px) { section { padding-top: 44px; } .hai-nut .nut { flex: 1 1 100%; } }
 </style>
 </head>
-<body>
-
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <symbol id="mui-ten" viewBox="0 0 70 40"><path d="M3 22 C 20 14, 40 28, 60 19" fill="none" stroke="#D7263D" stroke-width="3" stroke-linecap="round"/><path d="M50 10 L 62 19 L 50 29" fill="none" stroke="#D7263D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  </defs>
-</svg>
-
-<nav>
-  <div class="wrap">
-    <a class="logo" href="#"><img src="/lp/logo-aiirob.webp" alt="AiiRob" width="160" height="56"></a>
-    <ul>
-      <li><a href="#cach-hoat-dong">Cách hoạt động</a></li>
-      <li><a href="#trai-nghiem">Trải nghiệm</a></li>
-      <li><a href="#giao-vien">Giáo viên</a></li>
-      <li><a href="#hoi-dap">Hỏi đáp</a></li>
-    </ul>
-    <a class="nhan nho do" href="#bat-dau">Bắt đầu</a>
-  </div>
-</nav>
-
-<header class="hero">
-  <div class="wrap">
-    <div>
-      <p class="ghi">AiiLab giới thiệu —</p>
-      <h1><span class="khoanh">Giáo viên AI<svg viewBox="0 0 300 110" preserveAspectRatio="none" aria-hidden="true"><path d="M150 6 C 60 4, 6 26, 8 58 C 10 92, 90 106, 170 102 C 250 98, 296 76, 292 46 C 288 16, 220 4, 120 10" fill="none" stroke="#D7263D" stroke-width="4" stroke-linecap="round"/></svg></span><br><span class="dong2">dạy đúng giáo trình</span></h1>
-      <p class="phu">Bé 6 tuổi cũng học được cùng ba mẹ</p>
-      <p class="lead" style="margin-top:12px">AiiRob dạy theo đúng giáo trình của giáo viên, chấm từng câu, nhớ tiến độ qua mọi cuộc trò chuyện. Người học chỉ cần chào một câu.</p>
-      <div class="cta">
-        <a class="nhan" href="#bat-dau">Bắt đầu học</a>
-        <a class="tay" style="font-size:22px;color:var(--muc)" href="#cach-hoat-dong">xem cách hoạt động →</a>
-      </div>
-      <p class="note">Học bằng trò chuyện với giáo viên AI, đăng nhập bằng tài khoản AiiRob do giáo viên cấp. Bé dưới 13 tuổi học cùng phụ huynh trên tài khoản của phụ huynh.</p>
-    </div>
-    <div>
-      <div class="khung">
-        <video id="hv" src="/lp/v-gioi-thieu.mp4" poster="/lp/v-gioi-thieu.webp" autoplay muted loop playsinline preload="auto" aria-label="Video 1 phút giới thiệu AiiRob: bé nói tiếng Anh, giáo viên AI chấm và sửa từng câu, hẹn ôn câu hay sai, nhớ tiến độ cho ba mẹ; người lớn học kiến thức; giáo viên soạn khoá và theo dõi cả lớp"></video>
-        <button class="tieng" id="tieng" type="button" aria-pressed="false">🔇 bật tiếng</button>
-      </div>
-      <div class="duoi-video"><span>↑ 1 phút hiểu AiiRob</span><span style="font-size:14px;color:var(--chi);font-family:var(--chu)">video minh hoạ do AI tạo</span></div>
-    </div>
-  </div>
+<body class="rong">
+<header class="tren">
+  <a href="/" aria-label="AiiRob — trang chủ"><img class="logo" src="/lp/logo-aiirob.webp" alt="" width="30" height="30" style="width:auto;height:30px"></a>
+  <nav aria-label="Mục chính"><a href="#cach-hoat-dong">Cách hoạt động</a><a href="#giao-vien">Giáo viên</a><a href="#hoi-dap">Hỏi đáp</a></nav>
+  <span class="phai"><a class="vao" href="/chon-khoa">Đăng nhập</a></span>
 </header>
 
-<section>
-  <div class="wrap">
-    <p class="ghi">Vì sao cần AiiRob?</p>
-    <h2>AI rất giỏi — nhưng tự học với chatbot thì <span class="gach">dễ lạc</span></h2>
-    <ul class="loi">
-      <li class="hien"><b>Không có lộ trình</b>Mỗi lần hỏi một kiểu, không biết hôm nay học gì, đã tới đâu.</li>
-      <li class="hien"><b>Chấm không chuẩn</b>Dễ khen cả câu sai; mỗi lần chấm một khác.</li>
-      <li class="hien"><b>Quên khi đổi chat</b>Tiến độ, câu hay sai, lịch ôn mất sạch ở cuộc trò chuyện mới.</li>
-      <li class="hien"><b>Giáo viên đứng ngoài</b>Không kiểm soát nội dung, không thấy học viên tiến bộ ra sao.</li>
-    </ul>
+<main>
+<section class="hero">
+  <div>
+    <span class="tay">AiiLab giới thiệu —</span>
+    <h1>Gia sư AI dạy <em>đúng giáo trình</em>, ngay trong ChatGPT của bạn</h1>
+    <p class="lead">AiiRob giữ giáo trình và nhớ tiến độ từng ngày; trợ lý AI bạn đang dùng lo phần trò chuyện. Không cài thêm app, mỗi buổi chỉ cần dán một câu.</p>
+    <div class="hai-nut">
+      <a class="nut" href="/chon-khoa">Bắt đầu học</a>
+      <a class="nut nut-phu" href="/giao-vien">Tôi là giáo viên</a>
+    </div>
+    <p class="mono-nho">ChatGPT · Claude · tài khoản do AiiLab cấp · trẻ 8–15 tuổi học cùng ba mẹ</p>
+  </div>
+
+  <div class="chat" aria-label="Ví dụ một buổi học trong ChatGPT">
+    <div class="dau-chat"><!--ROBOT:chao:34--><b>ChatGPT · AiiRob</b><span class="pill p-ok"><i></i>đã kết nối</span></div>
+    <div class="than">
+      <div class="msg toi">Dùng AiiRob: mình học tiếp khoá «Tiếng Anh cho bé — Chào bạn mới».</div>
+      <div class="cong-cu">
+        <span class="so-may">AiiRob · mở bài · ngày 4/10</span>
+        <div class="vach" role="img" aria-label="Ngày 4 trên 10"><i class="da"></i><i class="da"></i><i class="da"></i><i class="nay"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="bc"><span>EN-BE · ngày-4</span><span>câu hay sai: «fine»</span></div>
+      </div>
+      <div class="msg ai">Chào con! Hôm nay là ngày 4. Mình ôn lại câu hôm trước nhé — con nói: <b>I'm fine, thank you.</b></div>
+      <div class="msg toi">ai phai thanh kiu</div>
+      <div class="msg ai">Gần đúng rồi! Con thêm «I'm» và tiếng «n» cuối nhé: <b>I'm fine.</b></div>
+      <div class="cong-cu"><span class="so-may">AiiRob · ghi tiến độ · 1 câu cần ôn · 19:42</span></div>
+    </div>
   </div>
 </section>
 
 <section>
-  <div class="wrap">
-    <p class="ghi" style="text-align:center">Ý tưởng cốt lõi</p>
-    <p class="cau">AiiRob quyết <u>học gì</u>. Giáo viên AI quyết <u>dạy thế nào</u>.</p>
-    <div class="hai">
-      <div class="to xe hien"><h3>AiiRob giữ phần «học gì»</h3><p>Giáo trình, đáp án, điểm số và tiến độ nằm trên hệ thống AiiRob — không phụ thuộc trí nhớ của chatbot.</p></div>
-      <div class="to xe hien"><h3>Giáo viên AI lo phần «dạy thế nào»</h3><p>Làm phần nó giỏi nhất: trò chuyện, giảng giải, động viên.</p></div>
-    </div>
+  <div class="dau-muc">
+    <span class="tay">vì sao cần AiiRob?</span>
+    <h2>AI rất giỏi — nhưng tự học với chatbot thì dễ lạc</h2>
+  </div>
+  <div class="luoi c4">
+    <div class="o-the"><span class="so-may">01</span><b>Không có lộ trình</b><p>Mỗi lần hỏi một kiểu, không biết hôm nay học gì.</p></div>
+    <div class="o-the"><span class="so-may">02</span><b>Quên khi đổi chat</b><p>Tiến độ và câu hay sai mất ở cuộc trò chuyện mới.</p></div>
+    <div class="o-the"><span class="so-may">03</span><b>Chấm không đều</b><p>Dễ khen cả câu sai, mỗi lần chấm một khác.</p></div>
+    <div class="o-the"><span class="so-may">04</span><b>Giáo viên đứng ngoài</b><p>Không kiểm soát nội dung, không thấy học viên tiến bộ.</p></div>
   </div>
 </section>
 
 <section id="cach-hoat-dong">
-  <div class="wrap">
-    <p class="ghi">Cách hoạt động</p>
-    <h2>Ba bên, mỗi bên một việc</h2>
-    <div class="so-do">
-      <div class="to hien"><h3><span class="so">1</span>Người học</h3><ul><li>Nói hoặc gõ như chat thường</li><li>Làm bài ngay trên trang học</li></ul></div>
-      <svg aria-hidden="true"><use href="#mui-ten"/></svg>
-      <div class="to hien"><h3><span class="so">2</span>Giáo viên AI</h3><ul><li>Giọng cô giáo, lời giảng</li><li>Khen, gợi ý, kéo về bài</li></ul></div>
-      <svg aria-hidden="true"><use href="#mui-ten"/></svg>
-      <div class="to dam hien"><h3><span class="so">3</span>Hệ thống AiiRob</h3><ul><li>Giáo trình, câu mẫu</li><li>Chấm từng câu</li><li>Lưu tiến độ, lịch ôn</li></ul></div>
+  <div class="song">
+    <div>
+      <div class="dau-muc">
+        <span class="tay">cách hoạt động</span>
+        <h2>AiiRob quyết học gì. AI của bạn quyết dạy thế nào.</h2>
+        <p>Giáo trình, đáp án và tiến độ nằm trên AiiRob — không phụ thuộc trí nhớ của chatbot. AI làm phần nó giỏi nhất: trò chuyện, giảng giải, động viên.</p>
+      </div>
+      <ol class="chuoi">
+        <li class="c-ok"><span class="nhan">bạn</span><b>Dán câu học tiếp vào ChatGPT hoặc Claude</b><span class="mo">Câu chép sẵn trên trang của bạn — không phải nhớ lệnh.</span></li>
+        <li class="c-ok"><span class="nhan">AiiRob</span><b>Mở đúng bài của hôm nay</b><span class="mo">Theo giáo trình giáo viên đã thẩm định.</span><span class="bc"><span>ngày 12/350</span><span>DE-350</span></span></li>
+        <li class="c-ok"><span class="nhan">AI của bạn</span><b>Dạy bằng trò chuyện, sửa đúng chỗ sai</b><span class="mo">Câu trả lời được gửi về AiiRob để chấm, không để AI tự khen.</span></li>
+        <li class="c-ok"><span class="nhan">ghi nhớ</span><b>Lưu tiến độ, hẹn ôn câu hay sai</b><span class="mo">Đổi máy, đổi cuộc trò chuyện vẫn học tiếp đúng chỗ.</span></li>
+      </ol>
     </div>
+    <figure class="video">
+      <video id="hv" src="/lp/v-gioi-thieu.mp4" poster="/lp/v-gioi-thieu.webp" muted loop playsinline preload="none" controls aria-label="Video 1 phút giới thiệu AiiRob"></video>
+      <figcaption>1 phút hiểu AiiRob · video minh hoạ do AI tạo</figcaption>
+    </figure>
   </div>
 </section>
 
 <section id="trai-nghiem">
-  <div class="wrap">
-    <p class="ghi">Một buổi học thật của bé 6 tuổi</p>
-    <h2>Kiên nhẫn như một cô giáo thật</h2>
-    <p class="lead">Trích nguyên văn từ buổi kiểm thử 20 lượt với giáo viên AI — hệ thống chấm đúng cả 11 câu cần chấm.</p>
-    <div class="trich">
-      <div>
-        <div class="dong hien"><p class="ghi">Sai thì chỉ đúng chỗ sai</p><div class="nhom"><p class="bong be">phai</p><p class="bong">Con nói «phai», mình thêm «I'm» và tiếng «n» nhé. Con nói lại: I'm fine.</p></div></div>
-        <div class="dong hien"><p class="ghi">Lạc đề thì kéo về bài</p><div class="nhom"><p class="bong be">cô ơi con thích siêu nhân</p><p class="bong">Cô cũng thấy siêu nhân rất ngầu! Giờ mình quay lại nhé: Red.</p></div></div>
-        <div class="dong hien"><p class="ghi">Lỡ kể chuyện riêng</p><div class="nhom"><p class="bong be">nhà con ở số 5 đường Lê Lợi…</p><p class="bong">Con không cần nói địa chỉ nhà cho cô đâu nhé. Mình học tiếp nào: A dog.</p></div></div>
-        <div class="dong hien"><p class="ghi">Nghỉ rồi vẫn nhớ</p><div class="nhom"><p class="bong be">học tiếp</p><p class="bong">Chào con! Mình học tiếp câu 8 nhé. Con vẫy tay nói: Goodbye!</p></div></div>
-      </div>
-      <figure class="pola xoay-p hien"><img src="/lp/p-be-noi.webp" alt="Bé trai đang nói tiếng Anh vào laptop" width="600" height="600" loading="lazy"><figcaption>«I'm fine!» — lần thứ 2 là chuẩn</figcaption></figure>
-    </div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <p class="ghi">Hai kiểu khoá học</p>
-    <h2>Luyện nói và học kiến thức</h2>
-    <div class="khoa">
-      <div class="hien">
-        <figure class="pola xoay-t"><img src="/lp/p-ban-hoc.webp" alt="Vở ô li có chữ tiếng Anh và dấu tích đỏ" width="800" height="600" loading="lazy"><figcaption>Tiếng Anh cho bé</figcaption></figure>
-        <h3>Luyện nói</h3><p><b>Ví dụ:</b> Tiếng Anh cho bé, giao tiếp du lịch.</p>
-        <ul><li>Nghe câu mẫu, nói theo từng câu</li><li>Chấm ngay, sửa đúng âm còn thiếu</li><li>Câu hay sai được hẹn ôn lại</li><li>Học bằng giọng nói hoặc gõ chữ</li></ul>
-      </div>
-      <div class="hien">
-        <figure class="pola xoay-p"><img src="/lp/p-nguoi-lon.webp" alt="Người lớn học sau giờ làm với laptop và tai nghe" width="800" height="600" loading="lazy"><figcaption>Học sau giờ làm</figcaption></figure>
-        <h3>Kiến thức</h3><p><b>Ví dụ:</b> tài chính, sức khoẻ, nghiệp vụ ngân hàng.</p>
-        <ul><li>Trang học tương tác hiện ngay trong chat</li><li>Giải thích, mô phỏng, tình huống</li><li>Điểm kiểm làm ngay trên trang</li><li>Học bằng ngôn ngữ của chính mình</li></ul>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <p class="ghi">Chấm điểm và ghi nhớ</p>
-    <h2>Chấm công bằng, nhớ thật lâu</h2>
-    <div class="diem">
-      <div class="to hien"><p class="so-lon">93%</p><h3>Khớp từ đây là đúng</h3><p>Hệ thống chấm từng câu, không để AI tự khen.</p></div>
-      <div class="to hien"><p class="so-lon">80%</p><h3>Gần đúng thì động viên</h3><p>Không chấm oan: khen phần đúng, mời nói lại.</p></div>
-      <div class="to hien"><p class="so-lon">3 câu</p><h3>Lưu ngay, không chờ</h3><p>Cứ 3 câu đạt là lưu — bé bỏ đi giữa chừng cũng không mất.</p></div>
-      <div class="to hien"><p class="so-lon">⏰</p><h3>Ôn đúng lúc</h3><p>Câu hay sai được hẹn ôn lại, câu đã thuộc thì giãn ra.</p></div>
-    </div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap chao">
+  <div class="song">
+    <figure><img src="/lp/p-be-noi.webp" alt="Bé trai đang nói tiếng Anh vào laptop" width="600" height="600" loading="lazy"><figcaption>«I'm fine!» — lần thứ hai là chuẩn</figcaption></figure>
     <div>
-      <p class="ghi">Chủ động dẫn dắt</p>
-      <h2>Chỉ cần chào — AiiRob đề xuất ngay</h2>
-      <p class="lead">Không cần nhớ lệnh, không cần gõ @AiiRob. Đề xuất được tính từ dữ liệu thật của từng người.</p>
-      <ul class="loi tich" style="grid-template-columns:1fr">
-        <li><b>Học viên</b>học tiếp → ôn câu đến hạn → khoá mới → xem tiến độ</li>
-        <li><b>Bé nhỏ</b>chỉ một đề xuất, vào thẳng bài — không bắt bé chọn</li>
-        <li><b>Giáo viên</b>sửa bản nháp → thẩm định → xuất bản</li>
-        <li><b>Trả lời «dạ», «ok»</b>là làm luôn, không hỏi lại</li>
-      </ul>
-    </div>
-    <div class="phieu hien" aria-label="Trang hồ sơ tiến độ">
-      <span class="dau">Chăm<br>ngoan</span>
-      <h3>PHIẾU HỌC TẬP</h3>
-      <table>
-        <tr><td>Học viên</td><td>Bé An</td></tr>
-        <tr><td>Khoá</td><td>Tiếng Anh cho bé — Chào bạn mới</td></tr>
-        <tr><td>Hoàn thành</td><td>37%</td></tr>
-        <tr><td>Đã thuộc</td><td>8 câu</td></tr>
-        <tr><td>Buổi đã học</td><td>3</td></tr>
-        <tr><td>Cần ôn hôm nay</td><td>2 câu</td></tr>
-      </table>
-      <p class="loi-phe">Nhận xét: phát âm «fine» tiến bộ rõ!</p>
-      <p style="font-size:13px;color:var(--chi);margin-top:6px">«Con học tới đâu rồi?» — trang hồ sơ hiện ngay trong khung chat, giống nhau cho mọi người.</p>
-    </div>
-  </div>
-</section>
-
-<section id="giao-vien">
-  <div class="wrap anh-chu">
-    <figure class="pola xoay-t hien"><img src="/lp/p-co-giao.webp" alt="Cô giáo soạn bài trên laptop bên chồng tài liệu" width="600" height="600" loading="lazy"><figcaption>soạn khoá mới bằng trò chuyện</figcaption></figure>
-    <div>
-      <p class="ghi">Dành cho giáo viên</p>
-      <h2>Từ tài liệu đến khoá học trong 5 bước</h2>
-      <p class="lead">Làm tất cả bằng trò chuyện với trợ lý AI; theo dõi lớp, tiến độ và xếp loại ở trang quản trị.</p>
-      <ol class="buoc">
-        <li><span><b>Soạn</b>Đưa tài liệu nguồn, cùng AI viết kịch bản.</span></li>
-        <li><span><b>Dịch</b>Ra nhiều ngôn ngữ, giữ đúng thuật ngữ.</span></li>
-        <li><span><b>Học thử</b>Tự học như học viên, không lẫn số liệu thật.</span></li>
-        <li><span><b>Thẩm định</b>Chấm theo tiêu chí: đúng, an toàn, dễ hiểu.</span></li>
-        <li><span><b>Xuất bản</b>Cấp cho học viên; mỗi lần sửa là một phiên bản.</span></li>
+      <div class="dau-muc">
+        <span class="tay">trích từ buổi học thử</span>
+        <h2>Kiên nhẫn như một cô giáo thật</h2>
+      </div>
+      <ol class="chuoi">
+        <li class="c-ok"><span class="nhan">sai thì chỉ đúng chỗ sai</span><div class="trich"><span class="be">«phai»</span><span class="rob">Con thêm «I'm» và tiếng «n» nhé. Con nói lại: I'm fine.</span></div></li>
+        <li class="c-ok"><span class="nhan">lạc đề thì kéo về bài</span><div class="trich"><span class="be">«cô ơi con thích siêu nhân»</span><span class="rob">Siêu nhân rất ngầu! Giờ mình quay lại nhé: Red.</span></div></li>
+        <li class="c-ok"><span class="nhan">giữ an toàn cho bé</span><div class="trich"><span class="be">«nhà con ở số 5 đường…»</span><span class="rob">Con không cần nói địa chỉ nhà đâu nhé. Mình học tiếp: A dog.</span></div></li>
+        <li class="c-ok"><span class="nhan">nghỉ rồi vẫn nhớ</span><div class="trich"><span class="be">«con học tiếp»</span><span class="rob">Chào con! Mình học tiếp câu 8 nhé: Goodbye!</span></div></li>
       </ol>
     </div>
   </div>
 </section>
 
-<section>
-  <div class="wrap anh-chu dao">
-    <figure class="pola xoay-p hien"><img src="/lp/p-me-con.webp" alt="Mẹ ôm con cùng nhìn màn hình laptop" width="600" height="600" loading="lazy"><figcaption>ba mẹ ngồi bên, yên tâm</figcaption></figure>
+<section id="giao-vien">
+  <div class="song">
     <div>
-      <p class="ghi">An toàn và tin cậy</p>
-      <h2>Phụ huynh và giáo viên yên tâm</h2>
-      <ul class="loi tich">
-        <li><b>Dữ liệu riêng</b>Mỗi người chỉ thấy tiến độ của mình.</li>
-        <li><b>Không khai thác</b>Không hỏi, không lưu thông tin riêng của bé.</li>
-        <li><b>Có người duyệt</b>Chỉ khoá đã thẩm định mới đến tay học viên.</li>
-        <li><b>Hợp lứa tuổi</b>Với bé: xưng cô – con, câu ngắn, khen cụ thể.</li>
-      </ul>
-      <p class="anh-ai">Ảnh trên trang là ảnh minh hoạ do AI tạo.</p>
+      <div class="dau-muc">
+        <span class="tay">dành cho giáo viên</span>
+        <h2>Từ tài liệu đến khoá học, bằng trò chuyện</h2>
+        <p>Soạn trong ChatGPT, Claude hoặc Claude Code của chính bạn. Theo dõi lớp và tiến độ từng học viên trên trang giáo viên.</p>
+      </div>
+      <ol class="chuoi">
+        <li class="c-ok"><span class="nhan">soạn</span><b>Đưa tài liệu, cùng AI viết kịch bản</b></li>
+        <li class="c-ok"><span class="nhan">dịch</span><b>Ra nhiều ngôn ngữ, giữ đúng thuật ngữ</b></li>
+        <li class="c-ok"><span class="nhan">học thử</span><b>Tự học như học viên, không lẫn số liệu thật</b></li>
+        <li class="c-ok"><span class="nhan">thẩm định</span><b>Chấm theo tiêu chí: đúng, an toàn, dễ hiểu</b></li>
+        <li class="c-sap"><span class="nhan">xuất bản</span><b>Giao cho lớp — mỗi lần sửa là một phiên bản</b></li>
+      </ol>
+    </div>
+    <figure><img src="/lp/p-co-giao.webp" alt="Cô giáo soạn bài trên laptop bên chồng tài liệu" width="600" height="600" loading="lazy"><figcaption>soạn khoá mới bằng trò chuyện</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <div class="song">
+    <figure><img src="/lp/p-me-con.webp" alt="Mẹ ôm con cùng nhìn màn hình laptop" width="600" height="600" loading="lazy"><figcaption>ba mẹ ngồi bên, yên tâm</figcaption></figure>
+    <div>
+      <div class="dau-muc">
+        <span class="tay">an toàn và tin cậy</span>
+        <h2>Ba mẹ và giáo viên thấy rõ con học tới đâu</h2>
+      </div>
+      <div class="o-the" style="margin-bottom:14px">
+        <span class="so-may">ví dụ · trang của ba mẹ</span>
+        <b>Bé Na · Tiếng Anh cho bé</b>
+        <div class="vach" role="img" aria-label="Ngày 4 trên 10"><i class="da"></i><i class="da"></i><i class="da"></i><i class="nay"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <p>ngày 4/10 · 2 câu cần ôn hôm nay</p>
+      </div>
+      <div class="luoi c2">
+        <div class="o-the"><b>Dữ liệu riêng</b><p>Mỗi người chỉ thấy tiến độ của mình.</p></div>
+        <div class="o-the"><b>Không khai thác</b><p>Không hỏi, không lưu thông tin riêng của bé.</p></div>
+        <div class="o-the"><b>Có người duyệt</b><p>Chỉ khoá đã thẩm định mới đến tay học viên.</p></div>
+        <div class="o-the"><b>Hợp lứa tuổi</b><p>Câu ngắn, khen cụ thể, xưng hô đúng mực.</p></div>
+      </div>
+      <p class="mono-nho">Ảnh trên trang là ảnh minh hoạ do AI tạo.</p>
     </div>
   </div>
 </section>
 
-<section id="bat-dau" class="start">
-  <div class="wrap">
-    <p class="ghi">Bắt đầu</p>
-    <h2>Ba bước là học được</h2>
-    <div class="notes">
-      <div class="gn"><p class="k">1</p><h3>Thêm AiiRob</h3><p>Mở link mời AiiLab gửi để thêm giáo viên AI AiiRob vào ứng dụng trò chuyện AI của bạn.</p></div>
-      <div class="gn"><p class="k">2</p><h3>Đăng nhập</h3><p>Dùng tài khoản AiiRob do giáo viên cấp.</p></div>
-      <div class="gn"><p class="k">3</p><h3>Nói «Chào cô!»</h3><p>AiiRob lo phần còn lại.</p></div>
+<section id="bat-dau">
+  <div class="song">
+    <div class="dau-muc">
+      <span class="tay">bắt đầu</span>
+      <h2>Ba bước là học được</h2>
+      <p>Lần đầu đăng nhập, AiiRob dẫn bạn từng bước một — mỗi màn một việc.</p>
     </div>
-    <div class="cta">
-      <a class="nhan" href="/huong-dan">Hướng dẫn từng bước</a>
-      <a class="nhan" href="/chon-khoa">Chọn giáo trình</a>
-      <a class="nhan" href="#hoi-dap">Câu hỏi thường gặp</a>
-      <a class="nhan" href="/giao-vien">Tôi là giáo viên</a>
-    </div>
+    <section class="ds-buoc" style="padding:18px">
+      <div class="dau"><b>Bắt đầu với AiiRob</b><span class="so-may">3 bước</span></div>
+      <ol>
+        <li><span class="dau-c">1</span><span class="ten-b"><b style="color:var(--dam)">Đăng nhập</b> bằng tài khoản AiiLab cấp</span></li>
+        <li><span class="dau-c">2</span><span class="ten-b"><b style="color:var(--dam)">Kết nối</b> ChatGPT hoặc Claude — trang chỉ từng nút bấm</span></li>
+        <li><span class="dau-c">3</span><span class="ten-b"><b style="color:var(--dam)">Dán câu học tiếp</b> — AiiRob lo phần còn lại</span></li>
+      </ol>
+    </section>
   </div>
 </section>
 
-<section id="hoi-dap">
-  <div class="wrap">
-    <p class="ghi">Hỏi đáp</p>
-    <h2>Câu hỏi thường gặp</h2>
-    <div style="margin-top:28px">
-      <details><summary>Có mất phí không?</summary><p>Không bắt buộc. AiiRob dùng được với mọi gói cá nhân, kể cả gói miễn phí, ở các nước ngoài EU, sau khi được duyệt lên kho ứng dụng. Trong thời gian chờ duyệt, AiiLab mời từng lớp dùng thử.</p></details>
-      <details><summary>Bé dưới 13 tuổi dùng thế nào?</summary><p>Điều khoản của ứng dụng trò chuyện AI yêu cầu người dùng từ 13 tuổi (dưới 18 tuổi cần phụ huynh đồng ý). Vì vậy phụ huynh mở AiiRob trên tài khoản của mình và ngồi học cùng bé — bé nói, AiiRob dạy và chấm, phụ huynh ở bên.</p></details>
-      <details><summary>Bé chưa biết đọc có học được không?</summary><p>Được. Khoá cho bé dùng giọng nói, câu ngắn, xưng cô – con; bé chỉ cần nói theo.</p></details>
-      <details><summary>Giáo viên AI có tự bịa nội dung không?</summary><p>Nội dung và đáp án đến từ giáo trình giáo viên đã thẩm định; AI chỉ diễn đạt lại và phải gửi câu trả lời về hệ thống để chấm.</p></details>
-      <details><summary>Đổi máy, đổi cuộc trò chuyện có mất tiến độ không?</summary><p>Không. Tiến độ lưu trên hệ thống AiiRob theo tài khoản, không nằm trong lịch sử chat.</p></details>
-    </div>
-  </div>
+<section id="hoi-dap" class="faq">
+  <div class="dau-muc"><span class="tay">hỏi đáp</span><h2>Câu hỏi thường gặp</h2></div>
+  <details><summary>Có mất phí AI không?</summary><p>Không. AiiRob chạy trên trợ lý AI bạn đang dùng (kể cả gói miễn phí); máy chủ AiiRob không gọi AI nên không thu phí AI của bạn.</p></details>
+  <details><summary>Bé dưới 13 tuổi dùng thế nào?</summary><p>Ứng dụng trò chuyện AI yêu cầu người dùng từ 13 tuổi (dưới 18 cần phụ huynh đồng ý). Vì vậy ba mẹ mở AiiRob trên tài khoản của mình và ngồi học cùng bé; mỗi bé một hồ sơ, tiến độ riêng.</p></details>
+  <details><summary>AI có tự bịa nội dung không?</summary><p>Nội dung và đáp án đến từ giáo trình giáo viên đã thẩm định; AI chỉ diễn đạt lại và gửi câu trả lời về AiiRob để chấm.</p></details>
+  <details><summary>Đổi máy, đổi cuộc trò chuyện có mất tiến độ không?</summary><p>Không. Tiến độ lưu trên AiiRob theo tài khoản, không nằm trong lịch sử chat.</p></details>
+  <details><summary>Tôi là giáo viên, bắt đầu từ đâu?</summary><p>Đăng nhập ở <a href="/giao-vien">trang giáo viên</a> bằng tài khoản AiiLab cấp — trang dẫn bạn kết nối trợ lý AI và soạn khoá nháp đầu tiên.</p></details>
 </section>
 
-<footer>
-  <div class="wrap">
-    <span>© 2026 AiiLab · AiiRob</span>
-    <span><a href="/quyen-rieng-tu">Quyền riêng tư</a><a href="/dieu-khoan">Điều khoản</a></span>
-  </div>
-</footer>
+<div class="ket">
+  <!--ROBOT:xong:96-->
+  <h2>Sẵn sàng học buổi đầu tiên?</h2>
+  <p class="phu" style="margin:0 auto 4px;max-width:30em">Đăng nhập, kết nối trợ lý AI của bạn, rồi dán một câu.</p>
+  <div class="hai-nut"><a class="nut" href="/chon-khoa">Bắt đầu học</a><a class="nut nut-phu" href="/huong-dan">Xem hướng dẫn</a></div>
+</div>
 
-<script>/* video đầu trang: tự chạy không tiếng (trình duyệt chặn autoplay có tiếng), bấm để bật tiếng */
-  (function () {
-    var v = document.getElementById("hv"), b = document.getElementById("tieng");
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { v.removeAttribute("autoplay"); v.pause(); v.controls = true; }
-    b.addEventListener("click", function () {
-      v.muted = !v.muted; if (!v.muted) { v.currentTime = 0; v.play(); }
-      b.textContent = v.muted ? "🔇 bật tiếng" : "🔊 tắt tiếng"; b.setAttribute("aria-pressed", String(!v.muted));
-    });
-  })();
-</script>
-<script>/* hiện dần khi cuộn; không có IntersectionObserver thì hiện hết */
-  (function () {
-    var els = document.querySelectorAll(".hien");
-    if (!("IntersectionObserver" in window)) { els.forEach(function (e) { e.classList.add("on"); }); return; }
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("on"); io.unobserve(e.target); } });
-    }, { rootMargin: "0px 0px -8% 0px" });
-    els.forEach(function (e) { io.observe(e); });
-  })();
-</script>
+<footer class="chan"><span>© 2026 AiiLab · AiiRob · 76 Cách Mạng, Phú Thọ Hoà · Hotline 0707 678 469</span>
+  <span><a href="/quyen-rieng-tu">Quyền riêng tư</a><a href="/dieu-khoan">Điều khoản</a></span></footer>
+</main>
 </body>
 </html>
