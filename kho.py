@@ -1474,7 +1474,7 @@ NGUONG_MAC_DINH = {
     "al_b06_sai_lien_tiep": 4,    # lặp lại / treo: sai liên tiếp ở CÙNG một nút
     "al_b09_tre_ms": 3000,        # suy giảm hiệu năng: một lượt vượt ngưỡng này
 }
-MUC = {"al_b01": "trung_binh", "al_b06": "trung_binh", "al_b09": "cao"}
+MUC = {"al_b01": "trung_binh", "al_b06": "trung_binh", "al_b09": "cao", "tk_chua_xac_minh": "cao"}
 
 
 # Khoảng hợp lệ (thấp, cao, nguyên?) của từng ngưỡng — cùng số với ô nhập trong /admin.
@@ -2138,9 +2138,10 @@ def _kiem_mk(mk: str | None) -> None:
 
 
 def tao_tk(ten_dn: str, mat_khau: str, vai: str, ten: str, quyen: list[str] | None = None,
-           noi_voi: str | None = None) -> dict:
+           noi_voi: str | None = None, them: dict | None = None) -> dict:
     """Tài khoản mới. `noi_voi` = ID học viên / mã giáo viên SẴN CÓ để gắn vào (người cũ chuyển
-    sang đăng nhập mật khẩu mà giữ tiến độ); không có thì tạo danh tính mới."""
+    sang đăng nhập mật khẩu mà giữ tiến độ); không có thì tạo danh tính mới. `them` = trường ghi CÙNG lần tạo (nguồn, cờ
+    xác minh) — ghi sau một lần nữa thì có khe một lượt song song thấy tài khoản thiếu cờ."""
     ten_dn = chuan_ten_dn(ten_dn)
     if not loai_dinh_danh(ten_dn)[0]:
         raise ValueError("Tên đăng nhập: email, số điện thoại, hoặc 3–32 ký tự chữ thường không dấu, số, . _ -")
@@ -2168,6 +2169,7 @@ def tao_tk(ten_dn: str, mat_khau: str, vai: str, ten: str, quyen: list[str] | No
             gv = dat_quyen_gv(gv["ma"], quyen)
         d["gv"] = gv["id"]
     d["mat_khau"] = bam_mat_khau(mat_khau) if mat_khau is not None else ""
+    d.update({k: v for k, v in (them or {}).items() if k not in d})
     if not luu_tru.ghi_neu_chua(_p_tk(ten_dn), DU_LIEU, json.dumps(d, ensure_ascii=False, indent=1)):
         raise ValueError(f"Đã có tài khoản «{ten_dn}»")          # hai lượt đăng ký cùng lúc: một bên thắng
     if vai == "phu_huynh":
@@ -2198,21 +2200,58 @@ def dang_ky_ph(ten: str, dinh_danh: str, mat_khau: str) -> dict:
         raise ValueError("Mật khẩu ít nhất 6 ký tự")
     if doc_tk(gt):
         raise ValueError(("Email" if loai == "email" else "Số điện thoại") + " này đã có tài khoản — đăng nhập thay vì đăng ký")
-    tk = tao_tk(gt, mat_khau, "phu_huynh", ten)
-    t = doc_tk(gt)
-    t[f"{loai}_xac_minh"], t["nguon"] = False, "tu_dang_ky"
-    _ghi_json(_p_tk(gt), t)
-    return {**tk, f"{loai}_xac_minh": False}
+    return tao_tk(gt, mat_khau, "phu_huynh", ten, them={f"{loai}_xac_minh": False, "nguon": "tu_dang_ky"})
 
 
 def _p_lien_ket(nha: str, sub: str) -> pathlib.Path:
     return DU_LIEU / "lien_ket" / f"{nha}-{an_toan(sub)}.json"
 
 
+# Gộp Google/Facebook theo email (Thanh 18/10 tối «ok»): CHỈ gộp vào tài khoản có `email_xac_minh` True. Tài khoản email
+# tự đăng ký chưa xác minh (chưa có OTP) mà trùng email Google/FB xác minh ⇒ người có email xác minh thắng: tài khoản cũ CẤT
+# sang khoá `chua-xac-minh.<email>.<thời điểm>` (trạng thái khoá, giữ nguyên hv/con/tiến độ/gói/liên kết — mọi dữ liệu theo
+# ID hv nên tự đi theo), khoá email nhận tài khoản phụ huynh MỚI. Token/cookie cũ mang `tk`=email + dấu băm mật khẩu cũ + hv
+# cũ ⇒ `oauth.tk_con_hieu_luc` so với tài khoản mới (hv khác, không mật khẩu) là sai ⇒ chết ngay. Không gộp vì kẻ đăng ký
+# trước bằng email người khác (mật khẩu của hắn) sẽ dùng chung tài khoản và thấy con của chủ thật.
+
+TIEN_TO_CAT = "chua-xac-minh."
+NGHE_DOI_TK: list = []        # hàm(ten_dn) gọi khi một khoá tài khoản đổi chủ — oauth gắn vào để quên kết quả nhớ trong RAM
+
+
+def cat_tk_chua_xac_minh(khoa: str, tk: dict, ly_do: str) -> str:
+    """Cất tài khoản `khoa` (email chưa xác minh) sang khoá riêng, trạng thái `khoa`; gỡ khoá email để người đã xác minh
+    nhận. Liên kết Google/FB của tài khoản cũ trỏ theo khoá mới. Ghi cảnh báo cho quản trị. → khoá mới."""
+    ts = re.sub(r"\D", "", tk.get("tao_luc") or "")[:14] or re.sub(r"\D", "", bay_gio())[:14]
+    moi = f"{TIEN_TO_CAT}{khoa}.{ts}." + re.sub(r"[^a-z0-9]", "", str(tk.get("hv") or "").lower())[-8:]
+    cat = {**tk, "ten_dang_nhap": moi, "trang_thai": "khoa", "khoa_goc": khoa, "cat_luc": bay_gio(), "cat_ly_do": ly_do}
+    luu_tru.ghi_neu_chua(_p_tk(moi), DU_LIEU, json.dumps(cat, ensure_ascii=False, indent=1))   # lượt song song: đã cất
+    for nha, sub in (tk.get("lien_ket") or {}).items():
+        p = _p_lien_ket(nha, sub)
+        try:
+            if _co(p) and json.loads(_doc(p)).get("tk") == khoa:
+                _ghi_json(p, {"tk": moi, "luc": bay_gio()})
+        except Exception:
+            pass
+    _xoa(_p_tk(khoa))
+    for f in NGHE_DOI_TK:
+        try:
+            f(khoa)
+        except Exception:
+            pass
+    with voi_ai(he_thong()):
+        so_con = len(ds_ho_so(tk.get("hv", ""))) if tk.get("hv") else 0
+    them_canh_bao("tk_chua_xac_minh", "Cất tài khoản email chưa xác minh",
+                  f"«{khoa}» tự đăng ký, email chưa xác minh; {ly_do} nên tài khoản cũ đã cất sang «{moi}» (đang KHOÁ, "
+                  f"giữ {so_con} hồ sơ con và mọi dữ liệu). Nếu đúng là chủ thật: mở khoá «{moi}» ở /admin.",
+                  hv=tk.get("hv"))
+    return moi
+
+
 def dang_nhap_mxh(nha: str, sub: str, email: str | None, ten: str) -> dict:
     """Đăng nhập Google/Facebook (`nha` = "google" | "facebook", `sub` = id người dùng ở nhà đó) → tài khoản (kèm băm).
-    Đã liên kết → tài khoản đó. Chưa: email (đã xác minh bởi nhà cung cấp) trùng tài khoản có sẵn → GỘP vào tài khoản đó;
-    không có → tạo tài khoản phụ huynh mới (khoá = email, hoặc «fb.<id>» / «gg.<id>» khi nhà cung cấp không cho email)."""
+    Đã liên kết → tài khoản đó. Chưa: email (đã xác minh bởi nhà cung cấp) trùng tài khoản có `email_xac_minh` → GỘP vào;
+    trùng tài khoản email CHƯA xác minh → cất tài khoản đó (`cat_tk_chua_xac_minh`) rồi tạo mới; không có → tạo tài khoản
+    phụ huynh mới (khoá = email, hoặc «fb.<id>» / «gg.<id>» khi nhà cung cấp không cho email)."""
     if nha not in ("google", "facebook") or not sub:
         raise ValueError("Nhà cung cấp không hợp lệ")
     p = _p_lien_ket(nha, sub)
@@ -2227,18 +2266,21 @@ def dang_nhap_mxh(nha: str, sub: str, email: str | None, ten: str) -> dict:
     tk = doc_tk(khoa)
     if tk and tk.get("vai") == "giao_vien":
         raise ValueError("Email này là tài khoản giáo viên — giáo viên đăng nhập bằng mật khẩu ở trang giáo viên")
+    if tk and email and tk.get("email_xac_minh") is not True:
+        cat_tk_chua_xac_minh(khoa, tk, f"{'Google' if nha == 'google' else 'Facebook'} đã xác minh email này (id {sub})")
+        tk = None
     if not tk:
+        them = {"nguon": nha} | ({"email": email, "email_xac_minh": True} if email else {})
         try:
-            tao_tk(khoa, None, "phu_huynh", ten or (email.split("@")[0] if email else "Phụ huynh"))
+            tao_tk(khoa, None, "phu_huynh", ten or (email.split("@")[0] if email else "Phụ huynh"), them=them)
         except ValueError:
             pass                                      # lượt song song vừa tạo: đọc lại bên dưới
         tk = doc_tk(khoa)
         if not tk:
             raise ValueError("Không tạo được tài khoản")
-        tk["nguon"] = nha
-        if email:
-            tk["email"], tk["email_xac_minh"] = email, True
-        _ghi_json(_p_tk(khoa), tk)
+        if email and tk.get("email_xac_minh") is not True:
+            # có người đăng ký email+mật khẩu chen vào đúng khe vừa cất: không gộp, lượt sau sẽ cất tiếp
+            raise ValueError("Email này vừa có lượt đăng ký khác. Bấm thử lại.")
     tk.setdefault("lien_ket", {})[nha] = sub
     _ghi_json(_p_tk(khoa), tk)
     _ghi_json(p, {"tk": khoa, "luc": bay_gio()})

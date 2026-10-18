@@ -216,7 +216,7 @@ def test_nut_google_facebook_an_khi_thieu_env(ung_dung, monkeypatch):
 
 def test_google_tao_moi_va_gop_theo_email(ung_dung, monkeypatch):
     _bat_mxh(monkeypatch)
-    co = kho.dang_ky_ph("Chị Lan", "lan@gmail.com", "matkhau1")                   # đã đăng ký bằng email trước
+    co = kho.dang_nhap_mxh("facebook", "fb-lan", "lan@gmail.com", "Chị Lan")      # đã vào bằng Facebook (email xác minh)
     nguoi = {"sub": "1234567890", "email": "lan@gmail.com", "ten": "Lan Nguyễn"}
     monkeypatch.setattr(dang_nhap_mxh, "doi_code", lambda nha, code: dict(nguoi))
     with _tc(ung_dung) as tc:
@@ -230,7 +230,8 @@ def test_google_tao_moi_va_gop_theo_email(ung_dung, monkeypatch):
         r = tc.get(f"/dang-nhap/google/ve?code=c&state={q['state']}", follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"] == "/phu-huynh" and "dulich_hv" in r.headers["set-cookie"]
         tk = kho.doc_tk("lan@gmail.com")
-        assert tk["hv"] == co["hv"] and tk["lien_ket"] == {"google": "1234567890"}   # GỘP vào tài khoản có sẵn
+        assert tk["hv"] == co["hv"] and tk["lien_ket"] == {"facebook": "fb-lan", "google": "1234567890"}   # GỘP
+        # (tài khoản email tự đăng ký CHƯA xác minh thì KHÔNG gộp — test_gop_tai_khoan.py)
         assert len([t for t in kho.ds_tk() if t.get("vai") == "phu_huynh"]) == 1
     # lần sau: tìm theo liên kết, kể cả khi Google đổi email
     nguoi["email"] = "lan.moi@gmail.com"
