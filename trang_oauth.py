@@ -1,4 +1,5 @@
-"""HTML của trang đăng nhập OAuth: MỘT màn — mã học viên, hoặc một nút nếu trình duyệt đã nhớ người."""
+"""HTML của trang đăng nhập OAuth: MỘT màn chung cho học viên, phụ huynh, giáo viên (tên đăng nhập + mật khẩu), hoặc một
+nút nếu trình duyệt đã nhớ người. Mã học viên đã bỏ hẳn (Thanh 18/10 câu 5); còn mã lớp (vào lớp lần đầu) và mã giáo viên."""
 import html
 import os
 import secrets
@@ -81,7 +82,7 @@ def _an(y: dict) -> str:
 
 def _tieu_de(y: dict) -> str:
     return (f'<h1>Đăng nhập {_ten()}</h1>'
-            f'<p class="phu">Để học cùng giáo viên AI {_ten()}.</p>')
+            f'<p class="phu">Học viên, phụ huynh và giáo viên dùng chung màn này — {_ten()} tự nhận ra bạn.</p>')
 
 
 def o_mat_khau(id_: str, ten: str, them: str = "") -> str:
@@ -114,63 +115,55 @@ def _mo(nhan: str, than: str, mo: bool = False) -> str:
     return f'<details{" open" if mo else ""}><summary>{MO_RONG}{nhan}</summary>{than}</details>'
 
 
-# Trang báo lỗi điền lại mã vừa sai (#47). Lần chạy `ve()` lúc TẢI TRANG thì không hỏi lại /ma/kiem
-# cho mã đó (#146): hỏi lại là đếm thêm một lần sai và hiện lời báo thứ hai dưới hộp lỗi của server.
-JS_KIEM = """
-(function(){var o=document.getElementById('ma'),kq=document.getElementById('kq'),doc=document.getElementById('kq-doc');if(!o||!doc)return;
-function bao(t){doc.textContent=t;}
-var CHU='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',cuoi='',dau=true;
-function ve(){var c=o.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10);
-var h=c.length>8?c.slice(0,5)+'-'+c.slice(5):c.length>4?c.slice(0,4)+'-'+c.slice(4):c;if(o.value!==h)o.value=h;
-if(dau&&o.getAttribute('aria-invalid')==='true'){cuoi=c;return;}
-if(c.length>8){kq.className='kq';kq.textContent=c.length==10?'Mã giáo viên':'';cuoi='';return;}
-if(c.length<8){kq.className='kq';kq.textContent=c.length?'Còn '+(8-c.length)+' ký tự':'';cuoi='';return;}
-for(var i=0;i<8;i++){if(CHU.indexOf(c[i])<0){kq.className='kq sai';
-kq.textContent='Mã không có chữ '+c[i]+(c[i]=='0'||c[i]=='O'?' (mã không dùng 0 và O)':c[i]=='1'||c[i]=='I'?' (mã không dùng 1 và I)':'');bao(kq.textContent);return;}}
-if(c===cuoi)return;cuoi=c;kq.className='kq';kq.textContent='Đang kiểm…';
-fetch('/ma/kiem',{method:'POST',body:new URLSearchParams({ma:c})}).then(function(r){return r.json()}).then(function(d){
-if(c!==cuoi)return;if(d.ten){kq.className='kq dung';kq.textContent='✓ '+d.ten;bao('Mã đúng: '+d.ten);}
-else{kq.className='kq sai';kq.textContent=d.loi||'Mã không đúng';bao(kq.textContent);}}).catch(function(){kq.className='kq';kq.textContent='';});}
-o.addEventListener('input',function(){if(o.getAttribute('aria-invalid')){o.removeAttribute('aria-invalid');
-o.setAttribute('aria-describedby','kq');var l=document.getElementById('loi-ma');if(l)l.hidden=true;}ve();});ve();dau=false;})();
-"""
-
-
 def _form_ma(y: dict, loi: str = "", ma: str = "") -> str:
+    """Mã GIÁO VIÊN (10 ký tự) — đường lui của giáo viên cũ. Mã học viên đã bỏ hẳn (Thanh 18/10)."""
     sai = "loi-ma" if loi else ""
     return (f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="ma">'
-            + _bao(loi, "loi-ma", "Kiểm lại từng ký tự, hoặc hỏi người phụ trách lớp.")
-            + '<label for="ma">Mã học viên hoặc mã giáo viên</label>'
+            + _bao(loi, "loi-ma", "Kiểm lại từng ký tự, hoặc hỏi quản trị AiiLab.")
+            + '<label for="ma">Mã giáo viên</label>'
             '<input id="ma" class="o ma" name="ma" type="text" required maxlength="20" autocomplete="off" '
-            f'autocapitalize="characters" spellcheck="false" placeholder="Nhập mã" inputmode="text" value="{_e(ma)}"'
-            f'{_o("ma", sai, "ma", "kq")}>'
-            '<div id="kq" class="kq"></div><span id="kq-doc" class="an" aria-live="polite"></span>'
+            f'autocapitalize="characters" spellcheck="false" placeholder="Nhập mã giáo viên" inputmode="text" value="{_e(ma)}"'
+            f'{_o("ma", sai, "ma")}>'
             '<button type="submit" data-cho="Đang kiểm mã…">Tiếp tục bằng mã</button></form>')
 
 
-def _form_lop(y: dict, loi: str = "", ma_lop: str = "", ten: str = "") -> str:
+def form_lop(action: str, an: str = "", loi: str = "", giu: dict | None = None) -> str:
+    """Vào lớp lần đầu bằng MÃ LỚP (cách học viên vào lớp — giữ, Thanh 18/10): tên + tự đặt tên đăng nhập và mật khẩu
+    để lần sau đăng nhập lại. Dùng ở màn ChatGPT (/authorize) và web /chon-khoa."""
+    giu = giu or {}
     sai = "loi-lop" if loi else ""
-    nhay = "ten" if "tên" in loi else "ma_lop"
-    return (f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="lop">'
+    nhay = ("ten" if "tên của bạn" in loi.lower() or "cần nhập tên" in loi.lower() else
+            "ten_dn_moi" if "đăng nhập" in loi else "mat_khau_moi" if "mật khẩu" in loi.lower() else "ma_lop")
+    return (f'<form method="post" action="{action}">{an}<input type="hidden" name="buoc" value="lop">'
             f'<input type="hidden" name="lan" value="{secrets.token_urlsafe(16)}">'
-            + _bao(loi, "loi-lop", "Hỏi người phụ trách lớp nếu chưa có mã." if "Mã lớp" in loi else "")
+            + _bao(loi, "loi-lop", "Hỏi thầy cô nếu chưa có mã lớp." if "Mã lớp" in loi else "")
             + '<label for="ma_lop">Mã lớp</label>'
             '<input id="ma_lop" class="o ma" name="ma_lop" type="text" required maxlength="20" autocomplete="off" '
-            f'autocapitalize="characters" spellcheck="false" placeholder="Nhập mã lớp" value="{_e(ma_lop)}"'
+            f'autocapitalize="characters" spellcheck="false" placeholder="Mã thầy cô đưa" value="{_e(giu.get("ma_lop"))}"'
             f'{_o("ma_lop", sai, nhay)}>'
             '<label for="ten">Tên của bạn</label>'
             '<input id="ten" class="o" name="ten" type="text" required maxlength="60" autocomplete="name" '
-            f'placeholder="Ví dụ: Nguyễn Văn An" value="{_e(ten)}"{_o("ten", sai, nhay)}>'
-            '<button type="submit" data-cho="Đang vào lớp…">Vào lớp</button></form>')
+            f'placeholder="Ví dụ: Nguyễn Văn An" value="{_e(giu.get("ten"))}"{_o("ten", sai, nhay)}>'
+            '<label for="ten_dn_moi">Đặt tên đăng nhập</label>'
+            '<input id="ten_dn_moi" class="o" name="ten_dn" type="text" required maxlength="32" autocomplete="username" '
+            f'autocapitalize="none" spellcheck="false" placeholder="chữ thường không dấu, VD: an.nguyen" '
+            f'value="{_e(giu.get("ten_dn"))}"{_o("ten_dn_moi", sai, nhay)}>'
+            '<label for="mat_khau_moi">Đặt mật khẩu (từ 6 ký tự)</label>'
+            + o_mat_khau("mat_khau_moi", "mat_khau", _o("mat_khau_moi", sai, nhay)).replace(
+                'autocomplete="current-password"', 'autocomplete="new-password" minlength="6"')
+            + '<button type="submit" data-cho="Đang vào lớp…">Vào lớp</button></form>')
 
 
-def da_vao_lop(ten: str, ma: str, url_tiep: str) -> str:
-    """Màn sau khi tự vào lớp: cho học viên chép mã cá nhân rồi mới quay về ChatGPT."""
+def _form_lop(y: dict, loi: str = "", giu: dict | None = None) -> str:
+    return form_lop("/authorize", _an(y), loi, giu)
+
+
+def da_vao_lop(ten: str, ten_dn: str, url_tiep: str) -> str:
+    """Màn sau khi tự vào lớp: nhắc tên đăng nhập vừa đặt (cách đăng nhập lại) rồi mới quay về ChatGPT."""
     return _khung(f'<h1>Chào {_e(ten)}, bạn đã vào lớp</h1>'
-                  '<p class="phu">Đây là mã học viên của riêng bạn. Lưu lại: lần sau đăng nhập ở máy khác sẽ cần.</p>'
-                  f'<div class="ma-lon">{_e(ma)}</div>'
-                  f'<button type="button" id="chep" class="nut-phu" hidden data-ma="{_e(ma)}">Sao chép mã</button>'
-                  '<p class="ghi" style="margin-top:10px">Chụp màn hình lại cũng được.</p>'
+                  '<p class="phu">Lần sau đăng nhập (máy khác, trang web) dùng tên đăng nhập này và mật khẩu bạn vừa đặt.</p>'
+                  f'<div class="ma-lon">{_e(ten_dn)}</div>'
+                  '<p class="ghi" style="margin-top:10px">Quên mật khẩu thì nhờ thầy cô hoặc AiiLab đặt lại.</p>'
                   f'<a class="nut" href="{_e(url_tiep)}">Tiếp tục học</a>', tab="Đã vào lớp")
 
 
@@ -190,9 +183,9 @@ def _form_tk(y: dict, ten_dn: str = "", loi: str = "") -> str:
 
 def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_lop: bool = False, ten_dn: str = "",
             cho: str = "", giu: dict | None = None) -> str:
-    """Màn đăng nhập duy nhất, cho cả học viên lẫn giáo viên (#42): tên đăng nhập + mật khẩu, hệ
-    thống tự biết vai. `nho` = người trình duyệt này đã từng vào (cookie): một nút là xong. Mã học
-    viên / mã giáo viên / mã lớp lui vào phần gập — đường lui cho người đang dùng mã.
+    """Màn đăng nhập duy nhất trong ChatGPT/Claude, cho học viên, phụ huynh và giáo viên (#42): tên đăng nhập + mật
+    khẩu, hệ thống tự biết vai. `nho` = người trình duyệt này đã từng vào (cookie): một nút là xong. «Cách khác» (gập):
+    vào lớp bằng mã lớp, mã giáo viên. Mã học viên đã bỏ hẳn (Thanh 18/10).
 
     `cho` = lỗi thuộc form nào: "tk", "ma", "lop"; rỗng = lỗi chung, hiện ở đầu (#47). Lỗi nằm
     NGAY TRONG form bị sai, form đó mở ra, giá trị đã gõ (`giu`, trừ mật khẩu) điền lại. Trước
@@ -201,9 +194,9 @@ def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_lop: bool = False, ten_
     cho = cho or ("lop" if mo_lop else "tk" if ten_dn else "")
     l_ = {cho: loi} if cho else {}
     chung = "" if cho else _bao(loi)
-    phu = (_mo("Dùng mã học viên hoặc giáo viên", _form_ma(y, l_.get("ma", ""), giu.get("ma", "")), cho == "ma")
-           + _mo("Lần đầu vào học? Nhập mã lớp",
-                 _form_lop(y, l_.get("lop", ""), giu.get("ma_lop", ""), giu.get("ten", "")), cho == "lop"))
+    phu = ('<p class="ghi" style="margin:18px 0 6px">Cách khác</p>'
+           + _mo("Thầy cô đưa bạn mã lớp? Vào lớp ở đây", _form_lop(y, l_.get("lop", ""), giu), cho == "lop")
+           + _mo("Giáo viên có mã giáo viên? Dùng mã", _form_ma(y, l_.get("ma", ""), giu.get("ma", "")), cho == "ma"))
     tk = _form_tk(y, ten_dn, l_.get("tk", ""))
     if nho:
         ten = str(nho["ten"] or "")
@@ -216,10 +209,9 @@ def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_lop: bool = False, ten_
                 + _mo("Đăng nhập tài khoản khác", tk, cho == "tk")
                 + phu)
     else:
-        than = (_tieu_de(y) + chung + tk + '<div class="chia">hoặc</div>' + phu
-                + '<p class="ghi">Tài khoản do người phụ trách lớp hoặc quản trị viên cấp. Học viên và giáo viên '
-                'dùng chung màn này, hệ thống tự nhận ra bạn.</p>')
-    return _khung(than + f"<script>{JS_KIEM}</script>")
+        than = (_tieu_de(y) + chung + tk + phu
+                + '<p class="ghi">Tài khoản do quản trị AiiLab cấp. Học viên vào lớp lần đầu bằng mã lớp thầy cô đưa.</p>')
+    return _khung(than)
 
 
 def nhap_ma_gv(y: dict, loi="", ma: str = "") -> str:

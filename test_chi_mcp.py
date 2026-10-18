@@ -4,7 +4,7 @@ xếp loại qua MCP (`placement_start` / `placement_answer`, khớp chuỗi), A
 import time
 
 import kho
-from test_chatgpt import GT2, chay, khach, lay_token, ma_cua, tool, ung_dung  # noqa: F401  (fixture ung_dung)
+from test_chatgpt import chay, GT2, hv_cua, khach, lay_token, ma_cua, MK, tool, ung_dung  # noqa: F401  (fixture ung_dung)
 
 MOI = {"select_course", "start_review", "placement_start", "placement_answer", "submit_session_review"}
 
@@ -37,7 +37,7 @@ def test_tool_moi_co_trong_danh_sach_va_dung_chu_thich(ung_dung):
 def test_select_course_luu_va_start_lesson_khong_tham_so_mo_dung_khoa(ung_dung):
     async def f():
         ma = ma_cua("An")
-        hv = kho.hv_tu_ma(ma)[0]
+        hv = hv_cua(ma)
         async with khach(ung_dung) as c:
             tok = (await lay_token(c, ma))[0]["access_token"]
             r = await tool(c, tok, "select_course", {"lesson": "khach san"})        # tên, bỏ dấu, khớp chứa
@@ -59,7 +59,7 @@ def test_select_course_luu_va_start_lesson_khong_tham_so_mo_dung_khoa(ung_dung):
 def test_khoa_chon_bi_go_thi_roi_ve_khoa_gan_nhat(ung_dung):
     async def f():
         ma = ma_cua("An")
-        hv = kho.hv_tu_ma(ma)[0]
+        hv = hv_cua(ma)
         kho.ghi_khoa_chon(hv, "EN-NHAP")                        # bản ghi cũ trỏ khoá không còn được học
         async with khach(ung_dung) as c:
             tok = (await lay_token(c, ma))[0]["access_token"]
@@ -73,14 +73,15 @@ def test_khoa_chon_bi_go_thi_roi_ve_khoa_gan_nhat(ung_dung):
 def test_trang_chon_khoa_dang_nhap_bang_ma_roi_chon(ung_dung):
     from starlette.testclient import TestClient
     ma = ma_cua("Bé An")
-    hv = kho.hv_tu_ma(ma)[0]
+    hv = hv_cua(ma)
     with TestClient(ung_dung, base_url="https://hoc.example.test") as tc:
         r = tc.get("/chon-khoa")
-        assert r.status_code == 200 and "Chọn giáo trình" in r.text and "Mã học viên" in r.text
-        assert tc.post("/chon-khoa", data={"buoc": "ma", "ma": "ZZZZ-ZZZZ"}).status_code == 400
+        assert r.status_code == 200 and "Chọn giáo trình" in r.text and "Tên đăng nhập" in r.text
+        assert "Mã học viên" not in r.text and "mã lớp" in r.text and 'href="/phu-huynh"' in r.text   # bỏ hẳn mã học viên (18/10)
+        assert tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": ma, "mat_khau": "sai-sai"}).status_code == 400
         r = tc.post("/chon-khoa", data={"buoc": "chon", "ma": "EN-KS"})           # chưa đăng nhập: không chọn được
         assert r.status_code == 401 and kho.doc_khoa_chon(hv) is None
-        r = tc.post("/chon-khoa", data={"buoc": "ma", "ma": ma}, follow_redirects=False)
+        r = tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": ma, "mat_khau": MK}, follow_redirects=False)
         assert r.status_code == 303 and "dulich_hv" in r.headers.get("set-cookie", "")
         r = tc.get("/chon-khoa")
         assert "Bé An" in r.text and "Khách sạn" in r.text and "Bài thử" in r.text and "Chưa xuất bản" not in r.text
@@ -90,11 +91,11 @@ def test_trang_chon_khoa_dang_nhap_bang_ma_roi_chon(ung_dung):
         assert tc.post("/chon-khoa", data={"buoc": "chon", "ma": "EN-NHAP"}).status_code == 400
         assert kho.doc_khoa_chon(hv) == "EN-KS"
         # link cũ của trang học giọng nói tới đây, không lộ mã
-        r = tc.get("/v/" + ma.replace("-", ""), follow_redirects=False)
+        r = tc.get("/v/ABCD1234", follow_redirects=False)
         assert r.status_code == 302 and r.headers["location"] == "/chon-khoa"
         assert tc.get("/hoc", follow_redirects=False).headers["location"] == "/chon-khoa"
         tc.post("/chon-khoa", data={"buoc": "thoat"})
-        assert "Mã học viên" in tc.get("/chon-khoa").text
+        assert "Đăng nhập học viên" in tc.get("/chon-khoa").text
 
     async def f():                                           # chọn trên web → ChatGPT mở đúng khoá đó
         async with khach(ung_dung) as c:
@@ -109,7 +110,10 @@ def test_trang_chon_khoa_tai_khoan_mat_khau_va_chan_giao_vien(ung_dung):
     kho.tao_tk("nam", "mat-khau-2", "giao_vien", "Thầy Nam")
     with TestClient(ung_dung, base_url="https://hoc.example.test") as tc:
         assert tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": "lan", "mat_khau": "sai"}).status_code == 400
-        assert tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": "nam", "mat_khau": "mat-khau-2"}).status_code == 403
+        # giáo viên vào nhầm cửa học viên: mật khẩu đúng thì tự chuyển sang /giao-vien (Thanh 18/10), không đặt cookie học viên
+        r = tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": "nam", "mat_khau": "mat-khau-2"}, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == "/giao-vien?nham=1" and "dulich_gv" in r.headers.get("set-cookie", "")
+        assert "đã chuyển bạn sang trang giáo viên" in tc.get("/giao-vien?nham=1").text
         r = tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": "lan", "mat_khau": "mat-khau-1"}, follow_redirects=False)
         assert r.status_code == 303
         tc.post("/chon-khoa", data={"buoc": "chon", "ma": "EN-T"})
@@ -127,7 +131,7 @@ def _den_han(hv, ma, nut):
 def test_start_review_cham_va_luu_khong_doi_cho_dang_hoc(ung_dung):
     async def f():
         ma = ma_cua("An")
-        hv = kho.hv_tu_ma(ma)[0]
+        hv = hv_cua(ma)
         async with khach(ung_dung) as c:
             tok = (await lay_token(c, ma))[0]["access_token"]
             r = await tool(c, tok, "start_review", {"lesson": "EN-T"})
@@ -169,7 +173,7 @@ def _cau_dung(cau):
 def test_placement_qua_mcp_khop_chuoi_va_gui_lai_an_toan(ung_dung):
     async def f():
         ma = ma_cua("An")
-        hv = kho.hv_tu_ma(ma)[0]
+        hv = hv_cua(ma)
         async with khach(ung_dung) as c:
             tok = (await lay_token(c, ma))[0]["access_token"]
             r = await tool(c, tok, "placement_answer", {"question_id": "x0", "learner_said": "hi"})
@@ -218,7 +222,7 @@ def test_placement_khong_co_khoa_noi_thi_loi_thuong(ung_dung):
 def test_submit_session_review_tinh_diem_va_khong_ghi_doi(ung_dung):
     async def f():
         ma = ma_cua("An")
-        hv = kho.hv_tu_ma(ma)[0]
+        hv = hv_cua(ma)
         async with khach(ung_dung) as c:
             tok = (await lay_token(c, ma))[0]["access_token"]
             r = await tool(c, tok, "start_lesson", {"lesson": "EN-T"})

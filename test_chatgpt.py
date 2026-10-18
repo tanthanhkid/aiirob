@@ -79,8 +79,29 @@ def _q(cid, chal, **them):
             "code_challenge": chal, "code_challenge_method": "S256", "resource": GOC + "/mcp", "scope": "hoc", **them}
 
 
+MK = "matkhau-thu"
+
+
 def ma_cua(ten):
-    return kho.tao_hv(ten)["ma"]
+    """Người học mới có tài khoản đăng nhập → TÊN ĐĂNG NHẬP (mã học viên bỏ hẳn 18/10; tên hàm giữ để test cũ đọc quen)."""
+    d = kho.tao_hv(ten)
+    ten_dn = "hv" + d["id"][3:]
+    kho.tao_tk(ten_dn, MK, "hoc_vien", ten, noi_voi=d["id"])
+    return ten_dn
+
+
+def ma_ph(ten):
+    """Tài khoản PHỤ HUYNH mới (Thanh 18/10) → tên đăng nhập."""
+    d = kho.tao_hv(ten)
+    ten_dn = "ph" + d["id"][3:]
+    kho.tao_tk(ten_dn, MK, "phu_huynh", ten, noi_voi=d["id"])
+    return ten_dn
+
+
+def hv_cua(dn):
+    """Tên đăng nhập (hoặc mã giáo viên/mã cũ) → ID học viên."""
+    tk = kho.doc_tk(dn)
+    return tk["hv"] if tk else hv_cua(dn)
 
 
 async def lay_token(c, ma):
@@ -88,9 +109,13 @@ async def lay_token(c, ma):
     ver, chal = pkce()
     q = _q(cid, chal)
     r = await c.get("/authorize", params=q)
-    assert r.status_code == 200 and "Mã học viên" in r.text
-    r = await c.post("/authorize", data={**q, "buoc": "ma", "ma": ma})
-    assert r.status_code == 302, r.text               # một màn: mã đúng là cấp mã uỷ quyền luôn
+    assert r.status_code == 200 and "Tên đăng nhập" in r.text
+    if not kho.doc_tk(ma) and kho.hv_tu_ma(ma)[0]:            # test cũ đưa mã (cũ) của học viên: đổi sang tài khoản của người đó
+        hv = kho.hv_tu_ma(ma)[0]
+        ma = next((t["ten_dang_nhap"] for t in kho.ds_tk() if t.get("hv") == hv), None) or ma
+    du = ({"buoc": "tk", "ten_dn": ma, "mat_khau": MK} if kho.doc_tk(ma) else {"buoc": "ma", "ma": ma})
+    r = await c.post("/authorize", data={**q, **du})
+    assert r.status_code == 302, r.text               # một màn: đúng là cấp mã uỷ quyền luôn
     tham = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))
     assert tham["iss"] == GOC and tham["state"] == "st-1"
     r = await c.post("/token", data={"grant_type": "authorization_code", "code": tham["code"], "client_id": cid,
@@ -158,7 +183,7 @@ def test_redirect_la_bi_tu_choi(ung_dung):
             _, chal = pkce()
             q_lb = {**_q(cid_lb, chal), "redirect_uri": lb}
             assert (await c.get("/authorize", params=q_lb)).status_code == 200
-            r = await c.post("/authorize", data={**q_lb, "buoc": "ma", "ma": ma_cua("Học viên loopback")})
+            r = await c.post("/authorize", data={**q_lb, "buoc": "tk", "ten_dn": ma_cua("Học viên loopback"), "mat_khau": MK})
             assert r.status_code == 403 and "location" not in r.headers
             cid = (await dang_ky(c)).json()["client_id"]
             _, chal = pkce()
@@ -180,63 +205,57 @@ def test_loi_sau_redirect_van_co_iss(ung_dung):
 
 
 def test_ma_sai_va_khoa_tam(ung_dung):
+    """Đường MÃ còn lại sau 18/10: mã giáo viên (10 ký tự). Mã học viên 8 ký tự bị từ chối có lời chỉ đường, không tính
+    là dò mã. Mã giáo viên sai KHÁC nhau đếm đủ: tới trần là khoá cả IP."""
     async def f():
-        ma = ma_cua("An")
+        hv = kho.tao_hv("An")                          # người cũ còn mã 8 ký tự
+        gv = kho.tao_gv("Cô Lan")
         async with khach(ung_dung) as c:
             cid = (await dang_ky(c)).json()["client_id"]
             _, chal = pkce()
             q = _q(cid, chal)
             import oauth
-            # #146: CÙNG một mã sai gửi nhiều lần (qua /ma/kiem rồi /authorize) chỉ tính một lần
-            for _ in range(oauth.SAI_MA_IP + 3):
-                await c.post("/ma/kiem", data={"ma": "ZZZZ-ZZZZ"})
-                r = await c.post("/authorize", data={**q, "buoc": "ma", "ma": "zzzzzzzz"})
+            r = await c.post("/authorize", data={**q, "buoc": "ma", "ma": hv["ma"]})
+            assert r.status_code == 400 and "Mã học viên không còn dùng" in r.text and "code=" not in r.headers.get("location", "")
+            assert (await c.post("/ma/kiem", data={"ma": hv["ma"]})).status_code in (404, 405)    # bỏ hẳn
+            for _ in range(oauth.SAI_MA_IP + 3):        # CÙNG một mã sai gửi nhiều lần chỉ tính một lần (#146)
+                r = await c.post("/authorize", data={**q, "buoc": "ma", "ma": "ZZZZZ-ZZZZZ"})
                 assert r.status_code == 400 and "không đúng" in r.text
-            # mã KHÁC nhau thì đếm đủ: tới trần là khoá
             for i in range(oauth.SAI_MA_IP - 1):
-                khac = "ZZZZ" + "".join("ABCDEFGHJK"[int(x)] for x in f"{i:04d}")
+                khac = "ZZZZZZ" + "".join("ABCDEFGHJK"[int(x)] for x in f"{i:04d}")
                 r = await c.post("/authorize", data={**q, "buoc": "ma", "ma": khac})
                 assert r.status_code == 400
-            r = await c.post("/authorize", data={**q, "buoc": "ma", "ma": ma})
+            r = await c.post("/authorize", data={**q, "buoc": "ma", "ma": gv["ma"]})
             assert r.status_code == 429          # đúng mã cũng bị chặn khi IP đang bị khoá
     chay(f())
 
 
 def test_nho_nguoi_va_kiem_ma(ung_dung):
-    """Mã đúng một lần thì trình duyệt được nhớ: lần sau chỉ còn nút "Tiếp tục". Cookie giả,
-    hay cookie của mã đã đổi, thì quay về ô nhập mã."""
+    """Đăng nhập đúng một lần thì trình duyệt được nhớ: lần sau chỉ còn nút "Tiếp tục". Cookie giả, hay cookie của
+    mật khẩu đã đổi, thì quay về form đăng nhập. /ma/kiem, /nho-ma đã gỡ cùng mã học viên (18/10)."""
     async def f():
-        ma = ma_cua("Bé An")
+        dn = ma_cua("Bé An")
         async with khach(ung_dung) as c:
-            r = await c.post("/ma/kiem", data={"ma": ma.lower().replace("-", "")})
-            assert r.json() == {"ten": "Bé An"}
-            assert "loi" in (await c.post("/ma/kiem", data={"ma": "ZZZZ-ZZZZ"})).json()
-            await lay_token(c, ma)                              # đặt cookie dulich_hv
+            assert (await c.post("/nho-ma", data={"ma": "ZZZZ-ZZZZ"})).status_code in (404, 405)
+            await lay_token(c, dn)                              # đặt cookie dulich_hv
             assert c.cookies.get("dulich_hv")
             cid = (await dang_ky(c)).json()["client_id"]
             _, chal = pkce()
             q = _q(cid, chal)
             r = await c.get("/authorize", params=q)
-            assert "Tiếp tục với tên Bé An" in r.text
+            assert "Tiếp tục với tên Bé An" in r.text and "Mã học viên" not in r.text
             r = await c.post("/authorize", data={**q, "buoc": "nho"})
             assert r.status_code == 302 and "code=" in r.headers["location"]
-            # đổi mã ở /admin: cookie cũ hết giá trị
+            # đổi mật khẩu ở /admin: cookie cũ hết giá trị
             import oauth
-            kho.doi_ma(kho.hv_tu_ma(ma)[0] or "")
+            kho.doi_mk_tk(dn, "matkhau-moi")
             oauth._MA_RAM.clear()
             assert "Tiếp tục với tên" not in (await c.get("/authorize", params=q)).text
             assert (await c.post("/authorize", data={**q, "buoc": "nho"})).status_code == 400
-            # cookie tự ký bằng khoá khác: không nhận
-            c.cookies.set("dulich_hv", "gia.gia.gia")
+            c.cookies.set("dulich_hv", "gia.gia.gia")          # cookie tự ký bằng khoá khác: không nhận
             assert (await c.post("/authorize", data={**q, "buoc": "nho"})).status_code == 400
-            # web: /nho-ma chỉ đặt cookie khi mã đúng
-            m2 = ma_cua("Chị Lan")
-            c.cookies.clear()
-            assert (await c.post("/nho-ma", data={"ma": "ZZZZ-ZZZZ"})).json()["ok"] is False
-            assert (await c.post("/nho-ma", data={"ma": m2})).json()["ok"] is True
-            assert "Tiếp tục với tên Chị Lan" in (await c.get("/authorize", params=q)).text
-            r = await c.get("/v/" + m2, follow_redirects=False)       # trang học giọng nói đã gỡ (#153): không lộ mã
-            assert r.status_code == 302 and m2.replace("-", "") not in r.headers["location"]
+            r = await c.get("/v/ABCD1234", follow_redirects=False)       # trang học giọng nói đã gỡ (#153): không lộ mã
+            assert r.status_code == 302 and "ABCD1234" not in r.headers["location"]
     chay(f())
 
 
@@ -253,7 +272,7 @@ def test_token_dung_lai_refresh_thu_hoi(ung_dung):
             assert r.status_code == 200
             assert (await goi(c, tok["refresh_token"], "tools/list")).status_code == 401
             # khoá mã: refresh bị từ chối, tool đòi đăng nhập lại
-            kho.dat_trang_thai_hv(kho.hv_tu_ma(ma)[0], "thu_hoi")
+            kho.dat_trang_thai_hv(hv_cua(ma), "thu_hoi")
             import oauth
             oauth._MA_RAM.clear()
             r = await c.post("/token", data={"grant_type": "refresh_token", "refresh_token": tok["refresh_token"],
@@ -321,7 +340,7 @@ def test_buoi_hoc_ghi_vao_kho_chung(ung_dung):
                     "who_am_i", "create_course", "save_course", "publish_course"} <= set(ten)
             p = (await tool(c, tok, "get_profile"))["structuredContent"]
             assert p["name"] == "Bé An"
-            hv = kho.hv_tu_ma(ma)[0]
+            hv = hv_cua(ma)
             ds = (await tool(c, tok, "list_lessons"))["structuredContent"]["bai"]
             assert {d["ma"] for d in ds} == {"EN-T", "EN-KS"}           # bài nháp không có
 
@@ -378,7 +397,7 @@ def test_buoi_hoc_ghi_vao_kho_chung(ung_dung):
 def test_ghim_ban_cu_khi_dang_hoc_do(ung_dung):
     async def f():
         ma = ma_cua("An")
-        hv = kho.hv_tu_ma(ma)[0]
+        hv = hv_cua(ma)
         kho.ghim_ban(hv, "EN-T", 1)
         kho.ghi_td(hv, "EN-T", 0, False)
         async with khach(ung_dung) as c:
@@ -597,7 +616,7 @@ def test_check_answer_nhan_answer_lam_bi_danh(ung_dung):
 def test_save_progress_attempts_nhan_answer_va_khoa_thua(ung_dung):
     async def f():
         ma = ma_cua("Bé An")
-        hv = kho.hv_tu_ma(ma)[0]
+        hv = hv_cua(ma)
         async with khach(ung_dung) as c:
             tok = (await lay_token(c, ma))[0]["access_token"]
             # đúng cái ChatGPT thật gửi (#77): answer + result thừa
@@ -630,7 +649,7 @@ def test_save_progress_attempts_nhan_answer_va_khoa_thua(ung_dung):
 def test_save_progress_khong_khoa_server_tu_sinh_va_chong_luu_doi(ung_dung):
     async def f():
         ma = ma_cua("Bé An")
-        hv = kho.hv_tu_ma(ma)[0]
+        hv = hv_cua(ma)
         luot = [{"node_id": "n01", "learner_said": "A table for three"},
                 {"node_id": "n01", "learner_said": "A table for two, please"}]
         async with khach(ung_dung) as c:
@@ -723,7 +742,7 @@ def test_check_answer_khong_node_id_dung_nut_hien_tai(ung_dung):
             s = (await tool(c, tok, "start_lesson", {"lesson": "EN-T"}))["structuredContent"]
             assert s["vi_tri"] == 0 and s["buoi"]["so"] == 1     # #85: con trỏ phiên (đã đúng n01 chưa lưu) vẫn trong buổi 1
             # học tới câu 2 thì nút hiện tại là n02 — cùng chỗ start_lesson báo
-            hv = kho.hv_tu_ma(ma)[0]
+            hv = hv_cua(ma)
             ban = s["ban"]
             kho.ghi_loat(hv, "EN-T", ban, [{"luc": kho.bay_gio(), "nut": "n01", "nhan": "dung", "nguoi": "x",
                                              "ban": ban, "cach": "chatgpt", "giong": 1.0}], 1, False)
@@ -853,7 +872,7 @@ def test_khong_node_id_khong_save_cham_dung_nut_lan_luot(ung_dung):
             assert "node_id=m2" in r1["content"][0]["text"]
             assert [r["structuredContent"]["luu_ngay"] for r in (r1, r2, r3)] == [False, False, True]
             assert "từ câu 1 đến câu 3" in r3["content"][0]["text"]
-            hv = kho.hv_tu_ma(ma_cua("Bé Na"))[0]
+            hv = hv_cua(ma_cua("Bé Na"))
             assert kho.doc_td(hv, "EN-5")["nut_i"] == 0        # chưa lưu gì
             # start_lesson giữa chừng: vẫn buổi 1 (câu đạt chưa lưu không đẩy sang buổi sau)
             s = (await tool(c, tok, "start_lesson", {"lesson": "EN-5"}))

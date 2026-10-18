@@ -116,7 +116,8 @@ HUONG_DAN = ("Học theo các khoá học viên được học. Bắt đầu b�
              "Máy chủ AiiRob không có AI: mọi việc nghe, nói, giảng, nhận xét là của bạn; chấm câu và lưu là của tool. "
              "TÊN HỌC VIÊN lấy từ tài khoản đã đăng nhập (who_am_i.ten, trường hoc_vien của start_lesson/open_course): KHÔNG "
              "BAO GIỜ hỏi họ tên hay tên để «xác định» học viên; gọi theo tên đó (bài tập tự giới thiệu trong giáo trình thì vẫn làm). "
-             "MỘT TÀI KHOẢN NHIỀU HỒ SƠ (vd phụ huynh cho hai con): kết quả có câu «Tài khoản có N hồ sơ…» thì đầu cuộc trò chuyện hỏi «Hôm nay ai học?» (đọc tên các hồ sơ, KHÔNG hỏi họ tên) rồi switch_learner(name) nếu khác hồ sơ đang học; mỗi hồ sơ có tiến độ riêng. Người dùng nhắc tên một người («Na học tới đâu?», «hôm nay Bin học») thì truyền learner=<tên đó> cho open_course (chỉ xem) / start_lesson (đổi sang người đó để học). Người dùng muốn thêm người học, hoặc kể có nhiều con / mua cho hai con / mỗi đứa học riêng: add_learner(name=<mọi tên, cách nhau dấu phẩy>, vd \"Na, Bin\") — tạo trong MỘT lần rồi xác nhận lại tên các hồ sơ. Gán khoá riêng cho từng người («Na học tiếng Anh du lịch, Bin học German»): select_course(lesson, learner=<tên>) cho từng người. Xem các hồ sơ: list_learners. "
+             "TÀI KHOẢN PHỤ HUYNH: phụ huynh KHÔNG học — chỉ các con (hồ sơ) học; tài khoản phụ huynh chưa có bé thì hỏi tên các con rồi add_learner. Tài khoản học viên là một người học, không thêm người học được. "
+             "NHIỀU HỒ SƠ (phụ huynh có nhiều con): kết quả có câu «Tài khoản có N hồ sơ…» thì đầu cuộc trò chuyện hỏi «Hôm nay ai học?» (đọc tên các hồ sơ, KHÔNG hỏi họ tên) rồi switch_learner(name) nếu khác hồ sơ đang học; mỗi hồ sơ có tiến độ riêng. Người dùng nhắc tên một người («Na học tới đâu?», «hôm nay Bin học») thì truyền learner=<tên đó> cho open_course (chỉ xem) / start_lesson (đổi sang người đó để học). Người dùng muốn thêm người học, hoặc kể có nhiều con / mua cho hai con / mỗi đứa học riêng: add_learner(name=<mọi tên, cách nhau dấu phẩy>, vd \"Na, Bin\") — tạo trong MỘT lần rồi xác nhận lại tên các hồ sơ. Gán khoá riêng cho từng người («Na học tiếng Anh du lịch, Bin học German»): select_course(lesson, learner=<tên>) cho từng người. Xem các hồ sơ: list_learners. "
              "ĐIỀU HƯỚNG: học viên nói muốn học một khoá («hôm nay học German», «học tiếng Đức») hoặc hỏi «mình đang ở đâu?», "
              "«học tới đâu rồi?»: gọi open_course(lesson=<điều họ nói, bỏ trống nếu không nêu khoá>), nói ngắn đang ở đâu rồi đưa "
              "ĐÚNG ba lựa chọn trong lua_chon (Ôn lại / Học lại từ đầu / Học tiếp), chờ học viên chọn rồi gọi đúng lời gọi ghi trong "
@@ -127,7 +128,7 @@ HUONG_DAN = ("Học theo các khoá học viên được học. Bắt đầu b�
              "NÓI VỚI NGƯỜI DÙNG THEO NGÀY: «nút» chỉ là tên nội bộ, KHÔNG BAO GIỜ nói chữ «nút» với học viên / phụ huynh; tiến độ "
              "nói «ngày N/tổng» (ngay/so_ngay, dang_o) — gói giáo trình: ngày; luyện nói: một ngày là một buổi; khoá kiến thức: mỗi "
              "phần là một ngày. Người dùng hỏi cách kết nối, cách dùng, gặp lỗi đăng nhập: trả lời ngắn rồi chỉ trang "
-             "https://aiirob.aiilab.vn/huong-dan (hướng dẫn từng bước theo vai: học viên, cha mẹ, giáo viên, quản trị).")
+             "https://aiirob.aiilab.vn/huong-dan (hướng dẫn từng bước theo vai: học viên, phụ huynh, giáo viên, quản trị).")
 
 OAUTH = [{"type": "oauth2", "scopes": [oauth.PHAM_VI]}]
 DOC = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
@@ -172,8 +173,15 @@ def _loi(s: str, dang_nhap_lai=False) -> CallToolResult:
     return r
 
 
-def _nguoi():
-    """→ (người, None) hoặc (None, lỗi đòi đăng nhập lại)."""
+LOI_PHU_HUYNH = ("Đây là tài khoản PHỤ HUYNH: phụ huynh không học trong AiiRob, các con học. Tài khoản chưa có bé nào — "
+                 "hỏi tên các con (KHÔNG hỏi họ tên phụ huynh) rồi gọi add_learner(name=\"Na, Bin\"), sau đó hỏi hôm nay bé nào học.")
+
+
+def _nguoi(cho_phu_huynh: bool = False):
+    """→ (người, None) hoặc (None, lỗi đòi đăng nhập lại).
+
+    Phụ huynh không tự học (Thanh 18/10 câu 3): tài khoản phụ huynh chưa có bé thì mọi tool học bị chặn bằng
+    `LOI_PHU_HUYNH`; chỉ tool quản hồ sơ (`cho_phu_huynh=True`: list/add/switch learner, who_am_i) chạy được."""
     _NHAN_HO_SO.set("")
     n = NGUOI.get(None)
     if not n:
@@ -189,7 +197,9 @@ def _nguoi():
     dang = kho.ho_so_dang(n["hv"])
     if n.get("xem") and n["xem"] in {h["id"] for h in kho.ds_ho_so(n["hv"])}:
         dang = n["xem"]                               # tool chỉ đọc hỏi về hồ sơ khác (`_theo_nguoi(doi=False)`)
-    n = {**n, "hv": dang, "chu": n["hv"]}
+    n = {**n, "hv": dang, "chu": n["hv"], "phu_huynh": kho.la_phu_huynh(n["hv"])}
+    if n["phu_huynh"] and dang == n["chu"] and not cho_phu_huynh:
+        return None, _loi(LOI_PHU_HUYNH)
     _NHAN_HO_SO.set(_nhac_ho_so(n))
     return n, None
 
@@ -1205,7 +1215,7 @@ mcp = MCPServer(name="luyen-noi-dulich", instructions=HUONG_DAN, version="0.4.0"
     meta={"openai/profile": True, "securitySchemes": OAUTH},
 )
 def get_profile() -> Annotated[CallToolResult, HoSo]:
-    n, loi = _nguoi()
+    n, loi = _nguoi(cho_phu_huynh=True)
     if loi:
         return loi
     ten = kho.ten_hv(n["hv"])
@@ -2292,15 +2302,18 @@ def _chi_hv_that(n: dict) -> CallToolResult | None:
     meta={"securitySchemes": OAUTH},
 )
 def list_learners() -> Annotated[CallToolResult, DsHoSo]:
-    n, loi = _nguoi()
+    n, loi = _nguoi(cho_phu_huynh=True)
     if loi:
         return loi
     if (l := _chi_hv_that(n)):
         return l
     ds = kho.ds_ho_so(n["chu"])
     dang = kho.ten_hv(n["hv"])
-    tom = (f"Tài khoản có {len(ds)} hồ sơ: {', '.join(h['ten'] for h in ds)}. Đang học: {dang}."
-           if len(ds) > 1 else f"Tài khoản có một hồ sơ: {dang}. Muốn thêm người học (vd con thứ hai) thì dùng add_learner.")
+    if n.get("phu_huynh"):
+        tom = (f"Tài khoản phụ huynh, các con: {', '.join(h['ten'] for h in ds)}. Đang học: {dang}. Phụ huynh không học; "
+               "thêm bé: add_learner." if ds else LOI_PHU_HUYNH)
+    else:
+        tom = f"Tài khoản học viên, một người học: {dang}."
     return _ds_ho_so_kq(n, tom)
 
 
@@ -2318,7 +2331,7 @@ def list_learners() -> Annotated[CallToolResult, DsHoSo]:
 def switch_learner(
     name: Annotated[str, Field(min_length=1, max_length=60, description="Profile name (or part of it) the user said.")],
 ) -> Annotated[CallToolResult, DsHoSo]:
-    n, loi = _nguoi()
+    n, loi = _nguoi(cho_phu_huynh=True)
     if loi:
         return loi
     if (l := _chi_hv_that(n)):
@@ -2349,11 +2362,14 @@ def switch_learner(
 def add_learner(
     name: Annotated[str, Field(min_length=1, max_length=200, description="New learner's name as the user said it; several names separated by commas («Na, Bin»).")],
 ) -> Annotated[CallToolResult, DsHoSo]:
-    n, loi = _nguoi()
+    n, loi = _nguoi(cho_phu_huynh=True)
     if loi:
         return loi
     if (l := _chi_hv_that(n)):
         return l
+    if not n.get("phu_huynh"):
+        return _loi("Đây là tài khoản HỌC VIÊN — một tài khoản một người học, không thêm người học được. Muốn cho con học: "
+                    "nhờ quản trị AiiLab cấp tài khoản phụ huynh (hotline 0707 678 469).")
     ten_ds = tach_ten(name)
     if not ten_ds:
         return _loi("Thiếu tên người học. Hỏi người dùng tên từng người.")

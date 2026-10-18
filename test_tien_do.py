@@ -10,7 +10,7 @@ import pytest
 
 import kho
 import mcp_hoc
-from test_chatgpt import chay, goi, khach, lay_token, ma_cua, tool, ung_dung  # noqa: F401  (fixture)
+from test_chatgpt import chay, goi, hv_cua, khach, lay_token, ma_cua, MK, tool, ung_dung  # noqa: F401  (fixture)
 
 URI = "ui://aiirob/tien-do-v2.html"
 
@@ -82,8 +82,8 @@ def test_hoc_vien_moi_du_lieu_rong(ung_dung):
 
 
 def test_nhieu_khoa_so_lieu_va_khong_lo_nguoi_khac(ung_dung):
-    an = kho.hv_tu_ma(ma_cua("Bé An"))[0]
-    binh = kho.hv_tu_ma(ma_cua("Bé Bình"))[0]
+    an = hv_cua(ma_cua("Bé An"))
+    binh = hv_cua(ma_cua("Bé Bình"))
     # An: EN-T đang dở (đúng n01 sau một lần sai), EN-KS xong
     _hoc(an, "EN-T", [_luot("n01", "sai", "2026-10-01 09:00:00"), _luot("n01", "dung", "2026-10-01 09:01:00"),
                       _luot("n02", "sai", "2026-10-03 10:00:00"), _luot("n02", "sai", "2026-10-03 10:01:00")], 1)
@@ -161,7 +161,7 @@ def _hoc_kt(hv):
 
 def test_khoa_kien_thuc_hien_ten_phan_khong_hien_ma_nut(ung_dung):
     _them_khoa_kt()
-    hv = kho.hv_tu_ma(ma_cua("Cô Lan"))[0]
+    hv = hv_cua(ma_cua("Cô Lan"))
     _hoc_kt(hv)
     t = mcp_hoc.tien_do_cua(hv)
     gt = kho.doc_sp("TC-CB")["giaotrinh"]["nut"]
@@ -190,7 +190,7 @@ def test_widget_ghi_lam_dung_cho_khoa_kien_thuc_va_noi_dung_cho_luyen_noi():
 def test_xung_ho_nguoi_lon_la_ban_tre_em_la_con(ung_dung):
     _them_khoa_kt()
     # người lớn: không dấu vết trẻ em
-    lon = kho.hv_tu_ma(ma_cua("Cô Lan"))[0]
+    lon = hv_cua(ma_cua("Cô Lan"))
     _hoc_kt(lon)
     t = mcp_hoc.tien_do_cua(lon)
     assert t.xung_ho.model_dump() == {"goi": "bạn", "bot": "mình", "tre_em": False}
@@ -202,7 +202,7 @@ def test_xung_ho_nguoi_lon_la_ban_tre_em_la_con(ung_dung):
     sp.update(doi_tuong="Trẻ em 6-8 tuổi", xung_ho={"bot": "cô", "hoc_vien": "con"})
     kho.ghi_sp(sp)
     kho.xuat_ban("EN-T")
-    be = kho.hv_tu_ma(ma_cua("Bé An"))[0]
+    be = hv_cua(ma_cua("Bé An"))
     _hoc(be, "EN-T", [_luot("n01", "dung", "2026-10-01 09:00:00")], 1)
     tb = mcp_hoc.tien_do_cua(be)
     assert tb.xung_ho.model_dump() == {"goi": "con", "bot": "cô", "tre_em": True}

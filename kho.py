@@ -787,7 +787,7 @@ def bang_hv() -> list[dict]:
             {k: d[k] for k in ("san_pham", "nut_i", "ngay", "so_ngay", "xong", "so_luot", "sua_luc")})
     ds = ds_hv()
     ten = {d["id"]: d.get("ten") or d["id"] for d in ds}
-    return [{**d, "quyen": quyen.get(d["id"], []), "tien_do": td.get(d["id"], []),
+    return [{**d, "quyen": quyen.get(d["id"], []), "tien_do": td.get(d["id"], []), "phu_huynh": la_phu_huynh(d),
              **({"chu_ten": ten.get(d["chu"], d["chu"])} if d.get("chu") else {})} for d in ds]
 
 
@@ -975,12 +975,65 @@ def dat_trang_thai_hv(hv: str, trang_thai: str) -> dict | None:
 HO_SO_TOI_DA = 6
 
 
+def la_phu_huynh(chu) -> bool:
+    """Tài khoản PHỤ HUYNH (Thanh 18/10): cha/mẹ cho con học, KHÔNG phải người học. `chu` = ID hoặc bản ghi học viên chủ.
+    Bản ghi chưa có cờ (tài khoản trước 18/10) mà đã có hồ sơ con thì coi là phụ huynh — `chuyen_phu_huynh` ghi hẳn cờ."""
+    d = chu if isinstance(chu, dict) else doc_hv(chu)
+    if not d or d.get("chu"):
+        return False
+    co = d.get("phu_huynh")
+    return bool(co) if co is not None else bool(d.get("ho_so"))
+
+
+def _sua_vai_tk(hv: str, vai: str) -> int:
+    """Đổi `vai` của mọi tài khoản đăng nhập trỏ vào học viên `hv` (học viên ↔ phụ huynh). Không đổi ID, mật khẩu hay
+    dấu băm, nên token/cookie ChatGPT đang dùng KHÔNG bị đá ra (dấu `dau_tk` chỉ tính từ tên đăng nhập + băm mật khẩu)."""
+    n = 0
+    for p, chu in _doc_het(DU_LIEU / "tai_khoan"):
+        try:
+            t = json.loads(chu)
+        except Exception:
+            continue
+        if t.get("hv") == hv and t.get("vai") in ("hoc_vien", "phu_huynh") and t.get("vai") != vai:
+            t["vai"], t["sua_luc"] = vai, bay_gio()
+            _ghi_json(p, t)
+            n += 1
+    return n
+
+
+def dat_phu_huynh(chu: str, bat: bool = True) -> dict | None:
+    """Đánh dấu tài khoản `chu` là phụ huynh (bat=True) hoặc học viên. Ghi cờ trên bản ghi học viên chủ (mọi đường vào —
+    mật khẩu, cookie, token cũ — đều đi qua ID này) và đồng bộ `vai` của tài khoản đăng nhập."""
+    d = doc_hv(chu)
+    if not d or d.get("chu"):
+        return None
+    if d.get("phu_huynh") is not bool(bat):
+        d["phu_huynh"], d["sua_luc"] = bool(bat), bay_gio()
+        _ghi_json(_p_hv(chu), d)
+    _sua_vai_tk(chu, "phu_huynh" if bat else "hoc_vien")
+    return d
+
+
+def chuyen_phu_huynh() -> list[str]:
+    """Một lần (seed): tài khoản cũ có ≥1 hồ sơ con, hoặc onboard đã chọn «cho con học» → phụ huynh. Chạy lại vô hại."""
+    out = []
+    for d in ds_hv():
+        if d.get("chu") or d.get("phu_huynh") is not None:
+            continue
+        con = any((doc_hv(i) or {}).get("chu") == d["id"] for i in d.get("ho_so") or [])
+        if con or doc_ob(f"hv:{d['id']}").get("ai_hoc") == "con":
+            dat_phu_huynh(d["id"], True)
+            out.append(d["id"])
+    return out
+
+
 def ds_ho_so(chu: str) -> list[dict]:
-    """[chủ, *hồ sơ thêm] — chỉ hồ sơ còn bản ghi và còn hoạt động. Tài khoản một người → [chủ]."""
+    """Những NGƯỜI HỌC của tài khoản: học viên → [chủ]; phụ huynh → [các con] (phụ huynh không tự học — Thanh 18/10
+    câu 3; có thể rỗng khi chưa thêm con). Chỉ hồ sơ còn bản ghi và còn hoạt động."""
     d = doc_hv(chu)
     if not d:
         return []
-    out = [d]
+    out = [] if la_phu_huynh(d) else [d]
     for i in d.get("ho_so") or []:
         h = doc_hv(i)
         if h and h.get("chu") == chu and h.get("trang_thai") == "hoat_dong":
@@ -1010,9 +1063,14 @@ def them_ho_so(chu: str, ten: str) -> dict:
             break
     h = {"id": hv_id, "ten": ten, "chu": chu, "ghi_chu": "", "trang_thai": "hoat_dong", "tao_luc": bay_gio()}
     _ghi_json(_p_hv(hv_id), h)
+    d = doc_hv(chu) or d
     d["ho_so"] = [*(d.get("ho_so") or []), hv_id]
     d["sua_luc"] = bay_gio()
+    moi_ph = not d.get("phu_huynh")
+    d["phu_huynh"] = True                       # có con trong tài khoản ⇒ tài khoản phụ huynh (cùng luật chuyển dữ liệu cũ)
     _ghi_json(_p_hv(chu), d)
+    if moi_ph:
+        _sua_vai_tk(chu, "phu_huynh")
     return h
 
 
@@ -1031,20 +1089,26 @@ def tim_ho_so(chu: str, ten_hoac_id: str) -> list[dict]:
 def chon_ho_so(chu: str, hv_id: str) -> dict:
     d = doc_hv(chu)
     if not d or hv_id not in {h["id"] for h in ds_ho_so(chu)}:
-        raise ValueError("Hồ sơ không thuộc tài khoản này")
+        raise ValueError("Phụ huynh không có hồ sơ học riêng — chọn một bé" if d and hv_id == chu
+                         else "Hồ sơ không thuộc tài khoản này")
     d["ho_so_dang"] = None if hv_id == chu else hv_id
     _ghi_json(_p_hv(chu), d)
     return doc_hv(hv_id)
 
 
 def ho_so_dang(chu: str) -> str:
-    """ID hồ sơ đang học của tài khoản `chu` (chính `chu` nếu chưa chọn / hồ sơ đã bị gỡ)."""
+    """ID hồ sơ đang học của tài khoản `chu`. Chưa chọn / hồ sơ đã bị gỡ: học viên → chính `chu`; phụ huynh → bé đầu
+    tiên (phụ huynh không học). Phụ huynh chưa có bé nào → `chu` — nơi gọi phải chặn học (`mcp_hoc._nguoi`)."""
     d = doc_hv(chu) or {}
     i = d.get("ho_so_dang")
     if i and i in (d.get("ho_so") or []):
         h = doc_hv(i)
         if h and h.get("chu") == chu and h.get("trang_thai") == "hoat_dong":
             return i
+    if la_phu_huynh(d):
+        con = ds_ho_so(chu)
+        if con:
+            return con[0]["id"]
     return chu
 
 
@@ -1199,6 +1263,8 @@ def seed():
     if not _co(DU_LIEU / "_chuyen_hv.json"):
         chuyen_hv()
         _ghi_json(DU_LIEU / "_chuyen_hv.json", {"luc": bay_gio()})
+    if not _co(DU_LIEU / "_chuyen_phu_huynh.json"):      # vai phụ huynh (Thanh 18/10): tài khoản cũ có con → phụ huynh
+        _ghi_json(DU_LIEU / "_chuyen_phu_huynh.json", {"luc": bay_gio(), "ds": chuyen_phu_huynh()})
     seed_kien_thuc()
     if any(p.stem not in ("TC-CB", "YT-01") for p in _ds(SAN_PHAM, "*.json")):
         return
@@ -1444,8 +1510,12 @@ def sua_lop(ma: str, **doi) -> dict | None:
     return doc_lop(ma)
 
 
-def vao_lop(ma_lop: str, ten: str, lan: str = "") -> tuple[dict | None, str]:
-    """Học viên tự vào lớp → (bản ghi học viên có mã cá nhân | None, lý do).
+def vao_lop(ma_lop: str, ten: str, lan: str = "", ten_dn: str | None = None,
+            mat_khau: str | None = None) -> tuple[dict | None, str]:
+    """Học viên tự vào lớp → (bản ghi học viên | None, lý do).
+
+    Từ 18/10 (Thanh: bỏ hẳn mã học viên) người vào lớp tự đặt `ten_dn` + `mat_khau` — đó là cách đăng nhập lại về sau.
+    Gọi không kèm tài khoản (code cũ, test cũ) vẫn chạy như trước.
 
     `lan` = mã dùng một lần nằm trong form (#48). Bấm đúp gửi hai lần CÙNG `lan` ⇒ lần sau nhận
     lại đúng học viên lần đầu vừa tạo, không tạo người thứ hai, không ăn thêm chỗ. Cố ý không
@@ -1470,6 +1540,14 @@ def vao_lop(ma_lop: str, ten: str, lan: str = "") -> tuple[dict | None, str]:
         if hv and lop["ma"] in (hv.get("lop") or []) and _gon(hv.get("ten") or "") == _gon(ten)[:60]:
             return hv, ""
         lan = ""
+    if ten_dn is not None:
+        ten_dn = chuan_ten_dn(ten_dn)
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{2,31}", ten_dn):
+            return None, "Tên đăng nhập: 3–32 ký tự, chữ thường không dấu, số, . _ -"
+        if len(mat_khau or "") < 6:
+            return None, "Mật khẩu ít nhất 6 ký tự"
+        if doc_tk(ten_dn):
+            return None, f"Tên đăng nhập «{ten_dn}» đã có người dùng — chọn tên khác"
     so = luu_tru.dem(f"lop_cho:{chuan_ma(ma_lop)}", 10 * 365 * 86400)
     if so > lop["so_cho"]:
         # Trả chỗ lại và đếm lượt từ chối RIÊNG: trước đây lượt bị từ chối nằm luôn trong `lop_cho`, nên
@@ -1489,14 +1567,41 @@ def vao_lop(ma_lop: str, ten: str, lan: str = "") -> tuple[dict | None, str]:
     else:
         q = [{"ma": m, "trang_thai": "hoat_dong", "nguon": f"lop:{lop['ma']}"} for m in lop["bai"]]
     ghi_quyen(hv["id"], q)
+    if ten_dn is not None:
+        tao_tk(ten_dn, mat_khau or "", "hoc_vien", hv["ten"], noi_voi=hv["id"])
+        hv["ten_dang_nhap"] = ten_dn
     if lan:
         luu_tru.ghi_tam(f"vao_hv:{lan}", hv["id"], 600)
     return hv, ""
 
 
 def hv_cua_lop(ma_lop: str) -> list[dict]:
+    """Người học thuộc lớp: tự vào bằng mã lớp, hoặc quản trị gắn (`gan_lop`) — kể cả hồ sơ con trong tài khoản phụ
+    huynh (Thanh 18/10 câu 4: giáo viên lớp thấy tiến độ con). Bản ghi phụ huynh không bao giờ là người học."""
     m = hien_ma(chuan_ma(ma_lop))
-    return [d for d in ds_hv() if m in (d.get("lop") or [])]
+    return [d for d in ds_hv() if m in (d.get("lop") or []) and d.get("trang_thai", "hoat_dong") == "hoat_dong"
+            and not la_phu_huynh(d)]
+
+
+def gan_lop(hv: str, ds_lop_moi: list[str]) -> dict:
+    """Quản trị gắn một người học (học viên, hoặc hồ sơ con của phụ huynh) vào các lớp — để giáo viên lớp đó thấy tiến
+    độ. Thay toàn bộ danh sách lớp của người đó. Không ăn chỗ của lớp (chỗ chỉ đếm lượt tự vào bằng mã lớp), không đổi
+    quyền học (quyền con theo tài khoản phụ huynh; quyền học viên cấp ở Quyền truy cập)."""
+    d = doc_hv(hv)
+    if not d:
+        raise ValueError("Không có người học này")
+    if la_phu_huynh(d):
+        raise ValueError("Phụ huynh không phải người học — gắn lớp cho từng bé")
+    ma = []
+    for x in ds_lop_moi or []:
+        l = doc_lop(x)
+        if not l:
+            raise ValueError(f"Không có lớp {x}")
+        if l["ma"] not in ma:
+            ma.append(l["ma"])
+    d["lop"], d["sua_luc"] = ma, bay_gio()
+    _ghi_json(_p_hv(hv), d)
+    return d
 
 
 def dat_ngon_ngu_hv(hv: str, lang: str):
@@ -1686,13 +1791,13 @@ def lop_cua_gv(ma_gv: str) -> list[dict]:
 #
 # Một tài khoản trỏ tới ĐÚNG MỘT danh tính sẵn có: học viên (`hv`) hoặc giáo viên (`gv`). Vai do
 # tài khoản quyết, nên lúc đăng nhập hệ thống tự biết người này học hay soạn — một plugin cho cả
-# hai. Mã học viên/mã giáo viên vẫn sống (đường lui cho người đang dùng), tiến độ theo ID nên
+# hai. Mã giáo viên vẫn sống (đường lui); mã học viên bỏ hẳn 18/10 (chỉ còn kiểm token cũ). Tiến độ theo ID nên
 # đăng nhập kiểu nào cũng ra cùng một người.
 #
 # Mật khẩu băm PBKDF2-SHA256 có muối; không lưu, không log mật khẩu. `dau_mk` (một phần băm) đi
 # vào token để đổi mật khẩu là mọi kết nối cũ chết.
 
-VAI = ("hoc_vien", "giao_vien")
+VAI = ("hoc_vien", "phu_huynh", "giao_vien")     # phụ huynh: Thanh 18/10
 VONG_PBKDF2 = 120_000
 
 
@@ -1761,10 +1866,12 @@ def tao_tk(ten_dn: str, mat_khau: str, vai: str, ten: str, quyen: list[str] | No
     if doc_tk(ten_dn):
         raise ValueError(f"Đã có tài khoản «{ten_dn}»")
     d = {"ten_dang_nhap": ten_dn, "vai": vai, "trang_thai": "hoat_dong", "tao_luc": bay_gio()}
-    if vai == "hoc_vien":
+    if vai in ("hoc_vien", "phu_huynh"):
         hv = doc_hv(noi_voi) if noi_voi else tao_hv(ten or ten_dn)
         if not hv:
             raise ValueError(f"Không có học viên {noi_voi}")
+        if hv.get("chu"):
+            raise ValueError("Đây là hồ sơ con trong tài khoản phụ huynh — không gắn tài khoản riêng được")
         d["hv"] = hv["id"]
     else:
         gv = doc_gv(noi_voi) if noi_voi else tao_gv(ten or ten_dn, quyen)
@@ -1775,6 +1882,8 @@ def tao_tk(ten_dn: str, mat_khau: str, vai: str, ten: str, quyen: list[str] | No
         d["gv"] = gv["id"]
     d["mat_khau"] = bam_mat_khau(mat_khau)
     _ghi_json(_p_tk(ten_dn), d)
+    if vai in ("hoc_vien", "phu_huynh"):
+        dat_phu_huynh(d["hv"], vai == "phu_huynh")
     return {k: v for k, v in d.items() if k != "mat_khau"}
 
 

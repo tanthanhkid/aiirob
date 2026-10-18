@@ -5,7 +5,7 @@ import pathlib
 
 import kho
 import loi_day
-from test_chatgpt import chay, khach, lay_token, ma_cua, tool, ung_dung  # noqa: F401  (fixture ung_dung)
+from test_chatgpt import chay, hv_cua, khach, lay_token, ma_cua, MK, tool, ung_dung  # noqa: F401  (fixture ung_dung)
 
 RE = pathlib.Path(__file__).parent
 
@@ -162,7 +162,7 @@ def test_check_answer_id_buoi_con_tro_chi_theo_nut_moi_va_save_quy_goc(ung_dung)
         async with khach(ung_dung) as c:
             ma = ma_cua("Bé An")
             tok = (await lay_token(c, ma))[0]["access_token"]
-            hv = kho.hv_tu_ma(ma)[0]
+            hv = hv_cua(ma)
             await tool(c, tok, "start_lesson", {"lesson": "EN-PHANG"})
             ban = kho.doc_sp("EN-PHANG")["ban"]
 

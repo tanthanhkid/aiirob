@@ -64,7 +64,8 @@ def _bao_cao(phien_ban, ket_luan="dat"):
 def test_soan_bai_tron_luong(ung_dung):
     gv = kho.tao_gv("Cô Lan")                         # mặc định: soan + dich
     gv2 = kho.tao_gv("Thầy Bình")
-    hv_ma = kho.tao_hv("Học viên A")["ma"]
+    from test_chatgpt import ma_cua
+    hv_ma = ma_cua("Học viên A")
 
     async def f():
         async with khach(ung_dung) as c:

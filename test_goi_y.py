@@ -9,7 +9,7 @@ import pathlib
 import kho
 import mcp_hoc
 import mcp_soan
-from test_chatgpt import chay, khach, lay_token, ma_cua, tool, ung_dung  # noqa: F401  (fixture)
+from test_chatgpt import chay, hv_cua, khach, lay_token, ma_cua, MK, tool, ung_dung  # noqa: F401  (fixture)
 from test_soan_mcp import KICH_BAN, rpc, token_gv
 from test_soan_mcp import tool as tool_soan
 
@@ -26,7 +26,7 @@ async def _who(c, hv):
 
 
 def _hv(ten):
-    return kho.hv_tu_ma(ma_cua(ten))[0]
+    return hv_cua(ma_cua(ten))
 
 
 def _den_han(hv, ma):
