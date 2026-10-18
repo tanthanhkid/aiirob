@@ -887,3 +887,21 @@ người (`kho.doc_ob/sua_ob`, khoá `hv:<chủ tài khoản>` · `gv:<id>` · `
   Vào lớp bằng mã lớp nay TỰ ĐẶT tên đăng nhập + mật khẩu (`kho.vao_lop(..., ten_dn, mat_khau)`, `oauth.vao_lop_tk`). Mã giáo
   viên giữ. Test: `ma_cua()` trong test_chatgpt trả TÊN ĐĂNG NHẬP (mật khẩu `MK`), `ma_ph()` tạo phụ huynh, `hv_cua()`.
 - Plugin 1.5.2 (SKILL.md đổi) — phải upload tay + Refresh tools.
+
+## Thu tiền theo tháng qua SePay (18/10/2026, nhánh `thu-tien-sepay`) — MẶC ĐỊNH TẮT
+
+Thanh 18/10: *"làm tính năng thu tiền qua sepay cho aiirob"* → *"sepay thu dạng subscription theo tháng"*; master: gói theo
+TỪNG CON, người trả luôn là phụ huynh, học viên tự học hiện có coi như ân hạn (vai Học viên sắp bỏ — PR sau). Note vault
+`AiiLab/AiiRob - thu tiền SePay.md`. Mã: `thu_tien.py` (mô hình + webhook + lệnh admin `tt_*`), `trang_thanh_toan.py`
+(`/thanh-toan`, `/thanh-toan/don/<MÃ>`, `/api/sepay/webhook`), tab /admin «Thu tiền». Test `test_thu_tien.py`.
+- Trạng thái mỗi con: `tat` (công tắc tắt) · `mien` (quản trị miễn / lớp «trả qua lớp» / học viên tự học) · `hieu_luc` ·
+  `dung_thu` (từ max(ngày tạo, ngày bật) + `dung_thu_ngay`; con có TRƯỚC ngày bật: ngày bật + `an_han_ngay`) · `het_han`.
+- Hết hạn chỉ chặn tool MỞ nội dung (`start_lesson`, `start_review`, `get_step`, `render_page`, `placement_start` —
+  `mcp_hoc._het_han`); tool lưu và xem tiến độ vẫn chạy để hết hạn giữa buổi không mất kết quả.
+- **Không bao giờ chặn khi không có đường trả**: `dang_thu()` = công tắc bật VÀ có env (`SEPAY_SO_TK`, `SEPAY_NGAN_HANG`,
+  `SEPAY_WEBHOOK_KEY`) VÀ có giá. Bật công tắc thiếu env bị từ chối; env bị gỡ sau khi bật thì tự thôi chặn.
+- Webhook: `Authorization: Apikey <SEPAY_WEBHOOK_KEY>`; mỗi giao dịch ghi một lần theo `id` (`luu_tru.ghi_neu_chua` = Redis
+  `SET NX` / đĩa `O_EXCL`); bản ghi kẹt «moi» quá 60 s mới xử lý lại (trẻ hơn = request song song đang làm ⇒ `trung`).
+  Kích hoạt đơn khoá một lần (`tt_kich/<MÃ>`). Thiếu tiền ⇒ đơn `cho_xu_ly`, chuyển bù cùng mã thì cộng dồn; đơn đã trả mà
+  lại có tiền ⇒ `thua` (hoàn tay). Mã đơn `AIIROB`+6 ký tự `CHU_MA`, tìm trên chuỗi đã bỏ mọi ký tự ngoài A-Z0-9.
+- Máy chủ không gọi SePay: ảnh QR là `qr.sepay.vn/img?...` trình duyệt tự tải.

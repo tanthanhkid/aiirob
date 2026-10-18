@@ -94,6 +94,7 @@ def _the_con(x: dict) -> str:
         '</button></form>' for d in ds)
     return (f'<section class="the the-con" data-con="{t._e(con["id"])}"><span class="tay">con</span>'
             f'<h2 style="margin:2px 0 6px">{ten}</h2>{than}'
+            + __import__("trang_thanh_toan").khoi_goi(con["id"], con["ten"])
             + (t._mo(f"{'Đổi' if hien else 'Chọn'} khoá cho {ten}", chon, not hien) if ds else "")
             + '</section>')
 

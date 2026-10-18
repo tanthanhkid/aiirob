@@ -38,3 +38,8 @@ du_lieu/giao_vien_id/
 .agents/mcp_config.json
 du_lieu/onboard/
 du_lieu/tai_khoan/
+# thu tiền SePay: đơn, giao dịch, gói — dữ liệu thanh toán thật, không vào git
+du_lieu/tt_don/
+du_lieu/tt_gd/
+du_lieu/tt_goi/
+du_lieu/tt_kich/

@@ -107,6 +107,25 @@ def ghi(p: pathlib.Path, goc: pathlib.Path, s: str):
     redis().ong(["SET", "dl:" + rel, s], ["SADD", "dl-idx:" + _thu_muc(rel), rel.rsplit("/", 1)[-1]])
 
 
+def ghi_neu_chua(p: pathlib.Path, goc: pathlib.Path, s: str) -> bool:
+    """Ghi tệp CHỈ KHI chưa có — True nếu lần này ghi được. Nguyên tử ở cả hai chế độ (Redis `SET NX`, đĩa `O_EXCL`):
+    hai request cùng lúc thì đúng một bên thắng. Dùng cho idempotent (giao dịch SePay theo id, kích hoạt đơn một lần)."""
+    if che_do() == "tep":
+        p.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        except FileExistsError:
+            return False
+        with os.fdopen(fd, "w") as f:
+            f.write(s)
+        return True
+    rel = _rel(p, goc)
+    if redis().lenh("SET", "dl:" + rel, s, "NX") != "OK":
+        return False
+    redis().lenh("SADD", "dl-idx:" + _thu_muc(rel), rel.rsplit("/", 1)[-1])
+    return True
+
+
 def xoa(p: pathlib.Path, goc: pathlib.Path) -> bool:
     if che_do() == "tep":
         if p.exists():
