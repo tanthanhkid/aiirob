@@ -31,6 +31,7 @@ import contextvars
 import difflib
 import hashlib
 import json
+import os
 import pathlib
 import re
 import time
@@ -202,6 +203,25 @@ def _nguoi(cho_phu_huynh: bool = False):
         return None, _loi(LOI_PHU_HUYNH)
     _NHAN_HO_SO.set(_nhac_ho_so(n))
     return n, None
+
+
+def _het_han(n: dict) -> CallToolResult | None:
+    """Gói tháng (thu_tien.py) hết hạn ⇒ chặn tool HỌC (mở bài, mở bước, dựng trang, ôn, kiểm tra xếp loại), báo nhẹ nhàng
+    kèm link gia hạn. Tool lưu (save_progress, finish_day, submit_*) và xem tiến độ vẫn chạy — hết hạn giữa buổi không
+    mất kết quả. Công tắc thu tiền tắt (mặc định) hoặc thiếu cấu hình SePay ⇒ không chặn ai. Học thử giáo viên không chặn."""
+    if n.get("thu"):
+        return None
+    import thu_tien
+    x = thu_tien.bi_chan(n["hv"])
+    if not x:
+        return None
+    ten = kho.ten_hv(n["hv"])
+    goc = (os.environ.get("BASE_URL") or "").rstrip("/")
+    ngay = f"{x['den'][8:10]}/{x['den'][5:7]}/{x['den'][:4]}"
+    return _loi(f"Gói học của {ten} đã hết hạn từ {ngay}, nên chưa mở bài mới được. Tiến độ vẫn giữ nguyên — gia hạn xong là "
+                f"học tiếp đúng chỗ cũ. Link gia hạn (chuyển khoản VietQR, tự kích hoạt sau vài giây): {goc}/thanh-toan?hv={n['hv']} . "
+                "Nói với người học thật nhẹ nhàng, KHÔNG trách, đưa đúng link này (phụ huynh trả cho bé thì nhờ bé báo ba mẹ). "
+                "Vẫn xem được tiến độ (show_progress).")
 
 
 LEARNER = Field(max_length=60, description=("Only for accounts with several learner profiles: name of the person this is "
@@ -1081,6 +1101,8 @@ def render_page(
     if loi:
         return loi
     n, sp, gt, ban = nc
+    if (h := _het_han(n)):
+        return h
     lang = kien_thuc.chuan_lang(lang, sp)
     try:
         b = _buoc_kt(n, sp, gt, ban, lang, node_id)
@@ -1309,6 +1331,8 @@ def start_lesson(
     if loi:
         return loi
     n, sp, gt, ban = nc
+    if (h := _het_han(n)):
+        return h
     if lesson and not n.get("thu"):
         # Khang 17/10: học viên nói tên khoá trong chat là đã chọn khoá đó — ghi cùng bản ghi với /chon-khoa và
         # select_course, nếu không trang web vẫn hiện khoá cũ và «học tới đâu rồi?» đọc theo khoá cũ.
@@ -1394,6 +1418,8 @@ def get_step(
     if loi:
         return loi
     n, sp, gt, ban = nc
+    if (h := _het_han(n)):
+        return h
     lang = kien_thuc.chuan_lang(lang, sp)
     nguon = kien_thuc.nguon_cua(sp)
     try:
@@ -1746,6 +1772,8 @@ def start_review(
     if loi:
         return loi
     n, sp, gt, ban = nc
+    if (h := _het_han(n)):
+        return h
     if kien_thuc.la_kien_thuc(sp):
         return _loi(f"«{sp['ma']}» là khoá kiến thức: ôn bằng get_step với node_id của phần đã học.")
     theo_id = {x["id"]: x for x in gt["nut"]}
@@ -1871,6 +1899,8 @@ def placement_start(
     n, loi = _nguoi()
     if loi:
         return loi
+    if (h := _het_han(n)):
+        return h
     hv = n["hv"]
     st = kho.doc_xep_loai(hv)
     if st and not st.get("ket_luan") and not restart:

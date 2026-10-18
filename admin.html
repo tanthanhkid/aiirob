@@ -639,6 +639,7 @@
   <symbol id="i-qu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   <symbol id="i-cb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></symbol>
   <symbol id="i-sk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+  <symbol id="i-tt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></symbol>
   <symbol id="i-cd" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
   <symbol id="i-ra" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
   <symbol id="i-tim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
@@ -670,6 +671,7 @@
     <button class="nav" id="tQu"><svg aria-hidden="true"><use href="#i-qu"/></svg>Quyền truy cập</button>
     <button class="nav" id="tLop"><svg aria-hidden="true"><use href="#i-lop"/></svg>Lớp và giáo viên</button>
     <button class="nav" id="tTk"><svg aria-hidden="true"><use href="#i-tk"/></svg>Tài khoản</button>
+    <button class="nav" id="tTt"><svg aria-hidden="true"><use href="#i-tt"/></svg>Thu tiền<span class="dem" id="ttDem" hidden></span></button>
     <div class="nav-nhom">Vận hành</div>
     <button class="nav" id="tSk"><svg aria-hidden="true"><use href="#i-sk"/></svg>Sức khoẻ bài học<span class="dem" id="skDem" hidden></span></button>
     <button class="nav" id="tTr"><svg aria-hidden="true"><use href="#i-tr"/></svg>Duyệt trang<span class="dem" id="trDem" hidden></span></button>
@@ -1044,6 +1046,48 @@
         </div>
       </div>
 
+      <!-- ===================== THU TIỀN (SePay, thu_tien.py) ===================== -->
+      <div id="khungTt" hidden>
+        <div class="the">
+          <div class="the-dau"><h3>Công tắc thu tiền</h3><span class="gian"></span><span id="ttCongTac"></span></div>
+          <div id="ttKiem"></div>
+          <div class="hang" style="margin-top:var(--s3)"><button class="chinh" id="bTtBat">Bật thu tiền</button></div>
+          <div class="ghi-chu" style="margin:var(--s3) 0 0"><span>Tắt (mặc định): không chặn ai, trang /thanh-toan ghi «sắp mở». Bật: người học hết dùng thử và hết hạn thì trợ lý AI không mở bài mới (vẫn xem tiến độ), kèm link gia hạn. Người học có sẵn trước ngày bật được thêm số ngày ân hạn tính từ ngày bật.</span></div>
+        </div>
+        <div class="the">
+          <div class="the-dau"><h3>Giá và dùng thử</h3><span class="phu">gói tháng cho TỪNG CON, phụ huynh trả; học viên tự học hiện có được ân hạn</span></div>
+          <div class="o-kt">
+            <div><label for="ttGia">Giá / tháng (đ)</label><input id="ttGia" type="number" min="0" step="1000" inputmode="numeric" placeholder="vd 199000"></div>
+            <div><label for="ttThu">Dùng thử (ngày)</label><input id="ttThu" type="number" min="0" max="365" step="1"></div>
+            <div><label for="ttAn">Ân hạn người có sẵn (ngày)</label><input id="ttAn" type="number" min="0" max="365" step="1"></div>
+            <div></div>
+            <div><label for="ttG3">Giảm kỳ 3 tháng (%)</label><input id="ttG3" type="number" min="0" max="90" step="1"></div>
+            <div><label for="ttG6">Giảm kỳ 6 tháng (%)</label><input id="ttG6" type="number" min="0" max="90" step="1"></div>
+            <div><label for="ttG12">Giảm kỳ 12 tháng (%)</label><input id="ttG12" type="number" min="0" max="90" step="1"></div>
+            <button class="chinh" id="bTtLuu">Lưu giá</button>
+          </div>
+          <div id="ttBangGia" style="margin-top:var(--s3)"></div>
+        </div>
+        <div class="the">
+          <div class="the-dau"><h3>Người học</h3><span class="phu">trạng thái gói; gia hạn tay, miễn phí</span><span class="gian"></span>
+            <div class="tim"><svg aria-hidden="true"><use href="#i-tim"/></svg><input id="ttTim" type="search" placeholder="Tìm tên…" aria-label="Tìm người học"></div>
+            <button class="nho" id="bTtLamMoi">Làm mới</button></div>
+          <div id="bangTtHv"></div>
+        </div>
+        <div class="the">
+          <div class="the-dau"><h3>Lớp trả qua lớp</h3><span class="phu">trường hoặc AiiLab trả — mọi người học trong lớp được miễn</span></div>
+          <div id="ttLop"></div>
+        </div>
+        <div class="the">
+          <div class="the-dau"><h3>Đơn thanh toán</h3><span class="phu">mã đơn = nội dung chuyển khoản</span></div>
+          <div id="bangTtDon"></div>
+        </div>
+        <div class="the">
+          <div class="the-dau"><h3>Giao dịch SePay</h3><span class="phu">mọi tiền vào SePay báo về; lệch tiền / không khớp xử lý ở đây</span></div>
+          <div id="bangTtGd"></div>
+        </div>
+      </div>
+
       <!-- ===================== HÀNG CHỜ DUYỆT (khoá giáo viên gửi lên) ===================== -->
       <div id="khungCho" hidden>
         <div id="choDs"></div>
@@ -1202,7 +1246,7 @@
 
   var DOC = { ds: 1, doc: 1, nhom_ds: 1, nhom_doc: 1, tien_do: 1, hv_ds: 1, canh_bao_ds: 1, suc_khoe: 1, cham_oan: 1,
               pp_ds: 1, lop_ds: 1, lop_hv: 1, trang_ds: 1, trang_doc: 1, bao_loi_ds: 1, kt_thieu_dich: 1, kt_so_lieu: 1,
-              kt_cho_duyet: 1, kt_tham_dinh: 1, tk_ds: 1 };
+              kt_cho_duyet: 1, kt_tham_dinh: 1, tk_ds: 1, tt_ds: 1 };
   function guiWs(d) {
     if (ws && ws.readyState === 1) { ws.send(JSON.stringify(d)); return; }
     if (!DOC[d.type]) bao("Chưa nối máy chủ — lệnh chưa được gửi. Nhập địa chỉ máy chủ ở khung phía trên.", "loi");
@@ -1361,6 +1405,7 @@
     else if (m.type === "kt_so_lieu") { if (m.ma === skMa) veKtSk(m); }
     else if (m.type === "lop_ds") { nhanLopDs(m); }
     else if (m.type === "tk_ds") { nhanTkDs(m); }
+    else if (m.type === "tt_ds") { nhanTt(m); }
     else if (m.type === "kt_cho_duyet") { nhanChoDuyet(m); }
     else if (m.type === "kt_tham_dinh") { nhanThamDinh(m); }
     else if (m.type === "lop_hv") { lopUi.hv[m.ma] = m.ds || []; veLopHv(); }
@@ -5006,6 +5051,8 @@
           mo: "Mỗi phương pháp là các pha: ý đồ, khối trang, cách chấm. ChatGPT dựng trang đúng khối của phương pháp; cổng kiểm chặn khối lạc." },
     lop: { nut: "tLop", khung: "khungLop", tieu: "Lớp và giáo viên",
            mo: "Một mã lớp cho cả lớp tự vào; giáo viên có mã riêng để xem tiến độ các lớp được giao." },
+    tt: { nut: "tTt", khung: "khungTt", tieu: "Thu tiền",
+          mo: "Gói tháng qua SePay (chuyển khoản VietQR): giá, dùng thử, công tắc thu, đơn và giao dịch." },
     tk: { nut: "tTk", khung: "khungTk", tieu: "Tài khoản",
           mo: "Tên đăng nhập + mật khẩu cho học viên và giáo viên; một app AiiRob, hệ thống tự nhận vai." },
     tr: { nut: "tTr", khung: "khungTr", tieu: "Duyệt trang",
@@ -5094,9 +5141,11 @@
     if (t === "lop") { $("lienGv").href = httpGoc() + "/giao-vien";
       $("gvHd").textContent = "Giáo viên tự đăng nhập " + httpGoc() + "/giao-vien — trang đó dẫn từng bước kết nối ChatGPT, Claude hoặc Claude Code."; veLop(); guiWs({ type: "lop_ds" }); }
     if (t === "tk") { veTk(); guiWs({ type: "tk_ds" }); }
+    if (t === "tt") { guiWs({ type: "tt_ds" }); }
     if (t === "tr") { veTrDs(); veTrBl(); guiWs({ type: "trang_ds" }); guiWs({ type: "bao_loi_ds" }); }
   }
   $("tPp").onclick = function () { doiTab("pp"); };
+  $("tTt").onclick = function () { doiTab("tt"); };
   $("tLop").onclick = function () { doiTab("lop"); };
   $("tTr").onclick = function () { doiTab("tr"); };
   $("tSp").onclick = function () { doiTab("sp"); };
@@ -5106,6 +5155,164 @@
   $("tSk").onclick = function () { doiTab("sk"); };
   $("tCb").onclick = function () { doiTab("cb"); };
   $("tCd").onclick = function () { doiTab("cd"); };
+
+  // ---------- thu tiền (SePay, thu_tien.py) ----------
+  var ttUi = { m: null, tim: "" };
+  var TT_NH = { tat: ["chưa thu", "np"], mien: ["miễn phí", "xb"], hieu_luc: ["hiệu lực", "xb"], dung_thu: ["dùng thử", "dg"], het_han: ["hết hạn", "hg"] };
+  var TT_DON = { cho: ["chờ tiền", "np"], cho_xu_ly: ["thiếu tiền", "dg"], da_tra: ["đã kích hoạt", "xb"], huy: ["đã huỷ", "np"] };
+  var TT_GD = { moi: ["đang xử lý", "np"], khop: ["khớp", "xb"], thieu: ["thiếu tiền", "dg"], thua: ["chuyển trùng", "hg"],
+                khong_khop: ["không khớp", "hg"], bo_qua: ["tiền ra", "np"], da_xu_ly: ["đã xử lý", "np"] };
+  function ttTien(n) { return (Number(n) || 0).toLocaleString("vi-VN") + " đ"; }
+  function ttNgay(s) { return s ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4) : "—"; }
+  function nhanTt(m) {
+    ttUi.m = m;
+    if (m.text) bao(m.text, "ok");
+    var c = m.cau_hinh || {};
+    if (document.activeElement && document.activeElement.closest && !document.activeElement.closest("#khungTt .o-kt")) {
+      $("ttGia").value = c.gia_thang || ""; $("ttThu").value = c.dung_thu_ngay; $("ttAn").value = c.an_han_ngay;
+      $("ttG3").value = (c.giam || {})["3"] || 0; $("ttG6").value = (c.giam || {})["6"] || 0; $("ttG12").value = (c.giam || {})["12"] || 0;
+    }
+    var can = (m.don || []).filter(function (d) { return d.trang_thai === "cho_xu_ly"; }).length
+      + (m.gd || []).filter(function (g) { return g.trang_thai === "khong_khop" || g.trang_thai === "thua"; }).length;
+    $("ttDem").hidden = !can; $("ttDem").textContent = can || "";
+    veTt();
+  }
+  function veTt() {
+    var m = ttUi.m; if (!m) return;
+    var c = m.cau_hinh || {};
+    $("ttCongTac").replaceChildren(c.bat ? nhanNh("ĐANG THU" + (c.bat_luc ? " từ " + ttNgay(c.bat_luc) : ""), "xb") : nhanNh("ĐANG TẮT — không chặn ai", "np"));
+    $("bTtBat").textContent = c.bat ? "Tắt thu tiền" : "Bật thu tiền";
+    $("bTtBat").className = c.bat ? "nguy" : "chinh";
+    var k = $("ttKiem"); k.replaceChildren();
+    var nh = m.ngan_hang;
+    [[!!nh, "Tài khoản nhận tiền (env SEPAY_SO_TK, SEPAY_NGAN_HANG, SEPAY_TEN_TK)", nh ? nh.ngan_hang + " · " + nh.so_tk + (nh.ten_tk ? " · " + nh.ten_tk : "") : "chưa đặt"],
+     [!!m.khoa_webhook, "Khoá webhook (env SEPAY_WEBHOOK_KEY)", m.khoa_webhook ? "đã đặt" : "chưa đặt"],
+     [!!c.gia_thang, "Giá / tháng", c.gia_thang ? ttTien(c.gia_thang) : "chưa đặt"]].forEach(function (x) {
+      var d = tao("div", "hang"); d.style.margin = "4px 0";
+      them(d, nhanNh(x[0] ? "có" : "thiếu", x[0] ? "xb" : "hg"), tao("span", "", x[1] + ": "), tao("b", "", x[2]));
+      k.appendChild(d);
+    });
+    if (m.webhook) {
+      var w = tao("div", "hang"); w.style.margin = "8px 0 0";
+      var code = tao("code", "", m.webhook);
+      them(w, tao("span", "mo", "Địa chỉ webhook dán vào SePay:"), code, nutB("Chép", "nho", function () { chep(m.webhook, "Đã chép địa chỉ webhook."); }));
+      k.appendChild(w);
+    }
+    var bg = $("ttBangGia"); bg.replaceChildren();
+    if ((m.bang_gia || []).length) bg.appendChild(tao("span", "mo", "Giá khách thấy: " + m.bang_gia.map(function (g) {
+      return g.so_thang + " tháng " + ttTien(g.so_tien) + (g.giam ? " (−" + g.giam + "%)" : ""); }).join(" · ")));
+    // người học
+    var q = ($("ttTim").value || "").trim().toLowerCase();
+    var bh = $("bangTtHv"); bh.replaceChildren();
+    var ds = (m.nguoi_hoc || []).filter(function (x) { return !q || (x.ten + " " + (x.chu_ten || "")).toLowerCase().indexOf(q) >= 0; });
+    if (!ds.length) bh.appendChild(tao("p", "mo", "Chưa có người học nào."));
+    else {
+      var b = bangMoi(["Người học", "Phụ huynh", "Trạng thái", "Hạn đã trả", "Dùng thử tới", ""], "bang-tt");
+      ds.forEach(function (x) {
+        var tr = tao("tr"), v = x.an_han_hv ? ["ân hạn (học viên)", "np"] : (TT_NH[x.trang_thai] || [x.trang_thai, "np"]);
+        oTd(tr, tao("b", "", x.ten));
+        oTd(tr, x.chu_ten || "—", "mo");
+        var tt = tao("div"); tt.appendChild(nhanNh(v[0], v[1]));
+        if (x.lop_tra) tt.appendChild(tao("span", "mo", " lớp " + x.lop_tra));
+        if (x.mien && !x.lop_tra) tt.appendChild(tao("span", "mo", " quản trị miễn"));
+        oTd(tr, tt);
+        oTd(tr, ttNgay(x.han), "mo");
+        oTd(tr, x.an_han_hv ? "—" : ttNgay(x.dung_thu_den), "mo");
+        var h = tao("div", "hang");
+        if (!x.an_han_hv) {
+          h.appendChild(nutB("Gia hạn tay", "nho", function () {
+            xacNhan({ tieu: "Gia hạn tay cho «" + x.ten + "»", noi: ["Nhập số tháng (1–36) để cộng nối vào hạn hiện tại, hoặc một ngày dạng 2026-12-31 để đặt hạn đúng ngày đó."],
+              nhap: { nhan: "Số tháng hoặc ngày hết hạn", goiY: "1 hoặc 2026-12-31", batBuoc: true }, ok: "Gia hạn" }, function (v) {
+                var d = { type: "tt_gia_han", hv: x.hv, ghi_chu: "gia hạn tay" };
+                if (/^\d{4}-\d{2}-\d{2}$/.test(v)) d.den_ngay = v; else d.so_thang = parseInt(v, 10) || 0;
+                guiWs(d);
+              });
+          }));
+          h.appendChild(nutB(x.mien ? "Bỏ miễn phí" : "Miễn phí", "nho", function () {
+            xacNhan({ tieu: (x.mien ? "Bỏ miễn phí cho «" : "Miễn phí cho «") + x.ten + "»?", noi: x.mien ? "Người học quay về theo hạn đã trả / dùng thử." : "Người học này không bị chặn dù hết hạn.", ok: x.mien ? "Bỏ miễn" : "Miễn phí" },
+              function () { guiWs({ type: "tt_mien", hv: x.hv, mien: !x.mien }); });
+          }));
+        }
+        oTd(tr, h);
+        b.than.appendChild(tr);
+      });
+      bh.appendChild(b.khung);
+    }
+    // lớp
+    var lk = $("ttLop"); lk.replaceChildren();
+    if (!(m.lop || []).length) lk.appendChild(tao("p", "mo", "Chưa có lớp nào."));
+    (m.lop || []).forEach(function (l) {
+      lk.appendChild(oTick(l.ten + " (" + l.ma + ")", l.tra_qua_lop, function (bat) { guiWs({ type: "tt_lop_tra", ma: l.ma, bat: bat }); }));
+    });
+    // đơn
+    var bd = $("bangTtDon"); bd.replaceChildren();
+    if (!(m.don || []).length) bd.appendChild(tao("p", "mo", "Chưa có đơn nào."));
+    else {
+      var b2 = bangMoi(["Mã đơn", "Người học", "Kỳ", "Số tiền", "Đã nhận", "Trạng thái", "Tạo lúc", ""], "bang-tt");
+      m.don.forEach(function (d) {
+        var tr = tao("tr"), v = TT_DON[d.trang_thai] || [d.trang_thai, "np"];
+        oTd(tr, tao("span", "ma-chu", d.ma)); oTd(tr, tao("b", "", d.ten || d.hv)); oTd(tr, d.so_thang + " tháng");
+        oTd(tr, ttTien(d.so_tien)); oTd(tr, ttTien(d.da_nhan), "mo");
+        var st = tao("div"); st.appendChild(nhanNh(v[0], v[1])); if (d.han_moi) st.appendChild(tao("span", "mo", " tới " + ttNgay(d.han_moi)));
+        oTd(tr, st); oTd(tr, (d.tao_luc || "").slice(0, 16), "mo");
+        var h = tao("div", "hang");
+        if (d.trang_thai === "cho" || d.trang_thai === "cho_xu_ly") {
+          h.appendChild(nutB("Kích hoạt", "nho", function () {
+            xacNhan({ tieu: "Kích hoạt đơn " + d.ma + "?", noi: ["Đã nhận " + ttTien(d.da_nhan) + " / " + ttTien(d.so_tien) + ".", "Kích hoạt = cộng " + d.so_thang + " tháng cho " + (d.ten || d.hv) + " như đã đủ tiền."],
+              nhap: { nhan: "Ghi chú (tuỳ chọn)", goiY: "vd thiếu phí ngân hàng" }, ok: "Kích hoạt" }, function (gc) { guiWs({ type: "tt_kich_hoat", ma: d.ma, ghi_chu: gc }); });
+          }));
+          h.appendChild(nutB("Huỷ", "nho do", function () {
+            xacNhan({ tieu: "Huỷ đơn " + d.ma + "?", noi: "Tiền chuyển sau đó với mã này sẽ thành giao dịch không khớp.", ok: "Huỷ đơn", kieu: "nguy" }, function () { guiWs({ type: "tt_huy_don", ma: d.ma }); });
+          }));
+        }
+        oTd(tr, h);
+        b2.than.appendChild(tr);
+      });
+      bd.appendChild(b2.khung);
+    }
+    // giao dịch
+    var bgd = $("bangTtGd"); bgd.replaceChildren();
+    if (!(m.gd || []).length) bgd.appendChild(tao("p", "mo", "Chưa nhận giao dịch nào từ SePay."));
+    else {
+      var b3 = bangMoi(["ID SePay", "Lúc", "Số tiền", "Nội dung", "Trạng thái", "Đơn", ""], "bang-tt");
+      m.gd.forEach(function (g) {
+        var tr = tao("tr"), v = TT_GD[g.trang_thai] || [g.trang_thai, "np"];
+        oTd(tr, tao("span", "ma-chu", String(g.id))); oTd(tr, g.transactionDate || (g.nhan_luc || "").slice(0, 16), "mo");
+        oTd(tr, (g.transferType === "out" ? "−" : "") + ttTien(g.transferAmount)); oTd(tr, g.content || "—", "mo");
+        var st = tao("div"); st.appendChild(nhanNh(v[0], v[1])); if (g.ghi_chu) st.appendChild(tao("span", "mo", " " + g.ghi_chu));
+        oTd(tr, st); oTd(tr, g.ma_don || "—", "mo");
+        var h = tao("div", "hang");
+        if (g.trang_thai === "khong_khop") h.appendChild(nutB("Gắn vào đơn", "nho", function () {
+          xacNhan({ tieu: "Gắn giao dịch " + g.id + " vào đơn", noi: ["Khách ghi sai nội dung? Nhập mã đơn đúng (AIIROB…).", "Đủ tiền thì kích hoạt ngay."],
+            nhap: { nhan: "Mã đơn", goiY: "AIIROBxxxxxx", batBuoc: true }, ok: "Gắn" }, function (ma) { guiWs({ type: "tt_gan_gd", id: g.id, ma: ma }); });
+        }));
+        if (["khong_khop", "thua", "thieu"].indexOf(g.trang_thai) >= 0) h.appendChild(nutB("Đã xử lý", "nho", function () {
+          xacNhan({ tieu: "Đánh dấu giao dịch " + g.id + " đã xử lý?", noi: "Dùng khi đã hoàn tiền hoặc tiền này không phải tiền học.",
+            nhap: { nhan: "Ghi chú", goiY: "vd đã hoàn tiền 18/10" }, ok: "Đánh dấu" }, function (gc) { guiWs({ type: "tt_xong_gd", id: g.id, ghi_chu: gc }); });
+        }));
+        oTd(tr, h);
+        b3.than.appendChild(tr);
+      });
+      bgd.appendChild(b3.khung);
+    }
+  }
+  function ttSo(id) { var v = $(id).value.trim(); return v === "" ? 0 : Number(v); }
+  $("bTtLuu").onclick = function () {
+    var d = { type: "tt_cau_hinh", gia_thang: Math.round(ttSo("ttGia")), dung_thu_ngay: Math.round(ttSo("ttThu")), an_han_ngay: Math.round(ttSo("ttAn")),
+              giam: { "1": 0, "3": ttSo("ttG3"), "6": ttSo("ttG6"), "12": ttSo("ttG12") } };
+    guiWs(d);
+  };
+  $("bTtBat").onclick = function () {
+    var c = (ttUi.m || {}).cau_hinh || {};
+    if (c.bat) xacNhan({ tieu: "Tắt thu tiền?", noi: "Không chặn ai nữa; trang /thanh-toan ghi «sắp mở». Hạn đã trả giữ nguyên.", ok: "Tắt thu tiền", kieu: "nguy" },
+      function () { guiWs({ type: "tt_cau_hinh", bat: false }); });
+    else xacNhan({ tieu: "Bật thu tiền?", noi: ["Con nào hết dùng thử và hết hạn sẽ không mở được bài mới trong trợ lý AI (vẫn xem tiến độ), kèm link gia hạn.",
+      "Các con có sẵn trước hôm nay được thêm " + (c.an_han_ngay || 0) + " ngày ân hạn từ hôm nay. Học viên tự học hiện có không bị chặn."],
+      nhap: { nhan: "Gõ BẬT để xác nhận", batBuoc: true, khop: "BẬT" }, ok: "Bật thu tiền", kieu: "nguy" },
+      function () { guiWs({ type: "tt_cau_hinh", bat: true }); });
+  };
+  $("bTtLamMoi").onclick = function () { guiWs({ type: "tt_ds" }); };
+  $("ttTim").oninput = veTt;
 
   veDs();
   noi();

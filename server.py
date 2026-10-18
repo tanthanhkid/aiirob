@@ -144,6 +144,9 @@ class Admin:
 
     async def xu_ly(self, m):
         loai = m.get("type")
+        if (loai or "").startswith("tt_"):              # thu tiền SePay (thu_tien.py)
+            import thu_tien
+            return await thu_tien.xu_ly_admin(self, m)
         if admin_kt.la_lenh(loai):                    # khoá kiến thức, lớp, giáo viên, phương pháp, duyệt trang
             return await admin_kt.xu_ly(self, m)
         if loai == "ds":
@@ -800,6 +803,8 @@ def _tuyen():
         Route("/dieu-khoan", lambda r: HTMLResponse(__import__("trang_phu").DIEU_KHOAN)),
         Route("/admin/widget", trang_widget_admin),
         WebSocketRoute("/ws-admin", ws_admin),
+        # SePay gọi vào — không phụ thuộc OAuth; thiếu SEPAY_WEBHOOK_KEY thì mọi lượt 401
+        Route("/api/sepay/webhook", __import__("trang_thanh_toan").webhook, methods=["POST"]),
     ]
     # Plugin ChatGPT chỉ bật khi có cấu hình OAuth — chạy máy để dạy thử thì không cần
     if os.environ.get("BASE_URL") and os.environ.get("BI_MAT"):
@@ -833,6 +838,10 @@ def _tuyen():
             Route("/phu-huynh/bat-dau", __import__("trang_onboard").phu_huynh, methods=["GET", "POST"]),
             Route("/phu-huynh/bat-dau/kiem", __import__("trang_onboard").phu_huynh_kiem),
             Route("/dang-nhap", __import__("trang_phu_huynh").chon_vai),
+            # thu tiền theo tháng qua SePay (thu_tien.py) — mặc định TẮT, thiếu env thì trang ghi «sắp mở»
+            Route("/thanh-toan", __import__("trang_thanh_toan").trang, methods=["GET", "POST"]),
+            Route("/thanh-toan/don/{ma}", __import__("trang_thanh_toan").trang_don_get),
+            Route("/thanh-toan/don/{ma}/kiem", __import__("trang_thanh_toan").kiem_don),
         ]
     return t
 
