@@ -31,7 +31,7 @@ def dang_nhap(loi: str = "", ten_dn: str = "", cho: str = "", giu: dict | None =
     import trang_chon_khoa as tck
     cho = cho or ("tk" if loi else "")
     return t._khung(
-        f'<div class="hinh-dau">{gd.robot("chao", 76)}<span class="tay">con học, bạn yên tâm</span></div>'
+        f'<div class="hinh-dau">{gd.anh_vai("phu-huynh", 76)}<span class="tay">con học, bạn yên tâm</span></div>'
         '<h1>Phụ huynh đăng nhập</h1><p class="phu">Một tài khoản cho cả nhà: thêm tên các con, mỗi con học bằng hồ sơ riêng '
         'trong ChatGPT hoặc Claude — con không cần tài khoản. Dành cho học sinh từ 13 tuổi.</p>'
         + dang_nhap_mxh.nut(DUONG)

@@ -309,7 +309,7 @@ def trang() -> str:
     tab = "".join(f'<li><a href="#{v["id"]}" aria-current="false"><span aria-hidden="true">{gd.icon_vai(v["id"], v["bieu_tuong"])}</span>{_e(v["ten"])}</a></li>'
                   for v in VAI)
     vai = "".join(
-        f'<section class="vai" id="{v["id"]}" aria-labelledby="t-{v["id"]}"><h2 id="t-{v["id"]}"><span aria-hidden="true">{gd.icon_vai(v["id"], v["bieu_tuong"], 26)}</span> {_e(v["ten"])}</h2>'
+        f'<section class="vai" id="{v["id"]}" aria-labelledby="t-{v["id"]}"><h2 id="t-{v["id"]}"><span aria-hidden="true">{gd.icon_vai(v["id"], v["bieu_tuong"], 40)}</span> {_e(v["ten"])}</h2>'
         f'<p class="phu">{_e(v["mo"])}</p><div class="tien"><div class="thanh"><i></i></div><span>0/{len(v["buoc"])} bước đã xong</span></div>'
         f'<ol class="buoc">{"".join(_buoc(b, goc) for b in v["buoc"])}</ol></section>'
         for v in VAI)

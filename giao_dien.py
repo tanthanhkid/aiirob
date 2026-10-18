@@ -9,7 +9,7 @@ Luật (vault `Trinity software/Tiêu chí giao diện Trinity.md` + bài heyric
   vàng chờ 5,82 · đỏ lỗi 5,76 · viền ô nhập 3,37. Tối: chữ 15,6 · chữ nhạt 6,71 · AI 7,99.
 - Vùng chạm ≥ 44px, ô nhập 16px (iOS khỏi phóng to), lề 16px trên điện thoại.
 - Thành phần AI-native: `pill` trạng thái AI (chữ mono), `vach` tiến độ chia vạch, `chuoi` «AiiRob đã làm gì» (thẻ dọc nối
-  đường mảnh, có bằng chứng), `ds_buoc` checklist «Bắt đầu i/n», `robot` minh hoạ vẽ tay (linh vật AiiRob), `trong` màn rỗng.
+  đường mảnh, có bằng chứng), `ds_buoc` checklist «Bắt đầu i/n», `robot` ảnh linh vật AiiRob, `trong` màn rỗng.
 """
 import html
 import pathlib
@@ -175,8 +175,6 @@ border:1px solid var(--vien-o);font-weight:800}
 .trong .robot{margin:0 auto 8px}.trong b{display:block;color:var(--dam);font-size:17px}.trong p{color:var(--mo);margin:6px auto 0;max-width:36ch}
 /* ---- minh hoạ ---- */
 .robot{display:block;width:88px;height:88px;flex:none}
-.robot .ang{transform-origin:60px 14px}
-.robot.cho .bong-den{animation:nhip 1.2s ease-in-out infinite}
 .hinh-dau{display:flex;align-items:flex-end;gap:14px;margin:0 0 6px}
 .hinh-dau .tay{padding-bottom:12px}
 /* ---- thẻ chọn (radio dạng thẻ) ---- */
@@ -301,43 +299,23 @@ def icon_vai(vai: str, du_phong: str = "", co: int = 22) -> str:
     return du_phong
 
 
-def robot(kieu: str = "chao", co: int = 88) -> str:
-    """Minh hoạ AiiRob vẽ tay (nét navy hơi lệch, màu pastel AiiLab) — linh vật AiiRob, không ảnh AI vô hồn.
-    kieu: chao (vẫy tay) · cho (đèn ăng-ten nhấp nháy, đang chờ) · xong (pháo giấy) · nghi (tay chống cằm).
-    Có ảnh `lp/robot-<kieu>.webp|png` (master tạo, Thanh 18/10 bỏ SVG vẽ tay) thì trả <img> cùng class `robot <kieu>`;
-    chưa có tệp thì vẽ SVG cũ làm dự phòng."""
-    duong = anh_tinh(f"robot-{kieu}") if kieu in ("chao", "cho", "xong", "nghi") else ""
-    if duong:
-        return (f'<img class="robot {e(kieu)}" src="{duong}" width="{co}" height="{co}" alt="" decoding="async" '
-                f'style="width:{co}px;height:{co}px;object-fit:contain">')
-    tay = {
-        "chao": '<path d="M84 86c9-3 15-10 17-19" fill="none" stroke="#0B1F3B" stroke-width="2.6" stroke-linecap="round"/>'
-                '<path d="M97 62c3-3 8-1 8 3s-3 6-6 6" fill="#fff" stroke="#0B1F3B" stroke-width="2.4" stroke-linecap="round"/>',
-        "nghi": '<path d="M84 88c6 2 9-3 8-9" fill="none" stroke="#0B1F3B" stroke-width="2.6" stroke-linecap="round"/>',
-        "xong": '<path d="M84 86c9-4 13-13 14-21" fill="none" stroke="#0B1F3B" stroke-width="2.6" stroke-linecap="round"/>'
-                '<path d="M14 30l4 7M106 24l-5 6M100 46l7 1M20 52l-7 2" stroke="#FF6B5F" stroke-width="3" stroke-linecap="round"/>'
-                '<path d="M30 18l3 3M92 14l2 4" stroke="#14B8A6" stroke-width="3" stroke-linecap="round"/>',
-        "cho": '<path d="M84 88c7-1 11-6 11-12" fill="none" stroke="#0B1F3B" stroke-width="2.6" stroke-linecap="round"/>',
-    }.get(kieu, "")
-    return (f'<svg class="robot {e(kieu)}" width="{co}" height="{co}" viewBox="0 0 120 120" aria-hidden="true">'
-            '<path d="M14 74c-5-27 16-47 46-47 31 0 50 18 46 46-3 26-22 39-46 39-26 0-42-13-46-38z" fill="#FFF1C9"/>'
-            '<path d="M101 22l2.6 6.4 6.4 2.6-6.4 2.6-2.6 6.4-2.6-6.4-6.4-2.6 6.4-2.6z" fill="#FBBF24"/>'
-            '<path d="M60 31c.5-6 .2-10-.4-14" fill="none" stroke="#0B1F3B" stroke-width="2.6" stroke-linecap="round"/>'
-            '<circle class="bong-den" cx="59.6" cy="13" r="5.5" fill="#FF6B5F" stroke="#0B1F3B" stroke-width="2.2"/>'
-            '<path d="M44 84c-1.5 8-1 15 .5 20 9 2 22 2 31 0 1.6-6 1.8-13 .4-20" fill="#fff" stroke="#0B1F3B" stroke-width="2.6" '
-            'stroke-linejoin="round"/>'
-            '<path d="M57 90l-3 6h5l-2 6 7-8h-5l2-4z" fill="#FBBF24" stroke="#0B1F3B" stroke-width="1.4" stroke-linejoin="round"/>'
-            '<path d="M36 86c-7 2-11 8-12 15" fill="none" stroke="#0B1F3B" stroke-width="2.6" stroke-linecap="round"/>'
-            + tay +
-            '<path d="M31 40c10-7 48-8 58-.6 6.5 5 7.4 31 1.2 38.4-9.6 7.4-50 8-59 .8C25 72 25 46 31 40z" fill="#EEEAFE" '
-            'stroke="#0B1F3B" stroke-width="2.6" stroke-linejoin="round"/>'
-            '<path d="M28 52c-6 .5-6.5 10 0 10.5M92 52c6 .5 6.5 10 0 10.5" fill="none" stroke="#0B1F3B" stroke-width="2.4" '
-            'stroke-linecap="round"/>'
-            '<path d="M40 47.5c9-3 32-3.6 40 .2 3 3.4 3.2 17.2.2 20.4-8.4 3-32 3.2-40 .2-3.2-3.4-3.4-17.6-.2-20.8z" fill="#0B1F3B"/>'
-            '<path d="M50 55.5v4.4M70 55.5v4.4" stroke="#7CF2D6" stroke-width="4.2" stroke-linecap="round"/>'
-            '<path d="M53.5 63.4c4 2.8 9.5 2.8 13.4-.2" fill="none" stroke="#7CF2D6" stroke-width="2.6" stroke-linecap="round"/>'
-            '<circle cx="40" cy="73" r="3" fill="#FF6B5F" opacity=".55"/><circle cx="80" cy="73" r="3" fill="#FF6B5F" opacity=".55"/>'
-            '</svg>')
+ROBOT_KIEU = ("chao", "cho", "xong", "nghi")
+
+
+def anh_vai(vai: str, co: int = 76, lazy: bool = False) -> str:
+    """Minh hoạ vai (Gemini 18/10, `lp/vai-<phu-huynh|giao-vien|con>.webp`) cho đầu màn đăng nhập / onboard."""
+    return (f'<img class="robot vai-{e(vai)}" src="/lp/vai-{e(vai)}.webp" width="{co}" height="{co}" alt="" decoding="async"'
+            f'{" loading=lazy" if lazy else ""} style="width:{co}px;height:{co}px;object-fit:contain">')
+
+
+def robot(kieu: str = "chao", co: int = 88, lazy: bool = False) -> str:
+    """Linh vật AiiRob — ảnh minh hoạ (Gemini, 18/10, nền trong suốt 512×512, `lp/robot-<kieu>.webp`). Thanh 18/10 bỏ
+    robot SVG vẽ tay. kieu: chao (vẫy tay) · cho (đang chờ) · xong (pháo giấy) · nghi (tay chống cằm).
+    Ảnh đầu màn thì để mặc định (tải ngay); ảnh dưới nếp gấp truyền `lazy=True`."""
+    kieu = kieu if kieu in ROBOT_KIEU else "chao"
+    duong = anh_tinh(f"robot-{kieu}") or f"/lp/robot-{kieu}.webp"
+    return (f'<img class="robot {kieu}" src="{duong}" width="{co}" height="{co}" alt="" decoding="async"'
+            f'{" loading=lazy" if lazy else ""} style="width:{co}px;height:{co}px;object-fit:contain">')
 
 
 # Nút «Chép» cho mọi ô chép một chạm + màn chờ tự hỏi máy chủ (data-kiem) — dùng chung mọi trang.

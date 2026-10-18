@@ -161,7 +161,8 @@ def _man(duong: str, i: int, n: int, tieu_de: str, than: str, lui: str = "", cha
     `hinh` = minh hoạ robot (chao/cho/xong/nghi), `ai` = pill trạng thái AI trên thanh đầu trang."""
     nut_lui = (f'<form method="post" action="{duong}"><input type="hidden" name="buoc" value="{lui}">'
                '<button type="submit" class="nut-chu">← Quay lại</button></form>') if lui else ""
-    dau = (f'<div class="hinh-dau">{gd.robot(hinh, 76)}</div>' if hinh else "")
+    dau = (f'<div class="hinh-dau">{gd.anh_vai(hinh[4:], 76) if hinh.startswith("vai-") else gd.robot(hinh, 76)}</div>'
+           if hinh else "")
     trong = (dau + f'<p class="so-buoc so-may">Bước {i}/{n}</p><h1>{tieu_de}</h1>{than}{nut_lui}')
     khoi = gd.ds_buoc("Bắt đầu với AiiRob", chang[0], chang[1], trong) if chang else trong
     return t._khung(f'<style>{CSS_OB}</style>{khoi}'
@@ -317,7 +318,7 @@ def _man_ph(ai: dict, loi: str = "") -> str:
                     '<label for="ten">Tên các con — nhiều con thì cách nhau dấu phẩy</label><input id="ten" class="o" name="ten" '
                     'required maxlength="200" placeholder="VD: Na, Bin"><button type="submit" data-cho="Đang thêm…">Thêm</button>'
                     '</form><p class="ghi">Mỗi con một hồ sơ, khoá và tiến độ riêng. Phụ huynh không cần hồ sơ học.</p>',
-                    chang=(ten_chang, 1), hinh="chao", ai=pill)
+                    chang=(ten_chang, 1), hinh="vai-con", ai=pill)
     if c_chua:
         k = next(j for j, c in enumerate(con) if c["id"] == c_chua["id"])
         ds = mcp_hoc.ds_bai(c_chua["id"])
