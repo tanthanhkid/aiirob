@@ -180,7 +180,8 @@ async def trang(req: Request):
         if trang_onboard.can_onboard(f"hv:{ai['chu']}"):
             return RedirectResponse(trang_onboard.D_PH, 303)
         q = req.query_params
-        bao = ("Đã chọn khoá. Chép câu học của con rồi dán vào trợ lý AI." if q.get("ok") else
+        bao = ("Đây là tài khoản phụ huynh — đã chuyển bạn sang trang phụ huynh." if q.get("nham") else
+               "Đã chọn khoá. Chép câu học của con rồi dán vào trợ lý AI." if q.get("ok") else
                "Đã thêm con." if q.get("them") else "Đã gắn con vào lớp — giáo viên lớp sẽ thấy tiến độ." if q.get("lop") else "")
         return HTMLResponse(trang_chinh(ai, bao), headers=H)
     f = await req.form()
