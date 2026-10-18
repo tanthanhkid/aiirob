@@ -21,7 +21,7 @@ def huong_dan_soan(master, so_nut, xung_ho: dict | None = None) -> str:
     """
     if isinstance(master, list):
         master = khoi.thanh_van(master)
-    # Xưng hô của sản phẩm (#64): không nói ra thì `bot` luôn «Bạn tới quầy…», kể cả bài cho bé 6 tuổi.
+    # Xưng hô của sản phẩm (#64): không nói ra thì `bot` luôn «Bạn tới quầy…», kể cả bài cho người mới bắt đầu.
     xh = ""
     if xung_ho and xung_ho.get("bot") and xung_ho.get("hoc_vien"):
         xh = f'\n   Xưng hô trong `bot`: bot tự xưng "{xung_ho["bot"]}", gọi học viên là "{xung_ho["hoc_vien"]}".'

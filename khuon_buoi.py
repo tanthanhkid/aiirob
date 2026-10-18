@@ -115,7 +115,7 @@ def _chao(xh: dict, tre_em: bool, so: int, tong: int, ten: str = "") -> dict:
     hv = xh["hoc_vien"]
     goi = ten or hv
     if tre_em:
-        # lời cố định cho bé: ≤ 12 từ tiếng Việt (không kể câu mẫu tiếng Anh)
+        # lời cố định cho người mới: ≤ 12 từ tiếng Việt (không kể câu mẫu tiếng Anh)
         return _tong_hop("chao", "chao", "S1", "Chào đầu buổi",
                          f"Chào {goi}! Mình học nhé. {hv.capitalize()} nói: Hello!",
                          "Hello!", ["Hi!", "Hello teacher!", "Hi teacher!"], ["Nói thiếu âm h đầu"])

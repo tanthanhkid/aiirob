@@ -306,10 +306,10 @@ def _buoc(b: tuple[str, str], goc: str) -> str:
 
 def trang() -> str:
     goc = _goc()
-    tab = "".join(f'<li><a href="#{v["id"]}" aria-current="false"><span aria-hidden="true">{v["bieu_tuong"]}</span>{_e(v["ten"])}</a></li>'
+    tab = "".join(f'<li><a href="#{v["id"]}" aria-current="false"><span aria-hidden="true">{gd.icon_vai(v["id"], v["bieu_tuong"])}</span>{_e(v["ten"])}</a></li>'
                   for v in VAI)
     vai = "".join(
-        f'<section class="vai" id="{v["id"]}" aria-labelledby="t-{v["id"]}"><h2 id="t-{v["id"]}">{v["bieu_tuong"]} {_e(v["ten"])}</h2>'
+        f'<section class="vai" id="{v["id"]}" aria-labelledby="t-{v["id"]}"><h2 id="t-{v["id"]}"><span aria-hidden="true">{gd.icon_vai(v["id"], v["bieu_tuong"], 26)}</span> {_e(v["ten"])}</h2>'
         f'<p class="phu">{_e(v["mo"])}</p><div class="tien"><div class="thanh"><i></i></div><span>0/{len(v["buoc"])} bước đã xong</span></div>'
         f'<ol class="buoc">{"".join(_buoc(b, goc) for b in v["buoc"])}</ol></section>'
         for v in VAI)
@@ -325,7 +325,7 @@ def trang() -> str:
         '<!doctype html><html lang="vi"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">'
         '<meta name="description" content="Hướng dẫn từng bước dùng AiiRob cho phụ huynh, giáo viên và quản trị.">'
-        f'<link rel="icon" href="/favicon.svg" type="image/svg+xml"><title>Hướng dẫn — AiiRob</title>{gd.FONT}<style>{CSS}</style></head>'
+        f'{t.ICON_HEAD}<title>Hướng dẫn — AiiRob</title>{gd.FONT}<style>{CSS}</style></head>'
         f'<body class="rong"><header class="tren"><a href="/" aria-label="AiiRob — trang chủ">{t.LOGO}</a><a class="ten-sp" href="/">AiiRob</a>'
         '<span class="phai"><span class="tay">hướng dẫn 4 vai</span></span></header><main>'
         '<h1>Bắt đầu với AiiRob</h1>'

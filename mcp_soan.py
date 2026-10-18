@@ -39,9 +39,12 @@ GV: contextvars.ContextVar[dict] = contextvars.ContextVar("gv")
 OAUTH = [{"type": "oauth2", "scopes": [oauth.PHAM_VI_SOAN]}]
 DOC = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 GHI = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
+# Ghi ĐÈ nội dung đang có (sửa thông tin/kịch bản/nút/bản dịch, rút duyệt ngôn ngữ, học thử reset, xuất bản thay bản học viên
+# đang nhận) ⇒ destructiveHint=true theo luật kho ChatGPT («overwriting … being reversible alone doesn't justify false»).
+GHI_DE = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False)
 META = {"securitySchemes": OAUTH}
 
-HUONG_DAN = """AiiRob — MỘT app cho cả phụ huynh (các con học) và giáo viên; vai do tài khoản đăng nhập quyết. Đầu cuộc trò chuyện gọi choose_learner (thẻ cho con bấm tên; giáo viên thì nó báo gọi who_am_i), rồi who_am_i. Tin nhắn đầu chỉ là lời chào hoặc mơ hồ («chào», «hi», «cô ơi», «alo»): gọi who_am_i, chào ngắn rồi HỎI NGAY loi_mo (goi_y[0], câu có/không; được nêu thêm tối đa 2 việc khác trong goi_y; goi_y chỉ có MỘT việc thì vào thẳng bài). Người dùng đồng ý («ừ», «ok», «dạ», «học đi») thì làm luôn, đừng hỏi lại.
+HUONG_DAN = """AiiRob — MỘT app cho cả phụ huynh (các con học) và giáo viên; vai do tài khoản đăng nhập quyết. Đầu buổi dùng AiiRob gọi choose_learner (thẻ cho con bấm tên; giáo viên thì nó báo gọi who_am_i), rồi who_am_i. Tin nhắn đầu chỉ là lời chào hoặc mơ hồ («chào», «hi», «cô ơi», «alo»): gọi who_am_i, chào ngắn rồi HỎI NGAY loi_mo (goi_y[0], câu có/không; được nêu thêm tối đa 2 việc khác trong goi_y; goi_y chỉ có MỘT việc thì vào thẳng bài). Người dùng đồng ý («ừ», «ok», «dạ», «học đi») thì làm luôn, đừng hỏi lại.
 · PHỤ HUYNH / CON HỌC: """ + mcp_hoc.HUONG_DAN + """ Tool soạn bài (get_authoring_guide, create_course, save_course…) không dành cho người học — đừng gọi.
 · GIÁO VIÊN: soạn khoá theo quy trình dưới đây; các tool học (start_lesson, get_step, render_page…) chạy ở chế độ HỌC THỬ trên học viên thử của giáo viên. Giáo viên hỏi có khoá nào của mình: list_courses; muốn học thử / chọn khoá để học thử: list_lessons rồi đọc ĐỦ tên mọi khoá (không tự bịa, không bỏ bớt), họ nói tên khoá thì start_lesson(lesson=<tên hoặc mã>). Bài luyện nói chia BUỔI (S1..S8): học thử cũng đi đúng thứ tự các nút của buổi, hết S8 là hết buổi.
 
@@ -253,7 +256,7 @@ mcp = MCPServer(
           description=("Who is signed in: role (phu_huynh = parent account whose children learn, giao_vien = teacher), display name, teacher "
                        "permissions, goi_y (1-3 prioritized concrete next actions from real data) and "
                        "loi_mo (a ready greeting that proposes the first as a yes/no question). Call at the start of "
-                       "a conversation (after choose_learner), especially when the user only greets (\"chào\", \"hi\", \"cô ơi\"). When the user asks "
+                       "an AiiRob session (after choose_learner), also when the user only greets AiiRob (\"chào AiiRob\", \"cô ơi\"). When the user asks "
                        "which courses exist or wants to pick/switch one: call list_lessons (learner / teacher trial) or "
                        "list_courses (teacher's own courses) and read out EVERY name, never invent or omit one; when they "
                        "name a course call start_lesson with lesson = that name or code."),
@@ -456,7 +459,7 @@ def create_course(
 
 @mcp.tool(title="Sửa thông tin khoá",
           description="Update course info (title, master prompt, source material, audience, safety note, untranslated-checkpoint policy, bot/learner address). Omitted fields stay unchanged.",
-          annotations=GHI, meta=META)
+          annotations=GHI_DE, meta=META)
 def update_course_info(
     course: Annotated[str, Field(max_length=40)],
     title: Annotated[str | None, Field(default=None, max_length=80)] = None,
@@ -494,7 +497,7 @@ def update_course_info(
           description=("Save the WHOLE course script (JSON object with ten, ket, nut[]). Goes through the same gate as the "
                        "admin console: on errors nothing is saved and the error list comes back — fix exactly those and "
                        "save again. Course returns to draft; translations of unchanged strings are kept."),
-          annotations=GHI, meta=META)
+          annotations=GHI_DE, meta=META)
 def save_course(
     course: Annotated[str, Field(max_length=40)],
     script: Annotated[dict[str, Any], Field(description="Full script per get_authoring_guide schema.")],
@@ -511,7 +514,7 @@ def save_course(
 
 @mcp.tool(title="Lưu một nút",
           description="Insert or replace ONE node (matched by id) in the script, through the same gate. Use for small edits instead of resending the whole script.",
-          annotations=GHI, meta=META)
+          annotations=GHI_DE, meta=META)
 def save_node(
     course: Annotated[str, Field(max_length=40)],
     node: Annotated[dict[str, Any], Field(description="One node object with its id (n01, n02…).")],
@@ -564,7 +567,7 @@ def get_translation_todo(
 
 @mcp.tool(title="Lưu bản dịch",
           description="Save translations for `lang` as {path: translated text} using the paths from get_translation_todo. The language stays pending until approved.",
-          annotations=GHI, meta=META)
+          annotations=GHI_DE, meta=META)
 def save_translation(
     course: Annotated[str, Field(max_length=40)],
     lang: Annotated[str, Field(max_length=5)],
@@ -613,7 +616,7 @@ def save_translation(
 
 @mcp.tool(title="Duyệt ngôn ngữ",
           description="Approve (or withdraw) a translated language so learners get it after the next publish. Needs the duyet_dich permission; read the translation before approving.",
-          annotations=GHI, meta=META)
+          annotations=GHI_DE, meta=META)
 def approve_language(
     course: Annotated[str, Field(max_length=40)],
     lang: Annotated[str, Field(max_length=5)],
@@ -646,7 +649,7 @@ def approve_language(
           description=("Start a preview: the teacher studies this course (even a draft) as their own test learner. Then "
                        "teach them with start_lesson / get_step / render_page exactly like a learner. Progress is kept "
                        "apart from real learners; reset=true starts over."),
-          annotations=GHI, meta=META)
+          annotations=GHI_DE, meta=META)
 def start_preview(
     course: Annotated[str, Field(max_length=40)],
     reset: bool = True,
@@ -726,7 +729,7 @@ def submit_review(
 @mcp.tool(title="Xuất bản khoá",
           description=("Publish the course (needs a passing review of the current version). Teachers without the "
                        "xuat_ban permission put it in the admin review queue instead."),
-          annotations=GHI, meta=META)
+          annotations=GHI_DE, meta=META)
 def publish_course(
     course: Annotated[str, Field(max_length=40)],
     note: Annotated[str, Field(max_length=500, description="Note for the admin reviewing it.")] = "",

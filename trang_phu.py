@@ -27,30 +27,73 @@ def _khung(tieu_de: str, than: str, ai: str = "", rong: bool = True) -> str:
     return t._khung(than, tab=tieu_de, ai=ai, rong=rong)
 
 
+LIEN_HE = ('AiiLab — 76 Cách Mạng, phường Phú Thọ Hoà, TP.HCM · Hotline <a href="tel:0707678469">0707 678 469</a> · <a href="https://aiilab.vn" rel="noopener">aiilab.vn</a> · <a href="https://facebook.com/aiilab.fanpage" rel="noopener">facebook.com/aiilab.fanpage</a>')
+
+# Kho ChatGPT (app-submission-guidelines, Privacy): nêu loại dữ liệu, mục đích, bên nhận, thời hạn lưu, quyền người dùng.
+# Sửa hành vi lưu dữ liệu thì sửa cả ở đây (test_nop_kho.py kiểm đủ các mục).
 QUYEN_RIENG_TU = _khung("Quyền riêng tư", """
 <h1>Quyền riêng tư của AiiRob</h1>
-<p class="phu">Áp dụng cho trang học AiiRob, trang quản trị, và ứng dụng giáo viên AI AiiRob trong các ứng dụng trò chuyện AI. Do AiiLab vận hành.</p>
-<h2>Chúng tôi lưu gì</h2>
+<p class="phu">Áp dụng cho trang web AiiRob (aiirob.aiilab.vn) và ứng dụng AiiRob trong các ứng dụng trò chuyện AI (ChatGPT, Claude). Do AiiLab vận hành. Cập nhật 18/10/2026.</p>
+<h2>Dữ liệu chúng tôi thu</h2>
 <ul>
-<li><b>Tài khoản phụ huynh</b>: tên phụ huynh, <b>email hoặc số điện thoại</b> dùng để đăng nhập, <b>bản băm</b> của mật khẩu (không lưu mật khẩu gốc). Đăng nhập bằng Google hoặc Facebook: chúng tôi nhận mã định danh tài khoản, tên và email từ Google/Facebook (không nhận mật khẩu, không đăng gì thay bạn).</li>
-<li><b>Tên các con</b> phụ huynh tự thêm (tên gọi, không cần họ tên đầy đủ). Con không có tài khoản, không đăng nhập; chúng tôi không hỏi tuổi, trường hay thông tin liên lạc của con.</li>
+<li><b>Tài khoản phụ huynh</b>: tên hiển thị, <b>email hoặc số điện thoại</b> dùng để đăng nhập, <b>bản băm</b> của mật khẩu (không lưu mật khẩu gốc). Đăng nhập bằng Google hoặc Facebook: chúng tôi nhận mã định danh tài khoản, tên và email từ Google/Facebook (không nhận mật khẩu, không đăng gì thay bạn).</li>
+<li><b>Tên gọi các con</b> phụ huynh tự thêm (không cần họ tên đầy đủ). Con không có tài khoản, không đăng nhập; chúng tôi không hỏi tuổi, ngày sinh, trường, ảnh hay thông tin liên lạc của con.</li>
 <li>Tài khoản giáo viên: tên hiển thị, tên đăng nhập và bản băm mật khẩu.</li>
-<li><b>Tiến độ học</b>: khoá đang học, phần đang mở, các điểm kiểm đã đạt, và câu trả lời bạn nộp cho điểm kiểm (để chấm và để giáo viên xem lại).</li>
-<li><b>Trang học</b> giáo viên AI dựng cho bạn, và nội dung bạn gửi khi bấm "Báo nội dung sai". Trang được lưu để người soạn khoá kiểm tra nội dung.</li>
-<li><b>Ngôn ngữ</b> bạn hay học, để lần sau dạy đúng ngôn ngữ đó.</li>
-<li>Gói học và giao dịch chuyển khoản (khi thu tiền được bật): mã đơn, số tiền, thời điểm — để kích hoạt gói cho đúng con.</li>
+<li><b>Tiến độ học</b>: khoá đang chọn, phần đang học, câu/điểm kiểm đã đạt hoặc chưa đạt, câu trả lời được nộp để chấm, nhận xét buổi học do trợ lý AI gửi, ngôn ngữ hay học.</li>
+<li><b>Trang học</b> trợ lý AI dựng trong buổi học, và nội dung người học gửi khi bấm «Báo nội dung sai» — để người soạn khoá kiểm tra.</li>
+<li><b>Kết nối</b>: tên ứng dụng AI đã kết nối (vd ChatGPT, Claude) và thời điểm kết nối gần nhất — để trang hướng dẫn báo «đã kết nối».</li>
+<li><b>Bảo vệ đăng nhập</b>: bộ đếm lần nhập sai theo <b>bản băm</b> địa chỉ IP, tự xoá sau tối đa 1 giờ. Không dùng để theo dõi hay lập hồ sơ hành vi.</li>
+<li>Gói học và giao dịch chuyển khoản (chỉ khi thu tiền được bật, thanh toán làm trên trang web, không trong ứng dụng AI): mã đơn, số tiền, thời điểm, nội dung chuyển khoản — để kích hoạt gói cho đúng con.</li>
 </ul>
-<h2>Chúng tôi không lưu gì</h2>
+<h2>Chúng tôi không thu</h2>
 <ul>
-<li>Nội dung cuộc trò chuyện của bạn với giáo viên AI. Ứng dụng trò chuyện chỉ gửi cho chúng tôi những gì các công cụ của AiiRob cần: mã khoá học, phần đang học, câu trả lời điểm kiểm, và trang học.</li>
-<li>Thông tin sức khoẻ hay tài chính cá nhân. Khoá y tế và tài chính dạy kiến thức chung; đừng nhập số đo hay số liệu của chính bạn nếu không muốn nó nằm trong câu trả lời đã nộp.</li>
+<li>Nội dung cuộc trò chuyện của bạn với trợ lý AI. Ứng dụng AI chỉ gửi cho AiiRob những gì từng công cụ cần (tên khoá, phần đang học, câu trả lời để chấm, trang học); AiiRob không đọc hay dựng lại lịch sử trò chuyện.</li>
+<li>Mật khẩu, mã OTP hay khoá truy cập qua công cụ của ứng dụng AI — đăng nhập chỉ diễn ra trên trang đăng nhập của AiiRob.</li>
+<li>Vị trí chính xác, số giấy tờ tuỳ thân, thông tin thẻ thanh toán, thông tin sức khoẻ hay tài chính cá nhân. Khoá y tế và tài chính dạy kiến thức chung; đừng nhập số liệu của chính bạn.</li>
+<li>Quảng cáo, bán hay chia sẻ dữ liệu cho bên quảng cáo.</li>
 </ul>
-<h2>Lưu ở đâu, ai xem được</h2>
-<p>Dữ liệu nằm trên máy chủ Vercel và cơ sở dữ liệu Upstash Redis đặt tại Singapore. Người xem được: quản trị viên AiiLab; phụ huynh (tiến độ các con trong tài khoản của mình); giáo viên của lớp mà phụ huynh nhập mã lớp cho con, hoặc quản trị gắn con vào (chỉ tên, tiến độ và báo lỗi). Nhật ký máy chủ không ghi tên thật hay nội dung câu trả lời.</p>
+<h2>Dùng để làm gì</h2>
+<p>Chỉ để vận hành việc học: đăng nhập, nhớ con đang học tới đâu, chấm bài theo kịch bản khoá, cho phụ huynh và giáo viên của lớp xem tiến độ, sửa nội dung khoá bị báo sai, và kích hoạt gói học (khi có thu tiền).</p>
+<h2>Bên nhận và nơi lưu</h2>
+<ul>
+<li><b>Vercel</b> (máy chủ) và <b>Upstash Redis</b> (cơ sở dữ liệu) đặt tại Singapore — lưu và xử lý thay AiiLab.</li>
+<li><b>Google / Facebook</b> — chỉ khi bạn chọn đăng nhập bằng tài khoản đó.</li>
+<li><b>SePay</b> và ngân hàng nhận tiền — chỉ thông tin giao dịch chuyển khoản, khi thu tiền được bật.</li>
+<li><b>Ứng dụng AI bạn kết nối</b> (OpenAI ChatGPT, Anthropic Claude) nhận kết quả của công cụ AiiRob để dạy; họ xử lý theo chính sách riêng của họ.</li>
+<li>Người xem được trong AiiRob: quản trị viên AiiLab; phụ huynh (các con trong tài khoản của mình); giáo viên của lớp mà con được nhập mã lớp hoặc được quản trị gắn vào (tên gọi, tiến độ, báo lỗi).</li>
+</ul>
+<h2>Thời hạn lưu</h2>
+<ul>
+<li>Tài khoản, hồ sơ các con và tiến độ: lưu tới khi phụ huynh yêu cầu xoá. Khi xoá, chúng tôi xoá tài khoản, hồ sơ các con, tiến độ và trang học gắn với họ trong vòng 30 ngày.</li>
+<li>Bộ đếm bảo vệ đăng nhập: tối đa 1 giờ. Nhật ký máy chủ của Vercel: giữ ngắn hạn theo chính sách của Vercel, không ghi tên hay câu trả lời.</li>
+<li>Giao dịch chuyển khoản: giữ theo quy định kế toán.</li>
+</ul>
 <h2>Quyền của bạn</h2>
-<p>Phụ huynh có thể nhờ AiiLab xem, sửa tên, đặt lại mật khẩu, xoá tiến độ hoặc xoá hẳn tài khoản cùng hồ sơ các con. Đặt lại mật khẩu thì mọi kết nối cũ (kể cả ứng dụng trò chuyện AI) phải đăng nhập lại.</p>
+<p>Phụ huynh xem tiến độ của mọi con ở trang <a href="/phu-huynh">Phụ huynh</a>, tự thêm/đổi tên con. Bạn có quyền yêu cầu AiiLab <b>xem bản sao</b> dữ liệu, <b>sửa</b>, <b>xoá tiến độ</b> hoặc <b>xoá hẳn tài khoản</b> cùng hồ sơ các con, và rút lại kết nối với ứng dụng AI bất cứ lúc nào (ngắt kết nối trong ứng dụng AI, hoặc đổi mật khẩu để mọi kết nối cũ phải đăng nhập lại). Gửi yêu cầu qua hotline hoặc fanpage bên dưới; chúng tôi trả lời trong 7 ngày làm việc.</p>
+<h2>Trẻ em</h2>
+<p>Tài khoản do phụ huynh hoặc người lớn (từ 18 tuổi) tạo và quản lý. Nội dung phù hợp và dành cho người học từ 13 tuổi trở lên.</p>
 <h2>Liên hệ</h2>
-<p>AiiLab — <a href="https://aiilab.vn" rel="noopener">aiilab.vn</a>.</p>
+<p>""" + LIEN_HE + """</p>
+<h2 lang="en">Summary in English</h2>
+<p lang="en">AiiRob (operated by AiiLab, Vietnam) stores: the parent account (display name, email or phone, hashed password; Google/Facebook ID, name and email if you sign in with them), children's first names added by the parent, learning progress and submitted answers, study pages the AI built, content reports, the name of the connected AI app and last connection time, hashed-IP sign-in attempt counters (deleted within 1 hour), and bank-transfer records when paid plans are enabled (payment happens on our website only). We do not collect chat transcripts, passwords or OTP codes through tools, precise location, government IDs, card data, health or personal financial data, and we show no ads. Purpose: running the courses only. Recipients: Vercel and Upstash (hosting, Singapore), Google/Facebook (only for social sign-in), SePay and the receiving bank (only for transfers), and the AI app you connect (ChatGPT, Claude). Retention: until the parent asks for deletion (completed within 30 days). Rights: access, correction, deletion of progress or the whole account, and disconnecting AI apps at any time — contact hotline +84 707 678 469 or facebook.com/aiilab.fanpage. Accounts are created by adults; content suits learners aged 13+, not children under 13.</p>
+""")
+
+# Trang THÔNG TIN gói học — đích duy nhất mà công cụ trong ChatGPT/Claude được link tới khi gói hết hạn (luật kho ChatGPT:
+# «link to an informational plans page», không link trang mua). KHÔNG đặt giá, nút trả tiền hay link /thanh-toan ở đây.
+GOI = _khung("Gói học", """
+<h1>Gói học AiiRob</h1>
+<p class="phu">Trang thông tin. Gói học không mua trong ChatGPT hay Claude.</p>
+<h2>Gói học là gì</h2>
+<p>Mỗi con trong tài khoản phụ huynh có một gói học riêng. Gói đang hiệu lực thì con mở được bài mới trong ứng dụng AI.</p>
+<h2>Cần gói đang hiệu lực</h2>
+<ul><li>Mở bài học mới, học tiếp ngày kế</li><li>Ôn tập theo lịch</li><li>Bài xếp loại trình độ</li><li>Trang học tương tác</li></ul>
+<h2>Khi gói hết hạn</h2>
+<ul><li>Tiến độ của con được giữ nguyên.</li><li>Kết quả buổi đang học dở vẫn được lưu.</li><li>Vẫn xem được trang tiến độ.</li>
+<li>Con thuộc lớp do trường hay trung tâm quản lý thì không cần gói riêng.</li></ul>
+<h2>Ai quản lý gói</h2>
+<p>Phụ huynh quản lý gói của từng con khi đăng nhập trang web AiiRob (aiirob.aiilab.vn), mục Trang phụ huynh.</p>
+<h2>Liên hệ</h2>
+<p>""" + LIEN_HE + """</p>
 """)
 
 DIEU_KHOAN = _khung("Điều khoản sử dụng", """
@@ -71,7 +114,7 @@ DIEU_KHOAN = _khung("Điều khoản sử dụng", """
 <h2>Sử dụng hợp lý</h2>
 <p>Không dùng AiiRob để dò mật khẩu hay mã lớp của người khác, làm quá tải hệ thống, hay đưa nội dung trái pháp luật vào phần báo lỗi. Chúng tôi có thể khoá tài khoản vi phạm.</p>
 <h2>Liên hệ</h2>
-<p>AiiLab — <a href="https://aiilab.vn" rel="noopener">aiilab.vn</a>.</p>
+<p>""" + LIEN_HE + """</p>
 """)
 
 

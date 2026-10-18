@@ -154,7 +154,7 @@ def _chu(x, nguon):
     return kien_thuc.chu(x, nguon, nguon) or ""
 
 
-GIOI_HAN_TU_BOT_TRE = 35          # lời bot cho bé: quá chừng này từ tiếng Việt là dài (soan.py dặn 2-4 câu)
+GIOI_HAN_TU_BOT_TRE = 35          # lời bot cho người học nhỏ tuổi: quá chừng này từ tiếng Việt là dài (soan.py dặn 2-4 câu)
 
 
 def _kiem_tu_dong_noi(sp: dict, gt) -> tuple[list[str], list[str]]:
