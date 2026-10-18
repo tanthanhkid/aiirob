@@ -1,10 +1,9 @@
-"""Icon hãng thật + ảnh minh hoạ từng bước onboarding (Thanh 18/10)."""
+"""Icon hãng thật cho từng trợ lý AI (Thanh 18/10)."""
 import pytest
 
 import giao_dien as gd
 import icon_hang
 import kho
-import minh_hoa
 from test_chatgpt import chay, khach, ung_dung  # noqa: F401  (fixture ung_dung)
 
 
@@ -27,7 +26,7 @@ def app(ung_dung, monkeypatch):
     return ung_dung
 
 
-def test_chon_ai_dung_icon_that_va_buoc_co_anh_khi_co(app, monkeypatch):
+def test_chon_ai_va_buoc_dung_icon_that(app):
     kho.tao_tk("gv.icon", "matkhau1", "giao_vien", "Cô Icon")
 
     async def f():
@@ -39,8 +38,5 @@ def test_chon_ai_dung_icon_that_va_buoc_co_anh_khi_co(app, monkeypatch):
             await c.post("/giao-vien/bat-dau", data={"buoc": "cong_cu", "cc": "claude_code"})
             h = (await c.get("/giao-vien/bat-dau")).text
             assert icon_hang.SVG["terminal"] in h                      # «Mở Terminal» có icon Terminal
-            assert 'class="minh-hoa"' not in h                         # chưa có ảnh → không khung rỗng
-            monkeypatch.setattr(minh_hoa, "CO", {"cc-1"})
-            h = (await c.get("/giao-vien/bat-dau")).text
-            assert 'src="/lp/mh-cc-1.webp"' in h and 'loading="lazy"' in h and 'alt="Minh hoạ Claude Code' in h
+            assert "<img" not in h.split("<main")[1]                   # không ảnh minh hoạ (Thanh 18/10 08:4x)
     chay(f())

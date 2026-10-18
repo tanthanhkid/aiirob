@@ -15,7 +15,6 @@ Kết nối lại / đổi công cụ: `…/bat-dau?lai=1` — chạy lại riê
 bấm), xong quay về trang chính. Tắt cổng (cho test cũ): `ONBOARD=0`.
 """
 import os
-import re
 import time
 
 from starlette.requests import Request
@@ -23,7 +22,6 @@ from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 import giao_dien as gd
 import icon_hang as ih
-import minh_hoa as mh
 import kho
 import oauth
 import trang_oauth as t
@@ -157,15 +155,14 @@ background:var(--cho-nen);color:var(--chu);font-size:15px}
 
 
 def _man(duong: str, i: int, n: int, tieu_de: str, than: str, lui: str = "", chang: tuple | None = None,
-         hinh: str = "", ai: str = "", anh: str = "") -> str:
+         hinh: str = "", ai: str = "") -> str:
     """Một màn = một việc. `chang` = (tên các chặng, chặng đang làm) → checklist «Bắt đầu i/n» kiểu heyrico: chặng xong
     tick + gạch, chặng đang làm mở rộng chứa màn này, chặng sau vòng chấm. «Bước i/n» (chữ mono) đếm từng màn nhỏ.
-    `hinh` = minh hoạ robot (chao/cho/xong/nghi), `ai` = pill trạng thái AI trên thanh đầu trang, `anh` = khung ảnh minh
-    hoạ của bước (minh_hoa; có ảnh thì thay robot, đặt ngay dưới tiêu đề — nhìn hình trước, đọc chữ sau)."""
+    `hinh` = minh hoạ robot (chao/cho/xong/nghi), `ai` = pill trạng thái AI trên thanh đầu trang."""
     nut_lui = (f'<form method="post" action="{duong}"><input type="hidden" name="buoc" value="{lui}">'
                '<button type="submit" class="nut-chu">← Quay lại</button></form>') if lui else ""
-    dau = (f'<div class="hinh-dau">{gd.robot(hinh, 76)}</div>' if hinh and not anh else "")
-    trong = (dau + f'<p class="so-buoc so-may">Bước {i}/{n}</p><h1>{tieu_de}</h1>{anh}{than}{nut_lui}')
+    dau = (f'<div class="hinh-dau">{gd.robot(hinh, 76)}</div>' if hinh else "")
+    trong = (dau + f'<p class="so-buoc so-may">Bước {i}/{n}</p><h1>{tieu_de}</h1>{than}{nut_lui}')
     khoi = gd.ds_buoc("Bắt đầu với AiiRob", chang[0], chang[1], trong) if chang else trong
     return t._khung(f'<style>{CSS_OB}</style>{khoi}'
                     '<p class="giup">Kẹt ở bước nào? <a href="/huong-dan" target="_blank" rel="noopener">Hướng dẫn &amp; hỏi đáp</a>'
@@ -218,14 +215,13 @@ def _doan_ai(duong: str, vai: str, ob: dict, i: int, n: int, lui_dau: str = "", 
     i += ck + 2                      # màn chọn là i+1, các màn của công cụ tiếp theo
     lui = "ck_lui"
     nhan_cc = f'<p class="phu" style="margin-bottom:12px">{gd.pill("ai", c["ten"], cc)}</p>'
-    anh = mh.buoc(cc, ck + 1, f'Minh hoạ {c["ten"]}: ' + re.sub(r"<[^>]+>", "", noi.split("{")[0]).strip())
     if ck < len(c["buoc"]) - 1:
-        return _man(duong, i, n, ten, nhan_cc + anh + f'<p>{_dien(noi, cc)}</p>'
+        return _man(duong, i, n, ten, nhan_cc + f'<p>{_dien(noi, cc)}</p>'
                     + _nut(duong, "ck_tiep", "Xong, bước tiếp →"), lui, chang, "", _pill(ob))
     if not da_ket_noi(ob):
-        return _man(duong, i, n, ten, nhan_cc + anh + f'<p>{_dien(noi, cc)}</p>'
+        return _man(duong, i, n, ten, nhan_cc + f'<p>{_dien(noi, cc)}</p>'
                     + _cho(duong, "Màn này tự qua khi AiiRob nhận được câu đầu tiên của bạn.", c["ten"], cc)
-                    + _nut(duong, "kiem", "Tôi đã làm xong — kiểm tra"), lui, chang, "" if anh else "cho", _pill(ob))
+                    + _nut(duong, "kiem", "Tôi đã làm xong — kiểm tra"), lui, chang, "cho", _pill(ob))
     return None
 
 
@@ -301,8 +297,7 @@ def _man_hv(ai: dict, loi: str = "") -> str | None:
                     bao + '<p class="phu">AiiRob là gia sư AI, dạy ngay trong ChatGPT hoặc Claude của bạn.</p>'
                     + _the(D_HV, "ai_hoc", {"v": "minh"}, "🎒", "Tôi tự học", "Học cho chính mình")
                     + _the(D_HV, "ai_hoc", {"v": "con"}, "👨‍👩‍👧", "Tôi là cha mẹ — cho con học", "Mỗi bé một hồ sơ, tiến độ riêng"),
-                    chang=(ten_chang, 0), hinh="chao", ai=pill,
-                    anh=mh.anh("ob-ai-hoc", "Minh hoạ: một người tự học bên laptop, và mẹ ngồi học cùng con"))
+                    chang=(ten_chang, 0), hinh="chao", ai=pill)
     # 2. Công cụ AI + kết nối (máy chủ xác nhận)
     man = _doan_ai(D_HV, "hv", ob, 1, n, lui_dau="ai_hoc_lui", chang=(ten_chang, 1))
     if man:
@@ -336,7 +331,7 @@ def _man_hv(ai: dict, loi: str = "") -> str | None:
                            t._e(_mo_khoa(d))) for d in ds[:8])
         return _man(D_HV, i, n, f"Chọn khoá học {cho_ai}".strip(), (da_noi if not la_con else "") + bao
                     + '<p class="phu" style="margin-top:14px">Chọn một khoá. Đổi khoá lúc nào cũng được.</p>' + nut,
-                    chang=(ten_chang, c_khoa), ai=pill, anh=mh.anh("ob-chon-khoa", "Minh hoạ: chọn một khoá trong danh sách"))
+                    chang=(ten_chang, c_khoa), ai=pill)
     # 5. xong
     sp = kho.doc_sp(kho.doc_khoa_chon(hv)) or {}
     cc = ob.get("cong_cu") or ""
@@ -349,8 +344,7 @@ def _man_hv(ai: dict, loi: str = "") -> str | None:
                 f'<div class="ok" role="status"><span>Khoá: <b>{t._e(ten_khoa)}</b></span></div>'
                 f'<p style="margin-top:14px">Mở <b>{t._e(ten_ai)}</b>, chat mới, dán câu này:</p>'
                 + gd.chep(cau, "câu dán vào " + ten_ai, True)
-                + _nut(D_HV, "xong", "Vào trang của tôi"), chang=(ten_chang, len(ten_chang) - 1), hinh="xong", ai=pill,
-                anh=mh.anh("ob-xong", "Minh hoạ: robot AiiRob đập tay chúc mừng, sẵn sàng bắt đầu"))
+                + _nut(D_HV, "xong", "Vào trang của tôi"), chang=(ten_chang, len(ten_chang) - 1), hinh="xong", ai=pill)
 
 
 def _mo_khoa(d: dict) -> str:
@@ -457,16 +451,14 @@ def _man_gv(gv: dict, loi: str = "") -> str:
                     + gd.chep(cau, "câu dán vào " + ten_ai, True)
                     + '<p class="phu">AiiRob lưu thành bản NHÁP — học viên chưa thấy. Có khoá nháp là màn này tự qua.</p>'
                     + _cho(D_GV, "Đang chờ khoá nháp đầu tiên của bạn…", ten_ai)
-                    + _nut(D_GV, "kiem", "Tôi đã tạo — kiểm tra"), chang=(ten_chang, 1), hinh="nghi", ai=pill,
-                    anh=mh.anh("gv-khoa-nhap", "Minh hoạ: cô giáo đưa tài liệu cho trợ lý AI soạn thành khoá học"))
+                    + _nut(D_GV, "kiem", "Tôi đã tạo — kiểm tra"), chang=(ten_chang, 1), hinh="nghi", ai=pill)
     sp = _khoa_cua_gv(gv)
     return _man(D_GV, n, n, "Xong! Chào mừng thầy cô",
                 (f'<div class="ok" role="status"><span>Khoá nháp: <b>{t._e(sp.get("ten") or sp["ma"])}</b></span></div>' if sp else "")
                 + f'<p style="margin-top:14px">Việc tiếp theo, dán vào <b>{t._e(ten_ai)}</b>:</p>'
                 + gd.chep(f"Dùng công cụ AiiRob: thẩm định khoá «{(sp or {}).get('ten') or 'của tôi'}», sửa chỗ chưa đạt, "
                           "rồi xuất bản (hoặc gửi duyệt nếu tôi chưa có quyền xuất bản).", "câu dán vào " + ten_ai, True)
-                + _nut(D_GV, "xong", "Vào trang giáo viên"), chang=(ten_chang, len(ten_chang) - 1), hinh="xong", ai=pill,
-                anh=mh.anh("ob-xong", "Minh hoạ: robot AiiRob đập tay chúc mừng, sẵn sàng bắt đầu"))
+                + _nut(D_GV, "xong", "Vào trang giáo viên"), chang=(ten_chang, len(ten_chang) - 1), hinh="xong", ai=pill)
 
 
 async def giao_vien(req: Request):
@@ -546,8 +538,7 @@ def _man_ad(loi: str = "", vua_tao: str = "") -> str:
                                         ("hướng dẫn 4 vai", "/huong-dan")))
     return _man(D_AD, 3, n, "Gửi đường vào cho mọi người", bao
                 + '<p class="phu">Lần đầu đăng nhập, mỗi người tự được dẫn từng bước: chọn trợ lý AI, kết nối, chọn khoá.</p>'
-                + links + _nut(D_AD, "xong", "Vào trang quản trị"), chang=(ten_chang, 2), hinh="xong",
-                anh=mh.anh("qt-gui", "Minh hoạ: gửi tên đăng nhập và mật khẩu cho giáo viên, học viên"))
+                + links + _nut(D_AD, "xong", "Vào trang quản trị"), chang=(ten_chang, 2), hinh="xong")
 
 
 async def quan_tri(req: Request):

@@ -192,16 +192,13 @@ background:var(--lop);font-size:20px;font-weight:800;color:var(--dam)}
 .the-ai{border-color:var(--ai-nen);background:linear-gradient(180deg,var(--ai-nen),var(--the) 60%)}
 @media (max-width:640px){h1{font-size:25px}main{padding-top:22px}.the{padding:16px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-/* icon hãng (icon_hang.py) + ảnh minh hoạ từng bước (Thanh 18/10: icon thật để nhận ra ngay, ảnh để hình dung bước) */
+/* icon hãng (icon_hang.py) — Thanh 18/10: icon thật để nhận ra ngay công cụ */
 .ic-hang{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:24%;border:1px solid var(--vien);
  overflow:hidden;color:#0B0B0B}.ic-hang svg{width:68%;height:68%}
 .ic-hang:has(> svg rect[fill="#1E1E1E"]){border:0}.ic-hang:has(> svg rect[fill="#1E1E1E"]) svg{width:100%;height:100%}
 .ic-tron{display:inline-flex;flex:none;vertical-align:-3px}.ic-tron svg{width:100%;height:100%}
 .chon .bieu:has(.ic-hang){background:none;width:auto;height:auto}
 .ic-chu{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.minh-hoa{margin:6px 0 14px;border:1px solid var(--vien);border-radius:16px;overflow:hidden;background:var(--lop);aspect-ratio:4/3}
-.minh-hoa img{display:block;width:100%;height:100%;object-fit:cover}
-.dau-cc{display:flex;align-items:center;gap:10px;margin:0 0 10px}
 """
 
 LOGO_SVG = None   # logo PNG nằm ở trang_oauth.LOGO (data URI) — dùng chung, không nhân bản
