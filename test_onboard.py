@@ -7,6 +7,7 @@ import json
 
 import pytest
 
+import icon_hang
 import kho
 import oauth
 from test_chatgpt import GOC, chay, khach, goi, ung_dung  # noqa: F401  (fixture ung_dung)
@@ -75,7 +76,7 @@ def test_hoc_vien_tu_hoc_tu_dau_den_cuoi(app):
             k = (await c.get("/chon-khoa/bat-dau/kiem")).json()
             assert k == {"ok": True, "client": "Claude"}
             h = (await c.get("/chon-khoa/bat-dau")).text
-            assert "Chọn khoá học" in h and "Đã kết nối qua <b>Claude</b>" in h and "Bước 6/7" in h
+            assert "Chọn khoá học" in h and f"Đã kết nối qua <b>{icon_hang.logo_chu('Claude')}</b>" in h and "Bước 6/7" in h
             r = await _bam(c, "/chon-khoa/bat-dau", buoc="xong")
             assert r.status_code == 400                               # chưa chọn khoá
             await _bam(c, "/chon-khoa/bat-dau", buoc="chon", ma="EN-T")

@@ -198,7 +198,7 @@ background:var(--lop);font-size:20px;font-weight:800;color:var(--dam)}
 .ic-hang:has(> svg rect[fill="#1E1E1E"]){border:0}.ic-hang:has(> svg rect[fill="#1E1E1E"]) svg{width:100%;height:100%}
 .ic-tron{display:inline-flex;flex:none;vertical-align:-3px}.ic-tron svg{width:100%;height:100%}
 .chon .bieu:has(.ic-hang){background:none;width:auto;height:auto}
-.ic-chu{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.ic-chu{white-space:nowrap}.ic-chu>.ic-tron,.ic-chu>.ic-em{margin-right:.3em}
 """
 
 LOGO_SVG = None   # logo PNG nằm ở trang_oauth.LOGO (data URI) — dùng chung, không nhân bản

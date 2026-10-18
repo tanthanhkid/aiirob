@@ -455,6 +455,13 @@ def _trang_chu():
     return HTMLResponse(h, headers={"Cache-Control": "no-store"})
 
 
+async def _logo_hang_js(req: Request):
+    """Logo hãng cho chữ admin dựng bằng JS (icon_hang.js_logo) — trang server dựng thì middleware GanLogo lo."""
+    import icon_hang
+    return Response(icon_hang.js_logo(), headers={"Cache-Control": "public, max-age=300",
+                                                    "Content-Type": "text/javascript; charset=utf-8"})
+
+
 async def _giao_dien_css(req: Request):
     import giao_dien as gd
     return Response(gd.CSS, headers={"Cache-Control": "public, max-age=300", "Content-Type": "text/css; charset=utf-8"})
@@ -754,6 +761,7 @@ def _tuyen():
         Route("/admin/dang-nhap", dang_nhap_admin, methods=["POST"]),
         Route("/tokens.css", lambda r: _html("tokens.css", "text/css")),
         Route("/giao-dien.css", _giao_dien_css),
+        Route("/logo-hang.js", _logo_hang_js),
         Route("/lp/{ten}", anh_landing),
         Route("/favicon.ico", favicon), Route("/favicon.svg", favicon),
         Route("/healthz", lambda r: PlainTextResponse("ok")),
@@ -804,7 +812,9 @@ def _tuyen():
 
 def tao_app() -> Starlette:
     kho.seed()
-    return Starlette(routes=_tuyen(), exception_handlers={404: _khong_co})
+    from starlette.middleware import Middleware
+    import icon_hang
+    return Starlette(routes=_tuyen(), exception_handlers={404: _khong_co}, middleware=[Middleware(icon_hang.GanLogo)])
 
 
 app = tao_app()
