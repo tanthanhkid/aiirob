@@ -1012,5 +1012,23 @@ Một luật (`kho._cho_phep`), hai tầng — ĐỪNG thêm kiểm `chu` rải 
 - Test `test_cach_ly_gia_dinh.py` (2 gia đình, 2 giáo viên). Test ngược: `TEST_TAT_CACH_LY=1 pytest` ⇒ 8 đỏ (đo 18/10);
   `test_tat_kiem_thi_tan_cong_thanh_cong` tắt `kho.KIEM_CHU` và chứng minh A đổi được khoá con B.
 - Tool MCP đụng lưới (lỗi tầng trên) trả «Error executing tool …» chung — không lộ, nhưng không có câu riêng.
-- **Chưa xử lý** (cần Thanh quyết): đăng ký email chưa OTP + đăng nhập Google trùng email GỘP vào tài khoản có sẵn ⇒ kẻ đăng ký
-  trước bằng email người khác (mật khẩu của hắn) sẽ dùng chung tài khoản khi chủ email thật đăng nhập Google (`kho.dang_nhap_mxh`).
+- Lỗ gộp tài khoản Google/email: đã bịt — mục kế.
+
+## Gộp Google/Facebook chỉ vào tài khoản email ĐÃ xác minh (Thanh 18/10 tối «ok», nhánh `bit-lo-gop-tai-khoan`)
+
+Lỗ: đăng ký email+mật khẩu chưa OTP (`email_xac_minh=False`) + đăng nhập Google/FB trùng email GỘP ⇒ kẻ đăng ký trước bằng
+email người khác dùng chung tài khoản với chủ thật. Nay `kho.dang_nhap_mxh`: trùng tài khoản mà `email_xac_minh` không True
+⇒ `kho.cat_tk_chua_xac_minh`: tài khoản cũ chép sang khoá `chua-xac-minh.<email>.<tao_luc>.<hv>` (`trang_thai=khoa`,
+`khoa_goc`, `cat_luc`, `cat_ly_do`; hv/con/tiến độ/gói giữ nguyên vì mọi dữ liệu theo ID hv), tệp `lien_ket/*` của nó trỏ
+theo khoá mới, xoá khoá email, cảnh báo `tk_chua_xac_minh` (mức cao) ở /admin; rồi tạo tài khoản phụ huynh MỚI ở khoá
+email (`email_xac_minh=True`, không mật khẩu). Khôi phục = mở khoá tài khoản `chua-xac-minh.*` ở /admin.
+- Token/cookie cũ mang `tk`=email + dấu băm mật khẩu cũ + hv cũ ⇒ `oauth.tk_con_hieu_luc` so với tài khoản mới là sai. Kết
+  quả «còn hiệu lực» nhớ trong RAM (`NHO_MA` 60 s) được xoá qua `kho.NGHE_DOI_TK` → `oauth._quen_tk` — chỉ ở tiến trình
+  xử lý lượt Google; instance Vercel khác có thể nhận token cũ ≤ 60 s nhưng chỉ với danh tính CŨ (hv cũ), không bao giờ
+  trỏ sang tài khoản mới.
+- `tao_tk(..., them=)` ghi cờ (`nguon`, `email_xac_minh`) CÙNG lần SET NX — ghi sau thì lượt song song thấy tài khoản thiếu
+  cờ và cất nhầm. Kẻ đăng ký chen đúng khe vừa xoá khoá email ⇒ lượt Google báo «thử lại», không gộp.
+- Đã xác minh (vd vào bằng FB có email trước) ⇒ vẫn gộp; giáo viên ⇒ vẫn chặn; khoá `gg.`/`fb.` và SĐT không đụng.
+  Tài khoản quản trị tạo bằng email (không có cờ) cũng bị coi là chưa xác minh.
+- Tài khoản đã bị gộp kiểu cũ (có `lien_ket` mà `email_xac_minh` không True) KHÔNG tự sửa — xem quét PROD trong vault.
+- Test `test_gop_tai_khoan.py`; tắt nhánh cất ⇒ 3 đỏ, tắt `_quen_tk` ⇒ 2 đỏ (đo 18/10).

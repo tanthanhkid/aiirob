@@ -157,6 +157,17 @@ def tk_con_hieu_luc(ten_dn: str, dau: str, hv: str | None = None, gv: str | None
     return ok
 
 
+def _quen_tk(ten_dn: str):
+    """Khoá tài khoản `ten_dn` vừa đổi chủ (kho.cat_tk_chua_xac_minh): bỏ kết quả «còn hiệu lực» đã nhớ trong RAM của tiến
+    trình này. Tiến trình khác vẫn có thể nhớ tối đa NHO_MA giây — nhưng chỉ nhớ danh tính CŨ (hv cũ, nay đã khoá), không
+    bao giờ trỏ sang tài khoản mới."""
+    for k in [k for k in _MA_RAM if k.startswith(f"tk|{ten_dn}|")]:
+        _MA_RAM.pop(k, None)
+
+
+kho.NGHE_DOI_TK.append(_quen_tk)
+
+
 def con_hieu_luc(d: dict) -> bool:
     """Danh tính trong token/cookie còn dùng được không — đủ ba kiểu: tài khoản, mã giáo viên, mã học viên."""
     if not d or not d.get("mm"):
