@@ -3,6 +3,7 @@
 Nguồn: gói npm @lobehub/icons-static-svg 1.95.1 (giấy phép MIT, https://github.com/lobehub/lobe-icons). Logo là
 nhãn hiệu của OpenAI, Anthropic, OpenClaw — chỉ dùng để chỉ đúng công cụ, không ngụ ý hợp tác. Terminal và «công cụ
 khác» là hình tự vẽ. Nhúng thẳng vào HTML: không thêm request, dark mode ăn theo currentColor."""
+import re
 
 SVG = {
     "chatgpt": '<svg aria-hidden="true" focusable="false" fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"></path></svg>',
@@ -38,3 +39,143 @@ def ma_theo_ten(ten: str) -> str:
         if t == k or t.startswith(k):
             return v
     return "khac"
+
+
+# ---------------------------------------------------------------- logo cạnh tên hãng trong chữ (Thanh 18/10)
+# «mấy cái phần áp dụng logo thật của các hãng vẫn áp dụng nha, coi cái nào chưa áp dụng thì áp dụng đi»: mọi chỗ chữ
+# nhắc tên công cụ đều có logo đứng trước. Làm MỘT chỗ — `GanLogo` lọc mọi trang HTML trả ra — thay vì sửa từng chuỗi.
+
+# dài trước ngắn: «Claude Code» trước «Claude»; tên miền đi cùng hãng của nó
+CHU_HANG = (("Claude Code", "claude_code"), ("ChatGPT", "chatgpt"), ("chatgpt.com", "chatgpt"), ("OpenAI", "chatgpt"),
+            ("OpenClaw", "openclaw"), ("claude.ai", "claude"), ("Claude", "claude"), ("Codex", "codex"),
+            ("Terminal", "terminal"))
+_TEN_RE = re.compile(r"(?<![\w./@-])(" + "|".join(re.escape(c) for c, _ in CHU_HANG) + r")(?![\w-])")
+_MA = dict(CHU_HANG)
+_THE = re.compile(r"<!--.*?-->|<![^>]*>|</?([a-zA-Z][\w-]*)([^>]*)>", re.S)
+# không gắn: chữ để chép/đọc máy, chỗ đã có icon (pill, thẻ chọn), ô nhập
+BO_THE = {"head", "title", "script", "style", "code", "pre", "textarea", "select", "option", "svg", "kbd", "noscript"}
+BO_LOP = {"pill", "ic-chu", "ic-hang", "ic-tron", "chon", "chep", "khong-logo"}
+RONG = {"br", "img", "input", "meta", "link", "hr", "source", "wbr", "area", "base", "col", "embed", "param", "track"}
+# trong một khối chữ chỉ gắn logo ở lần nhắc ĐẦU của mỗi hãng — câu «Quay về ChatGPT … ChatGPT» không rối mắt
+KHOI = {"p", "li", "h1", "h2", "h3", "h4", "div", "td", "th", "dt", "dd", "summary", "label", "blockquote", "figcaption",
+        "section", "article", "header", "footer", "main", "nav", "aside", "details", "ul", "ol", "form", "button"}
+# logo nằm trên dòng chữ (inline-block hạ .2em), không inline-flex — flex làm lệch chân chữ hai bên
+CSS_LOGO = (".ic-chu{white-space:nowrap}.ic-chu>.ic-tron,.ic-chu>.ic-em{margin-right:.3em}"
+            ".ic-em{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.2em}.ic-em svg{display:block;width:100%;height:100%}")
+
+
+def logo_chu(chu: str) -> str:
+    """«ChatGPT» → logo cỡ theo chữ (1.1em) + tên, không xuống dòng giữa hai thứ."""
+    return (f'<span class="ic-chu" data-ma="{_MA[chu]}"><span class="ic-em" aria-hidden="true">{SVG[_MA[chu]]}</span>{chu}</span>')
+
+
+def _gan_chu(s: str, da: set) -> str:
+    def thay(m):
+        ma = _MA[m.group(1)]
+        if ma in da:
+            return m.group(1)
+        da.add(ma)
+        return logo_chu(m.group(1))
+    return _TEN_RE.sub(thay, s)
+
+
+def gan_logo(html: str, css: bool = True) -> str:
+    """Gắn logo hãng trước tên công cụ trong CHỮ hiển thị của trang (không đụng thuộc tính, script, code, title).
+    `css=False` cho mẩu HTML lắp vào trang bằng JS (câu trả lời khung «Cần giúp?»): trang chủ đã có khối CSS."""
+    if not _TEN_RE.search(html):
+        return html
+    ra, ngan, da, vi, co = [], [], set(), 0, False
+    while True:
+        m = _THE.search(html, vi)
+        chu = html[vi:m.start() if m else len(html)]
+        if chu:
+            if any(b for _, b in ngan):
+                ra.append(chu)
+            else:
+                moi = _gan_chu(chu, da)
+                co |= moi != chu
+                ra.append(moi)
+        if not m:
+            break
+        the, ten, vi = m.group(0), (m.group(1) or "").lower(), m.end()
+        if ten in ("script", "style") and not the.startswith("</"):
+            het = html.lower().find(f"</{ten}", vi)            # nhảy qua thân script: «a<b>c» trong JS không phải thẻ
+            het = len(html) if het < 0 else het
+            ra.append(the + html[vi:het])
+            vi = het
+            continue
+        ra.append(the)
+        if not ten:
+            continue
+        if ten in KHOI:
+            da = set()
+        if the.startswith("</"):
+            while ngan:
+                if ngan.pop()[0] == ten:
+                    break
+        elif ten not in RONG and not the.endswith("/>"):
+            ma = re.search(r'data-ma="([\w-]+)"', m.group(2) or "")
+            if ma:
+                da.add(ma.group(1))                            # logo gắn sẵn (trang_onboard._dien) tính là đã có
+            lop = re.search(r'class\s*=\s*["\']([^"\']*)', m.group(2) or "")
+            ngan.append((ten, ten in BO_THE or bool(lop and BO_LOP & set(lop.group(1).split()))))
+    kq = "".join(ra)
+    if co and css:
+        cs = f'<style id="logo-hang">{CSS_LOGO}</style>'
+        kq = kq.replace("</head>", cs + "</head>", 1) if "</head>" in kq else cs + kq
+    return kq
+
+
+class GanLogo:
+    """Middleware ASGI: mọi phản hồi text/html đi qua `gan_logo`. Trừ /admin/widget — đó là trang đúng như ChatGPT vẽ."""
+
+    BO_DUONG = ("/admin/widget",)
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("path", "").startswith(self.BO_DUONG):
+            return await self.app(scope, receive, send)
+        dau, than = None, []
+
+        async def gui(msg):
+            nonlocal dau
+            if msg["type"] == "http.response.start":
+                h = {k.lower(): v for k, v in msg.get("headers", [])}
+                if h.get(b"content-type", b"").startswith(b"text/html") and b"content-encoding" not in h:
+                    dau = msg
+                    return
+                return await send(msg)
+            if dau is None or msg["type"] != "http.response.body":
+                return await send(msg)
+            than.append(msg.get("body", b""))
+            if msg.get("more_body"):
+                return
+            b = gan_logo(b"".join(than).decode("utf-8")).encode("utf-8")
+            hd = [(k, v) for k, v in dau.get("headers", []) if k.lower() != b"content-length"]
+            await send({**dau, "headers": hd + [(b"content-length", str(len(b)).encode())]})
+            await send({"type": "http.response.body", "body": b})
+
+        await self.app(scope, receive, gui)
+
+
+def js_logo() -> str:
+    """Bản trình duyệt cho trang dựng chữ bằng JS (admin): cùng luật, chạy lại khi DOM đổi."""
+    import json
+    svg = {c: SVG[m] for c, m in CHU_HANG}
+    bo = ",".join(sorted(BO_THE) + ["." + l for l in sorted(BO_LOP)] + ["[contenteditable]"])
+    return ("(function(){var S=" + json.dumps(svg, ensure_ascii=False) + ",R=" + json.dumps(_TEN_RE.pattern) + ",BO="
+            + json.dumps(bo) + ";var re=new RegExp(R,'g');"
+            "if(!document.getElementById('logo-hang')){var st=document.createElement('style');st.id='logo-hang';"
+            "st.textContent=" + json.dumps(CSS_LOGO) + ";document.head.appendChild(st)}"
+            "function quet(goc){var w=document.createTreeWalker(goc,NodeFilter.SHOW_TEXT),ds=[],n;"
+            "while(n=w.nextNode()){re.lastIndex=0;if(re.test(n.data)&&n.parentElement&&!n.parentElement.closest(BO))ds.push(n)}"
+            "ds.forEach(function(n){var t=n.data,f=document.createDocumentFragment(),vi=0,m;re.lastIndex=0;"
+            "while(m=re.exec(t)){f.appendChild(document.createTextNode(t.slice(vi,m.index)));"
+            "var s=document.createElement('span');s.className='ic-chu';s.innerHTML='<span class=\"ic-em\" aria-hidden=\"true\">'+S[m[1]]+'</span>';"
+            "s.appendChild(document.createTextNode(m[1]));f.appendChild(s);vi=re.lastIndex}"
+            "f.appendChild(document.createTextNode(t.slice(vi)));n.parentNode.replaceChild(f,n)})}"
+            "var cho=0;function lai(){if(cho)return;cho=requestAnimationFrame(function(){cho=0;ob.disconnect();quet(document.body);"
+            "ob.observe(document.body,{childList:true,subtree:true,characterData:true})})}"
+            "var ob=new MutationObserver(lai);lai()})();")

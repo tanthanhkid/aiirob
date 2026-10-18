@@ -40,3 +40,27 @@ def test_chon_ai_va_buoc_dung_icon_that(app):
             assert icon_hang.SVG["terminal"] in h                      # «Mở Terminal» có icon Terminal
             assert "<img" not in h.split("<main")[1]                   # không ảnh minh hoạ (Thanh 18/10 08:4x)
     chay(f())
+
+
+def test_gan_logo_chi_vao_chu_hien_thi():
+    t = ('<html><head><title>AiiRob · ChatGPT</title></head><body><p>Học trong ChatGPT hoặc Claude, quay về ChatGPT.</p>'
+         '<span class="pill">đã kết nối · Claude</span><code>claude mcp add</code><p>Mở Terminal, dùng Claude Code</p>'
+         '<script>if(a<b&&"ChatGPT")x()</script><input value="ChatGPT"></body></html>')
+    r = icon_hang.gan_logo(t)
+    assert "<title>AiiRob · ChatGPT</title>" in r and 'id="logo-hang"' in r            # title không đụng, CSS chèn vào head
+    assert r.count(icon_hang.logo_chu("ChatGPT")) == 1                                 # một lần mỗi khối
+    assert icon_hang.logo_chu("Claude") in r and icon_hang.logo_chu("Claude Code") in r and icon_hang.logo_chu("Terminal") in r
+    assert '<span class="pill">đã kết nối · Claude</span>' in r                         # pill đã có icon riêng
+    assert '<script>if(a<b&&"ChatGPT")x()</script>' in r and 'value="ChatGPT"' in r
+    assert icon_hang.gan_logo("<p>không nhắc hãng</p>") == "<p>không nhắc hãng</p>"
+
+
+def test_trang_html_co_logo_va_js_cho_admin(app):
+    async def f():
+        async with khach(app) as c:
+            for d in ("/", "/huong-dan", "/chon-khoa"):
+                h = (await c.get(d)).text
+                assert 'class="ic-chu"' in h and 'id="logo-hang"' in h, d
+            js = await c.get("/logo-hang.js")
+            assert js.status_code == 200 and "MutationObserver" in js.text
+    chay(f())

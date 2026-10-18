@@ -307,12 +307,13 @@ def trang() -> str:
         f'<p class="phu">{_e(v["mo"])}</p><div class="tien"><div class="thanh"><i></i></div><span>0/{len(v["buoc"])} bước đã xong</span></div>'
         f'<ol class="buoc">{"".join(_buoc(b, goc) for b in v["buoc"])}</ol></section>'
         for v in VAI)
-    hd = [(tu, tl.replace("{goc}", goc), v) for _, tu, tl, v in HOI_DAP]
+    import icon_hang
+    hd = [(tu, icon_hang.gan_logo(tl.replace("{goc}", goc), css=False), v) for _, tu, tl, v in HOI_DAP]
     # bản không JS: hỏi-đáp thành danh sách đọc được (JS ẩn đi, dùng khung chat)
     tinh = "".join(f'<dt>{_e(c)}</dt><dd>{tl.replace("{goc}", goc)}</dd>' for c, _, tl, _ in HOI_DAP)
     js = (JS.replace("__VAI__", json.dumps([v["id"] for v in VAI]))
             .replace("__HD__", json.dumps(hd, ensure_ascii=False).replace("</", "<\\/"))
-            .replace("__KHONG__", json.dumps(CHU_KHONG_KHOP, ensure_ascii=False)))
+            .replace("__KHONG__", json.dumps(icon_hang.gan_logo(CHU_KHONG_KHOP, css=False), ensure_ascii=False).replace("</", "<\\/")))
     goi_y = "".join(f'<button type="button">{_e(c)}</button>' for c in GOI_Y_HOI)
     return (
         '<!doctype html><html lang="vi"><head><meta charset="utf-8">'

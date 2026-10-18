@@ -122,7 +122,7 @@ def _dien(s: str, cc: str = "") -> str:
     s = s.replace("{mcp}", _url("/mcp")).replace("{soan}", _url("/mcp-soan"))
     for chu, ma in (("<b>Terminal</b>", "terminal"), ("<b>chatgpt.com</b>", "chatgpt"), ("<b>claude.ai</b>", "claude"),
                     ("<b>claude</b>", "claude_code"), ("<b>codex</b>", "codex")):
-        s = s.replace(chu, f'<span class="ic-chu">{ih.icon(ma, 18, o=False)}{chu}</span>')
+        s = s.replace(chu, f'<span class="ic-chu" data-ma="{ma}">{ih.icon(ma, 18, o=False)}{chu}</span>')
     if "{chao}" in s:
         s = s.replace("{chao}", gd.chep(CAU_CHAO.get(cc, CAU_CHAO["khac"]), "câu dán vào " + CONG_CU.get(cc, {}).get("ten", "AI"), True))
     while "{chep:" in s:
