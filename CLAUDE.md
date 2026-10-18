@@ -988,3 +988,7 @@ https://developers.openai.com/apps-sdk/app-submission-guidelines. Hồ sơ nộp
   vẫn dùng để upload bản mới cho app developer mode. interface có đủ websiteURL/supportURL/privacyPolicyURL/termsOfServiceURL,
   shortDescription ≤ 30 ký tự, brandColorDark. Xác minh miền: env `OPENAI_APPS_CHALLENGE` (token cổng nộp đưa) → deploy lại
   → `/.well-known/openai-apps-challenge` trả nguyên token.
+- **Ảnh linh vật + vai (Gemini, 18/10 tối)**: `lp/robot-<chao|cho|xong|nghi>.webp`, `lp/vai-<phu-huynh|giao-vien|con>.webp`
+  (nền trong suốt 512×512; gốc + PNG ở vault `AiiLab/aiirob-anh-gemini/`). `gd.robot()` nay CHỈ trả `<img>` (SVG vẽ tay đã
+  xoá), `gd.anh_vai()` cho đầu màn đăng nhập phụ huynh/giáo viên và bước «Thêm các con» của onboard, `gd.icon_vai()` cho tab
+  /huong-dan (Quản trị chưa có ảnh ⇒ giữ emoji). Logo hãng (icon_hang, Google/Facebook) giữ nguyên.

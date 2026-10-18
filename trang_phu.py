@@ -125,6 +125,7 @@ def gv_dang_nhap(loi: str = "", ten_dn: str = "", cho: str = "", ma: str = "") -
     sai_tk, sai_ma = ("loi-tk" if cho == "tk" else ""), ("loi-ma" if cho == "ma" else "")
     nhay = "mk" if ten_dn else "ten_dn"
     return t._khung(
+        f'<div class="hinh-dau">{gd.anh_vai("giao-vien", 76)}</div>'
         '<h1>Trang giáo viên</h1><p class="phu">Xem tiến độ các lớp được giao và soạn bài. '
         'Lần đầu dùng? <a href="/huong-dan#giao-vien">Hướng dẫn từng bước</a>.</p>'
         + ("" if cho else t._bao(loi))
