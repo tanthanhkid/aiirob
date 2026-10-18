@@ -13,6 +13,8 @@ Luật (vault `Trinity software/Tiêu chí giao diện Trinity.md` + bài heyric
 """
 import html
 
+import icon_hang
+
 FONT = ('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
         '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800'
         '&family=Patrick+Hand&display=swap">')
@@ -190,6 +192,16 @@ background:var(--lop);font-size:20px;font-weight:800;color:var(--dam)}
 .the-ai{border-color:var(--ai-nen);background:linear-gradient(180deg,var(--ai-nen),var(--the) 60%)}
 @media (max-width:640px){h1{font-size:25px}main{padding-top:22px}.the{padding:16px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* icon hãng (icon_hang.py) + ảnh minh hoạ từng bước (Thanh 18/10: icon thật để nhận ra ngay, ảnh để hình dung bước) */
+.ic-hang{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:24%;border:1px solid var(--vien);
+ overflow:hidden;color:#0B0B0B}.ic-hang svg{width:68%;height:68%}
+.ic-hang:has(> svg rect[fill="#1E1E1E"]){border:0}.ic-hang:has(> svg rect[fill="#1E1E1E"]) svg{width:100%;height:100%}
+.ic-tron{display:inline-flex;flex:none;vertical-align:-3px}.ic-tron svg{width:100%;height:100%}
+.chon .bieu:has(.ic-hang){background:none;width:auto;height:auto}
+.ic-chu{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.minh-hoa{margin:6px 0 14px;border:1px solid var(--vien);border-radius:16px;overflow:hidden;background:var(--lop);aspect-ratio:4/3}
+.minh-hoa img{display:block;width:100%;height:100%;object-fit:cover}
+.dau-cc{display:flex;align-items:center;gap:10px;margin:0 0 10px}
 """
 
 LOGO_SVG = None   # logo PNG nằm ở trang_oauth.LOGO (data URI) — dùng chung, không nhân bản
@@ -199,15 +211,18 @@ def e(s) -> str:
     return html.escape(str(s if s is not None else ""), quote=True)
 
 
-def pill(tt: str, chu: str) -> str:
-    """Trạng thái AI: tt ∈ ok (đã kết nối) · cho (đang chờ) · nghi (đang nghĩ) · tat (chưa kết nối) · loi."""
-    return f'<span class="pill p-{tt}" role="status"><i aria-hidden="true"></i>{e(chu)}</span>'
+def pill(tt: str, chu: str, ic: str = "") -> str:
+    """Trạng thái AI: tt ∈ ok (đã kết nối) · cho (đang chờ) · nghi (đang nghĩ) · tat (chưa kết nối) · loi.
+    `ic` = mã icon hãng (icon_hang) đặt sau chấm trạng thái."""
+    hinh = icon_hang.icon(ic, 16, o=False) if ic else ""
+    return f'<span class="pill p-{tt}" role="status"><i aria-hidden="true"></i>{hinh}{e(chu)}</span>'
 
 
 def pill_ket_noi(kn: dict | None) -> str:
     kn = kn or {}
     if kn.get("ts"):
-        return pill("ok", "đã kết nối · " + (kn.get("client") or "trợ lý AI"))
+        ten = kn.get("client") or "trợ lý AI"
+        return pill("ok", "đã kết nối · " + ten, icon_hang.ma_theo_ten(ten) if kn.get("client") else "")
     return pill("tat", "chưa kết nối AI")
 
 
