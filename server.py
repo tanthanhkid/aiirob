@@ -516,6 +516,11 @@ async def _khong_co(req: Request, exc=None):
         404)
 
 
+async def _thach_thuc_openai(req: Request):
+    t = (os.environ.get("OPENAI_APPS_CHALLENGE") or "").strip()
+    return PlainTextResponse(t, headers={"Cache-Control": "no-store"}) if t else PlainTextResponse("không có", status_code=404)
+
+
 async def favicon(req: Request):
     return Response(FAVICON_SVG, headers={"Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400"})
 
@@ -806,6 +811,9 @@ def _tuyen():
         WebSocketRoute("/ws-admin", ws_admin),
         # SePay gọi vào — không phụ thuộc OAuth; thiếu SEPAY_WEBHOOK_KEY thì mọi lượt 401
         Route("/api/sepay/webhook", __import__("trang_thanh_toan").webhook, methods=["POST"]),
+        # Xác minh miền khi nộp kho ChatGPT: cổng nộp đưa một token, máy chủ trả NGUYÊN token dạng chữ thường.
+        # Đặt env OPENAI_APPS_CHALLENGE rồi deploy lại; chưa đặt thì 404.
+        Route("/.well-known/openai-apps-challenge", _thach_thuc_openai),
     ]
     # Plugin ChatGPT chỉ bật khi có cấu hình OAuth — chạy máy để dạy thử thì không cần
     if os.environ.get("BASE_URL") and os.environ.get("BI_MAT"):

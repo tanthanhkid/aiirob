@@ -95,3 +95,25 @@ def test_quyen_rieng_tu_du_muc(ung_dung):
     for muc in ("Dữ liệu chúng tôi thu", "Chúng tôi không thu", "Dùng để làm gì", "Bên nhận và nơi lưu", "Thời hạn lưu",
                 "Quyền của bạn", "Liên hệ", "Summary in English", "0707 678 469"):
         assert muc in h, muc
+
+
+def test_thach_thuc_mien_va_goi_nop_kho(ung_dung, monkeypatch, tmp_path):
+    from starlette.testclient import TestClient
+    with TestClient(ung_dung) as c:
+        assert c.get("/.well-known/openai-apps-challenge").status_code == 404
+        monkeypatch.setenv("OPENAI_APPS_CHALLENGE", "tok-123")
+        r = c.get("/.well-known/openai-apps-challenge")
+        assert r.status_code == 200 and r.text == "tok-123" and r.headers["content-type"].startswith("text/plain")
+    import subprocess, sys, zipfile
+    subprocess.run([sys.executable, str(GOC / "chatgpt/scripts/dong_goi_nop_kho.py"), "--video", "https://example.com/v"],
+                   check=True, capture_output=True)
+    pj = json.loads((GOC / "chatgpt/plugin/plugin.json").read_text())
+    z = zipfile.ZipFile(GOC / f"chatgpt/dist/aiirob-nop-kho-{pj['version']}.zip")
+    ten = set(z.namelist())
+    assert ".app.json" not in ten and "mcp.json" in ten and "plugin.json" in ten
+    d = json.loads(z.read("plugin.json"))
+    assert d["name"] == "aiirob" and "apps" not in d["extensions"]["com.openai"]
+    assert d["extensions"]["com.openai"]["review"]["demo_recording_url"] == "https://example.com/v"
+    m = json.loads(z.read("mcp.json"))
+    assert m["mcpServers"]["aiirob"]["url"] == "https://aiirob.aiilab.vn/mcp"
+    assert "mat_khau" not in z.read("plugin.json").decode() and "demo.openai" not in z.read("plugin.json").decode()

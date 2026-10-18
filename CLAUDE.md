@@ -982,3 +982,9 @@ https://developers.openai.com/apps-sdk/app-submission-guidelines. Hồ sơ nộp
   `~/OFFLINE_FILES/Code/aiirob-backup/prod-khoa-truoc-bo-cho-be-18-10.json`. Nội dung từng câu của hai khoá này vẫn là bài
   cho người mới (câu 1–4 từ) — chưa soạn lại.
 - Plugin **1.7.0** (SKILL + mô tả + icon đổi) — phải upload tay + Refresh tools.
+- **Gói NỘP KHO khác gói dev**: kho không nhận gói có `apps`/`.app.json` ⇒ `chatgpt/scripts/dong_goi_nop_kho.py [--video URL]`
+  dựng `chatgpt/dist/aiirob-nop-kho-<bản>.zip` (tên gói `aiirob`, `mcp.json` trỏ `https://aiirob.aiilab.vn/mcp`, review test
+  cases 5+3, publication) từ `chatgpt/plugin/` + `chatgpt/nop-kho/them.json`. Gói dev (`dong_goi_plugin.sh`, tên `dev-6ab7…`)
+  vẫn dùng để upload bản mới cho app developer mode. interface có đủ websiteURL/supportURL/privacyPolicyURL/termsOfServiceURL,
+  shortDescription ≤ 30 ký tự, brandColorDark. Xác minh miền: env `OPENAI_APPS_CHALLENGE` (token cổng nộp đưa) → deploy lại
+  → `/.well-known/openai-apps-challenge` trả nguyên token.
