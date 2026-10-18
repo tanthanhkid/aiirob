@@ -294,9 +294,12 @@ def doc_don(ma: str) -> dict | None:
         return None
     p = _p_don(ma)
     try:
-        return json.loads(kho._doc(p)) if kho._co(p) else None
+        d = json.loads(kho._doc(p)) if kho._co(p) else None
     except Exception:
         return None
+    if d:
+        kho.kiem_tk(d.get("chu"))          # cách ly gia đình: đơn nhà khác = đơn không có (KhongThay)
+    return d
 
 
 def _ghi_don(d: dict):
@@ -309,12 +312,13 @@ def chuan_ma(s: str) -> str:
 
 
 def tao_don(chu: str, hv: str, so_thang: int) -> dict:
-    """Đơn mới cho người học `hv` của tài khoản `chu`. Kiểm: hv thuộc tài khoản, kỳ hợp lệ, đang mở thanh toán."""
+    """Đơn mới cho người học `hv`. Kiểm: con thuộc tài khoản ĐANG ĐĂNG NHẬP (`kho.con_cua`), kỳ hợp lệ, đang mở thanh
+    toán. Người trả ghi trên đơn là chủ thật của hồ sơ con."""
     mo, ly_do = mo_thanh_toan()
     if not mo:
         raise ValueError("Thanh toán sắp mở — " + ly_do)
-    if hv not in {h["id"] for h in nguoi_hoc_cua(chu)}:
-        raise ValueError("Người học không thuộc tài khoản này")
+    con = kho.con_cua(hv, ghi=True)                 # cửa chung cách ly gia đình — con nhà khác ⇒ KhongThay
+    chu = con["chu"]
     tien = gia(so_thang)
     for _ in range(20):
         ma = TIEN_TO + "".join(secrets.choice(KY_TU) for _ in range(THAN_MA))

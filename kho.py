@@ -1073,11 +1073,15 @@ def tim_ho_so(chu: str, ten_hoac_id: str) -> list[dict]:
 
 
 def chon_ho_so(chu: str, hv_id: str) -> dict:
+    """Đặt hồ sơ con đang học của tài khoản `chu`. Quyền: cửa chung `con_cua` (cách ly gia đình) — con nhà khác hay ID bịa
+    đều ra cùng `KhongThay`."""
     d = doc_hv(chu)
-    if not d or hv_id not in {h["id"] for h in ds_ho_so(chu)}:
-        raise ValueError("Phụ huynh không có hồ sơ học riêng — chọn một bé" if d and hv_id == chu
-                         else "Hồ sơ không thuộc tài khoản này")
-    d["ho_so_dang"] = None if hv_id == chu else hv_id
+    if d and hv_id == chu:
+        raise ValueError("Phụ huynh không có hồ sơ học riêng — chọn một bé")
+    con = con_cua(hv_id, ghi=True)
+    if not d or con.get("chu") != chu:          # toàn vẹn dữ liệu (lời gọi nội bộ chạy quyền hệ thống)
+        raise KhongThay()
+    d["ho_so_dang"] = con["id"]
     _ghi_json(_p_hv(chu), d)
     return doc_hv(hv_id)
 
@@ -1096,6 +1100,172 @@ def ho_so_dang(chu: str) -> str:
         if con:
             return con[0]["id"]
     return chu
+
+
+# ---------------------------------------------------------------- CÁCH LY GIA ĐÌNH (Thanh 18/10 tối duyệt «ok»)
+#
+# MỘT chỗ quyết «người đang đăng nhập có được đụng dữ liệu của người học này không», thay vì mỗi route tự so `chu`.
+# Hai tầng, cùng một luật (`_cho_phep`):
+#   1. CỬA — `con_cua(hv)` / `kiem_tk(chu)`: mọi entry point nhận ID người học / mã đơn từ bên ngoài (form web, tool MCP,
+#      widget) gọi trước khi làm gì. Không khớp ⇒ `KhongThay` với ĐÚNG MỘT câu, giống hệt ID không tồn tại (không lộ con
+#      của nhà khác có hay không).
+#   2. LƯỚI — `_cong` móc vào `luu_tru` (`luu_tru.CONG`): MỌI lần đọc/ghi tệp khoá theo ID người học (tiến độ, con trỏ
+#      phiên, buổi học — nằm trong tiến độ, khoá đang chọn, xếp loại, quyền/khoá được học, gói tháng) và mọi lần GHI hồ sơ
+#      người học đều đối chiếu danh tính. Route nào quên bước 1 thì vẫn bị chặn ở đây (lỗi, không lộ dữ liệu).
+# Danh tính nằm trong contextvar `_AI`, đặt ở biên: middleware `server.CachLy` (mọi request bắt đầu VÔ DANH), rồi
+# `oauth.nguoi_nho` (cookie phụ huynh/giáo viên), `server._gv_tu_cookie`, `server.admin_mo` (quản trị), `server.McpApp`
+# (token MCP), webhook SePay (hệ thống). Ngoài request (seed, script, test gọi thẳng) `_AI` = None = hệ thống.
+# Luật:
+#   - phụ huynh `chu`: đọc/ghi bản ghi của chính mình + mọi hồ sơ có `chu` = mình. Hồ sơ vừa TẠO trong request này cũng là của mình.
+#   - giáo viên: đọc/ghi học thử của mình (`thu-<gv id>`); CHỈ ĐỌC hồ sơ con thuộc lớp mình phụ trách; không gì khác.
+#   - quản trị / hệ thống: tất cả. Vô danh: chỉ những gì vừa tạo (đăng ký).
+# `KIEM_CHU = False` tắt cả hai tầng — chỉ để test ngược chứng minh bộ test có răng (test_cach_ly_gia_dinh.py).
+
+import contextlib
+import contextvars
+
+LOI_KHONG_THAY = "Không tìm thấy hồ sơ này."
+KIEM_CHU = True
+_AI: contextvars.ContextVar = contextvars.ContextVar("kho_ai", default=None)
+
+# Thư mục mà tên tệp bắt đầu bằng ID người học (`<hv>.json` hoặc `<hv>__<khoá>.json`).
+THU_MUC_NGUOI_HOC = ("tien_do", "con_tro", "khoa_chon", "xep_loai", "quyen", "tt_goi")
+
+
+class KhongThay(ValueError):
+    """Không có, hoặc không phải của bạn — cố ý cùng một lỗi, cùng một câu."""
+
+    def __init__(self, *_a):
+        super().__init__(LOI_KHONG_THAY)
+
+
+def phu_huynh(chu: str) -> dict:
+    return {"loai": "phu_huynh", "chu": chu}
+
+
+def giao_vien(gv_id: str) -> dict:
+    return {"loai": "giao_vien", "gv": gv_id}
+
+
+def quan_tri() -> dict:
+    return {"loai": "quan_tri"}
+
+
+def he_thong() -> dict:
+    return {"loai": "he_thong"}
+
+
+def an_danh() -> dict:
+    return {"loai": "an_danh"}
+
+
+def dat_ai(ai: dict | None):
+    """Đặt danh tính cho phần còn lại của request (contextvar: không lọt sang request khác)."""
+    return _AI.set(ai)
+
+
+def ai_dang() -> dict | None:
+    return _AI.get()
+
+
+@contextlib.contextmanager
+def voi_ai(ai: dict | None):
+    """Chạy một khối dưới danh tính khác — vd số liệu TỔNG HỢP (không tên, không ID) cho giáo viên chạy như hệ thống."""
+    tok = _AI.set(ai)
+    try:
+        yield
+    finally:
+        _AI.reset(tok)
+
+
+def _lop_gv(ai: dict) -> set:
+    if "_lop" not in ai:
+        gv = doc_gv_id(ai.get("gv") or "")
+        ai["_lop"] = {l["ma"] for l in lop_cua_gv(gv["ma"])} if gv else set()
+    return ai["_lop"]
+
+
+def _cho_phep(hv: str, d: dict | None, ghi: bool, chi_con: bool) -> bool:
+    """LUẬT DUY NHẤT. `d` = bản ghi người học (None nếu không có). `chi_con` = cửa vào cần một HỒ SƠ CON (không nhận bản
+    ghi chủ tài khoản)."""
+    if not KIEM_CHU:
+        return True
+    ai = _AI.get()
+    if ai is None or ai.get("loai") in ("he_thong", "quan_tri"):
+        return True
+    if hv in ai.get("_tao", ()):
+        return True
+    loai = ai.get("loai")
+    if loai == "phu_huynh":
+        if hv == ai.get("chu"):
+            return not chi_con
+        return bool(d) and d.get("chu") == ai.get("chu")
+    if loai == "giao_vien":
+        if hv == "thu-" + str(ai.get("gv")):
+            return True
+        if ghi or not d or not d.get("chu") or d.get("trang_thai", "hoat_dong") != "hoat_dong":
+            return False
+        return bool(set(d.get("lop") or []) & _lop_gv(ai))
+    return False                                       # vô danh / lạ
+
+
+def duoc(hv: str, ghi: bool = False) -> bool:
+    """Danh tính hiện tại có được đọc (`ghi=False`) / ghi dữ liệu của người học `hv` không. Nhớ trong request."""
+    ai = _AI.get()
+    if not KIEM_CHU or ai is None or ai.get("loai") in ("he_thong", "quan_tri"):
+        return True
+    nho = ai.setdefault("_nho", {})
+    k = (hv, ghi)
+    if k not in nho:
+        nho[k] = _cho_phep(hv, doc_hv(hv) if hv else None, ghi, False)
+    return nho[k]
+
+
+def con_cua(hv: str, ghi: bool = False) -> dict:
+    """CỬA cho mọi entry point nhận ID một người con từ bên ngoài → bản ghi hồ sơ con (đang hoạt động) mà danh tính hiện
+    tại được đụng. Không có / không phải của bạn / giáo viên đòi ghi ⇒ `KhongThay` (một câu cho mọi trường hợp)."""
+    d = doc_hv(hv) if hv and isinstance(hv, str) else None
+    if not d or not d.get("chu") or d.get("trang_thai", "hoat_dong") != "hoat_dong":
+        raise KhongThay()
+    if not _cho_phep(d["id"], d, ghi, True):
+        raise KhongThay()
+    return d
+
+
+def kiem_tk(chu: str | None):
+    """CỬA cho dữ liệu khoá theo TÀI KHOẢN (đơn thanh toán): chỉ chính phụ huynh `chu`, quản trị, hệ thống."""
+    if not KIEM_CHU:
+        return
+    ai = _AI.get()
+    if ai is None or ai.get("loai") in ("he_thong", "quan_tri"):
+        return
+    if ai.get("loai") == "phu_huynh" and chu and chu == ai.get("chu"):
+        return
+    raise KhongThay()
+
+
+def _cong(rel: str, ghi: bool):
+    """LƯỚI ở tầng lưu (`luu_tru.CONG`): `rel` = đường tương đối dưới `du_lieu/`. Tệp của người học mà danh tính hiện tại
+    không được đụng ⇒ `KhongThay`. Hồ sơ người học: đọc tự do (tên, chủ, lớp — để liệt kê), GHI phải qua luật; ghi bản
+    ghi CHƯA có = tạo mới (đăng ký, thêm con, học thử) ⇒ được, và từ đó là của người tạo trong request này."""
+    ai = _AI.get()
+    if not KIEM_CHU or ai is None or ai.get("loai") in ("he_thong", "quan_tri"):
+        return
+    thu_muc, _, ten = rel.partition("/")
+    if not ten.endswith(".json") or "/" in ten:
+        return
+    if thu_muc in THU_MUC_NGUOI_HOC:
+        hv = ten[:-5].split("__", 1)[0]
+    elif thu_muc == "hoc_vien" and ghi:
+        hv = ten[:-5]
+        if not luu_tru.co(_p_hv(hv), DU_LIEU):
+            ai.setdefault("_tao", set()).add(hv)
+            ai.pop("_nho", None)
+            return
+    else:
+        return
+    if not duoc(hv, ghi):
+        raise KhongThay()
 
 
 def hv_tu_ma(ma: str) -> tuple[str | None, str]:
@@ -1264,10 +1434,12 @@ def bo_hoc_vien() -> dict:
 
 def con_vao_lop(chu: str, con_id: str, ma_lop: str) -> tuple[dict | None, str]:
     """Phụ huynh nhập MÃ LỚP cho một con → con thuộc lớp (giáo viên lớp thấy tiến độ) + được các khoá của lớp. Ăn một chỗ
-    (bộ đếm nguyên tử như `vao_lop`); con đã trong lớp thì không ăn thêm chỗ. → (hồ sơ con | None, lý do)."""
-    con = doc_hv(con_id)
-    if not con or con.get("chu") != chu:
-        return None, "Hồ sơ không thuộc tài khoản này"
+    (bộ đếm nguyên tử như `vao_lop`); con đã trong lớp thì không ăn thêm chỗ. → (hồ sơ con | None, lý do).
+    Ai được gắn con nào: cửa chung `con_cua` theo danh tính đang đăng nhập (`chu` chỉ còn để đọc cho dễ)."""
+    try:
+        con = con_cua(con_id, ghi=True)            # cửa chung cách ly gia đình: con nhà khác = ID không có
+    except KhongThay:
+        return None, LOI_KHONG_THAY
     lop = doc_lop(ma_lop)
     if not lop:
         return None, "Mã lớp không đúng"
@@ -2147,3 +2319,7 @@ def ghi_ket_noi(khoa: str, client: str = "") -> bool:
     _KN_GAN[khoa] = bay
     sua_ob(khoa, ket_noi={"luc": bay_gio(), "ts": int(bay), "client": (client or "")[:60]})
     return True
+
+
+# Lưới cách ly gia đình ở tầng lưu (xem mục CÁCH LY GIA ĐÌNH): mọi đọc/ghi qua `luu_tru` đi qua `_cong`.
+luu_tru.CONG = _cong

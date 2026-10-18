@@ -173,6 +173,17 @@ def ai_cua(d: dict) -> dict:
     return {k: d[k] for k in ("hv", "gv", "mm", "tk") if d.get(k)}
 
 
+def dat_danh_tinh(ai: dict | None):
+    """Danh tính ĐÃ KIỂM (cookie/token còn hiệu lực) → danh tính của tầng kho cho phần còn lại của request (cách ly gia
+    đình, `kho._AI`): `hv` = phụ huynh chủ tài khoản, `gv` = giáo viên (theo id)."""
+    if not ai:
+        return
+    if ai.get("gv"):
+        kho.dat_ai(kho.giao_vien(ai["gv"]))
+    elif ai.get("hv"):
+        kho.dat_ai(kho.phu_huynh(ai["hv"]))
+
+
 def khoa_ob(ai: dict) -> str:
     """Khoá bản ghi onboard của một danh tính (token/cookie): giáo viên theo id, học viên theo CHỦ tài khoản."""
     return f"gv:{ai['gv']}" if ai.get("gv") else f"hv:{ai.get('hv', '')}"
@@ -434,6 +445,7 @@ def nguoi_nho(req: Request) -> dict | None:
     if not d or not con_hieu_luc(d):
         return None
     ai = ai_cua(d)
+    dat_danh_tinh(ai)
     return {**ai, "ten": ten_cua(ai)}
 
 

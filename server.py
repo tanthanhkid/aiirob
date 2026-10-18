@@ -448,11 +448,17 @@ def _ky_admin() -> str:
 
 
 def admin_mo(cookie: str | None) -> bool:
+    """Cookie quản trị hợp lệ? Đúng thì phần còn lại của request chạy với danh tính QUẢN TRỊ ở tầng kho (thấy mọi gia
+    đình — cách ly gia đình, `kho.con_cua`)."""
     mk = os.environ.get("ADMIN_MAT_KHAU")
     if not mk:
-        return luu_tru.che_do() == "tep"
-    import oauth
-    return bool(cookie) and oauth.doc(cookie, "admin") is not None
+        mo = luu_tru.che_do() == "tep"
+    else:
+        import oauth
+        mo = bool(cookie) and oauth.doc(cookie, "admin") is not None
+    if mo:
+        kho.dat_ai(kho.quan_tri())
+    return mo
 
 
 def _html(ten, kieu="text/html"):
@@ -608,7 +614,10 @@ def _gv_tu_cookie(req: Request) -> dict | None:
     import oauth
     d = oauth.doc(req.cookies.get(COOKIE_GV, ""), "gv")
     gv = kho.doc_gv(d["gv"]) if d else None
-    return gv if gv and gv.get("trang_thai") == "hoat_dong" else None
+    if not gv or gv.get("trang_thai") != "hoat_dong":
+        return None
+    kho.dat_ai(kho.giao_vien(gv["id"]))         # cách ly gia đình: chỉ đọc con thuộc lớp mình + học thử của mình
+    return gv
 
 
 def dat_cookie_gv(r, gv: dict):
@@ -763,6 +772,7 @@ class McpApp:
                                      "tk": nguoi.get("tk")})
         else:
             tok = mcp_hoc.NGUOI.set(oauth.ai_cua(nguoi))
+        oauth.dat_danh_tinh(oauth.ai_cua(nguoi))     # cách ly gia đình ở tầng kho: mọi tool chạy dưới danh tính này
         try:
             # Chặn DNS rebinding của SDK kiểm Host theo danh sách; đứng sau tên miền riêng thì
             # Host là tên miền đó, còn bảo vệ thật đã là Bearer token ở trên.
@@ -858,11 +868,31 @@ def _tuyen():
     return t
 
 
+class CachLy:
+    """Middleware ASGI cách ly gia đình: MỌI request (http, websocket) bắt đầu với danh tính VÔ DANH ở tầng kho — không đọc
+    được tệp của người học nào. Route nâng danh tính sau khi kiểm cookie/token (`oauth.nguoi_nho`, `_gv_tu_cookie`,
+    `admin_mo`, `McpApp`, webhook SePay). Quên nâng ⇒ bị chặn (lỗi), không bao giờ lộ. Phải là lớp NGOÀI CÙNG để
+    contextvar bao trùm cả request."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in ("http", "websocket"):
+            return await self.app(scope, receive, send)
+        tok = kho.dat_ai(kho.an_danh())
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            kho._AI.reset(tok)
+
+
 def tao_app() -> Starlette:
     kho.seed()
     from starlette.middleware import Middleware
     import icon_hang
-    return Starlette(routes=_tuyen(), exception_handlers={404: _khong_co}, middleware=[Middleware(icon_hang.GanLogo)])
+    return Starlette(routes=_tuyen(), exception_handlers={404: _khong_co},
+                     middleware=[Middleware(CachLy), Middleware(icon_hang.GanLogo)])
 
 
 app = tao_app()

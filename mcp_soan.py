@@ -771,7 +771,10 @@ def get_course_feedback(course: Annotated[str, Field(max_length=40)]) -> CallToo
         return loi
     import so_lieu_kt
     try:
-        so = so_lieu_kt.tong_hop(sp["ma"]) if kien_thuc.la_kien_thuc(sp) else {}
+        # Số liệu TỔNG HỢP của mọi người học (tỉ lệ đạt theo nút/ngôn ngữ — không tên, không ID) ⇒ đọc với quyền hệ thống;
+        # giáo viên vẫn không đọc được tiến độ từng con ngoài lớp mình (cách ly gia đình, kho.con_cua).
+        with kho.voi_ai(kho.he_thong()):
+            so = so_lieu_kt.tong_hop(sp["ma"]) if kien_thuc.la_kien_thuc(sp) else {}
     except ValueError as e:
         so = {"loi": str(e)}
     bao = []

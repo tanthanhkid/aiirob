@@ -80,7 +80,8 @@ def test_phu_huynh_nhap_ma_lop_cho_con(ung_dung_kt):
     kho.sua_lop(lop["ma"], trang_thai="dong")
     _c4, d = _ph_con("Mẹ Dũng", "Dũng")
     assert kho.con_vao_lop(_c4, d, lop["ma"]) == (None, "Lớp đã đóng đăng ký")
-    assert kho.con_vao_lop(_c4, b, lop["ma"]) == (None, "Hồ sơ không thuộc tài khoản này")
+    with kho.voi_ai(kho.phu_huynh(_c4)):          # cách ly gia đình: quyền theo người ĐANG ĐĂNG NHẬP, không theo tham số
+        assert kho.con_vao_lop(_c4, b, lop["ma"]) == (None, kho.LOI_KHONG_THAY)
 
 
 def test_dem_cho_nguyen_tu_khi_hai_nguoi_cung_bam(ung_dung_kt):

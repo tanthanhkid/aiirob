@@ -215,8 +215,10 @@ async def trang(req: Request):
                     oauth.ghi_sai(oauth.ip_cua(req), "lop:" + kho.chuan_ma(str(f.get("ma_lop", ""))))
                 return HTMLResponse(trang_chinh(ai, loi=ly_do), 400, headers=H)
             return RedirectResponse(DUONG + "?lop=1", 303)
-        if hv not in {h["id"] for h in kho.ds_ho_so(ai["chu"])}:
-            return HTMLResponse(trang_chinh(ai, loi="Hồ sơ không thuộc tài khoản này."), 400, headers=H)
+        try:
+            kho.con_cua(hv, ghi=True)                 # cửa chung cách ly gia đình: con nhà khác = ID không có
+        except kho.KhongThay as e:
+            return HTMLResponse(trang_chinh(ai, loi=str(e)), 400, headers=H)
         d, _doi, bao = mcp_hoc.chon_khoa(hv, str(f.get("ma", "")))     # khoá của ĐÚNG bé đó; bé đang học giữ nguyên
         if not d:
             return HTMLResponse(trang_chinh(ai, loi=bao), 400, headers=H)
