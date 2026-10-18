@@ -1,8 +1,8 @@
 # dulich-mvp (AiiRob) — học qua AI của chính người học, máy chủ không tốn token AI
 
 **Từ 08/10/2026 (#153): máy chủ KHÔNG gọi AI nào** — không LLM, không TTS, không STT, không khoá API
-trả phí. Học viên học bằng ChatGPT / Claude… của CHÍNH HỌ qua MCP (`/mcp`, plugin AiiRob); giáo viên
-soạn bằng AI của họ qua `/mcp-soan`. Web chỉ còn: landing, chọn giáo trình, `/admin` (soạn tay,
+trả phí. Các con (học sinh từ 13 tuổi) học bằng ChatGPT / Claude… của gia đình qua MCP (`/mcp`, plugin AiiRob); giáo viên
+soạn bằng AI của họ qua `/mcp-soan`. Web chỉ còn: landing, trang phụ huynh, `/admin` (soạn tay,
 duyệt, tiến độ — không nút gọi AI), `/giao-vien`. Máy chủ giữ nội dung, chấm khớp chuỗi / chấm theo
 mã, tiến độ, Leitner, quyền.
 
@@ -61,14 +61,15 @@ Sinh bài, Hâm nóng, Chạy thử, Dịch LLM, `/admin/do` đã gỡ): soạn 
 giáo viên) từ ChatGPT / Claude Code; trang `/giao-vien` (chỉ đọc lớp + tạo khoá API cho Claude
 Code). Chi tiết: `docs/giao-vien.md`.
 
-**Học viên**:
-- Học bằng AI của chính mình (ChatGPT + plugin AiiRob, hoặc client MCP khác): đăng nhập tài khoản + mật
-  khẩu (hoặc mã), chọn khoá trong trò chuyện (`select_course`) hoặc ở trang web `/chon-khoa`; học bài nói
+**Phụ huynh và các con** (Thanh 18/10 tối: không còn vai Học viên):
+- Phụ huynh tự đăng ký (email/SĐT + mật khẩu, Google, Facebook — `/dang-nhap` hoặc ngay màn kết nối ChatGPT/Claude),
+  thêm tên các con (mỗi con một hồ sơ, không đăng nhập), nhập mã lớp cho từng con ở `/phu-huynh`. Đầu mỗi cuộc trò
+  chuyện `choose_learner` hiện thẻ tên để con bấm chọn. Chọn khoá trong trò chuyện (`select_course`) hoặc ở `/phu-huynh`; học bài nói
   (`start_lesson` → `check_answer` → `save_progress`), ôn câu đến hạn (`start_review`), xếp loại
   (`placement_start` / `placement_answer`), AI tự chấm buổi theo rubric rồi nộp (`submit_session_review`);
   khoá kiến thức hiện thành trang học tương tác. Chi tiết: `chatgpt/README.md`, `docs/trang-hoc.md`.
 
-Bài ở trạng thái `nhap` không tới học viên.
+Bài ở trạng thái `nhap` không tới người học.
 
 ## Không gọi AI
 
@@ -81,7 +82,7 @@ còn dùng cho Redis REST và đọc CIMD của OAuth.
 
 | file | việc |
 |---|---|
-| `server.py` | backend DUY NHẤT, ứng dụng ASGI (Starlette): landing, `/chon-khoa`, `/admin` + `/ws-admin`, `/mcp` + `/mcp-soan` + OAuth, `/giao-vien`. Chạy bằng uvicorn trên máy, hoặc trên Vercel qua `api/index.py` |
+| `server.py` | backend DUY NHẤT, ứng dụng ASGI (Starlette): landing, `/dang-nhap`, `/phu-huynh`, `/admin` + `/ws-admin`, `/mcp` + `/mcp-soan` + OAuth, `/giao-vien`. Chạy bằng uvicorn trên máy, hoặc trên Vercel qua `api/index.py` |
 | `ca_tinh.py` | hàm THUẦN tách từ `engine.py` cũ: `chuan` (chuẩn hoá để khớp chuỗi), xưng hô, nhận diện khoá trẻ em, `ca_tinh_tu_sp`, `RUBRIC_MAC_DINH` |
 | `kho.py` | dữ liệu: sản phẩm, bản ghim, tiến độ, học viên + mã + quyền, tài khoản, giáo viên, lớp, nhóm L1, cảnh báo, trang đã dựng, cấu hình; `seed()` |
 | `luu_tru.py` | tầng lưu dưới `kho.py`: file JSON (mặc định) hoặc Redis REST (`DULICH_KHO=redis`) |
@@ -101,8 +102,8 @@ còn dùng cho Redis REST và đọc CIMD của OAuth.
 | `admin_kt.py` | lệnh `/ws-admin` của khoá kiến thức, phương pháp, lớp, giáo viên, tài khoản, duyệt trang |
 | `so_lieu_kt.py` | số đo khoá kiến thức theo phần / phương pháp / ngôn ngữ; tiến độ lớp |
 | `tham_dinh.py` | thẩm định trước khi xuất bản: tiêu chí cố định + kiểm tự động, gắn phiên bản |
-| `oauth.py`, `trang_oauth.py` | máy chủ OAuth 2.1 tự làm, không trạng thái (JWT ký `BI_MAT`): tài khoản + mật khẩu, hoặc mã học viên / lớp / giáo viên; khoá API giáo viên |
-| `mcp_hoc.py` | tool học viên: `get_profile`, `list_lessons`, `start_lesson` (bài nói trả `mo_buoi` lời chào; không `lesson` thì chọn bài gần nhất, kèm `bai_khac`), `get_step`, `check_answer` (nhận `learner_said` hoặc `answer`; bài nói trả `goi_y`/`moi_noi_lai`/`loi_khop` khi sai, `khen` khi đúng), `save_progress` (`idempotency_key` tuỳ chọn) + tool app `render_page`, `submit_checkpoint`, `report_content`, `show_progress` (trang hồ sơ tiến độ `widget/tien_do.html`, #121) |
+| `oauth.py`, `trang_oauth.py` | máy chủ OAuth 2.1 tự làm, không trạng thái (JWT ký `BI_MAT`): email/SĐT/tên đăng nhập + mật khẩu, đăng ký phụ huynh, mã giáo viên; khoá API giáo viên (Google/Facebook: `dang_nhap_mxh.py`) |
+| `mcp_hoc.py` | tool học: `choose_learner` (thẻ chọn con, widget `widget/chon_con.html`), `get_profile`, `list_lessons`, `start_lesson` (bài nói trả `mo_buoi` lời chào; không `lesson` thì chọn bài gần nhất, kèm `bai_khac`), `get_step`, `check_answer` (nhận `learner_said` hoặc `answer`; bài nói trả `goi_y`/`moi_noi_lai`/`loi_khop` khi sai, `khen` khi đúng), `save_progress` (`idempotency_key` tuỳ chọn) + tool app `render_page`, `submit_checkpoint`, `report_content`, `show_progress` (trang hồ sơ tiến độ `widget/tien_do.html`, #121) |
 | `mcp_soan.py` | tool soạn bài (16 tool, bảng ở `docs/giao-vien.md`); server này mang cả tool học viên ⇒ bộ hợp nhất 26 tool phục vụ cả `/mcp` lẫn `/mcp-soan` |
 | `trang_phu.py` | trang không JS: `/quyen-rieng-tu`, `/dieu-khoan`, `/giao-vien` |
 | `admin.html` | trang quản trị (các tab liệt kê ở mục "Ba vai") |
@@ -131,13 +132,13 @@ còn dùng cho Redis REST và đọc CIMD của OAuth.
 ## HTTP
 
 Luôn có: `/` = `/gioi-thieu` (landing page tĩnh `gioi_thieu.html`) · `/hoc`, `/v/<mã>` (link cũ của trang
-học giọng nói đã gỡ → 302 về `/chon-khoa`, hoặc `/` khi không có OAuth) · `/admin` · `POST /admin/dang-nhap` ·
+học giọng nói đã gỡ → 302 về `/phu-huynh`, hoặc `/` khi không có OAuth) · `/admin` · `POST /admin/dang-nhap` ·
 `/admin/widget` · `/tokens.css` · `/healthz` · `/healthz/tep` (gói có widget + khoá mẫu không) ·
 `/quyen-rieng-tu` · `/dieu-khoan` · WebSocket `/ws-admin`.
 
 Khi có `BASE_URL` + `BI_MAT`: `/.well-known/oauth-protected-resource[/mcp|/mcp-soan]` ·
-`/.well-known/oauth-authorization-server` · `POST /register` (DCR) · `/authorize` · `/chon-khoa` (GET/POST) · `POST /ma/kiem`
-· `POST /nho-ma` · `POST /token` · `/mcp` · `/mcp-soan` · `/giao-vien` · `POST /giao-vien/khoa-api`
+`/.well-known/oauth-authorization-server` · `POST /register` (DCR) · `/authorize` (đăng nhập + đăng ký phụ huynh) · `/dang-nhap`
+· `/dang-nhap/google|facebook[/ve]` (bật theo env) · `/phu-huynh` · `/chon-khoa` (chuyển về `/phu-huynh`) · `POST /token` · `/mcp` · `/mcp-soan` · `/giao-vien` · `POST /giao-vien/khoa-api`
 · `/giao-vien/thoat`.
 
 ## Giao thức admin (`ws://127.0.0.1:8877/ws-admin`)
@@ -219,7 +220,7 @@ Mặc định `{"bot":"mình","hoc_vien":"bạn"}` (giữ nguyên chữ và cach
 (đổi câu, câu đệm, nhắc, tạm nghỉ, sai lần hai, đọc chậm, tự qua câu, ôn lại) và trong `prompt_sinh` /
 `prompt_du_phong` / `prompt_phan_loai` / `soan.prompt_soan`. `prompt_sinh` và `prompt_du_phong` còn nhận
 các khối L1+L2 đã ghép `ROLE`, `TONE`, `LANGUAGE_POLICY`, `HARD_CONSTRAINTS`, `SAFETY` (không `SCOPE`,
-không `OUTPUT_CONTRACT`). `doi_tuong` hoặc khối ROLE/TONE/OBJECTIVE nói tới trẻ nhỏ (≤ 12 tuổi,
+không `OUTPUT_CONTRACT`). `doi_tuong` hoặc khối ROLE/TONE/OBJECTIVE nói tới người học nhỏ tuổi (
 "bé", "trẻ em", "mầm non"…) thì lời khen/sửa do LLM sinh bị nhắc giữ ≤ 12 từ tiếng Việt. Admin sửa ở
 màn sản phẩm luyện nói → thẻ **Xưng hô**.
 

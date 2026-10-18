@@ -666,8 +666,8 @@
     <button class="nav" id="tCho"><svg aria-hidden="true"><use href="#i-cho"/></svg>Chờ duyệt<span class="dem" id="choDem" hidden></span></button>
     <button class="nav" id="tNh"><svg aria-hidden="true"><use href="#i-nh"/></svg>Nhóm sản phẩm (L1)</button>
     <button class="nav" id="tPp"><svg aria-hidden="true"><use href="#i-pp"/></svg>Phương pháp học</button>
-    <div class="nav-nhom">Học viên</div>
-    <button class="nav" id="tTd"><svg aria-hidden="true"><use href="#i-td"/></svg>Tiến độ học viên</button>
+    <div class="nav-nhom">Người học</div>
+    <button class="nav" id="tTd"><svg aria-hidden="true"><use href="#i-td"/></svg>Tiến độ các con</button>
     <button class="nav" id="tQu"><svg aria-hidden="true"><use href="#i-qu"/></svg>Quyền truy cập</button>
     <button class="nav" id="tLop"><svg aria-hidden="true"><use href="#i-lop"/></svg>Lớp và giáo viên</button>
     <button class="nav" id="tTk"><svg aria-hidden="true"><use href="#i-tk"/></svg>Tài khoản</button>
@@ -837,7 +837,7 @@
                   <div><label for="fXhBot">Bot tự xưng</label><input id="fXhBot" maxlength="20" spellcheck="false" placeholder="mình" aria-describedby="fXhGy"></div>
                   <div><label for="fXhHv">Gọi học viên là</label><input id="fXhHv" maxlength="20" spellcheck="false" placeholder="bạn" aria-describedby="fXhGy"></div>
                 </div>
-                <div class="goi-y" id="fXhGy">Dùng trong lời chào, lời khen, gợi ý sửa mà trợ lý AI của học viên đọc ra. Ví dụ bé nhỏ: «cô» / «con». Để trống = «mình» / «bạn».</div>
+                <div class="goi-y" id="fXhGy">Dùng trong lời chào, lời khen, gợi ý sửa mà trợ lý AI của học viên đọc ra. Ví dụ: «cô» / «con». Để trống = «mình» / «bạn».</div>
               </div>
 
               <div class="the">
@@ -940,8 +940,8 @@
         <div class="the">
           <div class="the-dau"><h3>Người học</h3></div>
           <div class="ghi-chu">
-            <span>Học viên và các con trong tài khoản phụ huynh. Tạo người học mới ở mục <b>Tài khoản</b> (tên đăng nhập +
-            mật khẩu) — mã học viên đã bỏ. Bấm tên bài để cấp hoặc bỏ quyền; quyền của phụ huynh dùng chung cho các con.
+            <span>Phụ huynh và các con trong tài khoản phụ huynh (không còn vai Học viên). Phụ huynh tự đăng ký và tự thêm con;
+            mã học viên đã bỏ. Bấm tên bài để cấp hoặc bỏ quyền; quyền của phụ huynh dùng chung cho các con.
             Bấm tên <b>lớp</b> để gắn người học vào lớp — giáo viên lớp đó thấy tiến độ.</span>
           </div>
           <div class="bang-cc">
@@ -987,7 +987,7 @@
           <div id="lopHvKhu"></div>
         </div>
         <details class="the" id="dTaoLop">
-          <summary class="tom-tat"><svg class="mui" aria-hidden="true"><use href="#i-mui"/></svg><h3>Tạo lớp mới</h3><span class="phu">học viên tự vào bằng mã lớp + tên ở bước đăng nhập ChatGPT, được cấp quyền các khoá của lớp</span></summary>
+          <summary class="tom-tat"><svg class="mui" aria-hidden="true"><use href="#i-mui"/></svg><h3>Tạo lớp mới</h3><span class="phu">phụ huynh nhập mã lớp cho từng con ở /phu-huynh — con vào lớp, được các khoá của lớp</span></summary>
           <div class="o-kt">
             <div class="rong2-kt"><label for="lopTen">Tên lớp</label><input id="lopTen" maxlength="80" placeholder="Tài chính K1 — sáng thứ Bảy"></div>
             <div><label for="lopCho">Số chỗ</label><input id="lopCho" type="number" min="1" max="5000" value="30"></div>
@@ -1017,10 +1017,10 @@
       <div id="khungTk" hidden>
         <div class="the">
           <div class="the-dau"><h3>Tạo tài khoản</h3><span class="phu">tên đăng nhập + mật khẩu; hệ thống tự nhận loại khi đăng nhập</span></div>
-          <div class="ghi-chu" style="margin:0 0 var(--s3)"><span>Học viên, phụ huynh và giáo viên dùng chung app AiiRob trong ChatGPT/Claude; đăng nhập bằng tài khoản này, hệ thống tự nhận loại. Phụ huynh không học — phụ huynh tự thêm các con (mỗi con một hồ sơ) ở trang /phu-huynh.</span></div>
+          <div class="ghi-chu" style="margin:0 0 var(--s3)"><span>Phụ huynh TỰ đăng ký (email, SĐT, Google, Facebook) ở /dang-nhap hoặc ngay khi kết nối ChatGPT/Claude — không còn vai Học viên, con là hồ sơ trong tài khoản phụ huynh. Ở đây chủ yếu tạo tài khoản Giáo viên; tạo Phụ huynh khi cần giúp.</span></div>
           <div class="o-kt tk-o">
-            <div><label for="tkTen">Tên đăng nhập</label><input id="tkTen" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="be.an"></div>
-            <div><label for="tkHienTen">Tên hiển thị</label><input id="tkHienTen" maxlength="60" autocomplete="off" placeholder="Bé An"></div>
+            <div><label for="tkTen">Tên đăng nhập / email / SĐT</label><input id="tkTen" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="co.lan hoặc ten@gmail.com"></div>
+            <div><label for="tkHienTen">Tên hiển thị</label><input id="tkHienTen" maxlength="60" autocomplete="off" placeholder="Cô Lan"></div>
             <div class="rong2-kt"><label for="tkMk">Mật khẩu (từ 6 ký tự)</label>
               <div class="o-mk"><input id="tkMk" type="password" minlength="6" autocomplete="new-password" aria-describedby="tkMkGy">
                 <button type="button" id="bTkHien" aria-pressed="false" aria-label="Hiện mật khẩu" title="Hiện mật khẩu"><svg id="tkMat" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path id="tkGach" d="m4 4 16 16" hidden/></svg></button></div>
@@ -1028,16 +1028,15 @@
           </div>
           <fieldset class="nhom-o"><legend>Loại</legend>
             <div class="hang">
-              <label class="chip-chon"><input type="radio" name="tkVai" value="hoc_vien" checked><span>Học viên</span></label>
-              <label class="chip-chon"><input type="radio" name="tkVai" value="phu_huynh"><span>Phụ huynh</span></label>
+              <label class="chip-chon"><input type="radio" name="tkVai" value="phu_huynh" checked><span>Phụ huynh</span></label>
               <label class="chip-chon"><input type="radio" name="tkVai" value="giao_vien"><span>Giáo viên</span></label>
             </div>
           </fieldset>
           <fieldset class="nhom-o" id="tkQuyenKhu" hidden><legend>Quyền của giáo viên</legend><div id="tkQuyenTao"></div></fieldset>
           <div class="o-kt" style="margin-top:var(--s3)">
-            <div class="rong2-kt"><label for="tkNoiVoi">Gắn với người có sẵn (tuỳ chọn)</label><input id="tkNoiVoi" maxlength="64" autocomplete="off" spellcheck="false" placeholder="hv-abc123 hoặc mã giáo viên"></div>
+            <div class="rong2-kt"><label for="tkNoiVoi">Gắn với người có sẵn (tuỳ chọn)</label><input id="tkNoiVoi" maxlength="64" autocomplete="off" spellcheck="false" placeholder="ID phụ huynh hv-abc123 hoặc mã giáo viên"></div>
           </div>
-          <div class="ghi-chu" style="margin:var(--s2) 0 0"><span>Để trống thì tạo người mới. Nhập ID học viên có sẵn (ví dụ hv-abc123) hoặc mã giáo viên có sẵn để tài khoản này giữ nguyên tiến độ và quyền của người đó.</span></div>
+          <div class="ghi-chu" style="margin:var(--s2) 0 0"><span>Để trống thì tạo người mới. Nhập ID phụ huynh có sẵn (ví dụ hv-abc123) hoặc mã giáo viên có sẵn để tài khoản này giữ nguyên tiến độ và quyền của người đó.</span></div>
           <div class="hang" style="margin-top:var(--s3)"><button class="chinh" id="bTaoTk">Tạo tài khoản</button></div>
         </div>
         <div class="the">
@@ -1055,7 +1054,7 @@
           <div class="ghi-chu" style="margin:var(--s3) 0 0"><span>Tắt (mặc định): không chặn ai, trang /thanh-toan ghi «sắp mở». Bật: người học hết dùng thử và hết hạn thì trợ lý AI không mở bài mới (vẫn xem tiến độ), kèm link gia hạn. Người học có sẵn trước ngày bật được thêm số ngày ân hạn tính từ ngày bật.</span></div>
         </div>
         <div class="the">
-          <div class="the-dau"><h3>Giá và dùng thử</h3><span class="phu">gói tháng cho TỪNG CON, phụ huynh trả; học viên tự học hiện có được ân hạn</span></div>
+          <div class="the-dau"><h3>Giá và dùng thử</h3><span class="phu">gói tháng cho TỪNG CON, phụ huynh trả</span></div>
           <div class="o-kt">
             <div><label for="ttGia">Giá / tháng (đ)</label><input id="ttGia" type="number" min="0" step="1000" inputmode="numeric" placeholder="vd 199000"></div>
             <div><label for="ttThu">Dùng thử (ngày)</label><input id="ttThu" type="number" min="0" max="365" step="1"></div>
@@ -4912,7 +4911,7 @@
   // Mật khẩu chỉ nằm trong ô nhập, xoá ngay khi gửi xong; không localStorage, không log.
   var tkUi = { ds: [], quyenGv: {}, quyenTao: ["soan", "dich"], cho: false };
   var TK_VAI = { hoc_vien: ["học viên", "xb"], phu_huynh: ["phụ huynh", "cd"], giao_vien: ["giáo viên", "sy"] };
-  function tkVaiChon() { var r = document.querySelector('input[name="tkVai"]:checked'); return r ? r.value : "hoc_vien"; }
+  function tkVaiChon() { var r = document.querySelector('input[name="tkVai"]:checked'); return r ? r.value : "phu_huynh"; }
   function nhanTkDs(m) {
     tkUi.ds = m.ds || [];
     if (m.quyen_gv) tkUi.quyenGv = m.quyen_gv;
@@ -4958,15 +4957,6 @@
       oTd(tr, mo ? nhanNh("hoạt động", "xb") : nhanNh("đã khoá", "hg"));
       oTd(tr, ngayTk(t.tao_luc), "mo");
       var h = tao("div", "hang");
-      if (t.vai === "hoc_vien" || t.vai === "phu_huynh") {
-        var sang = t.vai === "hoc_vien" ? "phu_huynh" : "hoc_vien";
-        h.appendChild(nutB(sang === "phu_huynh" ? "Đổi sang phụ huynh" : "Đổi sang học viên", "nho", function () {
-          xacNhan({ tieu: "Đổi «" + t.ten_dang_nhap + "» sang " + (sang === "phu_huynh" ? "phụ huynh" : "học viên") + "?",
-            noi: sang === "phu_huynh" ? ["Phụ huynh không học; tiến độ học của chính tài khoản này được giữ nhưng ẩn.", "Kết nối ChatGPT/Claude đang có không bị đăng xuất."]
-              : ["Tài khoản thành một người học; các con (nếu có) vẫn giữ hồ sơ nhưng không hiện.", "Kết nối ChatGPT/Claude đang có không bị đăng xuất."],
-            ok: "Đổi loại" }, function () { guiWs({ type: "tk_loai", ten_dang_nhap: t.ten_dang_nhap, loai: sang }); });
-        }));
-      }
       h.appendChild(nutB("Đặt lại mật khẩu", "nho", function () {
         xacNhan({ tieu: "Đặt lại mật khẩu «" + t.ten_dang_nhap + "»", noi: "Mọi kết nối cũ của tài khoản này sẽ phải đăng nhập lại.",
           nhap: { nhan: "Mật khẩu mới (từ 6 ký tự)", kieu: "password", batBuoc: true, toiThieu: 6 }, ok: "Đặt lại mật khẩu", kieu: "nguy" },

@@ -20,7 +20,15 @@ def _admin(tc):
 
 # ---------------------------------------------------------------- L2: mã lớp
 
-def test_hoc_vien_tu_vao_lop_bang_ma_lop(ung_dung_kt):
+def _ph_con(ten_ph, ten_con):
+    chu = kho.tao_hv(ten_ph)["id"]
+    return chu, kho.them_ho_so(chu, ten_con)["id"]
+
+
+def test_phu_huynh_nhap_ma_lop_cho_con(ung_dung_kt):
+    """Thanh 18/10 tối: không còn «học viên tự vào lớp bằng mã lớp» — phụ huynh đăng ký ngay trong luồng ChatGPT, thêm
+    con, rồi nhập mã lớp cho TỪNG con ở /phu-huynh: con vào lớp, được các khoá của lớp, ăn đúng một chỗ."""
+    from starlette.testclient import TestClient
     lop = kho.tao_lop("Lớp tài chính K1", ["TC-CB"], so_cho=2, han="2099-12-31")
     kho.ghi_cau_hinh({"siet_quyen": True})
 
@@ -30,86 +38,64 @@ def test_hoc_vien_tu_vao_lop_bang_ma_lop(ung_dung_kt):
             ver, chal = pkce()
             q = _q(cid, chal)
             r = await c.get("/authorize", params=q)
-            assert "mã lớp" in r.text and "/quyen-rieng-tu" in r.text and "Mã học viên" not in r.text
-            tk = {"ten_dn": "be.an", "mat_khau": "matkhau-an"}
-            r = await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": "ZZZZ-ZZZZ", "ten": "An", **tk})
-            assert r.status_code == 400 and "Mã lớp không đúng" in r.text
-            r = await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": lop["ma"], "ten": "An",
-                                                 "ten_dn": "Có Dấu", "mat_khau": "matkhau-an"})
-            assert r.status_code == 400 and "Tên đăng nhập" in r.text and kho.doc_lop(lop["ma"])["da_dung"] == 0   # chưa ăn chỗ
-            r = await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": lop["ma"].lower(), "ten": "Bé An", **tk})
-            assert r.status_code == 200 and "bạn đã vào lớp" in r.text and "dulich_hv" in r.headers["set-cookie"]
-            hv = kho.hv_cua_lop(lop["ma"])[0]
-            # thấy TÊN ĐĂNG NHẬP vừa đặt (mã học viên bỏ hẳn 18/10); đăng nhập lại bằng tài khoản đó được
-            assert hv["ten"] == "Bé An" and "be.an" in r.text and hv["ma"] not in r.text
-            assert kho.dang_nhap_tk("be.an", "matkhau-an")["hv"] == hv["id"]
-            r2 = await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": lop["ma"], "ten": "Khác", **tk})
-            assert r2.status_code == 400 and "đã có người dùng" in r2.text      # tên đăng nhập trùng
-            url = urllib.parse.unquote(r.text.split('class="nut" href="')[1].split('"')[0]).replace("&amp;", "&")
-            tham = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
-            assert url.startswith(RU) and tham["state"] == "st-1" and tham["iss"] == GOC
+            assert "mã lớp" not in r.text.lower() and "Đăng ký phụ huynh" in r.text and "/quyen-rieng-tu" in r.text
+            r = await c.post("/authorize", data={**q, "buoc": "dang_ky", "ten": "Chị Mai", "dinh_danh": "Mai@Gmail.com",
+                                                 "mat_khau": "matkhau-mai"}, follow_redirects=False)
+            assert r.status_code == 302 and r.headers["location"].startswith(RU)
+            tham = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))
             r = await c.post("/token", data={"grant_type": "authorization_code", "code": tham["code"], "client_id": cid,
                                              "redirect_uri": RU, "code_verifier": ver, "resource": GOC + "/mcp"})
             tok = r.json()["access_token"]
+            r = await tool(c, tok, "add_learner", {"name": "An"})
+            assert not r.get("isError")
+            assert (await tool(c, tok, "list_lessons"))["structuredContent"]["bai"] == []   # siết quyền, chưa vào lớp
+            return tok
+    tok = chay(f())
+    chu = kho.doc_tk("mai@gmail.com")["hv"]
+    an = kho.ds_ho_so(chu)[0]["id"]
+    with TestClient(ung_dung_kt, base_url="https://testserver") as tc:
+        tc.post("/phu-huynh", data={"buoc": "tk", "ten_dn": "mai@gmail.com", "mat_khau": "matkhau-mai"})
+        assert "Nhập mã lớp cho An" in tc.get("/phu-huynh").text
+        r = tc.post("/phu-huynh", data={"buoc": "lop", "hv": an, "ma_lop": "ZZZZ-ZZZZ"})
+        assert r.status_code == 400 and "Mã lớp không đúng" in r.text
+        r = tc.post("/phu-huynh", data={"buoc": "lop", "hv": "hv-khac", "ma_lop": lop["ma"]})
+        assert r.status_code == 400 and kho.doc_lop(lop["ma"])["da_dung"] == 0
+        r = tc.post("/phu-huynh", data={"buoc": "lop", "hv": an, "ma_lop": lop["ma"].lower()}, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == "/phu-huynh?lop=1"
+        assert "Lớp: Lớp tài chính K1" in tc.get("/phu-huynh?lop=1").text
+        tc.post("/phu-huynh", data={"buoc": "lop", "hv": an, "ma_lop": lop["ma"]})              # nhập lại: không ăn thêm chỗ
+        assert kho.doc_lop(lop["ma"])["da_dung"] == 1 and [d["id"] for d in kho.hv_cua_lop(lop["ma"])] == [an]
+
+    async def g():
+        async with khach(ung_dung_kt) as c:
             bai = (await tool(c, tok, "list_lessons"))["structuredContent"]["bai"]
-            assert [b["ma"] for b in bai] == ["TC-CB"]                          # quyền theo lớp, siết quyền đang bật
-            # L4: học bằng tiếng Anh một lần → lần sau list_lessons nhớ
+            assert [b["ma"] for b in bai] == ["TC-CB"]                      # quyền theo lớp, siết quyền đang bật
             await tool(c, tok, "get_step", {"lesson": "TC-CB", "lang": "en-US"})
             assert (await tool(c, tok, "list_lessons"))["structuredContent"]["ngon_ngu_ua_dung"] == "en"
-            # hết chỗ, lớp đóng
-            r = await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": lop["ma"], "ten": "Bình",
-                                                 "ten_dn": "binh", "mat_khau": "matkhau-b"})
-            assert r.status_code == 200
-            r = await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": lop["ma"], "ten": "Chi",
-                                                 "ten_dn": "chi", "mat_khau": "matkhau-c"})
-            assert r.status_code == 400 and "đủ chỗ" in r.text and not kho.doc_tk("chi")
-            kho.sua_lop(lop["ma"], trang_thai="dong")
-            r = await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": lop["ma"], "ten": "Dũng",
-                                                 "ten_dn": "dung", "mat_khau": "matkhau-d"})
-            assert "đóng đăng ký" in r.text
-    chay(f())
+    chay(g())
+    _c2, b = _ph_con("Mẹ Bình", "Bình")
+    _c3, ch = _ph_con("Mẹ Chi", "Chi")
+    assert kho.con_vao_lop(_c2, b, lop["ma"])[0]
+    assert kho.con_vao_lop(_c3, ch, lop["ma"]) == (None, "Lớp đã đủ chỗ")
+    kho.sua_lop(lop["ma"], trang_thai="dong")
+    _c4, d = _ph_con("Mẹ Dũng", "Dũng")
+    assert kho.con_vao_lop(_c4, d, lop["ma"]) == (None, "Lớp đã đóng đăng ký")
+    assert kho.con_vao_lop(_c4, b, lop["ma"]) == (None, "Hồ sơ không thuộc tài khoản này")
 
 
 def test_dem_cho_nguyen_tu_khi_hai_nguoi_cung_bam(ung_dung_kt):
     lop = kho.tao_lop("Lớp một chỗ", ["TC-CB"], so_cho=1)
-    kq = [kho.vao_lop(lop["ma"], f"Người {i}") for i in range(3)]
+    kq = [kho.con_vao_lop(*_ph_con(f"PH {i}", f"Con {i}"), lop["ma"]) for i in range(3)]
     d = kho.doc_lop(lop["ma"])
     assert sum(1 for hv, _ in kq if hv) == 1 and d["da_dung"] == 1 and d["tu_choi"] == 2
     kho.sua_lop(lop["ma"], so_cho=2)                 # #149: nâng 1 chỗ là vào được ngay 1 người
-    assert kho.vao_lop(lop["ma"], "Người mới")[0]
-
-
-def test_bam_dup_vao_lop_khong_tao_hai_hoc_vien(ung_dung_kt):
-    # #48: cùng mã `lan` của form gửi hai lần → đúng một học viên, đếm chỗ tăng 1
-    lop = kho.tao_lop("Lớp bấm đúp", ["TC-CB"], so_cho=5)
-    a, _ = kho.vao_lop(lop["ma"], "Bé An", lan="lan-mot")
-    b, _ = kho.vao_lop(lop["ma"], "Bé An", lan="lan-mot")
-    assert a and b and a["id"] == b["id"] and a["ma"] == b["ma"]
-    assert len(kho.hv_cua_lop(lop["ma"])) == 1 and kho.doc_lop(lop["ma"])["da_dung"] == 1
-    c, _ = kho.vao_lop(lop["ma"], "Bé An", lan="lan-hai")              # form mới = người mới, đúng ý
-    assert c["id"] != a["id"]
-
-    async def f():
-        async with khach(ung_dung_kt) as cl:
-            cid = (await dang_ky(cl)).json()["client_id"]
-            q = _q(cid, pkce()[1])
-            trang = (await cl.get("/authorize", params=q)).text
-            lan = trang.split('name="lan" value="')[1].split('"')[0]
-            assert lan != (await cl.get("/authorize", params=q)).text.split('name="lan" value="')[1].split('"')[0]
-            du = {**q, "buoc": "lop", "ma_lop": lop["ma"], "ten": "Chị Lan", "lan": lan, "ten_dn": "chi.lan",
-                  "mat_khau": "matkhau-lan"}
-            r1, r2 = await cl.post("/authorize", data=du), await cl.post("/authorize", data=du)
-            assert r1.status_code == r2.status_code == 200
-            ten = [d for d in kho.hv_cua_lop(lop["ma"]) if d["ten"] == "Chị Lan"]
-            assert len(ten) == 1 and "chi.lan" in r1.text and "chi.lan" in r2.text
-            assert kho.doc_tk("chi.lan")["hv"] == ten[0]["id"]
-    chay(f())
+    assert kho.con_vao_lop(*_ph_con("PH mới", "Con mới"), lop["ma"])[0]
 
 
 def _form(trang: str, buoc: str) -> str:
     """Khối HTML của form có `buoc` đó, kèm thẻ `details` bao nó (nếu có)."""
     i = trang.index(f'name="buoc" value="{buoc}"')
-    dau = trang.rfind("<details", 0, i) if buoc in ("ma", "lop") else trang.rfind("<form", 0, i)
+    dau = trang.rfind("<details", 0, i) if buoc in ("ma", "dang_ky") else trang.rfind("<form", 0, i)
     return trang[dau:trang.index("</form>", i)]
 
 
@@ -128,20 +114,21 @@ def test_loi_dang_nhap_nam_trong_dung_form_va_giu_gia_tri(ung_dung_kt):
             assert k.startswith("<details open>") and 'value="ZZZZZ-ZZZZZ"' in k and 'id="loi-ma"' in k
             assert 'aria-describedby="loi-ma" autofocus' in k and t.count("autofocus") == 1
 
-            t = (await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": "QQQQ-QQQQ", "ten": "Bé Na",
-                                                  "lan": "x"})).text
-            k = _form(t, "lop")
-            assert k.startswith("<details open>") and 'value="QQQQ-QQQQ"' in k and 'value="Bé Na"' in k
-            assert 'id="ma_lop"' in k and t.count("autofocus") == 1 and "Mã lớp không đúng" in k
-            assert "Mã lớp không đúng" not in _form(t, "tk")
+            t = (await c.post("/authorize", data={**q, "buoc": "dang_ky", "ten": "Chị Na", "dinh_danh": "khong-phai-email",
+                                                  "mat_khau": "matkhau1"})).text
+            k = _form(t, "dang_ky")
+            assert k.startswith("<details open>") and 'value="khong-phai-email"' in k and 'value="Chị Na"' in k
+            assert 'id="dk_dd"' in k and t.count("autofocus") == 1 and "Nhập email" in k
+            assert "Nhập email" not in _form(t, "tk")
 
-            t = (await c.post("/authorize", data={**q, "buoc": "lop", "ma_lop": lop["ma"], "ten": " "})).text
-            assert 'name="ten" type="text" required maxlength="60" autocomplete="name" placeholder="Ví dụ: Nguyễn Văn An" ' \
-                   'value=" " aria-invalid="true" aria-describedby="loi-lop" autofocus' in t
+            t = (await c.post("/authorize", data={**q, "buoc": "dang_ky", "ten": " ", "dinh_danh": "a@b.vn",
+                                                  "mat_khau": "matkhau1"})).text
+            assert 'name="ten" type="text" required maxlength="60" autocomplete="name" placeholder="Ví dụ: Nguyễn Thị Lan" ' \
+                   'value=" " aria-invalid="true" aria-describedby="loi-dk" autofocus' in t
 
             t = (await c.post("/authorize", data={**q, "buoc": "tk", "ten_dn": "khongco", "mat_khau": "x"})).text
             k = _form(t, "tk")
-            assert "Sai tên đăng nhập" in k and 'value="khongco"' in k
+            assert "Sai email/số điện thoại" in k and 'value="khongco"' in k
             assert 'autocomplete="current-password" placeholder="Nhập mật khẩu" aria-invalid="true" ' \
                    'aria-describedby="loi-tk" autofocus' in k
     chay(f())
@@ -149,28 +136,16 @@ def test_loi_dang_nhap_nam_trong_dung_form_va_giu_gia_tri(ung_dung_kt):
 
 def test_trang_giao_vien_giu_ten_dang_nhap_khi_sai(ung_dung_kt):
     from starlette.testclient import TestClient
-    kho.tao_tk("hv-mot", "matkhau1", "hoc_vien", "Học viên Một")
+    kho.tao_tk("hv-mot", "matkhau1", "phu_huynh", "Phụ huynh Một")
     with TestClient(ung_dung_kt, base_url="https://testserver") as tc:
         assert "autofocus" not in tc.get("/giao-vien").text
         t = tc.post("/giao-vien", data={"ten_dn": "hv-mot", "mat_khau": "sai-mat-khau"}).text
         assert "Sai tên đăng nhập hoặc mật khẩu giáo viên." in t and 'value="hv-mot"' in t
-        # tài khoản học viên ĐÚNG mật khẩu vào nhầm cửa giáo viên: tự chuyển sang trang học viên (Thanh 18/10)
+        # tài khoản phụ huynh ĐÚNG mật khẩu vào nhầm cửa giáo viên: tự chuyển sang trang phụ huynh (Thanh 18/10)
         r = tc.post("/giao-vien", data={"ten_dn": "hv-mot", "mat_khau": "matkhau1"}, follow_redirects=False)
-        assert r.status_code == 303 and r.headers["location"] == "/chon-khoa?nham=1"
+        assert r.status_code == 303 and r.headers["location"] == "/phu-huynh?nham=1"
         t = tc.post("/giao-vien", data={"ma": "SAIS-AISAI"}).text
         assert "Mã giáo viên không đúng." in t and "<details open>" in t
-
-
-def test_lan_khong_tra_nguoi_cu_khi_lech_lop_ten_va_lan_hong_khong_giu_dau(ung_dung_kt):
-    # #149: gửi lại cùng `lan` mà đổi tên = người mới; lượt hỏng (lớp đủ chỗ) không giữ dấu `lan`
-    lop = kho.tao_lop("Lớp lan", ["TC-CB"], so_cho=5)
-    a, _ = kho.vao_lop(lop["ma"], "Bé An", lan="lan-a")
-    b, _ = kho.vao_lop(lop["ma"], "Bé Bình", lan="lan-a")
-    assert a and b and a["id"] != b["id"] and b["ten"] == "Bé Bình"
-    day = kho.tao_lop("Lớp đầy", ["TC-CB"], so_cho=1)
-    assert kho.vao_lop(day["ma"], "Người một")[0]
-    assert kho.vao_lop(day["ma"], "Người hai", lan="lan-b") == (None, "Lớp đã đủ chỗ")
-    assert kho.vao_lop(day["ma"], "Người hai", lan="lan-b") == (None, "Lớp đã đủ chỗ")   # không phải "đang xử lý"
 
 
 def test_trang_dang_nhap_vong_3(ung_dung_kt):
@@ -178,7 +153,7 @@ def test_trang_dang_nhap_vong_3(ung_dung_kt):
     # #150 viền ô sai, placeholder không giả làm mã
     import oauth
     import luu_tru
-    kho.tao_tk("be.nho", "matkhau-nho", "hoc_vien", "Bé Nhớ")
+    kho.tao_tk("be.nho", "matkhau-nho", "phu_huynh", "Mẹ Nhớ")
 
     async def f():
         async with khach(ung_dung_kt) as c:
@@ -187,11 +162,11 @@ def test_trang_dang_nhap_vong_3(ung_dung_kt):
                 await c.post("/authorize", data={**q, "buoc": "ma", "ma": "ZZZZZ-ZZZZZ"})
             assert luu_tru.doc_so(f"sai_ma:ip:{oauth.bam(oauth.ip_cua(_Gia()))}") == 1
 
-            await c.post("/chon-khoa", data={"buoc": "tk", "ten_dn": "be.nho", "mat_khau": "matkhau-nho"})   # đặt cookie nhớ
+            await c.post("/phu-huynh", data={"buoc": "tk", "ten_dn": "be.nho", "mat_khau": "matkhau-nho"})   # đặt cookie nhớ
             for buoc, them in (("ma", {"ma": "ZZZZZ-ZZZZZ"}), ("tk", {"ten_dn": "khongco", "mat_khau": "x"}),
-                               ("lop", {"ma_lop": "QQQQ-QQQQ", "ten": "X"})):
+                               ("dang_ky", {"ten": "X", "dinh_danh": "sai", "mat_khau": "matkhau1"})):
                 t = (await c.post("/authorize", data={**q, "buoc": buoc, **them})).text
-                assert "Tiếp tục với tên Bé Nhớ" in t, buoc
+                assert "Tiếp tục với tên Mẹ Nhớ" in t, buoc
             assert "[hidden]{display:none!important}" in t and ".o[aria-invalid=true]{border-color" in t
             assert 'placeholder="ABCD' not in t
     chay(f())
@@ -244,14 +219,15 @@ def test_giao_vien_chi_xem_lop_duoc_giao_khong_thay_ma(ung_dung_kt):
     gv = kho.tao_gv("Cô Hoa")
     lop = kho.tao_lop("Lớp y tế", ["YT-01"], so_cho=10, giao_vien=[gv["ma"]])
     kho.tao_lop("Lớp khác", ["TC-CB"], so_cho=10)
-    hv, _ = kho.vao_lop(lop["ma"], "Ông Tư")
+    chu, con = _ph_con("Bà Tư", "Ông Tư")
+    hv, _ = kho.con_vao_lop(chu, con, lop["ma"])
     with TestClient(ung_dung_kt, base_url="https://testserver") as tc:
         assert "Mã giáo viên" in tc.get("/giao-vien").text
         assert tc.post("/giao-vien", data={"ma": "SAI-SAI"}, follow_redirects=False).status_code == 401
         r = tc.post("/giao-vien", data={"ma": gv["ma"].lower()}, follow_redirects=False)
         assert r.status_code == 303 and "samesite=strict" in r.headers["set-cookie"].lower()
         t = tc.get("/giao-vien").text
-        assert "Lớp y tế" in t and "Ông Tư" in t and "Lớp khác" not in t and hv["ma"] not in t
+        assert "Lớp y tế" in t and "Ông Tư" in t and "Lớp khác" not in t and "Bà Tư" not in t
         kho.dat_trang_thai_gv(gv["ma"], "khoa")
         assert "Mã giáo viên" in tc.get("/giao-vien").text                  # khoá là mất quyền ngay
         assert tc.get("/healthz/tep").json() == {"widget": True, "mau_kien_thuc": 3, "giaotrinh": True}
@@ -468,7 +444,7 @@ def test_thong_bao_admin_bang_tieng_viet_va_favicon(ung_dung_kt):
                 m = ws.receive_json()
             return m
         # khoá / mở tài khoản: không in mã thô «khoa» / «hoat_dong»
-        gui({"type": "tk_tao", "ten_dang_nhap": "be.an", "mat_khau": "matkhau1", "vai": "hoc_vien", "ten": "Bé An"})
+        gui({"type": "tk_tao", "ten_dang_nhap": "be.an", "mat_khau": "matkhau1", "vai": "phu_huynh", "ten": "Mẹ An"})
         t = gui({"type": "tk_trang_thai", "ten_dang_nhap": "be.an", "trang_thai": "khoa"})["text"]
         assert "Đã khoá tài khoản «be.an»" in t and "khoa" not in t.replace("khoá", "")
         t = gui({"type": "tk_trang_thai", "ten_dang_nhap": "be.an", "trang_thai": "hoat_dong"})["text"]

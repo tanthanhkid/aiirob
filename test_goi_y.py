@@ -19,7 +19,7 @@ def _luot(nut, nhan, ban=2):
 
 
 async def _who(c, hv):
-    tok = (await lay_token(c, kho.doc_hv(hv)["ma"]))[0]["access_token"]
+    tok = (await lay_token(c, hv))[0]["access_token"]
     r = await tool(c, tok, "who_am_i")
     assert not r.get("isError"), r
     return r["structuredContent"]
@@ -50,7 +50,7 @@ def test_hoc_vien_chua_hoc_bat_dau_khoa_dau(ung_dung):
     async def f():
         async with khach(ung_dung) as c:
             sc = await _who(c, hv)
-            assert sc["vai"] == "hoc_vien" and sc["ten"] == "Lan Anh" and "quyen" not in sc
+            assert sc["vai"] == "phu_huynh" and sc["ten"] == "Lan Anh" and "quyen" not in sc
             gy = sc["goi_y"]
             assert [g["viec"] for g in gy] == ["bat_dau", "bat_dau"]
             assert {g["lesson"] for g in gy} == {"EN-T", "EN-KS"}                  # bài nháp không có
@@ -124,7 +124,7 @@ def test_be_chi_mot_goi_y_xung_co_con(ung_dung):
             assert len(sc["goi_y"]) == 1 and sc["goi_y"][0]["lesson"] == "EN-BE"
             assert sc["goi_y"][0]["viec"] in ("hoc_tiep", "on_tap")
             assert sc["loi_mo"].startswith("Chào Bé Na! Cô với con") and sc["loi_mo"].endswith("nhé?")
-            assert "start_lesson" in sc["tiep_theo"] and "không bắt bé chọn" in sc["tiep_theo"]
+            assert "start_lesson" in sc["tiep_theo"] and "không bắt người học chọn" in sc["tiep_theo"]
             assert "list_lessons" in sc["tiep_theo"] and "ĐỦ tên" in sc["tiep_theo"]      # chọn khoá: đọc đủ tên, không bịa
     chay(f())
 
@@ -150,7 +150,7 @@ def test_hoc_vien_quyen_rong_khong_co_goi_y(ung_dung):
     async def f():
         async with khach(ung_dung) as c:
             sc = await _who(c, hv)
-            assert sc["vai"] == "hoc_vien" and sc["goi_y"] == []
+            assert sc["vai"] == "phu_huynh" and sc["goi_y"] == []
             assert "chưa thấy bài nào" in sc["loi_mo"] and "đừng gọi start_lesson" in sc["tiep_theo"]
     chay(f())
 

@@ -41,8 +41,8 @@ DOC = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hi
 GHI = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 META = {"securitySchemes": OAUTH}
 
-HUONG_DAN = """AiiRob — MỘT app cho cả học viên và giáo viên; vai do tài khoản đăng nhập quyết. Đầu cuộc trò chuyện gọi who_am_i. Tin nhắn đầu chỉ là lời chào hoặc mơ hồ («chào», «hi», «cô ơi», «alo»): gọi who_am_i, chào ngắn rồi HỎI NGAY loi_mo (goi_y[0], câu có/không; người lớn và giáo viên được nêu thêm tối đa 2 việc khác trong goi_y, bé chỉ MỘT việc, vào thẳng bài). Người dùng đồng ý («ừ», «ok», «dạ», «học đi») thì làm luôn, đừng hỏi lại.
-· HỌC VIÊN: """ + mcp_hoc.HUONG_DAN + """ Tool soạn bài (get_authoring_guide, create_course, save_course…) không dành cho học viên — đừng gọi.
+HUONG_DAN = """AiiRob — MỘT app cho cả phụ huynh (các con học) và giáo viên; vai do tài khoản đăng nhập quyết. Đầu cuộc trò chuyện gọi choose_learner (thẻ cho con bấm tên; giáo viên thì nó báo gọi who_am_i), rồi who_am_i. Tin nhắn đầu chỉ là lời chào hoặc mơ hồ («chào», «hi», «cô ơi», «alo»): gọi who_am_i, chào ngắn rồi HỎI NGAY loi_mo (goi_y[0], câu có/không; được nêu thêm tối đa 2 việc khác trong goi_y; goi_y chỉ có MỘT việc thì vào thẳng bài). Người dùng đồng ý («ừ», «ok», «dạ», «học đi») thì làm luôn, đừng hỏi lại.
+· PHỤ HUYNH / CON HỌC: """ + mcp_hoc.HUONG_DAN + """ Tool soạn bài (get_authoring_guide, create_course, save_course…) không dành cho người học — đừng gọi.
 · GIÁO VIÊN: soạn khoá theo quy trình dưới đây; các tool học (start_lesson, get_step, render_page…) chạy ở chế độ HỌC THỬ trên học viên thử của giáo viên. Giáo viên hỏi có khoá nào của mình: list_courses; muốn học thử / chọn khoá để học thử: list_lessons rồi đọc ĐỦ tên mọi khoá (không tự bịa, không bỏ bớt), họ nói tên khoá thì start_lesson(lesson=<tên hoặc mã>). Bài luyện nói chia BUỔI (S1..S8): học thử cũng đi đúng thứ tự các nút của buổi, hết S8 là hết buổi.
 
 Cổng soạn bài AiiRob cho giáo viên. Bạn (ChatGPT hoặc agent) soạn khoá học bằng chính mô hình của bạn; server kiểm, lưu, phân quyền và xuất bản.
@@ -246,14 +246,14 @@ def _luu_kich_ban(gv: dict, sp: dict, gt: dict, expected_rev: int | None, viec: 
 mcp = MCPServer(
     name="aiirob", instructions=HUONG_DAN, version="0.6.0", extensions=[mcp_hoc.apps],
     tools=[t for t in mcp_hoc.mcp._tool_manager.list_tools()
-           if t.name not in {"render_page", "submit_checkpoint", "report_content", "show_progress"}])
+           if t.name not in {"render_page", "submit_checkpoint", "report_content", "show_progress", "choose_learner"}])
 
 
 @mcp.tool(title="Tôi là ai",
-          description=("Who is signed in: role (hoc_vien = learner, giao_vien = teacher), display name, teacher "
-                       "permissions, goi_y (1-3 prioritized concrete next actions from real data; kids get one) and "
+          description=("Who is signed in: role (phu_huynh = parent account whose children learn, giao_vien = teacher), display name, teacher "
+                       "permissions, goi_y (1-3 prioritized concrete next actions from real data) and "
                        "loi_mo (a ready greeting that proposes the first as a yes/no question). Call at the start of "
-                       "a conversation, especially when the user only greets (\"chào\", \"hi\", \"cô ơi\"). When the user asks "
+                       "a conversation (after choose_learner), especially when the user only greets (\"chào\", \"hi\", \"cô ơi\"). When the user asks "
                        "which courses exist or wants to pick/switch one: call list_lessons (learner / teacher trial) or "
                        "list_courses (teacher's own courses) and read out EVERY name, never invent or omit one; when they "
                        "name a course call start_lesson with lesson = that name or code."),
@@ -272,17 +272,17 @@ def who_am_i() -> Annotated[CallToolResult, goi_y.WhoAmI]:
         n, loi = mcp_hoc._nguoi(cho_phu_huynh=True)
         if loi:
             return loi
-        if n.get("phu_huynh") and n["hv"] == n["chu"]:      # phụ huynh chưa có bé: việc duy nhất là thêm các con
+        if n.get("phu_huynh") and n["hv"] == n["chu"]:      # phụ huynh chưa có con: việc duy nhất là thêm các con
             ten_ph = kho.ten_hv(n["chu"])
             du = {"vai": "phu_huynh", "ten": ten_ph, "tiep_theo": mcp_hoc.LOI_PHU_HUYNH, "goi_y": [],
-                  "loi_mo": f"Chào {ten_ph}! Nhà mình có những bé nào sẽ học cùng AiiRob?"}
+                  "loi_mo": f"Chào {ten_ph}! Nhà mình có những con nào sẽ học cùng AiiRob?"}
             du = goi_y.WhoAmI(**du).model_dump(mode="json", exclude_unset=True)
             return _ok(f"Phụ huynh {ten_ph}. {mcp_hoc.LOI_PHU_HUYNH}", du)
         ten = kho.ten_hv(n["hv"])
         gy, loi_mo, tiep = goi_y.cho_hoc_vien(n["hv"], ten, mcp_hoc._gv_thu(n))
         du = {"vai": "phu_huynh" if n.get("phu_huynh") else "hoc_vien", "ten": ten, "tiep_theo": tiep, "goi_y": gy,
               "loi_mo": loi_mo}
-        chu = mcp_hoc._nhac_ho_so(n) + (f"Tài khoản phụ huynh {kho.ten_hv(n['chu'])} — bé đang học: {ten}."
+        chu = mcp_hoc._nhac_ho_so(n) + (f"Tài khoản phụ huynh {kho.ten_hv(n['chu'])} — con đang học: {ten}."
                                         if n.get("phu_huynh") else f"Học viên {ten}.")
     du = goi_y.WhoAmI(**du).model_dump(mode="json", exclude_unset=True)
     return _ok(f"{chu} Gợi ý: {du['loi_mo']}", du)
@@ -318,7 +318,7 @@ def get_authoring_guide(
                     "giữ bản dịch của những chữ không đổi.",
                     "Truyền expected_rev (lấy từ get_course) để không đè lên sửa đổi của người khác.",
                     "Mỗi lần sửa nội dung là phải thẩm định lại trước khi xuất bản.",
-                    "Khoá cho TRẺ EM: đặt audience (vd. «Bé 6 tuổi») VÀ address {bot: «cô», learner: «con»} ở create_course / "
+                    "Khoá muốn xưng cô/con: đặt audience (vd. «Học sinh lớp 8») VÀ address {bot: «cô», learner: «con»} ở create_course / "
                     "update_course_info. Không đặt thì bot mở buổi «Chào bạn! Mình là AiiRob…» như với người lớn."]}
     return _ok(f"Hướng dẫn soạn khoá {kind}. Quyền của {gv['ten']}: {', '.join(gv.get('quyen') or []) or 'không có'}. "
                "Schema và luật nằm trong structured content.", du)

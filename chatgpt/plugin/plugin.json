@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "dev-6ab78213b2a08191b5157dd8caca432c",
-  "version": "1.5.2",
-  "description": "Học và soạn khoá học trên AiiRob: học viên học theo khoá, giáo viên soạn, thẩm định, xuất bản.",
+  "version": "1.6.0",
+  "description": "Học và soạn khoá học trên AiiRob: các con của phụ huynh (từ 13 tuổi) học theo khoá, giáo viên soạn, thẩm định, xuất bản.",
   "author": {
     "name": "AiiLab"
   },
@@ -18,8 +18,8 @@
       "apps": "./.app.json",
       "interface": {
         "displayName": "AiiRob",
-        "shortDescription": "Học viên học, giáo viên soạn khoá — một app",
-        "longDescription": "Đăng nhập bằng tài khoản AiiRob; hệ thống tự nhận ra bạn là học viên hay giáo viên. Học viên học kiến thức chuyên môn như tài chính, sức khoẻ bằng ngôn ngữ của mình, với trang học có mô phỏng, tình huống và điểm kiểm ngay trong cuộc trò chuyện. Giáo viên soạn khoá từ tài liệu nguồn, dịch, học thử, thẩm định theo bộ tiêu chí và xuất bản. Chỉ cần chào («chào AiiRob», «cô ơi», «hi», «alo») — AiiRob nhận ra bạn và đề xuất ngay việc nên làm tiếp, không cần gõ @AiiRob.",
+        "shortDescription": "Con học theo khoá, giáo viên soạn khoá — một app",
+        "longDescription": "Phụ huynh đăng nhập hoặc đăng ký ngay khi kết nối (email, số điện thoại, Google, Facebook); mỗi con từ 13 tuổi là một hồ sơ trong tài khoản phụ huynh, đầu buổi con bấm tên mình trên thẻ. Giáo viên đăng nhập bằng tài khoản giáo viên. Con học kiến thức chuyên môn như tài chính, sức khoẻ bằng ngôn ngữ của mình, với trang học có mô phỏng, tình huống và điểm kiểm ngay trong cuộc trò chuyện. Giáo viên soạn khoá từ tài liệu nguồn, dịch, học thử, thẩm định theo bộ tiêu chí và xuất bản. Chỉ cần chào («hello», «chào AiiRob», «hi») — AiiRob hiện thẻ chọn tên rồi đề xuất ngay việc nên làm tiếp.",
         "developerName": "AiiLab",
         "category": "Education",
         "capabilities": [

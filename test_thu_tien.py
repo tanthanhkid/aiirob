@@ -137,10 +137,11 @@ def test_dung_thu_an_han_hoc_vien_lop_mien(app_tt):
     assert tt.trang_thai(moi["id"])["den"] == "2026-11-10"
     _qua(app_tt, 12)
     assert tt.trang_thai(na)["trang_thai"] == "het_han" and tt.bi_chan(na)
-    # học viên tự học: ân hạn, không bao giờ bị chặn
-    hv = kho.doc_tk(ma_cua("Anh Minh"))["hv"]
+    # bản ghi không phải hồ sơ con (học thử giáo viên): không bao giờ bị chặn
+    gv = kho.tao_gv("Cô Thử")
+    hv = kho.hv_thu_cua_gv(gv)["id"]
     x = tt.trang_thai(hv)
-    assert x["trang_thai"] == "mien" and x.get("an_han_hv") and tt.bi_chan(hv) is None
+    assert x["trang_thai"] == "mien" and tt.bi_chan(hv) is None
     # lớp «trả qua lớp» ⇒ miễn; quản trị miễn từng bé
     lop = kho.tao_lop("Lớp 3A", "tat_ca", 10)
     kho.gan_lop(na, [lop["ma"]])
@@ -151,9 +152,9 @@ def test_dung_thu_an_han_hoc_vien_lop_mien(app_tt):
     assert tt.bi_chan(bin_) is None
     tt.dat_mien(bin_, False)
     assert tt.bi_chan(bin_)
-    # bảng admin: không có phụ huynh (không học), có học viên (ân hạn)
+    # bảng admin: chỉ các con (phụ huynh không học, học thử giáo viên không có gói)
     bang = {x["hv"]: x for x in tt.bang_nguoi_hoc()}
-    assert chu not in bang and hv in bang and bang[na]["chu_ten"] == "Chị Lan"
+    assert chu not in bang and hv not in bang and bang[na]["chu_ten"] == "Chị Lan"
 
 
 def test_cong_thang_theo_lich():
@@ -314,23 +315,13 @@ def test_chat_het_han_chan_hoc_kem_link_van_xem_tien_do(app_tt):
     chay(f(False))
 
 
-def test_hoc_vien_khong_tu_tra_va_khong_bi_chan(app_tt):
+def test_tai_khoan_mot_con_tra_cho_con_khong_cho_chinh_minh(app_tt):
+    """Không còn học viên tự học (18/10 tối): tài khoản một con thì gói là của CON; phụ huynh không có gói."""
     dn = ma_cua("Anh Minh")
+    chu, con = kho.doc_tk(dn)["hv"], kho.ds_ho_so(kho.doc_tk(dn)["hv"])[0]["id"]
     _bat()
-    _qua(app_tt, 60)
-    c = _tc(app_tt)
-    r = c.post("/chon-khoa", data={"buoc": "tk", "ten_dn": dn, "mat_khau": MK}, follow_redirects=False)
-    assert r.status_code == 303
-    assert "Bạn chưa cần trả gì" in c.get("/thanh-toan").text
-    assert c.post("/thanh-toan", data={"hv": kho.doc_tk(dn)["hv"], "so_thang": "1"}).status_code == 200
-    assert not kho._ds(kho.DU_LIEU / "tt_don")
-    assert "Gia hạn" not in c.get("/chon-khoa").text
-
-    async def f():
-        async with khach(app_tt) as k:
-            tok = (await lay_token(k, dn))[0]["access_token"]
-            assert not (await tool(k, tok, "start_lesson", {"lesson": "EN-T"})).get("isError")
-    chay(f())
+    assert tt.nguoi_hoc_cua(chu) == [kho.doc_hv(con)]
+    assert tt.trang_thai(con)["trang_thai"] == "dung_thu" and tt.trang_thai(chu)["trang_thai"] == "mien"
 
 
 def test_trang_phu_huynh_hien_trang_thai_tung_con(app_tt):

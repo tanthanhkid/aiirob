@@ -30,65 +30,31 @@ def _tok(tk: dict, cn="ChatGPT", soan=False) -> str:
 
 
 async def _dn_hv(c, ten_dn, mk="matkhau1"):
-    r = await c.post("/chon-khoa", data={"buoc": "tk", "ten_dn": ten_dn, "mat_khau": mk})
+    r = await c.post("/phu-huynh", data={"buoc": "tk", "ten_dn": ten_dn, "mat_khau": mk})
     assert r.status_code == 303, r.text
-    return await c.get("/chon-khoa")
+    return await c.get("/phu-huynh")
 
 
 async def _bam(c, duong, **f):
     return await c.post(duong, data=f)
 
 
-def test_hoc_vien_tu_hoc_tu_dau_den_cuoi(app):
-    tk = kho.tao_tk("an.hv", "matkhau1", "hoc_vien", "Bé An")
-
+def test_phu_huynh_tu_dang_ky_tren_web_roi_vao_onboard(app):
+    """Thanh 18/10 tối: phụ huynh tự đăng ký (không chờ quản trị cấp) → đăng nhập luôn → onboard phụ huynh."""
     async def f():
         async with khach(app) as c:
-            r = await _dn_hv(c, "an.hv")
-            assert r.status_code == 303 and r.headers["location"] == "/chon-khoa/bat-dau"
-            h = (await c.get("/chon-khoa/bat-dau")).text
-            # Thanh 18/10: bỏ màn «Ai sẽ học?» — loại tài khoản đã biết; màn đầu là chọn trợ lý AI
-            assert "Ai sẽ học?" not in h and "Tôi là cha mẹ" not in h
-            assert "Bạn dùng trợ lý AI nào?" in h and 'value="chatgpt"' in h and 'value="claude"' in h
-            assert "Bước 1/6" in h                                    # chọn AI · 3 màn Claude · khoá · xong
-            # chưa kết nối mà đòi xong → bị chặn
-            r = await _bam(c, "/chon-khoa/bat-dau", buoc="xong")
-            assert r.status_code == 400 and "Còn bước chưa xong" in r.text
-            assert 'value="claude_code"' not in h                     # học viên không thấy công cụ dòng lệnh
-            r = await _bam(c, "/chon-khoa/bat-dau", buoc="cong_cu", cc="claude_code")
-            assert r.status_code == 400
-            await _bam(c, "/chon-khoa/bat-dau", buoc="cong_cu", cc="claude")
-            h = (await c.get("/chon-khoa/bat-dau")).text
-            assert "Mở Connectors" in h and "Xong, bước tiếp" in h and "Bước 2/6" in h
-            await _bam(c, "/chon-khoa/bat-dau", buoc="ck_tiep")
-            h = (await c.get("/chon-khoa/bat-dau")).text
-            assert GOC + "/mcp" in h and 'data-chep="' + GOC + '/mcp"' in h
-            await _bam(c, "/chon-khoa/bat-dau", buoc="ck_tiep")
-            h = (await c.get("/chon-khoa/bat-dau")).text
-            assert "Đăng nhập AiiRob" in h and "data-kiem" in h       # màn chờ máy chủ
-            # bấm "đã xong" mà máy chủ chưa thấy gì → vẫn ở màn chờ
-            await _bam(c, "/chon-khoa/bat-dau", buoc="kiem")
-            assert (await c.get("/chon-khoa/bat-dau/kiem")).json()["ok"] is False
-            assert "data-kiem" in (await c.get("/chon-khoa/bat-dau")).text
-            # trợ lý AI gọi MCP bằng token của chính tài khoản → máy chủ xác nhận
-            assert (await goi(c, _tok(tk, "Claude"), "tools/list")).status_code == 200
-            k = (await c.get("/chon-khoa/bat-dau/kiem")).json()
-            assert k == {"ok": True, "client": "Claude"}
-            h = (await c.get("/chon-khoa/bat-dau")).text
-            assert "Chọn khoá học" in h and f"Đã kết nối qua <b>{icon_hang.logo_chu('Claude')}</b>" in h and "Bước 5/6" in h
-            r = await _bam(c, "/chon-khoa/bat-dau", buoc="xong")
-            assert r.status_code == 400                               # chưa chọn khoá
-            await _bam(c, "/chon-khoa/bat-dau", buoc="chon", ma="EN-T")
-            assert kho.doc_khoa_chon(tk["hv"]) == "EN-T"
-            h = (await c.get("/chon-khoa/bat-dau")).text
-            assert "Xong!" in h and "Claude" in h and "học tiếp" in h
-            r = await _bam(c, "/chon-khoa/bat-dau", buoc="xong")
-            assert r.status_code == 303 and r.headers["location"] == "/chon-khoa"
-            r = await c.get("/chon-khoa")
-            assert r.status_code == 200 and "Chọn giáo trình" in r.text and "bat-dau?lai=1" in r.text
-            assert (await c.get("/chon-khoa/bat-dau")).headers["location"] == "/chon-khoa"
-        async with khach(app) as c2:                                  # trình duyệt khác: không onboard lại
-            assert (await _dn_hv(c2, "an.hv")).status_code == 200
+            r = await c.post("/phu-huynh", data={"buoc": "dang_ky", "ten": "Chị Thu", "dinh_danh": "0912 345 678",
+                                                 "mat_khau": "matkhau1"})
+            assert r.status_code == 303 and r.headers["location"] == "/phu-huynh"
+            tk = kho.doc_tk("0912345678")
+            assert tk["vai"] == "phu_huynh" and tk["sdt"] == "0912345678" and tk["sdt_xac_minh"] is False
+            assert (await c.get("/phu-huynh")).headers["location"] == "/phu-huynh/bat-dau"
+            assert (await c.get("/chon-khoa/bat-dau")).headers["location"] == "/phu-huynh/bat-dau"   # link cũ
+            h = (await c.get("/phu-huynh/bat-dau")).text
+            assert "Con dùng trợ lý AI nào?" in h and 'value="claude_code"' not in h
+            r = await c.post("/phu-huynh", data={"buoc": "dang_ky", "ten": "Người khác", "dinh_danh": "+84912345678",
+                                                 "mat_khau": "matkhau2"})
+            assert r.status_code == 400 and "đã có tài khoản" in r.text          # một SĐT một tài khoản
     chay(f())
 
 
@@ -103,7 +69,7 @@ def test_phu_huynh_them_cac_con_roi_chon_khoa_tung_con(app):
             assert r.status_code == 303
             r = await c.get("/phu-huynh")
             assert r.status_code == 303 and r.headers["location"] == "/phu-huynh/bat-dau"
-            # vào nhầm onboard học viên → chuyển sang onboard phụ huynh
+            # link cũ onboard học viên → onboard phụ huynh
             assert (await c.get("/chon-khoa/bat-dau")).headers["location"] == "/phu-huynh/bat-dau"
             h = (await c.get("/phu-huynh/bat-dau")).text
             assert "Con dùng trợ lý AI nào?" in h and "Ai sẽ học?" not in h and 'value="claude_code"' not in h
@@ -174,24 +140,24 @@ def test_giao_vien_ket_noi_claude_code_tao_khoa_nhap(app):
 
 
 def test_ket_noi_lai_doi_luot_mcp_moi(app):
-    tk = kho.tao_tk("binh.hv", "matkhau1", "hoc_vien", "Bình")
-    kho.sua_ob(f"hv:{tk['hv']}", xong="x", ai_hoc="minh", cong_cu="chatgpt",
-               ket_noi={"ts": 1, "luc": "cũ", "client": "ChatGPT"})
+    tk = kho.tao_tk("binh.ph", "matkhau1", "phu_huynh", "Mẹ Bình")
+    kho.them_ho_so(tk["hv"], "Bình")
+    kho.sua_ob(f"hv:{tk['hv']}", xong="x", cong_cu="chatgpt", ket_noi={"ts": 1, "luc": "cũ", "client": "ChatGPT"})
 
     async def f():
         async with khach(app) as c:
-            assert (await _dn_hv(c, "binh.hv")).status_code == 200
-            h = (await c.get("/chon-khoa/bat-dau?lai=1")).text
-            assert "Bạn dùng trợ lý AI nào?" in h
-            assert (await c.get("/chon-khoa")).status_code == 200             # đang kết nối lại vẫn dùng web được
-            await _bam(c, "/chon-khoa/bat-dau", buoc="cong_cu", cc="claude")
-            await _bam(c, "/chon-khoa/bat-dau", buoc="ck_tiep")
-            await _bam(c, "/chon-khoa/bat-dau", buoc="ck_tiep")
-            assert (await c.get("/chon-khoa/bat-dau/kiem")).json()["ok"] is False  # lần nối cũ không tính
+            assert (await _dn_hv(c, "binh.ph")).status_code == 200
+            h = (await c.get("/phu-huynh/bat-dau?lai=1")).text
+            assert "Con dùng trợ lý AI nào?" in h
+            assert (await c.get("/phu-huynh")).status_code == 200             # đang kết nối lại vẫn dùng web được
+            await _bam(c, "/phu-huynh/bat-dau", buoc="cong_cu", cc="claude")
+            await _bam(c, "/phu-huynh/bat-dau", buoc="ck_tiep")
+            await _bam(c, "/phu-huynh/bat-dau", buoc="ck_tiep")
+            assert (await c.get("/phu-huynh/bat-dau/kiem")).json()["ok"] is False  # lần nối cũ không tính
             await goi(c, _tok(tk, "Claude"), "tools/list")
-            h = (await c.get("/chon-khoa/bat-dau")).text
+            h = (await c.get("/phu-huynh/bat-dau")).text
             assert "Đã kết nối lại" in h and "Claude" in h
-            assert (await _bam(c, "/chon-khoa/bat-dau", buoc="het_lai")).headers["location"] == "/chon-khoa"
+            assert (await _bam(c, "/phu-huynh/bat-dau", buoc="het_lai")).headers["location"] == "/phu-huynh"
             assert not kho.doc_ob(f"hv:{tk['hv']}").get("lai")
     chay(f())
 
@@ -205,13 +171,10 @@ def test_quan_tri_tao_tk_dau_tien(app):
             assert "Tạo tài khoản giáo viên đầu tiên" in (await c.get("/admin/bat-dau")).text
             assert (await _bam(c, "/admin/bat-dau", buoc="xong")).status_code == 400
             r = await _bam(c, "/admin/bat-dau", buoc="tao_tk", vai="giao_vien", ten="Cô Hoa", ten_dn="co.hoa", mat_khau="matkhau1")
-            assert "Đã tạo <b>co.hoa</b>" in r.text and "Tạo tài khoản đầu tiên cho người học" in r.text
-            assert 'value="hoc_vien" checked' in r.text and 'value="phu_huynh"' in r.text     # chọn Học viên / Phụ huynh
-            r = await _bam(c, "/admin/bat-dau", buoc="tao_tk", vai="phu_huynh", ten="Mẹ Bo", ten_dn="me.bo", mat_khau="matkhau1")
-            assert kho.doc_tk("me.bo")["vai"] == "phu_huynh" and kho.la_phu_huynh(kho.doc_tk("me.bo")["hv"])
-            assert "Gửi đường vào" in r.text
-            for d in ("/chon-khoa", "/phu-huynh", "/giao-vien"):                         # 3 đường riêng
+            assert "Đã tạo <b>co.hoa</b>" in r.text and "Gửi đường vào" in r.text and "hoc_vien" not in r.text
+            for d in ("/dang-nhap", "/giao-vien"):                                       # phụ huynh tự đăng ký
                 assert GOC + d in r.text
+            assert GOC + "/chon-khoa" not in r.text
             assert (await _bam(c, "/admin/bat-dau", buoc="xong")).headers["location"] == "/admin"
             assert (await c.get("/admin")).status_code == 200
     chay(f())
@@ -219,11 +182,11 @@ def test_quan_tri_tao_tk_dau_tien(app):
 
 def test_onboard_tat_bang_env(app, monkeypatch):
     monkeypatch.setenv("ONBOARD", "0")
-    kho.tao_tk("tat.hv", "matkhau1", "hoc_vien", "Tắt")
+    kho.tao_tk("tat.ph", "matkhau1", "phu_huynh", "Tắt")
 
     async def f():
         async with khach(app) as c:
-            assert (await _dn_hv(c, "tat.hv")).status_code == 200
+            assert (await _dn_hv(c, "tat.ph")).status_code == 200
     chay(f())
 
 

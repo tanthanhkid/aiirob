@@ -81,7 +81,7 @@ def test_soan_bai_tron_luong(ung_dung):
             t_hv = (await lay_token(c, hv_ma))[0]["access_token"]
             r = await tool(c, t_hv, "create_course", title="Lén", master_prompt="học viên thử tạo khoá")
             assert r["isError"] and "học viên" in r["chu"] and not r.get("_meta")      # không đòi đăng nhập lại
-            assert (await tool(c, t_hv, "who_am_i"))["structuredContent"]["vai"] == "hoc_vien"
+            assert (await tool(c, t_hv, "who_am_i"))["structuredContent"]["vai"] == "phu_huynh"
             assert (await tool(c, t, "who_am_i"))["structuredContent"]["vai"] == "giao_vien"
             ten = {x["name"] for x in (await rpc(c, t, "tools/list")).json()["result"]["tools"]}
             assert {"create_course", "save_course", "review_course", "submit_review", "publish_course",
@@ -225,7 +225,7 @@ def test_quyen_gv_va_khong_quyen_soan(ung_dung):
 def test_dang_nhap_tai_khoan_tu_nhan_vai(ung_dung):
     """#42: một màn đăng nhập tài khoản + mật khẩu; vai do tài khoản quyết; đổi mật khẩu là kết nối cũ chết."""
     import oauth
-    kho.tao_tk("hocvien", "hocvien", "hoc_vien", "Học viên thử")
+    kho.them_ho_so(kho.tao_tk("hocvien", "hocvien", "phu_huynh", "Phụ huynh thử")["hv"], "Con thử")
     kho.tao_tk("giaovien", "giaovien", "giao_vien", "Giáo viên thử", quyen=["soan", "dich"])
 
     async def dang_nhap(c, ten, mk, ru=RU):
@@ -246,10 +246,10 @@ def test_dang_nhap_tai_khoan_tu_nhan_vai(ung_dung):
     async def f():
         async with khach(ung_dung) as c:
             r, _ = await dang_nhap(c, "hocvien", "sai-mat-khau")
-            assert r.status_code == 400 and "Sai tên đăng nhập hoặc mật khẩu" in r.text
+            assert r.status_code == 400 and "Sai email/số điện thoại hoặc mật khẩu" in r.text
             _, t_hv = await dang_nhap(c, "HocVien", "hocvien")          # tên đăng nhập không phân biệt hoa thường
             _, t_gv = await dang_nhap(c, "giaovien", "giaovien")
-            assert (await tool(c, t_hv["access_token"], "who_am_i"))["structuredContent"]["vai"] == "hoc_vien"
+            assert (await tool(c, t_hv["access_token"], "who_am_i"))["structuredContent"]["vai"] == "phu_huynh"
             g = (await tool(c, t_gv["access_token"], "who_am_i"))["structuredContent"]
             assert g["vai"] == "giao_vien" and g["quyen"] == ["soan", "dich"]
             k = await tool(c, t_gv["access_token"], "create_course", title="Khoá của giáo viên thử",

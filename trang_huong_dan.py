@@ -1,11 +1,11 @@
-"""Trang /huong-dan — onboard theo vai (góp ý Khang 17/10/2026; vai Phụ huynh Thanh 18/10): học viên, phụ huynh, giáo viên, quản trị.
+"""Trang /huong-dan — onboard theo vai (góp ý Khang 17/10/2026; Thanh 18/10 tối bỏ vai Học viên): phụ huynh, giáo viên, quản trị.
 
 Mỗi vai là các bước đánh số, có ô «Đã xong» (nhớ trong trình duyệt, không gửi máy chủ) và nút chép địa chỉ kết nối.
 Khung «Hỏi AiiRob về cách dùng» là hỏi-đáp SOẠN SẴN: câu hỏi được khớp từ khoá với `HOI_DAP` ngay trong trình duyệt,
 máy chủ KHÔNG gọi AI nào (luật #153). Không khớp thì chỉ cách hỏi chính AiiRob trong ChatGPT, rồi tới hotline AiiLab.
 
-Không JavaScript vẫn đọc được: bốn vai hiện nối nhau, tab là liên kết neo (#hoc-vien…), hỏi-đáp hiện thành danh sách.
-Nội dung bám đúng hành vi đang chạy (đường /chon-khoa, /phu-huynh, /giao-vien, /admin, /mcp, /mcp-soan) — đổi luồng thì sửa ở đây.
+Không JavaScript vẫn đọc được: ba vai hiện nối nhau, tab là liên kết neo (#phu-huynh…; #hoc-vien và #cha-me cũ tự chuyển), hỏi-đáp hiện thành danh sách.
+Nội dung bám đúng hành vi đang chạy (đường /dang-nhap, /phu-huynh, /giao-vien, /admin, /mcp, /mcp-soan) — đổi luồng thì sửa ở đây.
 """
 import html
 import json
@@ -32,43 +32,31 @@ KET_NOI_CHATGPT = (
     "<li>Bấm <b>Thêm / Tạo</b> (Add → Create) một ứng dụng mới. Tên: <b>AiiRob</b>.</li>"
     "<li>Ô địa chỉ máy chủ (Server URL): dán <span class='chep' data-chep='{goc}/mcp'><code>{goc}/mcp</code></span> "
     "— đăng nhập kiểu <b>OAuth</b>, đánh dấu ô «Tôi hiểu…» rồi bấm <b>Tạo</b>.</li>"
-    "<li>ChatGPT mở trang đăng nhập AiiRob: gõ <b>tên đăng nhập + mật khẩu</b> rồi bấm Tiếp tục. Quay về ChatGPT là xong.</li>"
+    "<li>ChatGPT mở trang đăng nhập AiiRob: đăng nhập (hoặc <b>đăng ký phụ huynh</b> ngay tại đó) bằng email/số điện thoại + mật khẩu, "
+    "Google hoặc Facebook. Quay về ChatGPT là xong.</li>"
     "</ol>"
     "Kết nối xong trên web thì app ChatGPT trên điện thoại (kể cả nói chuyện bằng giọng) cũng dùng được AiiRob."
 )
 
 VAI = [
     {
-        "id": "hoc-vien", "ten": "Học viên", "bieu_tuong": "🎒",
-        "mo": "Tự học cùng AiiRob ngay trong ChatGPT hoặc Claude. Web chỉ để chọn khoá và xem tiến độ; mọi buổi học diễn ra trong chat.",
-        "buoc": [
-            ("Nhận tài khoản", "Quản trị AiiLab cấp cho bạn <b>tên đăng nhập</b> và <b>mật khẩu</b>. Thầy cô đưa <b>mã lớp</b>? "
-             "Vào <a href='/chon-khoa'>{goc}/chon-khoa</a> → <b>Cách khác</b> → <b>Vào lớp ở đây</b>, gõ mã lớp và tự đặt tên đăng nhập + mật khẩu."),
-            ("Đăng nhập và kết nối trợ lý AI", "Đăng nhập ở <a href='/chon-khoa'>{goc}/chon-khoa</a>. Lần đầu, AiiRob dẫn bạn từng màn: "
-             "chọn <b>ChatGPT</b> hoặc <b>Claude</b>, làm theo từng bước, AiiRob tự báo khi đã kết nối được."
-             "<details><summary>Các bước trên ChatGPT</summary>" + KET_NOI_CHATGPT + "</details>"),
-            ("Chọn khoá muốn học", "Màn kế tiếp cho chọn khoá. Mỗi khoá ghi rõ bạn đang ở <b>ngày</b> mấy. Đổi khoá lúc nào cũng được "
-             "ở /chon-khoa, hoặc nói tên khoá trong chat."),
-            ("Bắt đầu buổi học", "Mở một chat mới, dán câu AiiRob đưa, hoặc gõ <b>«AiiRob ơi, học tiếp»</b>. AiiRob báo bạn đang ở "
-             "ngày mấy rồi hỏi: <b>Ôn lại</b> · <b>Học lại từ đầu</b> · <b>Học tiếp</b>. Chọn một là vào bài."),
-            ("Kết thúc buổi", "Muốn nghỉ thì nói «nghỉ nhé». AiiRob hỏi <b>«Hôm nay bạn đã học được gì?»</b> — trả lời bằng lời của bạn. "
-             "Tiến độ tự lưu; hôm sau chỉ cần nói «học tiếp»."),
-        ],
-    },
-    {
         "id": "phu-huynh", "ten": "Phụ huynh", "bieu_tuong": "👪",
-        "mo": "Phụ huynh cho con học và xem con học tới đâu — phụ huynh không học. Một tài khoản cho cả nhà, mỗi con một hồ sơ với khoá và tiến độ riêng.",
+        "mo": "AiiRob dành cho học sinh từ 13 tuổi, học cùng phụ huynh. Tài khoản là của phụ huynh; mỗi con một hồ sơ với khoá và "
+              "tiến độ riêng — con không cần tài khoản.",
         "buoc": [
-            ("Nhận tài khoản phụ huynh", "Quản trị AiiLab cấp tài khoản loại <b>Phụ huynh</b>: tên đăng nhập + mật khẩu, dùng chung cho các con."),
-            ("Đăng nhập và kết nối trợ lý AI trên máy con dùng", "Đăng nhập ở <a href='/phu-huynh'>{goc}/phu-huynh</a>. Lần đầu, AiiRob dẫn "
-             "từng màn: chọn <b>ChatGPT</b> hoặc <b>Claude</b> trên máy con dùng, làm theo từng bước, AiiRob tự báo khi đã kết nối."
+            ("Đăng ký tài khoản phụ huynh", "Vào <a href='/dang-nhap'>{goc}/dang-nhap</a> → <b>Đăng ký phụ huynh</b>: tên, email hoặc số "
+             "điện thoại, mật khẩu. Hoặc bấm <b>Tiếp tục với Google / Facebook</b> (nếu có). Đăng ký ngay trong ChatGPT/Claude lúc kết nối cũng được."),
+            ("Kết nối trợ lý AI trên máy con dùng", "Lần đầu đăng nhập, AiiRob dẫn từng màn: chọn <b>ChatGPT</b> hoặc <b>Claude</b> trên máy con "
+             "dùng, làm theo từng bước, AiiRob tự báo khi đã kết nối."
              "<details><summary>Các bước trên ChatGPT</summary>" + KET_NOI_CHATGPT + "</details>"),
             ("Thêm các con", "Gõ tên các con một lần, cách nhau dấu phẩy: <b>«Na, Bin»</b>. Thêm con sau cũng được ở trang phụ huynh, "
              "hoặc nói trong chat: <b>«Thêm Cốm»</b>."),
-            ("Chọn khoá cho từng con", "Mỗi con một màn chọn khoá. Đổi khoá ở trang phụ huynh: thẻ của bé → <b>Đổi khoá cho …</b> — "
+            ("Mã lớp của thầy cô (nếu có)", "Thầy cô đưa <b>mã lớp</b>? Trên thẻ của con ở <a href='/phu-huynh'>/phu-huynh</a> bấm "
+             "<b>Nhập mã lớp cho …</b> — con vào lớp, được các khoá của lớp, giáo viên lớp thấy tiến độ."),
+            ("Chọn khoá cho từng con", "Mỗi con một màn chọn khoá. Đổi khoá ở trang phụ huynh: thẻ của con → <b>Đổi khoá cho …</b> — "
              "đổi khoá cho Bin không làm Na đang học bị đổi người."),
-            ("Mỗi lần học", "Trên thẻ của bé bấm <b>Chép câu học cho Na</b>, dán vào chat mới. Câu mang tên bé nên AiiRob mở đúng hồ sơ, "
-             "đúng khoá, đúng ngày. Nhà nhiều bé thì AiiRob hỏi <b>«Hôm nay ai học?»</b>."),
+            ("Mỗi lần học", "Đưa máy cho con, con mở chat mới và chào <b>«hello»</b>. Nhà nhiều con thì AiiRob hiện <b>thẻ tên các con</b> — "
+             "con bấm tên mình là vào đúng bài của mình; một con thì vào thẳng. Câu <b>Chép câu học cho Na</b> trên thẻ của con cũng dùng được."),
             ("Xem các con học tới đâu", "Trang <a href='/phu-huynh'>/phu-huynh</a> hiện mọi con trên một màn: khoá đang học, ngày mấy, "
              "lần học gần nhất. Con học trong lớp của thầy cô thì giáo viên lớp đó cũng thấy. AiiRob không lưu nội dung cuộc trò chuyện "
              "— xem <a href='/quyen-rieng-tu'>Quyền riêng tư</a>."),
@@ -80,34 +68,33 @@ VAI = [
         "buoc": [
             ("Nhận tài khoản giáo viên", "Quản trị viên tạo tài khoản và cấp quyền <b>soạn</b>. Đăng nhập <a href='/giao-vien'>{goc}/giao-vien</a> "
              "để xem quyền của bạn và khung <b>Bắt đầu</b> (tự đánh dấu các bước đã làm)."),
-            ("Kết nối AI của bạn", "<b>ChatGPT</b> hoặc <b>Claude:</b> làm như học viên, nhưng đăng nhập bằng <b>tài khoản giáo viên</b> — AiiRob tự mở các công cụ soạn bài."
+            ("Kết nối AI của bạn", "<b>ChatGPT</b> hoặc <b>Claude:</b> thêm AiiRob như phụ huynh, nhưng đăng nhập bằng <b>tài khoản giáo viên</b> — AiiRob tự mở các công cụ soạn bài."
              "<details><summary>Các bước trên ChatGPT</summary>" + KET_NOI_CHATGPT + "</details>"
              "<b>Claude Code:</b> chạy <span class='chep' data-chep='claude mcp add --transport http aiirob-soan {goc}/mcp-soan'>"
              "<code>claude mcp add --transport http aiirob-soan {goc}/mcp-soan</code></span> rồi gõ <code>/mcp</code> → Authenticate → đăng nhập."),
             ("Kiểm kết nối", "Trong chat gõ <b>«Mình là ai?»</b>. AiiRob trả lời bạn là <b>giáo viên</b> và liệt kê quyền — vậy là đã nối đúng."),
-            ("Soạn khoá", "Nói với AI: <b>«Soạn khoá giao tiếp tiếng Anh cho trẻ 8–10 tuổi, 10 ngày»</b>. AI soạn từng ngày học, AiiRob kiểm và lưu "
+            ("Soạn khoá", "Nói với AI: <b>«Soạn khoá giao tiếp tiếng Anh cho học sinh lớp 8, 10 ngày»</b>. AI soạn từng ngày học, AiiRob kiểm và lưu "
              "<b>bản nháp</b>. Đã có file soạn sẵn (Master Prompt + «Ngày 1 · …», «Ngày 2 · …») thì nạp ở /giao-vien mục <b>Nạp gói giáo trình</b>."),
-            ("Học thử", "Nói <b>«Học thử khoá &lt;mã khoá&gt;»</b> — bạn học như một học viên thật, tiến độ học thử tách riêng."),
+            ("Học thử", "Nói <b>«Học thử khoá &lt;mã khoá&gt;»</b> — bạn học như một người học thật, tiến độ học thử tách riêng."),
             ("Thẩm định và gửi duyệt", "Nói <b>«Thẩm định khoá &lt;mã&gt; rồi xuất bản»</b>. AI chấm theo tiêu chí; đạt thì AiiRob xuất bản "
              "(hoặc đưa vào hàng <b>Chờ duyệt</b> của quản trị nếu bạn chưa có quyền xuất bản)."),
-            ("Theo dõi lớp", "Trang /giao-vien hiện từng người học trong lớp bạn phụ trách — học viên vào bằng mã lớp và người được quản trị gắn "
-             "vào lớp (kể cả con trong tài khoản phụ huynh): đang ở <b>ngày</b> mấy, điểm kiểm, lần học cuối, nội dung bị báo sai."),
+            ("Theo dõi lớp", "Trang /giao-vien hiện từng người học trong lớp bạn phụ trách — con được phụ huynh nhập mã lớp hoặc được quản trị gắn "
+             "vào lớp: đang ở <b>ngày</b> mấy, điểm kiểm, lần học cuối, nội dung bị báo sai."),
         ],
     },
     {
         "id": "quan-tri", "ten": "Quản trị", "bieu_tuong": "🛠️",
-        "mo": "Cấp tài khoản, gắn lớp, duyệt khoá giáo viên gửi và theo dõi toàn hệ thống ở trang /admin.",
+        "mo": "Tạo tài khoản giáo viên, tạo lớp, duyệt khoá giáo viên gửi và theo dõi toàn hệ thống ở trang /admin. Phụ huynh tự đăng ký.",
         "buoc": [
             ("Đăng nhập trang quản trị", "Vào <a href='/admin'>{goc}/admin</a> bằng mật khẩu quản trị."),
-            ("Tạo tài khoản", "Mục <b>Tài khoản</b>: chọn loại <b>Học viên</b>, <b>Phụ huynh</b> hoặc <b>Giáo viên</b>, đặt tên đăng nhập và mật khẩu. "
-             "Phụ huynh tự thêm các con. Giáo viên cần quyền <b>soạn</b> (thêm <b>xuất bản</b> nếu được tự xuất bản)."),
+            ("Tạo tài khoản", "Mục <b>Tài khoản</b>: tạo <b>Giáo viên</b> (cần quyền <b>soạn</b>, thêm <b>xuất bản</b> nếu được tự xuất bản). "
+             "Phụ huynh tự đăng ký và tự thêm các con; quản trị vẫn tạo được tài khoản <b>Phụ huynh</b> khi cần."),
             ("Tạo lớp, gắn giáo viên và khoá", "Mục <b>Lớp và giáo viên</b>: tạo lớp, số chỗ, hạn, khoá của lớp và giáo viên phụ trách."),
             ("Cấp quyền học, gắn lớp", "Mục <b>Quyền truy cập</b>: mở khoá cho từng người học (khi bật siết quyền; quyền của phụ huynh dùng chung "
-             "cho các con), và bấm tên lớp để gắn học viên hoặc từng con vào lớp — giáo viên lớp đó thấy tiến độ."),
+             "cho các con), và bấm tên lớp để gắn từng con vào lớp — giáo viên lớp đó thấy tiến độ."),
             ("Duyệt khoá", "Mục <b>Chờ duyệt</b>: soát khoá giáo viên gửi, <b>Xuất bản</b> hoặc <b>Trả lại</b> kèm lý do."),
-            ("Theo dõi", "<b>Tiến độ học viên</b> (ai đang ở ngày mấy), <b>Sức khoẻ bài học</b>, <b>Duyệt trang</b>, <b>Cảnh báo</b>."),
+            ("Theo dõi", "<b>Tiến độ</b> (con nào đang ở ngày mấy), <b>Sức khoẻ bài học</b>, <b>Duyệt trang</b>, <b>Cảnh báo</b>."),
             ("Gửi hướng dẫn cho người dùng", "Gửi đúng đường cho từng vai: "
-             "<span class='chep' data-chep='{goc}/huong-dan#hoc-vien'><code>/huong-dan#hoc-vien</code></span> · "
              "<span class='chep' data-chep='{goc}/huong-dan#phu-huynh'><code>/huong-dan#phu-huynh</code></span> · "
              "<span class='chep' data-chep='{goc}/huong-dan#giao-vien'><code>/huong-dan#giao-vien</code></span>"),
         ],
@@ -119,43 +106,44 @@ VAI = [
 
 HOI_DAP = [
     ('Muốn kết nối lại hoặc đổi sang trợ lý AI khác?', ["ket noi lai", "doi tro ly", "doi cong cu", "mat ket noi", "claude", "codex", "openclaw", "doi sang"],
-     "Học viên: mở <a href='/chon-khoa/bat-dau?lai=1'>{goc}/chon-khoa/bat-dau?lai=1</a>; phụ huynh: "
+     "Phụ huynh: "
      "<a href='/phu-huynh/bat-dau?lai=1'>{goc}/phu-huynh/bat-dau?lai=1</a>; giáo viên: "
      "<a href='/giao-vien/bat-dau?lai=1'>{goc}/giao-vien/bat-dau?lai=1</a>. Chọn trợ lý (ChatGPT, Claude; giáo viên thêm Claude Code, "
      "Codex, OpenClaw), làm từng bước trên màn hình — AiiRob tự báo khi nhận được tin đầu tiên từ trợ lý mới.", ""),
     ('Kết nối AiiRob vào ChatGPT thế nào?', ["ket noi", "noi chatgpt", "them aiirob", "cai aiirob", "add", "connector", "ung dung", "plugin", "mcp"],
      "Kết nối AiiRob vào ChatGPT làm một lần trên chatgpt.com: Cài đặt → Ứng dụng → Thêm/Tạo, dán địa chỉ "
-     "<code>{goc}/mcp</code>, chọn OAuth, rồi đăng nhập bằng tài khoản AiiRob. Xem bước 3 ở tab <a href='#hoc-vien'>Học viên</a>.", ""),
+     "<code>{goc}/mcp</code>, chọn OAuth, rồi đăng nhập bằng tài khoản AiiRob. Xem bước 2 ở tab <a href='#phu-huynh'>Phụ huynh</a>.", ""),
     ('Không thấy nút tạo ứng dụng trong ChatGPT?', ["khong thay", "developer", "nut tao", "khong co nut", "khong tao duoc"],
      "Không thấy nút tạo ứng dụng: vào Cài đặt → Ứng dụng → Nâng cao (Advanced) và bật <b>Developer mode</b>. Mục này cần tài khoản "
      "ChatGPT có hỗ trợ ứng dụng tuỳ chỉnh và làm trên trình duyệt máy tính, không làm trong app điện thoại.", ""),
     ('Quên mật khẩu / không đăng nhập được?', ["mat khau", "quen", "dang nhap khong duoc", "sai mat khau", "khong dang nhap", "khoa tai khoan"],
-     "Sai mật khẩu 5 lần sẽ bị chặn 15 phút. Quên mật khẩu thì nhờ AiiLab đặt lại (hotline " + HOTLINE + ") — "
-     "AiiRob không tự gửi mật khẩu qua email.", ""),
+     "Sai mật khẩu 5 lần sẽ bị chặn 15 phút. Đăng ký bằng Google/Facebook thì đăng nhập lại bằng Google/Facebook. Quên mật khẩu thì nhờ AiiLab đặt lại "
+     "(hotline " + HOTLINE + ") — AiiRob chưa tự gửi mã qua email/SMS.", ""),
     ('Chọn hoặc đổi khoá ở đâu?', ["chon khoa", "doi khoa", "khoa khac", "hoc khoa", "chon giao trinh"],
-     "Chọn khoá ở <a href='/chon-khoa'>/chon-khoa</a> hoặc nói tên khoá trong chat («Hôm nay học German»). Hai cách dùng chung một "
-     "bản ghi: chọn ở đâu thì chỗ kia thấy ngay.", "hoc-vien"),
+     "Chọn khoá cho từng con ở <a href='/phu-huynh'>/phu-huynh</a> hoặc nói tên khoá trong chat («Hôm nay học German»). Hai cách dùng "
+     "chung một bản ghi: chọn ở đâu thì chỗ kia thấy ngay.", "phu-huynh"),
     ('Xem mình học tới đâu?', ["hoc toi dau", "dang o dau", "tien do", "ngay may", "hoc den dau"],
      "Hỏi AiiRob «Mình học tới đâu rồi?» — AiiRob báo ngày đang học và đưa ba lựa chọn Ôn lại / Học lại từ đầu / Học tiếp. "
-     "Trang /chon-khoa cũng ghi ngày đang học của từng khoá.", ""),
+     "Trang /phu-huynh cũng ghi ngày đang học của từng con.", ""),
     ('«Ngày học» là gì?', ["nut", "ngay hoc", "buoi", "don vi"],
      "AiiRob đếm tiến độ theo <b>ngày học</b>: khoá luyện nói mỗi ngày là một buổi vài câu; gói giáo trình mỗi ngày một bài; "
      "khoá kiến thức mỗi phần là một ngày.", ""),
-    ('Nhà có nhiều bé thì sao?', ["nhieu be", "hai be", "hai con", "ho so", "them be", "them con", "nguoi hoc", "anh chi em", "phu huynh"],
-     "Dùng tài khoản <b>Phụ huynh</b>: vào /phu-huynh → Thêm con, gõ «Na, Bin», hoặc nói trong chat «Thêm Na, Bin». Mỗi bé có khoá và "
-     "tiến độ riêng, trang phụ huynh hiện mọi con trên một màn; đầu buổi AiiRob hỏi «Hôm nay ai học?». Tài khoản đang là học viên thì "
-     "nhờ AiiLab đổi sang phụ huynh — kết nối ChatGPT giữ nguyên.", "phu-huynh"),
-    ('Mã học viên đâu rồi?', ["ma hoc vien", "ma 8", "ma ca nhan", "dung ma"],
-     "AiiRob đã bỏ mã học viên: đăng nhập bằng tên đăng nhập + mật khẩu. Kết nối ChatGPT đang dùng vẫn chạy; cần đăng nhập lại mà chưa có "
-     "tài khoản thì nhờ AiiLab cấp (hotline " + HOTLINE + "). Mã lớp vẫn dùng để vào lớp lần đầu.", ""),
+    ('Nhà có nhiều con thì sao?', ["nhieu be", "hai be", "hai con", "nhieu con", "ho so", "them be", "them con", "nguoi hoc", "anh chi em", "phu huynh"],
+     "Một tài khoản phụ huynh cho cả nhà: vào /phu-huynh → Thêm con, gõ «Na, Bin», hoặc nói trong chat «Thêm Na, Bin». Mỗi con có khoá và "
+     "tiến độ riêng, trang phụ huynh hiện mọi con trên một màn; đầu buổi AiiRob hiện thẻ tên để con bấm chọn.", "phu-huynh"),
+    ('Con có cần tài khoản riêng không?', ["tai khoan rieng", "hoc vien", "ma hoc vien", "ma 8", "ma ca nhan", "dung ma", "con dang nhap"],
+     "Không. AiiRob chỉ có tài khoản phụ huynh; con là hồ sơ trong tài khoản đó và không đăng nhập. Mã học viên cũ đã bỏ; mã lớp của "
+     "thầy cô thì phụ huynh nhập cho từng con ở trang phụ huynh.", ""),
+    ('Có mã lớp thì nhập ở đâu?', ["ma lop", "vao lop", "lop cua thay co"],
+     "Phụ huynh vào /phu-huynh, trên thẻ của con bấm «Nhập mã lớp cho …», gõ mã thầy cô đưa. Con vào lớp và được các khoá của lớp.", "phu-huynh"),
     ('Giáo viên có thấy con tôi học không?', ["giao vien thay", "giao vien xem", "lop cua con", "thay co thay"],
-     "Có, nếu con được gắn vào lớp của thầy cô: quản trị gắn ở /admin → Quyền truy cập. Giáo viên chỉ thấy người trong lớp mình.", "phu-huynh"),
+     "Có, nếu con thuộc lớp của thầy cô: phụ huynh nhập mã lớp cho con ở /phu-huynh, hoặc quản trị gắn ở /admin → Quyền truy cập. Giáo viên chỉ thấy người trong lớp mình.", "phu-huynh"),
     ('Ôn lại, học lại từ đầu, học tiếp khác nhau thế nào?', ["on lai", "hoc lai", "tu dau", "lam lai"],
-     "Nói «Ôn lại» để ôn các câu đến hạn, «Học lại từ đầu» để quay về ngày 1 (lịch sử vẫn giữ), «Học tiếp» để vào đúng chỗ đang học.", "hoc-vien"),
+     "Nói «Ôn lại» để ôn các câu đến hạn, «Học lại từ đầu» để quay về ngày 1 (lịch sử vẫn giữ), «Học tiếp» để vào đúng chỗ đang học.", "phu-huynh"),
     ('Dùng trên điện thoại, nói bằng giọng được không?', ["dien thoai", "giong noi", "voice", "iphone", "android", "app"],
      "Kết nối một lần trên chatgpt.com (máy tính) là app ChatGPT điện thoại dùng được AiiRob, cả khi nói chuyện bằng giọng.", ""),
     ('Giáo viên soạn khoá thế nào?', ["soan khoa", "tao khoa", "soan bai", "giao trinh moi", "nap goi", "master prompt", "file docx"],
-     "Giáo viên soạn bằng AI của mình: nói «Soạn khoá … cho trẻ …», AiiRob kiểm và lưu nháp. Có sẵn file Master Prompt + «Ngày 1 · …» "
+     "Giáo viên soạn bằng AI của mình: nói «Soạn khoá … cho học sinh lớp …», AiiRob kiểm và lưu nháp. Có sẵn file Master Prompt + «Ngày 1 · …» "
      "thì nạp ở /giao-vien mục Nạp gói giáo trình. Xem tab <a href='#giao-vien'>Giáo viên</a>.", "giao-vien"),
     ('Giáo viên dùng Claude Code thế nào?', ["claude code", "khoa api", "terminal", "mcp-soan"],
      "Claude Code: <code>claude mcp add --transport http aiirob-soan {goc}/mcp-soan</code> rồi gõ /mcp để đăng nhập. "
@@ -163,11 +151,11 @@ HOI_DAP = [
     ('Xuất bản và duyệt khoá ra sao?', ["xuat ban", "duyet", "cho duyet", "tra lai", "tham dinh"],
      "Giáo viên nói «Thẩm định khoá &lt;mã&gt; rồi xuất bản». Có quyền xuất bản thì lên ngay; chưa có thì vào hàng Chờ duyệt ở /admin, "
      "quản trị Xuất bản hoặc Trả lại kèm lý do.", "giao-vien"),
-    ('Quản trị tạo tài khoản, lớp ở đâu?', ["tao tai khoan", "cap tai khoan", "them hoc vien", "them giao vien", "lop hoc", "tao lop", "gan lop"],
-     "Quản trị tạo tài khoản (Học viên / Phụ huynh / Giáo viên) ở /admin → Tài khoản, tạo lớp và gắn giáo viên ở → Lớp và giáo viên, "
+    ('Quản trị tạo tài khoản, lớp ở đâu?', ["tao tai khoan", "cap tai khoan", "them giao vien", "lop hoc", "tao lop", "gan lop"],
+     "Phụ huynh tự đăng ký. Quản trị tạo tài khoản Giáo viên (hoặc Phụ huynh khi cần) ở /admin → Tài khoản, tạo lớp và gắn giáo viên ở → Lớp và giáo viên, "
      "mở khoá và gắn người học vào lớp ở → Quyền truy cập.", "quan-tri"),
     ('Không thấy khoá nào?', ["chua duoc cap", "khong co khoa", "khong thay khoa", "danh sach trong"],
-     "Danh sách khoá trống nghĩa là tài khoản chưa được cấp khoá nào. Nhờ thầy cô hoặc quản trị mở khoá cho bạn.", ""),
+     "Danh sách khoá trống nghĩa là con chưa được cấp khoá nào. Nhập mã lớp thầy cô đưa, hoặc nhờ AiiLab mở khoá.", ""),
     ('AiiRob không trả lời / bị lỗi?', ["khong tra loi", "loi", "bi loi", "khong chay", "khong hoat dong", "dung"],
      "Thử: mở chat mới và gọi «AiiRob ơi …»; kiểm AiiRob còn bật trong Cài đặt → Ứng dụng; đăng nhập lại nếu ChatGPT báo hết phiên. "
      "Vẫn lỗi thì gọi hotline " + HOTLINE + ", nói lúc nào và câu đã gõ.", ""),
@@ -181,7 +169,7 @@ HOI_DAP = [
 CHU_KHONG_KHOP = ("Mình chưa có câu trả lời soạn sẵn cho câu này. Bạn có thể: (1) hỏi thẳng AiiRob trong ChatGPT — «AiiRob ơi, "
                   "hướng dẫn mình …»; (2) gọi hotline AiiLab " + HOTLINE + ".")
 
-GOI_Y_HOI = ["Kết nối ChatGPT thế nào?", "Không thấy nút tạo ứng dụng", "Quên mật khẩu", "Nhà có hai bé thì sao?",
+GOI_Y_HOI = ["Kết nối ChatGPT thế nào?", "Không thấy nút tạo ứng dụng", "Quên mật khẩu", "Nhà có hai con thì sao?",
              "Ngày học là gì?", "Giáo viên soạn khoá thế nào?"]
 
 
@@ -273,7 +261,7 @@ JS = r"""
   }
   tabs.forEach(function(a){a.addEventListener("click",function(e){e.preventDefault();history.replaceState(null,"",a.hash);moVai(a.hash.slice(1),false)})});
   window.addEventListener("hashchange",function(){if(VAI.indexOf(location.hash.slice(1))>=0) moVai(location.hash.slice(1),true)});
-  if(location.hash==="#cha-me")history.replaceState(null,"","#phu-huynh");   // link cũ trước 18/10
+  if(location.hash==="#cha-me"||location.hash==="#hoc-vien")history.replaceState(null,"","#phu-huynh");   // link cũ trước 18/10
   moVai(VAI.indexOf(location.hash.slice(1))>=0 ? location.hash.slice(1) : (VAI.indexOf(lay("hd_vai"))>=0?lay("hd_vai"):VAI[0]),false);
   // ô "Đã xong": nhớ trong trình duyệt này
   VAI.forEach(function(v){
@@ -336,7 +324,7 @@ def trang() -> str:
     return (
         '<!doctype html><html lang="vi"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">'
-        '<meta name="description" content="Hướng dẫn từng bước dùng AiiRob cho học viên, phụ huynh, giáo viên và quản trị.">'
+        '<meta name="description" content="Hướng dẫn từng bước dùng AiiRob cho phụ huynh, giáo viên và quản trị.">'
         f'<link rel="icon" href="/favicon.svg" type="image/svg+xml"><title>Hướng dẫn — AiiRob</title>{gd.FONT}<style>{CSS}</style></head>'
         f'<body class="rong"><header class="tren"><a href="/" aria-label="AiiRob — trang chủ">{t.LOGO}</a><a class="ten-sp" href="/">AiiRob</a>'
         '<span class="phai"><span class="tay">hướng dẫn 4 vai</span></span></header><main>'

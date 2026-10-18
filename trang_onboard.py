@@ -1,10 +1,10 @@
 """Onboard BẮT BUỘC cho mọi vai (Thanh 17/10 22:2x): lần đầu vào web là đi qua một chuỗi màn, mỗi màn
 đúng MỘT bước, xong bước mới mở bước sau; xong hết mới vào trang chính. Tự dùng được, không cần ai chỉ.
 
-    học viên  /chon-khoa/bat-dau   công cụ AI → từng bước nối → máy chủ xác nhận → chọn khoá → xong
     phụ huynh /phu-huynh/bat-dau   công cụ AI (máy con dùng) → nối → xác nhận → thêm các con → chọn khoá TỪNG con → xong
     giáo viên /giao-vien/bat-dau   công cụ AI → từng bước nối → máy chủ xác nhận → khoá nháp đầu tiên → xong
-    quản trị  /admin/bat-dau       tài khoản giáo viên đầu tiên → học viên hoặc phụ huynh đầu tiên → gửi 3 đường vào → xong
+    quản trị  /admin/bat-dau       tài khoản giáo viên đầu tiên → phụ huynh đầu tiên → gửi đường vào → xong
+(Thanh 18/10 tối: không còn vai Học viên — `/chon-khoa/bat-dau` chỉ chuyển sang `/phu-huynh/bat-dau`.)
 
 Bước «đã kết nối» KHÔNG cho người dùng tự tích: chỉ qua khi `kho.ghi_ket_noi` đã ghi — tức máy chủ đã nhận
 một lượt MCP mang token hợp lệ của chính người đó (server.McpApp). Các bước khác cũng đo trên dữ liệu thật
@@ -196,7 +196,7 @@ def _pill(ob: dict) -> str:
 BIEU = {k: ih.icon(k, 44) for k in ("chatgpt", "claude", "claude_code", "codex", "openclaw", "khac")}   # icon hãng thật
 
 
-# ---------------------------------------------------------------- đoạn công cụ AI (chung cho học viên + giáo viên)
+# ---------------------------------------------------------------- đoạn công cụ AI (chung cho phụ huynh + giáo viên)
 
 def _doan_ai(duong: str, vai: str, ob: dict, i: int, n: int, lui_dau: str = "", chang: tuple | None = None) -> str | None:
     """Màn hiện tại của đoạn kết nối AI, hoặc None nếu đoạn này đã xong. `i` = số bước đã qua TRƯỚC đoạn này."""
@@ -204,7 +204,7 @@ def _doan_ai(duong: str, vai: str, ob: dict, i: int, n: int, lui_dau: str = "", 
     if not cc or cc not in CONG_CU or vai not in CONG_CU[cc]["vai"]:
         nut = "".join(_the(duong, "cong_cu", {"cc": k}, BIEU[k], t._e(CONG_CU[k]["ten"]), t._e(CONG_CU[k]["mo"]))
                       for k in ds_cong_cu(vai))
-        ghi = ('<p class="ghi">Dùng Claude Code hay Codex? Đó là công cụ soạn bài của giáo viên — học viên chọn ChatGPT hoặc Claude.</p>'
+        ghi = ('<p class="ghi">Dùng Claude Code hay Codex? Đó là công cụ soạn bài của giáo viên — con học trong ChatGPT hoặc Claude.</p>'
                if vai == "hv" else "")
         return _man(duong, i + 1, n, "Bạn dùng trợ lý AI nào?",
                     '<p class="phu">AiiRob dạy ngay trong trợ lý AI bạn đang dùng — không cài thêm app.</p>' + nut + ghi,
@@ -266,52 +266,9 @@ def _xong_lai(duong: str, ve: str, ob: dict) -> str:
                 + _nut(duong, "het_lai", "Về trang chính"), hinh="xong", ai=_pill(ob))
 
 
-# ---------------------------------------------------------------- HỌC VIÊN
+# ---------------------------------------------------------------- HỌC VIÊN (đã bỏ 18/10 tối)
 
-D_HV = "/chon-khoa/bat-dau"
-
-
-def _man_hv(ai: dict, loi: str = "") -> str | None:
-    """Học viên (Thanh 18/10): kết nối AI → máy chủ xác nhận → chọn khoá → xong. Bỏ màn «Ai sẽ học?» — loại tài khoản
-    (học viên / phụ huynh) đã biết từ lúc quản trị tạo."""
-    import mcp_hoc
-    chu = ai["chu"]
-    khoa = f"hv:{chu}"
-    ob = kho.doc_ob(khoa)
-    if ob.get("lai"):
-        return _doan_ai(D_HV, "hv", ob, 0, _so_ai(ob)) or _xong_lai(D_HV, "/chon-khoa", ob)
-    n = _so_ai(ob) + 1 + 1
-    ten_chang = ["Kết nối trợ lý AI", "Chọn khoá học", "Bắt đầu học"]
-    bao = t._bao(loi)
-    pill = _pill(ob)
-    man = _doan_ai(D_HV, "hv", ob, 0, n, chang=(ten_chang, 0))
-    if man:
-        return man.replace("<h1>", bao + "<h1>", 1) if bao else man
-    i = _so_ai(ob) + 1
-    kn = ob.get("ket_noi") or {}
-    da_noi = (f'<div class="ok" role="status"><span>Đã kết nối qua <b>{t._e(kn.get("client") or "trợ lý AI")}</b>'
-              ' — AiiRob đã nhận câu đầu tiên của bạn.</span></div>')
-    if not kho.doc_khoa_chon(chu):
-        ds = mcp_hoc.ds_bai(chu)
-        if not ds:
-            return _man(D_HV, i, n, "Chọn khoá học", bao
-                        + gd.trong("Chưa có khoá nào", "Tài khoản chưa được cấp khoá. Nhắn người phụ trách lớp — có khoá rồi "
-                                   "quay lại đây chọn.")
-                        + _nut(D_HV, "bo_khoa", "Để sau, vào trang của tôi"), chang=(ten_chang, 1), ai=pill)
-        nut = "".join(_the(D_HV, "chon", {"ma": d["ma"]}, t._e(d["ten"][:1].upper()), t._e(d["ten"]),
-                           t._e(_mo_khoa(d))) for d in ds[:8])
-        return _man(D_HV, i, n, "Chọn khoá học", da_noi + bao
-                    + '<p class="phu" style="margin-top:14px">Chọn một khoá. Đổi khoá lúc nào cũng được.</p>' + nut,
-                    chang=(ten_chang, 1), ai=pill)
-    sp = kho.doc_sp(kho.doc_khoa_chon(chu)) or {}
-    ten_ai = CONG_CU.get(ob.get("cong_cu") or "", {}).get("ten", "trợ lý AI")
-    ten_khoa = sp.get("ten") or sp.get("ma") or ""
-    cau = f"Dùng AiiRob: mình học tiếp khoá «{ten_khoa}». Cho mình biết hôm nay là ngày mấy rồi bắt đầu bài của ngày đó."
-    return _man(D_HV, n, n, "Xong! Bắt đầu học thôi",
-                f'<div class="ok" role="status"><span>Khoá: <b>{t._e(ten_khoa)}</b></span></div>'
-                f'<p style="margin-top:14px">Mở <b>{t._e(ten_ai)}</b>, chat mới, dán câu này:</p>'
-                + gd.chep(cau, "câu dán vào " + ten_ai, True)
-                + _nut(D_HV, "xong", "Vào trang của tôi"), chang=(ten_chang, len(ten_chang) - 1), hinh="xong", ai=pill)
+D_HV = "/chon-khoa/bat-dau"          # link cũ — chuyển sang onboard phụ huynh
 
 
 # ---------------------------------------------------------------- PHỤ HUYNH
@@ -320,7 +277,7 @@ D_PH = "/phu-huynh/bat-dau"
 
 
 def _con_chua_khoa(chu: str) -> tuple[dict | None, list[dict]]:
-    """(bé đầu tiên chưa chọn khoá mà có khoá để chọn, các con)."""
+    """(con đầu tiên chưa chọn khoá mà có khoá để chọn, các con)."""
     import mcp_hoc
     con = kho.ds_ho_so(chu)
     for c in con:
@@ -338,7 +295,8 @@ def _man_ph(ai: dict, loi: str = "") -> str:
     khoa = f"hv:{chu}"
     ob = kho.doc_ob(khoa)
     if ob.get("lai"):
-        return _doan_ai(D_PH, "hv", ob, 0, _so_ai(ob)) or _xong_lai(D_PH, "/phu-huynh", ob)
+        return ((_doan_ai(D_PH, "hv", ob, 0, _so_ai(ob)) or "").replace("Bạn dùng trợ lý AI nào?", "Con dùng trợ lý AI nào?", 1)
+                or _xong_lai(D_PH, "/phu-huynh", ob))
     bao = t._bao(loi)
     pill = _pill(ob)
     ten_chang = ["Kết nối trợ lý AI", "Thêm các con", "Chọn khoá cho từng con", "Bắt đầu học"]
@@ -356,7 +314,7 @@ def _man_ph(ai: dict, loi: str = "") -> str:
                     f'<div class="ok" role="status"><span>Đã kết nối qua <b>{t._e(kn.get("client") or "trợ lý AI")}</b>.'
                     '</span></div>' + bao
                     + f'<form method="post" action="{D_PH}"><input type="hidden" name="buoc" value="them_con">'
-                    '<label for="ten">Tên các con — nhiều bé thì cách nhau dấu phẩy</label><input id="ten" class="o" name="ten" '
+                    '<label for="ten">Tên các con — nhiều con thì cách nhau dấu phẩy</label><input id="ten" class="o" name="ten" '
                     'required maxlength="200" placeholder="VD: Na, Bin"><button type="submit" data-cho="Đang thêm…">Thêm</button>'
                     '</form><p class="ghi">Mỗi con một hồ sơ, khoá và tiến độ riêng. Phụ huynh không cần hồ sơ học.</p>',
                     chang=(ten_chang, 1), hinh="chao", ai=pill)
@@ -375,8 +333,8 @@ def _man_ph(ai: dict, loi: str = "") -> str:
         if sp:
             cau += gd.chep(tph.cau_hoc(c["ten"], sp.get("ten") or sp["ma"]), f"câu học cho {c['ten']}", True)
     return _man(D_PH, n, n, "Xong! Các con bắt đầu học thôi",
-                (f'<p style="margin-top:14px">Mở <b>{t._e(ten_ai)}</b> trên máy con dùng, chat mới, dán câu của bé học hôm nay:</p>'
-                 + cau if cau else '<p class="phu">Chưa bé nào có khoá — nhắn AiiLab cấp khoá, rồi chọn ở trang phụ huynh.</p>')
+                (f'<p style="margin-top:14px">Mở <b>{t._e(ten_ai)}</b> trên máy con dùng, chat mới, dán câu của con học hôm nay:</p>'
+                 + cau if cau else '<p class="phu">Chưa con nào có khoá — nhập mã lớp thầy cô đưa hoặc nhắn AiiLab, rồi chọn ở trang phụ huynh.</p>')
                 + _nut(D_PH, "xong", "Vào trang phụ huynh"), chang=(ten_chang, len(ten_chang) - 1), hinh="xong", ai=pill)
 
 
@@ -387,48 +345,12 @@ def _mo_khoa(d: dict) -> str:
 
 
 async def hoc_vien(req: Request):
-    import mcp_hoc
-    import trang_chon_khoa as tck
-    ai = tck._nguoi_hv(req)
-    if not ai:
-        return RedirectResponse("/chon-khoa", 303)
-    if kho.la_phu_huynh(ai["chu"]):                       # nhầm cửa: phụ huynh có onboard riêng
-        return RedirectResponse(D_PH + ("?lai=1" if req.query_params.get("lai") else ""), 303)
-    khoa = f"hv:{ai['chu']}"
-    if req.method == "GET":
-        _lai(req, khoa)
-        if not kho.doc_ob(khoa).get("lai") and not can_onboard(khoa):
-            return RedirectResponse("/chon-khoa", 303)
-        return HTMLResponse(_man_hv(ai), headers=H)
-    f = await req.form()
-    ob = kho.doc_ob(khoa)
-    buoc = str(f.get("buoc", ""))
-    loi = _xu_ly_ai(f, ob, khoa, "hv")
-    if buoc == "chon":
-        d, _doi, bao = mcp_hoc.chon_khoa(ai["chu"], str(f.get("ma", "")))
-        if not d:
-            loi = bao
-    elif buoc == "het_lai":
-        kho.sua_ob(khoa, lai=None)
-        return RedirectResponse("/chon-khoa", 303)
-    elif buoc in ("xong", "bo_khoa"):
-        # «xong» chỉ nhận khi mọi bước đo được đã qua — không tin form
-        hv = ai["chu"]
-        if da_ket_noi(ob) and (kho.doc_khoa_chon(hv) or (buoc == "bo_khoa" and not mcp_hoc.ds_bai(hv))):
-            kho.sua_ob(khoa, xong=kho.bay_gio())
-            return RedirectResponse("/chon-khoa", 303)
-        loi = "Còn bước chưa xong."
-    if loi:
-        return HTMLResponse(_man_hv(ai, loi), 400, headers=H)
-    return RedirectResponse(D_HV, 303)
+    """Link cũ /chon-khoa/bat-dau → onboard phụ huynh."""
+    return RedirectResponse(D_PH + ("?lai=1" if req.query_params.get("lai") else ""), 303)
 
 
 async def hoc_vien_kiem(req: Request):
-    import trang_chon_khoa as tck
-    ai = tck._nguoi_hv(req)
-    if not ai:
-        return JSONResponse({"ok": False}, 401, headers=H)
-    return _kiem_json(kho.doc_ob(f"hv:{ai['chu']}"))
+    return await phu_huynh_kiem(req)
 
 
 async def phu_huynh(req: Request):
@@ -437,8 +359,6 @@ async def phu_huynh(req: Request):
     ai = tph._nguoi_ph(req)
     if not ai:
         return RedirectResponse("/phu-huynh", 303)
-    if not kho.la_phu_huynh(ai["chu"]):
-        return RedirectResponse(D_HV + ("?lai=1" if req.query_params.get("lai") else ""), 303)
     khoa = f"hv:{ai['chu']}"
     if req.method == "GET":
         _lai(req, khoa)
@@ -517,12 +437,12 @@ def _man_gv(gv: dict, loi: str = "") -> str:
     ten_ai = CONG_CU.get(cc, {}).get("ten", "trợ lý AI")
     if soan and not _khoa_cua_gv(gv):
         cau = ("Dùng công cụ AiiRob: tạo cho tôi một khoá học NHÁP tên «Khoá thử của tôi», 3 ngày, chủ đề chào hỏi tiếng Anh "
-               "cho trẻ 8–12 tuổi. Mỗi ngày 10–15 phút, có trò chơi nhỏ và câu hỏi đúc kết cuối buổi. Lưu bản nháp, chưa xuất bản.")
+               "cho học sinh lớp 8. Mỗi ngày 10–15 phút, có trò chơi nhỏ và câu hỏi đúc kết cuối buổi. Lưu bản nháp, chưa xuất bản.")
         return _man(D_GV, i, n, "Tạo khoá học nháp đầu tiên",
                     f'<div class="ok" role="status"><span>Đã kết nối qua <b>{t._e(kn.get("client") or ten_ai)}</b>.</span></div>' + bao
                     + f'<p style="margin-top:14px">Dán câu này vào <b>{t._e(ten_ai)}</b>:</p>'
                     + gd.chep(cau, "câu dán vào " + ten_ai, True)
-                    + '<p class="phu">AiiRob lưu thành bản NHÁP — học viên chưa thấy. Có khoá nháp là màn này tự qua.</p>'
+                    + '<p class="phu">AiiRob lưu thành bản NHÁP — người học chưa thấy. Có khoá nháp là màn này tự qua.</p>'
                     + _cho(D_GV, "Đang chờ khoá nháp đầu tiên của bạn…", ten_ai)
                     + _nut(D_GV, "kiem", "Tôi đã tạo — kiểm tra"), chang=(ten_chang, 1), hinh="nghi", ai=pill)
     sp = _khoa_cua_gv(gv)
@@ -581,16 +501,11 @@ def _co_tk(vai: str) -> dict | None:
     return next((d for d in kho.ds_tk() if d.get("vai") == vai), None)
 
 
-def _form_tk(vai: str, nhan: str, chon_loai: bool = False) -> str:
-    loai = ('<fieldset style="border:0;padding:0;margin:14px 0 0"><legend style="font-weight:700">Loại tài khoản</legend>'
-            '<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="radio" name="vai" '
-            'value="hoc_vien" checked> Học viên — người tự học</label>'
-            '<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="radio" name="vai" '
-            'value="phu_huynh"> Phụ huynh — cho con học</label></fieldset>'
-            if chon_loai else f'<input type="hidden" name="vai" value="{vai}">')
-    return (f'<form method="post" action="{D_AD}"><input type="hidden" name="buoc" value="tao_tk">' + loai
-            + '<label for="ten">Họ tên</label><input id="ten" class="o" name="ten" required maxlength="60">'
-            '<label for="ten_dn">Tên đăng nhập</label><input id="ten_dn" class="o" name="ten_dn" required maxlength="32" '
+def _form_tk(vai: str, nhan: str) -> str:
+    return (f'<form method="post" action="{D_AD}"><input type="hidden" name="buoc" value="tao_tk">'
+            f'<input type="hidden" name="vai" value="{vai}">'
+            '<label for="ten">Họ tên</label><input id="ten" class="o" name="ten" required maxlength="60">'
+            '<label for="ten_dn">Tên đăng nhập (hoặc email)</label><input id="ten_dn" class="o" name="ten_dn" required maxlength="120" '
             'autocapitalize="none" spellcheck="false" placeholder="chữ thường không dấu, VD: co.lan">'
             '<label for="mk">Mật khẩu (ít nhất 6 ký tự)</label><input id="mk" class="o" name="mat_khau" required minlength="6" '
             'autocomplete="new-password">'
@@ -598,8 +513,9 @@ def _form_tk(vai: str, nhan: str, chon_loai: bool = False) -> str:
 
 
 def _man_ad(loi: str = "", vua_tao: str = "") -> str:
-    n, bao = 3, t._bao(loi)
-    ten_chang = ["Giáo viên đầu tiên", "Người học đầu tiên", "Gửi đường vào"]
+    """Quản trị (Thanh 18/10 tối): phụ huynh TỰ đăng ký, nên quản trị chỉ còn tạo giáo viên đầu tiên rồi gửi đường vào."""
+    n, bao = 2, t._bao(loi)
+    ten_chang = ["Giáo viên đầu tiên", "Gửi đường vào"]
     if vua_tao:
         bao += (f'<div class="ok" role="status"><span>Đã tạo <b>{t._e(vua_tao)}</b>. Gửi tên đăng nhập + mật khẩu cho người đó.'
                 '</span></div>')
@@ -607,17 +523,12 @@ def _man_ad(loi: str = "", vua_tao: str = "") -> str:
         return _man(D_AD, 1, n, "Tạo tài khoản giáo viên đầu tiên", bao
                     + '<p class="phu">Giáo viên dùng tài khoản này để soạn khoá bằng trợ lý AI và xem lớp.</p>'
                     + _form_tk("giao_vien", "Tạo tài khoản giáo viên"), chang=(ten_chang, 0), hinh="chao")
-    if not (_co_tk("hoc_vien") or _co_tk("phu_huynh")):
-        return _man(D_AD, 2, n, "Tạo tài khoản đầu tiên cho người học", bao
-                    + '<p class="phu">Chọn <b>Học viên</b> (người tự học) hoặc <b>Phụ huynh</b> (cha/mẹ cho con học — '
-                    'một tài khoản cho cả nhà, phụ huynh tự thêm từng con).</p>'
-                    + _form_tk("hoc_vien", "Tạo tài khoản", chon_loai=True), chang=(ten_chang, 1))
     links = "".join(gd.chep(oauth.goc() + duong, nhan)
-                    for nhan, duong in (("học viên đăng nhập", "/chon-khoa"), ("phụ huynh đăng nhập", "/phu-huynh"),
-                                        ("giáo viên đăng nhập", "/giao-vien")))
-    return _man(D_AD, 3, n, "Gửi đường vào cho mọi người", bao
-                + '<p class="phu">Lần đầu đăng nhập, mỗi người tự được dẫn từng bước: chọn trợ lý AI, kết nối, chọn khoá.</p>'
-                + links + _nut(D_AD, "xong", "Vào trang quản trị"), chang=(ten_chang, 2), hinh="xong")
+                    for nhan, duong in (("phụ huynh đăng ký / đăng nhập", "/dang-nhap"), ("giáo viên đăng nhập", "/giao-vien")))
+    return _man(D_AD, 2, n, "Gửi đường vào cho mọi người", bao
+                + '<p class="phu">Phụ huynh tự đăng ký (email, số điện thoại, Google, Facebook), thêm tên các con và nhập mã lớp '
+                'cho từng con. Lần đầu đăng nhập, mỗi người được dẫn từng bước.</p>'
+                + links + _nut(D_AD, "xong", "Vào trang quản trị"), chang=(ten_chang, 1), hinh="xong")
 
 
 async def quan_tri(req: Request):
@@ -638,7 +549,7 @@ async def quan_tri(req: Request):
             return HTMLResponse(_man_ad(str(e)), 400, headers=H)
         return HTMLResponse(_man_ad(vua_tao=d["ten_dang_nhap"]), headers=H)
     if buoc == "xong":
-        if _co_tk("giao_vien") and (_co_tk("hoc_vien") or _co_tk("phu_huynh")):
+        if _co_tk("giao_vien"):
             kho.sua_ob("admin", xong=kho.bay_gio())
             return RedirectResponse("/admin", 303)
         return HTMLResponse(_man_ad("Còn bước chưa xong."), 400, headers=H)

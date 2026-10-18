@@ -1,8 +1,8 @@
 """Thu tiền theo tháng qua SePay (Thanh 18/10: «làm tính năng thu tiền qua sepay cho aiirob» → «sepay thu dạng
 subscription theo tháng»). Chưa chốt giá và tài khoản SePay, nên đây là KHUNG ĐẦY ĐỦ mà mặc định TẮT thu.
 
-Mô hình — gói tháng theo TỪNG CON, người trả luôn là PHỤ HUYNH (master 18/10 tối: vai Học viên sắp bỏ). Học viên tự học
-hiện có (bản ghi không phải hồ sơ con) coi như được ân hạn: trạng thái «mien», không bị chặn, không có đường tự trả. Trạng thái một người học (`trang_thai(hv)`):
+Mô hình — gói tháng theo TỪNG CON, người trả luôn là PHỤ HUYNH (Thanh 18/10 tối: bỏ hẳn vai Học viên — người học nào
+cũng là hồ sơ con). Bản ghi không phải hồ sơ con (chỉ còn học viên THỬ của giáo viên) luôn «mien». Trạng thái một người học (`trang_thai(hv)`):
 
   tat       công tắc «Bật thu tiền» đang tắt ⇒ không chặn ai (mặc định)
   mien      quản trị miễn cho người này, hoặc người này thuộc lớp «trả qua lớp» (trường/quản trị trả)
@@ -206,8 +206,7 @@ def trang_thai(hv: str, c: dict | None = None, hv_d: dict | None = None, goi: di
     if not c["bat"]:
         return {**out, "trang_thai": "tat", "den": "", "con_ngay": None}
     if not hv_d.get("chu"):
-        # Người trả luôn là PHỤ HUYNH, gói theo từng CON (master 18/10 tối: sắp bỏ vai Học viên). Học viên tự học hiện có
-        # (không phải hồ sơ con) coi như được ân hạn — không bao giờ bị chặn, không có đường tự trả.
+        # Người trả luôn là PHỤ HUYNH, gói theo từng CON. Bản ghi không phải hồ sơ con = học thử của giáo viên: không chặn.
         return {**out, "trang_thai": "mien", "an_han_hv": True, "den": "", "con_ngay": None}
     if out["mien"] or out["lop_tra"]:
         return {**out, "trang_thai": "mien", "den": "", "con_ngay": None}
@@ -279,7 +278,7 @@ def dat_lop_tra(ma_lop: str, bat: bool) -> dict:
 
 
 def nguoi_hoc_cua(chu: str) -> list[dict]:
-    """Những người học mà tài khoản `chu` trả tiền cho: CHỈ phụ huynh → các con. Học viên không tự trả (ân hạn)."""
+    """Những người học mà tài khoản `chu` trả tiền cho: các con của phụ huynh."""
     return kho.ds_ho_so(chu) if kho.la_phu_huynh(chu) else []
 
 
@@ -552,7 +551,7 @@ def bang_nguoi_hoc() -> list[dict]:
     ten = {d["id"]: d.get("ten") or d["id"] for d in ds}
     out = []
     for d in ds:
-        if d.get("trang_thai") != "hoat_dong" or (not d.get("chu") and kho.la_phu_huynh(d)):
+        if d.get("trang_thai") != "hoat_dong" or not d.get("chu"):          # chỉ hồ sơ con có gói
             continue
         tt = trang_thai(d["id"], c, d, goi.get(d["id"], {"hv": d["id"]}), lop_tra)
         out.append({**tt, "ten": d.get("ten") or d["id"], "chu_ten": ten.get(d.get("chu"), "") if d.get("chu") else ""})

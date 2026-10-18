@@ -89,8 +89,9 @@ def test_trang_huong_dan_bon_vai(ung_dung):
         r = tc.get("/huong-dan")
         assert r.status_code == 200
         h = r.text
-        for vai in ("hoc-vien", "phu-huynh", "giao-vien", "quan-tri"):
+        for vai in ("phu-huynh", "giao-vien", "quan-tri"):
             assert f'id="{vai}"' in h
+        assert 'id="hoc-vien"' not in h and "/chon-khoa" not in h          # bỏ vai Học viên (Thanh 18/10 tối)
         assert "/mcp-soan" in h and "/mcp" in h and "Đã xong bước này" in h and "Cần giúp?" in h
         assert "nút" not in re.sub(r"<script>.*?</script>|<style>.*?</style>", "", h, flags=re.S).replace("Không thấy nút tạo", "")
         assert tc.get("/bat-dau", follow_redirects=False).headers["location"] == "/huong-dan"
@@ -105,7 +106,8 @@ def test_hoi_dap_soan_san_khong_ai():
     assert "/mcp" in tl("Kết nối AiiRob vào ChatGPT thế nào?")
     assert "15 phút" in tl("quên mật khẩu rồi")
     assert "/phu-huynh" in tl("nhà có hai bé thì làm sao", "phu-huynh") and "Thêm con" in tl("nhà có hai bé thì làm sao")
-    assert "bỏ mã học viên" in tl("mã học viên của mình đâu")
+    assert "Mã học viên cũ đã bỏ" in tl("mã học viên của mình đâu") and "tài khoản phụ huynh" in tl("con có cần tài khoản riêng không")
+    assert "Nhập mã lớp" in tl("có mã lớp thì nhập ở đâu")
     assert "ngày học" in tl("ngày học là gì")
     assert "hotline" in tl("AiiRob không trả lời mình").lower()
     assert tl("thời tiết hôm nay ra sao") == trang_huong_dan.CHU_KHONG_KHOP
@@ -117,19 +119,15 @@ def test_hoi_dap_soan_san_khong_ai():
     assert "fetch(" not in js and "XMLHttpRequest" not in js
 
 
-def test_chon_khoa_hien_ngay_va_khong_con_ho_so(ung_dung):
-    """/chon-khoa (học viên) ghi ngày đang học; từ 18/10 không còn «Ai đang học?» / «Thêm người học» — đó là việc của
-    phụ huynh ở /phu-huynh."""
+def test_trang_phu_huynh_hien_ngay_cua_tung_con(ung_dung):
+    """/phu-huynh ghi ngày đang học của từng con (thay trang học viên /chon-khoa đã bỏ 18/10 tối)."""
     from starlette.testclient import TestClient
     ma = ma_cua("Chị Lan")
     with TestClient(ung_dung, base_url="https://hoc.example.test") as tc:
-        tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": ma, "mat_khau": MK})
-        tc.post("/chon-khoa", data={"buoc": "chon", "ma": "EN-T"})
-        h = tc.get("/chon-khoa").text
-        assert "ngày" in h and "Chào Chị Lan" in h and "/huong-dan#hoc-vien" in h
-        assert "Ai đang học?" not in h and "Thêm người học" not in h and "cha mẹ" not in h.lower()
-        assert tc.post("/chon-khoa", data={"buoc": "them_ho_so", "ten": "Bé Tôm"}).status_code in (400, 401, 429)
-        assert kho.ds_ho_so(hv_cua(ma)) == [kho.doc_hv(hv_cua(ma))]
+        tc.post("/phu-huynh", data={"buoc": "tk", "ten_dn": ma, "mat_khau": MK})
+        tc.post("/phu-huynh", data={"buoc": "chon", "hv": hv_cua(ma), "ma": "EN-T"})
+        h = tc.get("/phu-huynh").text
+        assert "ngày" in h and "Chào Chị Lan" in h and "/huong-dan#phu-huynh" in h
 
 
 def test_khung_bat_dau_giao_vien():

@@ -67,6 +67,8 @@ WIDGET_URI = "ui://aiirob/hoc-v1.html"          # URI là khoá cache của Chat
 WIDGET_FILE = pathlib.Path(__file__).parent / "widget" / "hoc.html"
 TIEN_DO_URI = "ui://aiirob/tien-do-v2.html"     # trang hồ sơ tiến độ (#121): cố định, chỉ số liệu đổi. v2 (#127): ChatGPT cache HTML theo URI — đổi HTML là lên số
 TIEN_DO_FILE = pathlib.Path(__file__).parent / "widget" / "tien_do.html"
+CHON_URI = "ui://aiirob/chon-con-v1.html"       # thẻ chọn tên con đầu buổi (Thanh 18/10 tối) — đổi HTML phá tương thích → v2
+CHON_FILE = pathlib.Path(__file__).parent / "widget" / "chon_con.html"
 
 LUU_MOI_CAU = 3       # #83: check_answer báo luu_ngay khi có ngần này câu đạt chưa lưu
 
@@ -76,7 +78,7 @@ CACH_DAY = """Bạn là giáo viên luyện nói, dạy theo kịch bản của 
 3. ket_qua = dung: nói lời khen trong `khen` (hoặc một câu khen khác, cụ thể; đừng lặp «Giỏi lắm» mãi), rồi chuyển sang nut_ke. ket_qua = sai: nói `goi_y` (chỉ đúng chữ sai), thêm MỘT mục của `loi_khop` nếu có, rồi KẾT BẰNG lời mời nói lại câu mẫu — dùng `moi_noi_lai`, đừng kết bằng nghĩa của từ. gan_dung = true thì nói là gần đúng rồi. Sai 3 lần cùng một câu thì đọc chậm từng cụm, và hỏi học viên muốn thử lại hay qua câu kế.
 4. Câu hỏi ngoài lề: trả lời ngắn trong phạm vi master_prompt rồi quay lại câu đang học. Không bịa thông tin thực tế (giờ mở cửa, giá, địa chỉ...). Không biết thì nói là không biết.
 5. Khi nói chuyện bằng giọng: mỗi lượt 1–3 câu. Không đọc id, điểm số hay tên trường dữ liệu.
-6. Lưu tiến độ định kỳ: mỗi khi check_answer báo luu_ngay = true (cứ 3 câu đạt, và khi hết bài) thì gọi save_progress ngay rồi mới đọc câu tiếp; cũng gọi khi học viên muốn dừng. Bé bỏ đi giữa chừng không báo trước, nên không dồn đến cuối buổi. Truyền MỌI lượt đã chấm chưa lưu, KỂ CẢ lượt sai (đừng chỉ gửi lượt đúng), đúng nguyên lời bé nói, theo thứ tự. Nếu ChatGPT hỏi duyệt thì nhắc học viên bấm duyệt trên màn hình.
+6. Lưu tiến độ định kỳ: mỗi khi check_answer báo luu_ngay = true (cứ 3 câu đạt, và khi hết bài) thì gọi save_progress ngay rồi mới đọc câu tiếp; cũng gọi khi học viên muốn dừng. Người học hay bỏ đi giữa chừng không báo trước, nên không dồn đến cuối buổi. Truyền MỌI lượt đã chấm chưa lưu, KỂ CẢ lượt sai (đừng chỉ gửi lượt đúng), đúng nguyên lời người học nói, theo thứ tự. Nếu ChatGPT hỏi duyệt thì nhắc học viên bấm duyệt trên màn hình.
 7. Học viên hỏi có khoá/bài nào, hoặc muốn chọn/đổi khoá: gọi list_lessons rồi đọc ĐỦ tên mọi khoá (không bịa, không bớt); học viên nói tên khoá thì start_lesson(lesson=<tên hoặc mã>). Mọi lần gọi check_answer và save_progress truyền đúng mã bài đang dạy (san_pham.ma).
 8. Khuôn buổi: đi đúng thứ tự các nút; id nút của buổi (n04~kiem, chao, tu-moi, tong-ket) truyền nguyên vào check_answer. Nút S4 (tu-moi): đọc từ mẫu rồi YÊU CẦU học viên đọc lại. S7: ôn lại chủ đề vừa học. Hết S8 là hết BUỔI: save_progress rồi hẹn buổi sau, KHÔNG tự sang phần mới.
 9. ĐÚC KẾT (bắt buộc mỗi buổi): ngay TRƯỚC khi đọc lời bot của nút S8 (tong-ket), hỏi học viên câu `dut_ket` («Hôm nay … đã học được gì?»), chờ trả lời, đáp 1–2 câu (khen điều cụ thể học viên nhớ, nhắc thêm MỘT câu quan trọng nếu thiếu), rồi mới sang S8. Câu trả lời của học viên truyền vào submit_session_review(reflection=…)."""
@@ -99,17 +101,21 @@ CACH_DAY_KT = """Bạn dạy một khoá KIẾN THỨC theo kịch bản của h
 8b. ĐÚC KẾT cuối buổi (bắt buộc): khi học viên muốn dừng, hoặc vừa xong một phần, hỏi câu `dut_ket` («Hôm nay … đã học được gì?»), chờ trả lời, đáp 1–2 câu theo kien_thuc, rồi ghi vào evidence của save_progress (loai = suy_ngam).
 9. Mỗi lượt trò chuyện ngắn. Không đọc mã (K1, C1, n02), tên trường hay điểm số thô cho học viên."""
 
-HUONG_DAN = ("Học theo các khoá học viên được học. Bắt đầu bằng start_lesson (không truyền lesson là học "
+HUONG_DAN = ("MỞ ĐẦU MỌI CUỘC TRÒ CHUYỆN (câu chào «hello», «hi», «chào», «chào cô» hay bất kỳ câu mở đầu nào): gọi choose_learner "
+             "TRƯỚC mọi tool học — tài khoản là của PHỤ HUYNH, mỗi con một hồ sơ; có từ 2 con thì thẻ hiện tên các con để con TỰ "
+             "BẤM tên mình, CHỜ tin «Con là …» rồi mới học; 1 con thì vào thẳng; không hiện được thẻ thì hỏi bằng lời theo danh "
+             "sách tên trong kết quả rồi switch_learner. "
+             "Học theo các khoá người học được học. Bắt đầu bằng start_lesson (không truyền lesson là học "
              "tiếp khoá gần nhất) và làm theo trường cach_day. Bài luyện nói: nói câu mo_buoi (chào) trước khi đọc lời bot; chấm từng câu bằng check_answer, "
              "cuối buổi gọi save_progress. Khoá kiến thức (kieu = kien_thuc): gọi get_step, dựng trang bằng "
              "render_page, học viên nộp điểm kiểm trong trang. Học viên hỏi có khoá/bài nào, hoặc muốn chọn hay đổi khoá: gọi list_lessons rồi đọc ĐỦ tên mọi khoá trong kết quả (không tự bịa, không bỏ bớt); học viên nói tên khoá (hoặc mã) thì làm như mục ĐIỀU HƯỚNG (open_course). Bài luyện nói chia BUỔI: start_lesson trả các nút của một buổi (S1..S8), dạy đúng thứ tự, hết S8 là hết buổi: save_progress và hẹn buổi sau. "
              "Học viên muốn XEM TRANG tiến độ («xem tiến độ», «xem bảng tiến độ»): gọi show_progress "
              "(hiện trang hồ sơ cố định), rồi chỉ nói ngắn, đừng đọc lại số liệu trên trang. Hỏi «học tới đâu rồi?» thì theo ĐIỀU HƯỚNG (open_course). "
-             "Tin nhắn đầu chỉ là lời chào hoặc mơ hồ («chào», «hi», «cô ơi», «alo»): gọi who_am_i, chào ngắn rồi "
-             "HỎI NGAY loi_mo (đề xuất goi_y[0], câu có/không; người lớn được nêu thêm tối đa 2 việc khác trong goi_y, bé chỉ MỘT việc "
-             "và có thể vào thẳng bài). Người dùng đồng ý («ừ», «ok», «dạ», «học đi») thì làm luôn (start_lesson…), đừng hỏi lại. "
+             "Đã chọn người học mà tin nhắn chỉ là lời chào hoặc mơ hồ («chào», «hi», «cô ơi», «alo»): gọi who_am_i, chào ngắn rồi "
+             "HỎI NGAY loi_mo (đề xuất goi_y[0], câu có/không; được nêu thêm tối đa 2 việc khác trong goi_y; goi_y chỉ có MỘT việc "
+             "thì có thể vào thẳng bài). Người dùng đồng ý («ừ», «ok», «dạ», «học đi») thì làm luôn (start_lesson…), đừng hỏi lại. "
              "Bài luyện nói vẫn mở bằng mo_buoi. "
-             "KHOÁ ĐANG CHỌN là MỘT bản ghi cho mỗi hồ sơ, dùng chung giữa trang web /chon-khoa và chat: chọn ở web thì open_course / "
+             "KHOÁ ĐANG CHỌN là MỘT bản ghi cho mỗi hồ sơ, dùng chung giữa trang phụ huynh /phu-huynh và chat: chọn ở web thì open_course / "
              "start_lesson không tham số mở đúng khoá đó; chọn trong chat (select_course, hoặc start_lesson có lesson) thì trang web "
              "hiện ngay. Học viên muốn chọn / đổi khoá để học lâu dài: select_course(lesson=<tên hoặc mã>). Muốn ôn câu đến hạn: start_review. "
              "Muốn biết trình độ / nên học khoá nào: placement_start rồi placement_answer từng câu. Hết buổi luyện nói (het_bai): "
@@ -117,8 +123,8 @@ HUONG_DAN = ("Học theo các khoá học viên được học. Bắt đầu b�
              "Máy chủ AiiRob không có AI: mọi việc nghe, nói, giảng, nhận xét là của bạn; chấm câu và lưu là của tool. "
              "TÊN HỌC VIÊN lấy từ tài khoản đã đăng nhập (who_am_i.ten, trường hoc_vien của start_lesson/open_course): KHÔNG "
              "BAO GIỜ hỏi họ tên hay tên để «xác định» học viên; gọi theo tên đó (bài tập tự giới thiệu trong giáo trình thì vẫn làm). "
-             "TÀI KHOẢN PHỤ HUYNH: phụ huynh KHÔNG học — chỉ các con (hồ sơ) học; tài khoản phụ huynh chưa có bé thì hỏi tên các con rồi add_learner. Tài khoản học viên là một người học, không thêm người học được. "
-             "NHIỀU HỒ SƠ (phụ huynh có nhiều con): kết quả có câu «Tài khoản có N hồ sơ…» thì đầu cuộc trò chuyện hỏi «Hôm nay ai học?» (đọc tên các hồ sơ, KHÔNG hỏi họ tên) rồi switch_learner(name) nếu khác hồ sơ đang học; mỗi hồ sơ có tiến độ riêng. Người dùng nhắc tên một người («Na học tới đâu?», «hôm nay Bin học») thì truyền learner=<tên đó> cho open_course (chỉ xem) / start_lesson (đổi sang người đó để học). Người dùng muốn thêm người học, hoặc kể có nhiều con / mua cho hai con / mỗi đứa học riêng: add_learner(name=<mọi tên, cách nhau dấu phẩy>, vd \"Na, Bin\") — tạo trong MỘT lần rồi xác nhận lại tên các hồ sơ. Gán khoá riêng cho từng người («Na học tiếng Anh du lịch, Bin học German»): select_course(lesson, learner=<tên>) cho từng người. Xem các hồ sơ: list_learners. "
+             "TÀI KHOẢN: mọi tài khoản là của PHỤ HUYNH (người lớn); người học là các con — hồ sơ trong tài khoản, con KHÔNG có tài khoản riêng. Phụ huynh không học. Chưa có con thì hỏi tên các con rồi add_learner. Con vào lớp của thầy cô: phụ huynh nhập mã lớp cho từng con ở trang https://aiirob.aiilab.vn/phu-huynh. "
+             "NHIỀU HỒ SƠ (phụ huynh có nhiều con): kết quả có câu «Tài khoản có N hồ sơ…» thì đầu cuộc trò chuyện choose_learner (thẻ chọn tên; không có thẻ thì hỏi «Hôm nay ai học?», đọc tên các hồ sơ, KHÔNG hỏi họ tên, rồi switch_learner(name)); mỗi hồ sơ có tiến độ riêng. Người dùng nhắc tên một người («Na học tới đâu?», «hôm nay Bin học») thì truyền learner=<tên đó> cho open_course (chỉ xem) / start_lesson (đổi sang người đó để học). Người dùng muốn thêm người học, hoặc kể có nhiều con / mua cho hai con / mỗi đứa học riêng: add_learner(name=<mọi tên, cách nhau dấu phẩy>, vd \"Na, Bin\") — tạo trong MỘT lần rồi xác nhận lại tên các hồ sơ. Gán khoá riêng cho từng người («Na học tiếng Anh du lịch, Bin học German»): select_course(lesson, learner=<tên>) cho từng người. Xem các hồ sơ: list_learners. "
              "ĐIỀU HƯỚNG: học viên nói muốn học một khoá («hôm nay học German», «học tiếng Đức») hoặc hỏi «mình đang ở đâu?», "
              "«học tới đâu rồi?»: gọi open_course(lesson=<điều họ nói, bỏ trống nếu không nêu khoá>), nói ngắn đang ở đâu rồi đưa "
              "ĐÚNG ba lựa chọn trong lua_chon (Ôn lại / Học lại từ đầu / Học tiếp), chờ học viên chọn rồi gọi đúng lời gọi ghi trong "
@@ -129,7 +135,7 @@ HUONG_DAN = ("Học theo các khoá học viên được học. Bắt đầu b�
              "NÓI VỚI NGƯỜI DÙNG THEO NGÀY: «nút» chỉ là tên nội bộ, KHÔNG BAO GIỜ nói chữ «nút» với học viên / phụ huynh; tiến độ "
              "nói «ngày N/tổng» (ngay/so_ngay, dang_o) — gói giáo trình: ngày; luyện nói: một ngày là một buổi; khoá kiến thức: mỗi "
              "phần là một ngày. Người dùng hỏi cách kết nối, cách dùng, gặp lỗi đăng nhập: trả lời ngắn rồi chỉ trang "
-             "https://aiirob.aiilab.vn/huong-dan (hướng dẫn từng bước theo vai: học viên, phụ huynh, giáo viên, quản trị).")
+             "https://aiirob.aiilab.vn/huong-dan (hướng dẫn từng bước theo vai: phụ huynh, giáo viên, quản trị).")
 
 OAUTH = [{"type": "oauth2", "scopes": [oauth.PHAM_VI]}]
 DOC = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
@@ -174,8 +180,8 @@ def _loi(s: str, dang_nhap_lai=False) -> CallToolResult:
     return r
 
 
-LOI_PHU_HUYNH = ("Đây là tài khoản PHỤ HUYNH: phụ huynh không học trong AiiRob, các con học. Tài khoản chưa có bé nào — "
-                 "hỏi tên các con (KHÔNG hỏi họ tên phụ huynh) rồi gọi add_learner(name=\"Na, Bin\"), sau đó hỏi hôm nay bé nào học.")
+LOI_PHU_HUYNH = ("Đây là tài khoản PHỤ HUYNH: phụ huynh không học trong AiiRob, các con học. Tài khoản chưa có con nào — "
+                 "hỏi tên các con (KHÔNG hỏi họ tên phụ huynh) rồi gọi add_learner(name=\"Na, Bin\"), sau đó choose_learner để con chọn tên.")
 
 
 def _nguoi(cho_phu_huynh: bool = False):
@@ -220,7 +226,7 @@ def _het_han(n: dict) -> CallToolResult | None:
     ngay = f"{x['den'][8:10]}/{x['den'][5:7]}/{x['den'][:4]}"
     return _loi(f"Gói học của {ten} đã hết hạn từ {ngay}, nên chưa mở bài mới được. Tiến độ vẫn giữ nguyên — gia hạn xong là "
                 f"học tiếp đúng chỗ cũ. Link gia hạn (chuyển khoản VietQR, tự kích hoạt sau vài giây): {goc}/thanh-toan?hv={n['hv']} . "
-                "Nói với người học thật nhẹ nhàng, KHÔNG trách, đưa đúng link này (phụ huynh trả cho bé thì nhờ bé báo ba mẹ). "
+                "Nói với người học thật nhẹ nhàng, KHÔNG trách, đưa đúng link này (gói do phụ huynh trả: nhờ con báo ba mẹ). "
                 "Vẫn xem được tiến độ (show_progress).")
 
 
@@ -1224,6 +1230,96 @@ def report_content(
     return CallToolResult(content=_chu("Đã ghi nhận, cảm ơn bạn."), structured_content={"da_ghi": True})
 
 
+# ---------------------------------------------------------------- chọn con đầu buổi (Thanh 18/10 tối)
+#
+# «phụ huynh đưa điện thoại cho bé … bé hello hay là chào … thì hiện cái form … cho bé tự chọn tên của mình». Máy chủ
+# stateless, không biết đâu là «cuộc trò chuyện mới» — nên tool này là việc ĐẦU TIÊN của mọi cuộc trò chuyện (mô tả tool +
+# HUONG_DAN + SKILL bảo model gọi ở câu mở đầu), và nó LUÔN hiện thẻ khi có từ 2 con, bất kể hồ sơ đang học là ai.
+# 1 con ⇒ chọn luôn, không hỏi. 0 con ⇒ thẻ mời phụ huynh thêm con (widget gọi add_learner). Host không hiện widget
+# (Claude, giọng nói) ⇒ phần chữ bảo model hỏi bằng lời kèm danh sách tên.
+
+apps.add_resource(FileResource(
+    uri=CHON_URI, name="aiirob-chon-con", title="AiiRob — chọn người học", mime_type=APP_MIME_TYPE, path=CHON_FILE,
+    description="Thẻ tên các con trong tài khoản phụ huynh: con bấm tên mình để bắt đầu học.",
+    meta={"ui": {"csp": {"connectDomains": [], "resourceDomains": []}, "prefersBorder": True},
+          "openai/widgetDescription": "Big name cards so the child taps their own name to start.",
+          "openai/widgetPrefersBorder": True,
+          "openai/widgetAccessible": True}))
+
+
+class ConChon(BaseModel):
+    id: str
+    ten: str
+    chu_cai: str = Field(description="First letter for the avatar.")
+    khoa: str = Field(description="Course this child is studying now, or empty.")
+    dang_hoc: bool = Field(description="True for the profile tools currently use.")
+
+
+class ChonCon(BaseModel):
+    tinh_trang: Literal["chon", "mot_con", "chua_co_con", "giao_vien"] = Field(
+        description="chon = waiting for the child to tap a name; mot_con = only child, already selected; chua_co_con = parent "
+                    "must add children first; giao_vien = teacher trial, nothing to choose.")
+    phu_huynh: str
+    con: list[ConChon]
+    da_chon: str = Field(description="Id of the selected child (mot_con), else empty.")
+    tiep_theo: str = Field(description="What the assistant must do next.")
+
+
+@apps.tool(
+    resource_uri=CHON_URI,
+    name="choose_learner",
+    title="Chọn người học",
+    description=("CALL THIS FIRST at the start of EVERY conversation — when the first message is a greeting («hello», «hi», "
+                 "«chào», «chào cô», «alo») or any opening line, before any lesson tool — unless a learner was already "
+                 "chosen earlier in THIS conversation. AiiRob accounts belong to parents; each child is a profile. With 2+ "
+                 "children it shows big name cards so the child taps their own name (the card then switches the profile and "
+                 "sends «Con là <tên>…»): WAIT for that message, do not start a lesson before. With one child it selects "
+                 "that child and you continue straight to the lesson. With no child it asks the parent to add children. "
+                 "If cards cannot be shown (voice, or a client without widgets), ask in words using the names in the result, "
+                 "then call switch_learner(name)."),
+    annotations=GHI,
+    meta={"securitySchemes": OAUTH, "openai/outputTemplate": CHON_URI, "openai/widgetAccessible": True,
+          "openai/toolInvocation/invoking": "Đang mở thẻ chọn người học…", "openai/toolInvocation/invoked": "Mời con chọn tên"},
+)
+def choose_learner() -> Annotated[CallToolResult, ChonCon]:
+    n, loi = _nguoi(cho_phu_huynh=True)
+    if loi:
+        return loi
+    if n.get("thu"):
+        kq = ChonCon(tinh_trang="giao_vien", phu_huynh="", con=[], da_chon="",
+                     tiep_theo="Học thử của giáo viên: không có người học để chọn. Gọi who_am_i rồi làm tiếp như thường.")
+        return CallToolResult(content=[TextContent(type="text", text=kq.tiep_theo)], structured_content=kq.model_dump(mode="json"))
+    chu = n["chu"]
+    ten_ph = kho.ten_hv(chu)
+    ds = kho.ds_ho_so(chu)
+    dang = kho.ho_so_dang(chu)
+
+    def the(h):
+        k = kho.doc_khoa_chon(h["id"])
+        return ConChon(id=h["id"], ten=h["ten"], chu_cai=(ten_goi(h["ten"]) or h["ten"])[:1].upper(),
+                       khoa=((kho.doc_sp(k) or {}).get("ten") or k or "") if k else "", dang_hoc=h["id"] == dang)
+    if not ds:
+        tiep = ("Tài khoản phụ huynh chưa có con nào. Thẻ đang mời phụ huynh nhập tên các con. Không thấy thẻ thì hỏi phụ "
+                "huynh tên các con (KHÔNG hỏi họ tên phụ huynh) rồi add_learner(name=\"Na, Bin\").")
+        kq = ChonCon(tinh_trang="chua_co_con", phu_huynh=ten_ph, con=[], da_chon="", tiep_theo=tiep)
+    elif len(ds) == 1:
+        h = ds[0]
+        if h["id"] != dang:
+            kho.chon_ho_so(chu, h["id"])
+        import goi_y
+        _gy, loi_mo, _t = goi_y.cho_hoc_vien(h["id"], h["ten"])
+        tiep = (f"Người học: {h['ten']} (con duy nhất của tài khoản) — đã chọn, KHÔNG hỏi lại ai học. Chào {h['ten']} rồi làm "
+                f"tiếp như câu mở đầu thường (who_am_i nếu cần gợi ý). Câu mở gợi ý: {loi_mo}")
+        kq = ChonCon(tinh_trang="mot_con", phu_huynh=ten_ph, con=[the(h)], da_chon=h["id"], tiep_theo=tiep)
+    else:
+        ten = ", ".join(h["ten"] for h in ds)
+        tiep = (f"Tài khoản có {len(ds)} con: {ten}. Thẻ chọn tên đang hiện — nói một câu ngắn mời con bấm tên mình rồi CHỜ "
+                "(thẻ tự đổi hồ sơ và gửi «Con là …»). KHÔNG mở bài trước khi con chọn. Không thấy thẻ (giọng nói, ứng dụng "
+                f"không hiện thẻ): hỏi «Hôm nay ai học: {' hay '.join(h['ten'] for h in ds)}?» rồi switch_learner(name).")
+        kq = ChonCon(tinh_trang="chon", phu_huynh=ten_ph, con=[the(h) for h in ds], da_chon="", tiep_theo=tiep)
+    return CallToolResult(content=[TextContent(type="text", text=kq.tiep_theo)], structured_content=kq.model_dump(mode="json"))
+
+
 mcp = MCPServer(name="luyen-noi-dulich", instructions=HUONG_DAN, version="0.4.0", extensions=[apps])
 
 
@@ -1392,7 +1488,7 @@ def start_lesson(
            + (" Đi ĐÚNG thứ tự các nút; hết S8 là hết BUỔI: save_progress, hẹn buổi sau, không tự sang phần mới."
               if not info["het_khoa"] else " Đi đúng thứ tự các nút; hết S8 là hết khoá: save_progress rồi nói câu ket.")
            + f" Nút đang học có node_id={ds_nut[0]['id']}; mỗi lượt check_answer sẽ báo node_id của nút kế."
-           + " Dạy theo trường cach_day, nhớ LUẬT AN TOÀN (bé nói địa chỉ/số điện thoại thì dặn nhẹ không cần nói)"
+           + " Dạy theo trường cach_day, nhớ LUẬT AN TOÀN (người học nói địa chỉ/số điện thoại thì dặn nhẹ không cần nói)"
            + (" và LUẬT ƯU TIÊN (ậm ừ «dạ» không phải câu trả lời: không khen, không check_answer)." if tre_em else ".")
            + f" Trước S8 hỏi câu đúc kết «{kq.dut_ket}» (luật 9)."
            + (f" Học viên tên {ten_hv} (từ tài khoản) — không hỏi tên." if ten_hv else ""))
@@ -1553,14 +1649,14 @@ def check_answer(
         tom += f" Khen gợi ý: «{kq.khen}»"
         luot_tu_den = f"(từ câu {luu_tu + 1} đến câu {max(con_tro, luu_tu + 1)})"
         if het_buoi:
-            tom += (f" LƯU NGAY: gọi save_progress với MỌI lượt đã chấm chưa lưu {luot_tu_den}, KỂ CẢ lượt sai, đúng nguyên lời bé nói, theo thứ tự. "
+            tom += (f" LƯU NGAY: gọi save_progress với MỌI lượt đã chấm chưa lưu {luot_tu_den}, KỂ CẢ lượt sai, đúng nguyên lời người học nói, theo thứ tự. "
                     + ("Đây là buổi cuối: chúc mừng bằng câu ket." if info["het_khoa"] else
                        f"Rồi chào hẹn buổi sau (buổi {info['so'] + 1}/{info['tong']}), KHÔNG sang phần mới."))
         elif cuoi_moi:
             tom += (f" LƯU NGAY: vừa xong câu MỚI cuối của buổi. Làm tiếp các nút ôn S7/S8 (đọc lời bot của nút kế), RỒI gọi save_progress với MỌI lượt "
-                    f"đã chấm chưa lưu {luot_tu_den}, KỂ CẢ lượt sai, đúng nguyên lời bé nói, theo thứ tự.")
+                    f"đã chấm chưa lưu {luot_tu_den}, KỂ CẢ lượt sai, đúng nguyên lời người học nói, theo thứ tự.")
         elif luu_ngay:
-            tom += f" LƯU NGAY: gọi save_progress với MỌI lượt đã chấm chưa lưu {luot_tu_den}, KỂ CẢ lượt sai, đúng nguyên lời bé nói, theo thứ tự, rồi mới đọc nút tiếp."
+            tom += f" LƯU NGAY: gọi save_progress với MỌI lượt đã chấm chưa lưu {luot_tu_den}, KỂ CẢ lượt sai, đúng nguyên lời người học nói, theo thứ tự, rồi mới đọc nút tiếp."
     else:
         tom += f" Gợi ý: «{kq.goi_y}» Kết lượt bằng lời mời: «{kq.moi_noi_lai}»"
     if dung and vt is None and not node_id.endswith("~on"):
@@ -2292,7 +2388,7 @@ def _nhac_ho_so(n: dict) -> str:
     ten = ", ".join(h["ten"] for h in ds)
     return (f"[Hồ sơ đang học: {kho.ten_hv(n['hv'])}. Tài khoản có {len(ds)} hồ sơ ({ten}), mỗi hồ sơ tiến độ riêng — số liệu "
             "dưới đây là của hồ sơ đang học. Người dùng hỏi/nói về người khác thì switch_learner(name) rồi gọi lại tool; "
-            "đầu cuộc trò chuyện chưa rõ ai học thì hỏi «Hôm nay ai học?».] ")
+            "đầu cuộc trò chuyện chưa rõ ai học thì choose_learner.] ")
 
 
 class HoSoHv(BaseModel):
@@ -2341,7 +2437,7 @@ def list_learners() -> Annotated[CallToolResult, DsHoSo]:
     dang = kho.ten_hv(n["hv"])
     if n.get("phu_huynh"):
         tom = (f"Tài khoản phụ huynh, các con: {', '.join(h['ten'] for h in ds)}. Đang học: {dang}. Phụ huynh không học; "
-               "thêm bé: add_learner." if ds else LOI_PHU_HUYNH)
+               "thêm con: add_learner." if ds else LOI_PHU_HUYNH)
     else:
         tom = f"Tài khoản học viên, một người học: {dang}."
     return _ds_ho_so_kq(n, tom)
@@ -2349,7 +2445,7 @@ def list_learners() -> Annotated[CallToolResult, DsHoSo]:
 
 @mcp.tool(
     title="Đổi người học",
-    description=("Switch the active learner profile in this account («hôm nay bé Na học», «đổi sang anh Minh»), and also "
+    description=("Switch the active learner profile in this account («hôm nay Na học», «đổi sang Minh»), and also "
                  "BEFORE answering about another profile («Na học tới đâu rồi?» while the active profile is Bin). name = the "
                  "profile name the user said (full or part, e.g. «Na»). From then on lessons, progress and reviews belong "
                  "to that profile until switched again. Does not create profiles: if no match, ask the user, or use "
@@ -2381,8 +2477,8 @@ def switch_learner(
 @mcp.tool(
     title="Thêm người học",
     description=("Add learner profiles to this account (e.g. a parent adds their children) — one or several at once. Use when "
-                 "the user asks to add a learner, or says the account is for several people («mình mua AiiRob cho hai con là bé "
-                 "Na và bé Bin, mỗi đứa học riêng»). name = the new learner's name, or several names separated by commas "
+                 "the user asks to add a learner, or says the account is for several people («mình mua AiiRob cho hai con là "
+                 "Na và Bin, mỗi đứa học riêng»). name = the new learner's name, or several names separated by commas "
                  "(«Na, Bin»). One new profile → it becomes the active learner; several → ask who studies today, then "
                  "switch_learner. New profiles start with NO progress and can study the same courses as the account."),
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False),
@@ -2397,9 +2493,6 @@ def add_learner(
         return loi
     if (l := _chi_hv_that(n)):
         return l
-    if not n.get("phu_huynh"):
-        return _loi("Đây là tài khoản HỌC VIÊN — một tài khoản một người học, không thêm người học được. Muốn cho con học: "
-                    "nhờ quản trị AiiLab cấp tài khoản phụ huynh (hotline 0707 678 469).")
     ten_ds = tach_ten(name)
     if not ten_ds:
         return _loi("Thiếu tên người học. Hỏi người dùng tên từng người.")
@@ -2424,6 +2517,6 @@ def add_learner(
                                "để chọn khoá và bắt đầu.")
     ten_moi = ", ".join(h["ten"] for h in moi)
     return _ds_ho_so_kq(n, f"Đã thêm {len(moi)} hồ sơ: {ten_moi}{them}. Mỗi hồ sơ tiến độ riêng, chưa học gì. Các hồ sơ: {co}. "
-                           "Xác nhận lại với người dùng, rồi hỏi hôm nay ai học (switch_learner) và mỗi người học khoá nào "
+                           "Xác nhận lại với người dùng, rồi gọi choose_learner để con chọn tên, và hỏi mỗi con học khoá nào "
                            "(select_course(lesson, learner=<tên>)).")
 

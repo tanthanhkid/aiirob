@@ -58,7 +58,7 @@ def test_gan_logo_chi_vao_chu_hien_thi():
 def test_trang_html_co_logo_va_js_cho_admin(app):
     async def f():
         async with khach(app) as c:
-            for d in ("/", "/huong-dan", "/chon-khoa"):
+            for d in ("/", "/huong-dan", "/phu-huynh"):
                 h = (await c.get(d)).text
                 assert 'class="ic-chu"' in h and 'id="logo-hang"' in h, d
             js = await c.get("/logo-hang.js")

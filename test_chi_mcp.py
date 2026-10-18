@@ -70,54 +70,51 @@ def test_khoa_chon_bi_go_thi_roi_ve_khoa_gan_nhat(ung_dung):
 
 # ---------------------------------------------------------------- chọn khoá: web, cùng hàm
 
-def test_trang_chon_khoa_dang_nhap_bang_ma_roi_chon(ung_dung):
+def test_trang_chon_khoa_cu_chuyen_sang_phu_huynh_va_chon_khoa_cho_con(ung_dung):
+    """Thanh 18/10 tối: không còn trang học viên — /chon-khoa (link cũ) chuyển sang /phu-huynh; chọn khoá cho TỪNG con ở
+    đó, cùng hàm với select_course nên ChatGPT mở đúng khoá đó."""
     from starlette.testclient import TestClient
-    ma = ma_cua("Bé An")
+    ma = ma_cua("An")
     hv = hv_cua(ma)
     with TestClient(ung_dung, base_url="https://hoc.example.test") as tc:
-        r = tc.get("/chon-khoa")
-        assert r.status_code == 200 and "Chọn giáo trình" in r.text and "Tên đăng nhập" in r.text
-        assert "Mã học viên" not in r.text and "mã lớp" in r.text and 'href="/phu-huynh"' in r.text   # bỏ hẳn mã học viên (18/10)
-        assert tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": ma, "mat_khau": "sai-sai"}).status_code == 400
-        r = tc.post("/chon-khoa", data={"buoc": "chon", "ma": "EN-KS"})           # chưa đăng nhập: không chọn được
+        for duong in ("/chon-khoa", "/chon-khoa/bat-dau"):
+            r = tc.get(duong, follow_redirects=False)
+            assert r.status_code == 303 and r.headers["location"].startswith("/phu-huynh")
+        assert tc.post("/chon-khoa", data={"buoc": "chon", "ma": "EN-KS"}, follow_redirects=False).status_code == 303
+        r = tc.get("/phu-huynh")
+        assert "Email hoặc số điện thoại" in r.text and "Đăng ký phụ huynh" in r.text and "Mã học viên" not in r.text
+        assert tc.post("/phu-huynh", data={"buoc": "tk", "ten_dn": ma, "mat_khau": "sai-sai"}).status_code == 400
+        r = tc.post("/phu-huynh", data={"buoc": "chon", "hv": hv, "ma": "EN-KS"})           # chưa đăng nhập
         assert r.status_code == 401 and kho.doc_khoa_chon(hv) is None
-        r = tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": ma, "mat_khau": MK}, follow_redirects=False)
+        r = tc.post("/phu-huynh", data={"buoc": "tk", "ten_dn": ma, "mat_khau": MK}, follow_redirects=False)
         assert r.status_code == 303 and "dulich_hv" in r.headers.get("set-cookie", "")
-        r = tc.get("/chon-khoa")
-        assert "Bé An" in r.text and "Khách sạn" in r.text and "Bài thử" in r.text and "Chưa xuất bản" not in r.text
-        r = tc.post("/chon-khoa", data={"buoc": "chon", "ma": "EN-KS"}, follow_redirects=False)
+        r = tc.get("/phu-huynh")
+        assert "An" in r.text and "Khách sạn" in r.text and "Bài thử" in r.text
+        r = tc.post("/phu-huynh", data={"buoc": "chon", "hv": hv, "ma": "EN-KS"}, follow_redirects=False)
         assert r.status_code == 303 and kho.doc_khoa_chon(hv) == "EN-KS"
-        assert "ĐANG CHỌN" in tc.get("/chon-khoa?ok=1").text
-        assert tc.post("/chon-khoa", data={"buoc": "chon", "ma": "EN-NHAP"}).status_code == 400
+        assert tc.post("/phu-huynh", data={"buoc": "chon", "hv": hv, "ma": "EN-NHAP"}).status_code == 400
         assert kho.doc_khoa_chon(hv) == "EN-KS"
-        # link cũ của trang học giọng nói tới đây, không lộ mã
-        r = tc.get("/v/ABCD1234", follow_redirects=False)
-        assert r.status_code == 302 and r.headers["location"] == "/chon-khoa"
-        assert tc.get("/hoc", follow_redirects=False).headers["location"] == "/chon-khoa"
-        tc.post("/chon-khoa", data={"buoc": "thoat"})
-        assert "Đăng nhập học viên" in tc.get("/chon-khoa").text
+        r = tc.get("/v/ABCD1234", follow_redirects=False)                 # link cũ trang học giọng nói, không lộ mã
+        assert r.status_code == 302 and r.headers["location"] == "/phu-huynh"
+        assert tc.get("/hoc", follow_redirects=False).headers["location"] == "/phu-huynh"
 
-    async def f():                                           # chọn trên web → ChatGPT mở đúng khoá đó
+    async def f():
         async with khach(ung_dung) as c:
             tok = (await lay_token(c, ma))[0]["access_token"]
             assert _sc(await tool(c, tok, "start_lesson", {}))["san_pham"]["ma"] == "EN-KS"
     chay(f())
 
 
-def test_trang_chon_khoa_tai_khoan_mat_khau_va_chan_giao_vien(ung_dung):
+def test_dang_nhap_web_chan_giao_vien_vao_cua_phu_huynh(ung_dung):
     from starlette.testclient import TestClient
-    hv = kho.tao_tk("lan", "mat-khau-1", "hoc_vien", "Chị Lan")["hv"]
     kho.tao_tk("nam", "mat-khau-2", "giao_vien", "Thầy Nam")
     with TestClient(ung_dung, base_url="https://hoc.example.test") as tc:
-        assert tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": "lan", "mat_khau": "sai"}).status_code == 400
-        # giáo viên vào nhầm cửa học viên: mật khẩu đúng thì tự chuyển sang /giao-vien (Thanh 18/10), không đặt cookie học viên
-        r = tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": "nam", "mat_khau": "mat-khau-2"}, follow_redirects=False)
+        assert tc.post("/phu-huynh", data={"buoc": "tk", "ten_dn": "nam", "mat_khau": "sai"}).status_code == 400
+        r = tc.post("/phu-huynh", data={"buoc": "tk", "ten_dn": "nam", "mat_khau": "mat-khau-2"}, follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"] == "/giao-vien?nham=1" and "dulich_gv" in r.headers.get("set-cookie", "")
         assert "đã chuyển bạn sang trang giáo viên" in tc.get("/giao-vien?nham=1").text
-        r = tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": "lan", "mat_khau": "mat-khau-1"}, follow_redirects=False)
-        assert r.status_code == 303
-        tc.post("/chon-khoa", data={"buoc": "chon", "ma": "EN-T"})
-        assert kho.doc_khoa_chon(hv) == "EN-T"
+        with __import__("pytest").raises(ValueError):
+            kho.tao_tk("lan", "mat-khau-1", "hoc_vien", "Chị Lan")          # không còn vai Học viên
 
 
 # ---------------------------------------------------------------- ôn câu đến hạn

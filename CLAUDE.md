@@ -905,3 +905,48 @@ TỪNG CON, người trả luôn là phụ huynh, học viên tự học hiện 
   Kích hoạt đơn khoá một lần (`tt_kich/<MÃ>`). Thiếu tiền ⇒ đơn `cho_xu_ly`, chuyển bù cùng mã thì cộng dồn; đơn đã trả mà
   lại có tiền ⇒ `thua` (hoàn tay). Mã đơn `AIIROB`+6 ký tự `CHU_MA`, tìm trên chuỗi đã bỏ mọi ký tự ngoài A-Z0-9.
 - Máy chủ không gọi SePay: ảnh QR là `qr.sepay.vn/img?...` trình duyệt tự tải.
+
+## Bỏ vai Học viên — chỉ Phụ huynh + hồ sơ con (Thanh 18/10 tối, nhánh `bo-hoc-vien`)
+
+Thanh: *«chỉ nên là tài khoản của phụ huynh … đăng ký những đứa con của họ tên gì thôi, không có cần tài khoản riêng … không
+có cái vai trò học viên»* · *«phụ huynh đăng ký bằng Google, Facebook thoải mái, hoặc số điện thoại hoặc email»* · *«13 học
+viên cũ … cứ xóa đi»* · *«định vị lại là cho trẻ em từ 13 tuổi trở lên, bỏ cái số 8 đi»*. Note vault
+`AiiLab/AiiRob - đề xuất làm rõ vai (18-10).md` mục «Bỏ vai Học viên».
+- **Vai**: `kho.VAI = (phu_huynh, giao_vien)`; `tao_tk(..., "hoc_vien")` ném lỗi. `la_phu_huynh` = mọi bản ghi chủ (không
+  `chu`) TRỪ `thu-<gv>` (học thử giáo viên). Con = bản ghi `hoc_vien/<id>` có `chu`, không đăng nhập, không mã.
+- **Đăng nhập/đăng ký**: khoá tài khoản là email (viết thường) / SĐT (`0xxxxxxxxx`, `kho.chuan_sdt` nhận +84, 84, dấu cách
+  chấm) / tên đăng nhập cũ — `kho.loai_dinh_danh`, `chuan_ten_dn`. MỘT email/SĐT một tài khoản: tệp tài khoản ghi bằng
+  `luu_tru.ghi_neu_chua` (SET NX). `kho.dang_ky_ph` + `oauth.dang_ky_tk` (trần 10 lượt/IP/giờ) dùng ở `/authorize`
+  `buoc=dang_ky` (đăng ký NGAY trong luồng kết nối ChatGPT/Claude — kho ChatGPT từ chối app bắt đăng ký chỗ khác) và
+  `/phu-huynh` `buoc=dang_ky`. CHƯA có OTP: `email_xac_minh`/`sdt_xac_minh = False`, chỗ móc `kho.can_otp()` (env
+  `AIIROB_OTP=1` khi có nhà cung cấp — chưa viết bước gửi/kiểm mã).
+- **Google/Facebook** (`dang_nhap_mxh.py`): bật khi có ĐỦ cặp env `GOOGLE_CLIENT_ID/SECRET`, `FACEBOOK_APP_ID/SECRET`; thiếu
+  thì nút ẩn và `/dang-nhap/<nhà>` 404. Callback `<BASE_URL>/dang-nhap/google/ve`, `/dang-nhap/facebook/ve`. `state` là JWT
+  ký `BI_MAT` + băm nonce trong cookie `mxh_n` (path /dang-nhap). Liên kết `lien_ket/<nhà>-<sub>.json`; email (Google: chỉ
+  khi `email_verified`) trùng tài khoản có sẵn ⇒ GỘP; không email ⇒ khoá `fb.<id>` / `gg.<sub>`, không mật khẩu. Email
+  của giáo viên không bị chiếm. `tiep` chỉ nhận `/authorize?…`, `/phu-huynh…`, `/thanh-toan…` (không chuyển hướng mở);
+  về `/authorize` thì màn hiện «Tiếp tục với tên …».
+- **Mã lớp**: phụ huynh nhập cho TỪNG con ở thẻ con `/phu-huynh` (`buoc=lop`) → `kho.con_vao_lop`: ăn một chỗ (bộ đếm
+  nguyên tử), cấp quyền khoá lớp cho CON, thêm `lop` của con; nhập lại không ăn thêm chỗ. `kho.vao_lop`/`oauth.vao_lop_tk`/
+  `form_lop`/`da_vao_lop` đã gỡ.
+- **Web**: `/dang-nhap` = màn phụ huynh (Google/FB nếu có, đăng nhập, «Đăng ký phụ huynh», lối nhỏ «Tôi là giáo viên»).
+  `/chon-khoa`, `/chon-khoa/bat-dau` chỉ chuyển sang `/phu-huynh[/bat-dau]`; `trang_chon_khoa.py` còn `form_tk` +
+  `dang_nhap_post` dùng chung. Onboard quản trị chỉ còn «giáo viên đầu tiên → gửi đường vào». /admin bỏ loại Học viên và
+  nút «Đổi sang học viên/phụ huynh» (`tk_loai` gỡ).
+- **Chọn con đầu buổi** (bổ sung Thanh 18/10 tối): tool `choose_learner` (apps tool, widget `widget/chon_con.html`,
+  `ui://aiirob/chon-con-v1.html`). Máy chủ stateless không biết «cuộc trò chuyện mới» nên mô tả tool + HUONG_DAN (câu đầu
+  tiên) + SKILL bảo model gọi nó ở MỌI câu mở đầu. ≥2 con: thẻ tên to, con bấm ⇒ widget `tools/call switch_learner(name=<id>)`
+  rồi `ui/message` «Con là <tên>. Bắt đầu học nhé!» (dự phòng `window.openai.callTool/sendFollowUpMessage`); 1 con: chọn
+  luôn, không hỏi; 0 con: ô nhập tên gọi `add_learner`. Không hiện widget (Claude/giọng nói): phần chữ bảo model hỏi
+  «Hôm nay ai học: A hay B?». Thêm vào `includeFiles` của vercel.json; loại khỏi danh sách tool chép của `mcp_soan`
+  (apps extension đã mang nó).
+- **Chuyển dữ liệu PROD** `kho.bo_hoc_vien()` chạy MỘT lần trong `seed()` (cờ `_bo_hoc_vien.json` đặt bằng SET NX trước,
+  rồi ghi kết quả vào chính cờ đó): tài khoản `vai=hoc_vien` ⇒ `chuyen_hv_thanh_ph` (hồ sơ con cùng tên MỚI, chuyển
+  `tien_do/con_tro/<id>__*`, `khoa_chon/xep_loai/quyen/tt_goi/<id>`, `lop`, `ngon_ngu` sang con; ID chủ + mật khẩu giữ ⇒
+  token cũ chạy); bản ghi chủ không tài khoản nào trỏ tới ⇒ `xoa_nguoi_hoc` (kèm con, chỉ mục mã, onboard, trang học AI
+  dựng cho họ). Học thử giáo viên `thu-*` bị xoá cùng lượt nhưng tự tạo lại khi giáo viên học thử.
+- **Định vị 13+**: không chỗ nào ghi «8 tuổi/8–15/dưới 13/trẻ nhỏ» (test `test_khong_cho_nao_ghi_doi_tuong_duoi_13` quét
+  các tệp hiện ra người dùng/AI); trang công khai không có chữ «bé»; điều khoản: chủ tài khoản là phụ huynh/người lớn,
+  nội dung phù hợp từ 13 tuổi. Dữ liệu KHOÁ (vd khoá `doi_tuong` «Bé 6 tuổi» trên PROD) là nội dung giáo viên soạn — chưa sửa.
+- Test: `test_bo_hoc_vien.py`; helper `ma_cua()` (test_chatgpt) nay tạo phụ huynh + MỘT con cùng tên, `hv_cua()` trả ID con.
+  Plugin **1.6.0** (SKILL + mô tả đổi) — phải upload tay + Refresh tools.

@@ -8,7 +8,10 @@ Xem không đổi người học: trang này KHÔNG BAO GIỜ gọi `kho.chon_ho
 chuyển hồ sơ (`start_lesson(learner=…)`) khi bé học. Trước 18/10, xem tiến độ bé Bin trên web phải bấm «Đổi sang Bin» —
 và việc đó đổi luôn người đang học trong ChatGPT (bé Na đang học thành Bin).
 
-Đăng nhập dùng chung `trang_chon_khoa.dang_nhap_post`: tài khoản học viên/giáo viên vào cửa này thì tự chuyển đúng trang.
+Từ 18/10 tối (Thanh: bỏ hẳn vai Học viên) đây là cửa DUY NHẤT của người dùng không phải giáo viên: đăng nhập / ĐĂNG KÝ
+(email/SĐT + mật khẩu, Google/Facebook khi có env), thêm con, nhập MÃ LỚP cho từng con (`kho.con_vao_lop`). `/dang-nhap` hiện
+đúng màn đăng nhập này kèm lối nhỏ «Tôi là giáo viên». Đăng nhập dùng chung `trang_chon_khoa.dang_nhap_post`: tài khoản
+giáo viên vào cửa này thì tự chuyển /giao-vien.
 """
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, RedirectResponse
@@ -22,13 +25,19 @@ DUONG = "/phu-huynh"
 H = {"Cache-Control": "no-store"}
 
 
-def dang_nhap(loi: str = "", ten_dn: str = "") -> str:
+def dang_nhap(loi: str = "", ten_dn: str = "", cho: str = "", giu: dict | None = None) -> str:
+    """Màn đăng nhập + đăng ký phụ huynh (web). `cho` = "dk" khi lỗi thuộc form đăng ký."""
+    import dang_nhap_mxh
+    import trang_chon_khoa as tck
+    cho = cho or ("tk" if loi else "")
     return t._khung(
         f'<div class="hinh-dau">{gd.robot("chao", 76)}<span class="tay">con học, bạn yên tâm</span></div>'
-        '<h1>Đăng nhập phụ huynh</h1><p class="phu">Xem các con học tới đâu trên một màn và chọn khoá cho từng con. '
-        'Học viên? Đăng nhập ở <a href="/chon-khoa">trang học viên</a>.</p>'
-        + __import__("trang_chon_khoa").form_tk(DUONG, loi, ten_dn)
-        + '<p class="ghi">Tài khoản phụ huynh do quản trị AiiLab cấp. Một tài khoản cho cả nhà, mỗi con một hồ sơ.</p>',
+        '<h1>Phụ huynh đăng nhập</h1><p class="phu">Một tài khoản cho cả nhà: thêm tên các con, mỗi con học bằng hồ sơ riêng '
+        'trong ChatGPT hoặc Claude — con không cần tài khoản. Dành cho học sinh từ 13 tuổi.</p>'
+        + dang_nhap_mxh.nut(DUONG)
+        + tck.form_tk(DUONG, loi if cho == "tk" else "", ten_dn)
+        + t._mo("Chưa có tài khoản? Đăng ký phụ huynh", t.form_dang_ky(DUONG, "", loi if cho == "dk" else "", giu), cho == "dk")
+        + '<p class="ghi" style="margin-top:22px;text-align:center"><a href="/giao-vien">Tôi là giáo viên</a></p>',
         tab="Phụ huynh")
 
 
@@ -40,9 +49,9 @@ def _nguoi_ph(req: Request) -> dict | None:
 
 
 def cau_hoc(ten_con: str, ten_khoa: str) -> str:
-    """Câu mở buổi học cho MỘT bé — mang tên bé để AI tự chuyển đúng hồ sơ trước khi học."""
+    """Câu mở buổi học cho MỘT con — mang tên con để AI tự chuyển đúng hồ sơ trước khi học."""
     return (f"Dùng AiiRob: hôm nay {ten_con} học khoá «{ten_khoa}». Chuyển sang hồ sơ {ten_con}, mở bài của ngày hôm nay, "
-            f"nói chuyện vui và vừa sức với bé, cuối buổi hỏi {ten_con} đã học được gì.")
+            f"vừa sức với {ten_con}, cuối buổi hỏi {ten_con} đã học được gì.")
 
 
 def _gio(luc) -> str:
@@ -79,7 +88,7 @@ def _the_con(x: dict) -> str:
     elif ds:
         than = '<p class="phu" style="margin:4px 0 0">Chưa chọn khoá — chọn ở dưới.</p>'
     else:
-        than = '<p class="phu" style="margin:4px 0 0">Chưa được cấp khoá. Nhắn AiiLab hoặc thầy cô phụ trách.</p>'
+        than = '<p class="phu" style="margin:4px 0 0">Chưa có khoá. Nhập mã lớp thầy cô đưa, hoặc nhắn AiiLab.</p>'
     khac = [d for d in ds if d.get("da_hoc") and d["ma"] != x["chon"]]
     if khac:
         than += ('<p class="phu" style="margin:10px 0 0;font-size:14px">Đã học: ' + " · ".join(
@@ -96,7 +105,22 @@ def _the_con(x: dict) -> str:
             f'<h2 style="margin:2px 0 6px">{ten}</h2>{than}'
             + __import__("trang_thanh_toan").khoi_goi(con["id"], con["ten"])
             + (t._mo(f"{'Đổi' if hien else 'Chọn'} khoá cho {ten}", chon, not hien) if ds else "")
-            + '</section>')
+            + _lop_con(con) + '</section>')
+
+
+def _lop_con(con: dict) -> str:
+    """Lớp của một con + ô nhập MÃ LỚP thầy cô đưa (Thanh 18/10 tối): phụ huynh nhập cho từng con, con vào lớp, giáo viên
+    lớp thấy tiến độ."""
+    lop = [kho.doc_lop(m) for m in con.get("lop") or []]
+    co = " · ".join(t._e(l["ten"]) for l in lop if l)
+    form = (f'<form method="post" action="{DUONG}"><input type="hidden" name="buoc" value="lop">'
+            f'<input type="hidden" name="hv" value="{t._e(con["id"])}">'
+            f'<label for="lop-{t._e(con["id"])}">Mã lớp thầy cô đưa cho {t._e(con["ten"])}</label>'
+            f'<input id="lop-{t._e(con["id"])}" class="o ma" name="ma_lop" type="text" required maxlength="20" autocomplete="off" '
+            'autocapitalize="characters" spellcheck="false" placeholder="VD: ABCD-EFGH">'
+            '<button type="submit" class="nut-phu" data-cho="Đang gắn…">Vào lớp</button></form>')
+    return ((f'<p class="phu" style="margin:10px 0 0;font-size:14px">Lớp: {co}</p>' if co else "")
+            + t._mo(f"Nhập mã lớp cho {t._e(con['ten'])}", form))
 
 
 def trang_chinh(ai: dict, bao: str = "", loi: str = "") -> str:
@@ -111,7 +135,7 @@ def trang_chinh(ai: dict, bao: str = "", loi: str = "") -> str:
             '<input id="ten_con" class="o" name="ten" type="text" required maxlength="200" placeholder="VD: Na, Bin">'
             '<button type="submit" class="nut-phu" data-cho="Đang thêm…">Thêm con</button></form>')
     phan_con = (f'<h2>Các con <span class="so-may">({len(con)})</span></h2>'
-                '<p class="phu" style="margin-bottom:4px">Mỗi con khoá và tiến độ riêng. Xem ở đây không đổi bé đang học '
+                '<p class="phu" style="margin-bottom:4px">Mỗi con khoá và tiến độ riêng. Xem ở đây không đổi con đang học '
                 'trong trợ lý AI.</p>' + f'<div class="the-ngang" style="grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))">{the}</div>'
                 if con else '<section class="the">' + gd.trong("Chưa có con nào", "Thêm tên các con — mỗi con một hồ sơ, "
                                                              "khoá và tiến độ riêng.", hinh="nghi") + '</section>')
@@ -145,8 +169,6 @@ async def trang(req: Request):
     import mcp_hoc
     import trang_chon_khoa as tck
     ai = _nguoi_ph(req)
-    if ai and not kho.la_phu_huynh(ai["chu"]):         # học viên vào cửa phụ huynh → trang học viên
-        return RedirectResponse("/chon-khoa" + ("?nham=1" if req.method == "GET" else ""), 303)
     if req.method == "GET":
         if not ai:
             nho = oauth.nguoi_nho(req)
@@ -159,8 +181,8 @@ async def trang(req: Request):
             return RedirectResponse(trang_onboard.D_PH, 303)
         q = req.query_params
         bao = ("Đây là tài khoản phụ huynh — đã chuyển bạn sang trang phụ huynh." if q.get("nham") else
-               "Đã chọn khoá. Chép câu học của bé rồi dán vào trợ lý AI." if q.get("ok") else
-               "Đã thêm con." if q.get("them") else "")
+               "Đã chọn khoá. Chép câu học của con rồi dán vào trợ lý AI." if q.get("ok") else
+               "Đã thêm con." if q.get("them") else "Đã gắn con vào lớp — giáo viên lớp sẽ thấy tiến độ." if q.get("lop") else "")
         return HTMLResponse(trang_chinh(ai, bao), headers=H)
     f = await req.form()
     buoc = str(f.get("buoc", ""))
@@ -168,7 +190,13 @@ async def trang(req: Request):
         r = RedirectResponse(DUONG, 303)
         r.delete_cookie(oauth.COOKIE_NHO, path="/")
         return r
-    if buoc in ("them_con", "chon"):
+    if buoc == "dang_ky":
+        giu = {"ten": f.get("ten", ""), "dinh_danh": f.get("dinh_danh", "")}
+        tk, ly_do = oauth.dang_ky_tk(f, oauth.ip_cua(req))
+        if not tk:
+            return HTMLResponse(dang_nhap(ly_do, cho="dk", giu=giu), 400, headers=H)
+        return oauth.dat_nho(RedirectResponse(DUONG, 303), {"hv": tk["hv"], "mm": oauth.dau_tk(tk), "tk": tk["ten_dang_nhap"]})
+    if buoc in ("them_con", "chon", "lop"):
         if not ai:
             return HTMLResponse(dang_nhap("Phiên đăng nhập đã hết. Đăng nhập lại nhé."), 401, headers=H)
         if buoc == "them_con":
@@ -178,6 +206,15 @@ async def trang(req: Request):
                                                 "; ".join(loi)), 400, headers=H)
             return RedirectResponse(DUONG + "?them=1", 303)
         hv = str(f.get("hv", ""))
+        if buoc == "lop":
+            if oauth.bi_khoa(oauth.ip_cua(req), oauth.SAI_MA_IP):
+                return HTMLResponse(trang_chinh(ai, loi="Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."), 429, headers=H)
+            con, ly_do = kho.con_vao_lop(ai["chu"], hv, str(f.get("ma_lop", "")))
+            if not con:
+                if ly_do == "Mã lớp không đúng":
+                    oauth.ghi_sai(oauth.ip_cua(req), "lop:" + kho.chuan_ma(str(f.get("ma_lop", ""))))
+                return HTMLResponse(trang_chinh(ai, loi=ly_do), 400, headers=H)
+            return RedirectResponse(DUONG + "?lop=1", 303)
         if hv not in {h["id"] for h in kho.ds_ho_so(ai["chu"])}:
             return HTMLResponse(trang_chinh(ai, loi="Hồ sơ không thuộc tài khoản này."), 400, headers=H)
         d, _doi, bao = mcp_hoc.chon_khoa(hv, str(f.get("ma", "")))     # khoá của ĐÚNG bé đó; bé đang học giữ nguyên
@@ -187,25 +224,14 @@ async def trang(req: Request):
     return await tck.dang_nhap_post(req, f, DUONG, lambda loi, ten_dn: dang_nhap(loi, ten_dn))
 
 
-# ---------------------------------------------------------------- màn chọn vai «Bạn là…»
-
-VAI = [
-    ("/chon-khoa", "🎒", "Học viên", "Tôi tự học trong ChatGPT hoặc Claude."),
-    ("/phu-huynh", "👪", "Phụ huynh", "Tôi cho con học và muốn xem con học tới đâu."),
-    ("/giao-vien", "🧑‍🏫", "Giáo viên", "Tôi soạn khoá và theo dõi lớp."),
-]
-
-
-def trang_chon_vai() -> str:
-    the = "".join(f'<a class="chon" href="{d}" style="text-decoration:none"><span class="bieu" aria-hidden="true">{b}</span>'
-                  f'<span class="chu-c"><b>{ten}</b><small>{mo}</small></span><span class="mui" aria-hidden="true">›</span></a>'
-                  for d, b, ten, mo in VAI)
-    return t._khung(f'<div class="hinh-dau">{gd.robot("chao", 76)}</div><h1>Bạn là…</h1>'
-                    '<p class="phu">Chọn đúng vai để vào đúng trang. Nhầm cửa cũng không sao — AiiRob tự chuyển bạn sang trang '
-                    'của mình.</p>' + the
-                    + '<p class="ghi" style="margin-top:18px">Chưa có tài khoản? Tài khoản do quản trị AiiLab cấp; học viên vào lớp '
-                    'lần đầu bằng mã lớp thầy cô đưa, ở trang học viên.</p>', tab="Đăng nhập")
-
+# ---------------------------------------------------------------- /dang-nhap
 
 async def chon_vai(req: Request):
-    return HTMLResponse(trang_chon_vai(), headers=H)
+    """`/dang-nhap` (Thanh 18/10 tối): không còn màn «Bạn là…» 3 thẻ — chỉ còn phụ huynh + lối nhỏ «Tôi là giáo viên».
+    Đã đăng nhập thì vào thẳng trang của mình."""
+    nho = oauth.nguoi_nho(req)
+    if nho and nho.get("gv"):
+        return RedirectResponse("/giao-vien", 303)
+    if nho and nho.get("hv"):
+        return RedirectResponse(DUONG, 303)
+    return HTMLResponse(dang_nhap(), headers=H)

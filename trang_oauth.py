@@ -1,8 +1,10 @@
-"""HTML của trang đăng nhập OAuth: MỘT màn chung cho học viên, phụ huynh, giáo viên (tên đăng nhập + mật khẩu), hoặc một
-nút nếu trình duyệt đã nhớ người. Mã học viên đã bỏ hẳn (Thanh 18/10 câu 5); còn mã lớp (vào lớp lần đầu) và mã giáo viên."""
+"""HTML của trang đăng nhập OAuth (màn hiện ra khi kết nối AiiRob trong ChatGPT/Claude): phụ huynh ĐĂNG NHẬP hoặc ĐĂNG KÝ
+ngay tại đây — email/SĐT + mật khẩu, Google, Facebook (nút chỉ hiện khi có env) — giáo viên dùng cùng ô đăng nhập hoặc mã
+giáo viên. Không còn vai Học viên, mã học viên, vào lớp bằng mã lớp (Thanh 18/10 tối)."""
 import html
 import os
 import secrets
+import urllib.parse
 
 GIU = ("client_id", "redirect_uri", "state", "code_challenge", "method", "response_type", "resource", "scope")
 TEN_FORM = {"method": "code_challenge_method"}
@@ -82,7 +84,8 @@ def _an(y: dict) -> str:
 
 def _tieu_de(y: dict) -> str:
     return (f'<h1>Đăng nhập {_ten()}</h1>'
-            f'<p class="phu">Học viên, phụ huynh và giáo viên dùng chung màn này — {_ten()} tự nhận ra bạn.</p>')
+            '<p class="phu">Tài khoản của phụ huynh — con học bằng hồ sơ trong tài khoản này, không cần tài khoản riêng. '
+            'Chưa có tài khoản? Đăng ký ngay bên dưới.</p>')
 
 
 def o_mat_khau(id_: str, ten: str, them: str = "") -> str:
@@ -127,44 +130,27 @@ def _form_ma(y: dict, loi: str = "", ma: str = "") -> str:
             '<button type="submit" data-cho="Đang kiểm mã…">Tiếp tục bằng mã</button></form>')
 
 
-def form_lop(action: str, an: str = "", loi: str = "", giu: dict | None = None) -> str:
-    """Vào lớp lần đầu bằng MÃ LỚP (cách học viên vào lớp — giữ, Thanh 18/10): tên + tự đặt tên đăng nhập và mật khẩu
-    để lần sau đăng nhập lại. Dùng ở màn ChatGPT (/authorize) và web /chon-khoa."""
+def form_dang_ky(action: str, an: str = "", loi: str = "", giu: dict | None = None) -> str:
+    """Phụ huynh tự ĐĂNG KÝ: tên + email hoặc SĐT + mật khẩu (Thanh 18/10 tối). Dùng ở màn ChatGPT/Claude (/authorize) và
+    web /dang-nhap. Chưa có OTP (xem `kho.can_otp`)."""
     giu = giu or {}
-    sai = "loi-lop" if loi else ""
-    nhay = ("ten" if "tên của bạn" in loi.lower() or "cần nhập tên" in loi.lower() else
-            "ten_dn_moi" if "đăng nhập" in loi else "mat_khau_moi" if "mật khẩu" in loi.lower() else "ma_lop")
-    return (f'<form method="post" action="{action}">{an}<input type="hidden" name="buoc" value="lop">'
-            f'<input type="hidden" name="lan" value="{secrets.token_urlsafe(16)}">'
-            + _bao(loi, "loi-lop", "Hỏi thầy cô nếu chưa có mã lớp." if "Mã lớp" in loi else "")
-            + '<label for="ma_lop">Mã lớp</label>'
-            '<input id="ma_lop" class="o ma" name="ma_lop" type="text" required maxlength="20" autocomplete="off" '
-            f'autocapitalize="characters" spellcheck="false" placeholder="Mã thầy cô đưa" value="{_e(giu.get("ma_lop"))}"'
-            f'{_o("ma_lop", sai, nhay)}>'
-            '<label for="ten">Tên của bạn</label>'
-            '<input id="ten" class="o" name="ten" type="text" required maxlength="60" autocomplete="name" '
-            f'placeholder="Ví dụ: Nguyễn Văn An" value="{_e(giu.get("ten"))}"{_o("ten", sai, nhay)}>'
-            '<label for="ten_dn_moi">Đặt tên đăng nhập</label>'
-            '<input id="ten_dn_moi" class="o" name="ten_dn" type="text" required maxlength="32" autocomplete="username" '
-            f'autocapitalize="none" spellcheck="false" placeholder="chữ thường không dấu, VD: an.nguyen" '
-            f'value="{_e(giu.get("ten_dn"))}"{_o("ten_dn_moi", sai, nhay)}>'
-            '<label for="mat_khau_moi">Đặt mật khẩu (từ 6 ký tự)</label>'
-            + o_mat_khau("mat_khau_moi", "mat_khau", _o("mat_khau_moi", sai, nhay)).replace(
+    sai = "loi-dk" if loi else ""
+    l = loi.lower()
+    nhay = "dk_ten" if "tên" in l else "dk_mk" if "mật khẩu" in l else "dk_dd"
+    return (f'<form method="post" action="{action}">{an}<input type="hidden" name="buoc" value="dang_ky">'
+            + _bao(loi, "loi-dk")
+            + '<label for="dk_ten">Tên phụ huynh</label>'
+            '<input id="dk_ten" class="o" name="ten" type="text" required maxlength="60" autocomplete="name" '
+            f'placeholder="Ví dụ: Nguyễn Thị Lan" value="{_e(giu.get("ten"))}"{_o("dk_ten", sai, nhay)}>'
+            '<label for="dk_dd">Email hoặc số điện thoại</label>'
+            '<input id="dk_dd" class="o" name="dinh_danh" type="text" required maxlength="120" autocomplete="username" '
+            f'autocapitalize="none" spellcheck="false" inputmode="email" placeholder="ten@gmail.com hoặc 0912 345 678" '
+            f'value="{_e(giu.get("dinh_danh"))}"{_o("dk_dd", sai, nhay)}>'
+            '<label for="dk_mk">Đặt mật khẩu (từ 6 ký tự)</label>'
+            + o_mat_khau("dk_mk", "mat_khau", _o("dk_mk", sai, nhay)).replace(
                 'autocomplete="current-password"', 'autocomplete="new-password" minlength="6"')
-            + '<button type="submit" data-cho="Đang vào lớp…">Vào lớp</button></form>')
-
-
-def _form_lop(y: dict, loi: str = "", giu: dict | None = None) -> str:
-    return form_lop("/authorize", _an(y), loi, giu)
-
-
-def da_vao_lop(ten: str, ten_dn: str, url_tiep: str) -> str:
-    """Màn sau khi tự vào lớp: nhắc tên đăng nhập vừa đặt (cách đăng nhập lại) rồi mới quay về ChatGPT."""
-    return _khung(f'<h1>Chào {_e(ten)}, bạn đã vào lớp</h1>'
-                  '<p class="phu">Lần sau đăng nhập (máy khác, trang web) dùng tên đăng nhập này và mật khẩu bạn vừa đặt.</p>'
-                  f'<div class="ma-lon">{_e(ten_dn)}</div>'
-                  '<p class="ghi" style="margin-top:10px">Quên mật khẩu thì nhờ thầy cô hoặc AiiLab đặt lại.</p>'
-                  f'<a class="nut" href="{_e(url_tiep)}">Tiếp tục học</a>', tab="Đã vào lớp")
+            + '<button type="submit" data-cho="Đang tạo tài khoản…">Tạo tài khoản phụ huynh</button>'
+            '<p class="ghi">Tài khoản dành cho phụ huynh/người lớn. Con từ 13 tuổi học bằng hồ sơ trong tài khoản này.</p></form>')
 
 
 def _form_tk(y: dict, ten_dn: str = "", loi: str = "") -> str:
@@ -172,31 +158,33 @@ def _form_tk(y: dict, ten_dn: str = "", loi: str = "") -> str:
     nhay = "mat_khau" if ten_dn else "ten_dn"
     return (f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="tk">'
             + _bao(loi, "loi-tk")
-            + '<label for="ten_dn">Tên đăng nhập</label>'
-            f'<input id="ten_dn" class="o" name="ten_dn" type="text" required maxlength="32" autocomplete="username" '
-            f'autocapitalize="none" spellcheck="false" placeholder="Nhập tên đăng nhập" value="{_e(ten_dn)}"'
+            + '<label for="ten_dn">Email hoặc số điện thoại</label>'
+            f'<input id="ten_dn" class="o" name="ten_dn" type="text" required maxlength="120" autocomplete="username" '
+            f'autocapitalize="none" spellcheck="false" placeholder="Email, SĐT (giáo viên: tên đăng nhập)" value="{_e(ten_dn)}"'
             f'{_o("ten_dn", sai, nhay)}>'
             '<label for="mat_khau">Mật khẩu</label>'
             + o_mat_khau("mat_khau", "mat_khau", _o("mat_khau", sai, nhay))
             + '<button type="submit" data-cho="Đang đăng nhập…">Đăng nhập</button></form>')
 
 
-def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_lop: bool = False, ten_dn: str = "",
+def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_dk: bool = False, ten_dn: str = "",
             cho: str = "", giu: dict | None = None) -> str:
-    """Màn đăng nhập duy nhất trong ChatGPT/Claude, cho học viên, phụ huynh và giáo viên (#42): tên đăng nhập + mật
-    khẩu, hệ thống tự biết vai. `nho` = người trình duyệt này đã từng vào (cookie): một nút là xong. «Cách khác» (gập):
-    vào lớp bằng mã lớp, mã giáo viên. Mã học viên đã bỏ hẳn (Thanh 18/10).
+    """Màn đăng nhập duy nhất trong ChatGPT/Claude (Thanh 18/10 tối): PHỤ HUYNH đăng nhập hoặc ĐĂNG KÝ ngay tại đây
+    (kho ChatGPT từ chối app bắt đăng ký ở nơi khác) — Google/Facebook (nếu có env), email/SĐT + mật khẩu. Giáo viên dùng
+    cùng ô đăng nhập (tên đăng nhập) hoặc «mã giáo viên» trong phần gập. `nho` = trình duyệt đã nhớ người: một nút là xong.
 
-    `cho` = lỗi thuộc form nào: "tk", "ma", "lop"; rỗng = lỗi chung, hiện ở đầu (#47). Lỗi nằm
-    NGAY TRONG form bị sai, form đó mở ra, giá trị đã gõ (`giu`, trừ mật khẩu) điền lại. Trước
-    đây lỗi luôn ở đầu trang: sai mã thì phần gập đóng lại, mã mất, focus nhảy sang ô tên."""
+    `cho` = lỗi thuộc form nào: "tk", "dk", "ma"; rỗng = lỗi chung, hiện ở đầu (#47). Lỗi nằm NGAY TRONG form bị sai,
+    form đó mở ra, giá trị đã gõ (`giu`, trừ mật khẩu) điền lại."""
+    import dang_nhap_mxh
     giu = giu or {}
-    cho = cho or ("lop" if mo_lop else "tk" if ten_dn else "")
+    cho = cho or ("dk" if mo_dk else "tk" if ten_dn else "")
     l_ = {cho: loi} if cho else {}
     chung = "" if cho else _bao(loi)
-    phu = ('<p class="ghi" style="margin:18px 0 6px">Cách khác</p>'
-           + _mo("Thầy cô đưa bạn mã lớp? Vào lớp ở đây", _form_lop(y, l_.get("lop", ""), giu), cho == "lop")
-           + _mo("Giáo viên có mã giáo viên? Dùng mã", _form_ma(y, l_.get("ma", ""), giu.get("ma", "")), cho == "ma"))
+    tiep = "/authorize?" + urllib.parse.urlencode({TEN_FORM.get(k, k): str(y[k]) for k in GIU if y.get(k)})
+    mxh = dang_nhap_mxh.nut(tiep)
+    dk = _mo("Chưa có tài khoản? Đăng ký phụ huynh", form_dang_ky("/authorize", _an(y), l_.get("dk", ""), giu), cho == "dk")
+    gv = ('<p class="ghi" style="margin:18px 0 6px">Giáo viên</p>'
+          + _mo("Giáo viên có mã giáo viên? Dùng mã", _form_ma(y, l_.get("ma", ""), giu.get("ma", "")), cho == "ma"))
     tk = _form_tk(y, ten_dn, l_.get("tk", ""))
     if nho:
         ten = str(nho["ten"] or "")
@@ -206,11 +194,10 @@ def nhap_ma(y: dict, loi="", nho: dict | None = None, mo_lop: bool = False, ten_
                 + f'<form method="post" action="/authorize">{_an(y)}<input type="hidden" name="buoc" value="nho">'
                 f'<button type="submit" data-cho="Đang tiếp tục…">Tiếp tục với tên {_e(ten)}</button></form>'
                 + '<div class="chia">hoặc</div>'
-                + _mo("Đăng nhập tài khoản khác", tk, cho == "tk")
-                + phu)
+                + _mo("Đăng nhập tài khoản khác", mxh + tk, cho == "tk")
+                + dk + gv)
     else:
-        than = (_tieu_de(y) + chung + tk + phu
-                + '<p class="ghi">Tài khoản do quản trị AiiLab cấp. Học viên vào lớp lần đầu bằng mã lớp thầy cô đưa.</p>')
+        than = _tieu_de(y) + chung + mxh + tk + dk + gv
     return _khung(than)
 
 
