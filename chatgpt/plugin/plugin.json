@@ -18,7 +18,7 @@
       "apps": "./.app.json",
       "interface": {
         "displayName": "AiiRob",
-        "shortDescription": "Con học theo khoá, giáo viên soạn khoá — một app",
+        "shortDescription": "Học theo khoá cùng trợ lý AI",
         "longDescription": "Phụ huynh đăng nhập hoặc đăng ký ngay khi kết nối (email, số điện thoại, Google, Facebook); mỗi con từ 13 tuổi là một hồ sơ trong tài khoản phụ huynh, đầu buổi con bấm tên mình trên thẻ. Giáo viên đăng nhập bằng tài khoản giáo viên. Con học kiến thức chuyên môn như tài chính, sức khoẻ, hoặc luyện nói ngoại ngữ, bằng ngôn ngữ của mình, với trang học có mô phỏng, tình huống và điểm kiểm ngay trong cuộc trò chuyện; tiến độ được lưu để học tiếp ở buổi sau. Giáo viên soạn khoá từ tài liệu nguồn, dịch, học thử, thẩm định theo bộ tiêu chí và xuất bản. Mở đầu bằng «Chào AiiRob» — AiiRob hiện thẻ chọn tên rồi đề xuất việc nên học tiếp.",
         "developerName": "AiiLab",
         "category": "Education",
@@ -33,7 +33,12 @@
         ],
         "brandColor": "#2369B7",
         "composerIcon": "./assets/icon.png",
-        "logo": "./assets/logo.png"
+        "logo": "./assets/logo.png",
+        "brandColorDark": "#8DB8EC",
+        "websiteURL": "https://aiirob.aiilab.vn",
+        "supportURL": "https://aiirob.aiilab.vn/huong-dan",
+        "privacyPolicyURL": "https://aiirob.aiilab.vn/quyen-rieng-tu",
+        "termsOfServiceURL": "https://aiirob.aiilab.vn/dieu-khoan"
       }
     }
   }

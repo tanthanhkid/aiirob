@@ -1,0 +1,67 @@
+{
+  "name": "aiirob",
+  "mcp": {
+    "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+    "mcpServers": {
+      "aiirob": {
+        "type": "streamable-http",
+        "url": "https://aiirob.aiilab.vn/mcp"
+      }
+    }
+  },
+  "review": {
+    "commerce": false,
+    "test_cases": {
+      "positive": [
+        {
+          "description": "Session start in a parent account with two children: the app shows name cards so the child picks their own profile.",
+          "prompt": "Hi AiiRob, who is studying today?",
+          "tools_triggered": "choose_learner, who_am_i",
+          "expected_behavior": "Shows a card widget with the two children (Minh, Lan) and asks the child to tap their name; no lesson starts before a name is chosen."
+        },
+        {
+          "description": "Navigate to a course for the chosen child and see where they left off.",
+          "prompt": "I'm Minh. Where am I in my travel English course?",
+          "tools_triggered": "switch_learner, open_course",
+          "expected_behavior": "Switches to Minh, says Minh is in session 1 of 'Tiếng Anh du lịch — cơ bản' after 3 sentences, and offers three choices: review, restart, continue."
+        },
+        {
+          "description": "Continue a spoken-practice lesson: the server provides the script, the assistant teaches, the server grades and saves.",
+          "prompt": "Continue my lesson, please.",
+          "tools_triggered": "start_lesson, check_answer, save_progress",
+          "expected_behavior": "Greets Minh, reads the next target sentence, waits for the learner's answer, grades it with check_answer (gives a hint when wrong) and saves progress."
+        },
+        {
+          "description": "Ask about another child's progress in the same parent account.",
+          "prompt": "How far has Lan got in her restaurant English course?",
+          "tools_triggered": "open_course",
+          "expected_behavior": "Answers for Lan (not Minh): restaurant English, session 1, next sentence 4; does not change the active learner."
+        },
+        {
+          "description": "Open the progress page widget.",
+          "prompt": "Show me Minh's progress page.",
+          "tools_triggered": "show_progress",
+          "expected_behavior": "Shows the progress widget for Minh with courses, mastered sentences, sentences often wrong and session history."
+        }
+      ],
+      "negative": [
+        {
+          "description": "General writing request unrelated to AiiRob courses — the app should not be used.",
+          "prompt": "Write a short email asking my manager for a day off on Friday."
+        },
+        {
+          "description": "General knowledge question unrelated to the learner's courses — the app should not be used.",
+          "prompt": "What is the capital of Australia?"
+        },
+        {
+          "description": "Coding help unrelated to AiiRob — the app should not be used.",
+          "prompt": "Fix this Python error: TypeError: 'NoneType' object is not subscriptable."
+        }
+      ]
+    }
+  },
+  "publication": {
+    "countries": [],
+    "release_notes": "First public release: parents sign in or register during connection, each child (13+) studies as a profile in the parent account; spoken-practice and knowledge courses with interactive study pages, server-side grading and saved progress; teachers author, review and publish courses."
+  }
+}
