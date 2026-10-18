@@ -992,3 +992,25 @@ https://developers.openai.com/apps-sdk/app-submission-guidelines. Hồ sơ nộp
   (nền trong suốt 512×512; gốc + PNG ở vault `AiiLab/aiirob-anh-gemini/`). `gd.robot()` nay CHỈ trả `<img>` (SVG vẽ tay đã
   xoá), `gd.anh_vai()` cho đầu màn đăng nhập phụ huynh/giáo viên và bước «Thêm các con» của onboard, `gd.icon_vai()` cho tab
   /huong-dan (Quản trị chưa có ảnh ⇒ giữ emoji). Logo hãng (icon_hang, Google/Facebook) giữ nguyên.
+
+## Cách ly gia đình — kiểm chủ sở hữu TẬP TRUNG ở tầng kho (Thanh 18/10 tối «ok», nhánh `cach-ly-gia-dinh`)
+
+Một luật (`kho._cho_phep`), hai tầng — ĐỪNG thêm kiểm `chu` rải ở route mới, gọi cửa chung:
+- **Cửa** `kho.con_cua(hv, ghi=False)` (mọi entry point nhận ID con từ ngoài: form web, tool MCP, widget) và `kho.kiem_tk(chu)`
+  (đơn thanh toán, gọi trong `thu_tien.doc_don`). Không khớp ⇒ `kho.KhongThay` (ValueError) với đúng MỘT câu
+  `kho.LOI_KHONG_THAY` — giống hệt ID không tồn tại.
+- **Lưới** `kho._cong` móc vào `luu_tru.CONG`: mọi `doc/doc_nhieu/ghi/ghi_neu_chua/xoa/co` trên `tien_do, con_tro, khoa_chon,
+  xep_loai, quyen, tt_goi` (tên tệp bắt đầu bằng ID người học) và mọi lần GHI `hoc_vien/<id>` đều đối chiếu danh tính. Đọc
+  `hoc_vien` tự do (tên/chủ/lớp để liệt kê). Ghi bản ghi chưa có = tạo mới ⇒ được, và thành «của mình» trong request (`_tao`).
+- **Danh tính** = contextvar `kho._AI`: middleware `server.CachLy` (ngoài cùng) đặt VÔ DANH cho mọi request; nâng ở
+  `oauth.nguoi_nho`→`oauth.dat_danh_tinh` (cookie), `server._gv_tu_cookie`, `server.admin_mo` (quản trị), `server.McpApp`
+  (token), webhook SePay (`he_thong`). Ngoài request (seed, script, test gọi thẳng) = None = hệ thống. `conftest.py` đặt lại
+  None trước mỗi test.
+- Luật: phụ huynh = bản ghi mình + hồ sơ `chu` = mình; giáo viên = học thử `thu-<gv id>` (đọc/ghi) + CHỈ ĐỌC con thuộc lớp mình;
+  quản trị/hệ thống = tất cả; vô danh = không gì. Số liệu tổng hợp cho giáo viên (`get_course_feedback`) chạy trong
+  `kho.voi_ai(kho.he_thong())` — chỉ dùng cho kết quả không tên/không ID.
+- Test `test_cach_ly_gia_dinh.py` (2 gia đình, 2 giáo viên). Test ngược: `TEST_TAT_CACH_LY=1 pytest` ⇒ 8 đỏ (đo 18/10);
+  `test_tat_kiem_thi_tan_cong_thanh_cong` tắt `kho.KIEM_CHU` và chứng minh A đổi được khoá con B.
+- Tool MCP đụng lưới (lỗi tầng trên) trả «Error executing tool …» chung — không lộ, nhưng không có câu riêng.
+- **Chưa xử lý** (cần Thanh quyết): đăng ký email chưa OTP + đăng nhập Google trùng email GỘP vào tài khoản có sẵn ⇒ kẻ đăng ký
+  trước bằng email người khác (mật khẩu của hắn) sẽ dùng chung tài khoản khi chủ email thật đăng nhập Google (`kho.dang_nhap_mxh`).

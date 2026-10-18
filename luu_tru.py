@@ -76,17 +76,30 @@ def _rel(p: pathlib.Path, goc: pathlib.Path) -> str:
     return pathlib.PurePath(p).relative_to(goc).as_posix()
 
 
+# Cổng cách ly gia đình: `kho` gắn `kho._cong` vào đây lúc nạp. Gọi với (đường tương đối, có phải ghi không) TRƯỚC mọi
+# lần đọc/ghi/xoá/kiểm tồn tại; không được thì nó ném lỗi (`kho.KhongThay`) và lệnh lưu không chạy.
+CONG = None
+
+
+def _qua_cong(p: pathlib.Path, goc: pathlib.Path, ghi: bool):
+    if CONG is not None:
+        CONG(_rel(p, goc), ghi)
+
+
 def _thu_muc(rel: str) -> str:
     return rel.rsplit("/", 1)[0] if "/" in rel else ""
 
 
 def doc(p: pathlib.Path, goc: pathlib.Path) -> str | None:
+    _qua_cong(p, goc, False)
     if che_do() == "tep":
         return p.read_text() if p.exists() else None
     return redis().lenh("GET", "dl:" + _rel(p, goc))
 
 
 def doc_nhieu(ps: list[pathlib.Path], goc: pathlib.Path) -> list[str | None]:
+    for p in ps:
+        _qua_cong(p, goc, False)
     if che_do() == "tep":
         return [doc(p, goc) for p in ps]
     if not ps:
@@ -95,6 +108,7 @@ def doc_nhieu(ps: list[pathlib.Path], goc: pathlib.Path) -> list[str | None]:
 
 
 def ghi(p: pathlib.Path, goc: pathlib.Path, s: str):
+    _qua_cong(p, goc, True)
     if che_do() == "tep":
         # Ghi nguyên tử: file tạm cùng thư mục rồi `os.replace` — chết giữa chừng thì
         # không để lại JSON cụt (xem `kho._ghi_json`).
@@ -110,6 +124,7 @@ def ghi(p: pathlib.Path, goc: pathlib.Path, s: str):
 def ghi_neu_chua(p: pathlib.Path, goc: pathlib.Path, s: str) -> bool:
     """Ghi tệp CHỈ KHI chưa có — True nếu lần này ghi được. Nguyên tử ở cả hai chế độ (Redis `SET NX`, đĩa `O_EXCL`):
     hai request cùng lúc thì đúng một bên thắng. Dùng cho idempotent (giao dịch SePay theo id, kích hoạt đơn một lần)."""
+    _qua_cong(p, goc, True)
     if che_do() == "tep":
         p.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -127,6 +142,7 @@ def ghi_neu_chua(p: pathlib.Path, goc: pathlib.Path, s: str) -> bool:
 
 
 def xoa(p: pathlib.Path, goc: pathlib.Path) -> bool:
+    _qua_cong(p, goc, True)
     if che_do() == "tep":
         if p.exists():
             p.unlink()
@@ -138,6 +154,7 @@ def xoa(p: pathlib.Path, goc: pathlib.Path) -> bool:
 
 
 def co(p: pathlib.Path, goc: pathlib.Path) -> bool:
+    _qua_cong(p, goc, False)
     if che_do() == "tep":
         return p.exists()
     return bool(redis().lenh("EXISTS", "dl:" + _rel(p, goc)))

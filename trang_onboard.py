@@ -375,12 +375,13 @@ async def phu_huynh(req: Request):
         loi = "; ".join(l) if l else loi
     elif buoc == "chon":
         hv = str(f.get("hv", ""))
-        if hv not in {h["id"] for h in kho.ds_ho_so(ai["chu"])}:
-            loi = "Hồ sơ không thuộc tài khoản này."
-        else:
+        try:
+            kho.con_cua(hv, ghi=True)                 # cửa chung cách ly gia đình
             d, _doi, bao = mcp_hoc.chon_khoa(hv, str(f.get("ma", "")))
             if not d:
                 loi = bao
+        except kho.KhongThay as e:
+            loi = str(e)
     elif buoc == "het_lai":
         kho.sua_ob(khoa, lai=None)
         return RedirectResponse("/phu-huynh", 303)

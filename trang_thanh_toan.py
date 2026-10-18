@@ -201,11 +201,14 @@ async def trang(req: Request):
 
 
 def _don_cua(req: Request) -> dict | None:
-    ai = _nguoi(req)
-    don = tt.doc_don(req.path_params["ma"])
-    if not ai or not don or don.get("chu") != ai["hv"]:
+    """Đơn của tài khoản đang đăng nhập, hoặc None. Đơn nhà khác và mã bịa ra cùng 404 — `tt.doc_don` đi qua cửa chung
+    `kho.kiem_tk` (cách ly gia đình), không so `chu` ở đây."""
+    if not _nguoi(req):
         return None
-    return don
+    try:
+        return tt.doc_don(req.path_params["ma"])
+    except kho.KhongThay:
+        return None
 
 
 async def trang_don_get(req: Request):
@@ -229,6 +232,7 @@ async def webhook(req: Request):
     200 {"success": true} — kể cả giao dịch trùng/không khớp (đã ghi để quản trị xử lý; trả lỗi chỉ làm SePay gửi lại)."""
     if not tt.kiem_khoa(req.headers.get("authorization")):
         return JSONResponse({"success": False, "message": "unauthorized"}, 401)
+    kho.dat_ai(kho.he_thong())          # SePay (đã kiểm khoá) khớp đơn của bất kỳ phụ huynh nào
     try:
         body = json.loads(await req.body())
     except Exception:

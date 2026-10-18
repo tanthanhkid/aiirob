@@ -208,8 +208,11 @@ def _nguoi(cho_phu_huynh: bool = False):
     # Nhiều hồ sơ (#156 mục 5): token mang ID chủ tài khoản (kiểm dấu ở trên theo chủ); từ đây mọi tool
     # chạy trên hồ sơ ĐANG HỌC, nên tiến độ mỗi hồ sơ tách riêng mà không tool nào phải biết.
     dang = kho.ho_so_dang(n["hv"])
-    if n.get("xem") and n["xem"] in {h["id"] for h in kho.ds_ho_so(n["hv"])}:
-        dang = n["xem"]                               # tool chỉ đọc hỏi về hồ sơ khác (`_theo_nguoi(doi=False)`)
+    if n.get("xem"):                                  # tool chỉ đọc hỏi về hồ sơ khác (`_theo_nguoi(doi=False)`)
+        try:
+            dang = kho.con_cua(n["xem"])["id"]        # cửa chung cách ly gia đình
+        except kho.KhongThay:
+            return None, _loi(kho.LOI_KHONG_THAY)
     n = {**n, "hv": dang, "chu": n["hv"], "phu_huynh": kho.la_phu_huynh(n["hv"])}
     if n["phu_huynh"] and dang == n["chu"] and not cho_phu_huynh:
         return None, _loi(LOI_PHU_HUYNH)
