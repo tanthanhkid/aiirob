@@ -5,7 +5,7 @@ không chép mẫu. Sửa hành vi lưu dữ liệu thì sửa cả ở đây.
 
 Trang giáo viên: phần SOẠN BÀI (#40) — quyền, cách nối ChatGPT / Claude Code vào `/mcp-soan`,
 khoá API (hiện một lần, thu hồi được), các khoá mình đã soạn. Phần còn lại chỉ đọc: tiến độ của học viên trong các lớp được giao, và hàng báo lỗi của các
-trang học viên lớp đó đã gặp. Không hiện mã học viên (giáo viên có mã là vào học thay được).
+trang học viên lớp đó đã gặp. Không hiện mã/tài khoản của học viên.
 """
 import html
 import os
@@ -32,7 +32,7 @@ QUYEN_RIENG_TU = _khung("Quyền riêng tư", """
 <p class="phu">Áp dụng cho trang học AiiRob, trang quản trị, và ứng dụng giáo viên AI AiiRob trong các ứng dụng trò chuyện AI. Do AiiLab vận hành.</p>
 <h2>Chúng tôi lưu gì</h2>
 <ul>
-<li><b>Tên hiển thị</b> bạn hoặc người phụ trách lớp nhập, và <b>mã học viên</b> do hệ thống cấp. Nếu bạn đăng nhập bằng tài khoản, chúng tôi lưu <b>tên đăng nhập</b> và <b>bản băm</b> của mật khẩu (không lưu mật khẩu gốc). Chúng tôi không hỏi email hay số điện thoại.</li>
+<li><b>Tên hiển thị</b> bạn, phụ huynh hoặc người phụ trách lớp nhập, <b>tên đăng nhập</b> và <b>bản băm</b> của mật khẩu (không lưu mật khẩu gốc). Tài khoản phụ huynh lưu thêm tên các con phụ huynh tự thêm. Chúng tôi không hỏi email hay số điện thoại.</li>
 <li><b>Tiến độ học</b>: khoá đang học, phần đang mở, các điểm kiểm đã đạt, và câu trả lời bạn nộp cho điểm kiểm (để chấm và để giáo viên xem lại).</li>
 <li><b>Trang học</b> giáo viên AI dựng cho bạn, và nội dung bạn gửi khi bấm "Báo nội dung sai". Trang được lưu để người soạn khoá kiểm tra nội dung.</li>
 <li><b>Ngôn ngữ</b> bạn hay học, để lần sau dạy đúng ngôn ngữ đó.</li>
@@ -44,9 +44,9 @@ QUYEN_RIENG_TU = _khung("Quyền riêng tư", """
 <li>Thông tin sức khoẻ hay tài chính cá nhân. Khoá y tế và tài chính dạy kiến thức chung; đừng nhập số đo hay số liệu của chính bạn nếu không muốn nó nằm trong câu trả lời đã nộp.</li>
 </ul>
 <h2>Lưu ở đâu, ai xem được</h2>
-<p>Dữ liệu nằm trên máy chủ Vercel và cơ sở dữ liệu Upstash Redis đặt tại Singapore. Người xem được: quản trị viên AiiLab; giáo viên được giao lớp của bạn (chỉ tên, tiến độ và báo lỗi, không có mã học viên). Nhật ký máy chủ không ghi tên thật hay nội dung câu trả lời.</p>
+<p>Dữ liệu nằm trên máy chủ Vercel và cơ sở dữ liệu Upstash Redis đặt tại Singapore. Người xem được: quản trị viên AiiLab; phụ huynh (tiến độ các con trong tài khoản của mình); giáo viên được giao lớp của bạn hoặc lớp quản trị gắn con bạn vào (chỉ tên, tiến độ và báo lỗi). Nhật ký máy chủ không ghi tên thật hay nội dung câu trả lời.</p>
 <h2>Quyền của bạn</h2>
-<p>Bạn có thể nhờ người phụ trách lớp hoặc AiiLab xem, sửa tên, đổi mã, hoặc xoá tiến độ của bạn. Đổi mã thì mọi kết nối cũ (kể cả ứng dụng trò chuyện AI) ngừng hoạt động ngay.</p>
+<p>Bạn có thể nhờ người phụ trách lớp hoặc AiiLab xem, sửa tên, đặt lại mật khẩu, hoặc xoá tiến độ của bạn. Đặt lại mật khẩu thì mọi kết nối cũ (kể cả ứng dụng trò chuyện AI) phải đăng nhập lại.</p>
 <h2>Liên hệ</h2>
 <p>AiiLab — <a href="https://aiilab.vn" rel="noopener">aiilab.vn</a>.</p>
 """)
@@ -62,10 +62,10 @@ DIEU_KHOAN = _khung("Điều khoản sử dụng", """
 <li>Khoá tài chính không phải lời khuyên đầu tư dành riêng cho bạn.</li>
 <li>Lời giảng do giáo viên AI viết theo kiến thức gốc của khoá. Máy móc có thể diễn đạt sai; thấy chỗ nào sai, bấm "Báo nội dung sai" trên trang học.</li>
 </ul>
-<h2>Mã học viên</h2>
-<p>Mã là của riêng bạn, đừng chia sẻ. Ai có mã sẽ học và nộp bài dưới tên bạn. Mất mã thì nhờ người phụ trách lớp đổi mã mới.</p>
+<h2>Tài khoản</h2>
+<p>Tên đăng nhập và mật khẩu là của riêng bạn, đừng chia sẻ. Ai có chúng sẽ học và nộp bài dưới tên bạn (tài khoản phụ huynh: dưới tên các con). Quên mật khẩu thì nhờ AiiLab đặt lại.</p>
 <h2>Sử dụng hợp lý</h2>
-<p>Không dùng AiiRob để dò mã của người khác, làm quá tải hệ thống, hay đưa nội dung trái pháp luật vào phần báo lỗi. Chúng tôi có thể khoá mã vi phạm.</p>
+<p>Không dùng AiiRob để dò mật khẩu hay mã lớp của người khác, làm quá tải hệ thống, hay đưa nội dung trái pháp luật vào phần báo lỗi. Chúng tôi có thể khoá tài khoản vi phạm.</p>
 <h2>Liên hệ</h2>
 <p>AiiLab — <a href="https://aiilab.vn" rel="noopener">aiilab.vn</a>.</p>
 """)
@@ -245,7 +245,8 @@ def _khoa_da_tao(gv: dict) -> str:
             '</tbody></table></div></div>')
 
 
-def gv_trang(gv: dict, loi: str | None = None, khoa_moi: str | None = None, bao_goi: str | None = None) -> str:
+def gv_trang(gv: dict, loi: str | None = None, khoa_moi: str | None = None, bao_goi: str | None = None,
+             bao: str | None = None) -> str:
     import trang_onboard
     lop_ds = kho.lop_cua_gv(gv["ma"])
     ob = kho.doc_ob(f"gv:{gv['id']}")
@@ -254,7 +255,8 @@ def gv_trang(gv: dict, loi: str | None = None, khoa_moi: str | None = None, bao_
     bd = _bat_dau(gv, lop_ds)
     phan = [f'<h1>Chào {_e(gv["ten"])}</h1><p class="phu">{len(lop_ds)} lớp được giao · soạn bài bằng '
             f'{_e((kn or {}).get("client") or "trợ lý AI")} của bạn.</p>'
-            + (f'<div class="loi" role="alert">{_e(loi)}</div>' if loi else ''),
+            + (f'<div class="loi" role="alert">{_e(loi)}</div>' if loi else '')
+            + (f'<div class="ok" role="status"><span>{_e(bao)}</span></div>' if bao else ''),
             f'<div class="the-ngang">{bd or ""}{_da_lam_gv(gv, lop_ds)}</div>' if bd else _da_lam_gv(gv, lop_ds),
             _khoa_da_tao(gv)]
     if not soan_duoc:

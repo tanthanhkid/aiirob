@@ -7,7 +7,7 @@ import kho
 import mcp_hoc
 import ngay_hoc
 import trang_huong_dan
-from test_chatgpt import chay, khach, lay_token, ma_cua, tool, ung_dung  # noqa: F401  (fixture)
+from test_chatgpt import chay, hv_cua, khach, lay_token, ma_cua, MK, tool, ung_dung  # noqa: F401  (fixture)
 from test_goi_prompt import MAU
 
 
@@ -54,7 +54,7 @@ def test_tien_do_noi_theo_ngay(ung_dung):
             await tool(c, tok, "start_lesson", {"lesson": "EN-KS"})
             o = (await tool(c, tok, "open_course"))["structuredContent"]
             assert o["dang_o"].startswith("ngày ") or o["dang_o"].startswith("đã xong"), o["dang_o"]
-            hv = kho.hv_tu_ma(ma)[0]
+            hv = hv_cua(ma)
             td = mcp_hoc.tien_do_cua(hv)
             k = next(x for x in td.khoa if x.ma == "EN-KS")
             assert k.so_ngay >= 1 and 1 <= k.ngay <= k.so_ngay
@@ -89,7 +89,7 @@ def test_trang_huong_dan_bon_vai(ung_dung):
         r = tc.get("/huong-dan")
         assert r.status_code == 200
         h = r.text
-        for vai in ("hoc-vien", "cha-me", "giao-vien", "quan-tri"):
+        for vai in ("hoc-vien", "phu-huynh", "giao-vien", "quan-tri"):
             assert f'id="{vai}"' in h
         assert "/mcp-soan" in h and "/mcp" in h and "Đã xong bước này" in h and "Cần giúp?" in h
         assert "nút" not in re.sub(r"<script>.*?</script>|<style>.*?</style>", "", h, flags=re.S).replace("Không thấy nút tạo", "")
@@ -104,7 +104,8 @@ def test_hoi_dap_soan_san_khong_ai():
     assert "Developer mode" in tl("không thấy nút tạo ứng dụng")
     assert "/mcp" in tl("Kết nối AiiRob vào ChatGPT thế nào?")
     assert "15 phút" in tl("quên mật khẩu rồi")
-    assert "Thêm người học" in tl("nhà có hai bé thì làm sao", "cha-me")
+    assert "/phu-huynh" in tl("nhà có hai bé thì làm sao", "phu-huynh") and "Thêm con" in tl("nhà có hai bé thì làm sao")
+    assert "bỏ mã học viên" in tl("mã học viên của mình đâu")
     assert "ngày học" in tl("ngày học là gì")
     assert "hotline" in tl("AiiRob không trả lời mình").lower()
     assert tl("thời tiết hôm nay ra sao") == trang_huong_dan.CHU_KHONG_KHOP
@@ -116,19 +117,19 @@ def test_hoi_dap_soan_san_khong_ai():
     assert "fetch(" not in js and "XMLHttpRequest" not in js
 
 
-def test_chon_khoa_hien_ngay_va_dung_ho_so_dang_hoc(ung_dung):
-    """/chon-khoa ghi ngày đang học; trước đây biến vòng lặp đè `dang` nên hồ sơ đang học không được đánh dấu."""
+def test_chon_khoa_hien_ngay_va_khong_con_ho_so(ung_dung):
+    """/chon-khoa (học viên) ghi ngày đang học; từ 18/10 không còn «Ai đang học?» / «Thêm người học» — đó là việc của
+    phụ huynh ở /phu-huynh."""
     from starlette.testclient import TestClient
     ma = ma_cua("Chị Lan")
-    chu = kho.hv_tu_ma(ma)[0]
-    kho.them_ho_so(chu, "Bé Su")
     with TestClient(ung_dung, base_url="https://hoc.example.test") as tc:
-        tc.post("/chon-khoa", data={"buoc": "ma", "ma": ma})
+        tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": ma, "mat_khau": MK})
+        tc.post("/chon-khoa", data={"buoc": "chon", "ma": "EN-T"})
         h = tc.get("/chon-khoa").text
-        assert "ngày" in h
-        i = h.index("<b>Chị Lan</b>")
-        assert "ĐANG HỌC" in h[i:i + 120]
-        assert "/huong-dan#cha-me" in h
+        assert "ngày" in h and "Chào Chị Lan" in h and "/huong-dan#hoc-vien" in h
+        assert "Ai đang học?" not in h and "Thêm người học" not in h and "cha mẹ" not in h.lower()
+        assert tc.post("/chon-khoa", data={"buoc": "them_ho_so", "ten": "Bé Tôm"}).status_code in (400, 401, 429)
+        assert kho.ds_ho_so(hv_cua(ma)) == [kho.doc_hv(hv_cua(ma))]
 
 
 def test_khung_bat_dau_giao_vien():

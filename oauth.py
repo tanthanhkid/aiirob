@@ -1,20 +1,19 @@
 """Máy chủ OAuth 2.1 tự làm cho plugin ChatGPT, theo MCP authorization spec.
 
-Vì sao tự làm thay vì Auth0: danh tính là MÃ HỌC VIÊN do admin cấp, không phải tài khoản
-Google/email — học viên chưa có email trong hệ thống. Đổi lại phải tự giữ đúng từng luật
+Vì sao tự làm thay vì Auth0: danh tính là TÀI KHOẢN do admin cấp (trước #42 là mã học viên), không phải
+tài khoản Google/email — học viên chưa có email trong hệ thống. Đổi lại phải tự giữ đúng từng luật
 dưới đây — mỗi luật là một chỗ ChatGPT từ chối kết nối mà không giải thích nhiều.
 
 Đăng nhập CHỈ hỏi "bạn là ai" (#35). Học bài nào thì chọn trong cuộc trò chuyện (tool
-`list_lessons`), nên đổi bài không phải ngắt kết nối plugin. Trình duyệt đã từng vào học
-(link riêng `/v/<mã>` hoặc gõ mã trên web) thì có cookie `dulich_hv`, và trang đăng nhập chỉ
-còn một nút "Tiếp tục".
+`list_lessons`), nên đổi bài không phải ngắt kết nối plugin. Trình duyệt đã từng đăng nhập trên web
+(/chon-khoa, /phu-huynh) thì có cookie `dulich_hv`, và trang đăng nhập chỉ còn một nút "Tiếp tục".
 
 KHÔNG TRẠNG THÁI: client_id (DCR), cookie nhớ người, mã uỷ quyền, access/refresh token đều là
 JWT ký HMAC bằng `BI_MAT`, mỗi loại một `typ` riêng để không đem loại này dùng thay loại
 kia. Chỗ cần lưu chỉ là "mã uỷ quyền này đổi chưa" và bộ đếm dò mã → `luu_tru`.
 
 HAI resource trên cùng một máy chủ OAuth (#40):
-  · `/mcp`      — học viên, phạm vi `hoc`, đăng nhập bằng MÃ HỌC VIÊN;
+  · `/mcp`      — học viên / phụ huynh, phạm vi `hoc`;
   · `/mcp-soan` — giáo viên soạn bài, phạm vi `soan`, đăng nhập bằng MÃ GIÁO VIÊN. Thêm hai cửa:
     redirect về loopback (Claude Code chạy OAuth qua `http://localhost:<cổng>/callback`, RFC 8252),
     và khoá API (`typ` = `gv_api`, tạo ở /giao-vien hoặc /admin) cho agent không mở trình duyệt.
@@ -23,12 +22,14 @@ HAI resource trên cùng một máy chủ OAuth (#40):
 
 MỘT PLUGIN, HAI VAI (#42): màn đăng nhập hỏi TÀI KHOẢN + MẬT KHẨU (`kho.dang_nhap_tk`); vai do
 tài khoản quyết (học viên → `hv`, giáo viên → `gv`) và đi trong token. `/mcp` phục vụ một bộ tool
-hợp nhất cho cả hai. Mã học viên / mã lớp / mã giáo viên vẫn nhận, làm đường lui.
+hợp nhất cho cả hai. Phụ huynh (18/10) là tài khoản `hv` có cờ `phu_huynh` — cùng đường với học viên.
+Mã HỌC VIÊN đã bỏ hẳn (Thanh 18/10): không còn đăng nhập bằng mã 8 ký tự, /ma/kiem, /nho-ma; token/cookie mã cũ
+cấp trước đó vẫn được kiểm (`ma_con_hieu_luc`) để không đá kết nối đang chạy. Mã lớp (vào lớp lần đầu, tự đặt
+tài khoản) và mã giáo viên vẫn nhận.
 Token đăng nhập bằng tài khoản mang `tk` + `mm` = dấu của BẢN BĂM mật khẩu (`dau_tk`): đổi mật khẩu
 hay khoá tài khoản là mọi kết nối cũ chết trong `NHO_MA` giây.
 
-Đường lui bằng mã: danh tính = MÃ HỌC VIÊN (`kho.hv_tu_ma`), token mang ID học viên và dấu băm của
-mã. Kiểu nào cũng vậy, mỗi lần gọi tool server kiểm lại danh tính còn hiệu lực (`con_hieu_luc`) — thu hồi ở /admin là có tác dụng trong
+Token cũ cấp bằng mã học viên mang ID học viên và dấu băm của mã. Kiểu nào cũng vậy, mỗi lần gọi tool server kiểm lại danh tính còn hiệu lực (`con_hieu_luc`) — thu hồi ở /admin là có tác dụng trong
 vòng `NHO_MA` giây, không phải đợi token hết hạn.
 """
 import base64
@@ -446,35 +447,6 @@ def dat_nho(resp: Response, hv, mm: str | None = None) -> Response:
     return resp
 
 
-async def kiem_ma(req: Request) -> Response:
-    """POST /ma/kiem — trang đăng nhập gõ đủ 8 ký tự là hỏi ngay: đúng thì hiện tên, sai thì
-    báo trước khi bấm. Tính vào cùng bộ đếm dò mã với /authorize (SAI_MA_IP mã sai khác nhau / 15 phút / IP)."""
-    ip = ip_cua(req)
-    if bi_khoa(ip, SAI_MA_IP):
-        return JSONResponse({"loi": "Nhập sai nhiều lần. Chờ 15 phút rồi thử lại."}, 429)
-    f = await req.form()
-    hv, ly_do = kho.hv_tu_ma(str(f.get("ma", "")))
-    if not hv:
-        ghi_sai(ip, kho.chuan_ma(str(f.get("ma", ""))))
-        return JSONResponse({"loi": ly_do}, 200)
-    return JSONResponse({"ten": kho.ten_hv(hv)}, headers={"Cache-Control": "no-store"})
-
-
-async def nho_ma(req: Request) -> Response:
-    """POST /nho-ma — trang học viên gọi sau khi mã đúng, để lần kết nối ChatGPT trên CÙNG
-    trình duyệt khỏi gõ lại mã."""
-    ip = ip_cua(req)
-    if bi_khoa(ip, SAI_MA_IP):
-        return JSONResponse({"ok": False}, 429)
-    f = await req.form()
-    ma = str(f.get("ma", ""))
-    hv, _ = kho.hv_tu_ma(ma)
-    if not hv:
-        ghi_sai(ip, kho.chuan_ma(ma))
-        return JSONResponse({"ok": False})
-    return dat_nho(JSONResponse({"ok": True}), hv, dau_ma(ma))
-
-
 def _tham_code(y: dict, ai: dict) -> dict:
     code = ky({**ai_cua(ai), "cid": bam(y["client_id"]), "cn": str(y.get("ten_client") or "")[:40], "ru": y["redirect_uri"],
                "cc": y["code_challenge"], "res": y["resource"], "scope": y["scope"]}, "code", SONG_MA)
@@ -542,30 +514,43 @@ async def uy_quyen(req: Request) -> Response:
         return _cap_code(y, ai)
 
     if buoc == "lop":
-        # L2: tự vào lớp bằng mã lớp. Tính vào CÙNG bộ đếm dò mã — mã lớp cũng là thứ đoán được.
-        hv_moi, ly_do = kho.vao_lop(str(q.get("ma_lop", "")), str(q.get("ten", "")), str(q.get("lan", "")))
-        if not hv_moi:
-            if ly_do == "Mã lớp không đúng":
-                ghi_sai(ip, "lop:" + kho.chuan_ma(str(q.get("ma_lop", ""))))
-            return HTMLResponse(trang.nhap_ma(y, loi=ly_do, cho="lop", nho=nho,
-                                              giu={"ma_lop": q.get("ma_lop", ""), "ten": q.get("ten", "")}), 400)
-        ai = {"hv": hv_moi["id"], "mm": dau_ma(hv_moi["ma"])}
+        # L2: tự vào lớp bằng mã lớp, tự đặt tên đăng nhập + mật khẩu (mã học viên bỏ hẳn 18/10). Tính vào CÙNG bộ
+        # đếm dò mã — mã lớp cũng là thứ đoán được.
+        giu = {"ma_lop": q.get("ma_lop", ""), "ten": q.get("ten", ""), "ten_dn": q.get("ten_dn", "")}
+        ai, ly_do, ten = vao_lop_tk(q, ip)
+        if not ai:
+            return HTMLResponse(trang.nhap_ma(y, loi=ly_do, cho="lop", nho=nho, giu=giu), 400)
         url = y["redirect_uri"] + ("&" if "?" in y["redirect_uri"] else "?") + urllib.parse.urlencode(_tham_code(y, ai))
-        # Không chuyển thẳng về ChatGPT: học viên phải THẤY mã cá nhân một lần, không thì lần sau
-        # (trình duyệt khác, trang web) họ không có gì để đăng nhập.
-        return dat_nho(HTMLResponse(trang.da_vao_lop(hv_moi["ten"], hv_moi["ma"], url),
-                                    headers={"Cache-Control": "no-store"}), ai)
+        # Không chuyển thẳng về ChatGPT: học viên phải THẤY tên đăng nhập một lần, không thì lần sau
+        # (trình duyệt khác, trang web) họ không nhớ mình đăng nhập bằng gì.
+        return dat_nho(HTMLResponse(trang.da_vao_lop(ten, ai["tk"], url), headers={"Cache-Control": "no-store"}), ai)
 
-    # đường lui: mã học viên (8 ký tự) hoặc mã giáo viên (10 ký tự)
+    # đường lui: mã giáo viên (10 ký tự). Mã học viên (8 ký tự) đã bỏ hẳn (Thanh 18/10 câu 5).
     ma = str(q.get("ma", ""))
-    hv, ly_do = kho.hv_tu_ma(ma)
-    if hv:
-        return _cap_code(y, {"hv": hv, "mm": dau_ma(ma)})
+    if len(kho.chuan_ma(ma)) == 8:
+        return HTMLResponse(trang.nhap_ma(y, loi="Mã học viên không còn dùng. Đăng nhập bằng tên đăng nhập và mật khẩu; "
+                                                 "chưa có thì hỏi thầy cô hoặc AiiLab.", cho="ma", nho=nho, giu={"ma": ma}), 400)
     gv = kho.doc_gv(ma) if len(kho.chuan_ma(ma)) == 10 else None
     if gv and gv.get("trang_thai") == "hoat_dong":
         return _cap_code(y, {"gv": gv["id"], "mm": dau_ma(gv["ma"])})
     ghi_sai(ip, kho.chuan_ma(ma))
-    return HTMLResponse(trang.nhap_ma(y, loi=ly_do, cho="ma", nho=nho, giu={"ma": ma}), 400)
+    return HTMLResponse(trang.nhap_ma(y, loi="Mã giáo viên không đúng", cho="ma", nho=nho, giu={"ma": ma}), 400)
+
+
+def vao_lop_tk(f, ip: str) -> tuple[dict | None, str, str]:
+    """Vào lớp bằng mã lớp + tự đặt tài khoản (dùng chung /authorize và web /chon-khoa). → (danh tính | None, lý do, tên).
+    Bấm đúp cùng `lan`: `kho.vao_lop` trả lại đúng người vừa tạo, tài khoản đã có và trỏ đúng người đó thì dùng luôn."""
+    ten_dn = kho.chuan_ten_dn(str(f.get("ten_dn", "")))
+    hv_moi, ly_do = kho.vao_lop(str(f.get("ma_lop", "")), str(f.get("ten", "")), str(f.get("lan", "")),
+                                ten_dn=ten_dn, mat_khau=str(f.get("mat_khau", "")))
+    if not hv_moi:
+        if ly_do == "Mã lớp không đúng":
+            ghi_sai(ip, "lop:" + kho.chuan_ma(str(f.get("ma_lop", ""))))
+        return None, ly_do, ""
+    tk = kho.doc_tk(ten_dn)
+    if not tk or tk.get("hv") != hv_moi["id"]:
+        return None, "Lần bấm trước đang được xử lý. Chờ vài giây rồi đăng nhập bằng tên vừa đặt.", ""
+    return {"hv": hv_moi["id"], "mm": dau_tk(tk), "tk": tk["ten_dang_nhap"]}, "", hv_moi["ten"]
 
 
 # ---------------------------------------------------------------- /token
@@ -628,7 +613,7 @@ async def doi_token(req: Request) -> Response:
         fam = r.get("fam")
         if fam:                                     # token cấp trước khi có xoay vòng không mang fam: vẫn nhận
             if luu_tru.doc_so(f"rt_ho_thu_hoi:{fam}"):
-                return _loi_token("invalid_grant", "phiên đăng nhập đã bị thu hồi, kết nối lại bằng mã học viên")
+                return _loi_token("invalid_grant", "phiên đăng nhập đã bị thu hồi, kết nối lại và đăng nhập bằng tài khoản")
             if luu_tru.dem(f"rt_da_dung:{r['jti']}", SONG_REFRESH + 60) > 1:
                 # dùng lại: trong ân hạn thì cho (dat_neu_chua trả False = khoá ân hạn còn), quá thì thu hồi cả họ
                 if luu_tru.dat_neu_chua(f"rt_an_han:{r['jti']}", AN_HAN_REFRESH):

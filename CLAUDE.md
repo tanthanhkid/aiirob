@@ -866,3 +866,24 @@ người (`kho.doc_ob/sua_ob`, khoá `hv:<chủ tài khoản>` · `gv:<id>` · `
   (Claude Code dùng CIMD `https://claude.ai/oauth/claude-code-client-metadata`), loopback khớp **bỏ qua cổng**
   (`oauth.khop_redirect`, RFC 8252). Học viên vẫn bị chặn ở client loopback (`_cap_code`).
 - Test cũ chạy với `ONBOARD=0` (fixture `ung_dung`); test cổng ở `test_onboard.py`.
+
+## Vai Phụ huynh + bỏ mã học viên (Thanh 18/10 15:5x: «1 phụ huynh 2 ok 3 ko 4 có 5 bỏ hẳn»)
+
+Đề xuất: vault `AiiLab/AiiRob - đề xuất làm rõ vai (18-10).md`.
+- **Loại tài khoản** `hoc_vien | phu_huynh | giao_vien` (`kho.VAI`). Cờ thật nằm trên bản ghi học viên chủ: `hv.phu_huynh`
+  (`kho.la_phu_huynh`; chưa có cờ mà có `ho_so` ⇒ phụ huynh). `tk.vai` đồng bộ qua `dat_phu_huynh`. Đổi loại KHÔNG đổi ID/mật
+  khẩu ⇒ token ChatGPT đang có không bị đá. `seed()` chạy `chuyen_phu_huynh()` một lần (cờ `_chuyen_phu_huynh.json`): tài khoản
+  có con, hoặc onboard cũ chọn «cho con học» → phụ huynh. `them_ho_so` tự đánh dấu chủ là phụ huynh.
+- **Phụ huynh không học**: `ds_ho_so(phụ huynh)` = chỉ các con; `ho_so_dang` mặc định bé đầu; `mcp_hoc._nguoi()` chặn mọi tool học
+  bằng `LOI_PHU_HUYNH` khi phụ huynh chưa có bé (chỉ list/add/switch learner, who_am_i qua `cho_phu_huynh=True`). Học viên KHÔNG
+  `add_learner` được (quản trị đổi loại ở /admin → Tài khoản).
+- **Web**: `/dang-nhap` «Bạn là…» 3 thẻ; `/chon-khoa` học viên (không còn hồ sơ); `/phu-huynh` (`trang_phu_huynh.py`) mọi con
+  một màn — KHÔNG gọi `chon_ho_so` (lỗi cũ: xem Bin trên web đổi người đang học trong ChatGPT); onboard phụ huynh
+  `/phu-huynh/bat-dau`. Nhầm cửa mà mật khẩu đúng ⇒ chuyển sang trang đúng vai `?nham=1` (`trang_chon_khoa.dang_nhap_post`,
+  `/giao-vien` POST).
+- **Giáo viên thấy con**: `kho.gan_lop(hv, [lớp])` (admin ws `hv_gan_lop`, chip lớp ở Quyền truy cập) — không ăn chỗ, không đổi
+  quyền. `hv_cua_lop` bỏ bản ghi phụ huynh.
+- **Mã học viên bỏ hẳn**: không còn đăng nhập mã 8 ký tự, `/ma/kiem`, `/nho-ma`; token/cookie mã cũ vẫn kiểm (`ma_con_hieu_luc`).
+  Vào lớp bằng mã lớp nay TỰ ĐẶT tên đăng nhập + mật khẩu (`kho.vao_lop(..., ten_dn, mat_khau)`, `oauth.vao_lop_tk`). Mã giáo
+  viên giữ. Test: `ma_cua()` trong test_chatgpt trả TÊN ĐĂNG NHẬP (mật khẩu `MK`), `ma_ph()` tạo phụ huynh, `hv_cua()`.
+- Plugin 1.5.2 (SKILL.md đổi) — phải upload tay + Refresh tools.

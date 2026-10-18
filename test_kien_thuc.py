@@ -284,11 +284,11 @@ def ung_dung_kt(tmp_path, monkeypatch):
 
 
 def test_tron_luong_chatgpt_khoa_kien_thuc(ung_dung_kt):
-    from test_chatgpt import chay, goi, khach, lay_token, ma_cua, tool
+    from test_chatgpt import chay, goi, hv_cua, khach, lay_token, ma_cua, tool
 
     async def f():
         ma = ma_cua("Chị Lan")
-        hv = kho.hv_tu_ma(ma)[0]
+        hv = hv_cua(ma)
         async with khach(ung_dung_kt) as c:
             tok = (await lay_token(c, ma))[0]["access_token"]
             ds_tool = (await goi(c, tok, "tools/list")).json()["result"]["tools"]
@@ -425,12 +425,12 @@ def test_la_bi_dung_chung_bo_nhan_dien_voi_bai_noi():
 
 
 def test_can_giup_diem_kiem_qua_mcp_khong_lo_dap_an_va_khong_tinh_sai(ung_dung_kt):
-    from test_chatgpt import chay, khach, lay_token, ma_cua, tool
+    from test_chatgpt import chay, hv_cua, khach, lay_token, ma_cua, tool
     import so_lieu_kt
 
     async def f():
         ma = ma_cua("Chị Lan")
-        hv = kho.hv_tu_ma(ma)[0]
+        hv = hv_cua(ma)
         async with khach(ung_dung_kt) as c:
             tok = (await lay_token(c, ma))[0]["access_token"]
             args = {"lesson": "TC-CB", "node_id": "n01", "checkpoint_id": "C1"}
@@ -468,11 +468,11 @@ def test_can_giup_diem_kiem_qua_mcp_khong_lo_dap_an_va_khong_tinh_sai(ung_dung_k
 
 def test_can_giup_trac_nghiem_o_nut_mo(ung_dung_kt):
     """trac_nghiem (n02 C2) cũng nhận «không biết», vi và en; chọn bình thường vẫn chấm."""
-    from test_chatgpt import chay, khach, lay_token, ma_cua, tool
+    from test_chatgpt import chay, hv_cua, khach, lay_token, ma_cua, tool
 
     async def f():
         ma = ma_cua("Chị Lan")
-        hv = kho.hv_tu_ma(ma)[0]
+        hv = hv_cua(ma)
         sp = kho.doc_sp("TC-CB")
         kho.sua_td(hv, "TC-CB", sp["ban"], lambda d: d.update(nut_i=1))
         dk = next(d for d in sp["giaotrinh"]["nut"][1]["diem_kiem"] if d["id"] == "C2")

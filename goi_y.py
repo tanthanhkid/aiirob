@@ -24,7 +24,7 @@ class GoiY(BaseModel):
 
 
 class WhoAmI(BaseModel):
-    vai: str = Field(description="hoc_vien = learner, giao_vien = teacher.")
+    vai: str = Field(description="hoc_vien = learner, phu_huynh = parent account (only the children learn; ten = child now learning), giao_vien = teacher.")
     ten: str
     quyen: list[str] | None = Field(default=None, description="Teacher permissions (teachers only).")
     tiep_theo: str = Field(description="Instruction for the assistant on what to do next.")

@@ -136,7 +136,8 @@ class Admin:
         """Bảng Học viên đầy đủ: người + mã + quyền + tiến độ, cộng cấu hình siết quyền."""
         d = {"type": "hv_ds", "ds": kho.bang_hv(), "cau_hinh": kho.doc_cau_hinh(),
              "san_pham": [{"ma": x["ma"], "ten": x.get("ten") or x["ma"], "so_nut": x.get("so_nut", 0)}
-                          for x in kho.ds_san_pham()], **them}
+                          for x in kho.ds_san_pham()],
+             "lop": [{"ma": l["ma"], "ten": l.get("ten") or l["ma"]} for l in kho.ds_lop()], **them}
         if text:
             d["text"] = text
         await self.gui(d)
@@ -335,12 +336,21 @@ class Admin:
             self.log("HOC_VIEN", "đổi mã", d["id"])
             await self.gui_hv(f"Đã đổi mã cho «{d['ten']}». Mã cũ không dùng được nữa.", moi=d)
 
+        elif loai == "hv_gan_lop":
+            # Thanh 18/10 câu 4: quản trị gắn học viên / hồ sơ con vào lớp ⇒ giáo viên lớp đó thấy tiến độ
+            try:
+                d = kho.gan_lop(m.get("hv") or "", list(m.get("lop") or []))
+            except ValueError as e:
+                return await self.gui({"type": "loi", "text": str(e)})
+            self.log("HOC_VIEN", "gắn lớp", d["id"], ",".join(d["lop"]))
+            await self.gui_hv(f"Đã cập nhật lớp của «{d['ten']}»: {', '.join(d['lop']) or 'không lớp nào'}.")
+
         elif loai == "hv_trang_thai":
             d = kho.dat_trang_thai_hv(m.get("hv") or "", m.get("trang_thai") or "")
             if not d:
                 return await self.gui({"type": "loi", "text": "Không có học viên này"})
             self.log("HOC_VIEN", d["trang_thai"], d["id"])
-            await self.gui_hv(("Đã khoá mã của «" if d["trang_thai"] == "thu_hoi" else "Đã mở lại mã của «")
+            await self.gui_hv(("Đã khoá «" if d["trang_thai"] == "thu_hoi" else "Đã mở lại «")
                               + d["ten"] + "»")
 
         elif loai == "quyen_ghi":
@@ -593,6 +603,15 @@ def _gv_tu_cookie(req: Request) -> dict | None:
     return gv if gv and gv.get("trang_thai") == "hoat_dong" else None
 
 
+def dat_cookie_gv(r, gv: dict):
+    """Cookie phiên trang giáo viên (path /giao-vien). Dùng chung: form /giao-vien và cửa học viên/phụ huynh khi người
+    đăng nhập nhầm cửa bằng tài khoản giáo viên (tự chuyển, Thanh 18/10)."""
+    import oauth
+    r.set_cookie(COOKIE_GV, oauth.ky({"gv": kho.chuan_ma(gv["ma"])}, "gv", SONG_GV), max_age=SONG_GV,
+                 httponly=True, samesite="strict", secure=oauth.goc().startswith("https://"), path="/giao-vien")
+    return r
+
+
 async def trang_giao_vien(req: Request):
     import oauth
     import trang_phu
@@ -601,7 +620,8 @@ async def trang_giao_vien(req: Request):
         import trang_onboard
         if gv and trang_onboard.can_onboard(f"gv:{gv['id']}"):
             return RedirectResponse(trang_onboard.D_GV, 303)
-        return HTMLResponse(trang_phu.gv_trang(gv) if gv else trang_phu.gv_dang_nhap(),
+        bao = "Đây là tài khoản giáo viên — đã chuyển bạn sang trang giáo viên." if req.query_params.get("nham") else None
+        return HTMLResponse(trang_phu.gv_trang(gv, bao=bao) if gv else trang_phu.gv_dang_nhap(),
                             headers={"Cache-Control": "no-store"})
     ip = "gv:" + oauth.ip_cua(req)
     if oauth.bi_khoa(ip):
@@ -609,6 +629,13 @@ async def trang_giao_vien(req: Request):
     f = await req.form()
     if f.get("ten_dn"):                              # #42: tài khoản + mật khẩu
         tk = kho.dang_nhap_tk(str(f.get("ten_dn")), str(f.get("mat_khau", "")))
+        if tk and tk.get("vai") != "giao_vien":
+            # Vào nhầm cửa (Thanh 18/10): mật khẩu ĐÚNG của học viên/phụ huynh → đăng nhập và chuyển sang trang đúng vai.
+            # Mật khẩu đã đúng nên chuyển không lộ gì; sai thì vẫn một lời chung như trước.
+            import trang_chon_khoa
+            ai = {"hv": tk.get("hv"), "mm": oauth.dau_tk(tk), "tk": tk["ten_dang_nhap"]}
+            if oauth.con_hieu_luc(ai):
+                return oauth.dat_nho(RedirectResponse(trang_chon_khoa.cua_cua(ai["hv"]) + "?nham=1", 303), ai)
         gv = kho.doc_gv_id(tk.get("gv", "")) if tk and tk.get("vai") == "giao_vien" else None
     else:
         gv = kho.doc_gv(str(f.get("ma", "")))
@@ -619,10 +646,7 @@ async def trang_giao_vien(req: Request):
             return HTMLResponse(trang_phu.gv_dang_nhap("Sai tên đăng nhập hoặc mật khẩu giáo viên.",
                                                        ten_dn=str(f.get("ten_dn")), cho="tk"), 401)
         return HTMLResponse(trang_phu.gv_dang_nhap("Mã giáo viên không đúng.", cho="ma", ma=str(f.get("ma", ""))), 401)
-    r = RedirectResponse("/giao-vien", 303)
-    r.set_cookie(COOKIE_GV, oauth.ky({"gv": kho.chuan_ma(gv["ma"])}, "gv", SONG_GV), max_age=SONG_GV,
-                 httponly=True, samesite="strict", secure=oauth.goc().startswith("https://"), path="/giao-vien")
-    return r
+    return dat_cookie_gv(RedirectResponse("/giao-vien", 303), gv)
 
 
 async def tao_khoa_api_gv(req: Request):
@@ -786,8 +810,6 @@ def _tuyen():
             Route("/.well-known/oauth-authorization-server", oauth.metadata_as),
             Route("/register", oauth.dang_ky, methods=["POST"]),
             Route("/authorize", oauth.uy_quyen, methods=["GET", "POST"]),
-            Route("/ma/kiem", oauth.kiem_ma, methods=["POST"]),
-            Route("/nho-ma", oauth.nho_ma, methods=["POST"]),
             Route("/token", oauth.doi_token, methods=["POST"]),
             Route("/mcp", McpApp(), methods=["GET", "POST", "DELETE"]),
             # #40: soạn bài từ ChatGPT / Claude Code của giáo viên
@@ -806,6 +828,11 @@ def _tuyen():
             Route("/giao-vien/thoat", thoat_giao_vien),
             # #153: trang web duy nhất của học viên — chọn giáo trình (cùng hàm với MCP select_course)
             Route("/chon-khoa", __import__("trang_chon_khoa").trang, methods=["GET", "POST"]),
+            # vai phụ huynh (Thanh 18/10): cửa riêng, xem mọi con một màn, onboard riêng; màn chọn vai «Bạn là…»
+            Route("/phu-huynh", __import__("trang_phu_huynh").trang, methods=["GET", "POST"]),
+            Route("/phu-huynh/bat-dau", __import__("trang_onboard").phu_huynh, methods=["GET", "POST"]),
+            Route("/phu-huynh/bat-dau/kiem", __import__("trang_onboard").phu_huynh_kiem),
+            Route("/dang-nhap", __import__("trang_phu_huynh").chon_vai),
         ]
     return t
 

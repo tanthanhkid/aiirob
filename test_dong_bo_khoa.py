@@ -2,7 +2,7 @@
 import goi_prompt
 import kho
 import mcp_hoc
-from test_chatgpt import chay, khach, lay_token, ma_cua, tool, ung_dung  # noqa: F401  (fixture)
+from test_chatgpt import chay, hv_cua, khach, lay_token, ma_cua, MK, tool, ung_dung  # noqa: F401  (fixture)
 from test_goi_prompt import MAU
 
 
@@ -17,7 +17,7 @@ def test_chon_trong_chat_thi_web_thay_va_nguoc_lai(ung_dung):
     from starlette.testclient import TestClient
     goi_prompt.luu("DE-TEST", "German A1 (thử)", goi_prompt.tach(MAU), tu_khoa=["German"])
     ma = ma_cua("Chị Hoa")
-    hv = kho.hv_tu_ma(ma)[0]
+    hv = hv_cua(ma)
 
     async def chat_chon_german():
         async with khach(ung_dung) as c:
@@ -27,7 +27,7 @@ def test_chon_trong_chat_thi_web_thay_va_nguoc_lai(ung_dung):
     assert kho.doc_khoa_chon(hv) == "DE-TEST"
 
     with TestClient(ung_dung, base_url="https://hoc.example.test") as tc:
-        tc.post("/chon-khoa", data={"buoc": "ma", "ma": ma})
+        tc.post("/chon-khoa", data={"buoc": "tk", "ten_dn": ma, "mat_khau": MK})
         r = tc.get("/chon-khoa").text
         i = r.index("aria-current=true><span class=\"bieu\">✓")             # thẻ khoá đang chọn (thiết kế 18/10)
         assert "German A1 (thử)" in r[i:i + 200] and "ĐANG CHỌN" in r[i:i + 300]   # web hiện đúng khoá vừa chọn trong chat
@@ -51,39 +51,41 @@ def test_chon_trong_chat_thi_web_thay_va_nguoc_lai(ung_dung):
 
 def test_nhieu_ho_so_mot_lan_va_chon_khoa_tung_nguoi(ung_dung):
     """TC07: «mua cho hai con là bé Na và bé Bin» tạo hai hồ sơ một lần; TC08: gán khoá riêng từng người không đổi
-    người đang học; TC11: hồ sơ mới không kế thừa tiến độ / khoá đã chọn của chủ tài khoản."""
+    người đang học; TC11: hồ sơ mới không kế thừa gì. Từ 18/10 đây là tài khoản PHỤ HUYNH: phụ huynh không học."""
+    from test_chatgpt import ma_ph
     goi_prompt.luu("DE-TEST", "German A1 (thử)", goi_prompt.tach(MAU), tu_khoa=["German"])
-    ma = ma_cua("Anh Tuấn")
-    chu = kho.hv_tu_ma(ma)[0]
+    ma = ma_ph("Anh Tuấn")
+    chu = hv_cua(ma)
 
     async def f():
         async with khach(ung_dung) as c:
             tok = (await lay_token(c, ma))[0]["access_token"]
-            # chủ tài khoản học German trước → có tiến độ + khoá đang chọn
-            await tool(c, tok, "start_lesson", {"lesson": "German"})
-            _sc(await tool(c, tok, "finish_day", {"lesson": "DE-TEST", "day": 1, "passed": True,
-                                                  "decision": "DAY DECISION: PASSED (Day 1)", "card": "PASSED Tuấn"}))
+            r = await tool(c, tok, "start_lesson", {"lesson": "German"})          # phụ huynh chưa có con: không học được
+            assert r["isError"] and "PHỤ HUYNH" in r["content"][0]["text"] and "add_learner" in r["content"][0]["text"]
             r = await tool(c, tok, "add_learner", {"name": "bé Na và bé Bin"})
             ds = _sc(r)
-            assert [h["ten"] for h in ds["ho_so"]] == ["Anh Tuấn", "bé Na", "bé Bin"]
-            assert ds["dang_hoc"] == "Anh Tuấn" and "hôm nay ai học" in r["content"][0]["text"]
-            # gán khoá riêng: Na → Khách sạn, Bin → German; người đang học vẫn là chủ
+            assert [h["ten"] for h in ds["ho_so"]] == ["bé Na", "bé Bin"]           # phụ huynh không nằm trong danh sách học
+            assert ds["dang_hoc"] == "bé Na" and "hôm nay ai học" in r["content"][0]["text"]
+            # gán khoá riêng: Na → Khách sạn, Bin → German; người đang học vẫn là Na
             r = await tool(c, tok, "select_course", {"lesson": "EN-KS", "learner": "Na"})
-            assert "cho bé Na" in r["content"][0]["text"] and 'start_lesson(learner="bé Na")' in r["content"][0]["text"]
-            await tool(c, tok, "select_course", {"lesson": "German", "learner": "Bin"})
-            assert kho.ten_hv(kho.ho_so_dang(chu)) == "Anh Tuấn"
-            na, bin_ = [h["id"] for h in kho.ds_ho_so(chu)[1:]]
+            assert "bé Na" in r["content"][0]["text"]
+            r = await tool(c, tok, "select_course", {"lesson": "German", "learner": "Bin"})
+            assert 'start_lesson(learner="bé Bin")' in r["content"][0]["text"]
+            assert kho.ten_hv(kho.ho_so_dang(chu)) == "bé Na"
+            na, bin_ = [h["id"] for h in kho.ds_ho_so(chu)]
             assert kho.doc_khoa_chon(na) == "EN-KS" and kho.doc_khoa_chon(bin_) == "DE-TEST"
-            assert kho.doc_khoa_chon(chu) == "DE-TEST"
-            # Bin chưa học ngày nào dù chủ đã qua ngày 1
+            assert kho.doc_khoa_chon(chu) is None
             o = _sc(await tool(c, tok, "open_course", {"learner": "Bin"}))
             assert o["hoc_vien"] == "bé Bin" and o["san_pham"]["ma"] == "DE-TEST" and not o["da_hoc"]
             # thêm lại tên đã có: báo, không tạo trùng; tên mới vẫn được tạo
             r = await tool(c, tok, "add_learner", {"name": "Na, Cốm"})
             assert not r.get("isError") and "Cốm" in r["content"][0]["text"] and "không thêm được" in r["content"][0]["text"]
-            assert len(kho.ds_ho_so(chu)) == 4
+            assert len(kho.ds_ho_so(chu)) == 3
+            # phụ huynh không đổi sang chính mình để học được
+            r = await tool(c, tok, "switch_learner", {"name": "Tuấn"})
+            assert r["isError"]
     chay(f())
-    for h in kho.ds_ho_so(chu)[1:]:
+    for h in kho.ds_ho_so(chu):
         td = kho.doc_td(h["id"], "DE-TEST")
         assert not td.get("luot") and not goi_prompt.td_goi(td, kho.doc_sp("DE-TEST"))["the"]
 

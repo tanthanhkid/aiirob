@@ -269,13 +269,21 @@ def who_am_i() -> Annotated[CallToolResult, goi_y.WhoAmI]:
               "goi_y": gy, "loi_mo": loi_mo}
         chu = f"Giáo viên {gv['ten']}, quyền: {', '.join(du['quyen']) or 'chưa có'}."
     else:
-        n, loi = mcp_hoc._nguoi()
+        n, loi = mcp_hoc._nguoi(cho_phu_huynh=True)
         if loi:
             return loi
+        if n.get("phu_huynh") and n["hv"] == n["chu"]:      # phụ huynh chưa có bé: việc duy nhất là thêm các con
+            ten_ph = kho.ten_hv(n["chu"])
+            du = {"vai": "phu_huynh", "ten": ten_ph, "tiep_theo": mcp_hoc.LOI_PHU_HUYNH, "goi_y": [],
+                  "loi_mo": f"Chào {ten_ph}! Nhà mình có những bé nào sẽ học cùng AiiRob?"}
+            du = goi_y.WhoAmI(**du).model_dump(mode="json", exclude_unset=True)
+            return _ok(f"Phụ huynh {ten_ph}. {mcp_hoc.LOI_PHU_HUYNH}", du)
         ten = kho.ten_hv(n["hv"])
         gy, loi_mo, tiep = goi_y.cho_hoc_vien(n["hv"], ten, mcp_hoc._gv_thu(n))
-        du = {"vai": "hoc_vien", "ten": ten, "tiep_theo": tiep, "goi_y": gy, "loi_mo": loi_mo}
-        chu = mcp_hoc._nhac_ho_so(n) + f"Học viên {ten}."
+        du = {"vai": "phu_huynh" if n.get("phu_huynh") else "hoc_vien", "ten": ten, "tiep_theo": tiep, "goi_y": gy,
+              "loi_mo": loi_mo}
+        chu = mcp_hoc._nhac_ho_so(n) + (f"Tài khoản phụ huynh {kho.ten_hv(n['chu'])} — bé đang học: {ten}."
+                                        if n.get("phu_huynh") else f"Học viên {ten}.")
     du = goi_y.WhoAmI(**du).model_dump(mode="json", exclude_unset=True)
     return _ok(f"{chu} Gợi ý: {du['loi_mo']}", du)
 
