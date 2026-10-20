@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NutHoTro } from "@/lib/nut-ho-tro";
 import { F, Icon, M, type TenIcon } from "@/lib/ui";
 
-const TAB: [string, string, TenIcon][] = [["index", "Các con", "nha"], ["ket-noi", "Kết nối AI", "lap_lanh"], ["cai-dat", "Cài đặt", "banhrang"]];
+const TAB: [string, string, TenIcon][] = [["index", "Các con", "nha"], ["hoc", "Học", "sach"], ["cai-dat", "Cài đặt", "banhrang"]];
 
 export default function Tab() {
   const tren = useSafeAreaInsets();

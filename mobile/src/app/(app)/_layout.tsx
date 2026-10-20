@@ -8,6 +8,9 @@ export default function App() {
       <Stack.Screen name="them-con" options={{ title: "", presentation: "modal" }} />
       <Stack.Screen name="con/[id]/index" options={{ title: "" }} />
       <Stack.Screen name="con/[id]/khoa" options={{ title: "" }} />
+      <Stack.Screen name="con/[id]/hoc" options={{ title: "" }} />
+      <Stack.Screen name="con/[id]/gia-su" options={{ title: "Hỏi Rob" }} />
+      <Stack.Screen name="ket-noi" options={{ title: "" }} />
       <Stack.Screen name="goi" options={{ title: "Gói học AiiRob" }} />
       <Stack.Screen name="ho-tro" options={{ title: "Hỗ trợ" }} />
       <Stack.Screen name="xoa-tai-khoan" options={{ title: "" }} />
