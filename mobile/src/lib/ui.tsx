@@ -15,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import SVG from "./svg.json";
 import { LoiApi } from "./api";
 import { anhLinhVat, clipLinhVat, type ClipLinhVat, type LinhVat } from "./linh-vat";
+import { ANH } from "./anh-gemini";
 
 export type { LinhVat };
 
@@ -24,6 +25,7 @@ export const M = {
   ok: "#1B8C69", okSoft: "#E9F8F2", okSang: "#20B486", coral: "#FF6B5F", teal: "#14B8A6", vang: "#FBBF24",
   canh: "#A66508", canhSoft: "#FFF4E5", loi: "#D94D4D", loiSoft: "#FDECEC", lam: "#1D6FA5", lamSoft: "#E6F6FC", xamSoft: "#F2F1EE",
 };
+const MAU_CANH = M.chinhSoft;
 export const F = { r: "Nunito_400Regular", m: "Nunito_600SemiBold", sb: "Nunito_700Bold", b: "Nunito_800ExtraBold" };
 
 export type TenIcon = keyof typeof SVG;
@@ -49,6 +51,73 @@ export function Rob({ ten, clip, co = 72 }: { ten?: LinhVat; clip?: ClipLinhVat;
     <Animated.View style={st} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Image source={nguon} style={{ width: co, height: co }} contentFit="contain" autoplay={!giam} />
     </Animated.View>
+  );
+}
+
+/**
+ * CẢNH (docs/MASCOT-STYLE.md, master chốt 20/10): mascot đang làm đúng việc của màn, thông điệp nằm trong bong bóng thoại của
+ * mascot. Mascot to ~45% bề ngang, thân tràn qua mép dưới cảnh, chồng lên thẻ kế tiếp (kiểu heysatya a1).
+ * Có ảnh cảnh `canh-*` (Gemini, đã tách nền, cắt sát cụm nhân vật nên gần vuông) thì dùng cảnh; chưa có thì dùng ảnh tư thế `tuThe`.
+ * `giua` = trạng thái trống/lỗi: cảnh lớn giữa màn, bong bóng ngay dưới, nút hành động (children) ngay dưới nữa.
+ * Không vẽ nhân vật bằng code.
+ */
+export function Canh({ canh, tuThe, tieu, loi, children, mau = MAU_CANH, giua }: {
+  canh?: string; tuThe?: LinhVat; tieu: string; loi?: string; children?: ReactNode; mau?: string; giua?: boolean;
+}) {
+  const laCanh = !!(canh && ANH[canh]);
+  const nguon = laCanh ? ANH[canh!] : anhLinhVat(tuThe);
+  const giam = useReducedMotion();
+  const y = useSharedValue(giam ? 0 : 16);
+  useEffect(() => { if (!giam) y.value = withSpring(0, { damping: 14, stiffness: 160 }); }, [giam, y]);
+  const st = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  const anh = nguon !== undefined ? (
+    <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={[giua ? { width: "78%", maxWidth: 340, aspectRatio: 1, alignSelf: "center", marginBottom: -8 }
+        : { position: "absolute", zIndex: 2, bottom: -36, right: -8, width: laCanh ? "50%" : "46%", aspectRatio: 1 }, st]}>
+      <Image source={nguon} style={{ width: "100%", height: "100%" }} contentFit="contain" />
+    </Animated.View>
+  ) : null;
+  const bong = (duoi: boolean) => (
+    <View style={{ backgroundColor: M.the, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, gap: 4, zIndex: 3, alignSelf: duoi ? "stretch" : undefined }}>
+      <Chu kieu="b" co={20} style={{ lineHeight: 26, textAlign: duoi ? "center" : undefined }}>{tieu}</Chu>
+      {loi ? <Chu co={16} mau={M.chu2} style={{ lineHeight: 22, textAlign: duoi ? "center" : undefined }}>{loi}</Chu> : null}
+      {/* đuôi bong bóng chỉ về phía mascot */}
+      <View style={[{ position: "absolute", width: 16, height: 16, backgroundColor: M.the, transform: [{ rotate: "45deg" }], borderRadius: 4 },
+        duoi ? { top: -6, left: "50%", marginLeft: -8 } : { right: -6, bottom: 24 }]} />
+    </View>
+  );
+  if (giua) {
+    return (
+      <View style={{ flexGrow: 1, minHeight: 440, justifyContent: "center", gap: 16, paddingVertical: 16 }}>
+        <View style={{ backgroundColor: mau, borderRadius: 24, padding: 16, paddingTop: 8, gap: 8 }}>
+          {anh}
+          {bong(true)}
+        </View>
+        {children}
+      </View>
+    );
+  }
+  return (
+    <View style={{ marginBottom: 28, zIndex: 5 }}>
+      <View style={{ zIndex: 2 }}>
+        <View style={{ backgroundColor: mau, borderRadius: 24, minHeight: 168, paddingVertical: 16, paddingLeft: 16, paddingRight: nguon !== undefined ? "48%" : 16, justifyContent: "center" }}>
+          {bong(false)}
+        </View>
+        {anh}
+      </View>
+      {children ? <View style={{ marginTop: 16, zIndex: 1 }}>{children}</View> : null}
+    </View>
+  );
+}
+
+/** Mặt mascot trong khung tròn (nút nổi chat hỗ trợ): phóng ảnh tư thế gốc, chỉ lấy phần đầu. */
+export function MatLinhVat({ co = 56 }: { co?: number }) {
+  const nguon = anhLinhVat("chao");
+  if (nguon === undefined) return null;
+  return (
+    <View style={{ width: co, height: co, borderRadius: co / 2, overflow: "hidden", backgroundColor: MAU_CANH }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Image source={nguon} style={{ width: co * 1.9, height: co * 1.9, marginLeft: -co * 0.45, marginTop: -co * 0.12 }} contentFit="contain" />
+    </View>
   );
 }
 
@@ -105,21 +174,22 @@ export function Chu({ children, kieu = "r", co = 15, mau = M.chu, style }: { chi
 
 /** Khung một màn: tiêu đề + mascot, nội dung cuộn, kéo xuống để tải lại, nút chính dính đáy. */
 export function Man({
-  tieu, phu, lv, children, day, tai, dangTai, khongCuon, tren, nenMem,
+  tieu, phu, lv, canh, children, day, tai, dangTai, khongCuon, tren, nenMem,
 }: {
-  tieu?: string; phu?: string; lv?: LinhVat; children: ReactNode; day?: ReactNode; tai?: () => void; dangTai?: boolean; khongCuon?: boolean; tren?: boolean;
+  tieu?: string; phu?: string; lv?: LinhVat;
+  /** Ảnh cảnh Gemini `canh-*` của màn (docs/ANH-GEMINI-CANH.md); chưa có ảnh thì dùng tư thế `lv`. */
+  canh?: string; children: ReactNode; day?: ReactNode; tai?: () => void; dangTai?: boolean; khongCuon?: boolean; tren?: boolean;
   /** Nền gradient chàm rất nhạt kiểu Kree8 — chỉ cho màn Chào/đăng nhập. */
   nenMem?: boolean;
 }) {
-  const dau = tieu ? (
+  const dau = tieu ? (lv || canh ? <Canh canh={canh} tuThe={lv} tieu={tieu} loi={phu} /> : (
     <View style={s.dau}>
       <View style={{ flex: 1 }}>
         <Chu kieu="b" co={26}>{tieu}</Chu>
         {phu ? <Chu mau={M.chu3} co={14} style={{ marginTop: 2 }}>{phu}</Chu> : null}
       </View>
-      <Rob ten={lv} />
     </View>
-  ) : null;
+  )) : null;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: M.nen }} edges={tren ? ["top", "left", "right"] : ["left", "right", "bottom"]}>
       {nenMem ? <LinearGradient colors={["#EEEAFE", "#FFF9F1"]} style={StyleSheet.absoluteFill} /> : null}
@@ -208,13 +278,12 @@ export const BaoLoi = ({ loi }: { loi?: string | null }) =>
 
 export const Nhom = ({ tieu }: { tieu: string }) => <Chu kieu="sb" co={13} mau={M.chu3} style={{ marginTop: 6, textTransform: "uppercase", letterSpacing: 0.4 }}>{tieu}</Chu>;
 
-export function TrongRong({ chu, lv = "trong-loi", clip }: { chu: string; lv?: LinhVat; clip?: ClipLinhVat }) {
-  return (
-    <View style={{ alignItems: "center", gap: 10, paddingVertical: 32 }}>
-      <Rob ten={lv} clip={clip} co={120} />
-      <Chu mau={M.chu3} style={{ textAlign: "center" }}>{chu}</Chu>
-    </View>
-  );
+export function TrongRong({ chu, lv = "trong-loi", canh, children }: { chu: string; lv?: LinhVat; clip?: ClipLinhVat; canh?: string; children?: ReactNode }) {
+  // Câu đầu làm tiêu đề bong bóng, phần còn lại là lời mời hành động.
+  const i = chu.search(/[.!?]\s/);
+  const tieu = i > 0 ? chu.slice(0, i + 1) : chu;
+  const loi = i > 0 ? chu.slice(i + 2) : undefined;
+  return <Canh giua canh={canh ?? "canh-trong"} tuThe={lv} tieu={tieu} loi={loi}>{children}</Canh>;
 }
 
 export function BatTat({ chu, phu, gia, doi }: { chu: string; phu?: string; gia: boolean; doi: (v: boolean) => void }) {
@@ -304,7 +373,8 @@ export function useDemNguoc(den: string | null) {
 }
 
 const s = StyleSheet.create({
-  than: { padding: 16, gap: 12, paddingBottom: 32 },
+  // paddingBottom chừa chỗ nút chat nổi (60) để dòng cuối không bị che.
+  than: { padding: 16, gap: 12, paddingBottom: 96 },
   dau: { flexDirection: "row", alignItems: "flex-end", gap: 8, marginBottom: 4 },
   the: {
     backgroundColor: M.the, borderRadius: 20, borderWidth: 1, borderColor: M.vien, paddingHorizontal: 16,

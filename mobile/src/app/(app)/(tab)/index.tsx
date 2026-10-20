@@ -3,22 +3,33 @@ import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { goi, tienDo, truoc, type Con } from "@/lib/api";
 import { usePhien } from "@/lib/phien";
-import { Avt, BaoLoi, Chu, DangTai, Icon, M, Man, Nhan, Nut, The, TrongRong, useTai } from "@/lib/ui";
+import { Avt, BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, The, useTai } from "@/lib/ui";
 
 const MAU = ["#6C5CE7", "#FF6B5F", "#14B8A6", "#32B8E6", "#FBBF24", "#8B7CF6"];
 export const mauCon = (i: number) => MAU[i % MAU.length];
+
+/** Câu Rob nói ở đầu trang: con nào chưa chọn khoá, con nào đang học. */
+function loiChao(con: Con[]) {
+  const chua = con.filter((c) => !c.hien).map((c) => c.ten);
+  if (chua.length) return `${chua.join(", ")} chưa chọn khoá — chọn khoá là học được ngay.`;
+  return "Hôm nay con học cùng Rob nhé — chạm «học ngay» rồi đưa máy cho con.";
+}
 
 export default function CacCon() {
   const { ph } = usePhien();
   const { d, loi, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
   return (
-    <Man tren tieu={`Chào ${ph?.ten ?? "bạn"}`} phu="Con học cùng gia sư Rob ngay trong app" lv="chao" tai={tai} dangTai={dangTai}>
+    <Man tren tieu="Các con" tai={tai} dangTai={dangTai}>
+      {d?.con.length ? (
+        <Canh canh="canh-cac-con" tuThe="chao" tieu={`Chào ${ph?.ten ?? "bạn"}!`} loi={loiChao(d.con)} />
+      ) : null}
       <BaoLoi loi={loi} />
       {!d && !loi ? <DangTai /> : null}
       {d && !d.con.length ? (
         <>
-          <TrongRong lv="nghi" chu="Chưa có con nào. Thêm tên các con — mỗi con một hồ sơ, khoá và tiến độ riêng." />
-          <Nut chu="Thêm con" ic="cong" bam={() => router.push("/them-con")} />
+          <Canh giua canh="canh-trong" tuThe="nghi" tieu="Rob đang chờ học trò" loi="Thêm tên các con — mỗi con một hồ sơ, khoá và tiến độ riêng.">
+            <Nut chu="Thêm con" ic="cong" bam={() => router.push("/them-con")} />
+          </Canh>
         </>
       ) : null}
       {d?.con.map((c, i) => {

@@ -18,16 +18,35 @@ def chay(*lenh):
     subprocess.run(["ffmpeg", "-v", "error", "-y", *lenh], check=True)
 
 
+def xoa_dau_sao(vao, ra):
+    """Gemini đóng dấu sao ✦ ở góc phải dưới — phủ góc đó (10% ngang × 12% dọc) bằng nền #FF00FF để chromakey ăn luôn.
+    Brief ảnh để cụm nhân vật cách góc này, kiểm bằng cách đếm điểm không phải hồng trong vùng trước khi phủ."""
+    im = Image.open(vao).convert("RGB")
+    w, h = im.size
+    hop = (int(w * 0.90), int(h * 0.88), w, h)
+    la = sum(1 for r, g, b in im.crop(hop).getdata() if g > r - 40)
+    if la > 50:
+        print(f"  ! {os.path.basename(vao)}: góc phải dưới có {la} điểm không phải nền — không phủ, xem lại ảnh")
+        return vao
+    im.paste((255, 0, 255), hop)
+    im.save(ra)
+    return ra
+
+
 def anh(vao, ra):
     with tempfile.TemporaryDirectory() as t:
         tam = f"{t}/a.png"
+        la_canh = os.path.basename(vao).startswith("canh-")
+        if la_canh:
+            vao = xoa_dau_sao(vao, f"{t}/goc.png")
         chay("-i", vao, "-vf", LOC, tam)
         im = Image.open(tam).convert("RGBA")
         hop = im.split()[3].point(lambda v: 255 if v > 24 else 0).getbbox()
         if hop:
             le = 12
             im = im.crop((max(0, hop[0] - le), max(0, hop[1] - le), min(im.width, hop[2] + le), min(im.height, hop[3] + le)))
-        im.thumbnail((512, 512), Image.LANCZOS)
+        co = 1024 if la_canh else 512   # ảnh cảnh màn (docs/MASCOT-STYLE.md) giữ nét hơn
+        im.thumbnail((co, co), Image.LANCZOS)
         im.save(ra, optimize=True)
     return im.size
 

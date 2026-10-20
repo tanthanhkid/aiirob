@@ -34,7 +34,7 @@ export default function KetNoi() {
   const mcp = cauHinh?.mcp ?? "https://aiirob.aiilab.vn/mcp";
   const kn = d?.ketNoi;
   return (
-    <Man tieu="Học cùng ChatGPT/Claude" phu="Tuỳ chọn thêm: nhà đã dùng ChatGPT hoặc Claude thì con học tiếp ở đó được — giáo trình và tiến độ vẫn là một." lv={kn?.daKetNoi ? "xong" : "chi"} tai={tai} dangTai={dangTai}>
+    <Man tieu="Học cùng ChatGPT hoặc Claude" phu="Tuỳ chọn thêm: nhà đã dùng ChatGPT hoặc Claude thì con học tiếp ở đó được — giáo trình và tiến độ vẫn là một." lv={kn?.daKetNoi ? "xong" : "chi"} tai={tai} dangTai={dangTai}>
       <BaoLoi loi={loi} />
       {d ? (
         <The thu={0} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 10 }}>

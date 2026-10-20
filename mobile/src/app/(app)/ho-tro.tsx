@@ -8,7 +8,7 @@ import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   chaoCua, daTraLoiYKien, gioPhut, guiTin, moDanhGia, nhanNgay, T, taiHoiThoai, type HoiThoai, type KichHoat, type Tin,
 } from "@/lib/ho-tro";
-import { BaoLoi, Chu, F, Icon, M, Nut, Rob } from "@/lib/ui";
+import { BaoLoi, Canh, Chu, F, Icon, M, Nut, Rob } from "@/lib/ui";
 
 const KH: KichHoat[] = ["cai_dat", "nut_noi", "paywall", "y_kien", "onboarding"];
 const CACH_PHUT = 15;
@@ -90,11 +90,7 @@ export default function HoTro() {
       <Stack.Screen options={{ title: T.tieu }} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}>
         <ScrollView ref={cuon} contentContainerStyle={{ padding: 16, gap: 4 }} onContentSizeChange={() => cuon.current?.scrollToEnd({ animated: true })}>
-          <View style={{ alignItems: "center", gap: 6, paddingVertical: 12 }}>
-            <Rob ten="chi" co={96} />
-            <Chu kieu="b" co={18}>{T.aiilab}</Chu>
-            <Chu co={13} mau={M.chu3} style={{ textAlign: "center" }}>{T.phu}</Chu>
-          </View>
+          <Canh tuThe="chi" tieu={T.aiilab} loi={T.phu} />
           <BaoLoi loi={loi} />
           {ds.map((x, i) => {
             const truoc = ds[i - 1];
