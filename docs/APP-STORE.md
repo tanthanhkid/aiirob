@@ -112,3 +112,6 @@ Nguồn: trang `/quyen-rieng-tu` (`trang_phu.QUYEN_RIENG_TU`).
 - [ ] Tạo app trên App Store Connect, sản phẩm IAP + bậc giá (`docs/IAP-APPLE.md`), URL Notifications V2.
 - [ ] Bật `IAP_IOS=1` + công tắc thu tiền trên PROD khi muốn bán; chưa bật thì app miễn phí.
 - [ ] Ảnh chụp màn hình (bảng trên).
+- [ ] **Guideline 4.8 (Login Services)**: app có đăng nhập Google/Facebook (`dang_nhap_mxh.py`, `mobile/src/lib/phien.tsx`) nhưng **chưa có
+  Sign in with Apple** — Apple đòi kèm một cách đăng nhập tương đương bảo vệ quyền riêng tư. Đề xuất thêm Sign in with Apple trước khi
+  nộp (cùng áp cho AiiControl) — cần master quyết.
