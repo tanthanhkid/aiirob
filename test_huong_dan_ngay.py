@@ -94,6 +94,10 @@ def test_trang_huong_dan_bon_vai(ung_dung):
         assert 'id="hoc-vien"' not in h and "/chon-khoa" not in h          # bỏ vai Học viên (Thanh 18/10 tối)
         assert "/mcp-soan" in h and "/mcp" in h and "Đã xong bước này" in h and "Cần giúp?" in h
         assert "nút" not in re.sub(r"<script>.*?</script>|<style>.*?</style>", "", h, flags=re.S).replace("Không thấy nút tạo", "")
+        # học trong app là đường chính, ChatGPT/Claude là bước tuỳ chọn đứng sau (Thanh 20/10)
+        chu = re.sub(r"<[^>]+>", "", h)                                  # tên hãng bọc icon: so trên chữ đã bỏ thẻ
+        assert "Cài app AiiRob" in chu and chu.index("Cài app AiiRob") < chu.index("Học cùng ChatGPT/Claude (tuỳ chọn)")
+        assert "Kết nối trợ lý AI trên máy con dùng" not in h
         assert tc.get("/bat-dau", follow_redirects=False).headers["location"] == "/huong-dan"
         # mọi trang dẫn tới hướng dẫn
         assert "/huong-dan" in tc.get("/").text
@@ -103,7 +107,8 @@ def test_trang_huong_dan_bon_vai(ung_dung):
 def test_hoi_dap_soan_san_khong_ai():
     tl = trang_huong_dan.tra_loi
     assert "Developer mode" in tl("không thấy nút tạo ứng dụng")
-    assert "/mcp" in tl("Kết nối AiiRob vào ChatGPT thế nào?")
+    assert "/mcp" in tl("Kết nối AiiRob vào ChatGPT thế nào?") and "Không bắt buộc" in tl("Kết nối AiiRob vào ChatGPT thế nào?")
+    assert "app AiiRob" in tl("Con học ở đâu, có cần ChatGPT không?") and "Hỏi Rob" in tl("con học ở đâu")
     assert "15 phút" in tl("quên mật khẩu rồi")
     assert "/phu-huynh" in tl("nhà có hai bé thì làm sao", "phu-huynh") and "Thêm con" in tl("nhà có hai bé thì làm sao")
     assert "Mã học viên cũ đã bỏ" in tl("mã học viên của mình đâu") and "tài khoản phụ huynh" in tl("con có cần tài khoản riêng không")

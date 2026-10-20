@@ -45,21 +45,24 @@ VAI = [
               "tiến độ riêng — con không cần tài khoản.",
         "buoc": [
             ("Đăng ký tài khoản phụ huynh", "Vào <a href='/dang-nhap'>{goc}/dang-nhap</a> → <b>Đăng ký phụ huynh</b>: tên, email hoặc số "
-             "điện thoại, mật khẩu. Hoặc bấm <b>Tiếp tục với Google / Facebook</b> (nếu có). Đăng ký ngay trong ChatGPT/Claude lúc kết nối cũng được."),
-            ("Kết nối trợ lý AI trên máy con dùng", "Lần đầu đăng nhập, AiiRob dẫn từng màn: chọn <b>ChatGPT</b> hoặc <b>Claude</b> trên máy con "
-             "dùng, làm theo từng bước, AiiRob tự báo khi đã kết nối."
-             "<details><summary>Các bước trên ChatGPT</summary>" + KET_NOI_CHATGPT + "</details>"),
-            ("Thêm các con", "Gõ tên các con một lần, cách nhau dấu phẩy: <b>«Na, Bin»</b>. Thêm con sau cũng được ở trang phụ huynh, "
-             "hoặc nói trong chat: <b>«Thêm Cốm»</b>."),
+             "điện thoại, mật khẩu. Hoặc bấm <b>Tiếp tục với Google / Facebook</b> (nếu có). Đăng ký ngay trong app AiiRob cũng được."),
+            ("Cài app AiiRob", "Cài app <b>AiiRob</b> trên điện thoại hoặc máy tính bảng (iPhone, Android) và đăng nhập bằng tài khoản phụ huynh. "
+             "Con học ngay trong app — không cần ChatGPT hay Claude."),
+            ("Thêm các con", "Gõ tên các con một lần, cách nhau dấu phẩy: <b>«Na, Bin»</b>. Thêm con sau cũng được trong app hoặc ở "
+             "<a href='/phu-huynh'>trang phụ huynh</a>."),
             ("Mã lớp của thầy cô (nếu có)", "Thầy cô đưa <b>mã lớp</b>? Trên thẻ của con ở <a href='/phu-huynh'>/phu-huynh</a> bấm "
              "<b>Nhập mã lớp cho …</b> — con vào lớp, được các khoá của lớp, giáo viên lớp thấy tiến độ."),
             ("Chọn khoá cho từng con", "Mỗi con một màn chọn khoá. Đổi khoá ở trang phụ huynh: thẻ của con → <b>Đổi khoá cho …</b> — "
              "đổi khoá cho Bin không làm Na đang học bị đổi người."),
-            ("Mỗi lần học", "Đưa máy cho con, con mở chat mới và chào <b>«hello»</b>. Nhà nhiều con thì AiiRob hiện <b>thẻ tên các con</b> — "
-             "con bấm tên mình là vào đúng bài của mình; một con thì vào thẳng. Câu <b>Chép câu học cho Na</b> trên thẻ của con cũng dùng được."),
-            ("Xem các con học tới đâu", "Trang <a href='/phu-huynh'>/phu-huynh</a> hiện mọi con trên một màn: khoá đang học, ngày mấy, "
-             "lần học gần nhất. Con học trong lớp của thầy cô thì giáo viên lớp đó cũng thấy. AiiRob không lưu nội dung cuộc trò chuyện "
-             "— xem <a href='/quyen-rieng-tu'>Quyền riêng tư</a>."),
+            ("Mỗi lần học", "Mở app → tab <b>Học</b> → chạm tên con rồi đưa máy cho con. Con làm bài, được chấm ngay; chưa hiểu thì bấm "
+             "<b>Hỏi Rob</b> (gia sư AI theo đúng bài đang học). Làm đúng được <b>điểm thưởng</b>."),
+            ("Xem các con học tới đâu", "App và trang <a href='/phu-huynh'>/phu-huynh</a> hiện mọi con trên một màn: khoá đang học, ngày mấy, "
+             "điểm thưởng, lần học gần nhất. Con học trong lớp của thầy cô thì giáo viên lớp đó cũng thấy. Xem AiiRob lưu gì ở "
+             "<a href='/quyen-rieng-tu'>Quyền riêng tư</a>."),
+            ("Học cùng ChatGPT/Claude (tuỳ chọn)", "Nhà đã dùng ChatGPT hoặc Claude? Con học trong đó cũng được, chung khoá và tiến độ với app. "
+             "Kết nối một lần ở <a href='/phu-huynh/bat-dau?lai=1'>{goc}/phu-huynh/bat-dau?lai=1</a>, rồi con mở chat mới và chào "
+             "<b>«hello»</b> (nhà nhiều con thì AiiRob hiện thẻ tên để con chọn), hoặc dán <b>Chép câu học cho Na</b> trên thẻ của con."
+             "<details><summary>Các bước trên ChatGPT</summary>" + KET_NOI_CHATGPT + "</details>"),
         ],
     },
     {
@@ -111,8 +114,12 @@ HOI_DAP = [
      "<a href='/giao-vien/bat-dau?lai=1'>{goc}/giao-vien/bat-dau?lai=1</a>. Chọn trợ lý (ChatGPT, Claude; giáo viên thêm Claude Code, "
      "Codex, OpenClaw), làm từng bước trên màn hình — AiiRob tự báo khi nhận được tin đầu tiên từ trợ lý mới.", ""),
     ('Kết nối AiiRob vào ChatGPT thế nào?', ["ket noi", "noi chatgpt", "them aiirob", "cai aiirob", "add", "connector", "ung dung", "plugin", "mcp"],
-     "Kết nối AiiRob vào ChatGPT làm một lần trên chatgpt.com: Cài đặt → Ứng dụng → Thêm/Tạo, dán địa chỉ "
-     "<code>{goc}/mcp</code>, chọn OAuth, rồi đăng nhập bằng tài khoản AiiRob. Xem bước 2 ở tab <a href='#phu-huynh'>Phụ huynh</a>.", ""),
+     "Không bắt buộc — con học ngay trong app AiiRob. Muốn học thêm trong ChatGPT: làm một lần trên chatgpt.com: Cài đặt → Ứng dụng → "
+     "Thêm/Tạo, dán địa chỉ <code>{goc}/mcp</code>, chọn OAuth, rồi đăng nhập bằng tài khoản AiiRob. Xem bước «Học cùng ChatGPT/Claude» "
+     "ở tab <a href='#phu-huynh'>Phụ huynh</a>.", ""),
+    ('Con học ở đâu, có cần ChatGPT không?', ["hoc o dau", "can chatgpt", "khong co chatgpt", "hoc trong app", "gia su", "hoi rob", "bat buoc"],
+     "Con học ngay trong app AiiRob: tab Học → chạm tên con → làm bài, được chấm ngay, bấm «Hỏi Rob» khi chưa hiểu, làm đúng được điểm "
+     "thưởng. Không cần ChatGPT hay Claude; nhà đã dùng thì kết nối thêm cũng được, chung tiến độ với app.", "phu-huynh"),
     ('Không thấy nút tạo ứng dụng trong ChatGPT?', ["khong thay", "developer", "nut tao", "khong co nut", "khong tao duoc"],
      "Không thấy nút tạo ứng dụng: vào Cài đặt → Ứng dụng → Nâng cao (Advanced) và bật <b>Developer mode</b>. Mục này cần tài khoản "
      "ChatGPT có hỗ trợ ứng dụng tuỳ chỉnh và làm trên trình duyệt máy tính, không làm trong app điện thoại.", ""),
@@ -120,17 +127,17 @@ HOI_DAP = [
      "Sai mật khẩu 5 lần sẽ bị chặn 15 phút. Đăng ký bằng Google/Facebook thì đăng nhập lại bằng Google/Facebook. Quên mật khẩu thì nhờ AiiLab đặt lại "
      "(hotline " + HOTLINE + ") — AiiRob chưa tự gửi mã qua email/SMS.", ""),
     ('Chọn hoặc đổi khoá ở đâu?', ["chon khoa", "doi khoa", "khoa khac", "hoc khoa", "chon giao trinh"],
-     "Chọn khoá cho từng con ở <a href='/phu-huynh'>/phu-huynh</a> hoặc nói tên khoá trong chat («Hôm nay học German»). Hai cách dùng "
-     "chung một bản ghi: chọn ở đâu thì chỗ kia thấy ngay.", "phu-huynh"),
+     "Chọn khoá cho từng con trong app (hồ sơ con → Đổi khoá), ở <a href='/phu-huynh'>/phu-huynh</a>, hoặc nói tên khoá trong chat "
+     "ChatGPT/Claude («Hôm nay học German»). Mọi cách dùng chung một bản ghi: chọn ở đâu thì chỗ kia thấy ngay.", "phu-huynh"),
     ('Xem mình học tới đâu?', ["hoc toi dau", "dang o dau", "tien do", "ngay may", "hoc den dau"],
-     "Hỏi AiiRob «Mình học tới đâu rồi?» — AiiRob báo ngày đang học và đưa ba lựa chọn Ôn lại / Học lại từ đầu / Học tiếp. "
-     "Trang /phu-huynh cũng ghi ngày đang học của từng con.", ""),
+     "Trong app: tab Học và hồ sơ con ghi ngày đang học, điểm thưởng; trang /phu-huynh cũng vậy. Học trong ChatGPT/Claude thì hỏi "
+     "«Mình học tới đâu rồi?» — AiiRob báo ngày đang học và đưa ba lựa chọn Ôn lại / Học lại từ đầu / Học tiếp.", ""),
     ('«Ngày học» là gì?', ["nut", "ngay hoc", "buoi", "don vi"],
      "AiiRob đếm tiến độ theo <b>ngày học</b>: khoá luyện nói mỗi ngày là một buổi vài câu; gói giáo trình mỗi ngày một bài; "
      "khoá kiến thức mỗi phần là một ngày.", ""),
     ('Nhà có nhiều con thì sao?', ["nhieu be", "hai be", "hai con", "nhieu con", "ho so", "them be", "them con", "nguoi hoc", "anh chi em", "phu huynh"],
-     "Một tài khoản phụ huynh cho cả nhà: vào /phu-huynh → Thêm con, gõ «Na, Bin», hoặc nói trong chat «Thêm Na, Bin». Mỗi con có khoá và "
-     "tiến độ riêng, trang phụ huynh hiện mọi con trên một màn; đầu buổi AiiRob hiện thẻ tên để con bấm chọn.", "phu-huynh"),
+     "Một tài khoản phụ huynh cho cả nhà: trong app hoặc ở /phu-huynh → Thêm con, gõ «Na, Bin». Mỗi con có khoá và tiến độ riêng, "
+     "app và trang phụ huynh hiện mọi con trên một màn; vào tab Học chạm tên con nào là con đó học.", "phu-huynh"),
     ('Con có cần tài khoản riêng không?', ["tai khoan rieng", "hoc vien", "ma hoc vien", "ma 8", "ma ca nhan", "dung ma", "con dang nhap"],
      "Không. AiiRob chỉ có tài khoản phụ huynh; con là hồ sơ trong tài khoản đó và không đăng nhập. Mã học viên cũ đã bỏ; mã lớp của "
      "thầy cô thì phụ huynh nhập cho từng con ở trang phụ huynh.", ""),
@@ -141,7 +148,8 @@ HOI_DAP = [
     ('Ôn lại, học lại từ đầu, học tiếp khác nhau thế nào?', ["on lai", "hoc lai", "tu dau", "lam lai"],
      "Nói «Ôn lại» để ôn các câu đến hạn, «Học lại từ đầu» để quay về ngày 1 (lịch sử vẫn giữ), «Học tiếp» để vào đúng chỗ đang học.", "phu-huynh"),
     ('Dùng trên điện thoại, nói bằng giọng được không?', ["dien thoai", "giong noi", "voice", "iphone", "android", "app"],
-     "Kết nối một lần trên chatgpt.com (máy tính) là app ChatGPT điện thoại dùng được AiiRob, cả khi nói chuyện bằng giọng.", ""),
+     "Có. App AiiRob chạy trên điện thoại và máy tính bảng (iPhone, Android) — con học ngay trong app. Muốn nói bằng giọng thì dùng "
+     "ChatGPT: kết nối một lần trên chatgpt.com (máy tính) là app ChatGPT điện thoại dùng được AiiRob, cả khi nói chuyện bằng giọng.", ""),
     ('Giáo viên soạn khoá thế nào?', ["soan khoa", "tao khoa", "soan bai", "giao trinh moi", "nap goi", "master prompt", "file docx"],
      "Giáo viên soạn bằng AI của mình: nói «Soạn khoá … cho học sinh lớp …», AiiRob kiểm và lưu nháp. Có sẵn file Master Prompt + «Ngày 1 · …» "
      "thì nạp ở /giao-vien mục Nạp gói giáo trình. Xem tab <a href='#giao-vien'>Giáo viên</a>.", "giao-vien"),
@@ -157,19 +165,22 @@ HOI_DAP = [
     ('Không thấy khoá nào?', ["chua duoc cap", "khong co khoa", "khong thay khoa", "danh sach trong"],
      "Danh sách khoá trống nghĩa là con chưa được cấp khoá nào. Nhập mã lớp thầy cô đưa, hoặc nhờ AiiLab mở khoá.", ""),
     ('AiiRob không trả lời / bị lỗi?', ["khong tra loi", "loi", "bi loi", "khong chay", "khong hoat dong", "dung"],
-     "Thử: mở chat mới và gọi «AiiRob ơi …»; kiểm AiiRob còn bật trong Cài đặt → Ứng dụng; đăng nhập lại nếu ChatGPT báo hết phiên. "
+     "Trong app: kiểm mạng, kéo màn xuống để tải lại, hoặc đăng xuất rồi đăng nhập lại. Trong ChatGPT/Claude: mở chat mới và gọi "
+     "«AiiRob ơi …»; kiểm AiiRob còn bật trong Cài đặt → Ứng dụng; đăng nhập lại nếu ChatGPT báo hết phiên. "
      "Vẫn lỗi thì gọi hotline " + HOTLINE + ", nói lúc nào và câu đã gõ.", ""),
-    ('Có tốn phí AI không?', ["chi phi", "tien", "mat phi", "token", "tra phi"],
-     "AiiRob không tính phí AI: buổi học chạy bằng ChatGPT của chính bạn, máy chủ AiiRob chỉ giữ giáo trình, chấm câu và lưu tiến độ.", ""),
+    ('Có tốn phí AI không?', ["chi phi", "tien", "mat phi", "token", "tra phi", "luot"],
+     "Học trong app: chấm bài không tốn lượt; gia sư Rob do AiiRob trả phí AI, mỗi gia đình có số lượt hỏi Rob mỗi tháng (gói miễn "
+     "phí ít lượt, Premium nhiều lượt hơn). Học trong ChatGPT/Claude thì buổi học chạy bằng tài khoản AI của chính bạn.", ""),
     ('AiiRob lưu những gì?', ["rieng tu", "luu gi", "du lieu", "bao mat"],
-     "AiiRob lưu tên hiển thị, tiến độ và câu trả lời điểm kiểm; không lưu nội dung cuộc trò chuyện. Chi tiết ở "
+     "AiiRob lưu tên hiển thị, tiến độ, câu trả lời bài tập và các câu con hỏi Rob gần nhất trong app (để Rob nhớ đang nói gì). "
+     "Câu hỏi gửi tới nhà cung cấp AI không kèm tên thật của con. Cuộc trò chuyện trong ChatGPT/Claude thì AiiRob không lưu. Chi tiết ở "
      "<a href='/quyen-rieng-tu'>Quyền riêng tư</a>.", ""),
 ]
 
-CHU_KHONG_KHOP = ("Mình chưa có câu trả lời soạn sẵn cho câu này. Bạn có thể: (1) hỏi thẳng AiiRob trong ChatGPT — «AiiRob ơi, "
-                  "hướng dẫn mình …»; (2) gọi hotline AiiLab " + HOTLINE + ".")
+CHU_KHONG_KHOP = ("Mình chưa có câu trả lời soạn sẵn cho câu này. Bạn có thể: (1) mở app AiiRob → Hỗ trợ để nhắn AiiLab; "
+                  "(2) gọi hotline AiiLab " + HOTLINE + ".")
 
-GOI_Y_HOI = ["Kết nối ChatGPT thế nào?", "Không thấy nút tạo ứng dụng", "Quên mật khẩu", "Nhà có hai con thì sao?",
+GOI_Y_HOI = ["Con học ở đâu?", "Kết nối ChatGPT thế nào?", "Quên mật khẩu", "Nhà có hai con thì sao?",
              "Ngày học là gì?", "Giáo viên soạn khoá thế nào?"]
 
 
