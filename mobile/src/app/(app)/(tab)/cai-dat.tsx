@@ -18,7 +18,7 @@ export default function CaiDat() {
         <Dong ic="sach" tieu="Hồ sơ con" phu={d ? `${d.soCon} con` : undefined} cuoi />
       </The>
       <Nhom tieu="Gói" />
-      <The thu={1}><Dong ic="qua" tieu="Gói AiiRob" phu={cauHinh?.thuTien ? "Xem hạn từng con" : "Miễn phí trong giai đoạn thử"} bam={() => router.push("/goi")} cuoi /></The>
+      <The thu={1}><Dong ic="qua" tieu="Gói AiiRob" phu={cauHinh?.thuTien ? "Premium gia đình — xem hạn và giá" : "Miễn phí trong giai đoạn thử"} bam={() => router.push("/goi")} cuoi /></The>
       <Nhom tieu="Khác" />
       <The thu={2}>
         <Dong ic="web" tieu="Mở bản web" phu={web.replace(/^https?:\/\//, "")} bam={() => Linking.openURL(web)} />
