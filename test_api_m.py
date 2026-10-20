@@ -264,7 +264,11 @@ def test_xoa_tai_khoan(ung_dung):
         ti = c.get("/api/m/gia-dinh", headers=hb).json()["con"][0]["id"]
         lop = kho.tao_lop("Lớp thử", ["EN-T"], so_cho=1)
         assert c.post(f"/api/m/con/{na}/lop", json={"maLop": lop["ma"]}, headers=ha).status_code == 200
+        import gia_su
+        import hoc_app
         for hv in (na, ti):
+            hoc_app.cong_diem(hv, 10, "EN-T:n01")                     # điểm thưởng + lịch sử hỏi Rob: dữ liệu của con
+            gia_su._them_tin(hv, "EN-T", [{"vai": "con", "noi_dung": "Câu này nghĩa là gì?", "luc": "x", "node": "n01"}])
             kho.ghi_khoa_chon(hv, "EN-T")
             kho.ghi_td(hv, "EN-T", 1, False, {"nut": "n01", "nhan": "dung", "luc": "2026-10-18 10:00:00"})
         kho.sua_ob(f"hv:{ta['ph']['id']}", moc=1)
@@ -285,6 +289,8 @@ def test_xoa_tai_khoan(ung_dung):
         assert kho.doc_tk("an@gmail.com") is None and kho.doc_ob(f"hv:{chu_a}") == {}
         assert kho.doc_khoa_chon(na) is None
         assert kho._tep_cua_hv(na) == [] and kho._tep_cua_hv(bin_) == [] and kho._tep_cua_hv(chu_a) == []
+        assert hoc_app.diem_thuong(na) == 0 and gia_su.lich_su(na, "EN-T") == []
+        assert hoc_app.diem_thuong(ti) == 10 and len(gia_su.lich_su(ti, "EN-T")) == 1    # nhà B không bị đụng
         # chỗ lớp được trả lại: con nhà B vào được lớp 1 chỗ
         assert c.post(f"/api/m/con/{ti}/lop", json={"maLop": lop["ma"]}, headers=hb).status_code == 200
         # nhà B còn nguyên
