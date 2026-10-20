@@ -32,7 +32,8 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-image",
-      "expo-font"
+      "expo-font",
+      "expo-iap"
     ],
     "scheme": "aiirob",
     "experiments": {

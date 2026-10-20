@@ -49,3 +49,37 @@ giao dịch sandbox vẫn do Apple ký nên không giả được; gói sandbox 
 ## Test
 
 `test_iap_apple.py` với chuỗi chứng chỉ GIẢ `test_fixtures/apple_gia/` (cùng bộ với aiicontrol; khoá riêng là khoá giả chỉ dùng test).
+
+## Giá trên App Store phải theo BẬC GIÁ của Apple
+
+App Store Connect không cho gõ giá tự do: mỗi sản phẩm chọn một **bậc giá (price point)** có sẵn cho VND. Từ PC này **không tra được bảng bậc
+giá chính thức** (chỉ xem được trong App Store Connect → Subscriptions → Subscription Prices, hoặc qua App Store Connect API — cần khoá API
+mà dự án cố ý không dùng). Vì vậy cột bậc giá dưới đây **cần master xác nhận trên ASC**; chọn bậc gần giá chốt nhất rồi ghi lại vào bảng.
+
+| Product id | Giá chốt (máy chủ) | Bậc giá Apple gần nhất | Lệch |
+|---|---|---|---|
+| `vn.aiilab.aiirob.thang` | 59.000đ | cần master xác nhận trên ASC | ? |
+| `vn.aiilab.aiirob.nam` | 590.000đ | cần master xác nhận trên ASC | ? |
+| `vn.aiilab.aiirob.thang.c6` | 84.000đ | cần master xác nhận trên ASC | ? |
+| `vn.aiilab.aiirob.thang.c7` | 109.000đ | cần master xác nhận trên ASC | ? |
+| `vn.aiilab.aiirob.thang.c8` | 134.000đ | cần master xác nhận trên ASC | ? |
+| `vn.aiilab.aiirob.thang.c9` | 159.000đ | cần master xác nhận trên ASC | ? |
+| `vn.aiilab.aiirob.thang.c10` | 184.000đ | cần master xác nhận trên ASC | ? |
+| `vn.aiilab.aiirob.nam.c6` | 890.000đ | cần master xác nhận trên ASC | ? |
+| `vn.aiilab.aiirob.nam.c7` | 1.190.000đ | cần master xác nhận trên ASC | ? |
+| `vn.aiilab.aiirob.nam.c8` | 1.490.000đ | cần master xác nhận trên ASC | ? |
+| `vn.aiilab.aiirob.nam.c9` | 1.790.000đ | cần master xác nhận trên ASC | ? |
+| `vn.aiilab.aiirob.nam.c10` | 2.090.000đ | cần master xác nhận trên ASC | ? |
+
+Sau khi chọn bậc:
+- Tiền thật trừ theo bậc Apple; app hiện `displayPrice` App Store trả về (đúng bậc đã chọn), giá máy chủ chỉ là dự phòng khi chưa tải được.
+- Nếu bậc lệch giá chốt, sửa giá app ở /admin → Thu tiền (`gia_app_thang`, `gia_app_nam`, `gia_con_them`/`them_app_phan_tram`) cho khớp
+  bậc, để bảng giá hiển thị và `iap_apple.bang_san_pham()` đúng với App Store.
+
+## App (expo-iap, `mobile/src/lib/mua-ios.tsx`)
+
+- Chỉ nạp trên iOS khi `IAP_IOS=1` (`goi.tsx` require có điều kiện — cần native module, không có trên web/Expo Go; cần **dev build / EAS**).
+- Mã sản phẩm lấy từ `GET goi` → `sanPham` (đúng bậc số con); nhà quá bậc hoặc IAP chưa bật → iOS hiện «Sắp có», không nút, không link web.
+- `onPurchaseSuccess`: gửi `purchase.purchaseToken` (JWS) lên `POST goi/iap` → máy chủ xác minh, ghi gói → **rồi mới** `finishTransaction`.
+- **Khôi phục giao dịch**: `restorePurchases()` + `getAvailablePurchases()` → gửi từng giao dịch `vn.aiilab.aiirob.*`.
+- Đủ mục Apple 3.1.2: tên gói, kỳ hạn, giá, câu tự gia hạn + cách huỷ, link Điều khoản (EULA chuẩn Apple) và Quyền riêng tư (`/quyen-rieng-tu`).
