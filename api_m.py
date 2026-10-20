@@ -3,7 +3,9 @@
 Phiên app = token `oauth.ky(ai, "app", 180 ngày)` gửi qua `Authorization: Bearer`. Máy chủ KHÔNG giữ trạng thái phiên: đăng
 xuất là app xoá token; đổi mật khẩu thì token cũ tự hết (dấu `mm` = băm của băm mật khẩu, xem `oauth.dau_tk`).
 Mọi truy cập con đi qua cửa cách ly gia đình của tầng kho (`kho.con_cua` / `kho.ds_ho_so`): con nhà khác = 404.
-Lỗi: `{"error": <mã>, "message": <câu tiếng Việt>}` + mã HTTP đúng. Khoá JSON camelCase. Không gọi nhà cung cấp AI nào.
+Lỗi: `{"error": <mã>, "message": <câu tiếng Việt>}` + mã HTTP đúng. Khoá JSON camelCase.
+Máy chủ gọi AI ở HAI chỗ (đổi luật «chỉ MCP» — Thanh 20/10/2026): AI nhận xét tuần (`ai_danh_gia.py`, Premium) và gia sư trong trang
+học của app (`gia_su.py`, giới hạn lượt theo gói, thiếu khoá thì giả lập). Chấm điểm khi học trong app KHÔNG gọi AI (`hoc_app.py`).
 """
 import json
 
@@ -102,7 +104,12 @@ def _the_con(con: dict, c_tt: dict | None) -> dict:
             "lop": [{"ma": l["ma"], "ten": l["ten"]} for l in (kho.doc_lop(m) for m in con.get("lop") or []) if l],
             "chon": x["chon"], "hien": hien, "khoa": [_khoa(d) for d in x["ds"]], "lanCuoi": x["lan_cuoi"],
             "cauHoc": tph.cau_hoc(con["ten"], x["hien"]["ten"]) if x["hien"] else None,
-            "goi": _goi_con(con["id"], c_tt)}
+            "goi": _goi_con(con["id"], c_tt), "diemThuong": _diem(con["id"])}
+
+
+def _diem(hv: str) -> int:
+    import hoc_app
+    return hoc_app.diem_thuong(hv)
 
 
 # ---------------------------------------------------------------- không cần đăng nhập
@@ -111,8 +118,9 @@ def _cau_hinh() -> dict:
     import dang_nhap_mxh
     import thu_tien as tt
     import ai_danh_gia
+    import gia_su
     return {"oauth": dang_nhap_mxh.ds_bat(), "thuTien": tt.dang_thu(), "web": oauth.goc(), "mcp": oauth.goc() + "/mcp",
-            "aiDanhGia": ai_danh_gia.bat()}
+            "aiDanhGia": ai_danh_gia.bat(), "giaSu": {"bat": True, "giaLap": gia_su.gia_lap()}}
 
 
 async def _dang_nhap(req: Request, b: dict) -> JSONResponse:
@@ -191,6 +199,59 @@ async def _danh_gia(ai: dict, id_: str, lam_moi: bool) -> dict:
         raise Loi(e.ma, str(e), e.status)
 
 
+# ---------------------------------------------------------------- học ngay trong app (hoc_app.py, gia_su.py)
+
+def _het_han(id_: str) -> bool:
+    import thu_tien
+    return bool(thu_tien.bi_chan(id_))
+
+
+def _hoc(ai: dict, id_: str) -> dict:
+    """Trang học của một con: khoá, bước đang học (đã bỏ đáp án), điểm thưởng, lượt gia sư."""
+    import gia_su
+    import hoc_app
+    con = _con_cua(id_)
+    het = _het_han(id_)
+    khoa, buoc, xong = hoc_app.buoc_hien_tai(con) if not het else (None, None, False)
+    return {"con": {"id": con["id"], "ten": con["ten"]}, "khoa": khoa, "buoc": buoc, "xongKhoa": xong, "hetHan": het,
+            "diemThuong": hoc_app.diem_thuong(id_), "giaSu": gia_su.trang_thai(ai["hv"], id_)}
+
+
+def _hoc_tra_loi(ai: dict, id_: str, b: dict) -> dict:
+    import hoc_app
+    con = _con_cua(id_, ghi=True)
+    if _het_han(id_):
+        raise Loi("het_han", "Gói học đã hết hạn — tiến độ vẫn giữ nguyên. Xem gói ở mục Cài đặt.", 402)
+    try:
+        if b.get("hocLai") is True:
+            hoc_app.hoc_lai(con)
+            return {"ok": True}
+        return hoc_app.tra_loi(con, b)
+    except hoc_app.LoiHoc as e:
+        raise Loi(e.ma, e.thong_diep, e.http) from None
+
+
+async def _hoc_hoi(ai: dict, id_: str, b: dict) -> dict:
+    import asyncio
+    import gia_su
+    con = _con_cua(id_, ghi=True)
+    if _het_han(id_):
+        raise Loi("het_han", "Gói học đã hết hạn — tiến độ vẫn giữ nguyên. Xem gói ở mục Cài đặt.", 402)
+    try:
+        return await asyncio.to_thread(gia_su.hoi, ai["hv"], con, _s(b, "noiDung"))
+    except gia_su.LoiGiaSu as e:
+        raise Loi(e.ma, e.thong_diep, e.http) from None
+
+
+def _hoc_lich_su(ai: dict, id_: str) -> dict:
+    import gia_su
+    import hoc_app
+    con = _con_cua(id_)
+    k = hoc_app.khoa_cua(id_)
+    tin = gia_su.tin_cho_app(gia_su.lich_su(id_, k[0]["ma"])) if k else []
+    return {"tin": tin, **gia_su.trang_thai(ai["hv"], con["id"])}
+
+
 def _vao_lop(req: Request, ai: dict, id_: str, b: dict) -> dict:
     ip, ma = oauth.ip_cua(req), _s(b, "maLop")
     if oauth.bi_khoa(ip, oauth.SAI_MA_IP):
@@ -263,6 +324,15 @@ async def api(req: Request):
             return _json(_chon_khoa(ai, p[1], await _body(req)))
         if len(p) == 3 and p[0] == "con" and post and p[2] == "lop":
             return _json(_vao_lop(req, ai, p[1], await _body(req)))
+        if len(p) >= 3 and p[0] == "con" and p[2] == "hoc":
+            if len(p) == 3 and get:
+                return _json(_hoc(ai, p[1]))
+            if p[3:] == ["tra-loi"] and post:
+                return _json(_hoc_tra_loi(ai, p[1], await _body(req)))
+            if p[3:] == ["hoi"] and post:
+                return _json(await _hoc_hoi(ai, p[1], await _body(req)))
+            if p[3:] == ["hoi"] and get:
+                return _json(_hoc_lich_su(ai, p[1]))
         if len(p) == 3 and p[0] == "con" and p[2] == "danh-gia":
             return _json(await _danh_gia(ai, p[1], post and bool((await _body(req)).get("lamMoi"))))
         if p and p[0] == "ho-tro":                       # chat hỗ trợ (ho_tro.py)
