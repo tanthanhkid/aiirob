@@ -27,7 +27,8 @@ def anh(vao, ra):
         if hop:
             le = 12
             im = im.crop((max(0, hop[0] - le), max(0, hop[1] - le), min(im.width, hop[2] + le), min(im.height, hop[3] + le)))
-        im.thumbnail((512, 512), Image.LANCZOS)
+        co = 1024 if os.path.basename(vao).startswith("canh-") else 512   # ảnh cảnh màn (docs/MASCOT-STYLE.md) giữ nét hơn
+        im.thumbnail((co, co), Image.LANCZOS)
         im.save(ra, optimize=True)
     return im.size
 
