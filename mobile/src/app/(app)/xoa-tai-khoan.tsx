@@ -21,8 +21,8 @@ export default function XoaTaiKhoan() {
         ))}
       </The>
       <Pressable onPress={() => setDongY(!dongY)} accessibilityRole="checkbox" accessibilityState={{ checked: dongY }} style={{ flexDirection: "row", gap: 12, alignItems: "center", paddingVertical: 8 }}>
-        <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: dongY ? M.loi : M.vien2, backgroundColor: dongY ? M.loi : M.the, alignItems: "center", justifyContent: "center" }}>
-          {dongY ? <Icon ten="tick" mau="#fff" co={16} /> : null}
+        <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: dongY ? M.loi : M.vienO, backgroundColor: dongY ? M.loi : M.the, alignItems: "center", justifyContent: "center" }}>
+          {dongY ? <Icon ten="tick" mau={M.tren} co={16} /> : null}
         </View>
         <Chu style={{ flex: 1 }}>Tôi hiểu và muốn xoá tài khoản.</Chu>
       </Pressable>

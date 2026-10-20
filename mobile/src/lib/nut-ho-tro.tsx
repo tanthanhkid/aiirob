@@ -20,18 +20,18 @@ export function NutHoTro({ duoi }: { duoi: number }) {
         onPress={() => moChat("nut_noi")} accessibilityRole="button" accessibilityLabel={T.tieu}
         style={({ pressed }) => [{
           width: 60, height: 60, borderRadius: 30, backgroundColor: M.the, borderWidth: 2, overflow: "hidden", borderColor: M.chinhSang, alignItems: "center", justifyContent: "center",
-          shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 5,
+          shadowColor: M.den, shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 5,
         }, pressed && { transform: [{ scale: 0.94 }] }]}
       >
         <MatLinhVat co={52} />
       </Pressable>
       {/* dấu chat nhỏ để rõ đây là nút nhắn AiiLab */}
       <View pointerEvents="none" style={{ position: "absolute", left: -4, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: M.chinhSang, borderWidth: 2, borderColor: M.the, alignItems: "center", justifyContent: "center" }}>
-        <Icon ten="chat" mau="#fff" co={13} />
+        <Icon ten="chat" mau={M.tren} co={13} />
       </View>
       {n ? (
         <View style={{ position: "absolute", top: -2, right: -2, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: M.loi, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 }}>
-          <Chu kieu="b" co={11} mau="#fff" style={{ lineHeight: 14 }}>{n}</Chu>
+          <Chu kieu="b" co={11} mau={M.tren} style={{ lineHeight: 14 }}>{n}</Chu>
         </View>
       ) : null}
     </Animated.View>
