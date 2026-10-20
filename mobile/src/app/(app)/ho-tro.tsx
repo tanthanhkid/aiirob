@@ -101,14 +101,14 @@ export default function HoTro() {
             const dauNhom = moc || !truoc || (truoc.vai === "ph") !== toi;
             return (
               <View key={x.id}>
-                {moc ? <Chu co={12} mau={M.chu3} style={{ textAlign: "center", marginVertical: 10 }}>{nhanNgay(x.luc)} {gioPhut(x.luc)}</Chu> : null}
-                {!toi && dauNhom ? <Chu co={12} mau={M.chu3} style={{ marginLeft: 40, marginBottom: 2 }}>{T.aiilab}</Chu> : null}
+                {moc ? <Chu co={12} mau={M.chu3} style={{ textAlign: "center", marginVertical: 12 }}>{nhanNgay(x.luc)} {gioPhut(x.luc)}</Chu> : null}
+                {!toi && dauNhom ? <Chu co={12} mau={M.chu3} style={{ marginLeft: 40, marginBottom: 4 }}>{T.aiilab}</Chu> : null}
                 <Animated.View entering={FadeInDown.duration(220)} style={{ flexDirection: "row", justifyContent: toi ? "flex-end" : "flex-start", alignItems: "flex-end", gap: 6 }}>
                   {!toi ? <View style={{ width: 34 }}>{cuoiNhom ? <Rob ten="chi" co={34} /> : null}</View> : null}
                   <Pressable disabled={!x.loi} onPress={() => gui(x.noiDung, undefined, x.id)}
-                    style={[{ maxWidth: "78%", paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20 },
-                      toi ? { backgroundColor: x.loi ? M.loiSoft : M.chinh, borderBottomRightRadius: cuoiNhom ? 6 : 20 }
-                        : { backgroundColor: M.the, borderWidth: 1, borderColor: M.vien, borderBottomLeftRadius: cuoiNhom ? 6 : 20 }]}>
+                    style={[{ maxWidth: "78%", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 24 },
+                      toi ? { backgroundColor: x.loi ? M.loiSoft : M.chinh, borderBottomRightRadius: cuoiNhom ? 4 : 24 }
+                        : { backgroundColor: M.the, borderWidth: 1, borderColor: M.vien, borderBottomLeftRadius: cuoiNhom ? 4 : 24 }]}>
                     <Chu co={16} mau={toi ? (x.loi ? M.loi : M.tren) : M.chu} style={{ lineHeight: 22 }}>{x.noiDung}</Chu>
                   </Pressable>
                 </Animated.View>
@@ -118,7 +118,7 @@ export default function HoTro() {
                   </View>
                 ) : null}
                 {toi && (x.id === cuoiPh?.id || x.loi) ? (
-                  <Chu co={12} mau={x.loi ? M.loi : M.chu3} style={{ textAlign: "right", marginTop: 3, marginRight: 4 }}>
+                  <Chu co={12} mau={x.loi ? M.loi : M.chu3} style={{ textAlign: "right", marginTop: 4, marginRight: 4 }}>
                     {x.loi ? T.guiLoi : x.dangGui ? T.dangGui : ht?.adminXemLuc && ht.adminXemLuc >= x.luc ? T.daXem : T.daGui}
                   </Chu>
                 ) : null}
