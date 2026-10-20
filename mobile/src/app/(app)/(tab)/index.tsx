@@ -26,7 +26,7 @@ export default function CacCon() {
         const pt = h?.soNgay ? Math.min(1, (h.xong ? h.soNgay : h.ngay) / h.soNgay) : 0;
         return (
           <The key={c.id} thu={i} style={{ paddingVertical: 16, gap: 12 }}>
-            <Pressable onPress={() => router.push(`/con/${c.id}`)} accessibilityRole="button" style={({ pressed }) => [{ gap: 12 }, pressed && { opacity: 0.7 }]}>
+            <Pressable onPress={() => router.push(`/tre/${c.id}`)} accessibilityRole="button" style={({ pressed }) => [{ gap: 12 }, pressed && { opacity: 0.7 }]}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <Avt ten={c.ten} mau={mauCon(i)} />
                 <View style={{ flex: 1 }}>
@@ -50,8 +50,8 @@ export default function CacCon() {
                 ) : null}
               </View>
             </Pressable>
-            {h ? <Nut chu={`${c.ten} học ngay`} ic="sach" bam={() => router.push(`/con/${c.id}/hoc`)} /> : (
-              <Nut loai="vien" chu={c.khoa.length ? `Chọn khoá cho ${c.ten}` : `Nhập mã lớp cho ${c.ten}`} bam={() => router.push(c.khoa.length ? `/con/${c.id}/khoa` : `/con/${c.id}`)} />
+            {h ? <Nut chu={`${c.ten} học ngay`} ic="sach" bam={() => router.push(`/tre/${c.id}/hoc`)} /> : (
+              <Nut loai="vien" chu={c.khoa.length ? `Chọn khoá cho ${c.ten}` : `Nhập mã lớp cho ${c.ten}`} bam={() => router.push(c.khoa.length ? `/tre/${c.id}/khoa` : `/tre/${c.id}`)} />
             )}
           </The>
         );

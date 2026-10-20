@@ -85,12 +85,12 @@ Google/Facebook qua `/dang-nhap/{nha}?ve=app` + PKCE). Scheme `aiirob`, bundle/p
 | Chào, đăng nhập, đăng ký | `(khach)/*` | `dang-nhap`, `dang-ky`, `oauth/doi` |
 | Các con (tab) | `/` | `gia-dinh` — thẻ mỗi con: khoá đang học, ngày x/y, điểm thưởng, CTA chính «… học ngay» |
 | Học (tab) | `/hoc` | `gia-dinh` — "Hôm nay ai học?": chạm tên con → trang học |
-| Trang học | `/con/:id/hoc` | `con/:id/hoc`, `con/:id/hoc/tra-loi` — bài nói / kiến thức / gói, mascot theo trạng thái, điểm thưởng |
-| Hỏi Rob | `/con/:id/gia-su` | `con/:id/hoc/hoi` (GET lịch sử, POST hỏi) |
+| Trang học | `/tre/:id/hoc` | `con/:id/hoc`, `con/:id/hoc/tra-loi` — bài nói / kiến thức / gói, mascot theo trạng thái, điểm thưởng |
+| Hỏi Rob | `/tre/:id/gia-su` | `con/:id/hoc/hoi` (GET lịch sử, POST hỏi) |
 | Học cùng ChatGPT/Claude (phụ) | `/ket-noi` | `toi` — mở từ Cài đặt / hồ sơ con; các bước ChatGPT/Claude cùng câu chữ `trang_onboard.CONG_CU` |
 | Cài đặt (tab) | `/cai-dat` | `toi` |
-| Hồ sơ con | `/con/:id` | vòng ngày x/y, nút Học ngay, câu học ChatGPT/Claude (gập, tuỳ chọn), đã học, nhập mã lớp → `con/:id/lop` |
-| Chọn khoá | `/con/:id/khoa` | `con/:id/khoa` |
+| Hồ sơ con | `/tre/:id` | vòng ngày x/y, nút Học ngay, câu học ChatGPT/Claude (gập, tuỳ chọn), đã học, nhập mã lớp → `con/:id/lop` |
+| Chọn khoá | `/tre/:id/khoa` | `con/:id/khoa` |
 | Thêm con (modal) | `/them-con` | `con` — nhận "Na, Bin" |
 | Gói | `/goi` | `goi`; chưa thu tiền thì chỉ báo miễn phí. Apple 3.1.1: trong app không link ra web trả tiền |
 | Xoá tài khoản | `/xoa-tai-khoan` | `xoa-tai-khoan` |

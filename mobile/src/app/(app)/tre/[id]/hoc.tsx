@@ -73,14 +73,14 @@ export default function HocNgay() {
         ) : (
           <>
             <TrongRong lv="ngu" chu={`${d.con.ten} chưa có khoá để học. Chọn một khoá trước nhé.`} />
-            <Nut chu="Chọn khoá" bam={() => router.push(`/con/${id}/khoa`)} />
+            <Nut chu="Chọn khoá" bam={() => router.push(`/tre/${id}/khoa`)} />
           </>
         )}
       </Man>
     );
   }
 
-  const hoiRob = () => router.push(`/con/${id}/gia-su`);
+  const hoiRob = () => router.push(`/tre/${id}/gia-su`);
   const pt = buoc ? Math.min(1, (buoc.viTri + (ke ? 1 : 0)) / Math.max(1, buoc.tong)) : 1;
 
   // ---------------------------------------------------------------- nút đáy: một hành động chính
@@ -148,7 +148,7 @@ export default function HocNgay() {
           <The style={{ paddingVertical: 16, gap: 8, alignItems: "center" }}>
             <Chu kieu="b" co={24}>Xong khoá!</Chu>
             <Chu co={14} mau={M.chu2} style={{ textAlign: "center" }}>{d.con.ten} đã học hết «{d.khoa.ten}» và có {d.diemThuong} điểm thưởng.</Chu>
-            <Nut loai="nhat" chu="Chọn khoá khác" bam={() => router.push(`/con/${id}/khoa`)} />
+            <Nut loai="nhat" chu="Chọn khoá khác" bam={() => router.push(`/tre/${id}/khoa`)} />
           </The>
         ) : null}
 
