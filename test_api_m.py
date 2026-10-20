@@ -81,6 +81,7 @@ def test_dang_ky_toi_them_con_gia_dinh_chon_khoa_lop(ung_dung):
         # gói + iap + đăng xuất
         gj = c.get("/api/m/goi", headers=_h(tok)).json()
         assert gj["thuTien"] is False and gj["goi"] == [] and [x["ten"] for x in gj["con"]] == ["Na", "Bin"]
+        assert gj["phuThu"] == {"tuCon": 6, "giaCon": 25_000, "soConThem": 0, "tienThang": 0}
         r = c.post("/api/m/goi/iap", json={}, headers=_h(tok))
         assert r.status_code == 503 and r.json()["error"] == "chua_bat"
         assert c.post("/api/m/dang-xuat", json={}, headers=_h(tok)).json() == {"ok": True}

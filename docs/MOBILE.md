@@ -102,3 +102,46 @@ npx tsc --noEmit && npx eslint src                                        # `npx
 ```
 Định danh đăng ký phải là email hoặc số điện thoại Việt Nam. Đã thử 20/10: bản web đi 14 màn (đăng nhập bằng form, chọn khoá → API
 ghi `chon`, mã lớp sai báo lỗi, thêm con), không lỗi JS; Expo Go trên iOS Simulator mở màn Chào.
+
+## Kế hoạch theo cấu trúc AiiSI (bảng trắng Thanh 20/10 17:2x, sửa theo chốt 17:4x)
+
+Nguồn: vault `AiiLab/AiiSI — cấu trúc AiiRob và AiiControl (bảng trắng 20-10).md`. AiiRob chỉ có **một vai người dùng: phụ huynh**.
+**Không dùng chữ/vai "trainer" ở bất kỳ đâu người dùng thấy** (app, web, giá, thông báo) — Thanh 20/10.
+
+**Giá theo số con (Thanh chốt 20/10):** 1–5 con giá bình thường. Từ **con thứ 6** trở đi mỗi con thêm **20.000đ/tháng** (web),
+**25.000đ/tháng** trong app (+25%). Đã có trong code: `thu_tien.py` khoá `so_con_thuong` (5), `gia_con_them` (20000),
+`them_app_phan_tram` (25), hàm `phu_thu(so_con, nen)`; sửa ở /admin tab Thu tiền, cùng chỗ giá gói; API `GET goi` trả
+`phuThu {tuCon, giaCon, soConThem, tienThang}` (giá app). Chưa bật thu tiền thì không thu gì.
+
+| Khối trên bảng | Đang có (20/10) | Còn thiếu → việc |
+|---|---|---|
+| Nhiều con, mỗi con một lộ trình (Path A/B…) | Nhiều hồ sơ con; mỗi con **một khoá đang học** (`con/:id/khoa`) | **K1 Lộ trình**: mỗi con một chuỗi khoá có thứ tự; xong khoá này tự gợi khoá kế. API `GET/POST con/:id/lo-trinh`, hồ sơ con hiện các chặng |
+| Thu theo số con | Gói tháng tính theo từng con (`thu_tien.py`) | **K2 Gói Premium của gia đình + phụ thu từ con thứ 6**: đổi đơn SePay/IAP sang gói gia đình (Premium) cộng `phu_thu`. Màn Gói hiện "Từ con thứ 6: +25.000đ/con/tháng". Cần anh chốt giá gói Premium (xem CẦN ANH) |
+| Bài học có sẵn (nhiều sản phẩm) | Kho khoá + chọn khoá | Giữ; màn chọn khoá nhóm theo sản phẩm (Tài chính, Tiếng Anh, Tiếng Nhật…) |
+| **Tạo bài học** — chỉ cần mua gói Premium | Chỉ giáo viên soạn qua `/mcp-soan` | **K3**: phụ huynh có Premium được tạo bài cho con qua AI của mình (cổng `/mcp-soan`, quyền chỉ trên khoá của gia đình, không xuất bản ra kho chung). Không Premium → nút "Tạo bài học" dẫn tới màn Gói |
+| AI đánh giá / summary | Chưa có | **K4**: tóm tắt tuần cho từng con (Premium, mục dưới). API `GET con/:id/danh-gia`, thẻ "AI nhận xét tuần" ở hồ sơ con |
+| Chat support | Cài đặt có link Zalo AiiLab | **K5**: màn "Hỗ trợ" — mở chat Zalo OA AiiLab, kèm mã tài khoản để tư vấn tra nhanh |
+
+Thứ tự đề xuất: K2 → K3 → K4 → K1 → K5. Không bỏ việc đang chạy: TestFlight + ảnh mascot Gemini vẫn đi trước.
+
+### AI đánh giá — máy chủ gọi AI, chỉ gói Premium (Thanh chốt 20/10 17:2x)
+
+Ngoại lệ DUY NHẤT của luật "máy chủ không gọi AI bằng khoá của mình": chỉ tính năng AI đánh giá/summary, chỉ gia đình Premium,
+model rẻ, giới hạn lượt mỗi tháng. Mọi phần khác giữ nguyên (AiiRob vẫn dạy qua AI của người dùng bằng MCP).
+
+- **Env** (đặt trên Vercel, không ghi vào repo): `AI_PROVIDER` (`gemini` | `anthropic`), `AI_API_KEY`, `AI_MODEL` (tuỳ chọn),
+  `AI_LUOT_THANG` (mặc định 30 lượt/gia đình/tháng). **Thiếu `AI_API_KEY` thì tính năng ẩn hẳn** — API `cau-hinh` trả `aiDanhGia:false`,
+  app/web không hiện nút. Không tự tạo khoá: master tạo khi anh duyệt.
+- **Đầu vào chỉ là số liệu đã có** (tiến độ/điểm/thời gian, không gửi tên thật của con — thay bằng "Con"), đầu ra một đoạn
+  tiếng Việt ≤120 chữ + 2–3 gợi ý cho phụ huynh. Lưu kết quả theo tuần, bấm lại trong tuần thì trả bản đã lưu (không tốn lượt).
+- **Đề xuất provider** (giá niêm yết theo hiểu biết đến 06/2026 — master kiểm lại trang giá trước khi tạo khoá):
+
+  | Provider · model | Giá /1M token vào–ra | Một lượt (~3k vào, ~500 ra) | 30 lượt/gia đình/tháng |
+  |---|---|---|---|
+  | **Google Gemini Flash-Lite** (đề xuất mặc định) | ~0,10 – 0,40 USD | ~0,0005 USD ≈ 13đ | ≈ 400đ |
+  | Google Gemini Flash | ~0,30 – 2,50 USD | ~0,0022 USD ≈ 55đ | ≈ 1.700đ |
+  | Anthropic Claude Haiku | ~1 – 5 USD | ~0,0055 USD ≈ 140đ | ≈ 4.200đ |
+
+  1.000 gia đình Premium dùng hết lượt: Flash-Lite ≈ 0,4 triệu đ/tháng, Haiku ≈ 4,2 triệu đ/tháng — đều nhỏ so với giá gói.
+- **AiiRob cụ thể:** đầu vào = khoá, ngày x/y, các buổi đã học, câu trả lời đúng/sai đã lưu trong tiến độ. Code ở `ai_danh_gia.py` (mới), gọi bằng
+  `httpx` thẳng tới API provider — không dùng SDK, không log header khoá (bài học `x-goog-api-key` lộ log Vercel, CLAUDE.md).

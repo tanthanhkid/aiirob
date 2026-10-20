@@ -10,6 +10,9 @@ Repo đã đẩy: `github.com/tanthanhkid/dulich-mvp` (private), nhánh `main`.
 
 ## ⚠ Từ 08/10/2026 (#153): AiiRob CHỈ MCP — máy chủ KHÔNG gọi AI nào
 
+**Ngoại lệ duy nhất (Thanh 20/10/2026 17:2x):** tính năng *AI đánh giá/summary* cho phụ huynh — máy chủ gọi AI, CHỈ gói Premium,
+model rẻ (Gemini Flash-Lite/Haiku), giới hạn lượt/tháng, env `AI_PROVIDER`/`AI_API_KEY`; thiếu env thì ẩn. Chi tiết `docs/MOBILE.md`.
+
 Thanh 08/10: *"aiirob chỉ có giao diện mcp với AI, web ko có giao diện học, chỉ cho chọn giáo trình ở
 trên giao diện web thôi … tôi sẽ không bao giờ tốn API token gì ở trên web của tôi hết mà toàn bộ thông
 qua AI của người sử dụng thôi"*. Kế hoạch: vault `AiiLab/AiiRob - chỉ MCP, không tốn token AI.md`.
