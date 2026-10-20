@@ -116,7 +116,7 @@ def du_lieu(con: dict) -> list[dict]:
     return out
 
 
-PROMPT = """Bạn là trợ lý học tập của AiiLab, viết nhận xét tuần cho PHỤ HUYNH về việc học của con (8–15 tuổi) với AI.
+PROMPT = """Bạn là trợ lý học tập của AiiLab, viết nhận xét tuần cho PHỤ HUYNH về việc học của con (học sinh từ 13 tuổi) với AI.
 Chỉ dựa trên số liệu JSON dưới đây, không bịa thêm. Gọi trẻ là «con». Tiếng Việt, ấm áp, cụ thể, không chấm điểm trẻ.
 Trả lời đúng định dạng:
 Nhận xét: <tối đa 3 câu, nêu tiến độ và điểm mạnh/điểm cần ôn>

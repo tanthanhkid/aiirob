@@ -59,7 +59,6 @@ export default function GoiMan() {
           <Chu co={14} mau={M.chu2} style={{ textAlign: "center", fontVariant: ["tabular-nums"] }}>
             Từ con thứ {d.phuThu.tuCon}: thêm {vnd(d.phuThu.giaCon)}/con/tháng.
           </Chu>
-          <Chu co={12} mau={M.chu3} style={{ textAlign: "center" }}>Thanh toán qua {Platform.OS === "ios" ? "App Store" : "Google Play"}.</Chu>
         </>
       ) : <Chu co={14} mau={M.chu3} style={{ textAlign: "center" }}>Chưa cần làm gì lúc này.</Chu>}
       <BaoLoi loi={loiMua} />

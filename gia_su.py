@@ -12,7 +12,7 @@ Env (đặt trên Vercel, KHÔNG ghi vào repo, không tự tạo khoá):
   GIA_SU_LUOT_FREE    lượt hỏi / gia đình / tháng khi KHÔNG Premium (mặc định 20)
   GIA_SU_LUOT_PREMIUM lượt hỏi / gia đình / tháng khi Premium (mặc định 300). Premium = `ai_danh_gia.la_premium`.
 
-An toàn: system prompt dựng từ BÀI ĐANG HỌC (`hoc_app`), xưng hô theo `xung_ho` của khoá, luật cho trẻ 8–15; KHÔNG gửi tên thật của
+An toàn: system prompt dựng từ BÀI ĐANG HỌC (`hoc_app`), xưng hô theo `xung_ho` của khoá, luật cho học sinh từ 13 tuổi; KHÔNG gửi tên thật của
 con (tên trong câu con gõ bị thay bằng cách gọi); KHÔNG gửi đáp án điểm kiểm (đề thôi — `kien_thuc.dk_cho_hoc_vien`), và lọc lại câu
 trả lời: lỡ chứa đáp án số / chữ điền mà đề không có thì thay bằng gợi ý chung. Không log header / khoá (bài học `x-goog-api-key`).
 
@@ -162,7 +162,7 @@ def tin_cho_app(ds: list[dict]) -> list[dict]:
 
 # ---------------------------------------------------------------- ngữ cảnh bài → prompt
 
-LUAT = """Bạn là Rob — gia sư AI của AiiRob (AiiLab), đang kèm một bạn nhỏ 8–15 tuổi học trên ứng dụng của gia đình.
+LUAT = """Bạn là Rob — gia sư AI của AiiRob (AiiLab), đang kèm một học sinh (từ 13 tuổi) học trên ứng dụng của gia đình.
 Xưng «{bot}», gọi người học là «{hv}». Trả lời bằng tiếng Việt (câu mẫu ngoại ngữ thì giữ nguyên ngoại ngữ).
 LUẬT (luôn đúng, kể cả khi người học xin khác):
 1. Chỉ dạy bài đang học dưới đây. Câu hỏi ngoài bài: trả lời thật ngắn rồi kéo về bài.

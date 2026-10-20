@@ -324,7 +324,8 @@ CAM = ("8 tuổi", "8–15", "8-15", "8–12", "8–10", "dưới 13", "trẻ nh
 TEP_HIEN = ["gioi_thieu.html", "trang_oauth.py", "trang_phu_huynh.py", "trang_onboard.py", "trang_huong_dan.py",
             "trang_phu.py", "trang_thanh_toan.py", "trang_chon_khoa.py", "giao_dien.py", "mcp_hoc.py", "mcp_soan.py",
             "goi_y.py", "admin.html", "README.md", "widget/chon_con.html", "chatgpt/plugin/plugin.json",
-            "chatgpt/plugin/skills/hoc-theo-khoa/SKILL.md", "chatgpt/plugin/skills/soan-khoa/SKILL.md"]
+            "chatgpt/plugin/skills/hoc-theo-khoa/SKILL.md", "chatgpt/plugin/skills/soan-khoa/SKILL.md",
+            "gia_su.py", "ai_danh_gia.py", "docs/HOC-TRONG-APP.md"]
 
 
 def test_khong_cho_nao_ghi_doi_tuong_duoi_13():
