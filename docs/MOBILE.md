@@ -25,7 +25,9 @@ Hình dạng trả về:
 - `con` → `{moi:[{id,ten}], loi:[str]}` (nhập «Na, Bin» được; trùng tên/quá 6 hồ sơ nằm ở `loi`). Chỉ 400 khi không thêm được ai.
 - `con/:id/khoa` → `{ok, bao}`. Chọn khoá ghi cho đúng con đó, không đổi con đang học trong trợ lý.
 - `con/:id/lop` → `{ok:true}`. Mã sai 400 `ma_lop_sai`; sai nhiều lần theo IP 429 (cùng bộ đếm với web).
-- `goi` → `{thuTien, goi:[{soThang, soTien, giam}], con:[{id, ten, conHan}]}`. `thuTien=false` thì `goi` rỗng.
+- `goi` → `{thuTien, giaWeb:{thang,nam}, giaApp:{thang,nam}, gd:{trangThai,han,den,conNgay,mien}|null, phuThu:{tuCon,giaCon,soConThem,tienThang}, goi:[{soThang,soTien,giam}], con:[{id,ten,conHan}]}`.
+  Gói Premium là của GIA ĐÌNH (20/10): `gd` = trạng thái gói cả nhà (null khi chưa thu tiền), `conHan` mỗi con = hạn gói gia đình (giữ cho app cũ).
+  `thuTien=false` thì `goi` rỗng và `gd` null; `giaWeb`/`giaApp` luôn có. `goi[].soTien` là giá kỳ web CHƯA gồm phụ thu (phụ thu: `phuThu.tienThang` giá app × số tháng).
 
 Mã lỗi hay gặp: 401 `chua_dang_nhap` (hết phiên) · 401 `sai_dang_nhap` · 403 `giao_vien` · 404 `khong_thay` · 429 `qua_nhieu_lan`
 · 400 `yeu_cau_sai`, `dang_ky_loi`, `can_dong_y`, `ma_lop_sai`, `lop_khong_vao_duoc`, `khong_chon_duoc`, `them_con_loi` · 401 `ma_sai` (oauth/doi).
@@ -108,6 +110,10 @@ ghi `chon`, mã lớp sai báo lỗi, thêm con), không lỗi JS; Expo Go trên
 Nguồn: vault `AiiLab/AiiSI — cấu trúc AiiRob và AiiControl (bảng trắng 20-10).md`. AiiRob chỉ có **một vai người dùng: phụ huynh**.
 **Không dùng chữ/vai "trainer" ở bất kỳ đâu người dùng thấy** (app, web, giá, thông báo) — Thanh 20/10.
 
+**Giá gói Premium gia đình (Thanh chốt 20/10, sửa được ở /admin tab Thu tiền):** web **49.000đ/tháng, 490.000đ/năm**; app
+**59.000đ/tháng, 590.000đ/năm**. Một gói cho cả nhà; kỳ 12 tháng lấy giá năm (không giảm %), kỳ 1/3/6 = giá tháng × số tháng × (100 − giảm %).
+Khoá cấu hình: `gia_thang`, `gia_nam`, `gia_app_thang`, `gia_app_nam`. Mặc định vẫn TẮT thu (`bat=false`).
+
 **Giá theo số con (Thanh chốt 20/10):** 1–5 con giá bình thường. Từ **con thứ 6** trở đi mỗi con thêm **20.000đ/tháng** (web),
 **25.000đ/tháng** trong app (+25%). Đã có trong code: `thu_tien.py` khoá `so_con_thuong` (5), `gia_con_them` (20000),
 `them_app_phan_tram` (25), hàm `phu_thu(so_con, nen)`; sửa ở /admin tab Thu tiền, cùng chỗ giá gói; API `GET goi` trả
@@ -116,7 +122,7 @@ Nguồn: vault `AiiLab/AiiSI — cấu trúc AiiRob và AiiControl (bảng trắ
 | Khối trên bảng | Đang có (20/10) | Còn thiếu → việc |
 |---|---|---|
 | Nhiều con, mỗi con một lộ trình (Path A/B…) | Nhiều hồ sơ con; mỗi con **một khoá đang học** (`con/:id/khoa`) | **K1 Lộ trình**: mỗi con một chuỗi khoá có thứ tự; xong khoá này tự gợi khoá kế. API `GET/POST con/:id/lo-trinh`, hồ sơ con hiện các chặng |
-| Thu theo số con | Gói tháng tính theo từng con (`thu_tien.py`) | **K2 Gói Premium của gia đình + phụ thu từ con thứ 6**: đổi đơn SePay/IAP sang gói gia đình (Premium) cộng `phu_thu`. Màn Gói hiện "Từ con thứ 6: +25.000đ/con/tháng". Cần anh chốt giá gói Premium (xem CẦN ANH) |
+| Thu theo số con | **K2 ĐÃ LÀM (web + API, 20/10)**: một gói Premium cho cả gia đình, gói ghi theo phụ huynh (`tt_goi/<chủ>`), gói cũ theo con vẫn được tính (hạn = max). Đơn SePay = giá kỳ + phụ thu × số tháng; trang `/thanh-toan` không chọn con, hiện dòng "Từ con thứ 6". `HO_SO_TOI_DA` 6 → 50 | **Còn lại của K2**: đơn IAP trong app (`POST goi/iap` vẫn 503) và màn Gói trong app đọc `gd`/`giaApp`/`phuThu` |
 | Bài học có sẵn (nhiều sản phẩm) | Kho khoá + chọn khoá | Giữ; màn chọn khoá nhóm theo sản phẩm (Tài chính, Tiếng Anh, Tiếng Nhật…) |
 | **Tạo bài học** — chỉ cần mua gói Premium | Chỉ giáo viên soạn qua `/mcp-soan` | **K3**: phụ huynh có Premium được tạo bài cho con qua AI của mình (cổng `/mcp-soan`, quyền chỉ trên khoá của gia đình, không xuất bản ra kho chung). Không Premium → nút "Tạo bài học" dẫn tới màn Gói |
 | AI đánh giá / summary | **Đã làm 20/10 (chờ env `AI_API_KEY`)** | **K4**: tóm tắt tuần cho từng con (Premium, mục dưới). API `GET con/:id/danh-gia`, thẻ "AI nhận xét tuần" ở hồ sơ con |

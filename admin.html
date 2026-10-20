@@ -1055,15 +1055,19 @@
           <div class="ghi-chu" style="margin:var(--s3) 0 0"><span>Tắt (mặc định): không chặn ai, trang /thanh-toan ghi «sắp mở». Bật: người học hết dùng thử và hết hạn thì trợ lý AI không mở bài mới (vẫn xem tiến độ), kèm link gia hạn. Người học có sẵn trước ngày bật được thêm số ngày ân hạn tính từ ngày bật.</span></div>
         </div>
         <div class="the">
-          <div class="the-dau"><h3>Giá và dùng thử</h3><span class="phu">gói tháng cho TỪNG CON, phụ huynh trả</span></div>
+          <div class="the-dau"><h3>Giá và dùng thử</h3><span class="phu">gói Premium của GIA ĐÌNH, phụ huynh trả; từ con thứ 6 có phụ thu</span></div>
           <div class="o-kt">
-            <div><label for="ttGia">Giá / tháng (đ)</label><input id="ttGia" type="number" min="0" step="1000" inputmode="numeric" placeholder="vd 199000"></div>
+            <div><label for="ttGia">Giá web / tháng (đ)</label><input id="ttGia" type="number" min="0" step="1000" inputmode="numeric" placeholder="vd 49000"></div>
+            <div><label for="ttNam">Giá web / năm (đ)</label><input id="ttNam" type="number" min="0" step="1000" inputmode="numeric" placeholder="vd 490000"></div>
+            <div><label for="ttGiaApp">Giá app / tháng (đ)</label><input id="ttGiaApp" type="number" min="0" step="1000" inputmode="numeric" placeholder="vd 59000"></div>
+            <div><label for="ttNamApp">Giá app / năm (đ)</label><input id="ttNamApp" type="number" min="0" step="1000" inputmode="numeric" placeholder="vd 590000"></div>
             <div><label for="ttThu">Dùng thử (ngày)</label><input id="ttThu" type="number" min="0" max="365" step="1"></div>
             <div><label for="ttAn">Ân hạn người có sẵn (ngày)</label><input id="ttAn" type="number" min="0" max="365" step="1"></div>
             <div></div>
+            <div></div>
             <div><label for="ttG3">Giảm kỳ 3 tháng (%)</label><input id="ttG3" type="number" min="0" max="90" step="1"></div>
             <div><label for="ttG6">Giảm kỳ 6 tháng (%)</label><input id="ttG6" type="number" min="0" max="90" step="1"></div>
-            <div><label for="ttG12">Giảm kỳ 12 tháng (%)</label><input id="ttG12" type="number" min="0" max="90" step="1"></div>
+            <div><label for="ttG12" title="Chỉ dùng khi Giá web / năm = 0; có giá năm thì kỳ 12 tháng lấy giá năm">Giảm kỳ 12 tháng (%, khi không có giá năm)</label><input id="ttG12" type="number" min="0" max="90" step="1"></div>
             <div><label for="ttConThuong">Số con không phụ thu</label><input id="ttConThuong" type="number" min="0" max="100" step="1"></div>
             <div><label for="ttConThem">Phụ thu / con / tháng từ con thứ 6 (đ)</label><input id="ttConThem" type="number" min="0" step="1000" inputmode="numeric"></div>
             <div><label for="ttApp">Giá app cao hơn web (%)</label><input id="ttApp" type="number" min="0" max="100" step="1"></div>
@@ -1072,8 +1076,8 @@
           <div id="ttBangGia" style="margin-top:var(--s3)"></div>
         </div>
         <div class="the">
-          <div class="the-dau"><h3>Người học</h3><span class="phu">trạng thái gói; gia hạn tay, miễn phí</span><span class="gian"></span>
-            <div class="tim"><svg aria-hidden="true"><use href="#i-tim"/></svg><input id="ttTim" type="search" placeholder="Tìm tên…" aria-label="Tìm người học"></div>
+          <div class="the-dau"><h3>Gia đình (phụ huynh)</h3><span class="phu">trạng thái gói gia đình; gia hạn tay, miễn phí cả nhà</span><span class="gian"></span>
+            <div class="tim"><svg aria-hidden="true"><use href="#i-tim"/></svg><input id="ttTim" type="search" placeholder="Tìm phụ huynh hoặc tên con…" aria-label="Tìm gia đình"></div>
             <button class="nho" id="bTtLamMoi">Làm mới</button></div>
           <div id="bangTtHv"></div>
         </div>
@@ -5163,7 +5167,7 @@
     if (m.text) bao(m.text, "ok");
     var c = m.cau_hinh || {};
     if (document.activeElement && document.activeElement.closest && !document.activeElement.closest("#khungTt .o-kt")) {
-      $("ttGia").value = c.gia_thang || ""; $("ttConThuong").value = c.so_con_thuong; $("ttConThem").value = c.gia_con_them; $("ttApp").value = c.them_app_phan_tram; $("ttThu").value = c.dung_thu_ngay; $("ttAn").value = c.an_han_ngay;
+      $("ttGia").value = c.gia_thang || ""; $("ttNam").value = c.gia_nam || ""; $("ttGiaApp").value = c.gia_app_thang || ""; $("ttNamApp").value = c.gia_app_nam || ""; $("ttConThuong").value = c.so_con_thuong; $("ttConThem").value = c.gia_con_them; $("ttApp").value = c.them_app_phan_tram; $("ttThu").value = c.dung_thu_ngay; $("ttAn").value = c.an_han_ngay;
       $("ttG3").value = (c.giam || {})["3"] || 0; $("ttG6").value = (c.giam || {})["6"] || 0; $("ttG12").value = (c.giam || {})["12"] || 0;
     }
     var can = (m.don || []).filter(function (d) { return d.trang_thai === "cho_xu_ly"; }).length
@@ -5181,7 +5185,7 @@
     var nh = m.ngan_hang;
     [[!!nh, "Tài khoản nhận tiền (env SEPAY_SO_TK, SEPAY_NGAN_HANG, SEPAY_TEN_TK)", nh ? nh.ngan_hang + " · " + nh.so_tk + (nh.ten_tk ? " · " + nh.ten_tk : "") : "chưa đặt"],
      [!!m.khoa_webhook, "Khoá webhook (env SEPAY_WEBHOOK_KEY)", m.khoa_webhook ? "đã đặt" : "chưa đặt"],
-     [!!c.gia_thang, "Giá / tháng", c.gia_thang ? ttTien(c.gia_thang) : "chưa đặt"]].forEach(function (x) {
+     [!!c.gia_thang, "Giá web / tháng (gói gia đình)", c.gia_thang ? ttTien(c.gia_thang) : "chưa đặt"]].forEach(function (x) {
       var d = tao("div", "hang"); d.style.margin = "4px 0";
       them(d, nhanNh(x[0] ? "có" : "thiếu", x[0] ? "xb" : "hg"), tao("span", "", x[1] + ": "), tao("b", "", x[2]));
       k.appendChild(d);
@@ -5198,14 +5202,15 @@
     // người học
     var q = ($("ttTim").value || "").trim().toLowerCase();
     var bh = $("bangTtHv"); bh.replaceChildren();
-    var ds = (m.nguoi_hoc || []).filter(function (x) { return !q || (x.ten + " " + (x.chu_ten || "")).toLowerCase().indexOf(q) >= 0; });
-    if (!ds.length) bh.appendChild(tao("p", "mo", "Chưa có người học nào."));
+    var ds = (m.nguoi_hoc || []).filter(function (x) { return !q || (x.ten + " " + (x.con || []).join(" ")).toLowerCase().indexOf(q) >= 0; });
+    if (!ds.length) bh.appendChild(tao("p", "mo", "Chưa có gia đình nào."));
     else {
-      var b = bangMoi(["Người học", "Phụ huynh", "Trạng thái", "Hạn đã trả", "Dùng thử tới", ""], "bang-tt");
+      var b = bangMoi(["Phụ huynh", "Số con", "Trạng thái", "Hạn đã trả", "Dùng thử tới", ""], "bang-tt");
       ds.forEach(function (x) {
         var tr = tao("tr"), v = x.an_han_hv ? ["ân hạn (học viên)", "np"] : (TT_NH[x.trang_thai] || [x.trang_thai, "np"]);
-        oTd(tr, tao("b", "", x.ten));
-        oTd(tr, x.chu_ten || "—", "mo");
+        var ten = tao("b", "", x.ten); ten.title = (x.con || []).join(", ");
+        oTd(tr, ten);
+        oTd(tr, x.so_con + " con" + (x.phu_thu_thang ? " · phụ thu " + ttTien(x.phu_thu_thang) + "/tháng" : ""), "mo");
         var tt = tao("div"); tt.appendChild(nhanNh(v[0], v[1]));
         if (x.lop_tra) tt.appendChild(tao("span", "mo", " lớp " + x.lop_tra));
         if (x.mien && !x.lop_tra) tt.appendChild(tao("span", "mo", " quản trị miễn"));
@@ -5215,7 +5220,7 @@
         var h = tao("div", "hang");
         if (!x.an_han_hv) {
           h.appendChild(nutB("Gia hạn tay", "nho", function () {
-            xacNhan({ tieu: "Gia hạn tay cho «" + x.ten + "»", noi: ["Nhập số tháng (1–36) để cộng nối vào hạn hiện tại, hoặc một ngày dạng 2026-12-31 để đặt hạn đúng ngày đó."],
+            xacNhan({ tieu: "Gia hạn tay gói gia đình «" + x.ten + "»", noi: ["Nhập số tháng (1–36) để cộng nối vào hạn hiện tại, hoặc một ngày dạng 2026-12-31 để đặt hạn đúng ngày đó."],
               nhap: { nhan: "Số tháng hoặc ngày hết hạn", goiY: "1 hoặc 2026-12-31", batBuoc: true }, ok: "Gia hạn" }, function (v) {
                 var d = { type: "tt_gia_han", hv: x.hv, ghi_chu: "gia hạn tay" };
                 if (/^\d{4}-\d{2}-\d{2}$/.test(v)) d.den_ngay = v; else d.so_thang = parseInt(v, 10) || 0;
@@ -5223,7 +5228,7 @@
               });
           }));
           h.appendChild(nutB(x.mien ? "Bỏ miễn phí" : "Miễn phí", "nho", function () {
-            xacNhan({ tieu: (x.mien ? "Bỏ miễn phí cho «" : "Miễn phí cho «") + x.ten + "»?", noi: x.mien ? "Người học quay về theo hạn đã trả / dùng thử." : "Người học này không bị chặn dù hết hạn.", ok: x.mien ? "Bỏ miễn" : "Miễn phí" },
+            xacNhan({ tieu: (x.mien ? "Bỏ miễn phí cả nhà «" : "Miễn phí cả nhà «") + x.ten + "»?", noi: x.mien ? "Các con quay về theo hạn đã trả / dùng thử." : "Các con trong nhà không bị chặn dù hết hạn.", ok: x.mien ? "Bỏ miễn" : "Miễn phí" },
               function () { guiWs({ type: "tt_mien", hv: x.hv, mien: !x.mien }); });
           }));
         }
@@ -5242,7 +5247,7 @@
     var bd = $("bangTtDon"); bd.replaceChildren();
     if (!(m.don || []).length) bd.appendChild(tao("p", "mo", "Chưa có đơn nào."));
     else {
-      var b2 = bangMoi(["Mã đơn", "Người học", "Kỳ", "Số tiền", "Đã nhận", "Trạng thái", "Tạo lúc", ""], "bang-tt");
+      var b2 = bangMoi(["Mã đơn", "Gia đình", "Kỳ", "Số tiền", "Đã nhận", "Trạng thái", "Tạo lúc", ""], "bang-tt");
       m.don.forEach(function (d) {
         var tr = tao("tr"), v = TT_DON[d.trang_thai] || [d.trang_thai, "np"];
         oTd(tr, tao("span", "ma-chu", d.ma)); oTd(tr, tao("b", "", d.ten || d.hv)); oTd(tr, d.so_thang + " tháng");
@@ -5292,7 +5297,7 @@
   }
   function ttSo(id) { var v = $(id).value.trim(); return v === "" ? 0 : Number(v); }
   $("bTtLuu").onclick = function () {
-    var d = { type: "tt_cau_hinh", gia_thang: Math.round(ttSo("ttGia")), dung_thu_ngay: Math.round(ttSo("ttThu")), an_han_ngay: Math.round(ttSo("ttAn")),
+    var d = { type: "tt_cau_hinh", gia_thang: Math.round(ttSo("ttGia")), gia_nam: Math.round(ttSo("ttNam")), gia_app_thang: Math.round(ttSo("ttGiaApp")), gia_app_nam: Math.round(ttSo("ttNamApp")), dung_thu_ngay: Math.round(ttSo("ttThu")), an_han_ngay: Math.round(ttSo("ttAn")),
               giam: { "1": 0, "3": ttSo("ttG3"), "6": ttSo("ttG6"), "12": ttSo("ttG12") },
               so_con_thuong: Math.round(ttSo("ttConThuong")), gia_con_them: Math.round(ttSo("ttConThem")), them_app_phan_tram: Math.round(ttSo("ttApp")) };
     guiWs(d);

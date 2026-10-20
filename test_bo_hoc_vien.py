@@ -353,9 +353,9 @@ def test_trang_noi_13_tuoi_va_phu_huynh_khong_con_be(ung_dung):
 
 # ---------------------------------------------------------------- SePay: gói theo con, phụ huynh trả
 
-def test_goi_thang_theo_tung_con(ung_dung):
+def test_goi_gia_dinh_theo_phu_huynh(ung_dung):
     tk = kho.dang_ky_ph("Chị Mai", "mai@gmail.com", "matkhau1")
     kho.them_ho_so(tk["hv"], "Na")
     kho.them_ho_so(tk["hv"], "Bin")
     assert [h["ten"] for h in thu_tien.nguoi_hoc_cua(tk["hv"])] == ["Na", "Bin"]
-    assert {x["ten"] for x in thu_tien.bang_nguoi_hoc()} == {"Na", "Bin"}           # phụ huynh không có gói
+    assert [x["ten"] for x in thu_tien.bang_nguoi_hoc()] == ["Chị Mai"]             # gói theo PHỤ HUYNH, mỗi nhà một hàng

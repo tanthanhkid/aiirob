@@ -207,12 +207,18 @@ def _vao_lop(req: Request, ai: dict, id_: str, b: dict) -> dict:
 
 
 def _goi(ai: dict) -> dict:
+    """Gói Premium GIA ĐÌNH (20/10): một gói cho cả nhà. `conHan` mỗi con = hạn gói gia đình (giữ cho app cũ)."""
     import thu_tien as tt
     c = tt.cau_hinh()
     co = tt.dang_thu(c)
     ds = kho.ds_ho_so(ai["hv"])
     pt = tt.phu_thu(len(ds), c, "app")
+    gd = tt.trang_thai_gd(ai["hv"], c) if co else None
     return {"thuTien": co,
+            "giaWeb": {"thang": c["gia_thang"], "nam": c["gia_nam"]},
+            "giaApp": {"thang": c["gia_app_thang"], "nam": c["gia_app_nam"]},
+            "gd": {"trangThai": gd["trang_thai"], "han": gd["han"] or None, "den": gd["den"] or None,
+                   "conNgay": gd["con_ngay"], "mien": gd["mien"]} if gd else None,
             # phụ huynh từ con thứ 6: mỗi con thêm gia_con/tháng (giá app); app chỉ hiện khi thuTien
             "phuThu": {"tuCon": pt["tu_con"], "giaCon": pt["gia_con"], "soConThem": pt["so_con_them"], "tienThang": pt["tien_thang"]},
             "goi": [{"soThang": g["so_thang"], "soTien": g["so_tien"], "giam": g["giam"]} for g in tt.bang_gia(c)] if co else [],

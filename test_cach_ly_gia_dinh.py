@@ -98,27 +98,25 @@ def test_web_chua_dang_nhap_khong_dung_duoc_gi(hai_nha):
 def test_thanh_toan_A_khong_tao_khong_xem_don_cua_B(app_tt):
     dn_a, dn_b = ma_ph("Chị An"), ma_ph("Anh Bảo")
     chu_a, chu_b = kho.doc_tk(dn_a)["hv"], kho.doc_tk(dn_b)["hv"]
-    na = kho.them_ho_so(chu_a, "Na")["id"]
+    kho.them_ho_so(chu_a, "Na")
     ti = kho.them_ho_so(chu_b, "Tí")["id"]
     _bat()
     cb, ca = _tc(app_tt), _tc(app_tt)
     _dang_nhap(cb, dn_b)
     _dang_nhap(ca, dn_a)
-    ma_b = _tao_don(cb, ti)
+    ma_b = _tao_don(cb)
     # xem đơn / hỏi trạng thái đơn của B: 404 y như mã đơn bịa
     for duoi in ("", "/kiem"):
         r_b, r_bia = ca.get(f"/thanh-toan/don/{ma_b}{duoi}"), ca.get(f"/thanh-toan/don/AIIROBZZZZZZ{duoi}")
         assert r_b.status_code == r_bia.status_code == 404 and r_b.text == r_bia.text
     assert "Tí" not in ca.get(f"/thanh-toan?hv={ti}").text                # ?hv= con nhà khác: không hiện
-    # tạo đơn cho con B
-    n_don = len(tt.ds_don())
-    r_ti = ca.post("/thanh-toan", data={"hv": ti, "so_thang": "1"})
-    r_bia = ca.post("/thanh-toan", data={"hv": "hv-zzzzzz", "so_thang": "1"})
-    assert r_ti.status_code == r_bia.status_code == 400 and kho.LOI_KHONG_THAY in r_ti.text
-    assert len(tt.ds_don()) == n_don
-    # B vẫn xem được đơn của mình; A trả cho con mình được
+    # gói là của GIA ĐÌNH: `hv` con nhà khác trong form bị bỏ qua, đơn luôn gắn vào chủ đang đăng nhập (A)
+    r_ti = ca.post("/thanh-toan", data={"hv": ti, "so_thang": "1"}, follow_redirects=False)
+    assert r_ti.status_code == 303
+    don_a = tt.doc_don(r_ti.headers["location"].rsplit("/", 1)[-1])
+    assert don_a["chu"] == chu_a and don_a["hv"] == chu_a and don_a.get("ten") == "Chị An"
+    # B vẫn xem được đơn của mình
     assert cb.get(f"/thanh-toan/don/{ma_b}").status_code == 200
-    assert _tao_don(ca, na)
     # chưa đăng nhập
     assert _tc(app_tt).get(f"/thanh-toan/don/{ma_b}/kiem").status_code == 404
 

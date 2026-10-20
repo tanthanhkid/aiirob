@@ -1,8 +1,11 @@
 """Thu tiền theo tháng qua SePay (Thanh 18/10: «làm tính năng thu tiền qua sepay cho aiirob» → «sepay thu dạng
 subscription theo tháng»). Chưa chốt giá và tài khoản SePay, nên đây là KHUNG ĐẦY ĐỦ mà mặc định TẮT thu.
 
-Mô hình — gói tháng theo TỪNG CON, người trả luôn là PHỤ HUYNH (Thanh 18/10 tối: bỏ hẳn vai Học viên — người học nào
-cũng là hồ sơ con). Bản ghi không phải hồ sơ con (chỉ còn học viên THỬ của giáo viên) luôn «mien». Trạng thái một người học (`trang_thai(hv)`):
+Mô hình (Thanh 20/10) — MỘT gói Premium cho cả GIA ĐÌNH, người trả là PHỤ HUYNH (chủ tài khoản; không có vai nào khác).
+Giá web 49.000đ/tháng, 490.000đ/năm (app 59.000/590.000); 1–5 con giá thường, từ con thứ 6 mỗi con +20.000đ/tháng (app +25%).
+Gói ghi ở `tt_goi/<chủ>.json`; gói cũ theo từng con (`tt_goi/<con>.json`, mô hình trước 20/10) vẫn còn nguyên và được tính:
+hạn của một con = max(hạn gói chủ, hạn gói cũ của chính con). Bản ghi không phải hồ sơ con (chỉ còn học viên THỬ của giáo
+viên) luôn «mien». Trạng thái của MỘT hồ sơ con (`trang_thai(hv)`) = trạng thái gói của chủ nó, thêm miễn/«trả qua lớp» theo con:
 
   tat       công tắc «Bật thu tiền» đang tắt ⇒ không chặn ai (mặc định)
   mien      quản trị miễn cho người này, hoặc người này thuộc lớp «trả qua lớp» (trường/quản trị trả)
@@ -23,8 +26,8 @@ Máy chủ KHÔNG gọi SePay: ảnh QR là link `qr.sepay.vn` trình duyệt t�
 `services/crm/src/connectors/sepay.ts` + `payments.service.ts` của Trinity (cùng cách xác thực, cùng luật tìm mã).
 
 Lưu (qua `kho`, chạy được cả tệp JSON lẫn Redis):
-  tt_goi/<hv>.json   {hv, han, mien, lich_su[]}            gói của một người học
-  tt_don/<MÃ>.json   {ma, hv, chu, so_thang, so_tien, da_nhan, trang_thai, gd[], ...}
+  tt_goi/<chu>.json  {hv, han, mien, lich_su[]}            gói GIA ĐÌNH (khoá = id phụ huynh); file theo con = gói cũ
+  tt_don/<MÃ>.json   {ma, hv(=chu), chu, so_thang, so_tien, so_con, phu_thu, da_nhan, trang_thai, gd[], ...}
   tt_gd/<id>.json    giao dịch SePay đã nhận (+ trang_thai: moi|khop|thieu|thua|khong_khop|bo_qua|da_xu_ly)
   cau_hinh.json → khoá "thu_tien"
 """
@@ -48,7 +51,10 @@ VN = dt.timezone(dt.timedelta(hours=7))
 CAU_HINH_MAC_DINH = {
     "bat": False,               # công tắc «Bật thu tiền» — mặc định TẮT
     "bat_luc": "",              # ngày bật lần đầu (YYYY-MM-DD) — mốc ân hạn cho người có sẵn
-    "gia_thang": 0,             # VND / tháng / người học; 0 = chưa đặt giá ⇒ trang thanh toán «sắp mở»
+    "gia_thang": 49_000,        # VND / tháng / GIA ĐÌNH (web); 0 = chưa đặt giá ⇒ trang thanh toán «sắp mở»
+    "gia_nam": 490_000,         # VND / 12 tháng (web) — kỳ 12 tháng lấy giá này, không giảm %; 0 ⇒ tính như kỳ khác
+    "gia_app_thang": 59_000,    # giá trong app (IAP) — chỉ để hiện cho app, máy chủ không thu
+    "gia_app_nam": 590_000,
     "dung_thu_ngay": 7,
     "an_han_ngay": 7,           # người học có TRƯỚC ngày bật thu: được thêm chừng này ngày kể từ ngày bật
     "giam": {"1": 0, "3": 0, "6": 0, "12": 0},     # % giảm theo kỳ
@@ -99,11 +105,13 @@ def cau_hinh() -> dict:
 def ghi_cau_hinh(moi: dict) -> dict:
     """Kiểm rồi ghi. Bật lần đầu thì đóng mốc `bat_luc` = hôm nay (mốc ân hạn); tắt rồi bật lại giữ mốc cũ."""
     c = cau_hinh()
-    if "gia_thang" in moi:
-        g = moi["gia_thang"]
-        if isinstance(g, bool) or not isinstance(g, int) or not 0 <= g <= 100_000_000:
-            raise ValueError("Giá/tháng: số nguyên VND từ 0 tới 100.000.000")
-        c["gia_thang"] = g
+    for k, ten in (("gia_thang", "Giá/tháng"), ("gia_nam", "Giá/năm"), ("gia_app_thang", "Giá app/tháng"),
+                   ("gia_app_nam", "Giá app/năm")):
+        if k in moi:
+            g = moi[k]
+            if isinstance(g, bool) or not isinstance(g, int) or not 0 <= g <= 100_000_000:
+                raise ValueError(f"{ten}: số nguyên VND từ 0 tới 100.000.000")
+            c[k] = g
     for k, tran in (("dung_thu_ngay", 365), ("an_han_ngay", 365)):
         if k in moi:
             v = moi[k]
@@ -163,7 +171,16 @@ def gia(so_thang: int, c: dict | None = None) -> int:
     c = c or cau_hinh()
     if so_thang not in KY_HAN:
         raise ValueError(f"Kỳ: {', '.join(map(str, KY_HAN))} tháng")
+    if so_thang == 12 and c.get("gia_nam"):
+        return int(round(c["gia_nam"] / 1000.0)) * 1000
     tien = c["gia_thang"] * so_thang * (100 - float(c["giam"].get(str(so_thang), 0))) / 100
+    return int(round(tien / 1000.0)) * 1000
+
+
+def tong_don(so_thang: int, so_con: int, c: dict | None = None) -> int:
+    """Số tiền đơn gia đình `so_con` con: giá kỳ + phụ thu (web) × số tháng, làm tròn 1.000 đ."""
+    c = c or cau_hinh()
+    tien = gia(so_thang, c) + phu_thu(so_con, c, "web")["tien_thang"] * so_thang
     return int(round(tien / 1000.0)) * 1000
 
 
@@ -184,7 +201,8 @@ def phu_thu(so_con: int, c: dict | None = None, nen: str = "web") -> dict:
 
 def bang_gia(c: dict | None = None) -> list[dict]:
     c = c or cau_hinh()
-    return [{"so_thang": n, "so_tien": gia(n, c), "giam": c["giam"].get(str(n), 0)} for n in KY_HAN] if c["gia_thang"] else []
+    return [{"so_thang": n, "so_tien": gia(n, c), "giam": 0 if (n == 12 and c.get("gia_nam")) else c["giam"].get(str(n), 0)}
+            for n in KY_HAN] if c["gia_thang"] else []
 
 
 # ---------------------------------------------------------------- gói của người học
@@ -213,28 +231,33 @@ def _lop_tra(hv_d: dict, lop_tra: set | None = None) -> str:
     return next((m for m in (hv_d.get("lop") or []) if m in lop_tra), "")
 
 
-def trang_thai(hv: str, c: dict | None = None, hv_d: dict | None = None, goi: dict | None = None,
-               lop_tra: set | None = None) -> dict:
-    """Trạng thái gói của MỘT người học. Các tham số sau `hv` để bảng admin đọc hàng loạt một lần."""
-    c = c or cau_hinh()
-    hv_d = hv_d if hv_d is not None else (kho.doc_hv(hv) or {})
-    goi = goi if goi is not None else doc_goi(hv)
-    nay = hom_nay()
-    han = _ngay(goi.get("han"))
-    tao = _ngay(hv_d.get("tao_luc")) or nay
+def chu_cua(hv: str) -> str:
+    """Chủ gói của `hv`: hồ sơ con → phụ huynh của nó; chính phụ huynh → chính nó. Khác (học thử giáo viên, không có) ⇒ ''."""
+    d = kho.doc_hv(hv) if hv else None
+    if not d:
+        return ""
+    if d.get("chu"):
+        return d["chu"]
+    return hv if kho.la_phu_huynh(d) else ""
+
+
+def _han(goi: dict | None) -> dt.date | None:
+    return _ngay((goi or {}).get("han"))
+
+
+def _thu_den(tao: dt.date, c: dict) -> dt.date:
     bat = _ngay(c.get("bat_luc"))
-    if bat and tao < bat:                                     # người có sẵn trước khi bật thu: ân hạn từ ngày bật
-        thu_den = bat + dt.timedelta(days=int(c["an_han_ngay"]))
-    else:
-        thu_den = max(tao, bat or tao) + dt.timedelta(days=int(c["dung_thu_ngay"]))
-    out = {"hv": hv, "han": han.isoformat() if han else "", "dung_thu_den": thu_den.isoformat(),
-           "mien": bool(goi.get("mien")), "lop_tra": _lop_tra(hv_d, lop_tra)}
+    if bat and tao < bat:                                     # có sẵn trước khi bật thu: ân hạn từ ngày bật
+        return bat + dt.timedelta(days=int(c["an_han_ngay"]))
+    return max(tao, bat or tao) + dt.timedelta(days=int(c["dung_thu_ngay"]))
+
+
+def _xet(out: dict, c: dict, han, thu_den: dt.date, mien: bool) -> dict:
+    """Từ hạn đã trả + hạn dùng thử → trạng thái (dùng chung cho một con và cho cả nhà)."""
+    nay = hom_nay()
     if not c["bat"]:
         return {**out, "trang_thai": "tat", "den": "", "con_ngay": None}
-    if not hv_d.get("chu"):
-        # Người trả luôn là PHỤ HUYNH, gói theo từng CON. Bản ghi không phải hồ sơ con = học thử của giáo viên: không chặn.
-        return {**out, "trang_thai": "mien", "an_han_hv": True, "den": "", "con_ngay": None}
-    if out["mien"] or out["lop_tra"]:
+    if mien:
         return {**out, "trang_thai": "mien", "den": "", "con_ngay": None}
     if han and han >= nay:
         den = max(han, thu_den)
@@ -243,6 +266,48 @@ def trang_thai(hv: str, c: dict | None = None, hv_d: dict | None = None, goi: di
         return {**out, "trang_thai": "dung_thu", "den": thu_den.isoformat(), "con_ngay": (thu_den - nay).days}
     den = max(d for d in (han, thu_den) if d)
     return {**out, "trang_thai": "het_han", "den": den.isoformat(), "con_ngay": (den - nay).days}
+
+
+def trang_thai(hv: str, c: dict | None = None, hv_d: dict | None = None, goi: dict | None = None,
+               lop_tra: set | None = None, goi_chu: dict | None = None) -> dict:
+    """Trạng thái của MỘT hồ sơ con = gói GIA ĐÌNH của chủ nó. `goi` = gói cũ theo con (nếu có), `goi_chu` = gói của chủ;
+    hạn = max hai cái (không làm mất tiền ai đã trả theo mô hình cũ). Các tham số sau `hv` để bảng admin đọc hàng loạt."""
+    c = c or cau_hinh()
+    hv_d = hv_d if hv_d is not None else (kho.doc_hv(hv) or {})
+    goi = goi if goi is not None else doc_goi(hv)
+    chu = hv_d.get("chu") or ""
+    if chu and goi_chu is None:
+        goi_chu = doc_goi(chu)
+    goi_chu = goi_chu or {}
+    han = max((d for d in (_han(goi), _han(goi_chu)) if d), default=None)
+    # Dùng thử tính theo ngày tạo tài khoản PHỤ HUYNH (một gói cho cả nhà): con thêm sau không mở thêm đợt dùng thử mới.
+    tao = _ngay(((kho.doc_hv(chu) or {}) if chu else hv_d).get("tao_luc")) or _ngay(hv_d.get("tao_luc")) or hom_nay()
+    thu_den = _thu_den(tao, c)
+    mien = bool(goi.get("mien") or goi_chu.get("mien"))
+    lt = _lop_tra(hv_d, lop_tra)
+    out = {"hv": hv, "han": han.isoformat() if han else "", "dung_thu_den": thu_den.isoformat(), "mien": mien, "lop_tra": lt}
+    if c["bat"] and not chu:
+        # Bản ghi không phải hồ sơ con = học thử của giáo viên: không chặn.
+        return {**out, "trang_thai": "mien", "an_han_hv": True, "den": "", "con_ngay": None}
+    return _xet(out, c, han, thu_den, mien or bool(lt))
+
+
+def trang_thai_gd(chu: str, c: dict | None = None, chu_d: dict | None = None, goi_map: dict | None = None,
+                  con_ids: list | None = None) -> dict:
+    """Trạng thái gói GIA ĐÌNH của phụ huynh `chu`: hạn = max(gói chủ, gói cũ của từng con); dùng thử tính từ ngày tạo tài
+    khoản phụ huynh. (Miễn/«trả qua lớp» theo từng con nằm ở `trang_thai(con)`, không ở đây.)"""
+    c = c or cau_hinh()
+    chu_d = chu_d if chu_d is not None else (kho.doc_hv(chu) or {})
+    if con_ids is None:
+        con_ids = [h["id"] for h in kho.ds_ho_so(chu)] if kho.la_phu_huynh(chu_d) else []
+
+    def goi_cua(i):
+        return goi_map.get(i, {}) if goi_map is not None else doc_goi(i)
+    han = max((d for d in (_han(goi_cua(i)) for i in [chu, *con_ids]) if d), default=None)
+    thu_den = _thu_den(_ngay(chu_d.get("tao_luc")) or hom_nay(), c)
+    mien = bool(goi_cua(chu).get("mien"))
+    out = {"hv": chu, "han": han.isoformat() if han else "", "dung_thu_den": thu_den.isoformat(), "mien": mien}
+    return _xet(out, c, han, thu_den, mien)
 
 
 def dang_thu(c: dict | None = None) -> bool:
@@ -261,9 +326,13 @@ def bi_chan(hv: str) -> dict | None:
 
 
 def cong_han(hv: str, so_thang: int = 0, den_ngay: str = "", nguon: str = "", ghi_chu: str = "") -> dict:
-    """Cộng `so_thang` tháng (tính từ ngày hết hạn hiện tại nếu còn hạn — kể cả còn dùng thử — không thì từ hôm nay),
-    hoặc đặt thẳng `den_ngay` (quản trị gia hạn tay). Ghi lịch sử. → gói mới."""
-    goi = doc_goi(hv)
+    """Cộng `so_thang` tháng cho gói GIA ĐÌNH (tính từ ngày hết hạn hiện tại nếu còn hạn — kể cả còn dùng thử, kể cả gói cũ
+    của một con — không thì từ hôm nay), hoặc đặt thẳng `den_ngay` (quản trị gia hạn tay). `hv` = phụ huynh hoặc một con
+    của họ; luôn ghi vào gói của CHỦ. Ghi lịch sử. → gói mới."""
+    chu = chu_cua(hv)
+    if not chu:
+        raise ValueError("Không có tài khoản phụ huynh này")
+    goi = doc_goi(chu)
     cu = _ngay(goi.get("han"))
     if den_ngay:
         moi = _ngay(den_ngay)
@@ -272,9 +341,10 @@ def cong_han(hv: str, so_thang: int = 0, den_ngay: str = "", nguon: str = "", gh
     else:
         if so_thang not in range(1, 37):
             raise ValueError("Số tháng 1–36")
-        tt = trang_thai(hv, {**cau_hinh(), "bat": True}, goi=goi)          # tính như đang bật để biết hạn thật
+        tt = trang_thai_gd(chu, {**cau_hinh(), "bat": True})              # tính như đang bật để biết hạn thật
         goc = max(hom_nay(), _ngay(tt["den"]) or hom_nay()) if tt["trang_thai"] in ("hieu_luc", "dung_thu") else hom_nay()
         moi = cong_thang(goc, so_thang)
+    goi["hv"] = chu
     goi["han"] = moi.isoformat()
     goi.setdefault("lich_su", []).append({"luc": _luc(), "tu": cu.isoformat() if cu else "", "den": goi["han"],
                                           "so_thang": so_thang or None, "nguon": nguon, "ghi_chu": ghi_chu[:200]})
@@ -337,22 +407,28 @@ def chuan_ma(s: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", (s or "").upper())
 
 
-def tao_don(chu: str, hv: str, so_thang: int) -> dict:
-    """Đơn mới cho người học `hv`. Kiểm: con thuộc tài khoản ĐANG ĐĂNG NHẬP (`kho.con_cua`), kỳ hợp lệ, đang mở thanh
-    toán. Người trả ghi trên đơn là chủ thật của hồ sơ con."""
+def tao_don(chu: str, so_thang: int) -> dict:
+    """Đơn gói GIA ĐÌNH mới của phụ huynh `chu` (tài khoản ĐANG ĐĂNG NHẬP — `kho.kiem_tk`). Số tiền = giá kỳ + phụ thu
+    từ con thứ 6 × số tháng (theo số con hiện tại)."""
     mo, ly_do = mo_thanh_toan()
     if not mo:
         raise ValueError("Thanh toán sắp mở — " + ly_do)
-    con = kho.con_cua(hv, ghi=True)                 # cửa chung cách ly gia đình — con nhà khác ⇒ KhongThay
-    chu = con["chu"]
-    tien = gia(so_thang)
+    kho.kiem_tk(chu)                                 # cửa chung cách ly gia đình — tài khoản khác ⇒ KhongThay
+    if chu_cua(chu) != chu:
+        raise ValueError("Chỉ phụ huynh mới mua gói")
+    so_con = len(kho.ds_ho_so(chu))
+    if not so_con:
+        raise ValueError("Thêm tên các con ở trang phụ huynh trước")
+    c = cau_hinh()
+    tien = tong_don(so_thang, so_con, c)
     for _ in range(20):
         ma = TIEN_TO + "".join(secrets.choice(KY_TU) for _ in range(THAN_MA))
         if luu_tru.ghi_neu_chua(_p_don(ma), kho.DU_LIEU, "{}"):          # giữ chỗ mã: hai đơn không trùng mã
             break
     else:
         raise RuntimeError("không sinh được mã đơn")
-    d = {"ma": ma, "hv": hv, "chu": chu, "ten": kho.ten_hv(hv), "so_thang": so_thang, "so_tien": tien, "da_nhan": 0,
+    d = {"ma": ma, "hv": chu, "chu": chu, "ten": kho.ten_hv(chu), "so_thang": so_thang, "so_tien": tien, "so_con": so_con,
+         "phu_thu": phu_thu(so_con, c, "web")["tien_thang"] * so_thang, "da_nhan": 0,
          "trang_thai": "cho", "gd": [], "tao_luc": _luc()}
     _ghi_don(d)
     return d
@@ -567,7 +643,7 @@ def huy_don(ma_don: str) -> dict:
 # ---------------------------------------------------------------- bảng cho /admin
 
 def bang_nguoi_hoc() -> list[dict]:
-    """Mọi NGƯỜI HỌC (không có phụ huynh — phụ huynh không học) kèm trạng thái gói. Đọc hàng loạt: một lần MGET mỗi loại."""
+    """Mọi GIA ĐÌNH (phụ huynh có con) kèm trạng thái gói. Đọc hàng loạt: một lần MGET mỗi loại. `hv` = id phụ huynh."""
     c = cau_hinh()
     goi = {}
     for _p, s in kho._doc_het(kho.DU_LIEU / "tt_goi"):
@@ -576,15 +652,20 @@ def bang_nguoi_hoc() -> list[dict]:
             goi[d["hv"]] = d
         except Exception:
             continue
-    lop_tra = {l["ma"] for l in kho.ds_lop() if l.get("tra_qua_lop")}
     ds = kho.ds_hv()
-    ten = {d["id"]: d.get("ten") or d["id"] for d in ds}
+    con_cua_chu: dict[str, list[str]] = {}
+    for d in ds:
+        if d.get("chu") and d.get("trang_thai") == "hoat_dong":
+            con_cua_chu.setdefault(d["chu"], []).append(d["id"])
     out = []
     for d in ds:
-        if d.get("trang_thai") != "hoat_dong" or not d.get("chu"):          # chỉ hồ sơ con có gói
-            continue
-        tt = trang_thai(d["id"], c, d, goi.get(d["id"], {"hv": d["id"]}), lop_tra)
-        out.append({**tt, "ten": d.get("ten") or d["id"], "chu_ten": ten.get(d.get("chu"), "") if d.get("chu") else ""})
+        if d.get("chu") or d.get("trang_thai") != "hoat_dong" or not kho.la_phu_huynh(d) or not con_cua_chu.get(d["id"]):
+            continue                                                   # chỉ phụ huynh đã có con
+        ids = con_cua_chu[d["id"]]
+        tt = trang_thai_gd(d["id"], c, d, goi, ids)
+        pt = phu_thu(len(ids), c)
+        out.append({**tt, "ten": d.get("ten") or d["id"], "chu_ten": "", "so_con": len(ids), "phu_thu_thang": pt["tien_thang"],
+                    "con": [kho.ten_hv(i) for i in ids]})
     return out
 
 
@@ -592,9 +673,9 @@ async def xu_ly_admin(a, m: dict):
     """Lệnh /ws-admin tiền tố `tt_` (server.Admin chuyển sang). Mọi lệnh trả `tt_ds` (vẽ lại cả tab) hoặc `loi`.
 
       tt_ds                                       → tt_ds {cau_hinh, mo, ly_do, ngan_hang, bang_gia, nguoi_hoc, don, gd, lop}
-      tt_cau_hinh {gia_thang?, dung_thu_ngay?, an_han_ngay?, giam?, bat?, so_con_thuong?, gia_con_them?, them_app_phan_tram?}
-      tt_gia_han {hv, so_thang? | den_ngay?, ghi_chu?}     gia hạn tay
-      tt_mien {hv, mien, ghi_chu?}                 miễn phí cho một người học
+      tt_cau_hinh {gia_thang?, gia_nam?, gia_app_thang?, gia_app_nam?, dung_thu_ngay?, an_han_ngay?, giam?, bat?, so_con_thuong?, gia_con_them?, them_app_phan_tram?}
+      tt_gia_han {hv(phụ huynh), so_thang? | den_ngay?, ghi_chu?}     gia hạn tay gói gia đình
+      tt_mien {hv(phụ huynh hoặc con), mien, ghi_chu?}   miễn phí cho cả nhà (hv = phụ huynh) hoặc một con
       tt_lop_tra {ma, bat}                         cờ «trả qua lớp / miễn phí» của lớp
       tt_kich_hoat {ma, ghi_chu?}                  chấp nhận đơn thiếu tiền
       tt_gan_gd {id, ma}                           gắn giao dịch không khớp vào đơn
@@ -605,13 +686,13 @@ async def xu_ly_admin(a, m: dict):
     text = ""
     try:
         if loai == "tt_cau_hinh":
-            ghi_cau_hinh({k: m[k] for k in ("gia_thang", "dung_thu_ngay", "an_han_ngay", "giam", "bat",
+            ghi_cau_hinh({k: m[k] for k in ("gia_thang", "gia_nam", "gia_app_thang", "gia_app_nam", "dung_thu_ngay", "an_han_ngay", "giam", "bat",
                                             "so_con_thuong", "gia_con_them", "them_app_phan_tram") if k in m})
             text = "Đã lưu cấu hình thu tiền."
         elif loai == "tt_gia_han":
             g = cong_han(str(m.get("hv", "")), int(m.get("so_thang") or 0), str(m.get("den_ngay") or ""),
                          nguon="quan_tri", ghi_chu=str(m.get("ghi_chu") or ""))
-            text = f"Đã gia hạn {kho.ten_hv(g['hv'])} tới {g['han']}."
+            text = f"Đã gia hạn gói gia đình {kho.ten_hv(g['hv'])} tới {g['han']}."
         elif loai == "tt_mien":
             dat_mien(str(m.get("hv", "")), bool(m.get("mien")), str(m.get("ghi_chu") or ""))
             text = "Đã cập nhật miễn phí."
