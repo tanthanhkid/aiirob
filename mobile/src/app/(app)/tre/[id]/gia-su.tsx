@@ -71,7 +71,7 @@ export default function GiaSu() {
                 {!con ? <Rob ten={i === ds.length - 1 ? "chi" : "hoc"} co={44} /> : null}
                 <Pressable disabled={!x.loi} onPress={() => { setThem((y) => y.filter((z) => z !== x)); gui(x.noiDung); }}
                   accessibilityRole={x.loi ? "button" : "text"} accessibilityHint={x.loi ? "Gửi lại" : undefined}
-                  style={[{ maxWidth: "80%", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
+                  style={[{ maxWidth: "80%", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 24 },
                     con ? { backgroundColor: x.loi ? M.loiSoft : M.chinh, borderBottomRightRadius: 4, opacity: x.tam ? 0.7 : 1 }
                       : { backgroundColor: M.the, borderWidth: 1, borderColor: M.vien, borderBottomLeftRadius: 4 }]}>
                   <Chu co={16} mau={con && !x.loi ? M.tren : M.chu} style={{ lineHeight: 24 }}>{x.noiDung}</Chu>
@@ -80,7 +80,8 @@ export default function GiaSu() {
               </Animated.View>
             );
           })}
-          {dang ? <Chu co={14} mau={M.chu3} style={{ marginLeft: 40 }}>Rob đang nghĩ…</Chu> : null}
+          {/* thẳng mép chữ bong bóng của Rob: avatar 44 + gap 8 (căn quang học #7) */}
+          {dang ? <Chu co={14} mau={M.chu3} style={{ marginLeft: 52 }}>Rob đang nghĩ…</Chu> : null}
           {loiGui ? <BaoLoi loi={loiGui.message} /> : null}
           {loiGui?.ma === "het_luot" && !tt?.premium ? <Nut chu="Xem gói Premium" bam={() => router.push("/goi")} /> : null}
           {d && !ds.length ? (
