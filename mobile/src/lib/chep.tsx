@@ -1,4 +1,4 @@
-// Chép một chạm (câu học, địa chỉ MCP) — sau khi chép đổi chữ nút 2 giây cho phụ huynh biết đã chép.
+// Chép một chạm (câu học cho ChatGPT/Claude — đường phụ, địa chỉ máy chủ) — sau khi chép đổi chữ nút 2 giây cho phụ huynh biết đã chép.
 import { useState } from "react";
 import { Share, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
@@ -14,7 +14,7 @@ export function NutChep({ chu, nhan, hien, chiaSe }: { chu: string; nhan: string
         </View>
       ) : null}
       <Nut
-        ic={da ? "tick" : "chep"} chu={da ? "Đã chép — dán vào trợ lý AI" : nhan}
+        ic={da ? "tick" : "chep"} chu={da ? "Đã chép — dán vào ChatGPT/Claude" : nhan}
         bam={async () => { await Clipboard.setStringAsync(chu); setDa(true); setTimeout(() => setDa(false), 2000); }}
       />
       {chiaSe ? <Nut loai="nhat" ic="gui" chu="Gửi sang máy con" bam={() => Share.share({ message: chu })} /> : null}

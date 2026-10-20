@@ -1,7 +1,8 @@
 # App di động phụ huynh AiiRob (`mobile/`)
 
-Phụ huynh dùng app di động (Expo, React Native) cùng web `/phu-huynh`. App chỉ là cửa vào: học vẫn diễn ra trong ChatGPT/Claude
-của phụ huynh qua MCP. Máy chủ **không gọi AI nào** (xem CLAUDE.md, mục «Từ 08/10»).
+Phụ huynh dùng app di động (Expo, React Native) cùng web `/phu-huynh`. **Từ 20/10/2026 con học NGAY TRONG APP** (trang Học +
+gia sư Rob, đặc tả `docs/HOC-TRONG-APP.md`); học trong ChatGPT/Claude qua MCP vẫn giữ nhưng là tuỳ chọn phụ ("Học cùng ChatGPT/Claude").
+Máy chủ gọi AI ở hai chỗ: gia sư trong app (`gia_su.py`, giả lập khi thiếu khoá) và AI nhận xét tuần (`ai_danh_gia.py`, Premium).
 
 ## API (`api_m.py`, đường `/api/m/*`)
 
@@ -14,9 +15,10 @@ Gắn trong `server.py` cùng nhóm `/phu-huynh` (chỉ chạy khi có `BASE_URL
 | Tài khoản | `GET toi` · `POST dang-xuat` · `POST xoa-tai-khoan {dongY:true}` |
 | Gia đình, con | `GET gia-dinh` · `POST con {ten}` · `POST con/:id/khoa {ma}` · `POST con/:id/lop {maLop}` |
 | Gói | `GET goi` · `POST goi/iap` (chưa bật, 503 `chua_bat`) |
+| Học trong app | `GET con/:id/hoc` · `POST con/:id/hoc/tra-loi {nodeId, checkpointId?, traLoi \| boQua \| xongNgay \| hocLai}` · `POST con/:id/hoc/hoi {noiDung}` · `GET con/:id/hoc/hoi` — xem `docs/HOC-TRONG-APP.md` |
 
 Hình dạng trả về:
-- `cau-hinh` → `{oauth:["google","facebook"], thuTien, web, mcp}`. `oauth` = nhà nào đã có env (cùng luật `dang_nhap_mxh.bat`).
+- `cau-hinh` → `{oauth:["google","facebook"], thuTien, web, mcp, aiDanhGia, giaSu:{bat, giaLap}}`. `oauth` = nhà nào đã có env (cùng luật `dang_nhap_mxh.bat`).
 - `dang-nhap`, `dang-ky`, `oauth/doi` → `{token, moi, ph:{id, ten, tenDangNhap}}` (`moi` = tài khoản vừa tạo).
 - `toi` → `{ph, ketNoi:{daKetNoi, client}, soCon}`. `ketNoi` = đã nối trợ lý AI chưa (như màn onboard).
 - `gia-dinh` → `{con:[{id, ten, lop:[{ma,ten}], chon, hien, khoa:[KHOA], lanCuoi, cauHoc, goi}]}`;
@@ -81,10 +83,13 @@ Google/Facebook qua `/dang-nhap/{nha}?ve=app` + PKCE). Scheme `aiirob`, bundle/p
 | Màn | Đường | Gọi API |
 |---|---|---|
 | Chào, đăng nhập, đăng ký | `(khach)/*` | `dang-nhap`, `dang-ky`, `oauth/doi` |
-| Các con (tab) | `/` | `gia-dinh` — thẻ mỗi con: khoá đang học, ngày x/y, chép câu học |
-| Kết nối AI (tab) | `/ket-noi` | `toi` — các bước ChatGPT/Claude cùng câu chữ `trang_onboard.CONG_CU`, chép địa chỉ MCP + câu chào |
+| Các con (tab) | `/` | `gia-dinh` — thẻ mỗi con: khoá đang học, ngày x/y, điểm thưởng, CTA chính «… học ngay» |
+| Học (tab) | `/hoc` | `gia-dinh` — "Hôm nay ai học?": chạm tên con → trang học |
+| Trang học | `/con/:id/hoc` | `con/:id/hoc`, `con/:id/hoc/tra-loi` — bài nói / kiến thức / gói, mascot theo trạng thái, điểm thưởng |
+| Hỏi Rob | `/con/:id/gia-su` | `con/:id/hoc/hoi` (GET lịch sử, POST hỏi) |
+| Học cùng ChatGPT/Claude (phụ) | `/ket-noi` | `toi` — mở từ Cài đặt / hồ sơ con; các bước ChatGPT/Claude cùng câu chữ `trang_onboard.CONG_CU` |
 | Cài đặt (tab) | `/cai-dat` | `toi` |
-| Hồ sơ con | `/con/:id` | vòng ngày x/y, câu học (chép + chia sẻ sang máy con), đã học, nhập mã lớp → `con/:id/lop` |
+| Hồ sơ con | `/con/:id` | vòng ngày x/y, nút Học ngay, câu học ChatGPT/Claude (gập, tuỳ chọn), đã học, nhập mã lớp → `con/:id/lop` |
 | Chọn khoá | `/con/:id/khoa` | `con/:id/khoa` |
 | Thêm con (modal) | `/them-con` | `con` — nhận "Na, Bin" |
 | Gói | `/goi` | `goi`; chưa thu tiền thì chỉ báo miễn phí. Apple 3.1.1: trong app không link ra web trả tiền |
@@ -115,7 +120,7 @@ Màn **Hỗ trợ** kiểu iMessage (`mobile/src/app/(app)/ho-tro.tsx`): bong b�
 |---|---|---|
 | `paywall` | rời màn gói khi đang thu tiền mà chưa có gói, hoặc mua lỗi → nút "Hỏi AiiLab về gói" | 1 lần / 3 ngày |
 | `y_kien` | khoảnh khắc vui (thêm con, chọn khoá, vào lớp) đủ 3 lần → "Anh/chị thấy AiiRob dùng ổn không?" 👍/👎. 👍 → cảm ơn + nút đánh giá App Store/Google Play; 👎 → giữ trong chat hỏi khó ở đâu | 60 ngày chưa hỏi, 180 ngày từ lần trả lời |
-| `onboarding` | dòng "Cần giúp kết nối? Chat với AiiLab" ở tab Kết nối AI khi chưa kết nối | — |
+| `onboarding` | dòng "Cần giúp? Chat với AiiLab" ở màn Học cùng ChatGPT/Claude khi chưa kết nối | — |
 | `cai_dat`, `nut_noi` | dòng Hỗ trợ ở Cài đặt, nút nổi mascot ở các tab (chấm đỏ = AiiLab đã trả lời chưa xem, hỏi 30 giây/lần) | — |
 
 Tin chào của kịch bản chỉ hiện trên app; máy chủ ghi nó (vai `tu_dong`) cùng lúc với câu trả lời đầu của phụ huynh — hộp thư không có rác.

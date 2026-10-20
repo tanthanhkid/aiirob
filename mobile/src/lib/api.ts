@@ -51,15 +51,50 @@ export async function goi<T = any>(duong: string, body?: unknown): Promise<T> {
 // ------------------------------------------------------------------ kiểu dữ liệu (khớp api_m.py)
 export type PhuHuynh = { id: string; ten: string; tenDangNhap: string };
 export type PhienMoi = { token: string; moi: boolean; ph: PhuHuynh };
-export type CauHinh = { oauth: ("google" | "facebook")[]; thuTien: boolean; web: string; mcp: string; aiDanhGia?: boolean };
+export type CauHinh = {
+  oauth: ("google" | "facebook")[]; thuTien: boolean; web: string; mcp: string; aiDanhGia?: boolean;
+  /** Gia sư AI trong trang học (gia_su.py). `giaLap` = máy chủ chưa có khoá AI, trả lời mẫu. */
+  giaSu?: { bat: boolean; giaLap: boolean };
+};
 /** AI nhận xét tuần (chỉ Premium, máy chủ gọi AI — ai_danh_gia.py). */
 export type DanhGia = { tuan: string; vanBan: string; model: string; luc: string; luotCon: number; moi: boolean };
 export type Khoa = { ma: string; ten: string; ngay: number; soNgay: number; daHoc: boolean; xong: boolean; lanCuoi: string };
 export type Con = {
   id: string; ten: string; lop: { ma: string; ten: string }[]; chon: string | null; hien: Khoa | null; khoa: Khoa[];
-  lanCuoi: string; cauHoc: string | null; goi: unknown;
+  lanCuoi: string; cauHoc: string | null; goi: unknown; diemThuong?: number;
 };
 export type Toi = { ph: PhuHuynh; ketNoi: { daKetNoi: boolean; client: string | null }; soCon: number };
+
+// ------------------------------------------------------------------ học ngay trong app (hoc_app.py) — đáp án không bao giờ về máy
+export type LuaChon = { id: string; noiDung: string };
+export type DiemKiem = {
+  id: string; loai: "trac_nghiem" | "tinh_so" | "sap_xep" | "ghep_cap" | "dien_cho_trong"; de: string; daDat: boolean;
+  nhieuDapAn?: boolean; luaChon?: LuaChon[]; donVi?: string; muc?: LuaChon[]; trai?: LuaChon[]; phai?: LuaChon[];
+};
+export type BuocNoi = {
+  loai: "noi"; nodeId: string; viTri: number; tong: number; giaiDoan: string; tenGiaiDoan: string; vai: string;
+  tinhHuong: string; loiRob: string; mauCau: string; tuMoi: { noiDung: string; nghia: string }[];
+  buoi: { so: number; tong: number }; daSai: number;
+};
+export type BuocKienThuc = {
+  loai: "kien_thuc"; nodeId: string; viTri: number; tong: number; ten: string; mucTieuHoc: string; lang: string;
+  kienThuc: LuaChon[]; thuatNgu: { goc: string; dich: string }[]; diemKiem: DiemKiem[]; daDat: string[];
+};
+export type BuocGoi = { loai: "goi"; nodeId: string; viTri: number; tong: number; ten: string; loiRob: string };
+export type Buoc = BuocNoi | BuocKienThuc | BuocGoi;
+export type KhoaHoc = { ma: string; ten: string; loai: Buoc["loai"]; ngay: number; soNgay: number };
+export type LuotGiaSu = { luotCon: number; luotThang: number; premium: boolean; giaLap: boolean };
+export type Hoc = {
+  con: { id: string; ten: string }; khoa: KhoaHoc | null; buoc: Buoc | null; xongKhoa: boolean; hetHan: boolean;
+  diemThuong: number; giaSu: LuotGiaSu;
+};
+export type KetQua = {
+  dung: boolean; diem: number; ganDung: boolean; goiY: string | null; moiNoiLai: string | null; khen: string | null;
+  giaiThich: string | null; xongBuoi: boolean; xongKhoa: boolean; ket: string | null; boQuaDuoc: boolean;
+  diemThuong: { cong: number; tong: number }; nutKe: Buoc | null; khoa: KhoaHoc | null;
+};
+export type TinGiaSu = { vai: "con" | "rob"; noiDung: string; luc: string; giaLap: boolean };
+export type TraLoiGiaSu = LuotGiaSu & { traLoi: string; tin: TinGiaSu[] };
 
 // ------------------------------------------------------------------ hiển thị
 export function truoc(d: string | null | undefined) {

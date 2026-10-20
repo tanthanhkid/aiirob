@@ -1,0 +1,134 @@
+# Học ngay trong app AiiRob
+
+Thanh 20/10/2026 21:1x: *"Đường học qua ChatGPT plugin/MCP khó bán → xây trang học ngay trong app phụ huynh AiiRob. Đường
+ChatGPT/MCP vẫn giữ nhưng thành phụ; trọng tâm là học trong app."*
+
+## Luồng
+
+Phụ huynh mở app → tab **Học** ("Hôm nay ai học?") hoặc nút **«Na học ngay»** trên thẻ con → trang học `con/[id]/hoc` → con
+làm bài, gặp khó thì **Hỏi Rob** (`con/[id]/gia-su`). Chưa chọn khoá thì trang học mời chọn khoá; gói hết hạn thì mời xem gói
+(tiến độ giữ nguyên). Học cùng ChatGPT/Claude còn ở Cài đặt và mục gập "Học cùng ChatGPT/Claude" trong hồ sơ con.
+
+Tiến độ **dùng chung** với đường MCP: cùng tệp `td/<con>__<khoá>.json`, lượt ghi `cach: "app"`. Học trong app rồi mở ChatGPT
+học tiếp (và ngược lại) vẫn đúng chỗ; buổi trong app lệch `nut_i` thì tự dựng lại.
+
+## Ba loại khoá
+
+| Loại (`hoc_app.loai_cua`) | Con làm gì | Chấm |
+|---|---|---|
+| `noi` — khoá luyện nói (giáo trình nút) | đọc tình huống + câu mẫu, gõ câu con nói | `loi_day`/`khuon_buoi` như MCP; sai ≥2 lần thì được "Bỏ qua" |
+| `kien_thuc` — khoá kiến thức (Tài chính…) | đọc ý chính, làm từng điểm kiểm: chọn, gõ số, điền chữ, xếp thứ tự, ghép cặp | `mcp_hoc._nop` → `cham_kt.cham` (cùng cửa với tool MCP) |
+| `goi` — gói giáo trình (prompt theo ngày) | trò chuyện với Rob theo bài ngày đó, rồi bấm "Xong buổi hôm nay" | phải hỏi Rob ≥1 lần trong ngày đó mới ghi xong (`goi_prompt.ghi_ket_qua`) |
+
+Đáp án **không bao giờ rời máy chủ**: bước gửi app chỉ có đề + lựa chọn (test `test_khoa_kien_thuc_khong_lo_dap_an_cham_va_diem`).
+
+**Điểm thưởng** (`diem_thuong/<con>.json`): +10 câu đúng ngay lần đầu, +5 đúng sau khi sai, +50 xong buổi/phần/ngày. Hiện ở trang
+học (đếm lên + "+N" bật ra), thẻ con, tab Học; API `gia-dinh` có `diemThuong`.
+
+## API (`api_m.py`)
+
+| Đường | Vào | Ra |
+|---|---|---|
+| `GET con/:id/hoc` | — | `{con, khoa:{ma,ten,loai,ngay,soNgay}\|null, buoc, xongKhoa, hetHan, diemThuong, giaSu:{luotCon,luotThang,premium,giaLap}}` |
+| `POST con/:id/hoc/tra-loi` | `{nodeId, checkpointId?, traLoi}` · `{nodeId, boQua:true}` · `{nodeId, xongNgay:true}` · `{hocLai:true}` | `{dung, diem, ganDung, goiY, khen, giaiThich, xongBuoi, xongKhoa, boQuaDuoc, diemThuong:{cong,tong}, nutKe, khoa}` |
+| `POST con/:id/hoc/hoi` | `{noiDung}` (≤500 ký tự) | `{traLoi, luotCon, luotThang, giaLap, tin}` |
+| `GET con/:id/hoc/hoi` | — | `{tin:[{vai:"con"\|"rob", noiDung, luc, giaLap}], luotCon, luotThang, premium, giaLap}` |
+| `GET cau-hinh` | — | thêm `giaSu:{bat:true, giaLap}` |
+
+Lỗi: `chua_chon_khoa` 409, `lech_buoc` 409 (app đang ở bước cũ), `chua_bo_qua_duoc` 409, `chua_hoc` 409 (gói: chưa hỏi Rob),
+`het_luot` 429, `het_han` 402, `ai_loi` 502, `khong_thay` 404 (con nhà khác — cửa `kho.con_cua`).
+
+Định dạng `traLoi` kiến thức (theo `cham_kt.cham`): trắc nghiệm = id hoặc `[id]`; tính số/điền chữ = chuỗi; xếp thứ tự = `[id…]`;
+ghép cặp = `{idTrái: idPhải}`.
+
+## Gia sư Rob (`gia_su.py`) — máy chủ gọi LLM
+
+- **System prompt** dựng từ bài hiện tại (tình huống, câu mẫu, từ mới / ý chính, đề điểm kiểm — không đáp án / bài của ngày), xưng
+  hô theo `xung_ho` của khoá, luật an toàn trẻ 8–15 (không nội dung xấu, không hỏi thông tin cá nhân, buồn/bị bắt nạt → nói với bố
+  mẹ), tối đa 4 câu, không nói đáp án. Gửi kèm 8 tin gần nhất.
+- **Không gửi tên thật của con**: tên trong câu con gõ và lịch sử bị thay bằng cách gọi (`_an_ten`). Câu trả lời lỡ chứa đáp án
+  (số / chữ điền không có trong đề) thì thay bằng gợi ý chung (`lo_dap_an`).
+- **Giả lập** khi thiếu `LLM_API_KEY`: trả lời mẫu dựng từ bài, `giaLap:true`, chi phí ghi 0 — đủ để thử trọn luồng trên TestFlight.
+- **Lượt**: tính theo GIA ĐÌNH (chủ tài khoản) mỗi tháng giờ VN: free `GIA_SU_LUOT_FREE`=20, Premium `GIA_SU_LUOT_PREMIUM`=300
+  (Premium = `ai_danh_gia.la_premium`, cùng gói gia đình `thu_tien`). Hết → 429 `het_luot`, app mời xem gói Premium. Lỗi gọi AI
+  không trừ lượt.
+- **Log chi phí** mỗi lượt: `gia_su_log/<chủ>__<YYYY-MM>.json` `{tong:{n,vao,ra,usd}, luot:[{luc,con,khoa,provider,model,vao,ra,usd,gia_lap}]}`.
+
+### Provider và chi phí ước tính
+
+Một lượt ≈ 2.000 token vào (luật + bài + 8 tin) và ≈ 200 token ra. Giá niêm yết theo hiểu biết đến 06/2026 — kiểm lại trang giá
+trước khi đặt khoá; sai thì đặt `LLM_GIA_VAO`/`LLM_GIA_RA` để log đúng. Tỉ giá ~26.000đ/USD.
+
+| `LLM_PROVIDER` · `LLM_MODEL` | USD/1M vào–ra | Một lượt | Free 20 lượt/tháng | Premium 300 lượt/tháng |
+|---|---|---|---|---|
+| **gemini · gemini-2.5-flash-lite** (mặc định, đề xuất) | 0,10 – 0,40 | ~0,00028 USD ≈ 7đ | ≈ 150đ | ≈ 2.200đ |
+| gemini · gemini-2.5-flash | 0,30 – 2,50 | ~0,0011 USD ≈ 29đ | ≈ 570đ | ≈ 8.600đ |
+| openai · gpt-4o-mini (hoặc API tương thích qua `LLM_BASE_URL`) | 0,15 – 0,60 | ~0,00042 USD ≈ 11đ | ≈ 220đ | ≈ 3.300đ |
+| anthropic · claude-haiku-4-5 | 1 – 5 | ~0,003 USD ≈ 78đ | ≈ 1.600đ | ≈ 23.400đ |
+
+### Env cần đặt trên Vercel (không ghi vào repo, không tự tạo khoá)
+
+| Biến | Bắt buộc | Mặc định |
+|---|---|---|
+| `LLM_API_KEY` | để bật gia sư thật (thiếu = giả lập) | — |
+| `LLM_PROVIDER` | không | `gemini` (`anthropic`, `openai`) |
+| `LLM_MODEL` | không | theo provider (bảng trên) |
+| `LLM_BASE_URL` | chỉ `openai` qua cổng khác | `https://api.openai.com/v1` |
+| `LLM_GIA_VAO`, `LLM_GIA_RA` | không | bảng `gia_su.GIA` |
+| `GIA_SU_LUOT_FREE`, `GIA_SU_LUOT_PREMIUM` | không | 20, 300 |
+
+AI nhận xét tuần (`ai_danh_gia.py`) dùng bộ env RIÊNG `AI_API_KEY`/`AI_PROVIDER`/`AI_MODEL` — có thể đặt cùng một khoá.
+
+## Màn hình (`mobile/`)
+
+| Màn | Tệp | Ghi chú |
+|---|---|---|
+| Tab Học | `(app)/(tab)/hoc.tsx` | thay tab "Kết nối AI"; danh sách con, chạm → trang học (chưa có khoá → chọn khoá) |
+| Trang học | `(app)/con/[id]/hoc.tsx` | đầu: khoá + vị trí + điểm; thanh tiến độ; Rob + bong bóng lời Rob; bài; thẻ phản hồi; "Chưa hiểu? Hỏi Rob"; nút đáy duy nhất |
+| Ô làm bài | `lib/bai-tap.tsx` | `NutTo` (≥56, bo 16, spring 0.97), trắc nghiệm một/nhiều, gõ số/chữ, xếp thứ tự, ghép cặp |
+| Hỏi Rob | `(app)/con/[id]/gia-su.tsx` | bong bóng như màn Hỗ trợ, gợi ý câu hỏi khi trống, lượt còn, hết lượt → Premium |
+| Học cùng ChatGPT/Claude | `(app)/ket-noi.tsx` | dời khỏi tab, mở từ Cài đặt và hồ sơ con |
+
+Mascot theo việc Rob làm: đang dạy `hoc` (bài nói/gói) / `chi` (kiến thức), đúng `xong`, xong phần/khoá `sao`, sai `trong-loi`
+(sai lần 2+ `nghi`), đang chờ máy chủ `cho`, không có bài/hết hạn `ngu`. Chỉ ảnh Gemini có sẵn (`lib/anh-gemini.ts`), đổi tư thế bằng
+`ZoomIn.springify()`.
+
+## Checklist 25 mục (`docs/UI-FOUNDATIONS.md`) — trang học, Hỏi Rob, tab Học, ô làm bài
+
+Đo bằng đọc mã (chưa chạy simulator theo luật máy 16 GB). Đ = đạt, M = một phần, — = không áp dụng.
+
+| # | Mục | KQ | Số đo / ghi chú |
+|---|---|---|---|
+| 1 | Thang chữ | Đ | chỉ 12/14/16/20/24; thân bài 16, chú thích 12 |
+| 2 | Line-height | Đ | thân 16/24 (1.5), tiêu đề 20/28 (1.4), câu mẫu 20/28; `Chu` mặc định 1.4 nên dấu không cắt |
+| 3 | Độ dài dòng | M | máy 375pt − 2×16 ≈ 40–45 ký tự/dòng ở cỡ 16 (dưới 45 một chút); RN không có `balance` |
+| 4 | tabular-nums | Đ | điểm thưởng, "xong x/y", số thứ tự xếp, lượt còn |
+| 5 | Khoảng cách | Đ | gap 4/8/12/16, padding màn 16 (`Man`), thẻ 16 |
+| 6 | Một CTA chính | Đ | nút đáy duy nhất (Trả lời / Tiếp / Học với Rob / Học lại); "Xong buổi hôm nay", "Bỏ qua" là nút viền |
+| 7 | Nhấn bằng đậm/màu | Đ | nhãn 12 xám `chu3`, giá trị đậm 16–20 |
+| 8 | Token màu | Đ | chỉ `M.*`; `#fff` cho chữ trên nền chính như kit |
+| 9 | Tương phản | Đ | trắng/chính 4,86; chữ phản hồi đổi sang `chu` (xanh/đỏ chỉ ở viền+icon vì `ok`/`okSoft` 3,83, `loi`/`loiSoft` 3,59); `chu3`/nền 4,76 |
+| 10 | Không chỉ màu | Đ | đúng/sai có icon ✓/✗ + chữ "Đúng rồi/Chưa đúng" + viền trái 4px |
+| 11 | Biểu mẫu | M | ô gõ có `accessibilityLabel` + placeholder, lỗi `BaoLoi` (role alert) dưới; không có nhãn chữ hiện trên ô gõ câu (đề nằm ngay trên) |
+| 12 | Chiều cao control | M | nút trẻ 56, ô gõ 56, ô chat 48; nút kit `Nut` 52 (ngoài thang 48) |
+| 13 | Vùng chạm | Đ | nút trả lời/lựa chọn ≥56 + `hitSlop` 4, cách nhau 8; nút gửi chat 48 |
+| 14 | Modal/sheet | — | không dùng modal; Back của stack |
+| 15 | Focus / role | M | `accessibilityRole/Label/State` đủ cho nút, progressbar, live region phản hồi; chưa thử Tab bàn phím ngoài |
+| 16 | Hai kênh + 4 trạng thái | Đ | tải (`DangTai`), lỗi (+ Thử lại), trống (chưa khoá / hết hạn / chat trống có gợi ý), dữ liệu; mất mạng → `mat_mang` qua `BaoLoi` |
+| 17 | Phản hồi nhấn | M | `NutTo` spring 0.97 + mờ 0.85; không haptic (không thêm thư viện `expo-haptics`) |
+| 18 | Spring, không setTimeout | Đ | `withSpring` (nút), `ZoomIn.springify()` (mascot, +N), `FadeInDown` 200ms; không setTimeout trong màn mới |
+| 19 | Reduce-motion | Đ | `useReducedMotion` tắt nhún nút; Reanimated layout animation theo cài đặt hệ thống; không nhấp nháy |
+| 20 | Kéo/vuốt | — | không có cử chỉ kéo (xếp thứ tự dùng chạm, hợp trẻ hơn) |
+| 21 | Bo góc | Đ | 16 (nút, ô, bong bóng), 20 (thẻ kit), 12 (câu mẫu), 999 (pill) |
+| 22 | Độ cao lớp | Đ | chỉ bóng của kit (`The`, `Nut` chính); không z-index riêng; chưa có dark mode (cả app chưa có) |
+| 23 | Ảnh | Đ | mascot PNG Gemini cục bộ `contentFit="contain"`, ẩn khỏi trợ năng; ảnh thiếu thì `Rob` không vẽ |
+| 24 | Căn quang học | M | icon + chữ căn giữa hàng; chưa đo baseline trên máy thật |
+| 25 | Máy thật / 320pt / chữ 200% | — | chưa chạy (luật: không simulator trên máy 16 GB) — việc của lượt TestFlight |
+
+## Còn thiếu / rủi ro
+
+- Chưa chạy trên máy thật / TestFlight; kiểu đường dẫn `typedRoutes` không được kiểm trong worktree (thiếu `.expo/types`).
+- Bài nói chỉ GÕ (chưa ghi âm/nhận giọng trong app); chấm khớp chuỗi như MCP.
+- Giả lập khi chưa có khoá: câu trả lời mẫu, không thật sự hiểu câu hỏi.
+- Bảng giá token là ước tính — kiểm lại trước khi bật khoá.
+- Gia sư cho gói giáo trình chỉ dựa trên văn bản ngày; gói rất dài bị cắt bớt khi đưa vào prompt.

@@ -39,8 +39,8 @@ const CHU = {
     camOn: "Cảm ơn anh/chị! Nếu thấy hữu ích, anh/chị dành 10 giây đánh giá 5 sao giúp AiiLab nhé — các phụ huynh khác sẽ dễ tìm thấy app hơn.",
     tiepChuaOn: "AiiLab xin lỗi vì trải nghiệm chưa tốt. Anh/chị gặp khó ở đâu ạ? AiiLab đọc và sửa sớm nhất.",
     danhGia: Platform.OS === "ios" ? "Đánh giá trên App Store" : "Đánh giá trên Google Play",
-    onboarding: "Cần giúp kết nối AiiRob với AI hoặc chọn khoá cho con? Anh/chị nhắn ở đây, AiiLab hướng dẫn từng bước.",
-    canGiup: "Cần giúp kết nối? Chat với AiiLab", hoiGoi: "Hỏi AiiLab về gói",
+    onboarding: "Cần giúp chọn khoá cho con hay cho con bắt đầu học? Anh/chị nhắn ở đây, AiiLab hướng dẫn từng bước.",
+    canGiup: "Cần giúp? Chat với AiiLab", hoiGoi: "Hỏi AiiLab về gói",
   },
   en: {
     tieu: "Support", phu: "AiiLab usually replies the same day", nhap: "Message AiiLab…", gui: "Send",
@@ -52,8 +52,8 @@ const CHU = {
     camOn: "Thank you! If it helps your family, please take 10 seconds to rate us 5 stars — it helps other parents find the app.",
     tiepChuaOn: "Sorry it isn't working well yet. What went wrong? AiiLab will look into it right away.",
     danhGia: Platform.OS === "ios" ? "Rate on the App Store" : "Rate on Google Play",
-    onboarding: "Need help connecting AiiRob to your AI or picking a course? Message us here and AiiLab will guide you step by step.",
-    canGiup: "Need help connecting? Chat with AiiLab", hoiGoi: "Ask AiiLab about plans",
+    onboarding: "Need help picking a course or getting your child started? Message us here and AiiLab will guide you step by step.",
+    canGiup: "Need help? Chat with AiiLab", hoiGoi: "Ask AiiLab about plans",
   },
 } as const;
 export const T = CHU[NGON_NGU];

@@ -61,7 +61,7 @@ def test_dang_ky_toi_them_con_gia_dinh_chon_khoa_lop(ung_dung):
         g = c.get("/api/m/gia-dinh", headers=_h(tok)).json()["con"]
         assert [x["ten"] for x in g] == ["Na", "Bin"]
         na = g[0]
-        assert set(na) == {"id", "ten", "lop", "chon", "hien", "khoa", "lanCuoi", "cauHoc", "goi"}
+        assert set(na) == {"id", "ten", "lop", "chon", "hien", "khoa", "lanCuoi", "cauHoc", "goi", "diemThuong"}
         assert na["hien"] is None and na["cauHoc"] is None and na["goi"] is None and na["lop"] == []
         assert {k["ma"] for k in na["khoa"]} >= {"EN-T", "EN-KS"}
         assert set(na["khoa"][0]) == {"ma", "ten", "ngay", "soNgay", "daHoc", "xong", "lanCuoi"}

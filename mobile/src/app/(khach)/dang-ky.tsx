@@ -20,7 +20,7 @@ export default function DangKy() {
       <BaoLoi loi={loi} />
       <Nut chu="Tạo tài khoản" dangChay={dangChay} tat={!ten || !dd || mk.length < 6} bam={gui} />
       <MXH />
-      <Chu co={12} mau={M.chu3} style={{ textAlign: "center" }}>Dành cho phụ huynh. Con học trong trợ lý AI của gia đình.</Chu>
+      <Chu co={12} mau={M.chu3} style={{ textAlign: "center" }}>Dành cho phụ huynh. Con học ngay trong app, bằng hồ sơ riêng.</Chu>
       <Nut loai="nhat" chu="Điều khoản và quyền riêng tư" bam={() => Linking.openURL(`${GOC}/dieu-khoan`)} />
     </Man>
   );
