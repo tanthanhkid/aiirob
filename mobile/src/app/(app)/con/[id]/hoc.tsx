@@ -8,7 +8,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { goi, type Buoc, type BuocKienThuc, type BuocNoi, type Hoc, type KetQua } from "@/lib/api";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { khiVui } from "@/lib/ho-tro";
-import { BaoLoi, Chu, DangTai, Icon, M, Man, Nhan, Nut, Rob, The, TrongRong, useDemLen, useLam, useTai, type LinhVat } from "@/lib/ui";
+import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, Rob, The, useDemLen, useLam, useTai, type LinhVat } from "@/lib/ui";
 
 const cung = (a: Buoc | null, b: Buoc | null) => !!a && !!b && a.nodeId === b.nodeId && a.viTri === b.viTri;
 
@@ -67,13 +67,15 @@ export default function HocNgay() {
         <Stack.Screen options={{ title: tieu }} />
         {d.hetHan ? (
           <>
-            <TrongRong lv="ngu" chu="Gói học đã hết hạn. Tiến độ của con vẫn được giữ nguyên — gia hạn là học tiếp được ngay." />
-            <Nut chu="Xem gói học" bam={() => router.push("/goi")} />
+            <Canh canh="canh-trong" tuThe="ngu" tieu="Gói học đã hết hạn" loi="Tiến độ của con vẫn được giữ nguyên — gia hạn là học tiếp được ngay.">
+              <Nut chu="Xem gói học" bam={() => router.push("/goi")} />
+            </Canh>
           </>
         ) : (
           <>
-            <TrongRong lv="ngu" chu={`${d.con.ten} chưa có khoá để học. Chọn một khoá trước nhé.`} />
-            <Nut chu="Chọn khoá" bam={() => router.push(`/con/${id}/khoa`)} />
+            <Canh canh="canh-trong" tuThe="ngu" tieu={`${d.con.ten} chưa có khoá`} loi="Chọn một khoá là Rob bắt đầu dạy ngay.">
+              <Nut chu="Chọn khoá" bam={() => router.push(`/con/${id}/khoa`)} />
+            </Canh>
           </>
         )}
       </Man>
@@ -125,12 +127,8 @@ export default function HocNgay() {
         </View>
 
         {/* mascot + lời Rob */}
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-          <Animated.View key={lv} entering={ZoomIn.springify().damping(14)}><Rob ten={lv} co={88} /></Animated.View>
-          <View style={{ flex: 1, backgroundColor: M.the, borderRadius: 16, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: M.vien, padding: 12 }}>
-            <Chu co={16} style={{ lineHeight: 24 }}>{loiRob(d, buoc, kq, ke)}</Chu>
-          </View>
-        </View>
+        <Canh key={lv} canh={kq ? undefined : "canh-hoc"} tuThe={lv}
+          tieu={kq ? (kq.dung ? "Đúng rồi!" : "Gần được rồi!") : ke ? "Giỏi lắm!" : "Rob nè!"} loi={loiRob(d, buoc, kq, ke)} />
 
         <BaoLoi loi={loiGui} />
         {kq ? <PhanHoi kq={kq} /> : null}

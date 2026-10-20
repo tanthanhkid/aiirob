@@ -15,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import SVG from "./svg.json";
 import { LoiApi } from "./api";
 import { anhLinhVat, clipLinhVat, type ClipLinhVat, type LinhVat } from "./linh-vat";
+import { ANH } from "./anh-gemini";
 
 export type { LinhVat };
 
@@ -49,6 +50,43 @@ export function Rob({ ten, clip, co = 72 }: { ten?: LinhVat; clip?: ClipLinhVat;
     <Animated.View style={st} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Image source={nguon} style={{ width: co, height: co }} contentFit="contain" autoplay={!giam} />
     </Animated.View>
+  );
+}
+
+/**
+ * CẢNH đầu màn (docs/MASCOT-STYLE.md): mascot đang làm đúng việc của màn, thông điệp nằm trong bong bóng thoại của mascot,
+ * mascot tràn mép dưới chồng lên thẻ kế tiếp. Có ảnh cảnh `canh-*` (Gemini, khung 3:2, nửa trái trống) thì dùng cả cảnh;
+ * chưa có thì dùng ảnh tư thế `tuThe`. Không vẽ nhân vật bằng code.
+ */
+export function Canh({ canh, tuThe, tieu, loi, children, mau = M.chinhSoft }: {
+  canh?: string; tuThe?: LinhVat; tieu: string; loi?: string; children?: ReactNode; mau?: string;
+}) {
+  const nguon = (canh && ANH[canh]) || anhLinhVat(tuThe);
+  const laCanh = !!(canh && ANH[canh]);
+  const giam = useReducedMotion();
+  const y = useSharedValue(giam ? 0 : 12);
+  useEffect(() => { if (!giam) y.value = withSpring(0, { damping: 14, stiffness: 160 }); }, [giam, y]);
+  const st = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  return (
+    <View style={{ marginBottom: 8 }}>
+      <View style={{ zIndex: 2 }}>
+      <View style={{ backgroundColor: mau, borderRadius: 24, minHeight: 176, paddingVertical: 16, paddingLeft: 16, paddingRight: laCanh ? "42%" : 140, justifyContent: "center" }}>
+        <View style={{ backgroundColor: M.the, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, gap: 4, zIndex: 3 }}>
+          <Chu kieu="b" co={20} style={{ lineHeight: 26 }}>{tieu}</Chu>
+          {loi ? <Chu co={14} mau={M.chu2} style={{ lineHeight: 20 }}>{loi}</Chu> : null}
+          {/* đuôi bong bóng chỉ về phía mascot */}
+          <View style={{ position: "absolute", right: -8, bottom: 20, width: 16, height: 16, backgroundColor: M.the, transform: [{ rotate: "45deg" }], borderRadius: 4 }} />
+        </View>
+      </View>
+      {nguon !== undefined ? (
+        <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          style={[{ position: "absolute", zIndex: 2 }, laCanh ? { right: -8, bottom: -28, width: "62%", aspectRatio: 1.5 } : { right: -4, bottom: -28, width: 168, height: 168 }, st]}>
+          <Image source={nguon} style={{ width: "100%", height: "100%" }} contentFit="contain" />
+        </Animated.View>
+      ) : null}
+      </View>
+      {children ? <View style={{ marginTop: 8, zIndex: 1 }}>{children}</View> : null}
+    </View>
   );
 }
 
