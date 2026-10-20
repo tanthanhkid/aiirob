@@ -1309,8 +1309,9 @@ def chuyen_hv() -> list[dict]:
 # Dữ liệu của MỘT người học nằm rải ở các thư mục khoá theo ID — chuyển người học cũ sang hồ sơ con là chuyển đúng các
 # thư mục này, xoá người học test cũng xoá đúng các thư mục này.
 
-DL_THEO_HV = ("khoa_chon", "xep_loai", "quyen", "tt_goi")          # <thư mục>/<id>.json
-DL_THEO_HV_BAI = ("tien_do", "con_tro")                            # <thư mục>/<id>__<bài>.json
+# Học trong app (20/10): điểm thưởng (hoc_app) và lịch sử hỏi gia sư Rob (gia_su) cũng là dữ liệu của con — xoá/chuyển cùng.
+DL_THEO_HV = ("khoa_chon", "xep_loai", "quyen", "tt_goi", "diem_thuong")          # <thư mục>/<id>.json
+DL_THEO_HV_BAI = ("tien_do", "con_tro", "gia_su_hoi")                            # <thư mục>/<id>__<bài>.json
 
 
 def _tep_cua_hv(hv: str) -> list[pathlib.Path]:
