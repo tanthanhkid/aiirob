@@ -28,7 +28,7 @@ export default function ChonKhoa() {
           <Pressable key={k.ma} disabled={dangChay} accessibilityRole="button" accessibilityState={{ selected: dang }}
             onPress={() => { setDangGhi(k.ma); lam(async () => { await goi(`con/${id}/khoa`, { ma: k.ma }); khiVui(); if (router.canGoBack()) router.back(); else router.replace(`/tre/${id}`); }); }}
             style={({ pressed }) => pressed && { opacity: 0.7 }}>
-            <The thu={i} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 12, borderColor: dang ? M.chinh : M.vien, borderWidth: dang ? 2 : 1 }}>
+            <The thu={i} style={{ paddingVertical: 16, flexDirection: "row", alignItems: "center", gap: 12, borderColor: dang ? M.chinh : M.vien, borderWidth: dang ? 2 : 1 }}>
               <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: dang ? M.chinh : M.chinhSoft, alignItems: "center", justifyContent: "center" }}>
                 {dangChay && dangGhi === k.ma ? <ActivityIndicator color={dang ? M.tren : M.chinh} />
                   : dang ? <Icon ten="tick" mau={M.tren} /> : <Chu kieu="b" mau={M.chinhDam}>{k.ten.charAt(0).toUpperCase()}</Chu>}

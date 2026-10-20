@@ -182,8 +182,10 @@ export function useDemLen(n: number, ms = 600) {
   return ms ? x : n;
 }
 
-export function Chu({ children, kieu = "r", co = 15, mau = M.chu, style }: { children: ReactNode; kieu?: keyof typeof F; co?: number; mau?: string; style?: object }) {
-  return <Text style={[{ fontFamily: F[kieu], fontSize: co, color: mau, lineHeight: Math.round(co * 1.4) }, style]}>{children}</Text>;
+/** Thân bài 16 (UI-FOUNDATIONS #1). Line-height theo cỡ (#2): ≤16 → 1.5 (dấu tiếng Việt không bị cắt), 20 → 1.4, ≥24 → 1.25. */
+export function Chu({ children, kieu = "r", co = 16, mau = M.chu, style }: { children: ReactNode; kieu?: keyof typeof F; co?: number; mau?: string; style?: object }) {
+  const lh = Math.round(co * (co >= 24 ? 1.25 : co >= 20 ? 1.4 : 1.5));
+  return <Text style={[{ fontFamily: F[kieu], fontSize: co, color: mau, lineHeight: lh }, style]}>{children}</Text>;
 }
 
 /** Khung một màn: tiêu đề + mascot, nội dung cuộn, kéo xuống để tải lại, nút chính dính đáy. */
@@ -199,8 +201,8 @@ export function Man({
   const dau = tieu ? (lv || canh ? <Canh canh={canh} tuThe={lv} tieu={tieu} loi={phu} /> : (
     <View style={s.dau}>
       <View style={{ flex: 1 }}>
-        <Chu kieu="b" co={26}>{tieu}</Chu>
-        {phu ? <Chu mau={M.chu3} co={14} style={{ marginTop: 2 }}>{phu}</Chu> : null}
+        <Chu kieu="b" co={24}>{tieu}</Chu>
+        {phu ? <Chu mau={M.chu3} co={14} style={{ marginTop: 4 }}>{phu}</Chu> : null}
       </View>
     </View>
   )) : null;
@@ -234,7 +236,7 @@ export function Dong({
       {ic ? <View style={[s.bieu, { backgroundColor: chon ? M.chinhSoft : M.xamSoft }]}><Icon ten={ic} mau={mauIc ?? (chon ? M.chinh : M.chu2)} /></View> : null}
       <View style={{ flex: 1 }}>
         <Chu kieu="sb">{tieu}</Chu>
-        {phu ? <Chu co={13} mau={M.chu3}>{phu}</Chu> : null}
+        {phu ? <Chu co={14} mau={M.chu3}>{phu}</Chu> : null}
       </View>
       {phai ?? (chon ? <Icon ten="tick" mau={M.chinh} co={18} /> : bam ? <Icon ten="phai" mau={M.chu3} co={18} /> : null)}
     </View>
@@ -278,7 +280,7 @@ export function Nut({
 
 export function ONhap({ nhan, ...p }: TextInputProps & { nhan: string }) {
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 8 }}>
       <Chu kieu="m" co={14} mau={M.chu2}>{nhan}</Chu>
       <TextInput placeholderTextColor={M.chu3} style={s.o} accessibilityLabel={nhan} {...p} />
     </View>
@@ -295,7 +297,7 @@ export const Avt = ({ ten, mau, co = 44 }: { ten: string; mau: string; co?: numb
 
 export const Nhan = ({ chu, loai = "ok" }: { chu: string; loai?: "ok" | "canh" | "loi" | "xam" }) => {
   const [n, c] = { ok: [M.chinhSoft, M.chinhDam], canh: [M.canhSoft, M.canh], loi: [M.loiSoft, M.loi], xam: [M.xamSoft, M.chu2] }[loai];
-  return <View style={{ backgroundColor: n, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: "flex-start" }}><Chu kieu="sb" co={12} mau={c} style={{ fontVariant: ["tabular-nums"] }}>{chu}</Chu></View>;
+  return <View style={{ backgroundColor: n, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, alignSelf: "flex-start" }}><Chu kieu="sb" co={12} mau={c} style={{ fontVariant: ["tabular-nums"] }}>{chu}</Chu></View>;
 };
 
 export const BaoLoi = ({ loi }: { loi?: string | null }) =>
@@ -307,7 +309,7 @@ export const BaoLoi = ({ loi }: { loi?: string | null }) =>
     </View>
   ) : null;
 
-export const Nhom = ({ tieu }: { tieu: string }) => <Chu kieu="sb" co={13} mau={M.chu3} style={{ marginTop: 6, textTransform: "uppercase", letterSpacing: 0.4 }}>{tieu}</Chu>;
+export const Nhom = ({ tieu }: { tieu: string }) => <Chu kieu="sb" co={14} mau={M.chu3} style={{ marginTop: 8, textTransform: "uppercase", letterSpacing: 0.4 }}>{tieu}</Chu>;
 
 export function TrongRong({ chu, lv = "trong-loi", canh, children }: { chu: string; lv?: LinhVat; clip?: ClipLinhVat; canh?: string; children?: ReactNode }) {
   // Câu đầu làm tiêu đề bong bóng, phần còn lại là lời mời hành động.
@@ -321,8 +323,8 @@ export function BatTat({ chu, phu, gia, doi }: { chu: string; phu?: string; gia:
   return (
     // Chạm cả hàng (cả chữ) cũng bật/tắt; trình đọc màn hình đọc một khối "công tắc, <chữ>, bật/tắt".
     <Pressable onPress={() => doi(!gia)} accessibilityRole="switch" accessibilityLabel={chu} accessibilityHint={phu}
-      accessibilityState={{ checked: gia }} style={({ pressed }) => [s.dong, { paddingVertical: 10 }, pressed && { opacity: 0.7 }]}>
-      <View style={{ flex: 1 }}><Chu kieu="sb">{chu}</Chu>{phu ? <Chu co={13} mau={M.chu3}>{phu}</Chu> : null}</View>
+      accessibilityState={{ checked: gia }} style={({ pressed }) => [s.dong, { paddingVertical: 12 }, pressed && { opacity: 0.7 }]}>
+      <View style={{ flex: 1 }}><Chu kieu="sb">{chu}</Chu>{phu ? <Chu co={14} mau={M.chu3}>{phu}</Chu> : null}</View>
       <Switch value={gia} onValueChange={doi} trackColor={{ true: M.chinhSang, false: M.vienO }} thumbColor={M.tren}
         importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
     </Pressable>
@@ -394,7 +396,7 @@ export function useLam() {
   return { dangChay, loi, lam, setLoi };
 }
 
-export const DangTai = () => <View style={{ padding: 40 }}><ActivityIndicator color={M.chinh} /></View>;
+export const DangTai = () => <View style={{ padding: 48 }}><ActivityIndicator color={M.chinh} /></View>;
 
 /** Tải hỏng: báo lỗi + Thử lại (đừng chỉ báo lỗi rồi bỏ đó — UI-FOUNDATIONS #16). */
 export const LoiThuLai = ({ loi, tai }: { loi?: string | null; tai: () => void }) =>
@@ -418,18 +420,18 @@ const s = StyleSheet.create({
   than: { padding: 16, gap: 12, paddingBottom: 96 },
   dau: { flexDirection: "row", alignItems: "flex-end", gap: 8, marginBottom: 4 },
   the: {
-    backgroundColor: M.the, borderRadius: 20, borderWidth: 1, borderColor: M.vien, paddingHorizontal: 16,
+    backgroundColor: M.the, borderRadius: 24, borderWidth: 1, borderColor: M.vien, paddingHorizontal: 16,
     shadowColor: M.chu, shadowOpacity: 0.04, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1,
   },
   dong: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, minHeight: 56 },
   dongVien: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: M.vien2 },
-  bieu: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  nut: { minHeight: 52, borderRadius: 999, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
+  bieu: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  nut: { minHeight: 52, borderRadius: 999, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 },
   nutBong: { shadowColor: M.chinh, shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
-  o: { borderWidth: 1, borderColor: M.vienO, borderRadius: 12, paddingHorizontal: 14, minHeight: 48, fontSize: 16, fontFamily: F.r, color: M.chu, backgroundColor: M.the },
-  day: { padding: 16, paddingTop: 10, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: M.vien2, backgroundColor: M.nen },
-  loi: { backgroundColor: M.loiSoft, borderRadius: 10, padding: 12 },
+  o: { borderWidth: 1, borderColor: M.vienO, borderRadius: 12, paddingHorizontal: 16, minHeight: 48, fontSize: 16, fontFamily: F.r, color: M.chu, backgroundColor: M.the },
+  day: { padding: 16, paddingTop: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: M.vien2, backgroundColor: M.nen },
+  loi: { backgroundColor: M.loiSoft, borderRadius: 12, padding: 12 },
   chonMot: { flexDirection: "row", backgroundColor: M.xamSoft, borderRadius: 12, padding: 4, gap: 4 },
-  chonO: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  chonO: { flex: 1, minHeight: 40, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   chonOChon: { backgroundColor: M.the, borderWidth: 1, borderColor: M.vien2 },
 });

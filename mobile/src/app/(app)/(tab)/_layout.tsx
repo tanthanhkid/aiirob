@@ -12,7 +12,7 @@ export default function Tab() {
     <View style={{ flex: 1 }}>
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: M.chinh, tabBarInactiveTintColor: M.chu3, tabBarLabelStyle: { fontFamily: F.m, fontSize: 11 },
+        tabBarActiveTintColor: M.chinh, tabBarInactiveTintColor: M.chu3, tabBarLabelStyle: { fontFamily: F.m, fontSize: 12 },
         headerShown: false, sceneStyle: { backgroundColor: M.nen }, tabBarStyle: { backgroundColor: M.the, borderTopColor: M.vien },
       }}
     >
