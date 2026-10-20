@@ -33,13 +33,14 @@ LIEN_HE = ('AiiLab — 76 Cách Mạng, phường Phú Thọ Hoà, TP.HCM · Hot
 # Sửa hành vi lưu dữ liệu thì sửa cả ở đây (test_nop_kho.py kiểm đủ các mục).
 QUYEN_RIENG_TU = _khung("Quyền riêng tư", """
 <h1>Quyền riêng tư của AiiRob</h1>
-<p class="phu">Áp dụng cho trang web AiiRob (aiirob.aiilab.vn) và ứng dụng AiiRob trong các ứng dụng trò chuyện AI (ChatGPT, Claude). Do AiiLab vận hành. Cập nhật 18/10/2026.</p>
+<p class="phu">Áp dụng cho trang web AiiRob (aiirob.aiilab.vn), app AiiRob trên điện thoại/máy tính bảng, và ứng dụng AiiRob trong các ứng dụng trò chuyện AI (ChatGPT, Claude). Do AiiLab vận hành. Cập nhật 20/10/2026.</p>
 <h2>Dữ liệu chúng tôi thu</h2>
 <ul>
 <li><b>Tài khoản phụ huynh</b>: tên hiển thị, <b>email hoặc số điện thoại</b> dùng để đăng nhập, <b>bản băm</b> của mật khẩu (không lưu mật khẩu gốc). Đăng nhập bằng Google hoặc Facebook: chúng tôi nhận mã định danh tài khoản, tên và email từ Google/Facebook (không nhận mật khẩu, không đăng gì thay bạn).</li>
 <li><b>Tên gọi các con</b> phụ huynh tự thêm (không cần họ tên đầy đủ). Con không có tài khoản, không đăng nhập; chúng tôi không hỏi tuổi, ngày sinh, trường, ảnh hay thông tin liên lạc của con.</li>
 <li>Tài khoản giáo viên: tên hiển thị, tên đăng nhập và bản băm mật khẩu.</li>
 <li><b>Tiến độ học</b>: khoá đang chọn, phần đang học, câu/điểm kiểm đã đạt hoặc chưa đạt, câu trả lời được nộp để chấm, nhận xét buổi học do trợ lý AI gửi, ngôn ngữ hay học.</li>
+<li><b>Hỏi gia sư Rob trong app</b>: tối đa 60 tin gần nhất con hỏi Rob và Rob trả lời, theo từng khoá — để Rob nhớ đang nói gì; điểm thưởng của con; và nhật ký mỗi lượt hỏi (thời điểm, khoá, số token, chi phí — không chứa nội dung câu hỏi).</li>
 <li><b>Trang học</b> trợ lý AI dựng trong buổi học, và nội dung người học gửi khi bấm «Báo nội dung sai» — để người soạn khoá kiểm tra.</li>
 <li><b>Kết nối</b>: tên ứng dụng AI đã kết nối (vd ChatGPT, Claude) và thời điểm kết nối gần nhất — để trang hướng dẫn báo «đã kết nối».</li>
 <li><b>Bảo vệ đăng nhập</b>: bộ đếm lần nhập sai theo <b>bản băm</b> địa chỉ IP, tự xoá sau tối đa 1 giờ. Không dùng để theo dõi hay lập hồ sơ hành vi.</li>
@@ -47,7 +48,7 @@ QUYEN_RIENG_TU = _khung("Quyền riêng tư", """
 </ul>
 <h2>Chúng tôi không thu</h2>
 <ul>
-<li>Nội dung cuộc trò chuyện của bạn với trợ lý AI. Ứng dụng AI chỉ gửi cho AiiRob những gì từng công cụ cần (tên khoá, phần đang học, câu trả lời để chấm, trang học); AiiRob không đọc hay dựng lại lịch sử trò chuyện.</li>
+<li>Nội dung cuộc trò chuyện của bạn trong ChatGPT hay Claude. Ứng dụng AI chỉ gửi cho AiiRob những gì từng công cụ cần (tên khoá, phần đang học, câu trả lời để chấm, trang học); AiiRob không đọc hay dựng lại lịch sử trò chuyện.</li>
 <li>Mật khẩu, mã OTP hay khoá truy cập qua công cụ của ứng dụng AI — đăng nhập chỉ diễn ra trên trang đăng nhập của AiiRob.</li>
 <li>Vị trí chính xác, số giấy tờ tuỳ thân, thông tin thẻ thanh toán, thông tin sức khoẻ hay tài chính cá nhân. Khoá y tế và tài chính dạy kiến thức chung; đừng nhập số liệu của chính bạn.</li>
 <li>Quảng cáo, bán hay chia sẻ dữ liệu cho bên quảng cáo.</li>
@@ -59,6 +60,7 @@ QUYEN_RIENG_TU = _khung("Quyền riêng tư", """
 <li><b>Vercel</b> (máy chủ) và <b>Upstash Redis</b> (cơ sở dữ liệu) đặt tại Singapore — lưu và xử lý thay AiiLab.</li>
 <li><b>Google / Facebook</b> — chỉ khi bạn chọn đăng nhập bằng tài khoản đó.</li>
 <li><b>SePay</b> và ngân hàng nhận tiền — chỉ thông tin giao dịch chuyển khoản, khi thu tiền được bật.</li>
+<li><b>Nhà cung cấp AI của gia sư Rob</b> (Google Gemini, OpenAI hoặc Anthropic, tuỳ cấu hình) — chỉ khi con bấm «Hỏi Rob» trong app: nhận câu con hỏi, nội dung bài đang học và vài tin gần nhất, trong đó tên thật của con đã được thay bằng cách gọi; không nhận email, số điện thoại hay tài khoản của phụ huynh.</li>
 <li><b>Ứng dụng AI bạn kết nối</b> (OpenAI ChatGPT, Anthropic Claude) nhận kết quả của công cụ AiiRob để dạy; họ xử lý theo chính sách riêng của họ.</li>
 <li>Người xem được trong AiiRob: quản trị viên AiiLab; phụ huynh (các con trong tài khoản của mình); giáo viên của lớp mà con được nhập mã lớp hoặc được quản trị gắn vào (tên gọi, tiến độ, báo lỗi).</li>
 </ul>
@@ -75,7 +77,7 @@ QUYEN_RIENG_TU = _khung("Quyền riêng tư", """
 <h2>Liên hệ</h2>
 <p>""" + LIEN_HE + """</p>
 <h2 lang="en">Summary in English</h2>
-<p lang="en">AiiRob (operated by AiiLab, Vietnam) stores: the parent account (display name, email or phone, hashed password; Google/Facebook ID, name and email if you sign in with them), children's first names added by the parent, learning progress and submitted answers, study pages the AI built, content reports, the name of the connected AI app and last connection time, hashed-IP sign-in attempt counters (deleted within 1 hour), and bank-transfer records when paid plans are enabled (payment happens on our website only). We do not collect chat transcripts, passwords or OTP codes through tools, precise location, government IDs, card data, health or personal financial data, and we show no ads. Purpose: running the courses only. Recipients: Vercel and Upstash (hosting, Singapore), Google/Facebook (only for social sign-in), SePay and the receiving bank (only for transfers), and the AI app you connect (ChatGPT, Claude). Retention: until the parent asks for deletion (completed within 30 days). Rights: access, correction, deletion of progress or the whole account, and disconnecting AI apps at any time — contact hotline +84 707 678 469 or facebook.com/aiilab.fanpage. Accounts are created by adults; content suits learners aged 13+, not children under 13.</p>
+<p lang="en">AiiRob (operated by AiiLab, Vietnam) stores: the parent account (display name, email or phone, hashed password; Google/Facebook ID, name and email if you sign in with them), children's first names added by the parent, learning progress and submitted answers, reward points, the last 60 messages per course between the child and the in-app tutor Rob (plus a per-question usage log with tokens and cost, no content), study pages the AI built, content reports, the name of the connected AI app and last connection time, hashed-IP sign-in attempt counters (deleted within 1 hour), and bank-transfer records when paid plans are enabled (payment happens on our website only). We do not collect ChatGPT/Claude chat transcripts, passwords or OTP codes through tools, precise location, government IDs, card data, health or personal financial data, and we show no ads. Purpose: running the courses only. Recipients: Vercel and Upstash (hosting, Singapore), Google/Facebook (only for social sign-in), SePay and the receiving bank (only for transfers), the AI provider behind the in-app tutor (Google Gemini, OpenAI or Anthropic — receives the child's question and lesson context with the child's real name replaced), and the AI app you connect (ChatGPT, Claude). Retention: until the parent asks for deletion (completed within 30 days). Rights: access, correction, deletion of progress or the whole account, and disconnecting AI apps at any time — contact hotline +84 707 678 469 or facebook.com/aiilab.fanpage. Accounts are created by adults; content suits learners aged 13+, not children under 13.</p>
 """)
 
 # Trang THÔNG TIN gói học — đích duy nhất mà công cụ trong ChatGPT/Claude được link tới khi gói hết hạn (luật kho ChatGPT:
