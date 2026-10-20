@@ -128,9 +128,7 @@ nên mở thẳng trang viết đánh giá (`EXPO_PUBLIC_IOS_APP_ID` = mã số 
 (AiiRob thêm `AIICONTROL_URL` nếu khác `https://aiicontrol.aiilab.vn`); chưa đặt thì tab AiiControl báo "chưa nối", AiiControl trả 404.
 Đọc / trả lời / đánh dấu xong (phụ huynh nhắn tiếp thì tự mở lại), lọc Đang mở · Đã xong · Tất cả.
 
-**Trả lời bằng AI**: công tắc + ô tri thức (`knowledge.md` mỗi app, sửa được trong admin, "Dùng bản mặc định" để quay về file) — **mặc định TẮT**.
-Chỉ bật được khi máy chủ có `AI_API_KEY` (+ `AI_PROVIDER=gemini`, Flash-Lite, cùng khoá với AI nhận xét tuần). Bật rồi: AI trả lời khi
-phụ huynh nhắn (không chen vào kịch bản hỏi ý kiến), tối đa 20 tin AI/ngày mỗi hội thoại, nhãn "Trả lời tự động bởi AI". Chưa tạo khoá (Thanh 20/10).
+**Không có trả lời bằng AI** (Thanh 20/10: *"ko cần chức năng trả lời AI"*) — chỉ người của AiiLab trả lời trong hộp thư.
 
 ## Kế hoạch theo cấu trúc AiiSI (bảng trắng Thanh 20/10 17:2x, sửa theo chốt 17:4x)
 

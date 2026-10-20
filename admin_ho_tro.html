@@ -59,22 +59,12 @@
   .moc { text-align: center; color: var(--muted); font-size: 12px; margin: 10px 0; }
   .bb { max-width: 70%; padding: 8px 14px; border-radius: 18px; white-space: pre-wrap; word-wrap: break-word; line-height: 1.45; }
   .bb.ph { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); }
-  .bb.aiilab, .bb.ai, .bb.tu_dong { align-self: flex-end; background: var(--xanh); color: #fff; }
-  .bb.ai { background: #0e7490; }
+  .bb.aiilab, .bb.tu_dong { align-self: flex-end; background: var(--xanh); color: #fff; }
   .bb.tu_dong { background: var(--surface-3); color: var(--ink-2); }
-  .ai-nhan { align-self: flex-end; font-size: 11px; color: var(--muted); }
+  .vai-nhan { align-self: flex-end; font-size: 11px; color: var(--muted); }
   .nhap { display: flex; gap: var(--s2); padding: var(--s3); border-top: 1px solid var(--line); background: var(--surface); }
   .nhap textarea { flex: 1; resize: none; min-height: 44px; max-height: 160px; border: 1px solid var(--line-2); border-radius: 14px; padding: 10px 14px; }
   .loi { color: var(--err-ink); padding: var(--s2) var(--s4); }
-
-  dialog { border: 0; border-radius: var(--r-card); padding: 0; width: min(720px, 94vw); box-shadow: var(--sh-2); }
-  dialog::backdrop { background: rgba(11, 31, 59, .35); }
-  .hop { padding: var(--s5); display: grid; gap: var(--s3); }
-  .hop h3 { margin: 0; }
-  .hop textarea { width: 100%; height: 340px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; border: 1px solid var(--line-2); border-radius: var(--r-ctl); padding: var(--s3); }
-  .cong { display: flex; gap: var(--s3); align-items: center; }
-  .cong input { width: 20px; height: 20px; accent-color: var(--xanh); }
-  .ghi { color: var(--muted); font-size: 13px; }
 
   @media (max-width: 760px) {
     main { grid-template-columns: 1fr; }
@@ -92,7 +82,6 @@
     <button role="tab" data-app="aiicontrol">AiiControl<span class="dem" hidden></span></button>
   </div>
   <span class="gian"></span>
-  <button class="nut" id="moCh">Trả lời bằng AI · tri thức</button>
 </header>
 <main id="man">
   <section class="ds" aria-label="Danh sách hội thoại">
@@ -122,28 +111,11 @@
   </section>
 </main>
 
-<dialog id="hopCh">
-  <form class="hop" method="dialog" id="fCh">
-    <h3>Trả lời bằng AI — <span id="chApp"></span></h3>
-    <label class="cong"><input type="checkbox" id="aiBat"> <b>Trả lời bằng AI</b></label>
-    <div class="ghi" id="aiGhi"></div>
-    <label for="triThuc"><b>Tri thức (knowledge.md)</b> — AI chỉ trả lời trong phạm vi nội dung này.</label>
-    <textarea id="triThuc"></textarea>
-    <div id="loiCh" class="loi" hidden></div>
-    <div class="cong">
-      <button class="nut" value="dong">Đóng</button>
-      <button class="nut" type="button" id="macDinh">Dùng bản mặc định</button>
-      <span class="gian"></span>
-      <button class="nut chinh" type="button" id="luuCh">Lưu</button>
-    </div>
-  </form>
-</dialog>
-
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const TEN_KH = { cai_dat: "Cài đặt", nut_noi: "Nút nổi", paywall: "Bỏ ngang gói", y_kien: "Hỏi ý kiến", onboarding: "Cài đặt ban đầu" };
-const TEN_VAI = { aiilab: "AiiLab", ai: "AI trả lời", tu_dong: "Tin tự động" };
+const TEN_VAI = { aiilab: "AiiLab", tu_dong: "Tin tự động" };
 let app = "aiirob", tt = "mo", dangMo = null, cuoiTin = "";
 
 async function api(duong, body) {
@@ -190,7 +162,7 @@ async function moHt(id) {
       let truoc = 0;
       $("#tin").innerHTML = h.tin.map((t) => {
         const ms = new Date(t.luc).getTime(), moc = ms - truoc > 15 * 60000; truoc = ms;
-        return (moc ? `<div class="moc">${luc(t.luc)}</div>` : "") + (t.vai !== "ph" ? `<div class="ai-nhan">${TEN_VAI[t.vai]}</div>` : "")
+        return (moc ? `<div class="moc">${luc(t.luc)}</div>` : "") + (t.vai !== "ph" ? `<div class="vai-nhan">${TEN_VAI[t.vai]}</div>` : "")
           + `<div class="bb ${t.vai}">${esc(t.noiDung)}</div>`;
       }).join("") || '<div class="trong">Chưa có tin.</div>';
       $("#tin").scrollTop = 1e9;
@@ -223,27 +195,6 @@ $("#oTraLoi").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.m
 $("#nutXong").onclick = async () => {
   try { await api(`hoi-thoai/${encodeURIComponent(dangMo)}/xong`, { xong: !!$("#nutXong").dataset.xong }); await moHt(dangMo); }
   catch (e) { hien($("#loiTin"), e.message); }
-};
-
-// ---------- công tắc AI + tri thức (mỗi app một bộ)
-function veCh(c) {
-  $("#aiBat").checked = c.aiBat; $("#aiBat").disabled = !c.coKhoaAi && !c.aiBat;
-  $("#aiGhi").textContent = c.coKhoaAi ? (c.aiBat ? "AI đang trả lời khi AiiLab chưa trả lời (tối đa 20 tin/ngày mỗi hội thoại)." : "Đang TẮT — chỉ người trả lời.")
-    : "Chưa có AI_API_KEY trên máy chủ nên chưa bật được. Đặt env trên Vercel rồi bật ở đây.";
-  $("#triThuc").value = c.triThuc || "";
-  $("#macDinh").disabled = !c.triThucSua;
-}
-$("#moCh").onclick = async () => {
-  $("#chApp").textContent = app === "aiirob" ? "AiiRob" : "AiiControl"; hien($("#loiCh"), "");
-  try { veCh(await api("cau-hinh")); } catch (e) { hien($("#loiCh"), e.message); }
-  $("#hopCh").showModal();
-};
-$("#luuCh").onclick = async () => {
-  try { veCh(await api("cau-hinh", { aiBat: $("#aiBat").checked, triThuc: $("#triThuc").value })); hien($("#loiCh"), ""); $("#hopCh").close(); }
-  catch (e) { hien($("#loiCh"), e.message); }
-};
-$("#macDinh").onclick = async () => {
-  try { veCh(await api("cau-hinh", { triThuc: null })); } catch (e) { hien($("#loiCh"), e.message); }
 };
 
 taiDs();

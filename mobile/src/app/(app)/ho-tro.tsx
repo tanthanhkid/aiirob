@@ -106,7 +106,7 @@ export default function HoTro() {
             return (
               <View key={x.id}>
                 {moc ? <Chu co={12} mau={M.chu3} style={{ textAlign: "center", marginVertical: 10 }}>{nhanNgay(x.luc)} {gioPhut(x.luc)}</Chu> : null}
-                {!toi && dauNhom ? <Chu co={12} mau={M.chu3} style={{ marginLeft: 40, marginBottom: 2 }}>{x.vai === "ai" ? T.ai : T.aiilab}</Chu> : null}
+                {!toi && dauNhom ? <Chu co={12} mau={M.chu3} style={{ marginLeft: 40, marginBottom: 2 }}>{T.aiilab}</Chu> : null}
                 <Animated.View entering={FadeInDown.duration(220)} style={{ flexDirection: "row", justifyContent: toi ? "flex-end" : "flex-start", alignItems: "flex-end", gap: 6 }}>
                   {!toi ? <View style={{ width: 34 }}>{cuoiNhom ? <Rob ten="chi" co={34} /> : null}</View> : null}
                   <Pressable disabled={!x.loi} onPress={() => gui(x.noiDung, undefined, x.id)}

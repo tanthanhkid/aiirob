@@ -13,9 +13,9 @@ const ANDROID_ID = Constants.expoConfig?.android?.package ?? "vn.aiilab.aiirob";
 /** Mã app trên App Store (số) — có sau khi tạo app record; chưa có thì mở trang tìm kiếm. */
 const IOS_ID = process.env.EXPO_PUBLIC_IOS_APP_ID ?? "";
 
-export type VaiTin = "ph" | "aiilab" | "ai" | "tu_dong";
+export type VaiTin = "ph" | "aiilab" | "tu_dong";
 export type Tin = { id: string; vai: VaiTin; noiDung: string; kichHoat: string | null; luc: string; dangGui?: boolean; loi?: boolean };
-export type HoiThoai = { id: string | null; trangThai: "mo" | "xong"; aiLamViec: boolean; adminXemLuc: string | null; tin: Tin[] };
+export type HoiThoai = { id: string | null; trangThai: "mo" | "xong"; adminXemLuc: string | null; tin: Tin[] };
 export type KichHoat = "cai_dat" | "nut_noi" | "paywall" | "y_kien" | "onboarding";
 
 // ------------------------------------------------------------------ ngôn ngữ
@@ -31,7 +31,7 @@ export const NGON_NGU: "vi" | "en" = /^vi\b|^vi-/i.test(locale) || !/^[a-z]{2}/i
 const CHU = {
   vi: {
     tieu: "Hỗ trợ", phu: "AiiLab thường trả lời trong ngày (8:00–21:00)", nhap: "Nhắn cho AiiLab…", gui: "Gửi",
-    daGui: "Đã gửi", daXem: "Đã xem", dangGui: "Đang gửi…", guiLoi: "Chưa gửi được — chạm để gửi lại", ai: "Trả lời tự động bởi AI",
+    daGui: "Đã gửi", daXem: "Đã xem", dangGui: "Đang gửi…", guiLoi: "Chưa gửi được — chạm để gửi lại",
     aiilab: "AiiLab", xong: "AiiLab đã đánh dấu xong — nhắn tiếp nếu anh/chị cần thêm.", hom: "Hôm nay", qua: "Hôm qua",
     loiChao: `Chào anh/chị 👋 AiiLab có thể giúp gì với ${TEN_APP}?`,
     paywall: "Chưa sẵn sàng? Anh/chị cần hỏi gì về gói Premium không? AiiLab trả lời ngay trong ngày.",
@@ -44,7 +44,7 @@ const CHU = {
   },
   en: {
     tieu: "Support", phu: "AiiLab usually replies the same day", nhap: "Message AiiLab…", gui: "Send",
-    daGui: "Sent", daXem: "Seen", dangGui: "Sending…", guiLoi: "Not sent — tap to retry", ai: "Automatic reply by AI",
+    daGui: "Sent", daXem: "Seen", dangGui: "Sending…", guiLoi: "Not sent — tap to retry",
     aiilab: "AiiLab", xong: "AiiLab marked this as resolved — message again if you need more help.", hom: "Today", qua: "Yesterday",
     loiChao: `Hi 👋 How can AiiLab help you with ${TEN_APP}?`,
     paywall: "Not ready yet? Any questions about Premium? AiiLab replies the same day.",

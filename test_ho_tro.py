@@ -1,4 +1,4 @@
-"""Chat hỗ trợ trong app phụ huynh (ho_tro.py): /api/m/ho-tro* phía app, /admin/ho-tro/api/* hộp thư chung, AI tắt mặc định."""
+"""Chat hỗ trợ trong app phụ huynh (ho_tro.py): /api/m/ho-tro* phía app, /admin/ho-tro/api/* hộp thư chung, không có trả lời AI."""
 import httpx
 
 import ho_tro
@@ -62,33 +62,19 @@ def test_cach_ly_theo_phu_huynh_va_xoa_tai_khoan(ung_dung):
         assert c.get("/admin/ho-tro/api/aiirob/ds").json()["ds"] == []
 
 
-def test_y_kien_co_tiep_thi_ai_khong_chen(ung_dung, monkeypatch):
+def test_y_kien_co_tiep_va_khong_co_tra_loi_ai(ung_dung, monkeypatch):
     monkeypatch.setenv("AI_API_KEY", "khoa-gia")
-    ho_tro.luu_cau_hinh(ai_bat=True)
     goi = []
+    monkeypatch.setattr("ai_danh_gia._goi_ai", lambda p: goi.append(p) or ("AI đây", "m"))
     with _tc(ung_dung) as c:
         h = _h(_dk(c)["token"])
-        monkeypatch.setattr("ai_danh_gia._goi_ai", lambda p: goi.append(p) or ("AI đây", "m"))
         g = c.post("/api/m/ho-tro/gui", headers=h, json={"noiDung": "👍 Ổn lắm", "kichHoat": "y_kien", "chao": "Ổn không?", "tiep": "Cảm ơn!"}).json()
-        assert [t["vai"] for t in g["tin"]] == ["tu_dong", "ph", "tu_dong"] and goi == []
+        assert [t["vai"] for t in g["tin"]] == ["tu_dong", "ph", "tu_dong"]
         g = c.post("/api/m/ho-tro/gui", headers=h, json={"noiDung": "Làm sao thêm con?"}).json()
-        assert [t["vai"] for t in g["tin"]] == ["ph", "ai"] and "AI đây" == g["tin"][1]["noiDung"]
-        assert "Làm sao thêm con?" in goi[0]
-
-
-def test_ai_tat_mac_dinh_va_khong_bat_duoc_khi_thieu_khoa(ung_dung, monkeypatch):
-    monkeypatch.delenv("AI_API_KEY", raising=False)
-    with _tc(ung_dung) as c:
+        assert [t["vai"] for t in g["tin"]] == ["ph"] and goi == []
+        assert "aiLamViec" not in c.get("/api/m/ho-tro", headers=h).json()
         _admin(c)
-        ch = c.get("/admin/ho-tro/api/aiirob/cau-hinh").json()
-        assert ch["aiBat"] is False and ch["coKhoaAi"] is False and "AiiRob" in ch["triThuc"]
-        assert c.post("/admin/ho-tro/api/aiirob/cau-hinh", json={"aiBat": True}).status_code == 409
-        r = c.post("/admin/ho-tro/api/aiirob/cau-hinh", json={"triThuc": "Chỉ trả lời về giá."}).json()
-        assert r["triThuc"] == "Chỉ trả lời về giá." and r["triThucSua"]
-        assert c.post("/admin/ho-tro/api/aiirob/cau-hinh", json={"triThuc": None}).json()["triThucSua"] is False
-        h = _h(_dk(c)["token"])
-        g = c.post("/api/m/ho-tro/gui", headers=h, json={"noiDung": "Xin chào"}).json()
-        assert [t["vai"] for t in g["tin"]] == ["ph"]
+        assert c.get("/admin/ho-tro/api/aiirob/cau-hinh").status_code == 404
 
 
 def test_hop_thu_aiicontrol_qua_proxy(ung_dung, monkeypatch):
