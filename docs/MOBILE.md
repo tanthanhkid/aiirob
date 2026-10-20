@@ -119,7 +119,7 @@ Nguồn: vault `AiiLab/AiiSI — cấu trúc AiiRob và AiiControl (bảng trắ
 | Thu theo số con | Gói tháng tính theo từng con (`thu_tien.py`) | **K2 Gói Premium của gia đình + phụ thu từ con thứ 6**: đổi đơn SePay/IAP sang gói gia đình (Premium) cộng `phu_thu`. Màn Gói hiện "Từ con thứ 6: +25.000đ/con/tháng". Cần anh chốt giá gói Premium (xem CẦN ANH) |
 | Bài học có sẵn (nhiều sản phẩm) | Kho khoá + chọn khoá | Giữ; màn chọn khoá nhóm theo sản phẩm (Tài chính, Tiếng Anh, Tiếng Nhật…) |
 | **Tạo bài học** — chỉ cần mua gói Premium | Chỉ giáo viên soạn qua `/mcp-soan` | **K3**: phụ huynh có Premium được tạo bài cho con qua AI của mình (cổng `/mcp-soan`, quyền chỉ trên khoá của gia đình, không xuất bản ra kho chung). Không Premium → nút "Tạo bài học" dẫn tới màn Gói |
-| AI đánh giá / summary | Chưa có | **K4**: tóm tắt tuần cho từng con (Premium, mục dưới). API `GET con/:id/danh-gia`, thẻ "AI nhận xét tuần" ở hồ sơ con |
+| AI đánh giá / summary | **Đã làm 20/10 (chờ env `AI_API_KEY`)** | **K4**: tóm tắt tuần cho từng con (Premium, mục dưới). API `GET con/:id/danh-gia`, thẻ "AI nhận xét tuần" ở hồ sơ con |
 | Chat support | Cài đặt có link Zalo AiiLab | **K5**: màn "Hỗ trợ" — mở chat Zalo OA AiiLab, kèm mã tài khoản để tư vấn tra nhanh |
 
 Thứ tự đề xuất: K2 → K3 → K4 → K1 → K5. Không bỏ việc đang chạy: TestFlight + ảnh mascot Gemini vẫn đi trước.
@@ -145,3 +145,7 @@ model rẻ, giới hạn lượt mỗi tháng. Mọi phần khác giữ nguyên 
   1.000 gia đình Premium dùng hết lượt: Flash-Lite ≈ 0,4 triệu đ/tháng, Haiku ≈ 4,2 triệu đ/tháng — đều nhỏ so với giá gói.
 - **AiiRob cụ thể:** đầu vào = khoá, ngày x/y, các buổi đã học, câu trả lời đúng/sai đã lưu trong tiến độ. Code ở `ai_danh_gia.py` (mới), gọi bằng
   `httpx` thẳng tới API provider — không dùng SDK, không log header khoá (bài học `x-goog-api-key` lộ log Vercel, CLAUDE.md).
+- **Đã làm (20/10):** Thanh chốt Gemini Flash-Lite, CHƯA tạo khoá. `ai_danh_gia.py` + `GET con/:id/danh-gia` (bản tuần này, tạo nếu chưa có)
+  / `POST {lamMoi:true}` (viết lại, tốn lượt). Lỗi: `chua_bat` 404, `can_premium` 402 (app hiện nút "Xem gói Premium"), `chua_hoc` 409,
+  `het_luot` 429, `ai_loi` 502. Premium = thu tiền chưa bật hoặc gói còn hạn/miễn. Lưu `ai_dg/<con>__<tuần ISO>`, lượt `ai_luot/<chủ>__<tháng>`.
+  App: thẻ "AI nhận xét tuần" ở hồ sơ con, chỉ gọi khi bấm. Test `test_ai_danh_gia.py`. Bật: đặt `AI_API_KEY` (+ `AI_PROVIDER=gemini`) trên Vercel.
