@@ -7,7 +7,7 @@ import { goi, LoiApi, tienDo, truoc, type Con, type DanhGia } from "@/lib/api";
 import { khiVui } from "@/lib/ho-tro";
 import { usePhien } from "@/lib/phien";
 import { NutChep } from "@/lib/chep";
-import { BaoLoi, Chu, DangTai, Dong, M, Man, Nhan, Nhom, Nut, ONhap, The, TrongRong, useLam, useTai, VongDo } from "@/lib/ui";
+import { BaoLoi, Chu, DangTai, Dong, M, Man, Nhan, Nhom, Nut, ONhap, The, useLam, useTai, VongDo } from "@/lib/ui";
 
 /** Chỉ gọi khi phụ huynh bấm (mỗi lần tạo mới tốn một lượt/tháng); trong tuần bấm lại trả bản đã lưu. */
 function AiNhanXet({ id, ten }: { id: string; ten: string }) {
@@ -56,7 +56,7 @@ export default function HoSoCon() {
   const h = c.hien;
   const khac = c.khoa.filter((k) => k.daHoc && k.ma !== c.chon);
   return (
-    <Man tai={tai} dangTai={dangTai} lv={h?.xong ? "sao" : "hoc"} tieu={c.ten} phu={c.lanCuoi ? `Học lần cuối ${truoc(c.lanCuoi)}` : "Chưa học buổi nào"}>
+    <Man tai={tai} dangTai={dangTai} lv={h?.xong ? "sao" : "hoc"} canh={h?.xong ? "canh-diem" : "canh-tien-do"} tieu={c.ten} phu={c.lanCuoi ? `Học lần cuối ${truoc(c.lanCuoi)}` : "Chưa học buổi nào"}>
       {h ? (
         <The thu={0} style={{ paddingVertical: 18, gap: 14 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
@@ -69,7 +69,9 @@ export default function HoSoCon() {
           <Nut chu={h.xong ? "Ôn lại khoá" : "Học ngay"} ic="sach" bam={() => router.push(`/con/${id}/hoc`)} />
         </The>
       ) : (
-        <TrongRong lv="chi" chu={c.khoa.length ? `${c.ten} chưa chọn khoá. Chọn một khoá để bắt đầu.` : "Chưa có khoá. Nhập mã lớp thầy cô đưa, hoặc nhắn AiiLab."} />
+        <The style={{ paddingVertical: 16 }}>
+          <Chu co={16} mau={M.chu2}>{c.khoa.length ? `${c.ten} chưa chọn khoá. Chọn một khoá để bắt đầu.` : "Chưa có khoá. Nhập mã lớp thầy cô đưa, hoặc nhắn AiiLab."}</Chu>
+        </The>
       )}
       {c.khoa.length ? <Nut loai={h ? "vien" : "chinh"} chu={h ? "Đổi khoá" : `Chọn khoá cho ${c.ten}`} bam={() => router.push(`/con/${id}/khoa`)} /> : null}
       {cauHinh?.aiDanhGia ? <AiNhanXet id={c.id} ten={c.ten} /> : null}

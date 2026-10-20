@@ -8,13 +8,14 @@ import { mauCon } from "./index";
 export default function ChonConHoc() {
   const { d, loi, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
   return (
-    <Man tren tieu="Hôm nay ai học?" phu="Chạm tên con rồi đưa máy cho con học cùng Rob." lv="hoc" tai={tai} dangTai={dangTai}>
+    <Man tren tieu="Hôm nay ai học?" phu="Chạm tên con rồi đưa máy cho con học cùng Rob." lv={d && !d.con.length ? undefined : "hoc"} tai={tai} dangTai={dangTai}>
       <BaoLoi loi={loi} />
       {!d && !loi ? <DangTai /> : null}
       {d && !d.con.length ? (
         <>
-          <TrongRong lv="ngu" chu="Chưa có con nào. Thêm tên con để bắt đầu học." />
-          <Nut chu="Thêm con" ic="cong" bam={() => router.push("/them-con")} />
+          <TrongRong lv="ngu" chu="Chưa có con nào. Thêm tên con để bắt đầu học.">
+            <Nut chu="Thêm con" ic="cong" bam={() => router.push("/them-con")} />
+          </TrongRong>
         </>
       ) : null}
       {d?.con.map((c, i) => (

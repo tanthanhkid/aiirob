@@ -6,7 +6,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { goi, LoiApi, type LuotGiaSu, type TinGiaSu, type TraLoiGiaSu } from "@/lib/api";
-import { BaoLoi, Chu, DangTai, F, Icon, M, Nut, Rob, useTai } from "@/lib/ui";
+import { BaoLoi, Canh, Chu, DangTai, F, Icon, M, Nut, Rob, useTai } from "@/lib/ui";
 
 type Dong = TinGiaSu & { tam?: boolean; loi?: boolean };
 const GOI_Y = ["Con chưa hiểu bài này", "Cho con một ví dụ", "Gợi ý cho con bài tập với"];
@@ -52,10 +52,9 @@ export default function GiaSu() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}>
         <ScrollView ref={cuon} contentContainerStyle={{ padding: 16, gap: 8 }} onContentSizeChange={() => cuon.current?.scrollToEnd({ animated: true })}
           keyboardShouldPersistTaps="handled">
-          <View style={{ alignItems: "center", gap: 4, paddingVertical: 8 }}>
-            <Rob ten={dang ? "cho" : loiGui ? "trong-loi" : ds.length ? "chi" : "hoc"} co={96} />
-            <Chu kieu="b" co={20}>Gia sư Rob</Chu>
-            <Chu co={14} mau={M.chu3} style={{ textAlign: "center" }}>Rob giúp con hiểu bài đang học — gợi ý từng bước, không làm hộ.</Chu>
+          <Canh canh={dang || loiGui || ds.length ? undefined : "canh-hoc"} tuThe={dang ? "cho" : loiGui ? "trong-loi" : ds.length ? "chi" : "hoc"}
+            tieu={dang ? "Rob đang nghĩ…" : "Gia sư Rob"} loi="Rob giúp con hiểu bài đang học — gợi ý từng bước, không làm hộ." />
+          <View style={{ alignItems: "center" }}>
             {tt ? (
               <Chu co={12} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>
                 Còn {tt.luotCon}/{tt.luotThang} lượt tháng này{tt.giaLap ? " · bản thử (trả lời mẫu)" : ""}
@@ -69,7 +68,7 @@ export default function GiaSu() {
             return (
               <Animated.View key={`${x.luc}-${i}`} entering={FadeInDown.duration(200)}
                 style={{ flexDirection: "row", justifyContent: con ? "flex-end" : "flex-start", alignItems: "flex-end", gap: 8 }}>
-                {!con ? <Rob ten="chi" co={32} /> : null}
+                {!con ? <Rob ten={i === ds.length - 1 ? "chi" : "hoc"} co={44} /> : null}
                 <Pressable disabled={!x.loi} onPress={() => { setThem((y) => y.filter((z) => z !== x)); gui(x.noiDung); }}
                   accessibilityRole={x.loi ? "button" : "text"} accessibilityHint={x.loi ? "Gửi lại" : undefined}
                   style={[{ maxWidth: "80%", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },

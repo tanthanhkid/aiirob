@@ -27,7 +27,7 @@ export default function CacCon() {
       {!d && !loi ? <DangTai /> : null}
       {d && !d.con.length ? (
         <>
-          <Canh canh="canh-trong" tuThe="nghi" tieu="Rob đang chờ học trò" loi="Thêm tên các con — mỗi con một hồ sơ, khoá và tiến độ riêng.">
+          <Canh giua canh="canh-trong" tuThe="nghi" tieu="Rob đang chờ học trò" loi="Thêm tên các con — mỗi con một hồ sơ, khoá và tiến độ riêng.">
             <Nut chu="Thêm con" ic="cong" bam={() => router.push("/them-con")} />
           </Canh>
         </>

@@ -67,13 +67,13 @@ export default function HocNgay() {
         <Stack.Screen options={{ title: tieu }} />
         {d.hetHan ? (
           <>
-            <Canh canh="canh-trong" tuThe="ngu" tieu="Gói học đã hết hạn" loi="Tiến độ của con vẫn được giữ nguyên — gia hạn là học tiếp được ngay.">
+            <Canh giua canh="canh-trong" tuThe="ngu" tieu="Gói học đã hết hạn" loi="Tiến độ của con vẫn được giữ nguyên — gia hạn là học tiếp được ngay.">
               <Nut chu="Xem gói học" bam={() => router.push("/goi")} />
             </Canh>
           </>
         ) : (
           <>
-            <Canh canh="canh-trong" tuThe="ngu" tieu={`${d.con.ten} chưa có khoá`} loi="Chọn một khoá là Rob bắt đầu dạy ngay.">
+            <Canh giua canh="canh-trong" tuThe="ngu" tieu={`${d.con.ten} chưa có khoá`} loi="Chọn một khoá là Rob bắt đầu dạy ngay.">
               <Nut chu="Chọn khoá" bam={() => router.push(`/con/${id}/khoa`)} />
             </Canh>
           </>

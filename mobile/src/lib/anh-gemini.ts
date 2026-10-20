@@ -1,5 +1,10 @@
 // Tự sinh bởi scripts/tach_nen_gemini.py — đừng sửa tay. Tên → ảnh/clip Gemini đã tách nền.
 export const ANH: Record<string, number> = {
+  "canh-cac-con": require("../../assets/gemini/ra/canh-cac-con.png"),
+  "canh-diem": require("../../assets/gemini/ra/canh-diem.png"),
+  "canh-hoc": require("../../assets/gemini/ra/canh-hoc.png"),
+  "canh-tien-do": require("../../assets/gemini/ra/canh-tien-do.png"),
+  "canh-trong": require("../../assets/gemini/ra/canh-trong.png"),
   "chi": require("../../assets/gemini/ra/chi.png"),
   "cho": require("../../assets/gemini/ra/cho.png"),
   "cung-rua": require("../../assets/gemini/ra/cung-rua.png"),
