@@ -4,6 +4,7 @@
 chỉ qua khi MÁY CHỦ nhận lượt MCP thật của chính tài khoản đó → bước theo vai đo trên dữ liệu thật → xong
 → vào trang chính, đăng nhập lại không phải làm lại."""
 import json
+import re
 
 import pytest
 
@@ -51,7 +52,7 @@ def test_phu_huynh_tu_dang_ky_tren_web_roi_vao_onboard(app):
             assert (await c.get("/phu-huynh")).headers["location"] == "/phu-huynh/bat-dau"
             assert (await c.get("/chon-khoa/bat-dau")).headers["location"] == "/phu-huynh/bat-dau"   # link cũ
             h = (await c.get("/phu-huynh/bat-dau")).text
-            assert "Con dùng trợ lý AI nào?" in h and 'value="claude_code"' not in h
+            assert "Thêm các con" in h and "Con dùng trợ lý AI nào?" not in h      # học trong app: không bắt nối AI
             r = await c.post("/phu-huynh", data={"buoc": "dang_ky", "ten": "Người khác", "dinh_danh": "+84912345678",
                                                  "mat_khau": "matkhau2"})
             assert r.status_code == 400 and "đã có tài khoản" in r.text          # một SĐT một tài khoản
@@ -59,8 +60,9 @@ def test_phu_huynh_tu_dang_ky_tren_web_roi_vao_onboard(app):
 
 
 def test_phu_huynh_them_cac_con_roi_chon_khoa_tung_con(app):
-    """Onboard phụ huynh (Thanh 18/10): kết nối AI trên máy con dùng → thêm các con (nhiều tên một lần) → chọn khoá cho
-    TỪNG con, mỗi con một màn → xong, mỗi con một câu mở buổi học. Phụ huynh không có khoá của riêng mình."""
+    """Onboard phụ huynh (Thanh 20/10: học ngay trong app là đường chính): thêm các con (nhiều tên một lần) → chọn khoá
+    cho TỪNG con, mỗi con một màn → xong, học trong app; ChatGPT/Claude là tuỳ chọn phụ. Không cần lượt MCP nào.
+    Phụ huynh không có khoá của riêng mình."""
     tk = kho.tao_tk("me.na", "matkhau1", "phu_huynh", "Mẹ Na")
 
     async def f():
@@ -72,15 +74,9 @@ def test_phu_huynh_them_cac_con_roi_chon_khoa_tung_con(app):
             # link cũ onboard học viên → onboard phụ huynh
             assert (await c.get("/chon-khoa/bat-dau")).headers["location"] == "/phu-huynh/bat-dau"
             h = (await c.get("/phu-huynh/bat-dau")).text
-            assert "Con dùng trợ lý AI nào?" in h and "Ai sẽ học?" not in h and 'value="claude_code"' not in h
-            await _bam(c, "/phu-huynh/bat-dau", buoc="cong_cu", cc="chatgpt")
-            await _bam(c, "/phu-huynh/bat-dau", buoc="ck_tiep")
-            await _bam(c, "/phu-huynh/bat-dau", buoc="ck_tiep")
-            assert (await _bam(c, "/phu-huynh/bat-dau", buoc="xong")).status_code == 400
-            await goi(c, _tok(tk), "tools/list")
-            assert (await c.get("/phu-huynh/bat-dau/kiem")).json()["ok"] is True
-            h = (await c.get("/phu-huynh/bat-dau")).text
-            assert "Thêm các con" in h and "Na, Bin" in h
+            assert "Thêm các con" in h and "Na, Bin" in h and "Bước 1/" in h
+            assert "Con dùng trợ lý AI nào?" not in h and "Ai sẽ học?" not in h and "Kết nối trợ lý AI" not in h
+            assert (await _bam(c, "/phu-huynh/bat-dau", buoc="xong")).status_code == 400   # chưa có con
             await _bam(c, "/phu-huynh/bat-dau", buoc="them_con", ten="Bé Na, Bin")
             con = kho.ds_ho_so(tk["hv"])
             assert [x["ten"] for x in con] == ["Bé Na", "Bin"]
@@ -94,7 +90,15 @@ def test_phu_huynh_them_cac_con_roi_chon_khoa_tung_con(app):
             assert kho.doc_khoa_chon(con[0]["id"]) == "EN-KS" and kho.doc_khoa_chon(con[1]["id"]) == "EN-T"
             assert not kho.doc_khoa_chon(tk["hv"])
             h = (await c.get("/phu-huynh/bat-dau")).text
+            assert "Xong! Các con học ngay trong app" in h and "tab <b>Học</b>" in h and "Bé Na, Bin" in h
+            # ChatGPT/Claude còn đó nhưng là tuỳ chọn phụ, nằm SAU nút chính. So trên chữ đã bỏ thẻ: tên hãng được
+            # bọc icon (<span class="ic-chu">…ChatGPT</span>) nên chuỗi thô không có trong HTML.
+            chu = re.sub(r"<[^>]+>", "", h)
+            assert "Học cùng ChatGPT/Claude (tuỳ chọn)" in chu
+            assert 'href="/phu-huynh/bat-dau?lai=1"' in h
+            assert chu.index("Vào trang phụ huynh") < chu.index("Học cùng ChatGPT/Claude")
             assert "hôm nay Bé Na học khoá «Khách sạn»" in h and "hôm nay Bin học khoá «Bài thử»" in h
+            assert (await c.get("/phu-huynh/bat-dau/kiem")).json()["ok"] is False   # chưa từng nối MCP — vẫn xong được
             r = await _bam(c, "/phu-huynh/bat-dau", buoc="xong")
             assert r.status_code == 303 and r.headers["location"] == "/phu-huynh"
             h = (await c.get("/phu-huynh")).text
