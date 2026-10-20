@@ -972,7 +972,7 @@ def dat_trang_thai_hv(hv: str, trang_thai: str) -> dict | None:
 # Giới hạn: hồ sơ đang học là MỘT cho cả tài khoản — hai con học cùng lúc trên hai cuộc trò chuyện thì
 # đổi hồ sơ ở bên này là đổi luôn bên kia.
 
-HO_SO_TOI_DA = 6
+HO_SO_TOI_DA = 50                # Thanh 20/10: nhà nhiều con trả phụ thu từ con thứ 6 (thu_tien.phu_thu)
 
 
 def la_phu_huynh(chu) -> bool:

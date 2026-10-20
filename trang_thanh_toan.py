@@ -1,7 +1,7 @@
 """Trang thanh toán `/thanh-toan` + webhook SePay `/api/sepay/webhook` (mô hình ở `thu_tien.py`).
 
-Ai trả: CHỈ phụ huynh, cho từng con (chọn con ở đây, hoặc bấm «Gia hạn» trên thẻ con ở /phu-huynh → `?hv=<id bé>`).
-Từ 18/10 tối không còn tài khoản học viên — mọi tài khoản là phụ huynh. Chưa đủ cấu hình (env SePay, khoá webhook, giá) hoặc công tắc thu tiền đang tắt ⇒ trang ghi
+Ai trả: CHỈ phụ huynh, MỘT gói Premium cho cả gia đình (Thanh 20/10; không chọn con). Từ con thứ 6 thêm phụ thu/con/tháng
+(`thu_tien.phu_thu`). Nút «Gia hạn» trên thẻ con ở /phu-huynh dẫn tới đây. Chưa đủ cấu hình (env SePay, khoá webhook, giá) hoặc công tắc thu tiền đang tắt ⇒ trang ghi
 «sắp mở», không lỗi, không tạo đơn.
 
 Màn đơn `/thanh-toan/don/<MÃ>`: QR VietQR (ảnh từ qr.sepay.vn, trình duyệt tự tải — máy chủ không gọi ra ngoài), số tài
@@ -78,7 +78,7 @@ def khoi_goi(hv: str, ten: str) -> str:
     nut = ""
     if x["trang_thai"] != "mien":
         nut = (f'<a class="nut{"" if x["trang_thai"] == "het_han" else " nut-phu"}" style="margin-top:10px" '
-               f'href="{DUONG}?hv={t._e(hv)}">{"Gia hạn" if x["trang_thai"] != "het_han" else "Gia hạn để học tiếp"} cho {t._e(ten)}</a>')
+               f'href="{DUONG}">{"Gia hạn gói gia đình" if x["trang_thai"] != "het_han" else "Gia hạn gói gia đình để học tiếp"}</a>')
     loi = ('<p class="phu" style="margin:8px 0 0;font-size:14px">Tiến độ vẫn giữ nguyên — gia hạn xong là học tiếp đúng chỗ cũ.</p>'
            if x["trang_thai"] == "het_han" else "")
     return f'<div class="goi-hoc" data-goi="{x["trang_thai"]}" style="margin-top:12px">{pill_goi(x)}{loi}{nut}</div>'
@@ -94,7 +94,7 @@ def _sap_mo(ai: dict | None, ly_do: str = "") -> str:
 
 
 def _chua_dang_nhap() -> str:
-    return t._khung('<h1>Gia hạn gói học</h1><p class="phu">Phụ huynh đăng nhập trước để chọn con và kỳ thanh toán.</p>'
+    return t._khung('<h1>Gia hạn gói gia đình</h1><p class="phu">Phụ huynh đăng nhập trước để chọn kỳ thanh toán.</p>'
                     '<a class="nut" href="/phu-huynh">Đăng nhập phụ huynh</a>', tab="Thanh toán")
 
 
@@ -110,34 +110,41 @@ def _dang_mo() -> tuple[bool, str]:
     return mo, ly_do
 
 
-def trang_chon(ai: dict, hv_chon: str = "", loi: str = "") -> str:
+def dong_phu_thu(c: dict, so_con: int) -> str:
+    """Dòng giải thích phụ thu (luôn hiện; thêm số tiền khi nhà có từ con thứ 6)."""
+    pt = tt.phu_thu(so_con, c)
+    dong = f'Từ con thứ {pt["tu_con"]}: thêm {_tien(pt["gia_con"])}/con/tháng.'
+    if pt["so_con_them"]:
+        dong += (f' Nhà bạn có {so_con} con nên phụ thu {pt["so_con_them"]} con × {_tien(pt["gia_con"])} = '
+                 f'<b>{_tien(pt["tien_thang"])}/tháng</b> (đã tính vào giá bên dưới).')
+    return dong
+
+
+def trang_chon(ai: dict, loi: str = "") -> str:
     c = tt.cau_hinh()
     ds = tt.nguoi_hoc_cua(ai["hv"])
-    ph = kho.la_phu_huynh(ai["hv"])
     if not ds:
         return t._khung('<section class="the">' + gd.trong("Chưa có con nào", "Thêm tên các con ở trang phụ huynh trước, rồi "
-                                                         "gia hạn cho từng con.", hinh="nghi")
+                                                         "mua gói Premium cho cả gia đình.", hinh="nghi")
                         + '<a class="nut" href="/phu-huynh">Về trang phụ huynh</a></section>', tab="Thanh toán")
-    if hv_chon not in {h["id"] for h in ds}:
-        hv_chon = ds[0]["id"]
-    nguoi = "".join(
-        f'<label><input type="radio" name="hv" value="{t._e(h["id"])}"{" checked" if h["id"] == hv_chon else ""}>'
-        f'<span><b>{t._e(h["ten"])}</b><small>{t._e(mo_ta_goi(tt.trang_thai(h["id"], c)))}</small></span></label>' for h in ds)
+    n = len(ds)
     ky = "".join(
         f'<label><input type="radio" name="so_thang" value="{g["so_thang"]}"{" checked" if g["so_thang"] == 1 else ""}>'
-        f'<span><b>{g["so_thang"]} tháng</b><small>{_tien(g["so_tien"])}'
+        f'<span><b>{g["so_thang"]} tháng</b><small>{_tien(tt.tong_don(g["so_thang"], n, c))}'
         + (f'<span class="giam">−{t._e(g["giam"])}%</span>' if g["giam"] else "")
-        + (f' · {_tien(g["so_tien"] // g["so_thang"])}/tháng' if g["so_thang"] > 1 else "") + '</small></span></label>'
+        + (f' · {_tien(tt.tong_don(g["so_thang"], n, c) // g["so_thang"])}/tháng' if g["so_thang"] > 1 else "") + '</small></span></label>'
         for g in tt.bang_gia(c))
+    x = tt.trang_thai_gd(ai["hv"], c)
+    con = ", ".join(t._e(h["ten"]) for h in ds)
     return t._khung(
-        CSS + '<h1>Gia hạn gói học</h1>'
-        f'<p class="phu">Gói tháng cho từng người học, giá {_tien(c["gia_thang"])}/tháng. Đang còn hạn thì thời gian mới cộng '
-        'nối vào sau hạn cũ — không mất ngày nào.</p>' + t._bao(loi)
+        CSS + '<h1>Gia hạn gói Premium gia đình</h1>'
+        f'<p class="phu">Một gói cho cả nhà, giá {_tien(c["gia_thang"])}/tháng'
+        + (f' hoặc {_tien(c["gia_nam"])}/năm' if c.get("gia_nam") else "")
+        + '. Đang còn hạn thì thời gian mới cộng nối vào sau hạn cũ — không mất ngày nào.</p>' + t._bao(loi)
         + f'<form method="post" action="{DUONG}"><input type="hidden" name="buoc" value="tao">'
-        + (f'<fieldset class="ai-hoc"><legend>{"Gia hạn cho con nào?" if ph else "Người học"}</legend>{nguoi}</fieldset>'
-           if ph or len(ds) > 1 else f'<input type="hidden" name="hv" value="{t._e(ds[0]["id"])}">'
-           f'<section class="the" style="margin-top:12px"><b>{t._e(ds[0]["ten"])}</b><div class="so-may">'
-           f'{t._e(mo_ta_goi(tt.trang_thai(ds[0]["id"], c)))}</div></section>')
+        f'<section class="the" style="margin-top:12px"><b>Gói gia đình · {n} con</b><div class="so-may">{con}</div>'
+        f'<div class="so-may">{t._e(mo_ta_goi(x))}</div></section>'
+        f'<p class="phu" style="margin-top:10px">{dong_phu_thu(c, n)}</p>'
         + f'<fieldset><legend>Số tháng</legend><div class="ky">{ky}</div></fieldset>'
         '<button type="submit" data-cho="Đang tạo mã thanh toán…">Tiếp tục — hiện mã QR</button></form>'
         '<p class="ghi">Chuyển khoản qua ứng dụng ngân hàng bằng mã QR VietQR. Tiền về là gói tự kích hoạt sau vài giây.</p>',
@@ -150,21 +157,21 @@ def trang_don(don: dict) -> str:
     ten = t._e(don.get("ten") or kho.ten_hv(don["hv"]))
     ve = "/phu-huynh"
     if k == "da_tra":
-        than = ('<section class="the">' + gd.trong("Đã kích hoạt", f"Gói học của <b>{ten}</b> đã gia hạn"
+        than = ('<section class="the">' + gd.trong("Đã kích hoạt", f"Gói Premium gia đình <b>{ten}</b> đã gia hạn"
                                                 + (f" tới <b>{_dmy(don.get('han_moi', ''))}</b>" if don.get("han_moi") else "")
                                                 + ". Cảm ơn bạn!", hinh="xong")
                 + f'<a class="nut" href="{ve}">Về trang của bạn</a></section>')
         return t._khung(CSS + than, tab="Đã thanh toán")
     if k == "huy":
         return t._khung(CSS + '<section class="the">' + gd.trong("Đơn đã huỷ", "Tạo đơn mới để gia hạn.", hinh="nghi")
-                        + f'<a class="nut" href="{DUONG}?hv={t._e(don["hv"])}">Tạo đơn mới</a></section>', tab="Thanh toán")
+                        + f'<a class="nut" href="{DUONG}">Tạo đơn mới</a></section>', tab="Thanh toán")
     thieu = don["so_tien"] - int(don.get("da_nhan") or 0)
     bao = (f'<div class="loi" role="alert">Đã nhận {_tien(don.get("da_nhan"))} — còn thiếu {_tien(thieu)}. Chuyển thêm phần '
            'còn thiếu với CÙNG nội dung, hoặc gọi hotline để AiiLab xử lý.</div>' if k == "cho_xu_ly" else "")
     tien_ck = thieu if k == "cho_xu_ly" else don["so_tien"]
     qr = ck["qr"].replace(f"amount={don['so_tien']}", f"amount={tien_ck}") if ck.get("qr") else ""
     return t._khung(
-        CSS + f'<h1>Quét mã để thanh toán</h1><p class="phu">Gói {don["so_thang"]} tháng cho <b>{ten}</b>. Mở ứng dụng ngân hàng → '
+        CSS + f'<h1>Quét mã để thanh toán</h1><p class="phu">Gói Premium gia đình {don["so_thang"]} tháng cho <b>{ten}</b>{(" (gồm phụ thu " + _tien(don["phu_thu"]) + " cho " + str(don["so_con"]) + " con)") if don.get("phu_thu") else ""}. Mở ứng dụng ngân hàng → '
         'Quét QR. Số tiền và nội dung đã điền sẵn — <b>đừng sửa nội dung</b>.</p>' + bao
         + (f'<img class="qr" src="{t._e(qr)}" alt="Mã QR VietQR: {_tien(tien_ck)}, nội dung {t._e(don["ma"])}" width="280" height="280">'
            if qr else "")
@@ -189,14 +196,13 @@ async def trang(req: Request):
     if not ai:
         return HTMLResponse(_chua_dang_nhap(), headers=H)
     if req.method == "GET":
-        return HTMLResponse(trang_chon(ai, str(req.query_params.get("hv", ""))), headers=H)
+        return HTMLResponse(trang_chon(ai), headers=H)
     f = await req.form()
-    hv = str(f.get("hv", ""))
     try:
         so_thang = int(str(f.get("so_thang", "1")))
-        don = tt.tao_don(ai["hv"], hv, so_thang)
+        don = tt.tao_don(ai["hv"], so_thang)
     except ValueError as e:
-        return HTMLResponse(trang_chon(ai, hv, str(e)), 400, headers=H)
+        return HTMLResponse(trang_chon(ai, str(e)), 400, headers=H)
     return RedirectResponse(f"{DUONG}/don/{don['ma']}", 303)
 
 
@@ -216,7 +222,7 @@ async def trang_don_get(req: Request):
     if not don:
         return HTMLResponse(t._khung('<section class="the">' + gd.trong("Không thấy đơn này", "Đơn không có, hoặc thuộc tài khoản "
                                                                       "khác. Đăng nhập đúng tài khoản rồi mở lại.", hinh="nghi")
-                                     + f'<a class="nut" href="{DUONG}">Gia hạn gói học</a></section>', tab="Thanh toán"), 404, headers=H)
+                                     + f'<a class="nut" href="{DUONG}">Gia hạn gói gia đình</a></section>', tab="Thanh toán"), 404, headers=H)
     return HTMLResponse(trang_don(don), headers=H)
 
 
