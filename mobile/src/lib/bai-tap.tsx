@@ -20,7 +20,7 @@ export function NutTo({
   const nay = (v: number) => { if (!giam) sc.set(withSpring(v, { damping: 15, stiffness: 400 })); };
   const [nen, chuMau, vien] = {
     chinh: [M.chinh, "#fff", M.chinh], vien: [M.the, M.chu, M.vien2], chon: [M.chinhSoft, M.chinhDam, M.chinh],
-    ok: [M.okSoft, M.ok, M.ok], sai: [M.loiSoft, M.loi, M.loi],
+    ok: [M.okSoft, M.chu, M.ok], sai: [M.loiSoft, M.chu, M.loi],
   }[loai];
   return (
     <Animated.View style={[st, style]}>
@@ -144,7 +144,7 @@ function GhepCap({ trai, phai, gui, dangChay }: { trai: LuaChon[]; phai: LuaChon
         <NutTo key={t.id} loai={dang === t.id ? "chon" : "vien"} bam={() => setDang(dang === t.id ? null : t.id)} nhan={t.noiDung}>
           <View style={{ alignSelf: "stretch", gap: 4 }}>
             <Chu kieu="sb" co={16} mau={dang === t.id ? M.chinhDam : M.chu}>{t.noiDung}</Chu>
-            <Chu co={14} mau={cap[t.id] ? M.ok : M.chu3}>{cap[t.id] ? `→ ${tenPhai(cap[t.id])}` : dang === t.id ? "Giờ chạm ô khớp ở dưới" : "Chưa ghép"}</Chu>
+            <Chu co={14} mau={cap[t.id] ? M.chu2 : M.chu3}>{cap[t.id] ? `→ ${tenPhai(cap[t.id])}` : dang === t.id ? "Giờ chạm ô khớp ở dưới" : "Chưa ghép"}</Chu>
           </View>
         </NutTo>
       ))}

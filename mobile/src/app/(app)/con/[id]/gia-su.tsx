@@ -75,8 +75,8 @@ export default function GiaSu() {
                   style={[{ maxWidth: "80%", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
                     con ? { backgroundColor: x.loi ? M.loiSoft : M.chinh, borderBottomRightRadius: 4, opacity: x.tam ? 0.7 : 1 }
                       : { backgroundColor: M.the, borderWidth: 1, borderColor: M.vien, borderBottomLeftRadius: 4 }]}>
-                  <Chu co={16} mau={con ? (x.loi ? M.loi : "#fff") : M.chu} style={{ lineHeight: 24 }}>{x.noiDung}</Chu>
-                  {x.loi ? <Chu co={12} mau={M.loi}>Chưa gửi được — chạm để gửi lại</Chu> : null}
+                  <Chu co={16} mau={con && !x.loi ? "#fff" : M.chu} style={{ lineHeight: 24 }}>{x.noiDung}</Chu>
+                  {x.loi ? <Chu co={12} mau={M.chu2}>Chưa gửi được — chạm để gửi lại</Chu> : null}
                 </Pressable>
               </Animated.View>
             );

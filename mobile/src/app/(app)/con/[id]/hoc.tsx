@@ -187,11 +187,11 @@ function DiemThuong({ tong, cong, lan }: { tong: number; cong: number; lan: KetQ
       <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: M.canhSoft, borderRadius: 999, paddingHorizontal: 12, minHeight: 32 }}
         accessibilityLabel={`${tong} điểm thưởng`}>
         <Icon ten="sao" mau={M.canh} co={16} />
-        <Chu kieu="b" co={14} mau={M.canh} style={{ fontVariant: ["tabular-nums"] }}>{so}</Chu>
+        <Chu kieu="b" co={14} mau={M.chu} style={{ fontVariant: ["tabular-nums"] }}>{so}</Chu>
       </View>
       {cong > 0 && lan ? (
         <Animated.View key={`${lan.diemThuong.tong}`} entering={ZoomIn.springify().damping(12)}>
-          <Chu kieu="b" co={14} mau={M.ok}>+{cong}</Chu>
+          <Chu kieu="b" co={14} mau={M.chu}>+{cong}</Chu>
         </Animated.View>
       ) : null}
     </View>
@@ -206,7 +206,7 @@ function PhanHoi({ kq }: { kq: KetQua }) {
       accessibilityLiveRegion="polite" accessibilityRole="alert">
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Icon ten={ok ? "tick" : "x"} mau={ok ? M.ok : M.loi} co={20} />
-        <Chu kieu="b" co={16} mau={ok ? M.ok : M.loi}>{ok ? "Đúng rồi" : kq.ganDung ? "Gần đúng rồi" : "Chưa đúng"}</Chu>
+        <Chu kieu="b" co={16} mau={M.chu}>{ok ? "Đúng rồi" : kq.ganDung ? "Gần đúng rồi" : "Chưa đúng"}</Chu>
       </View>
       {kq.giaiThich ? <Chu co={14} mau={M.chu2}>{kq.giaiThich}</Chu> : null}
     </Animated.View>
