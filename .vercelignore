@@ -11,3 +11,4 @@ __pycache__/
 test_*.py
 *.md
 .env*
+mobile/
