@@ -7,8 +7,12 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "vn.aiilab.aiirob.ph"
+      "supportsTablet": false,
+      "bundleIdentifier": "vn.aiilab.aiirob",
+      "buildNumber": "1",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +22,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "vn.aiilab.aiirob.ph"
+      "package": "vn.aiilab.aiirob"
     },
     "web": {
       "favicon": "./assets/favicon.png"
