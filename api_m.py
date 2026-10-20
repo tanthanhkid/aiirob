@@ -1,0 +1,255 @@
+"""API JSON cho APP DI ĐỘNG phụ huynh AiiRob (Expo) — `/api/m/<đường>`. Hợp đồng đầy đủ: docs/MOBILE.md.
+
+Phiên app = token `oauth.ky(ai, "app", 180 ngày)` gửi qua `Authorization: Bearer`. Máy chủ KHÔNG giữ trạng thái phiên: đăng
+xuất là app xoá token; đổi mật khẩu thì token cũ tự hết (dấu `mm` = băm của băm mật khẩu, xem `oauth.dau_tk`).
+Mọi truy cập con đi qua cửa cách ly gia đình của tầng kho (`kho.con_cua` / `kho.ds_ho_so`): con nhà khác = 404.
+Lỗi: `{"error": <mã>, "message": <câu tiếng Việt>}` + mã HTTP đúng. Khoá JSON camelCase. Không gọi nhà cung cấp AI nào.
+"""
+import json
+
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+
+import kho
+import luu_tru
+import oauth
+
+SONG_APP = 180 * 86400
+H = {"Cache-Control": "no-store"}
+
+
+class Loi(Exception):
+    def __init__(self, ma: str, thong_diep: str, http: int = 400):
+        self.ma, self.thong_diep, self.http = ma, thong_diep, http
+
+
+def _json(d, http: int = 200) -> JSONResponse:
+    return JSONResponse(d, http, headers=H)
+
+
+def _tra_loi(e: Loi) -> JSONResponse:
+    return _json({"error": e.ma, "message": e.thong_diep}, e.http)
+
+
+def _ph(tk: dict) -> dict:
+    return {"id": tk["hv"], "ten": kho.ten_hv(tk["hv"]), "tenDangNhap": tk["ten_dang_nhap"]}
+
+
+def _phien(tk: dict, moi: bool) -> dict:
+    ai = {"hv": tk["hv"], "mm": oauth.dau_tk(tk), "tk": tk["ten_dang_nhap"]}
+    return {"token": oauth.ky(oauth.ai_cua(ai), "app", SONG_APP), "moi": moi, "ph": _ph(tk)}
+
+
+def _xac_thuc(req: Request) -> dict:
+    """Bearer → danh tính phụ huynh còn hiệu lực (và đặt danh tính cho tầng kho). Giáo viên ⇒ 403."""
+    h = req.headers.get("authorization", "")
+    tok = h[7:].strip() if h[:7].lower() == "bearer " else ""
+    d = oauth.doc(tok, "app") if tok else None
+    if not d or not oauth.con_hieu_luc(d):
+        raise Loi("chua_dang_nhap", "Phiên đăng nhập đã hết. Đăng nhập lại nhé.", 401)
+    ai = oauth.ai_cua(d)
+    if ai.get("gv") or not ai.get("hv"):
+        raise Loi("giao_vien", "Tài khoản giáo viên dùng trang web /giao-vien", 403)
+    oauth.dat_danh_tinh(ai)
+    return ai
+
+
+async def _body(req: Request) -> dict:
+    if req.method != "POST":
+        return {}
+    try:
+        d = json.loads((await req.body()) or b"{}")
+    except Exception:
+        raise Loi("yeu_cau_sai", "Yêu cầu không đúng định dạng JSON")
+    if not isinstance(d, dict):
+        raise Loi("yeu_cau_sai", "Yêu cầu không đúng định dạng JSON")
+    return d
+
+
+def _s(d: dict, k: str) -> str:
+    v = d.get(k)
+    return v if isinstance(v, str) else ""
+
+
+def _con_cua(id_: str, ghi: bool = False) -> dict:
+    try:
+        return kho.con_cua(id_, ghi=ghi)
+    except kho.KhongThay:
+        raise Loi("khong_thay", kho.LOI_KHONG_THAY, 404)
+
+
+def _goi_con(hv: str, c: dict | None = None) -> dict | None:
+    """Tóm tắt gói của một con; None khi chưa thu tiền (công tắc tắt / thiếu env) — cùng luật hiện khối gói trên web."""
+    import thu_tien as tt
+    c = c or tt.cau_hinh()
+    if not tt.dang_thu(c):
+        return None
+    x = tt.trang_thai(hv, c)
+    return {"trangThai": x["trang_thai"], "han": x["han"] or None, "den": x["den"] or None, "conNgay": x["con_ngay"],
+            "mien": x["mien"]}
+
+
+def _khoa(d: dict) -> dict:
+    return {"ma": d["ma"], "ten": d["ten"], "ngay": d.get("ngay") or 0, "soNgay": d.get("so_ngay") or 0,
+            "daHoc": bool(d.get("da_hoc")), "xong": bool(d.get("xong")), "lanCuoi": d.get("lan_cuoi") or ""}
+
+
+def _the_con(con: dict, c_tt: dict | None) -> dict:
+    import trang_phu_huynh as tph
+    x = tph.tien_do_con(con)
+    hien = _khoa(x["hien"]) if x["hien"] else None
+    return {"id": con["id"], "ten": con["ten"],
+            "lop": [{"ma": l["ma"], "ten": l["ten"]} for l in (kho.doc_lop(m) for m in con.get("lop") or []) if l],
+            "chon": x["chon"], "hien": hien, "khoa": [_khoa(d) for d in x["ds"]], "lanCuoi": x["lan_cuoi"],
+            "cauHoc": tph.cau_hoc(con["ten"], x["hien"]["ten"]) if x["hien"] else None,
+            "goi": _goi_con(con["id"], c_tt)}
+
+
+# ---------------------------------------------------------------- không cần đăng nhập
+
+def _cau_hinh() -> dict:
+    import dang_nhap_mxh
+    import thu_tien as tt
+    return {"oauth": dang_nhap_mxh.ds_bat(), "thuTien": tt.dang_thu(), "web": oauth.goc(), "mcp": oauth.goc() + "/mcp"}
+
+
+async def _dang_nhap(req: Request, b: dict) -> JSONResponse:
+    ip = oauth.ip_cua(req)
+    ten_dn = kho.chuan_ten_dn(_s(b, "dinhDanh"))
+    if oauth.bi_khoa(ip, oauth.SAI_MA_IP) or oauth.bi_khoa("tk-ip:" + ip) or oauth.bi_khoa("tk:" + ten_dn):
+        raise Loi("qua_nhieu_lan", "Nhập sai nhiều lần. Chờ 15 phút rồi thử lại.", 429)
+    tk = kho.dang_nhap_tk(ten_dn, _s(b, "mk"))
+    if not tk:
+        for k in (ip, "tk-ip:" + ip, "tk:" + ten_dn):
+            oauth.ghi_sai(k)
+        raise Loi("sai_dang_nhap", "Sai email/số điện thoại hoặc mật khẩu.", 401)
+    if tk["vai"] == "giao_vien":
+        raise Loi("giao_vien", "Tài khoản giáo viên dùng trang web /giao-vien", 403)
+    if not oauth.con_hieu_luc({"hv": tk.get("hv"), "mm": oauth.dau_tk(tk), "tk": tk["ten_dang_nhap"]}):
+        raise Loi("bi_khoa", "Tài khoản đang bị khoá.", 403)
+    return _json(_phien(tk, False))
+
+
+async def _dang_ky(req: Request, b: dict) -> JSONResponse:
+    tk, ly_do = oauth.dang_ky_tk({"ten": _s(b, "ten"), "dinh_danh": _s(b, "dinhDanh"), "mat_khau": _s(b, "mk")},
+                                 oauth.ip_cua(req))
+    if not tk:
+        raise Loi("dang_ky_loi", ly_do, 429 if "quá nhiều" in ly_do else 400)
+    return _json(_phien(tk, True))
+
+
+async def _oauth_doi(b: dict) -> JSONResponse:
+    import dang_nhap_mxh
+    ai, moi, ly_do = dang_nhap_mxh.doi_ma_app(_s(b, "ma"), _s(b, "verifier"))
+    if not ai:
+        raise Loi("ma_sai", ly_do, 401)
+    tk = kho.doc_tk(ai["tk"])
+    if not tk or tk.get("vai") == "giao_vien":
+        raise Loi("ma_sai", "Mã đăng nhập không đúng hoặc đã hết hạn", 401)
+    return _json(_phien(tk, moi))
+
+
+# ---------------------------------------------------------------- cần đăng nhập
+
+def _toi(ai: dict) -> dict:
+    import trang_onboard
+    tk = kho.doc_tk(ai["tk"]) if ai.get("tk") else None
+    ob = kho.doc_ob(f"hv:{ai['hv']}")
+    kn = trang_onboard.da_ket_noi(ob)
+    return {"ph": _ph(tk or {"hv": ai["hv"], "ten_dang_nhap": ai.get("tk", "")}),
+            "ketNoi": {"daKetNoi": kn, "client": ((ob.get("ket_noi") or {}).get("client") or None) if kn else None},
+            "soCon": len(kho.ds_ho_so(ai["hv"]))}
+
+
+def _them_con(ai: dict, b: dict) -> dict:
+    import trang_phu_huynh as tph
+    moi, loi = tph.them_con(ai["hv"], _s(b, "ten"))
+    if loi and not moi:
+        raise Loi("them_con_loi", "; ".join(loi))
+    return {"moi": [{"id": h["id"], "ten": h["ten"]} for h in moi], "loi": loi}
+
+
+def _chon_khoa(ai: dict, id_: str, b: dict) -> dict:
+    import mcp_hoc
+    _con_cua(id_, ghi=True)
+    d, _doi, bao = mcp_hoc.chon_khoa(id_, _s(b, "ma"))
+    if not d:
+        raise Loi("khong_chon_duoc", bao)
+    return {"ok": True, "bao": bao}
+
+
+def _vao_lop(req: Request, ai: dict, id_: str, b: dict) -> dict:
+    ip, ma = oauth.ip_cua(req), _s(b, "maLop")
+    if oauth.bi_khoa(ip, oauth.SAI_MA_IP):
+        raise Loi("qua_nhieu_lan", "Nhập sai nhiều lần. Chờ 15 phút rồi thử lại.", 429)
+    con, ly_do = kho.con_vao_lop(ai["hv"], id_, ma)
+    if not con:
+        if ly_do == kho.LOI_KHONG_THAY:
+            raise Loi("khong_thay", ly_do, 404)
+        if ly_do == "Mã lớp không đúng":
+            oauth.ghi_sai(ip, "lop:" + kho.chuan_ma(ma))
+            raise Loi("ma_lop_sai", ly_do)
+        raise Loi("lop_khong_vao_duoc", ly_do)
+    return {"ok": True}
+
+
+def _goi(ai: dict) -> dict:
+    import thu_tien as tt
+    c = tt.cau_hinh()
+    co = tt.dang_thu(c)
+    return {"thuTien": co,
+            "goi": [{"soThang": g["so_thang"], "soTien": g["so_tien"], "giam": g["giam"]} for g in tt.bang_gia(c)] if co else [],
+            "con": [{"id": h["id"], "ten": h["ten"],
+                     "conHan": ((tt.trang_thai(h["id"], c)["han"]) or None) if co else None} for h in kho.ds_ho_so(ai["hv"])]}
+
+
+def _xoa_tai_khoan(ai: dict, b: dict) -> dict:
+    if b.get("dongY") is not True:
+        raise Loi("can_dong_y", "Cần xác nhận đồng ý xoá tài khoản (dongY: true)")
+    r = kho.xoa_tk_ph(ai["hv"])
+    return {"ok": True, "daXoa": {"con": r["con"]}}
+
+
+async def api(req: Request):
+    try:
+        duong = req.path_params.get("duong", "").strip("/")
+        p = duong.split("/") if duong else []
+        get, post = req.method == "GET", req.method == "POST"
+        if not (get or post):
+            raise Loi("sai_phuong_thuc", "Phương thức không hỗ trợ", 405)
+        # --- không cần đăng nhập
+        if p == ["cau-hinh"] and get:
+            return _json(_cau_hinh())
+        if p == ["dang-nhap"] and post:
+            return await _dang_nhap(req, await _body(req))
+        if p == ["dang-ky"] and post:
+            return await _dang_ky(req, await _body(req))
+        if p == ["oauth", "doi"] and post:
+            return await _oauth_doi(await _body(req))
+        # --- cần đăng nhập
+        ai = _xac_thuc(req)
+        if p == ["toi"] and get:
+            return _json(_toi(ai))
+        if p == ["gia-dinh"] and get:
+            import thu_tien as tt
+            c = tt.cau_hinh()
+            return _json({"con": [_the_con(h, c) for h in kho.ds_ho_so(ai["hv"])]})
+        if p == ["con"] and post:
+            return _json(_them_con(ai, await _body(req)))
+        if len(p) == 3 and p[0] == "con" and post and p[2] == "khoa":
+            return _json(_chon_khoa(ai, p[1], await _body(req)))
+        if len(p) == 3 and p[0] == "con" and post and p[2] == "lop":
+            return _json(_vao_lop(req, ai, p[1], await _body(req)))
+        if p == ["goi"] and get:
+            return _json(_goi(ai))
+        if p == ["goi", "iap"] and post:
+            raise Loi("chua_bat", "Thanh toán trong ứng dụng chưa mở", 503)
+        if p == ["dang-xuat"] and post:
+            return _json({"ok": True})
+        if p == ["xoa-tai-khoan"] and post:
+            return _json(_xoa_tai_khoan(ai, await _body(req)))
+        raise Loi("khong_co_duong", "Không có đường này", 404)
+    except Loi as e:
+        return _tra_loi(e)
+    except luu_tru.LoiLuu:
+        return _json({"error": "kho_loi", "message": "Kho dữ liệu tạm lỗi. Thử lại sau ít phút."}, 503)

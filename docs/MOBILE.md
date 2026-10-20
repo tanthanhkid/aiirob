@@ -1,0 +1,71 @@
+# App di động phụ huynh AiiRob (`mobile/`)
+
+Phụ huynh dùng app di động (Expo, React Native) cùng web `/phu-huynh`. App chỉ là cửa vào: học vẫn diễn ra trong ChatGPT/Claude
+của phụ huynh qua MCP. Máy chủ **không gọi AI nào** (xem CLAUDE.md, mục «Từ 08/10»).
+
+## API (`api_m.py`, đường `/api/m/*`)
+
+Mọi lệnh trả JSON, khoá camelCase, `Cache-Control: no-store`. Lỗi: `{"error": <mã>, "message": <câu tiếng Việt>}` + mã HTTP đúng.
+Gắn trong `server.py` cùng nhóm `/phu-huynh` (chỉ chạy khi có `BASE_URL` + `BI_MAT`, như web phụ huynh).
+
+| Nhóm | Đường |
+|---|---|
+| Không cần đăng nhập | `GET cau-hinh` · `POST dang-nhap {dinhDanh, mk}` · `POST dang-ky {ten, dinhDanh, mk}` · `POST oauth/doi {ma, verifier}` |
+| Tài khoản | `GET toi` · `POST dang-xuat` · `POST xoa-tai-khoan {dongY:true}` |
+| Gia đình, con | `GET gia-dinh` · `POST con {ten}` · `POST con/:id/khoa {ma}` · `POST con/:id/lop {maLop}` |
+| Gói | `GET goi` · `POST goi/iap` (chưa bật, 503 `chua_bat`) |
+
+Hình dạng trả về:
+- `cau-hinh` → `{oauth:["google","facebook"], thuTien, web, mcp}`. `oauth` = nhà nào đã có env (cùng luật `dang_nhap_mxh.bat`).
+- `dang-nhap`, `dang-ky`, `oauth/doi` → `{token, moi, ph:{id, ten, tenDangNhap}}` (`moi` = tài khoản vừa tạo).
+- `toi` → `{ph, ketNoi:{daKetNoi, client}, soCon}`. `ketNoi` = đã nối trợ lý AI chưa (như màn onboard).
+- `gia-dinh` → `{con:[{id, ten, lop:[{ma,ten}], chon, hien, khoa:[KHOA], lanCuoi, cauHoc, goi}]}`;
+  KHOA = `{ma, ten, ngay, soNgay, daHoc, xong, lanCuoi}`; `hien` = KHOA đang chọn hoặc null; `cauHoc` = câu dán vào trợ lý AI
+  (null khi chưa chọn khoá); `goi` = `{trangThai, han, den, conNgay, mien}` khi đang thu tiền, không thì null.
+- `con` → `{moi:[{id,ten}], loi:[str]}` (nhập «Na, Bin» được; trùng tên/quá 6 hồ sơ nằm ở `loi`). Chỉ 400 khi không thêm được ai.
+- `con/:id/khoa` → `{ok, bao}`. Chọn khoá ghi cho đúng con đó, không đổi con đang học trong trợ lý.
+- `con/:id/lop` → `{ok:true}`. Mã sai 400 `ma_lop_sai`; sai nhiều lần theo IP 429 (cùng bộ đếm với web).
+- `goi` → `{thuTien, goi:[{soThang, soTien, giam}], con:[{id, ten, conHan}]}`. `thuTien=false` thì `goi` rỗng.
+
+Mã lỗi hay gặp: 401 `chua_dang_nhap` (hết phiên) · 401 `sai_dang_nhap` · 403 `giao_vien` · 404 `khong_thay` · 429 `qua_nhieu_lan`
+· 400 `yeu_cau_sai`, `dang_ky_loi`, `can_dong_y`, `ma_lop_sai`, `lop_khong_vao_duoc`, `khong_chon_duoc`, `them_con_loi` · 401 `ma_sai` (oauth/doi).
+`401 sai_dang_nhap` chỉ ở `dang-nhap` nên app không coi là hết phiên.
+
+### Phiên
+
+- Token = JWT loại `app` ký bằng `BI_MAT`, sống **180 ngày**, mang `{hv, mm, tk}` như cookie web. Gửi `Authorization: Bearer <token>`.
+- Máy chủ **không giữ trạng thái phiên**. Đăng xuất = app xoá token (`POST dang-xuat` chỉ trả `ok`).
+- Mỗi lệnh kiểm `oauth.con_hieu_luc`: tài khoản còn hoạt động và dấu `mm` còn khớp. `mm` là dấu băm của **băm mật khẩu**, nên
+  **đổi mật khẩu là token cũ tự hết** (401). Khoá tài khoản ở /admin cũng vậy (kết quả nhớ trong RAM tối đa 60 giây).
+- Tài khoản giáo viên: 403 `giao_vien` («Tài khoản giáo viên dùng trang web /giao-vien»).
+- Khoá đăng nhập sai y như web: theo IP, theo tên đăng nhập, theo IP+tên (429).
+- Cách ly gia đình: mọi ID con đi qua `kho.con_cua`. Con nhà khác và ID bịa đều trả cùng một lỗi 404 `khong_thay`.
+
+### Đăng nhập Google/Facebook từ app
+
+1. App tạo `verifier` ngẫu nhiên, tính `thach = base64url(sha256(verifier))` (không đệm `=`).
+2. App mở trình duyệt hệ thống (`openAuthSessionAsync`) tới `/dang-nhap/<google|facebook>?ve=app&den=<deep link>&thach=<thach>`.
+3. Máy chủ chạy luồng OAuth như web. Ở callback `/dang-nhap/<nhà>/ve`, phiên `ve=app` **không đặt cookie**, mà tạo mã một lần
+   (ký, sống 2 phút) rồi chuyển về `den?ma=<mã>&moi=0|1`. Lỗi: `den?loi=<câu>`.
+4. App gọi `POST oauth/doi {ma, verifier}` lấy token.
+
+An toàn:
+- Mã chỉ đổi được **một lần** (đánh dấu qua `luu_tru.dat_neu_chua`, chạy cả Redis lẫn file), kể cả lần đổi sai verifier.
+- Thiếu `verifier` thì mã vô dụng: app khác giành scheme `aiirob://` cũng không đổi được. Máy chủ so `sha256(verifier)` với `thach`.
+- `den` hợp lệ: bắt đầu `aiirob://` (luôn được) hoặc `exp://` (Expo Go, **chỉ khi `VERCEL_ENV` khác `production`**). Khác → 400. Thiếu/hỏng `thach` → 400.
+- Giữ nguyên luật gộp tài khoản (#171): Google/Facebook chỉ gộp vào email đã xác minh; email tự đăng ký chưa xác minh bị cất, tạo tài khoản mới.
+- Google/Meta **không cần đăng ký thêm redirect URI**: callback vẫn là `<BASE_URL>/dang-nhap/<nhà>/ve`.
+
+### Xoá tài khoản (Apple 5.1.1(v))
+
+`POST xoa-tai-khoan {"dongY": true}` (`dongY` khác `true` → 400 `can_dong_y`). Hàm `kho.xoa_tk_ph(chu)` xoá:
+bản ghi phụ huynh; mọi hồ sơ con cùng tiến độ, con trỏ, khoá chọn, xếp loại, quyền, gói của từng con; bản ghi onboard; trang AI
+dựng cho các con; mọi tài khoản đăng nhập trỏ vào phụ huynh (kể cả bản cất `chua-xac-minh.`) và liên kết Google/Facebook.
+Con đang trong lớp thì chỉ gỡ khỏi lớp (chỗ ngồi trả lại). Giữ lại: gia đình khác, lớp, giáo viên, sản phẩm, và **đơn thanh toán/giao
+dịch SePay** (sổ kế toán; chỉ còn ID mồ côi). Token cũ chết ngay vì không còn tài khoản. Có thể đăng ký lại cùng email, ra tài khoản trống.
+
+### Thử
+
+```bash
+.venv/bin/python -m pytest test_api_m.py        # 13 test: phiên, cách ly, OAuth app (PKCE, mã một lần), xoá tài khoản
+```

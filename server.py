@@ -856,6 +856,8 @@ def _tuyen():
             Route("/phu-huynh", __import__("trang_phu_huynh").trang, methods=["GET", "POST"]),
             Route("/phu-huynh/bat-dau", __import__("trang_onboard").phu_huynh, methods=["GET", "POST"]),
             Route("/phu-huynh/bat-dau/kiem", __import__("trang_onboard").phu_huynh_kiem),
+            # API JSON cho app di động phụ huynh (Expo) — hợp đồng ở docs/MOBILE.md
+            Route("/api/m/{duong:path}", __import__("api_m").api, methods=["GET", "POST"]),
             Route("/dang-nhap", __import__("trang_phu_huynh").chon_vai),
             # Google / Facebook (Thanh 18/10 tối) — bật theo env, thiếu env thì 404 và nút ẩn
             Route("/dang-nhap/{nha:str}", __import__("dang_nhap_mxh").bat_dau),
