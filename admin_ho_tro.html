@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hộp thư hỗ trợ — AiiLab</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="/tokens.css">
+<style>
+  /* Hộp thư chung của các app phụ huynh (multi-tenant theo app): AiiRob lưu ở máy chủ này,
+     AiiControl đọc qua /admin/ho-tro/api/aiicontrol/* (ho_tro.goi_aiicontrol). Màu xanh lá theo app mobile. */
+  :root { --xanh: #16a34a; --xanh-dam: #15803d; --xanh-bg: #e8f7ee; --ok-ink: #157A5B; --err-ink: #B93A3A; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 400 var(--fs-sm)/1.5 var(--font); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  [hidden] { display: none !important; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(22, 163, 74, .35); }
+
+  header { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); background: var(--surface);
+           border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: var(--fs-lg); margin: 0; }
+  header a { color: var(--ink-2); text-decoration: none; }
+  .tab { display: inline-flex; gap: 4px; background: var(--surface-3); padding: 4px; border-radius: var(--r-pill); }
+  .tab button { border: 0; background: none; padding: 6px 14px; border-radius: var(--r-pill); font-weight: 700; color: var(--ink-2); }
+  .tab button.on { background: var(--surface); color: var(--xanh-dam); box-shadow: var(--sh-1); }
+  .dem { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: var(--xanh);
+         color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+  .gian { flex: 1; }
+  .nut { border: 1px solid var(--line-2); background: var(--surface); border-radius: var(--r-ctl); padding: 7px 14px; font-weight: 700; }
+  .nut.chinh { background: var(--xanh); border-color: var(--xanh); color: #fff; }
+  .nut:disabled { opacity: .5; cursor: default; }
+
+  main { display: grid; grid-template-columns: 340px 1fr; height: calc(100% - 61px); }
+  .ds { border-right: 1px solid var(--line); background: var(--surface); overflow: auto; }
+  .loc { display: flex; gap: 6px; padding: var(--s3); border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); }
+  .loc button { border: 1px solid var(--line-2); background: var(--surface); border-radius: var(--r-pill); padding: 4px 12px; font-weight: 600; }
+  .loc button.on { background: var(--xanh-bg); border-color: var(--xanh); color: var(--xanh-dam); }
+  .ht { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; padding: var(--s3) var(--s4); }
+  .ht:hover { background: var(--surface-2); }
+  .ht.on { background: var(--xanh-bg); }
+  .ht .d1 { display: flex; gap: 8px; align-items: baseline; }
+  .ht b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ht small { color: var(--muted); }
+  .ht p { margin: 2px 0 0; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ht.moi b, .ht.moi p { font-weight: 800; color: var(--ink); }
+  .the { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 6px; background: var(--surface-3); color: var(--ink-2); margin-right: 4px; }
+  .trong { padding: var(--s6); text-align: center; color: var(--muted); }
+
+  .khung { display: flex; flex-direction: column; min-width: 0; }
+  .dau { padding: var(--s3) var(--s4); background: var(--surface); border-bottom: 1px solid var(--line); display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
+  .dau h2 { font-size: var(--fs-md); margin: 0; }
+  .dau small { color: var(--muted); }
+  .tin { flex: 1; overflow: auto; padding: var(--s4); display: flex; flex-direction: column; gap: 4px; }
+  .moc { text-align: center; color: var(--muted); font-size: 12px; margin: 10px 0; }
+  .bb { max-width: 70%; padding: 8px 14px; border-radius: 18px; white-space: pre-wrap; word-wrap: break-word; line-height: 1.45; }
+  .bb.ph { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); }
+  .bb.aiilab, .bb.ai, .bb.tu_dong { align-self: flex-end; background: var(--xanh); color: #fff; }
+  .bb.ai { background: #0e7490; }
+  .bb.tu_dong { background: var(--surface-3); color: var(--ink-2); }
+  .ai-nhan { align-self: flex-end; font-size: 11px; color: var(--muted); }
+  .nhap { display: flex; gap: var(--s2); padding: var(--s3); border-top: 1px solid var(--line); background: var(--surface); }
+  .nhap textarea { flex: 1; resize: none; min-height: 44px; max-height: 160px; border: 1px solid var(--line-2); border-radius: 14px; padding: 10px 14px; }
+  .loi { color: var(--err-ink); padding: var(--s2) var(--s4); }
+
+  dialog { border: 0; border-radius: var(--r-card); padding: 0; width: min(720px, 94vw); box-shadow: var(--sh-2); }
+  dialog::backdrop { background: rgba(11, 31, 59, .35); }
+  .hop { padding: var(--s5); display: grid; gap: var(--s3); }
+  .hop h3 { margin: 0; }
+  .hop textarea { width: 100%; height: 340px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; border: 1px solid var(--line-2); border-radius: var(--r-ctl); padding: var(--s3); }
+  .cong { display: flex; gap: var(--s3); align-items: center; }
+  .cong input { width: 20px; height: 20px; accent-color: var(--xanh); }
+  .ghi { color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 760px) {
+    main { grid-template-columns: 1fr; }
+    main.doc .ds { display: none; }
+    main:not(.doc) .khung { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a href="/admin">← Quản trị</a>
+  <h1>Hộp thư hỗ trợ</h1>
+  <div class="tab" role="tablist" aria-label="Chọn app">
+    <button role="tab" data-app="aiirob" class="on">AiiRob<span class="dem" hidden></span></button>
+    <button role="tab" data-app="aiicontrol">AiiControl<span class="dem" hidden></span></button>
+  </div>
+  <span class="gian"></span>
+  <button class="nut" id="moCh">Trả lời bằng AI · tri thức</button>
+</header>
+<main id="man">
+  <section class="ds" aria-label="Danh sách hội thoại">
+    <div class="loc">
+      <button data-tt="mo" class="on">Đang mở</button>
+      <button data-tt="xong">Đã xong</button>
+      <button data-tt="">Tất cả</button>
+    </div>
+    <div id="loiDs" class="loi" hidden></div>
+    <div id="ds"></div>
+  </section>
+  <section class="khung" aria-label="Hội thoại">
+    <div id="chuaChon" class="trong">Chọn một hội thoại bên trái để đọc và trả lời.</div>
+    <div id="dangDoc" hidden style="display:contents">
+      <div class="dau">
+        <button class="nut" id="lui" style="display:none">←</button>
+        <div class="gian"><h2 id="tenPh"></h2><small id="metaPh"></small></div>
+        <button class="nut" id="nutXong"></button>
+      </div>
+      <div class="tin" id="tin"></div>
+      <div id="loiTin" class="loi" hidden></div>
+      <form class="nhap" id="fTraLoi">
+        <textarea id="oTraLoi" placeholder="Trả lời phụ huynh…" maxlength="2000"></textarea>
+        <button class="nut chinh" id="nutGui">Gửi</button>
+      </form>
+    </div>
+  </section>
+</main>
+
+<dialog id="hopCh">
+  <form class="hop" method="dialog" id="fCh">
+    <h3>Trả lời bằng AI — <span id="chApp"></span></h3>
+    <label class="cong"><input type="checkbox" id="aiBat"> <b>Trả lời bằng AI</b></label>
+    <div class="ghi" id="aiGhi"></div>
+    <label for="triThuc"><b>Tri thức (knowledge.md)</b> — AI chỉ trả lời trong phạm vi nội dung này.</label>
+    <textarea id="triThuc"></textarea>
+    <div id="loiCh" class="loi" hidden></div>
+    <div class="cong">
+      <button class="nut" value="dong">Đóng</button>
+      <button class="nut" type="button" id="macDinh">Dùng bản mặc định</button>
+      <span class="gian"></span>
+      <button class="nut chinh" type="button" id="luuCh">Lưu</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TEN_KH = { cai_dat: "Cài đặt", nut_noi: "Nút nổi", paywall: "Bỏ ngang gói", y_kien: "Hỏi ý kiến", onboarding: "Cài đặt ban đầu" };
+const TEN_VAI = { aiilab: "AiiLab", ai: "AI trả lời", tu_dong: "Tin tự động" };
+let app = "aiirob", tt = "mo", dangMo = null, cuoiTin = "";
+
+async function api(duong, body) {
+  const r = await fetch(`/admin/ho-tro/api/${app}/${duong}`, body === undefined ? {} :
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  if (r.status === 401) { location.href = "/admin"; throw new Error("Hết phiên đăng nhập"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.message || `Lỗi ${r.status}`);
+  return j;
+}
+const luc = (iso) => iso ? new Date(iso).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric" }) : "";
+const hien = (el, chu) => { el.hidden = !chu; el.textContent = chu || ""; };
+
+async function taiDs() {
+  try {
+    const r = await api(`ds${tt ? `?trangThai=${tt}` : ""}`);
+    hien($("#loiDs"), "");
+    $("#ds").innerHTML = r.ds.length ? r.ds.map((h) => `
+      <button class="ht${h.chuaDoc ? " moi" : ""}${h.id === dangMo ? " on" : ""}" data-id="${esc(h.id)}">
+        <div class="d1"><b>${esc(h.ten || h.email || "Phụ huynh")}</b>${h.chuaDoc ? `<span class="dem">${h.chuaDoc}</span>` : ""}<small>${luc(h.luc)}</small></div>
+        <p>${esc(h.cuoi)}</p>
+        <div>${h.kichHoat ? `<span class="the">${esc(TEN_KH[h.kichHoat] || h.kichHoat)}</span>` : ""}${h.nen ? `<span class="the">${esc(h.nen)} ${esc(h.phienBan || "")}</span>` : ""}${h.ngonNgu ? `<span class="the">${esc(h.ngonNgu)}</span>` : ""}</div>
+      </button>`).join("") : `<div class="trong">Chưa có hội thoại ${tt === "mo" ? "đang mở" : tt === "xong" ? "đã xong" : ""}.</div>`;
+    const n = r.ds.reduce((a, h) => a + (h.chuaDoc || 0), 0);
+    const dem = document.querySelector(`.tab [data-app="${app}"] .dem`);
+    dem.hidden = !n; dem.textContent = n;
+  } catch (e) { hien($("#loiDs"), e.message); $("#ds").innerHTML = ""; }
+}
+
+async function moHt(id) {
+  dangMo = id;
+  $("#man").classList.add("doc");
+  $("#chuaChon").hidden = true; $("#dangDoc").hidden = false;
+  try {
+    const h = await api(`hoi-thoai/${encodeURIComponent(id)}`);
+    hien($("#loiTin"), "");
+    $("#tenPh").textContent = h.ten || h.email || "Phụ huynh";
+    $("#metaPh").textContent = [h.email, h.nen && `${h.nen} ${h.phienBan || ""}`, h.ngonNgu, h.kichHoat && TEN_KH[h.kichHoat]].filter(Boolean).join(" · ");
+    $("#nutXong").textContent = h.trangThai === "xong" ? "Mở lại" : "Đánh dấu xong";
+    $("#nutXong").dataset.xong = h.trangThai === "xong" ? "" : "1";
+    const moi = JSON.stringify(h.tin.map((t) => t.id));
+    if (moi !== cuoiTin) {
+      cuoiTin = moi;
+      let truoc = 0;
+      $("#tin").innerHTML = h.tin.map((t) => {
+        const ms = new Date(t.luc).getTime(), moc = ms - truoc > 15 * 60000; truoc = ms;
+        return (moc ? `<div class="moc">${luc(t.luc)}</div>` : "") + (t.vai !== "ph" ? `<div class="ai-nhan">${TEN_VAI[t.vai]}</div>` : "")
+          + `<div class="bb ${t.vai}">${esc(t.noiDung)}</div>`;
+      }).join("") || '<div class="trong">Chưa có tin.</div>';
+      $("#tin").scrollTop = 1e9;
+    }
+    taiDs();
+  } catch (e) { hien($("#loiTin"), e.message); }
+}
+
+$("#ds").addEventListener("click", (e) => { const b = e.target.closest(".ht"); if (b) { cuoiTin = ""; moHt(b.dataset.id); } });
+document.querySelectorAll(".loc button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll(".loc button").forEach((x) => x.classList.toggle("on", x === b)); tt = b.dataset.tt; taiDs();
+});
+document.querySelectorAll(".tab button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll(".tab button").forEach((x) => x.classList.toggle("on", x === b));
+  app = b.dataset.app; dangMo = null; cuoiTin = "";
+  $("#man").classList.remove("doc"); $("#chuaChon").hidden = false; $("#dangDoc").hidden = true; taiDs();
+});
+$("#lui").onclick = () => { $("#man").classList.remove("doc"); dangMo = null; };
+if (matchMedia("(max-width: 760px)").matches) $("#lui").style.display = "";
+
+$("#fTraLoi").onsubmit = async (e) => {
+  e.preventDefault();
+  const chu = $("#oTraLoi").value.trim(); if (!chu || !dangMo) return;
+  $("#nutGui").disabled = true;
+  try { await api(`hoi-thoai/${encodeURIComponent(dangMo)}/tra-loi`, { noiDung: chu }); $("#oTraLoi").value = ""; await moHt(dangMo); }
+  catch (e2) { hien($("#loiTin"), e2.message); }
+  $("#nutGui").disabled = false;
+};
+$("#oTraLoi").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("#fTraLoi").requestSubmit(); });
+$("#nutXong").onclick = async () => {
+  try { await api(`hoi-thoai/${encodeURIComponent(dangMo)}/xong`, { xong: !!$("#nutXong").dataset.xong }); await moHt(dangMo); }
+  catch (e) { hien($("#loiTin"), e.message); }
+};
+
+// ---------- công tắc AI + tri thức (mỗi app một bộ)
+function veCh(c) {
+  $("#aiBat").checked = c.aiBat; $("#aiBat").disabled = !c.coKhoaAi && !c.aiBat;
+  $("#aiGhi").textContent = c.coKhoaAi ? (c.aiBat ? "AI đang trả lời khi AiiLab chưa trả lời (tối đa 20 tin/ngày mỗi hội thoại)." : "Đang TẮT — chỉ người trả lời.")
+    : "Chưa có AI_API_KEY trên máy chủ nên chưa bật được. Đặt env trên Vercel rồi bật ở đây.";
+  $("#triThuc").value = c.triThuc || "";
+  $("#macDinh").disabled = !c.triThucSua;
+}
+$("#moCh").onclick = async () => {
+  $("#chApp").textContent = app === "aiirob" ? "AiiRob" : "AiiControl"; hien($("#loiCh"), "");
+  try { veCh(await api("cau-hinh")); } catch (e) { hien($("#loiCh"), e.message); }
+  $("#hopCh").showModal();
+};
+$("#luuCh").onclick = async () => {
+  try { veCh(await api("cau-hinh", { aiBat: $("#aiBat").checked, triThuc: $("#triThuc").value })); hien($("#loiCh"), ""); $("#hopCh").close(); }
+  catch (e) { hien($("#loiCh"), e.message); }
+};
+$("#macDinh").onclick = async () => {
+  try { veCh(await api("cau-hinh", { triThuc: null })); } catch (e) { hien($("#loiCh"), e.message); }
+};
+
+taiDs();
+// Poll nhẹ: danh sách 20 giây, hội thoại đang mở 5 giây; tab ẩn thì nghỉ.
+setInterval(() => { if (!document.hidden) taiDs(); }, 20000);
+setInterval(() => { if (!document.hidden && dangMo) moHt(dangMo); }, 5000);
+// Đếm chưa đọc của app còn lại để tab hiện badge.
+(async () => {
+  const goc = app;
+  for (const a of ["aiicontrol"]) {
+    try {
+      const r = await fetch(`/admin/ho-tro/api/${a}/ds?trangThai=mo`).then((x) => x.ok ? x.json() : { ds: [] });
+      const n = r.ds.reduce((s, h) => s + (h.chuaDoc || 0), 0), dem = document.querySelector(`.tab [data-app="${a}"] .dem`);
+      if (goc === app) { dem.hidden = !n; dem.textContent = n; }
+    } catch {}
+  }
+})();
+</script>
+</body>
+</html>

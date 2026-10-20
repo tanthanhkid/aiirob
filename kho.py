@@ -1414,6 +1414,7 @@ def xoa_tk_ph(chu: str) -> dict:
                     f(tk.get("ten_dang_nhap", ""))
                 except Exception:
                     pass
+        n += bool(__import__("ho_tro").xoa_cua(chu))   # hội thoại chat hỗ trợ
     return {"id": chu, "con": len(con), "tep": n, "tk": len(tk_cua)}
 
 

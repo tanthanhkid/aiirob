@@ -9,6 +9,7 @@ export default function App() {
       <Stack.Screen name="con/[id]/index" options={{ title: "" }} />
       <Stack.Screen name="con/[id]/khoa" options={{ title: "" }} />
       <Stack.Screen name="goi" options={{ title: "Gói học AiiRob" }} />
+      <Stack.Screen name="ho-tro" options={{ title: "Hỗ trợ" }} />
       <Stack.Screen name="xoa-tai-khoan" options={{ title: "" }} />
     </Stack>
   );

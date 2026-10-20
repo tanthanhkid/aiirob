@@ -1,7 +1,9 @@
 // Gói Premium GIA ĐÌNH (20/10): một gói cho cả nhà, giá trong app (IAP), phụ thu từ con thứ 6. Chưa thu tiền thì chỉ báo miễn phí.
 // Luật Apple 3.1.1: trong app chỉ IAP, không link ra web trả tiền.
+import { useEffect, useRef } from "react";
 import { Platform, View } from "react-native";
 import { goi, vnd } from "@/lib/api";
+import { khiBoNgangGoi, moChat, T } from "@/lib/ho-tro";
 import { BaoLoi, Chu, DangTai, Dong, M, Man, Nhan, Nhom, Nut, Rob, The, useLam, useTai } from "@/lib/ui";
 
 type DuLieu = {
@@ -22,6 +24,10 @@ function trangThai(g: NonNullable<DuLieu["gd"]>): [string, "ok" | "xam"] {
 export default function GoiMan() {
   const { d, loi } = useTai(() => goi<DuLieu>("goi"));
   const { lam, loi: loiMua, dangChay } = useLam();
+  // Rời màn gói mà chưa mua (đang thu tiền, nhà chưa có gói) → mở chat hỏi "Chưa sẵn sàng?" (lib/ho-tro.ts, tối đa 1 lần/3 ngày).
+  const boNgang = useRef(false);
+  useEffect(() => { boNgang.current = !!d?.thuTien && !(d.gd && (d.gd.mien || ["hieu_luc", "dung_thu", "mien"].includes(d.gd.trangThai))); }, [d]);
+  useEffect(() => () => { if (boNgang.current) khiBoNgangGoi(); }, []);
   if (!d) return <Man>{loi ? <BaoLoi loi={loi} /> : <DangTai />}</Man>;
   const ky = [{ soThang: 1, ten: "1 tháng", gia: d.giaApp.thang }, { soThang: 12, ten: "1 năm", gia: d.giaApp.nam }];
   const tt = d.gd ? trangThai(d.gd) : null;
@@ -60,6 +66,7 @@ export default function GoiMan() {
         </>
       ) : <Chu co={13} mau={M.chu3} style={{ textAlign: "center" }}>Chưa cần làm gì lúc này.</Chu>}
       <BaoLoi loi={loiMua} />
+      {loiMua ? <Nut loai="nhat" ic="dau_hoi" chu={T.hoiGoi} bam={() => { boNgang.current = false; moChat("paywall"); }} /> : null}
     </Man>
   );
 }

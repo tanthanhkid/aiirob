@@ -2,6 +2,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { goi, tienDo, type Con } from "@/lib/api";
+import { khiVui } from "@/lib/ho-tro";
 import { BaoLoi, Chu, DangTai, Icon, M, Man, The, useLam, useTai } from "@/lib/ui";
 
 export default function ChonKhoa() {
@@ -17,7 +18,7 @@ export default function ChonKhoa() {
         const dang = k.ma === c.chon;
         return (
           <Pressable key={k.ma} disabled={dangChay} accessibilityRole="button" accessibilityState={{ selected: dang }}
-            onPress={() => lam(async () => { await goi(`con/${id}/khoa`, { ma: k.ma }); if (router.canGoBack()) router.back(); else router.replace(`/con/${id}`); })}
+            onPress={() => lam(async () => { await goi(`con/${id}/khoa`, { ma: k.ma }); khiVui(); if (router.canGoBack()) router.back(); else router.replace(`/con/${id}`); })}
             style={({ pressed }) => pressed && { opacity: 0.7 }}>
             <The thu={i} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 12, borderColor: dang ? M.chinh : M.vien, borderWidth: dang ? 2 : 1 }}>
               <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: dang ? M.chinh : M.chinhSoft, alignItems: "center", justifyContent: "center" }}>

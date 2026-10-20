@@ -3,6 +3,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { goi, type Toi } from "@/lib/api";
 import { NutChep } from "@/lib/chep";
+import { CanGiup } from "@/lib/nut-ho-tro";
 import { usePhien } from "@/lib/phien";
 import { BaoLoi, ChonMot, Chu, M, Man, Nhan, Nhom, The, useTai } from "@/lib/ui";
 
@@ -57,6 +58,7 @@ export default function KetNoi() {
       ))}
       <Nhom tieu="Mẹo" />
       <Chu co={13} mau={M.chu3}>Làm trên máy tính dễ nhất. Kết nối một lần là cả nhà dùng chung — mỗi con chép câu học riêng ở hồ sơ của con.</Chu>
+      {!kn?.daKetNoi ? <CanGiup /> : null}
     </Man>
   );
 }
