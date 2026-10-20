@@ -61,7 +61,7 @@ export default function GoiMan() {
           </Chu>
           <Chu co={12} mau={M.chu3} style={{ textAlign: "center" }}>Thanh toán qua {Platform.OS === "ios" ? "App Store" : "Google Play"}.</Chu>
         </>
-      ) : <Chu co={13} mau={M.chu3} style={{ textAlign: "center" }}>Chưa cần làm gì lúc này.</Chu>}
+      ) : <Chu co={14} mau={M.chu3} style={{ textAlign: "center" }}>Chưa cần làm gì lúc này.</Chu>}
       <BaoLoi loi={loiMua} />
       {loiMua ? <Nut loai="nhat" ic="dau_hoi" chu={T.hoiGoi} bam={() => { boNgang.current = false; moChat("paywall"); }} /> : null}
     </Man>

@@ -9,7 +9,7 @@ export function NutChep({ chu, nhan, hien, chiaSe }: { chu: string; nhan: string
   return (
     <View style={{ gap: 8 }}>
       {hien ? (
-        <View style={{ backgroundColor: M.chinhSoft, borderRadius: 14, padding: 12 }}>
+        <View style={{ backgroundColor: M.chinhSoft, borderRadius: 16, padding: 12 }}>
           <Chu co={14} mau={M.chu}>{chu}</Chu>
         </View>
       ) : null}

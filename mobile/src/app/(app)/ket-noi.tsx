@@ -37,7 +37,7 @@ export default function KetNoi() {
     <Man tieu="Học cùng ChatGPT hoặc Claude" phu="Tuỳ chọn thêm: nhà đã dùng ChatGPT hoặc Claude thì con học tiếp ở đó được — giáo trình và tiến độ vẫn là một." lv={kn?.daKetNoi ? "xong" : "chi"} tai={tai} dangTai={dangTai}>
       <BaoLoi loi={loi} />
       {d ? (
-        <The thu={0} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <The thu={0} style={{ paddingVertical: 16, flexDirection: "row", alignItems: "center", gap: 12 }}>
           <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: kn?.daKetNoi ? M.ok : M.vien2 }} />
           <Chu kieu="sb" style={{ flex: 1 }}>{kn?.daKetNoi ? `Đã kết nối${kn.client ? ` với ${kn.client}` : ""}` : "Chưa kết nối AI nào"}</Chu>
           {kn?.daKetNoi ? <Nhan chu="Sẵn sàng" /> : <Nhan chu="Làm 3 bước dưới" loai="xam" />}
@@ -45,8 +45,8 @@ export default function KetNoi() {
       ) : null}
       <ChonMot ds={(Object.keys(TEN) as CongCu[]).map((k) => ({ gia: k, chu: TEN[k] }))} gia={cc} doi={setCc} />
       {BUOC[cc].map((b, i) => (
-        <The key={`${cc}-${i}`} thu={i + 1} style={{ paddingVertical: 14, gap: 10 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <The key={`${cc}-${i}`} thu={i + 1} style={{ paddingVertical: 16, gap: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: M.chinhSoft, alignItems: "center", justifyContent: "center" }}>
               <Chu kieu="b" mau={M.chinhDam} style={{ fontVariant: ["tabular-nums"] }}>{i + 1}</Chu>
             </View>
@@ -58,7 +58,7 @@ export default function KetNoi() {
         </The>
       ))}
       <Nhom tieu="Mẹo" />
-      <Chu co={13} mau={M.chu3}>Không bắt buộc — con học ngay trong app AiiRob là đủ. Làm trên máy tính dễ nhất; kết nối một lần là cả nhà dùng chung.</Chu>
+      <Chu co={14} mau={M.chu3}>Không bắt buộc — con học ngay trong app AiiRob là đủ. Làm trên máy tính dễ nhất; kết nối một lần là cả nhà dùng chung.</Chu>
       {!kn?.daKetNoi ? <CanGiup /> : null}
     </Man>
   );

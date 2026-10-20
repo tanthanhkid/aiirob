@@ -25,10 +25,10 @@ function AiNhanXet({ id, ten }: { id: string; ten: string }) {
   return (
     <>
       <Nhom tieu="AI nhận xét tuần" />
-      <The thu={1} style={{ paddingVertical: 14, gap: 10 }}>
+      <The thu={1} style={{ paddingVertical: 16, gap: 12 }}>
         {dg ? (
           <>
-            <Chu co={15} style={{ lineHeight: 22 }}>{dg.vanBan}</Chu>
+            <Chu co={16} style={{ lineHeight: 22 }}>{dg.vanBan}</Chu>
             <Chu co={12} mau={M.chu3}>Tuần {dg.tuan.split("-W")[1]} · còn {dg.luotCon} lượt tháng này</Chu>
           </>
         ) : (
@@ -58,10 +58,10 @@ export default function HoSoCon() {
   return (
     <Man tai={tai} dangTai={dangTai} lv={h?.xong ? "sao" : "hoc"} canh={h?.xong ? "canh-diem" : "canh-tien-do"} tieu={c.ten} phu={c.lanCuoi ? `Học lần cuối ${truoc(c.lanCuoi)}` : "Chưa học buổi nào"}>
       {h ? (
-        <The thu={0} style={{ paddingVertical: 18, gap: 14 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
+        <The thu={0} style={{ paddingVertical: 16, gap: 16 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
             <VongDo da={h.xong ? h.soNgay : h.daHoc ? h.ngay : 0} toi={h.soNgay || null} donVi="ngày" />
-            <View style={{ flex: 1, gap: 6 }}>
+            <View style={{ flex: 1, gap: 8 }}>
               <Chu kieu="b" co={16}>{h.ten}</Chu>
               <Nhan chu={tienDo(h)} loai={h.xong ? "ok" : "xam"} />
             </View>
@@ -86,7 +86,7 @@ export default function HoSoCon() {
       {c.cauHoc ? (
         <>
           <Nhom tieu="Học cùng ChatGPT/Claude" />
-          <The thu={2} style={{ paddingVertical: 14, gap: 10 }}>
+          <The thu={2} style={{ paddingVertical: 16, gap: 12 }}>
             {moAi ? (
               <>
                 <NutChep chu={c.cauHoc} nhan={`Chép câu học cho ${c.ten}`} hien chiaSe />
@@ -100,7 +100,7 @@ export default function HoSoCon() {
         </>
       ) : null}
       <Nhom tieu="Lớp" />
-      <The thu={3} style={{ paddingVertical: 14, gap: 10 }}>
+      <The thu={3} style={{ paddingVertical: 16, gap: 12 }}>
         {c.lop.length ? <Chu kieu="sb">{c.lop.map((l) => l.ten).join(" · ")}</Chu> : <Chu co={14} mau={M.chu3}>Chưa vào lớp nào.</Chu>}
         <ONhap nhan={`Mã lớp thầy cô đưa cho ${c.ten}`} value={maLop} onChangeText={(t) => { setMaLop(t.toUpperCase()); setDaVao(false); }} autoCapitalize="characters" autoCorrect={false} maxLength={20} placeholder="VD: ABCD-EFGH" />
         <BaoLoi loi={loiLop} />
