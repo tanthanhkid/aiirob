@@ -1064,6 +1064,9 @@
             <div><label for="ttG3">Giảm kỳ 3 tháng (%)</label><input id="ttG3" type="number" min="0" max="90" step="1"></div>
             <div><label for="ttG6">Giảm kỳ 6 tháng (%)</label><input id="ttG6" type="number" min="0" max="90" step="1"></div>
             <div><label for="ttG12">Giảm kỳ 12 tháng (%)</label><input id="ttG12" type="number" min="0" max="90" step="1"></div>
+            <div><label for="ttConThuong">Số con không phụ thu</label><input id="ttConThuong" type="number" min="0" max="100" step="1"></div>
+            <div><label for="ttConThem">Phụ thu / con / tháng từ con thứ 6 (đ)</label><input id="ttConThem" type="number" min="0" step="1000" inputmode="numeric"></div>
+            <div><label for="ttApp">Giá app cao hơn web (%)</label><input id="ttApp" type="number" min="0" max="100" step="1"></div>
             <button class="chinh" id="bTtLuu">Lưu giá</button>
           </div>
           <div id="ttBangGia" style="margin-top:var(--s3)"></div>
@@ -5160,7 +5163,7 @@
     if (m.text) bao(m.text, "ok");
     var c = m.cau_hinh || {};
     if (document.activeElement && document.activeElement.closest && !document.activeElement.closest("#khungTt .o-kt")) {
-      $("ttGia").value = c.gia_thang || ""; $("ttThu").value = c.dung_thu_ngay; $("ttAn").value = c.an_han_ngay;
+      $("ttGia").value = c.gia_thang || ""; $("ttConThuong").value = c.so_con_thuong; $("ttConThem").value = c.gia_con_them; $("ttApp").value = c.them_app_phan_tram; $("ttThu").value = c.dung_thu_ngay; $("ttAn").value = c.an_han_ngay;
       $("ttG3").value = (c.giam || {})["3"] || 0; $("ttG6").value = (c.giam || {})["6"] || 0; $("ttG12").value = (c.giam || {})["12"] || 0;
     }
     var can = (m.don || []).filter(function (d) { return d.trang_thai === "cho_xu_ly"; }).length
@@ -5290,7 +5293,8 @@
   function ttSo(id) { var v = $(id).value.trim(); return v === "" ? 0 : Number(v); }
   $("bTtLuu").onclick = function () {
     var d = { type: "tt_cau_hinh", gia_thang: Math.round(ttSo("ttGia")), dung_thu_ngay: Math.round(ttSo("ttThu")), an_han_ngay: Math.round(ttSo("ttAn")),
-              giam: { "1": 0, "3": ttSo("ttG3"), "6": ttSo("ttG6"), "12": ttSo("ttG12") } };
+              giam: { "1": 0, "3": ttSo("ttG3"), "6": ttSo("ttG6"), "12": ttSo("ttG12") },
+              so_con_thuong: Math.round(ttSo("ttConThuong")), gia_con_them: Math.round(ttSo("ttConThem")), them_app_phan_tram: Math.round(ttSo("ttApp")) };
     guiWs(d);
   };
   $("bTtBat").onclick = function () {

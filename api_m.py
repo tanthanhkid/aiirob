@@ -197,10 +197,14 @@ def _goi(ai: dict) -> dict:
     import thu_tien as tt
     c = tt.cau_hinh()
     co = tt.dang_thu(c)
+    ds = kho.ds_ho_so(ai["hv"])
+    pt = tt.phu_thu(len(ds), c, "app")
     return {"thuTien": co,
+            # phụ huynh từ con thứ 6: mỗi con thêm gia_con/tháng (giá app); app chỉ hiện khi thuTien
+            "phuThu": {"tuCon": pt["tu_con"], "giaCon": pt["gia_con"], "soConThem": pt["so_con_them"], "tienThang": pt["tien_thang"]},
             "goi": [{"soThang": g["so_thang"], "soTien": g["so_tien"], "giam": g["giam"]} for g in tt.bang_gia(c)] if co else [],
             "con": [{"id": h["id"], "ten": h["ten"],
-                     "conHan": ((tt.trang_thai(h["id"], c)["han"]) or None) if co else None} for h in kho.ds_ho_so(ai["hv"])]}
+                     "conHan": ((tt.trang_thai(h["id"], c)["han"]) or None) if co else None} for h in ds]}
 
 
 def _xoa_tai_khoan(ai: dict, b: dict) -> dict:

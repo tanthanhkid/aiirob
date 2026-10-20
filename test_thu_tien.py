@@ -361,3 +361,17 @@ def test_admin_ws_thu_tien(app_tt):
         assert next(x for x in m["nguoi_hoc"] if x["hv"] == na)["trang_thai"] == "mien"
         ws.send_json({"type": "tt_gan_gd", "id": 999, "ma": "AIIROBAAAAAA"})
         assert ws.receive_json()["type"] == "loi"
+
+
+def test_phu_thu_tu_con_thu_6(app_tt):
+    """Thanh 20/10: 1–5 con không phụ thu; từ con thứ 6 mỗi con +20.000đ/tháng (web), +25.000đ (app); sửa được."""
+    c = tt.cau_hinh()
+    assert (c["so_con_thuong"], c["gia_con_them"], c["them_app_phan_tram"]) == (5, 20_000, 25)
+    assert tt.phu_thu(5)["tien_thang"] == 0
+    assert tt.phu_thu(6) == {"tu_con": 6, "so_con_them": 1, "gia_con": 20_000, "tien_thang": 20_000}
+    assert tt.phu_thu(8, nen="app")["tien_thang"] == 75_000
+    tt.ghi_cau_hinh({"gia_con_them": 30_000, "so_con_thuong": 3, "them_app_phan_tram": 20})
+    assert tt.phu_thu(5, nen="app") == {"tu_con": 4, "so_con_them": 2, "gia_con": 36_000, "tien_thang": 72_000}
+    for sai in ({"gia_con_them": -1}, {"so_con_thuong": True}, {"them_app_phan_tram": 101}):
+        with pytest.raises(ValueError):
+            tt.ghi_cau_hinh(sai)

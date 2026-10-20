@@ -3,7 +3,10 @@ import { Platform, View } from "react-native";
 import { goi, vnd } from "@/lib/api";
 import { BaoLoi, Chu, DangTai, Dong, M, Man, Nhan, Nhom, Nut, Rob, The, useLam, useTai } from "@/lib/ui";
 
-type DuLieu = { thuTien: boolean; goi: { soThang: number; soTien: number; giam: number }[]; con: { id: string; ten: string; conHan: string | null }[] };
+type DuLieu = {
+  thuTien: boolean; goi: { soThang: number; soTien: number; giam: number }[]; con: { id: string; ten: string; conHan: string | null }[];
+  phuThu: { tuCon: number; giaCon: number; soConThem: number; tienThang: number };
+};
 
 export default function GoiMan() {
   const { d, loi } = useTai(() => goi<DuLieu>("goi"));
@@ -39,6 +42,10 @@ export default function GoiMan() {
               <Nut chu={`Mua ${g.soThang} tháng`} dangChay={dangChay} bam={() => lam(() => goi("goi/iap", { soThang: g.soThang, nen: Platform.OS }))} />
             </The>
           ))}
+          <Chu co={13} mau={M.chu2} style={{ textAlign: "center" }}>
+            Từ con thứ {d.phuThu.tuCon}: thêm {vnd(d.phuThu.giaCon)}/con/tháng
+            {d.phuThu.soConThem ? ` — nhà mình đang thêm ${vnd(d.phuThu.tienThang)}/tháng cho ${d.phuThu.soConThem} con` : ""}.
+          </Chu>
           <Chu co={12} mau={M.chu3} style={{ textAlign: "center" }}>Thanh toán qua {Platform.OS === "ios" ? "App Store" : "Google Play"}.</Chu>
         </>
       ) : <Chu co={13} mau={M.chu3} style={{ textAlign: "center" }}>Chưa cần làm gì lúc này.</Chu>}

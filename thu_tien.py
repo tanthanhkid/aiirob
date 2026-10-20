@@ -52,6 +52,10 @@ CAU_HINH_MAC_DINH = {
     "dung_thu_ngay": 7,
     "an_han_ngay": 7,           # người học có TRƯỚC ngày bật thu: được thêm chừng này ngày kể từ ngày bật
     "giam": {"1": 0, "3": 0, "6": 0, "12": 0},     # % giảm theo kỳ
+    # Thanh 20/10: phụ huynh có 1–5 con giá bình thường; từ con thứ 6 trở đi mỗi con thu thêm (không có vai riêng)
+    "so_con_thuong": 5,         # số con không phụ thu
+    "gia_con_them": 20_000,     # VND / con / tháng, từ con thứ (so_con_thuong + 1) — giá web
+    "them_app_phan_tram": 25,   # giá trong app (IAP) cao hơn web chừng này % để bù phí hãng ⇒ 25.000đ
 }
 
 
@@ -106,6 +110,13 @@ def ghi_cau_hinh(moi: dict) -> dict:
             if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= tran:
                 raise ValueError(f"{'Số ngày dùng thử' if k == 'dung_thu_ngay' else 'Số ngày ân hạn'}: số nguyên 0–{tran}")
             c[k] = v
+    for k, tran, ten in (("so_con_thuong", 100, "Số con không phụ thu"), ("gia_con_them", 10_000_000, "Phụ thu / con / tháng"),
+                         ("them_app_phan_tram", 100, "Giá app cao hơn web (%)")):
+        if k in moi:
+            v = moi[k]
+            if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= tran:
+                raise ValueError(f"{ten}: số nguyên 0–{tran:,}".replace(",", "."))
+            c[k] = v
     if "giam" in moi:
         g = {}
         for k in map(str, KY_HAN):
@@ -154,6 +165,21 @@ def gia(so_thang: int, c: dict | None = None) -> int:
         raise ValueError(f"Kỳ: {', '.join(map(str, KY_HAN))} tháng")
     tien = c["gia_thang"] * so_thang * (100 - float(c["giam"].get(str(so_thang), 0))) / 100
     return int(round(tien / 1000.0)) * 1000
+
+
+def gia_con_them(c: dict | None = None, nen: str = "web") -> int:
+    """Phụ thu một con / tháng (từ con thứ so_con_thuong+1). `nen` = "app" ⇒ cộng them_app_phan_tram, làm tròn 1.000 đ."""
+    c = c or cau_hinh()
+    g = c["gia_con_them"] * (100 + (c["them_app_phan_tram"] if nen == "app" else 0)) / 100
+    return int(round(g / 1000.0)) * 1000
+
+
+def phu_thu(so_con: int, c: dict | None = None, nen: str = "web") -> dict:
+    """Phụ thu theo số con: {tu_con, so_con_them, gia_con, tien_thang}. 1–so_con_thuong con ⇒ 0 đ."""
+    c = c or cau_hinh()
+    them = max(0, int(so_con) - c["so_con_thuong"])
+    g = gia_con_them(c, nen)
+    return {"tu_con": c["so_con_thuong"] + 1, "so_con_them": them, "gia_con": g, "tien_thang": them * g}
 
 
 def bang_gia(c: dict | None = None) -> list[dict]:
@@ -566,7 +592,7 @@ async def xu_ly_admin(a, m: dict):
     """Lệnh /ws-admin tiền tố `tt_` (server.Admin chuyển sang). Mọi lệnh trả `tt_ds` (vẽ lại cả tab) hoặc `loi`.
 
       tt_ds                                       → tt_ds {cau_hinh, mo, ly_do, ngan_hang, bang_gia, nguoi_hoc, don, gd, lop}
-      tt_cau_hinh {gia_thang?, dung_thu_ngay?, an_han_ngay?, giam?, bat?}
+      tt_cau_hinh {gia_thang?, dung_thu_ngay?, an_han_ngay?, giam?, bat?, so_con_thuong?, gia_con_them?, them_app_phan_tram?}
       tt_gia_han {hv, so_thang? | den_ngay?, ghi_chu?}     gia hạn tay
       tt_mien {hv, mien, ghi_chu?}                 miễn phí cho một người học
       tt_lop_tra {ma, bat}                         cờ «trả qua lớp / miễn phí» của lớp
@@ -579,7 +605,8 @@ async def xu_ly_admin(a, m: dict):
     text = ""
     try:
         if loai == "tt_cau_hinh":
-            ghi_cau_hinh({k: m[k] for k in ("gia_thang", "dung_thu_ngay", "an_han_ngay", "giam", "bat") if k in m})
+            ghi_cau_hinh({k: m[k] for k in ("gia_thang", "dung_thu_ngay", "an_han_ngay", "giam", "bat",
+                                            "so_con_thuong", "gia_con_them", "them_app_phan_tram") if k in m})
             text = "Đã lưu cấu hình thu tiền."
         elif loai == "tt_gia_han":
             g = cong_han(str(m.get("hv", "")), int(m.get("so_thang") or 0), str(m.get("den_ngay") or ""),
