@@ -8,7 +8,7 @@ import { BaoLoi, Chu, M, Man, Nut, ONhap, useLam } from "@/lib/ui";
 export default function ThemCon() {
   const [ten, setTen] = useState("");
   const { lam, loi, dangChay, setLoi } = useLam();
-  const gui = () => lam(async () => {
+  const gui = () => ten.trim() && lam(async () => {
     const r = await goi<{ moi: { id: string }[]; loi: string[] }>("con", { ten });
     if (r.loi.length) { setLoi(r.loi.join("; ")); return; }
     khiVui();

@@ -2,14 +2,14 @@
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { goi, type Con } from "@/lib/api";
-import { Avt, BaoLoi, Chu, DangTai, Icon, M, Man, Nut, The, TrongRong, useTai } from "@/lib/ui";
+import { Avt, Chu, DangTai, Icon, LoiThuLai, M, Man, Nut, The, TrongRong, useTai } from "@/lib/ui";
 import { mauCon } from "./index";
 
 export default function ChonConHoc() {
   const { d, loi, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
   return (
     <Man tren tieu="Hôm nay ai học?" phu="Chạm tên con rồi đưa máy cho con học cùng Rob." lv={d && !d.con.length ? undefined : "hoc"} tai={tai} dangTai={dangTai}>
-      <BaoLoi loi={loi} />
+      <LoiThuLai loi={loi} tai={tai} />
       {!d && !loi ? <DangTai /> : null}
       {d && !d.con.length ? (
         <>

@@ -48,7 +48,7 @@ export default function KetNoi() {
         <The key={`${cc}-${i}`} thu={i + 1} style={{ paddingVertical: 14, gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: M.chinhSoft, alignItems: "center", justifyContent: "center" }}>
-              <Chu kieu="b" mau={M.chinh}>{i + 1}</Chu>
+              <Chu kieu="b" mau={M.chinhDam} style={{ fontVariant: ["tabular-nums"] }}>{i + 1}</Chu>
             </View>
             <Chu kieu="b" co={16} style={{ flex: 1 }}>{b.tieu}</Chu>
           </View>

@@ -10,7 +10,7 @@ export default function DangNhap() {
   const [dd, setDd] = useState("");
   const [mk, setMk] = useState("");
   const { dangChay, loi, lam } = useLam();
-  const gui = () => lam(() => dangNhap(dd.trim(), mk));
+  const gui = () => { if (dd.trim() && mk) lam(() => dangNhap(dd.trim(), mk)); };   // Enter trên bàn phím đi qua cùng điều kiện với nút
   return (
     <Man tieu="Phụ huynh đăng nhập" lv="chao" nenMem>
       <ONhap nhan="Email hoặc số điện thoại" value={dd} onChangeText={setDd} autoCapitalize="none" keyboardType="email-address" autoComplete="username" textContentType="username" />

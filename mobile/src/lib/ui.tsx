@@ -134,7 +134,8 @@ export function VongDo({ da, toi, co = 132, donVi = "phút" }: { da: number; toi
   const ap = useAnimatedProps(() => ({ strokeDashoffset: chuVi * (1 - p.value) }));
   const so = useDemLen(da, giam ? 0 : 600);
   return (
-    <View style={{ width: co, height: co, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: co, height: co, alignItems: "center", justifyContent: "center" }} accessible accessibilityRole="progressbar"
+      accessibilityValue={toi ? { min: 0, max: toi, now: Math.min(da, toi), text: `${da}/${toi} ${donVi}` } : { text: `${da} ${donVi}` }}>
       <Svg width={co} height={co} style={StyleSheet.absoluteFill}>
         <Circle cx={co / 2} cy={co / 2} r={r} stroke={M.chinhSoft} strokeWidth={day} fill="none" />
         {toi ? (
@@ -144,7 +145,7 @@ export function VongDo({ da, toi, co = 132, donVi = "phút" }: { da: number; toi
           />
         ) : null}
       </Svg>
-      <Chu kieu="b" co={co * 0.26} style={{ lineHeight: co * 0.3 }}>{so}</Chu>
+      <Chu kieu="b" co={co * 0.26} style={{ lineHeight: co * 0.3, fontVariant: ["tabular-nums"] }}>{so}</Chu>
       <Chu co={12} mau={M.chu3}>{toi ? `/ ${toi} ${donVi}` : donVi}</Chu>
     </View>
   );
@@ -196,7 +197,7 @@ export function Man({
       {khongCuon ? (
         <View style={[s.than, { flex: 1 }]}>{dau}{children}</View>
       ) : (
-        <ScrollView contentContainerStyle={s.than} refreshControl={tai ? <RefreshControl refreshing={!!dangTai} onRefresh={tai} tintColor={M.chinh} /> : undefined}>
+        <ScrollView contentContainerStyle={s.than} keyboardShouldPersistTaps="handled" refreshControl={tai ? <RefreshControl refreshing={!!dangTai} onRefresh={tai} tintColor={M.chinh} /> : undefined}>
           {dau}
           {children}
         </ScrollView>
@@ -222,15 +223,23 @@ export function Dong({
         <Chu kieu="sb">{tieu}</Chu>
         {phu ? <Chu co={13} mau={M.chu3}>{phu}</Chu> : null}
       </View>
-      {phai ?? (bam ? <Icon ten="phai" mau={M.chu3} co={18} /> : null)}
+      {phai ?? (chon ? <Icon ten="tick" mau={M.chinh} co={18} /> : bam ? <Icon ten="phai" mau={M.chu3} co={18} /> : null)}
     </View>
   );
-  return bam ? <Pressable onPress={bam} style={({ pressed }) => pressed && { opacity: 0.6 }} accessibilityRole="button">{noi}</Pressable> : noi;
+  // Đang chọn: không chỉ đổi màu (UI-FOUNDATIONS #10) — có dấu tick và trạng thái cho trình đọc màn hình.
+  return bam ? (
+    <Pressable onPress={bam} style={({ pressed }) => pressed && { opacity: 0.6 }} accessibilityRole="button"
+      accessibilityState={chon === undefined ? undefined : { selected: chon }}>{noi}</Pressable>
+  ) : noi;
 }
 
 export function Nut({
-  chu, bam, loai = "chinh", dangChay, tat, ic,
-}: { chu: string; bam: () => void; loai?: "chinh" | "vien" | "nguy" | "nhat"; dangChay?: boolean; tat?: boolean; ic?: TenIcon }) {
+  chu, bam, loai = "chinh", dangChay, tat, ic, nhanDoc,
+}: {
+  chu: string; bam: () => void; loai?: "chinh" | "vien" | "nguy" | "nhat"; dangChay?: boolean; tat?: boolean; ic?: TenIcon;
+  /** Nhãn cho trình đọc màn hình khi `chu` không tự nói rõ. */
+  nhanDoc?: string;
+}) {
   const mau = { chinh: [M.chinh, "#fff", M.chinh], vien: [M.the, M.chu, M.vien2], nguy: [M.the, M.loi, M.vien2], nhat: ["transparent", M.chinh, "transparent"] }[loai];
   const giam = useReducedMotion();
   const sc = useSharedValue(1);
@@ -240,6 +249,7 @@ export function Nut({
     <Animated.View style={st}>
       <Pressable
         onPress={bam} onPressIn={() => nay(0.96)} onPressOut={() => nay(1)} disabled={tat || dangChay} accessibilityRole="button"
+        accessibilityLabel={nhanDoc ?? chu} accessibilityState={{ disabled: !!(tat || dangChay), busy: !!dangChay }}
         style={[s.nut, { backgroundColor: mau[0], borderColor: mau[2], opacity: tat ? 0.5 : 1 }, loai === "chinh" && s.nutBong]}
       >
         {dangChay ? <ActivityIndicator color={mau[1]} /> : (
@@ -257,24 +267,32 @@ export function ONhap({ nhan, ...p }: TextInputProps & { nhan: string }) {
   return (
     <View style={{ gap: 6 }}>
       <Chu kieu="m" co={14} mau={M.chu2}>{nhan}</Chu>
-      <TextInput placeholderTextColor="#8a8d96" style={s.o} {...p} />
+      <TextInput placeholderTextColor={M.chu3} style={s.o} accessibilityLabel={nhan} {...p} />
     </View>
   );
 }
 
 export const Avt = ({ ten, mau, co = 44 }: { ten: string; mau: string; co?: number }) => (
-  <View style={{ width: co, height: co, borderRadius: co / 2, backgroundColor: mau, alignItems: "center", justifyContent: "center" }}>
+  // Chữ cái đầu chỉ để trang trí — tên con đã hiện ngay cạnh, trình đọc màn hình bỏ qua.
+  <View style={{ width: co, height: co, borderRadius: co / 2, backgroundColor: mau, alignItems: "center", justifyContent: "center" }}
+    accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
     <Chu kieu="b" mau="#fff" co={co * 0.42}>{ten.trim().charAt(0).toUpperCase()}</Chu>
   </View>
 );
 
 export const Nhan = ({ chu, loai = "ok" }: { chu: string; loai?: "ok" | "canh" | "loi" | "xam" }) => {
   const [n, c] = { ok: [M.chinhSoft, M.chinhDam], canh: [M.canhSoft, M.canh], loi: [M.loiSoft, M.loi], xam: [M.xamSoft, M.chu2] }[loai];
-  return <View style={{ backgroundColor: n, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: "flex-start" }}><Chu kieu="sb" co={12} mau={c}>{chu}</Chu></View>;
+  return <View style={{ backgroundColor: n, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: "flex-start" }}><Chu kieu="sb" co={12} mau={c} style={{ fontVariant: ["tabular-nums"] }}>{chu}</Chu></View>;
 };
 
 export const BaoLoi = ({ loi }: { loi?: string | null }) =>
-  loi ? <View style={s.loi} accessibilityRole="alert"><Chu co={14} mau={M.loi}>{loi}</Chu></View> : null;
+  // Chữ màu thường trên nền hồng (đỏ/hồng chỉ 3,6:1) + icon ✗ để lỗi không chỉ nhận ra bằng màu (UI-FOUNDATIONS #9, #10).
+  loi ? (
+    <View style={[s.loi, { flexDirection: "row", gap: 8, alignItems: "flex-start" }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <Icon ten="x" mau={M.loi} co={18} />
+      <Chu co={14} mau={M.chu} style={{ flex: 1 }}>{loi}</Chu>
+    </View>
+  ) : null;
 
 export const Nhom = ({ tieu }: { tieu: string }) => <Chu kieu="sb" co={13} mau={M.chu3} style={{ marginTop: 6, textTransform: "uppercase", letterSpacing: 0.4 }}>{tieu}</Chu>;
 
@@ -288,10 +306,13 @@ export function TrongRong({ chu, lv = "trong-loi", canh, children }: { chu: stri
 
 export function BatTat({ chu, phu, gia, doi }: { chu: string; phu?: string; gia: boolean; doi: (v: boolean) => void }) {
   return (
-    <View style={[s.dong, { paddingVertical: 10 }]}>
+    // Chạm cả hàng (cả chữ) cũng bật/tắt; trình đọc màn hình đọc một khối "công tắc, <chữ>, bật/tắt".
+    <Pressable onPress={() => doi(!gia)} accessibilityRole="switch" accessibilityLabel={chu} accessibilityHint={phu}
+      accessibilityState={{ checked: gia }} style={({ pressed }) => [s.dong, { paddingVertical: 10 }, pressed && { opacity: 0.7 }]}>
       <View style={{ flex: 1 }}><Chu kieu="sb">{chu}</Chu>{phu ? <Chu co={13} mau={M.chu3}>{phu}</Chu> : null}</View>
-      <Switch value={gia} onValueChange={doi} trackColor={{ true: M.chinhSang, false: M.vien2 }} thumbColor="#fff" />
-    </View>
+      <Switch value={gia} onValueChange={doi} trackColor={{ true: M.chinhSang, false: M.vien2 }} thumbColor="#fff"
+        importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
+    </Pressable>
   );
 }
 
@@ -300,7 +321,7 @@ export function ChonMot<T extends string | number>({ ds, gia, doi }: { ds: { gia
   return (
     <View style={s.chonMot}>
       {ds.map((x) => (
-        <Pressable key={String(x.gia)} onPress={() => doi(x.gia)} style={[s.chonO, x.gia === gia && s.chonOChon]} accessibilityRole="button" accessibilityState={{ selected: x.gia === gia }}>
+        <Pressable key={String(x.gia)} onPress={() => doi(x.gia)} style={({ pressed }) => [s.chonO, x.gia === gia && s.chonOChon, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityState={{ selected: x.gia === gia }}>
           <Chu kieu={x.gia === gia ? "sb" : "m"} co={14} mau={x.gia === gia ? M.chinhDam : M.chu2}>{x.chu}</Chu>
         </Pressable>
       ))}
@@ -361,6 +382,13 @@ export function useLam() {
 }
 
 export const DangTai = () => <View style={{ padding: 40 }}><ActivityIndicator color={M.chinh} /></View>;
+
+/** Tải hỏng: báo lỗi + Thử lại (đừng chỉ báo lỗi rồi bỏ đó — UI-FOUNDATIONS #16). */
+export const LoiThuLai = ({ loi, tai }: { loi?: string | null; tai: () => void }) =>
+  loi ? <View style={{ gap: 12 }}><BaoLoi loi={loi} /><Nut loai="vien" chu="Thử lại" bam={tai} /></View> : null;
+
+/** Vùng chạm tối thiểu 44×44 cho nút chỉ có icon (UI-FOUNDATIONS #13). */
+export const VUNG_CHAM = { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" } as const;
 
 export function useDemNguoc(den: string | null) {
   const [bay, setBay] = useState(() => Date.now());

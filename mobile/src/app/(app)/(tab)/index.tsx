@@ -3,7 +3,7 @@ import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { goi, tienDo, truoc, type Con } from "@/lib/api";
 import { usePhien } from "@/lib/phien";
-import { Avt, BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, The, useTai } from "@/lib/ui";
+import { Avt, Canh, Chu, DangTai, Icon, LoiThuLai, M, Man, Nhan, Nut, The, useTai } from "@/lib/ui";
 
 const MAU = ["#6C5CE7", "#FF6B5F", "#14B8A6", "#32B8E6", "#FBBF24", "#8B7CF6"];
 export const mauCon = (i: number) => MAU[i % MAU.length];
@@ -23,7 +23,7 @@ export default function CacCon() {
       {d?.con.length ? (
         <Canh canh="canh-cac-con" tuThe="chao" tieu={`Chào ${ph?.ten ?? "bạn"}!`} loi={loiChao(d.con)} />
       ) : null}
-      <BaoLoi loi={loi} />
+      <LoiThuLai loi={loi} tai={tai} />
       {!d && !loi ? <DangTai /> : null}
       {d && !d.con.length ? (
         <>
@@ -41,18 +41,19 @@ export default function CacCon() {
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <Avt ten={c.ten} mau={mauCon(i)} />
                 <View style={{ flex: 1 }}>
-                  <Chu kieu="b" co={19}>{c.ten}</Chu>
-                  <Chu co={13} mau={M.chu3}>{h ? `${h.ten}` : c.khoa.length ? "Chưa chọn khoá" : "Chưa có khoá"}</Chu>
+                  <Chu kieu="b" co={20}>{c.ten}</Chu>
+                  <Chu co={14} mau={M.chu3}>{h ? `${h.ten}` : c.khoa.length ? "Chưa chọn khoá" : "Chưa có khoá"}</Chu>
                 </View>
                 {h ? <Nhan chu={tienDo(h)} loai={h.xong ? "ok" : h.daHoc ? "ok" : "xam"} /> : null}
               </View>
               {h?.soNgay ? (
-                <View style={{ height: 8, borderRadius: 4, backgroundColor: M.chinhSoft, overflow: "hidden" }}>
+                <View style={{ height: 8, borderRadius: 4, backgroundColor: M.chinhSoft, overflow: "hidden" }} accessible accessibilityRole="progressbar"
+                  accessibilityLabel={`Tiến độ khoá của ${c.ten}`} accessibilityValue={{ min: 0, max: 100, now: Math.round(pt * 100) }}>
                   <View style={{ width: `${pt * 100}%`, height: 8, borderRadius: 4, backgroundColor: M.chinh }} />
                 </View>
               ) : null}
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Chu co={13} mau={M.chu3} style={{ flex: 1 }}>{c.lanCuoi ? `Học lần cuối ${truoc(c.lanCuoi)}` : "Chưa học buổi nào"}{c.lop.length ? ` · Lớp ${c.lop.map((l) => l.ten).join(", ")}` : ""}</Chu>
+                <Chu co={14} mau={M.chu3} style={{ flex: 1 }}>{c.lanCuoi ? `Học lần cuối ${truoc(c.lanCuoi)}` : "Chưa học buổi nào"}{c.lop.length ? ` · Lớp ${c.lop.map((l) => l.ten).join(", ")}` : ""}</Chu>
                 {c.diemThuong ? (
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }} accessibilityLabel={`${c.diemThuong} điểm thưởng`}>
                     <Icon ten="sao" mau={M.canh} co={14} />

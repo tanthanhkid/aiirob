@@ -7,7 +7,7 @@ import { goi, LoiApi, tienDo, truoc, type Con, type DanhGia } from "@/lib/api";
 import { khiVui } from "@/lib/ho-tro";
 import { usePhien } from "@/lib/phien";
 import { NutChep } from "@/lib/chep";
-import { BaoLoi, Chu, DangTai, Dong, M, Man, Nhan, Nhom, Nut, ONhap, The, useLam, useTai, VongDo } from "@/lib/ui";
+import { BaoLoi, Chu, DangTai, Dong, LoiThuLai, M, Man, Nhan, Nhom, Nut, ONhap, The, useLam, useTai, VongDo } from "@/lib/ui";
 
 /** Chỉ gọi khi phụ huynh bấm (mỗi lần tạo mới tốn một lượt/tháng); trong tuần bấm lại trả bản đã lưu. */
 function AiNhanXet({ id, ten }: { id: string; ten: string }) {
@@ -35,7 +35,7 @@ function AiNhanXet({ id, ten }: { id: string; ten: string }) {
           <Chu co={14} mau={M.chu2}>AI đọc số liệu học tuần này của {ten} rồi gợi ý việc bố mẹ làm được. Gói Premium.</Chu>
         )}
         <BaoLoi loi={loi} />
-        {canGoi ? <Nut chu="Xem gói Premium" bam={() => router.push("/goi")} />
+        {canGoi ? <Nut loai="vien" chu="Xem gói Premium" bam={() => router.push("/goi")} />
           : <Nut loai="vien" chu={dg ? "Viết lại nhận xét" : "Xem nhận xét tuần này"} tat={!!dg && dg.luotCon <= 0} dangChay={dangChay} bam={() => xem(!!dg)} />}
       </The>
     </>
@@ -50,7 +50,7 @@ export default function HoSoCon() {
   const [moAi, setMoAi] = useState(false);
   const { lam, loi: loiLop, dangChay } = useLam();
   const { cauHinh } = usePhien();
-  if (!d) return <Man>{loi ? <BaoLoi loi={loi} /> : <DangTai />}</Man>;
+  if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} /> : <DangTai />}</Man>;
   const c = d.con.find((x) => x.id === id);
   if (!c) return <Man><BaoLoi loi="Không thấy hồ sơ này." /></Man>;
   const h = c.hien;
@@ -62,7 +62,7 @@ export default function HoSoCon() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
             <VongDo da={h.xong ? h.soNgay : h.daHoc ? h.ngay : 0} toi={h.soNgay || null} donVi="ngày" />
             <View style={{ flex: 1, gap: 6 }}>
-              <Chu kieu="b" co={17}>{h.ten}</Chu>
+              <Chu kieu="b" co={16}>{h.ten}</Chu>
               <Nhan chu={tienDo(h)} loai={h.xong ? "ok" : "xam"} />
             </View>
           </View>

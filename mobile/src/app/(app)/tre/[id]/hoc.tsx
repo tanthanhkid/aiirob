@@ -113,8 +113,8 @@ export default function HocNgay() {
         {/* đầu: khoá, tiến độ, điểm thưởng */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <View style={{ flex: 1, gap: 4 }}>
-            <Chu kieu="b" co={16} style={{ lineHeight: 20 }}>{d.khoa.ten}</Chu>
-            <Chu co={12} mau={M.chu3}>
+            <Chu kieu="b" co={16} style={{ lineHeight: 22 }}>{d.khoa.ten}</Chu>
+            <Chu co={12} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>
               {buoc?.loai === "noi" ? `Buổi ${buoc.buoi.so}/${buoc.buoi.tong} · câu ${buoc.viTri + 1}/${buoc.tong}`
                 : buoc ? `Phần ${buoc.viTri + 1}/${buoc.tong}` : "Đã học xong khoá"}
             </Chu>
@@ -154,7 +154,7 @@ export default function HocNgay() {
             <Rob ten="chi" co={40} />
             <View style={{ flex: 1 }}>
               <Chu kieu="sb" co={16} mau={M.chinhDam}>Chưa hiểu? Hỏi Rob</Chu>
-              <Chu co={12} mau={M.chu2}>Còn {d.giaSu.luotCon}/{d.giaSu.luotThang} lượt hỏi tháng này{d.giaSu.giaLap ? " · bản thử" : ""}</Chu>
+              <Chu co={12} mau={M.chu2} style={{ fontVariant: ["tabular-nums"] }}>Còn {d.giaSu.luotCon}/{d.giaSu.luotThang} lượt hỏi tháng này{d.giaSu.giaLap ? " · bản thử" : ""}</Chu>
             </View>
             <Icon ten="phai" mau={M.chinhDam} co={20} />
           </Pressable>
@@ -187,7 +187,7 @@ function DiemThuong({ tong, cong, lan }: { tong: number; cong: number; lan: KetQ
       </View>
       {cong > 0 && lan ? (
         <Animated.View key={`${lan.diemThuong.tong}`} entering={ZoomIn.springify().damping(12)}>
-          <Chu kieu="b" co={14} mau={M.chu}>+{cong}</Chu>
+          <Chu kieu="b" co={14} mau={M.chu} style={{ fontVariant: ["tabular-nums"] }}>+{cong}</Chu>
         </Animated.View>
       ) : null}
     </View>

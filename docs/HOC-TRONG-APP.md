@@ -119,7 +119,7 @@ Mascot theo việc Rob làm: đang dạy `hoc` (bài nói/gói) / `chi` (kiến 
 | 18 | Spring, không setTimeout | Đ | `withSpring` (nút), `ZoomIn.springify()` (mascot, +N), `FadeInDown` 200ms; không setTimeout trong màn mới |
 | 19 | Reduce-motion | Đ | `useReducedMotion` tắt nhún nút; Reanimated layout animation theo cài đặt hệ thống; không nhấp nháy |
 | 20 | Kéo/vuốt | — | không có cử chỉ kéo (xếp thứ tự dùng chạm, hợp trẻ hơn) |
-| 21 | Bo góc | Đ | 16 (nút, ô, bong bóng), 20 (thẻ kit), 12 (câu mẫu), 999 (pill) |
+| 21 | Bo góc | M | 16 (nút, ô, bong bóng), 12 (câu mẫu), 999 (pill); thẻ kit 20 nằm ngoài thang {4,8,12,16,24,999} — sửa ở PR token P3 |
 | 22 | Độ cao lớp | Đ | chỉ bóng của kit (`The`, `Nut` chính); không z-index riêng; chưa có dark mode (cả app chưa có) |
 | 23 | Ảnh | Đ | mascot PNG Gemini cục bộ `contentFit="contain"`, ẩn khỏi trợ năng; ảnh thiếu thì `Rob` không vẽ |
 | 24 | Căn quang học | M | icon + chữ căn giữa hàng; chưa đo baseline trên máy thật |
