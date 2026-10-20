@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { Platform, View } from "react-native";
 import { goi, vnd } from "@/lib/api";
 import { khiBoNgangGoi, moChat, T } from "@/lib/ho-tro";
-import { BaoLoi, Chu, DangTai, Dong, M, Man, Nhan, Nhom, Nut, Rob, The, useLam, useTai } from "@/lib/ui";
+import { BaoLoi, Canh, Chu, DangTai, Dong, M, Man, Nhan, Nhom, Nut, The, useLam, useTai } from "@/lib/ui";
 
 type DuLieu = {
   thuTien: boolean; giaApp: { thang: number; nam: number };
@@ -33,14 +33,9 @@ export default function GoiMan() {
   const tt = d.gd ? trangThai(d.gd) : null;
   return (
     <Man>
-      <View style={{ alignItems: "center", gap: 8, paddingVertical: 8 }}>
-        <Rob ten="qua" co={140} />
-        <Chu kieu="b" co={24} style={{ textAlign: "center" }}>{d.thuTien ? "Premium gia đình" : "Đang miễn phí"}</Chu>
-        <Chu mau={M.chu2} style={{ textAlign: "center", maxWidth: 320 }}>
-          {d.thuTien ? `Một gói cho cả nhà: các con học mọi khoá, kèm AI nhận xét tuần. Giá chung cho 1–${d.phuThu.tuCon - 1} con.`
-            : "AiiRob miễn phí trong giai đoạn thử. Khi bắt đầu thu phí, bố mẹ được báo trước."}
-        </Chu>
-      </View>
+      <Canh tuThe="qua" tieu={d.thuTien ? "Premium gia đình" : "Đang miễn phí"}
+        loi={d.thuTien ? `Một gói cho cả nhà: các con học mọi khoá, kèm AI nhận xét tuần. Giá chung cho 1–${d.phuThu.tuCon - 1} con.`
+          : "AiiRob miễn phí trong giai đoạn thử. Khi bắt đầu thu phí, bố mẹ được báo trước."} />
       {d.thuTien ? (
         <>
           <The thu={0}>

@@ -143,11 +143,9 @@ export default function HocNgay() {
           </The>
         ) : null}
         {d.xongKhoa && !ke ? (
-          <The style={{ paddingVertical: 16, gap: 8, alignItems: "center" }}>
-            <Chu kieu="b" co={24}>Xong khoá!</Chu>
-            <Chu co={14} mau={M.chu2} style={{ textAlign: "center" }}>{d.con.ten} đã học hết «{d.khoa.ten}» và có {d.diemThuong} điểm thưởng.</Chu>
-            <Nut loai="nhat" chu="Chọn khoá khác" bam={() => router.push(`/con/${id}/khoa`)} />
-          </The>
+          <Canh giua canh="canh-diem" tuThe="sao" tieu="Xong khoá!" loi={`${d.con.ten} đã học hết «${d.khoa.ten}» và có ${d.diemThuong} điểm thưởng.`}>
+            <Nut loai="vien" chu="Chọn khoá khác" bam={() => router.push(`/con/${id}/khoa`)} />
+          </Canh>
         ) : null}
 
         {buoc?.loai !== "goi" && !d.xongKhoa ? (

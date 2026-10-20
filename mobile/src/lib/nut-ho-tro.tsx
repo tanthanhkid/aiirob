@@ -4,7 +4,7 @@ import { Pressable, View } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
 import { useFocusEffect } from "expo-router";
 import { moChat, soChuaDoc, T } from "./ho-tro";
-import { Chu, Icon, M, MatLinhVat, Rob } from "./ui";
+import { Chu, Icon, M, MatLinhVat } from "./ui";
 
 export function NutHoTro({ duoi }: { duoi: number }) {
   const [n, setN] = useState(0);
@@ -43,7 +43,7 @@ export function CanGiup() {
   return (
     <Pressable onPress={() => moChat("onboarding")} accessibilityRole="button"
       style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 16, backgroundColor: M.chinhSoft }, pressed && { opacity: 0.7 }]}>
-      <Rob ten="chi" co={40} />
+      <MatLinhVat co={40} />
       <Chu kieu="sb" mau={M.chinhDam} style={{ flex: 1 }}>{T.canGiup}</Chu>
     </Pressable>
   );
