@@ -280,7 +280,8 @@ def trang_thai(hv: str, c: dict | None = None, hv_d: dict | None = None, goi: di
         goi_chu = doc_goi(chu)
     goi_chu = goi_chu or {}
     han = max((d for d in (_han(goi), _han(goi_chu)) if d), default=None)
-    tao = _ngay(hv_d.get("tao_luc")) or hom_nay()
+    # Dùng thử tính theo ngày tạo tài khoản PHỤ HUYNH (một gói cho cả nhà): con thêm sau không mở thêm đợt dùng thử mới.
+    tao = _ngay(((kho.doc_hv(chu) or {}) if chu else hv_d).get("tao_luc")) or _ngay(hv_d.get("tao_luc")) or hom_nay()
     thu_den = _thu_den(tao, c)
     mien = bool(goi.get("mien") or goi_chu.get("mien"))
     lt = _lop_tra(hv_d, lop_tra)

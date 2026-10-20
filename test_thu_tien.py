@@ -125,7 +125,7 @@ def test_cau_hinh_kiem_gia_tri(app_tt):
 
 def test_dung_thu_an_han_hoc_vien_lop_mien(app_tt):
     _dn, chu, (na, bin_) = _phu_huynh()
-    for i in (na, bin_):                                  # hai con có từ trước ngày bật thu
+    for i in (chu, na, bin_):                             # gia đình có từ trước ngày bật thu
         h = kho.doc_hv(i)
         h["tao_luc"] = "2026-09-01 10:00:00"
         kho._ghi_json(kho._p_hv(i), h)
@@ -134,11 +134,11 @@ def test_dung_thu_an_han_hoc_vien_lop_mien(app_tt):
     x = tt.trang_thai(na)
     assert x["trang_thai"] == "dung_thu" and x["den"] == "2026-11-11" and x["con_ngay"] == 10
     _qua(app_tt, 2)
-    moi = kho.them_ho_so(chu, "Bông")                     # con mới sau ngày bật: dùng thử 7 ngày từ ngày tạo
+    moi = kho.them_ho_so(chu, "Bông")                     # con thêm sau: theo gói cả nhà, KHÔNG mở đợt dùng thử mới
     h = kho.doc_hv(moi["id"])
     h["tao_luc"] = "2026-11-03 08:00:00"
     kho._ghi_json(kho._p_hv(moi["id"]), h)
-    assert tt.trang_thai(moi["id"])["den"] == "2026-11-10"
+    assert tt.trang_thai(moi["id"])["den"] == "2026-11-11"
     _qua(app_tt, 12)
     assert tt.trang_thai(na)["trang_thai"] == "het_han" and tt.bi_chan(na)
     # bản ghi không phải hồ sơ con (học thử giáo viên): không bao giờ bị chặn
