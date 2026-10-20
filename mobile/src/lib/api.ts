@@ -51,7 +51,9 @@ export async function goi<T = any>(duong: string, body?: unknown): Promise<T> {
 // ------------------------------------------------------------------ kiểu dữ liệu (khớp api_m.py)
 export type PhuHuynh = { id: string; ten: string; tenDangNhap: string };
 export type PhienMoi = { token: string; moi: boolean; ph: PhuHuynh };
-export type CauHinh = { oauth: ("google" | "facebook")[]; thuTien: boolean; web: string; mcp: string };
+export type CauHinh = { oauth: ("google" | "facebook")[]; thuTien: boolean; web: string; mcp: string; aiDanhGia?: boolean };
+/** AI nhận xét tuần (chỉ Premium, máy chủ gọi AI — ai_danh_gia.py). */
+export type DanhGia = { tuan: string; vanBan: string; model: string; luc: string; luotCon: number; moi: boolean };
 export type Khoa = { ma: string; ten: string; ngay: number; soNgay: number; daHoc: boolean; xong: boolean; lanCuoi: string };
 export type Con = {
   id: string; ten: string; lop: { ma: string; ten: string }[]; chon: string | null; hien: Khoa | null; khoa: Khoa[];

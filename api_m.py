@@ -110,7 +110,9 @@ def _the_con(con: dict, c_tt: dict | None) -> dict:
 def _cau_hinh() -> dict:
     import dang_nhap_mxh
     import thu_tien as tt
-    return {"oauth": dang_nhap_mxh.ds_bat(), "thuTien": tt.dang_thu(), "web": oauth.goc(), "mcp": oauth.goc() + "/mcp"}
+    import ai_danh_gia
+    return {"oauth": dang_nhap_mxh.ds_bat(), "thuTien": tt.dang_thu(), "web": oauth.goc(), "mcp": oauth.goc() + "/mcp",
+            "aiDanhGia": ai_danh_gia.bat()}
 
 
 async def _dang_nhap(req: Request, b: dict) -> JSONResponse:
@@ -176,6 +178,17 @@ def _chon_khoa(ai: dict, id_: str, b: dict) -> dict:
     if not d:
         raise Loi("khong_chon_duoc", bao)
     return {"ok": True, "bao": bao}
+
+
+async def _danh_gia(ai: dict, id_: str, lam_moi: bool) -> dict:
+    """AI nhận xét tuần (ngoại lệ máy chủ gọi AI, chỉ Premium — ai_danh_gia.py). GET = bản tuần này (tạo nếu chưa có)."""
+    import asyncio
+    import ai_danh_gia as ag
+    con = _con_cua(id_)
+    try:
+        return await asyncio.to_thread(ag.danh_gia, ai["hv"], con, lam_moi)
+    except ag.LoiAi as e:
+        raise Loi(e.ma, str(e), e.status)
 
 
 def _vao_lop(req: Request, ai: dict, id_: str, b: dict) -> dict:
@@ -250,6 +263,8 @@ async def api(req: Request):
             return _json(_chon_khoa(ai, p[1], await _body(req)))
         if len(p) == 3 and p[0] == "con" and post and p[2] == "lop":
             return _json(_vao_lop(req, ai, p[1], await _body(req)))
+        if len(p) == 3 and p[0] == "con" and p[2] == "danh-gia":
+            return _json(await _danh_gia(ai, p[1], post and bool((await _body(req)).get("lamMoi"))))
         if p == ["goi"] and get:
             return _json(_goi(ai))
         if p == ["goi", "iap"] and post:

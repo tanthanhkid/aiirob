@@ -1,10 +1,44 @@
-// Hồ sơ một con: vòng ngày x/y của khoá đang học, câu học để dán vào AI, các khoá đã học, lớp + nhập mã lớp.
+// Hồ sơ một con: vòng ngày x/y của khoá đang học, câu học để dán vào AI, AI nhận xét tuần (Premium), các khoá đã học, lớp + nhập mã lớp.
 import { useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { goi, tienDo, truoc, type Con } from "@/lib/api";
+import { goi, LoiApi, tienDo, truoc, type Con, type DanhGia } from "@/lib/api";
+import { usePhien } from "@/lib/phien";
 import { NutChep } from "@/lib/chep";
 import { BaoLoi, Chu, DangTai, Dong, M, Man, Nhan, Nhom, Nut, ONhap, The, TrongRong, useLam, useTai, VongDo } from "@/lib/ui";
+
+/** Chỉ gọi khi phụ huynh bấm (mỗi lần tạo mới tốn một lượt/tháng); trong tuần bấm lại trả bản đã lưu. */
+function AiNhanXet({ id, ten }: { id: string; ten: string }) {
+  const [dg, setDg] = useState<DanhGia | null>(null);
+  const [canGoi, setCanGoi] = useState(false);
+  const { lam, loi, dangChay } = useLam();
+  const xem = (lamMoi: boolean) => lam(async () => {
+    try {
+      setDg(await goi<DanhGia>(`con/${id}/danh-gia`, lamMoi ? { lamMoi } : undefined));
+    } catch (e) {
+      if (e instanceof LoiApi && e.ma === "can_premium") setCanGoi(true);
+      throw e;
+    }
+  });
+  return (
+    <>
+      <Nhom tieu="AI nhận xét tuần" />
+      <The thu={1} style={{ paddingVertical: 14, gap: 10 }}>
+        {dg ? (
+          <>
+            <Chu co={15} style={{ lineHeight: 22 }}>{dg.vanBan}</Chu>
+            <Chu co={12} mau={M.chu3}>Tuần {dg.tuan.split("-W")[1]} · còn {dg.luotCon} lượt tháng này</Chu>
+          </>
+        ) : (
+          <Chu co={14} mau={M.chu2}>AI đọc số liệu học tuần này của {ten} rồi gợi ý việc bố mẹ làm được. Gói Premium.</Chu>
+        )}
+        <BaoLoi loi={loi} />
+        {canGoi ? <Nut chu="Xem gói Premium" bam={() => router.push("/goi")} />
+          : <Nut loai="vien" chu={dg ? "Viết lại nhận xét" : "Xem nhận xét tuần này"} tat={!!dg && dg.luotCon <= 0} dangChay={dangChay} bam={() => xem(!!dg)} />}
+      </The>
+    </>
+  );
+}
 
 export default function HoSoCon() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -12,6 +46,7 @@ export default function HoSoCon() {
   const [maLop, setMaLop] = useState("");
   const [daVao, setDaVao] = useState(false);
   const { lam, loi: loiLop, dangChay } = useLam();
+  const { cauHinh } = usePhien();
   if (!d) return <Man>{loi ? <BaoLoi loi={loi} /> : <DangTai />}</Man>;
   const c = d.con.find((x) => x.id === id);
   if (!c) return <Man><BaoLoi loi="Không thấy hồ sơ này." /></Man>;
@@ -35,6 +70,7 @@ export default function HoSoCon() {
         <TrongRong lv="chi" chu={c.khoa.length ? `${c.ten} chưa chọn khoá. Chọn một khoá để bắt đầu.` : "Chưa có khoá. Nhập mã lớp thầy cô đưa, hoặc nhắn AiiLab."} />
       )}
       {c.khoa.length ? <Nut loai={h ? "vien" : "chinh"} chu={h ? "Đổi khoá" : `Chọn khoá cho ${c.ten}`} bam={() => router.push(`/con/${id}/khoa`)} /> : null}
+      {cauHinh?.aiDanhGia ? <AiNhanXet id={c.id} ten={c.ten} /> : null}
       {khac.length ? (
         <>
           <Nhom tieu="Đã học" />
