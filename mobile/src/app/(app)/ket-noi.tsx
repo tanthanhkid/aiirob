@@ -1,4 +1,5 @@
-// Kết nối AI: trạng thái + các bước thêm AiiRob vào ChatGPT/Claude (cùng câu chữ trang_onboard.CONG_CU) + câu chào để thử.
+// Học cùng ChatGPT/Claude — đường PHỤ (từ 20/10 con học chính ngay trong app, con/[id]/hoc.tsx). Mở từ Cài đặt / hồ sơ con.
+// Trạng thái + các bước thêm AiiRob vào ChatGPT/Claude (cùng câu chữ trang_onboard.CONG_CU) + câu chào để thử.
 import { useState } from "react";
 import { View } from "react-native";
 import { goi, type Toi } from "@/lib/api";
@@ -33,7 +34,7 @@ export default function KetNoi() {
   const mcp = cauHinh?.mcp ?? "https://aiirob.aiilab.vn/mcp";
   const kn = d?.ketNoi;
   return (
-    <Man tren tieu="Kết nối AI" phu="Con học trong ChatGPT hoặc Claude của gia đình — AiiRob giữ giáo trình và tiến độ." lv={kn?.daKetNoi ? "xong" : "chi"} tai={tai} dangTai={dangTai}>
+    <Man tieu="Học cùng ChatGPT/Claude" phu="Tuỳ chọn thêm: nhà đã dùng ChatGPT hoặc Claude thì con học tiếp ở đó được — giáo trình và tiến độ vẫn là một." lv={kn?.daKetNoi ? "xong" : "chi"} tai={tai} dangTai={dangTai}>
       <BaoLoi loi={loi} />
       {d ? (
         <The thu={0} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -57,7 +58,7 @@ export default function KetNoi() {
         </The>
       ))}
       <Nhom tieu="Mẹo" />
-      <Chu co={13} mau={M.chu3}>Làm trên máy tính dễ nhất. Kết nối một lần là cả nhà dùng chung — mỗi con chép câu học riêng ở hồ sơ của con.</Chu>
+      <Chu co={13} mau={M.chu3}>Không bắt buộc — con học ngay trong app AiiRob là đủ. Làm trên máy tính dễ nhất; kết nối một lần là cả nhà dùng chung.</Chu>
       {!kn?.daKetNoi ? <CanGiup /> : null}
     </Man>
   );

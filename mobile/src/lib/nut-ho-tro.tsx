@@ -34,7 +34,7 @@ export function NutHoTro({ duoi }: { duoi: number }) {
   );
 }
 
-/** Dòng "Cần giúp cài đặt? Chat với AiiLab" ở bước cuối cài đặt (tab Kết nối AI). */
+/** Dòng "Cần giúp? Chat với AiiLab" ở cuối màn Học cùng ChatGPT/Claude. */
 export function CanGiup() {
   return (
     <Pressable onPress={() => moChat("onboarding")} accessibilityRole="button"

@@ -1,0 +1,384 @@
+"""Học NGAY TRONG APP phụ huynh AiiRob (Thanh 20/10/2026 21:1x) — con học trên máy phụ huynh / máy tính bảng, không cần ChatGPT.
+
+Thanh: *"Đường học qua ChatGPT plugin/MCP khó bán → xây trang học ngay trong app phụ huynh"*. Đường MCP VẪN GIỮ (tuỳ chọn phụ
+"Học cùng ChatGPT/Claude"), hai đường ghi CÙNG một bản tiến độ (`kho.doc_td`) nên học bên nào cũng nối tiếp được bên kia.
+
+Ở đây chỉ có luật học — chấm KHÔNG gọi AI, tái dùng đúng các hàm của MCP:
+  · bài luyện nói (`noi`): khuôn buổi `khuon_buoi.dung_buoi` (S1…S8), chấm khớp chuỗi `mcp_hoc.cham`, gợi ý/khen tất định
+    `loi_day.goi_y_sai` / `loi_day.khen`. Buổi đang dở lưu ở `td["buoi_dang"]` (cờ `app`), mỗi câu ghi ngay một lượt.
+  · khoá kiến thức (`kien_thuc`): `dao_dien.buoc` + `mcp_hoc._nop` (cùng đường `submit_checkpoint` của widget ChatGPT);
+    điểm kiểm gửi app qua `mcp_hoc._nut_cho_chatgpt` → `kien_thuc.dk_cho_hoc_vien` — ĐÁP ÁN KHÔNG BAO GIỜ RỜI MÁY CHỦ.
+  · gói giáo trình (`goi`): học bằng trò chuyện với gia sư (`gia_su.py`), bấm "Xong buổi" ghi `goi_prompt.ghi_ket_qua`.
+
+Điểm thưởng (mới, 20/10): +10 câu/điểm kiểm đúng ngay lần đầu, +5 đúng sau khi đã sai, +50 xong buổi (kiến thức: xong một phần).
+Lưu `diem_thuong/<con>.json` {tong, gan_day:[…]} qua `kho` (tệp JSON hoặc Redis).
+"""
+import kho
+import khuon_buoi
+import kien_thuc
+import loi_day
+import ca_tinh
+
+DIEM_DUNG_LAN_DAU = 10
+DIEM_DUNG_SAU = 5
+DIEM_XONG_BUOI = 50
+GAN_DAY = 30
+
+KHEN_KT = ("Chính xác! Giỏi quá!", "Đúng rồi, con hiểu bài lắm!", "Tuyệt vời — làm chuẩn luôn!", "Đúng! Rob thích cách con nghĩ!",
+           "Hay quá, đúng rồi nè!", "Xuất sắc!")
+GOI_Y_KT = {
+    "trac_nghiem": "Chưa đúng rồi. Đọc lại phần kiến thức ở trên rồi chọn lại nhé.",
+    "tinh_so": "Số này chưa đúng. Làm lại phép tính từng bước, nhớ xem đơn vị nhé.",
+    "sap_xep": "Có mục chưa đúng chỗ. Nghĩ xem việc nào phải làm trước nhé.",
+    "ghep_cap": "Có cặp ghép chưa đúng. Đọc lại từng mục rồi ghép lại nhé.",
+    "dien_cho_trong": "Chưa khớp rồi. Xem lại phần kiến thức, kiểm tra chính tả nhé.",
+}
+
+
+class LoiHoc(Exception):
+    def __init__(self, ma: str, thong_diep: str, http: int = 400):
+        super().__init__(thong_diep)
+        self.ma, self.thong_diep, self.http = ma, thong_diep, http
+
+
+# ---------------------------------------------------------------- điểm thưởng
+
+def _p_diem(hv: str):
+    return kho.DU_LIEU / "diem_thuong" / f"{kho.an_toan(hv)}.json"
+
+
+def _doc_json(p) -> dict:
+    import json
+    try:
+        return json.loads(kho._doc(p)) if kho._co(p) else {}
+    except Exception:
+        return {}
+
+
+def diem_thuong(hv: str) -> int:
+    return int(_doc_json(_p_diem(hv)).get("tong") or 0)
+
+
+def cong_diem(hv: str, so: int, ly_do: str) -> int:
+    """Cộng điểm thưởng → tổng mới. `so` ≤ 0 thì chỉ đọc."""
+    d = _doc_json(_p_diem(hv))
+    tong = int(d.get("tong") or 0)
+    if so <= 0:
+        return tong
+    tong += so
+    gan = (d.get("gan_day") or []) + [{"luc": kho.bay_gio(), "so": so, "ly_do": ly_do}]
+    kho._ghi_json(_p_diem(hv), {"tong": tong, "gan_day": gan[-GAN_DAY:]})
+    return tong
+
+
+# ---------------------------------------------------------------- khoá đang học
+
+def loai_cua(sp: dict) -> str:
+    import goi_prompt
+    if goi_prompt.la_goi(sp):
+        return "goi"
+    return "kien_thuc" if kien_thuc.la_kien_thuc(sp) else "noi"
+
+
+def khoa_cua(hv: str):
+    """→ (sp, gt, ban) của khoá con đang học, hoặc None khi chưa chọn khoá nào (app mời chọn khoá).
+    Khoá đã chọn (app/web/`select_course`) đi trước; chưa chọn mà đã từng học (qua ChatGPT) thì khoá học gần nhất."""
+    import mcp_hoc
+    ds = mcp_hoc.ds_bai(hv)
+    if not ds:
+        return None
+    chon = kho.doc_khoa_chon(hv)
+    if any(d["ma"] == chon for d in ds):
+        ma = chon
+    elif any(d["da_hoc"] for d in ds):
+        ma = mcp_hoc.bai_mac_dinh(ds)["ma"]
+    else:
+        return None
+    sp = kho.doc_sp(ma)
+    gt, ban, _ = kho.giao_trinh_cho(hv, ma)
+    if not sp or not gt or not gt.get("nut"):
+        return None
+    return sp, gt, ban
+
+
+def _xh(sp: dict) -> tuple[dict, bool]:
+    ca = ca_tinh.ca_tinh_tu_sp(sp)
+    return ca["xung_ho"], ca["tre_em"]
+
+
+# ---------------------------------------------------------------- bài luyện nói: buổi trong app
+
+def _buoi_noi(con: dict, sp: dict, gt: dict, ban: int, td: dict) -> dict:
+    """Buổi đang dở trong app (dựng mới khi chưa có, khi tiến độ đã đổi bên ChatGPT, hoặc khác bản)."""
+    import mcp_hoc
+    b = td.get("buoi_dang")
+    if (isinstance(b, dict) and b.get("app") and (b.get("ban") or 0) == (ban or 0) and b.get("nut_i") == td.get("nut_i", 0)
+            and isinstance(b.get("gt"), dict) and b["gt"].get("nut") and 0 <= int(b.get("i") or 0) < len(b["gt"]["nut"])):
+        return b
+    i0, _ = mcp_hoc._vi_tri(td, ban, len(gt["nut"]))
+    xh, tre = _xh(sp)
+    gb = khuon_buoi.dung_buoi(gt, i0, kho.den_han_on(con["id"], sp["ma"]), xh, tre, loi_day.ten_goi(con.get("ten") or ""))
+    b = {"app": True, "gt": gb, "i": 0, "ban": ban, "da_qua": [], "nut_i": td.get("nut_i", 0), "sai": {}, "luc": kho.bay_gio()}
+    kho.ghi_buoi(con["id"], sp["ma"], b)
+    return b
+
+
+def _buoc_noi(b: dict) -> dict:
+    gb = b["gt"]
+    x = gb["nut"][b["i"]]
+    gd = x.get("giai_doan") or ""
+    return {"loai": "noi", "nodeId": x["id"], "viTri": b["i"], "tong": len(gb["nut"]),
+            "giaiDoan": gd, "tenGiaiDoan": khuon_buoi.TEN_GD.get(gd, ""), "vai": x.get("_vai") or "",
+            "tinhHuong": x.get("tinh_huong") or "", "loiRob": x.get("bot") or "", "mauCau": x.get("muc_tieu") or "",
+            "tuMoi": [{"noiDung": m.get("noi_dung") or "", "nghia": m.get("nghia") or ""}
+                      for m in (x.get("ngu_lieu") or []) if isinstance(m, dict) and m.get("noi_dung")][:6],
+            "buoi": {"so": gb["buoi"]["so"], "tong": gb["buoi"]["tong"]}, "daSai": int((b.get("sai") or {}).get(str(b["i"]), 0))}
+
+
+def _ghi_noi(hv: str, ma: str, ban: int, luot: dict | None, nut_i: int, xong: bool, b: dict | None):
+    """MỘT lần đọc–ghi: nối lượt (+ Leitner như `ghi_loat`), vị trí, buổi đang dở (None = bỏ)."""
+    d = kho.doc_td(hv, ma)
+    if d.get("ban") != ban:
+        d["ban"], d["xong"], d["nut_i"] = ban, False, 0
+    if luot:
+        d["luot"].append(luot)
+        kho._ap_hoc(d, luot["nut"], luot["nhan"])
+    d["nut_i"], d["xong"], d["sua_luc"] = nut_i, xong, kho.bay_gio()
+    if b is None:
+        d.pop("buoi_dang", None)
+    else:
+        b["nut_i"] = nut_i
+        d["buoi_dang"] = b
+    kho._ghi_json(kho._p_td(hv, ma), d)
+    if xong:
+        kho.xoa_con_tro(hv, ma)
+
+
+def _tra_loi_noi(con, sp, gt, ban, b_td, node_id: str, tra_loi: str, bo_qua: bool) -> dict:
+    import mcp_hoc
+    hv, ma = con["id"], sp["ma"]
+    b = _buoi_noi(con, sp, gt, ban, b_td)
+    gb = b["gt"]
+    i = b["i"]
+    x = gb["nut"][i]
+    if node_id and node_id != x["id"]:
+        raise LoiHoc("lech_buoc", "Câu này đã qua rồi — mở lại bài để học tiếp nhé.", 409)
+    xh, _ = _xh(sp)
+    sai_truoc = int(b["sai"].get(str(i), 0))
+    if bo_qua:
+        if sai_truoc < 2:
+            raise LoiHoc("chua_bo_qua_duoc", "Thử thêm một lần nữa rồi mới bỏ qua được nhé.", 409)
+        c, dung = {"ket_qua": "bo_qua", "diem": 0.0, "gan_dung": False}, False
+    else:
+        if not tra_loi.strip():
+            raise LoiHoc("thieu_tra_loi", "Gõ câu trả lời trước đã nhé.")
+        c = mcp_hoc.cham(tra_loi, x)
+        dung = c["ket_qua"] == "dung"
+    luot = None
+    if x.get("_id_goc") and not bo_qua:          # nút tổng hợp (chao, tu-moi, tong-ket) không ghi lượt — như save_progress
+        luot = {"luc": kho.bay_gio(), "nut": khuon_buoi.id_ghi(x), "nguoi": tra_loi[:300], "nhan": c["ket_qua"], "ban": ban,
+                "cach": "app", "giong": c["diem"], **({"on_tap": True} if x.get("_vai") != "moi" else {})}
+    diem = 0
+    if dung or bo_qua:
+        if dung:
+            diem = DIEM_DUNG_LAN_DAU if sai_truoc == 0 else DIEM_DUNG_SAU
+            if x.get("_vai") == "moi" and x.get("_goc") is not None and x["_goc"] not in b["da_qua"]:
+                b["da_qua"].append(x["_goc"])
+        b["i"] = i + 1
+    else:
+        b["sai"][str(i)] = sai_truoc + 1
+    het_buoi = b["i"] >= len(gb["nut"])
+    goc, _ = mcp_hoc._vi_tri(kho.doc_td(hv, ma), ban, len(gt["nut"]))
+    nut_i = max(goc, khuon_buoi.vi_tri_goc(gb, set(b["da_qua"])) if b["da_qua"] else goc)
+    xong = het_buoi and nut_i >= len(gt["nut"])
+    _ghi_noi(hv, ma, ban, luot, min(nut_i, len(gt["nut"])), xong, None if het_buoi else b)
+    if het_buoi:
+        diem += DIEM_XONG_BUOI
+    tong = cong_diem(hv, diem, f"{ma}:{x['id']}") if diem else diem_thuong(hv)
+    goi = {} if dung or bo_qua else loi_day.goi_y_sai(tra_loi, x, xh)
+    return {"dung": dung, "diem": c["diem"], "ganDung": bool(c.get("gan_dung")),
+            "goiY": goi.get("goi_y") or None, "moiNoiLai": goi.get("moi_noi_lai") or None,
+            "khen": loi_day.khen(x, i, xh) if dung else None, "giaiThich": None,
+            "xongBuoi": het_buoi, "xongKhoa": xong, "ket": (gb.get("ket") or "") if het_buoi else None,
+            "diemThuong": {"cong": diem, "tong": tong}, "boQuaDuoc": (not dung) and sai_truoc + 1 >= 2}
+
+
+# ---------------------------------------------------------------- khoá kiến thức
+
+def _lang(sp: dict) -> str:
+    return kien_thuc.chuan_lang("vi", sp)
+
+
+def _buoc_kt(con: dict, sp: dict, gt: dict, ban: int, td: dict) -> dict | None:
+    import dao_dien
+    import mcp_hoc
+    b = dao_dien.buoc(sp, gt, td, ban)
+    if b["xong_khoa"]:
+        return None
+    lang = _lang(sp)
+    x = mcp_hoc._nut_cho_chatgpt(sp, b["nut"], lang, b["da_dat"])
+    dk = []
+    for d in x["diem_kiem"]:
+        m = {"id": d["ref"], "loai": d["loai"], "de": d.get("de") or "", "daDat": d["ref"] in b["da_dat"]}
+        if d["loai"] == "trac_nghiem":
+            m["nhieuDapAn"] = bool(d.get("nhieu_dap_an"))
+            m["luaChon"] = [{"id": c["id"], "noiDung": c["noi_dung"]} for c in d.get("lua_chon", [])]
+        if d.get("don_vi"):
+            m["donVi"] = d["don_vi"]
+        for k in ("muc", "trai", "phai"):
+            if k in d:
+                m[k] = [{"id": c["id"], "noiDung": c["noi_dung"]} for c in d[k]]
+        dk.append(m)
+    return {"loai": "kien_thuc", "nodeId": x["id"], "viTri": b["i"], "tong": b["tong"], "ten": x["ten"],
+            "mucTieuHoc": x["muc_tieu_hoc"], "lang": lang,
+            "kienThuc": [{"id": k["id"], "noiDung": k["noi_dung"]} for k in x["kien_thuc"]],
+            "thuatNgu": [{"goc": t["goc"], "dich": t["dich"]} for t in x["thuat_ngu"]],
+            "diemKiem": dk, "daDat": list(b["da_dat"])}
+
+
+def _tra_loi_kt(con, sp, gt, ban, td, node_id: str, dk_id: str, tra_loi, khoa: str | None) -> dict:
+    import dao_dien
+    import mcp_hoc
+    hv = con["id"]
+    b = dao_dien.buoc(sp, gt, td, ban)
+    if b["xong_khoa"]:
+        raise LoiHoc("xong_khoa", "Khoá này đã xong rồi — học lại từ đầu nếu muốn ôn nhé.", 409)
+    if node_id and node_id != b["nut"]["id"]:
+        raise LoiHoc("lech_buoc", "Phần này đã qua rồi — mở lại bài để học tiếp nhé.", 409)
+    nut = b["nut"]
+    dk = kien_thuc.diem_kiem_theo_id(nut, dk_id or "")
+    if not dk:
+        raise LoiHoc("khong_thay_bai", "Không có bài tập này trong phần đang học.", 400)
+    if tra_loi is None or tra_loi == "" or tra_loi == [] or tra_loi == {}:
+        raise LoiHoc("thieu_tra_loi", "Chọn hoặc gõ câu trả lời trước đã nhé.")
+    da_dat_truoc = set(b["da_dat"])
+    tt = (td.get("kt") or {}).get(nut["id"]) or {} if td.get("ban") == ban else {}
+    sai_truoc = int(tt.get("sai_lien") or 0)
+    kq, loi = mcp_hoc._nop({"hv": hv}, sp, gt, ban, nut["id"], dk["id"], tra_loi, _lang(sp), "app", khoa)
+    if loi:
+        raise LoiHoc("tra_loi_loi", loi, 400)
+    diem = 0
+    if kq.dung and dk["id"] not in da_dat_truoc:
+        diem = DIEM_DUNG_LAN_DAU if sai_truoc == 0 else DIEM_DUNG_SAU
+    xong_phan = kq.hanh_dong in ("sang_nut", "xong_khoa")
+    if xong_phan:
+        diem += DIEM_XONG_BUOI
+    tong = cong_diem(hv, diem, f"{sp['ma']}:{nut['id']}:{dk['id']}") if diem else diem_thuong(hv)
+    goi_y = None
+    if not kq.dung:
+        goi_y = GOI_Y_KT.get(dk["loai"], "Chưa đúng rồi, thử lại nhé.")
+        if dk["loai"] in ("sap_xep", "ghep_cap") and 0 < kq.diem < 1:
+            goi_y += f" (Đúng được {round(kq.diem * 100)}%.)"
+    return {"dung": kq.dung, "diem": kq.diem, "ganDung": False, "goiY": goi_y, "moiNoiLai": None,
+            "khen": KHEN_KT[(len(da_dat_truoc) + b["i"]) % len(KHEN_KT)] if kq.dung else None,
+            "giaiThich": kq.phan_hoi, "xongBuoi": xong_phan, "xongKhoa": kq.hanh_dong == "xong_khoa",
+            "ket": None, "diemThuong": {"cong": diem, "tong": tong}, "boQuaDuoc": False}
+
+
+# ---------------------------------------------------------------- gói giáo trình (học bằng trò chuyện)
+
+def _buoc_goi(con: dict, sp: dict, td: dict) -> dict | None:
+    import goi_prompt
+    if td.get("xong"):
+        return None
+    so_ds = goi_prompt.ds_so_ngay(sp)
+    if not so_ds:
+        return None
+    so = goi_prompt.td_goi(td, sp)["ngay"]
+    d = goi_prompt.doc_ngay(sp["ma"], so) or {}
+    ten = (d.get("ten") or f"Ngày {so}").strip()
+    xh, _ = _xh(sp)
+    return {"loai": "goi", "nodeId": f"ngay-{so}", "viTri": so_ds.index(so) if so in so_ds else 0, "tong": len(so_ds),
+            "ten": ten, "loiRob": f"Hôm nay {xh['bot']} với {xh['hoc_vien']} học «{ten}». Trò chuyện với {xh['bot']} ở khung bên dưới — "
+                                  f"học xong thì bấm «Xong buổi hôm nay» nhé."}
+
+
+def _xong_goi(con: dict, sp: dict, td: dict, node_id: str) -> dict:
+    import gia_su
+    import goi_prompt
+    hv = con["id"]
+    b = _buoc_goi(con, sp, td)
+    if not b:
+        raise LoiHoc("xong_khoa", "Gói này đã học xong rồi.", 409)
+    if node_id and node_id != b["nodeId"]:
+        raise LoiHoc("lech_buoc", "Buổi này đã qua rồi — mở lại bài nhé.", 409)
+    if not gia_su.da_hoi(hv, sp["ma"], b["nodeId"]):
+        raise LoiHoc("chua_hoc", "Trò chuyện với Rob ít nhất một lần rồi mới xong buổi nhé.", 409)
+    so = int(b["nodeId"].split("-", 1)[1])
+    truoc = goi_prompt.td_goi(td, sp)["ngay"]
+    moi = goi_prompt.ghi_ket_qua(hv, sp, so, True, "APP", f"Học trong app: {b['ten']}"[:200], "")
+    tien = goi_prompt.td_goi(moi, sp)["ngay"] != truoc or bool(moi.get("xong"))
+    diem = DIEM_XONG_BUOI if tien else 0
+    tong = cong_diem(hv, diem, f"{sp['ma']}:{b['nodeId']}") if diem else diem_thuong(hv)
+    return {"dung": True, "diem": 1.0, "ganDung": False, "goiY": None, "moiNoiLai": None, "khen": "Xong buổi rồi, giỏi quá!",
+            "giaiThich": None, "xongBuoi": True, "xongKhoa": bool(moi.get("xong")), "ket": None,
+            "diemThuong": {"cong": diem, "tong": tong}, "boQuaDuoc": False}
+
+
+# ---------------------------------------------------------------- mặt tiền cho api_m
+
+def buoc_hien_tai(con: dict, k=None) -> tuple[dict | None, dict | None, bool]:
+    """→ (thông tin khoá cho app | None, bước đang học | None, xong khoá?)."""
+    import ngay_hoc
+    k = k if k is not None else khoa_cua(con["id"])
+    if not k:
+        return None, None, False
+    sp, gt, ban = k
+    td = kho.doc_td(con["id"], sp["ma"])
+    loai = loai_cua(sp)
+    ngay, tong = ngay_hoc.ngay_cua(sp, td, gt)
+    khoa = {"ma": sp["ma"], "ten": sp.get("ten") or sp["ma"], "loai": loai, "ngay": ngay, "soNgay": tong}
+    if loai == "noi":
+        if td.get("xong") and (td.get("ban") or 0) == (ban or 0):
+            return khoa, None, True
+        return khoa, _buoc_noi(_buoi_noi(con, sp, gt, ban, td)), False
+    if loai == "kien_thuc":
+        b = _buoc_kt(con, sp, gt, ban, td)
+        return khoa, b, b is None
+    b = _buoc_goi(con, sp, td)
+    return khoa, b, b is None
+
+
+def tra_loi(con: dict, body: dict) -> dict:
+    """Chấm + ghi một câu trả lời → kết quả + bước kế (`nutKe`, None khi xong khoá)."""
+    k = khoa_cua(con["id"])
+    if not k:
+        raise LoiHoc("chua_chon_khoa", "Chưa chọn khoá cho con — chọn khoá trước nhé.", 409)
+    sp, gt, ban = k
+    td = kho.doc_td(con["id"], sp["ma"])
+    loai = loai_cua(sp)
+    node_id = body.get("nodeId") if isinstance(body.get("nodeId"), str) else ""
+    tl = body.get("traLoi")
+    if loai == "noi":
+        if td.get("xong") and (td.get("ban") or 0) == (ban or 0):
+            raise LoiHoc("xong_khoa", "Khoá này đã xong rồi — học lại từ đầu nếu muốn ôn nhé.", 409)
+        kq = _tra_loi_noi(con, sp, gt, ban, td, node_id, tl if isinstance(tl, str) else "", body.get("boQua") is True)
+    elif loai == "kien_thuc":
+        if isinstance(tl, str):
+            tl = tl[:300]
+        elif isinstance(tl, (list, dict)) and len(tl) > 40:
+            raise LoiHoc("yeu_cau_sai", "Câu trả lời quá dài.")
+        khoa = body.get("khoa") if isinstance(body.get("khoa"), str) and 8 <= len(body["khoa"]) <= 80 else None
+        kq = _tra_loi_kt(con, sp, gt, ban, td, node_id, body.get("checkpointId") if isinstance(body.get("checkpointId"), str) else "",
+                         tl, khoa)
+    else:
+        if body.get("xongNgay") is not True:
+            raise LoiHoc("yeu_cau_sai", "Gói giáo trình học bằng trò chuyện: bấm «Xong buổi hôm nay» khi học xong.")
+        kq = _xong_goi(con, sp, td, node_id)
+    khoa, buoc, xong = buoc_hien_tai(con, (sp, *kho.giao_trinh_cho(con["id"], sp["ma"])[:2]))
+    kq["nutKe"] = buoc
+    kq["xongKhoa"] = kq["xongKhoa"] or xong
+    kq["khoa"] = khoa
+    return kq
+
+
+def hoc_lai(con: dict) -> None:
+    import goi_prompt
+    k = khoa_cua(con["id"])
+    if not k:
+        raise LoiHoc("chua_chon_khoa", "Chưa chọn khoá cho con — chọn khoá trước nhé.", 409)
+    sp = k[0]
+    if goi_prompt.la_goi(sp):
+        goi_prompt.hoc_lai_tu_dau(con["id"], sp)
+    else:
+        kho.hoc_lai_tu_dau(con["id"], sp["ma"])

@@ -21,10 +21,10 @@ export default function Chao() {
         <Rob ten="chao" clip="tho" co={220} />
         <Animated.View entering={FadeInDown.delay(120).duration(400)} style={{ alignItems: "center", gap: 10 }}>
           <Chu kieu="b" co={34} style={{ textAlign: "center", lineHeight: 40 }}>
-            Con học cùng AI{"\n"}<Chu kieu="b" co={34} mau={M.chinh}>đúng giáo trình</Chu>
+            Con học cùng Rob{"\n"}<Chu kieu="b" co={34} mau={M.chinh}>ngay trong app</Chu>
           </Chu>
           <Chu mau={M.chu2} co={16} style={{ textAlign: "center", maxWidth: 310 }}>
-            Chọn khoá cho từng con, xem con học tới đâu. Con học trong ChatGPT hoặc Claude — không cần tài khoản riêng.
+            Chọn khoá cho từng con, con học ngay trên máy với gia sư Rob, bố mẹ xem con học tới đâu. Con không cần tài khoản riêng.
           </Chu>
         </Animated.View>
       </View>

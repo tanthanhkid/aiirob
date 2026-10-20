@@ -33,7 +33,7 @@ def dang_nhap(loi: str = "", ten_dn: str = "", cho: str = "", giu: dict | None =
     return t._khung(
         f'<div class="hinh-dau">{gd.anh_vai("phu-huynh", 76)}<span class="tay">con học, bạn yên tâm</span></div>'
         '<h1>Phụ huynh đăng nhập</h1><p class="phu">Một tài khoản cho cả nhà: thêm tên các con, mỗi con học bằng hồ sơ riêng '
-        'trong ChatGPT hoặc Claude — con không cần tài khoản. Dành cho học sinh từ 13 tuổi.</p>'
+        'ngay trong app AiiRob (hoặc trong ChatGPT, Claude nếu nhà đã dùng) — con không cần tài khoản. Dành cho học sinh từ 13 tuổi.</p>'
         + dang_nhap_mxh.nut(DUONG)
         + tck.form_tk(DUONG, loi if cho == "tk" else "", ten_dn)
         + t._mo("Chưa có tài khoản? Đăng ký phụ huynh", t.form_dang_ky(DUONG, "", loi if cho == "dk" else "", giu), cho == "dk")
@@ -140,8 +140,8 @@ def trang_chinh(ai: dict, bao: str = "", loi: str = "") -> str:
                 if con else '<section class="the">' + gd.trong("Chưa có con nào", "Thêm tên các con — mỗi con một hồ sơ, "
                                                              "khoá và tiến độ riêng.", hinh="nghi") + '</section>')
     return t._khung(
-        f'<h1>Chào {t._e(ai["ten"])}</h1><p class="phu">Trang phụ huynh — các con học cùng {t._ten()} trong '
-        f'{t._e((kn or {}).get("client") or "trợ lý AI")} trên máy con dùng.</p>'
+        f'<h1>Chào {t._e(ai["ten"])}</h1><p class="phu">Trang phụ huynh — các con học cùng {t._ten()} ngay trong app'
+        + (f' và trong {t._e(kn["client"])}' if (kn or {}).get("client") else '') + '. Tiến độ ở app và ở đây là một.</p>'
         + (f'<div class="ok" role="status"><span>{t._e(bao)}</span></div>' if bao else "") + t._bao(loi)
         + phan_con + t._mo("Thêm con", them, not con)
         + '<nav class="duoi"><a href="/phu-huynh/bat-dau?lai=1">Kết nối lại / đổi trợ lý AI</a>'
@@ -181,7 +181,7 @@ async def trang(req: Request):
             return RedirectResponse(trang_onboard.D_PH, 303)
         q = req.query_params
         bao = ("Đây là tài khoản phụ huynh — đã chuyển bạn sang trang phụ huynh." if q.get("nham") else
-               "Đã chọn khoá. Chép câu học của con rồi dán vào trợ lý AI." if q.get("ok") else
+               "Đã chọn khoá. Con mở app AiiRob, chạm «Học ngay» là học được (hoặc chép câu học dán vào ChatGPT/Claude)." if q.get("ok") else
                "Đã thêm con." if q.get("them") else "Đã gắn con vào lớp — giáo viên lớp sẽ thấy tiến độ." if q.get("lop") else "")
         return HTMLResponse(trang_chinh(ai, bao), headers=H)
     f = await req.form()

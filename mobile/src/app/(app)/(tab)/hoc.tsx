@@ -1,0 +1,42 @@
+// Tab Học: "Hôm nay ai học?" — chạm tên con là vào học ngay (con/[id]/hoc). Đưa máy cho con từ đây.
+import { Pressable, View } from "react-native";
+import { router } from "expo-router";
+import { goi, type Con } from "@/lib/api";
+import { Avt, BaoLoi, Chu, DangTai, Icon, M, Man, Nut, The, TrongRong, useTai } from "@/lib/ui";
+import { mauCon } from "./index";
+
+export default function ChonConHoc() {
+  const { d, loi, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
+  return (
+    <Man tren tieu="Hôm nay ai học?" phu="Chạm tên con rồi đưa máy cho con học cùng Rob." lv="hoc" tai={tai} dangTai={dangTai}>
+      <BaoLoi loi={loi} />
+      {!d && !loi ? <DangTai /> : null}
+      {d && !d.con.length ? (
+        <>
+          <TrongRong lv="ngu" chu="Chưa có con nào. Thêm tên con để bắt đầu học." />
+          <Nut chu="Thêm con" ic="cong" bam={() => router.push("/them-con")} />
+        </>
+      ) : null}
+      {d?.con.map((c, i) => (
+        <The key={c.id} thu={i} style={{ paddingHorizontal: 0 }}>
+          <Pressable onPress={() => router.push(c.hien ? `/con/${c.id}/hoc` : `/con/${c.id}/khoa`)} accessibilityRole="button"
+            accessibilityLabel={c.hien ? `${c.ten} học ngay: ${c.hien.ten}` : `Chọn khoá cho ${c.ten}`}
+            style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16, minHeight: 72 }, pressed && { opacity: 0.7, transform: [{ scale: 0.98 }] }]}>
+            <Avt ten={c.ten} mau={mauCon(i)} co={48} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Chu kieu="b" co={20}>{c.ten}</Chu>
+              <Chu co={14} mau={M.chu3}>{c.hien ? c.hien.ten : "Chưa chọn khoá"}</Chu>
+            </View>
+            {c.diemThuong ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }} accessibilityLabel={`${c.diemThuong} điểm thưởng`}>
+                <Icon ten="sao" mau={M.canh} co={16} />
+                <Chu kieu="b" co={14} mau={M.canh} style={{ fontVariant: ["tabular-nums"] }}>{c.diemThuong}</Chu>
+              </View>
+            ) : null}
+            <Icon ten="phai" mau={M.chu3} co={20} />
+          </Pressable>
+        </The>
+      ))}
+    </Man>
+  );
+}

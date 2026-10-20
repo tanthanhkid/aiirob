@@ -329,7 +329,7 @@ def trang() -> str:
         f'<body class="rong"><header class="tren"><a href="/" aria-label="AiiRob — trang chủ">{t.LOGO}</a><a class="ten-sp" href="/">AiiRob</a>'
         '<span class="phai"><span class="tay">hướng dẫn 4 vai</span></span></header><main>'
         '<h1>Bắt đầu với AiiRob</h1>'
-        '<p class="phu">Chọn vai của bạn và làm lần lượt từng bước. Học diễn ra ngay trong ChatGPT hoặc Claude của bạn; tiến độ '
+        '<p class="phu">Chọn vai của bạn và làm lần lượt từng bước. Con học ngay trong app AiiRob (ChatGPT, Claude là tuỳ chọn thêm); tiến độ '
         'đếm theo <b>ngày học</b>. Bí ở đâu thì bấm <b>Cần giúp?</b> ở góc dưới.</p>'
         f'<ul class="tab" aria-label="Chọn vai">{tab}</ul>{vai}'
         f'<section class="hd" id="hd-tinh"><h2>Câu hỏi thường gặp</h2><dl>{tinh}</dl>'

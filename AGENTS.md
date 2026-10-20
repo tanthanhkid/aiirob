@@ -7,6 +7,7 @@
 > Máy chủ AiiRob **HOÀN TOÀN KHÔNG GỌI AI NỘI BỘ** (không LLM, không TTS, không STT, không tốn API key ở server).
 > - Backend đóng vai trò **Bộ điều phối (Director), Kho dữ liệu & Công cụ thẩm định (Validation/Grading Engine)**.
 > - Toàn bộ tác vụ giảng dạy, hội thoại giọng nói/văn bản do **AI của chính người dùng** (ChatGPT, Claude, Cursor) đảm nhiệm thông qua giao thức MCP (`/mcp` cho học viên, `/mcp-soan` cho giáo viên).
+> - **Đổi 20/10/2026:** học CHÍNH là trang học ngay trong app phụ huynh (`hoc_app.py` chấm không AI + `gia_su.py` máy chủ gọi LLM, giả lập khi thiếu `LLM_API_KEY`); MCP thành đường phụ. Xem `docs/HOC-TRONG-APP.md`. Ngoại lệ thứ hai: `ai_danh_gia.py` (Premium).
 
 ---
 

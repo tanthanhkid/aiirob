@@ -1,4 +1,5 @@
-// Hồ sơ một con: vòng ngày x/y của khoá đang học, câu học để dán vào AI, AI nhận xét tuần (Premium), các khoá đã học, lớp + nhập mã lớp.
+// Hồ sơ một con: vòng ngày x/y của khoá đang học, nút «Học ngay» (trang học trong app), AI nhận xét tuần (Premium), các khoá đã học,
+// lớp + nhập mã lớp. Câu học để dán vào ChatGPT/Claude là tuỳ chọn phụ, gập dưới «Học cùng ChatGPT/Claude».
 import { useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -46,6 +47,7 @@ export default function HoSoCon() {
   const { d, loi, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
   const [maLop, setMaLop] = useState("");
   const [daVao, setDaVao] = useState(false);
+  const [moAi, setMoAi] = useState(false);
   const { lam, loi: loiLop, dangChay } = useLam();
   const { cauHinh } = usePhien();
   if (!d) return <Man>{loi ? <BaoLoi loi={loi} /> : <DangTai />}</Man>;
@@ -64,8 +66,7 @@ export default function HoSoCon() {
               <Nhan chu={tienDo(h)} loai={h.xong ? "ok" : "xam"} />
             </View>
           </View>
-          {c.cauHoc ? <NutChep chu={c.cauHoc} nhan={`Chép câu học cho ${c.ten}`} hien chiaSe /> : null}
-          <Chu co={12} mau={M.chu3}>Dán câu này vào ChatGPT hoặc Claude trên máy con dùng — AI tự chuyển sang hồ sơ {c.ten}.</Chu>
+          <Nut chu={h.xong ? "Ôn lại khoá" : "Học ngay"} ic="sach" bam={() => router.push(`/con/${id}/hoc`)} />
         </The>
       ) : (
         <TrongRong lv="chi" chu={c.khoa.length ? `${c.ten} chưa chọn khoá. Chọn một khoá để bắt đầu.` : "Chưa có khoá. Nhập mã lớp thầy cô đưa, hoặc nhắn AiiLab."} />
@@ -80,8 +81,24 @@ export default function HoSoCon() {
           </The>
         </>
       ) : null}
+      {c.cauHoc ? (
+        <>
+          <Nhom tieu="Học cùng ChatGPT/Claude" />
+          <The thu={2} style={{ paddingVertical: 14, gap: 10 }}>
+            {moAi ? (
+              <>
+                <NutChep chu={c.cauHoc} nhan={`Chép câu học cho ${c.ten}`} hien chiaSe />
+                <Chu co={12} mau={M.chu3}>Nhà đã dùng ChatGPT hoặc Claude thì dán câu này vào đó — con học tiếp đúng bài, tiến độ vẫn chung với app.</Chu>
+                <Nut loai="nhat" chu="Cách kết nối ChatGPT/Claude" bam={() => router.push("/ket-noi")} />
+              </>
+            ) : (
+              <Dong ic="lap_lanh" tieu="Tuỳ chọn thêm" phu="Con có thể học tiếp trong ChatGPT hoặc Claude của gia đình" bam={() => setMoAi(true)} cuoi />
+            )}
+          </The>
+        </>
+      ) : null}
       <Nhom tieu="Lớp" />
-      <The thu={2} style={{ paddingVertical: 14, gap: 10 }}>
+      <The thu={3} style={{ paddingVertical: 14, gap: 10 }}>
         {c.lop.length ? <Chu kieu="sb">{c.lop.map((l) => l.ten).join(" · ")}</Chu> : <Chu co={14} mau={M.chu3}>Chưa vào lớp nào.</Chu>}
         <ONhap nhan={`Mã lớp thầy cô đưa cho ${c.ten}`} value={maLop} onChangeText={(t) => { setMaLop(t.toUpperCase()); setDaVao(false); }} autoCapitalize="characters" autoCorrect={false} maxLength={20} placeholder="VD: ABCD-EFGH" />
         <BaoLoi loi={loiLop} />
