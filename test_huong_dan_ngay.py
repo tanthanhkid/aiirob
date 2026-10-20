@@ -95,7 +95,8 @@ def test_trang_huong_dan_bon_vai(ung_dung):
         assert "/mcp-soan" in h and "/mcp" in h and "Đã xong bước này" in h and "Cần giúp?" in h
         assert "nút" not in re.sub(r"<script>.*?</script>|<style>.*?</style>", "", h, flags=re.S).replace("Không thấy nút tạo", "")
         # học trong app là đường chính, ChatGPT/Claude là bước tuỳ chọn đứng sau (Thanh 20/10)
-        assert "Cài app AiiRob" in h and h.index("Cài app AiiRob") < h.index("Học cùng ChatGPT/Claude (tuỳ chọn)")
+        chu = re.sub(r"<[^>]+>", "", h)                                  # tên hãng bọc icon: so trên chữ đã bỏ thẻ
+        assert "Cài app AiiRob" in chu and chu.index("Cài app AiiRob") < chu.index("Học cùng ChatGPT/Claude (tuỳ chọn)")
         assert "Kết nối trợ lý AI trên máy con dùng" not in h
         assert tc.get("/bat-dau", follow_redirects=False).headers["location"] == "/huong-dan"
         # mọi trang dẫn tới hướng dẫn
