@@ -1,6 +1,8 @@
 mcp==2.2.0
 httpx>=0.28
 pyjwt>=2.10
+# Xác minh JWS StoreKit 2 (IAP Apple, apple_jws.py): x509 + ECDSA. verify_directly_issued_by cần ≥40, not_valid_*_utc cần ≥42
+cryptography>=43
 starlette>=1.0
 # websockets: uvicorn cần để phục vụ /ws-admin khi chạy máy. LLM: chỉ gia sư trong app + AI đánh giá Premium (gọi qua httpx, 20/10)
 websockets>=15

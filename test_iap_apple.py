@@ -1,0 +1,217 @@
+"""IAP Apple (StoreKit 2): xác minh JWS tại máy chủ (apple_jws.py) + ghi gói gia đình (iap_apple.py) + Notifications V2.
+Chuỗi chứng chỉ GIẢ ở test_fixtures/apple_gia (tao.sh): gốc giả → trung gian → lá có OID như Apple, kèm chuỗi «gốc lạ».
+Gốc giả CHỈ truyền qua tham số `goc` — code chạy thật luôn dùng Apple Root CA G3 (có test chứng minh)."""
+import base64
+import datetime as dt
+import json
+import pathlib
+import time
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+
+import apple_jws
+import iap_apple
+import kho
+import thu_tien as tt
+from test_chatgpt import MK, ma_ph, ung_dung  # noqa: F401  (fixture)
+
+F = pathlib.Path(__file__).parent / "test_fixtures" / "apple_gia"
+_cert = lambda t: x509.load_pem_x509_certificate((F / t).read_bytes())   # noqa: E731
+_der = lambda t: base64.b64encode(_cert(t).public_bytes(serialization.Encoding.DER)).decode()   # noqa: E731
+GOC = [_cert("goc.pem")]
+CHUOI = [_der("la.pem"), _der("trung-gian.pem"), _der("goc.pem")]
+CHUOI_LA = [_der("la-la.pem"), _der("trung-gian-la.pem"), _der("goc-la.pem")]
+KHOA = serialization.load_pem_private_key((F / "la.p8.key").read_bytes(), None)
+KHOA_LA = serialization.load_pem_private_key((F / "la-la.p8.key").read_bytes(), None)
+NGAY = 86_400_000
+_so = [0]
+
+
+def _b64(o) -> str:
+    return base64.urlsafe_b64encode(json.dumps(o).encode()).rstrip(b"=").decode()
+
+
+def ky(payload, x5c=None, khoa=None, alg="ES256") -> str:
+    dau = f"{_b64({'alg': alg, 'x5c': x5c or CHUOI})}.{_b64(payload)}"
+    r, s = decode_dss_signature((khoa or KHOA).sign(dau.encode(), ec.ECDSA(hashes.SHA256())))
+    return f"{dau}.{base64.urlsafe_b64encode(r.to_bytes(32, 'big') + s.to_bytes(32, 'big')).rstrip(b'=').decode()}"
+
+
+def gd(**them):
+    _so[0] += 1
+    nay = int(time.time() * 1000)
+    return {"bundleId": "vn.aiilab.aiirob", "productId": "vn.aiilab.aiirob.nam", "type": "Auto-Renewable Subscription",
+            "transactionId": f"t{_so[0]}", "originalTransactionId": "goc-1", "purchaseDate": nay - NGAY,
+            "expiresDate": nay + 365 * NGAY, "environment": "Sandbox", **them}
+
+
+@pytest.fixture
+def nha(ung_dung):
+    """Hai phụ huynh (mỗi nhà một con). Trạng thái gói đọc với cấu hình «bat: True» truyền thẳng (_han) — không bật công tắc thật
+    (bật cần env SePay)."""
+    out = []
+    for ten in ("Chị An", "Anh Bảo"):
+        chu = kho.doc_tk(ma_ph(ten))["hv"]
+        kho.them_ho_so(chu, "Na")
+        out.append(chu)
+    return out
+
+
+def _han(chu):
+    return tt.trang_thai_gd(chu, {**tt.cau_hinh(), "bat": True})
+
+
+def test_jws_hop_le_va_goc_that_tu_choi_chuoi_gia():
+    assert apple_jws.xac_minh_jws(ky(gd()), goc=GOC)["productId"] == "vn.aiilab.aiirob.nam"
+    assert "CN=Apple Root CA - G3" in apple_jws._GOC_APPLE[0].subject.rfc4514_string()
+    with pytest.raises(apple_jws.LoiJws, match="không nối tới gốc"):
+        apple_jws.xac_minh_jws(ky(gd()))          # không truyền gốc ⇒ Apple G3 ⇒ chuỗi giả bị từ chối
+
+
+def test_jws_ca_xau():
+    t = ky(gd()).split(".")
+    with pytest.raises(apple_jws.LoiJws, match="Chữ ký JWS sai"):
+        apple_jws.xac_minh_jws(f"{t[0]}.{_b64({**gd(), 'expiresDate': 9_999_999_999_999})}.{t[2]}", goc=GOC)
+    with pytest.raises(apple_jws.LoiJws, match="không nối tới gốc"):
+        apple_jws.xac_minh_jws(ky(gd(), x5c=CHUOI_LA, khoa=KHOA_LA), goc=GOC)
+    with pytest.raises(apple_jws.LoiJws, match="Chữ ký JWS sai"):
+        apple_jws.xac_minh_jws(ky(gd(), khoa=KHOA_LA), goc=GOC)
+    with pytest.raises(apple_jws.LoiJws, match="không do trung gian ký"):
+        apple_jws.xac_minh_jws(ky(gd(), x5c=[CHUOI_LA[0], CHUOI[1]], khoa=KHOA_LA), goc=GOC)
+    with pytest.raises(apple_jws.LoiJws, match="ES256"):
+        apple_jws.xac_minh_jws(ky(gd(), alg="none"), goc=GOC)
+    with pytest.raises(apple_jws.LoiJws, match="x5c"):
+        apple_jws.xac_minh_jws(ky(gd(), x5c=[CHUOI[0]]), goc=GOC)
+    with pytest.raises(apple_jws.LoiJws):
+        apple_jws.xac_minh_jws("abc", goc=GOC)
+    with pytest.raises(apple_jws.LoiJws, match="hết hạn"):
+        apple_jws.xac_minh_jws(ky(gd()), goc=GOC, luc=dt.datetime(2060, 1, 1, tzinfo=dt.timezone.utc))
+
+
+def test_mua_ghi_goi_gia_dinh_khong_nhan_doi(nha):
+    an, _ = nha
+    j = ky(gd(transactionId="mua-1"))
+    r = iap_apple.nhan_giao_dich(an, j, goc=GOC)
+    assert r["conHan"] and r["pid"] == "vn.aiilab.aiirob.nam"
+    iap_apple.nhan_giao_dich(an, j, goc=GOC)
+    assert list(iap_apple._doc(iap_apple._p_gd(an))["gd"]) == ["mua-1"]
+    assert _han(an)["trang_thai"] == "hieu_luc"
+    con = kho.ds_ho_so(an)[0]["id"]
+    assert tt.trang_thai(con, {**tt.cau_hinh(), "bat": True})["trang_thai"] == "hieu_luc"   # con thấy gói của nhà
+
+
+def test_goc_da_gan_nha_khac_409(nha):
+    an, bao = nha
+    iap_apple.nhan_giao_dich(an, ky(gd(originalTransactionId="goc-x", transactionId="x1")), goc=GOC)
+    with pytest.raises(iap_apple.LoiIap) as e:
+        iap_apple.nhan_giao_dich(bao, ky(gd(originalTransactionId="goc-x", transactionId="x2")), goc=GOC)
+    assert e.value.http == 409 and e.value.ma == "iap_da_gan"
+    assert _han(bao)["trang_thai"] != "hieu_luc"
+
+
+@pytest.mark.parametrize("sai", [{"bundleId": "vn.aiilab.aiicontrol.ph"}, {"productId": "vn.khac.thang"}, {"type": "Consumable"},
+                                 {"expiresDate": None}])
+def test_bundle_san_pham_loai_sai_400_khong_gan(nha, sai):
+    with pytest.raises(iap_apple.LoiIap) as e:
+        iap_apple.nhan_giao_dich(nha[0], ky(gd(originalTransactionId="goc-sai", **sai)), goc=GOC)
+    assert e.value.http == 400 and iap_apple.chu_cua_goc("goc-sai") is None
+
+
+def test_giao_dich_het_han_khong_co_goi(nha):
+    nay = int(time.time() * 1000)
+    r = iap_apple.nhan_giao_dich(nha[1], ky(gd(originalTransactionId="goc-h", purchaseDate=nay - 40 * NGAY, expiresDate=nay - 9 * NGAY,
+                                               productId="vn.aiilab.aiirob.thang")), goc=GOC)
+    assert r["conHan"] is False and _han(nha[1])["trang_thai"] != "hieu_luc"
+
+
+def test_hoan_tien_roi_gui_lai_jws_cu_van_het_goi(nha):
+    """Chặn phát lại (như aiicontrol #14): app còn giữ JWS mua cũ không có revocationDate."""
+    an, _ = nha
+    nay = int(time.time() * 1000)
+    mua = ky(gd(originalTransactionId="goc-hoan", transactionId="h1", expiresDate=nay + 300 * NGAY))
+    assert iap_apple.nhan_giao_dich(an, mua, goc=GOC)["conHan"]
+    hoan = ky(gd(originalTransactionId="goc-hoan", transactionId="h1", expiresDate=nay + 300 * NGAY, revocationDate=nay - 1000))
+    assert iap_apple.nhan_giao_dich(an, hoan, goc=GOC)["conHan"] is False
+    assert iap_apple.nhan_giao_dich(an, mua, goc=GOC)["conHan"] is False
+    assert iap_apple.nhan_giao_dich(an, mua, goc=GOC)["conHan"] is False
+    assert _han(an)["trang_thai"] != "hieu_luc"
+
+
+def test_chua_thu_hoi_ban_cu_khong_lui_han(nha):
+    nay = int(time.time() * 1000)
+    r1 = iap_apple.nhan_giao_dich(nha[0], ky(gd(originalTransactionId="goc-l", transactionId="l1", expiresDate=nay + 30 * NGAY)), goc=GOC)
+    r2 = iap_apple.nhan_giao_dich(nha[0], ky(gd(originalTransactionId="goc-l", transactionId="l1", expiresDate=nay + 2 * NGAY)), goc=GOC)
+    assert r2["den"] == r1["den"]
+
+
+def test_thong_bao_v2(nha):
+    an, _ = nha
+    nay = int(time.time() * 1000)
+    g = "goc-tb"
+    iap_apple.nhan_giao_dich(an, ky(gd(originalTransactionId=g, transactionId="tb1", productId="vn.aiilab.aiirob.thang",
+                                       expiresDate=nay + 2 * NGAY)), goc=GOC)
+
+    def tb(loai, giao_dich, **them):
+        return ky({"notificationType": loai, "data": {"bundleId": "vn.aiilab.aiirob", "signedTransactionInfo": ky(giao_dich)}, **them})
+    r = iap_apple.xu_ly_thong_bao(tb("DID_RENEW", gd(originalTransactionId=g, transactionId="tb2", productId="vn.aiilab.aiirob.thang",
+                                                     expiresDate=nay + 33 * NGAY)), goc=GOC)
+    assert r["loai"] == "DID_RENEW" and _han(an)["trang_thai"] == "hieu_luc"
+    for tx, het in (("tb2", 33), ("tb1", 2)):
+        iap_apple.xu_ly_thong_bao(tb("REFUND", gd(originalTransactionId=g, transactionId=tx, productId="vn.aiilab.aiirob.thang",
+                                                  expiresDate=nay + het * NGAY, revocationDate=nay - 1000)), goc=GOC)
+    assert _han(an)["trang_thai"] != "hieu_luc"
+    assert iap_apple.xu_ly_thong_bao(tb("SUBSCRIBED", gd(originalTransactionId="goc-chua-gan")), goc=GOC)["boQua"] == "chua_gan"
+    assert iap_apple.chu_cua_goc("goc-chua-gan") is None
+    assert iap_apple.xu_ly_thong_bao(ky({"notificationType": "TEST"}), goc=GOC)["loai"] == "TEST"
+    t = tb("DID_RENEW", gd(originalTransactionId=g)).split(".")
+    for xau in (f"{t[0]}.{_b64({'notificationType': 'DID_RENEW'})}.{t[2]}",
+                ky({"notificationType": "TEST"}, x5c=CHUOI_LA, khoa=KHOA_LA),
+                ky({"notificationType": "DID_RENEW", "data": {"bundleId": "khac", "signedTransactionInfo": "x"}}),
+                ky({"notificationType": "DID_RENEW", "data": {"bundleId": "vn.aiilab.aiirob",
+                                                              "signedTransactionInfo": ky(gd(originalTransactionId=g), x5c=CHUOI_LA, khoa=KHOA_LA)}})):
+        with pytest.raises(iap_apple.LoiIap):
+            iap_apple.xu_ly_thong_bao(xau, goc=GOC)
+    with pytest.raises(iap_apple.LoiIap):
+        iap_apple.xu_ly_thong_bao(ky({"notificationType": "TEST"}))      # gốc thật từ chối chuỗi giả
+
+
+def test_bang_san_pham_va_bac_phu_thu():
+    c = tt.cau_hinh()
+    sp = {s["pid"]: s for s in iap_apple.bang_san_pham(c)}
+    assert sp["vn.aiilab.aiirob.thang"]["gia"] == c["gia_app_thang"] == 59_000
+    assert sp["vn.aiilab.aiirob.nam"]["gia"] == c["gia_app_nam"] == 590_000
+    assert sp["vn.aiilab.aiirob.thang.c6"]["gia"] == 59_000 + 25_000
+    assert sp["vn.aiilab.aiirob.nam.c7"]["gia"] == 590_000 + 2 * 25_000 * 12
+    assert len(sp) == 2 * (1 + iap_apple.CON_TOI_DA_IAP - c["so_con_thuong"])
+    assert iap_apple.san_pham_cho(3, c) == {"thang": "vn.aiilab.aiirob.thang", "nam": "vn.aiilab.aiirob.nam"}
+    assert iap_apple.san_pham_cho(6, c)["thang"] == "vn.aiilab.aiirob.thang.c6"
+    assert iap_apple.san_pham_cho(11, c) == {"thang": None, "nam": None}
+
+
+def test_api_goi_iap_tat_mac_dinh_va_bat(ung_dung, monkeypatch):
+    from starlette.testclient import TestClient
+    with TestClient(ung_dung, base_url="https://hoc.example.test") as c:
+        r = c.post("/api/m/dang-ky", json={"ten": "Mẹ IAP", "dinhDanh": "iap@vidu.vn", "mk": MK})
+        h = {"Authorization": "Bearer " + r.json()["token"]}
+        assert c.post("/api/m/goi/iap", json={"signedTransaction": "x"}, headers=h).status_code == 503
+        assert c.get("/api/m/goi", headers=h).json()["iapIos"] is False
+        assert c.post("/api/apple/thong-bao", json={"signedPayload": "x"}).status_code == 503
+        monkeypatch.setenv("IAP_IOS", "1")
+        assert c.get("/api/m/goi", headers=h).json()["sanPham"]["thang"] == "vn.aiilab.aiirob.thang"
+        r = c.post("/api/m/goi/iap", json={"signedTransaction": ky(gd())}, headers=h)
+        assert r.status_code == 400 and r.json()["error"] == "iap_sai"            # chuỗi giả ⇒ gốc Apple thật từ chối
+        assert c.post("/api/m/goi/iap", json={"signedTransaction": "x", "nen": "android"}, headers=h).status_code == 503
+        assert c.post("/api/apple/thong-bao", json={"signedPayload": ky({"notificationType": "TEST"})}).status_code == 400
+
+
+def test_xoa_tai_khoan_go_lien_ket_apple(nha):
+    an, bao = nha
+    iap_apple.nhan_giao_dich(an, ky(gd(originalTransactionId="goc-xoa", transactionId="z1")), goc=GOC)
+    kho.xoa_tk_ph(an)
+    assert iap_apple.chu_cua_goc("goc-xoa") is None
+    iap_apple.nhan_giao_dich(bao, ky(gd(originalTransactionId="goc-xoa", transactionId="z2")), goc=GOC)   # Apple ID dùng lại được
+    assert iap_apple.chu_cua_goc("goc-xoa") == bao

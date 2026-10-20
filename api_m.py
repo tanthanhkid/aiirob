@@ -275,7 +275,10 @@ def _goi(ai: dict) -> dict:
     ds = kho.ds_ho_so(ai["hv"])
     pt = tt.phu_thu(len(ds), c, "app")
     gd = tt.trang_thai_gd(ai["hv"], c) if co else None
+    import iap_apple
     return {"thuTien": co,
+            # IAP iOS (iap_apple.py, env IAP_IOS=1): mã sản phẩm App Store đúng bậc số con của nhà này (None = quá bậc, liên hệ AiiLab)
+            "iapIos": iap_apple.iap_ios_bat(), "sanPham": iap_apple.san_pham_cho(len(ds), c),
             "giaWeb": {"thang": c["gia_thang"], "nam": c["gia_nam"]},
             "giaApp": {"thang": c["gia_app_thang"], "nam": c["gia_app_nam"]},
             "gd": {"trangThai": gd["trang_thai"], "han": gd["han"] or None, "den": gd["den"] or None,
@@ -285,6 +288,33 @@ def _goi(ai: dict) -> dict:
             "goi": [{"soThang": g["so_thang"], "soTien": g["so_tien"], "giam": g["giam"]} for g in tt.bang_gia(c)] if co else [],
             "con": [{"id": h["id"], "ten": h["ten"],
                      "conHan": ((tt.trang_thai(h["id"], c)["han"]) or None) if co else None} for h in ds]}
+
+
+def _goi_iap(ai: dict, b: dict) -> dict:
+    """iOS (StoreKit 2): `{signedTransaction}` sau khi mua hoặc «Khôi phục giao dịch» — máy chủ tự xác minh JWS (iap_apple.py).
+    Google Play chưa làm; chưa bật (IAP_IOS≠1) → 503."""
+    import iap_apple
+    if b.get("nen") == "android" or not iap_apple.iap_ios_bat():
+        raise Loi("chua_bat", "Thanh toán trong ứng dụng chưa mở", 503)
+    try:
+        r = iap_apple.nhan_giao_dich(ai["hv"], b.get("signedTransaction"))
+    except iap_apple.LoiIap as e:
+        raise Loi(e.ma, e.thong_diep, e.http) from None
+    return {**r, "goiGd": _goi(ai)["gd"]}
+
+
+async def apple_thong_bao(req: Request):
+    """POST /api/apple/thong-bao {signedPayload} — App Store Server Notifications V2 (khai URL ở App Store Connect cho cả Production và
+    Sandbox). Chưa bật IAP_IOS → 503 để Apple gửi lại sau."""
+    import iap_apple
+    if not iap_apple.iap_ios_bat():
+        return _tra_loi(Loi("chua_bat", "IAP iOS chưa bật", 503))
+    try:
+        return _json(iap_apple.xu_ly_thong_bao((await _body(req)).get("signedPayload")))
+    except iap_apple.LoiIap as e:
+        return _tra_loi(Loi(e.ma, e.thong_diep, e.http))
+    except Loi as e:
+        return _tra_loi(e)
 
 
 def _xoa_tai_khoan(ai: dict, b: dict) -> dict:
@@ -349,7 +379,7 @@ async def api(req: Request):
         if p == ["goi"] and get:
             return _json(_goi(ai))
         if p == ["goi", "iap"] and post:
-            raise Loi("chua_bat", "Thanh toán trong ứng dụng chưa mở", 503)
+            return _json(_goi_iap(ai, await _body(req)))
         if p == ["dang-xuat"] and post:
             return _json({"ok": True})
         if p == ["xoa-tai-khoan"] and post:

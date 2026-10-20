@@ -245,6 +245,14 @@ def _han(goi: dict | None) -> dt.date | None:
     return _ngay((goi or {}).get("han"))
 
 
+def _han_apple(chu: str) -> dt.date | None:
+    """Hạn gói App Store (IAP) của phụ huynh — cộng vào hạn gói gia đình như gói SePay (iap_apple.py)."""
+    if not chu:
+        return None
+    import iap_apple
+    return iap_apple.han_apple(chu)
+
+
 def _thu_den(tao: dt.date, c: dict) -> dt.date:
     bat = _ngay(c.get("bat_luc"))
     if bat and tao < bat:                                     # có sẵn trước khi bật thu: ân hạn từ ngày bật
@@ -279,7 +287,7 @@ def trang_thai(hv: str, c: dict | None = None, hv_d: dict | None = None, goi: di
     if chu and goi_chu is None:
         goi_chu = doc_goi(chu)
     goi_chu = goi_chu or {}
-    han = max((d for d in (_han(goi), _han(goi_chu)) if d), default=None)
+    han = max((d for d in (_han(goi), _han(goi_chu), _han_apple(chu)) if d), default=None)
     # Dùng thử tính theo ngày tạo tài khoản PHỤ HUYNH (một gói cho cả nhà): con thêm sau không mở thêm đợt dùng thử mới.
     tao = _ngay(((kho.doc_hv(chu) or {}) if chu else hv_d).get("tao_luc")) or _ngay(hv_d.get("tao_luc")) or hom_nay()
     thu_den = _thu_den(tao, c)
@@ -303,7 +311,7 @@ def trang_thai_gd(chu: str, c: dict | None = None, chu_d: dict | None = None, go
 
     def goi_cua(i):
         return goi_map.get(i, {}) if goi_map is not None else doc_goi(i)
-    han = max((d for d in (_han(goi_cua(i)) for i in [chu, *con_ids]) if d), default=None)
+    han = max((d for d in (*(_han(goi_cua(i)) for i in [chu, *con_ids]), _han_apple(chu)) if d), default=None)
     thu_den = _thu_den(_ngay(chu_d.get("tao_luc")) or hom_nay(), c)
     mien = bool(goi_cua(chu).get("mien"))
     out = {"hv": chu, "han": han.isoformat() if han else "", "dung_thu_den": thu_den.isoformat(), "mien": mien}
