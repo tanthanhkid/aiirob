@@ -105,6 +105,31 @@ npx tsc --noEmit && npx eslint src                                        # `npx
 Định danh đăng ký phải là email hoặc số điện thoại Việt Nam. Đã thử 20/10: bản web đi 14 màn (đăng nhập bằng form, chọn khoá → API
 ghi `chon`, mã lớp sai báo lỗi, thêm con), không lỗi JS; Expo Go trên iOS Simulator mở màn Chào.
 
+
+## Chat hỗ trợ trong app (Thanh 20/10 19:1x, tham khảo Reception — tự viết, không SDK chat ngoài)
+
+Màn **Hỗ trợ** kiểu iMessage (`mobile/src/app/(app)/ho-tro.tsx`): bong bóng, mốc giờ, Đã gửi/Đã xem, chạm để gửi lại, mascot Gemini. Máy chủ: `ho_tro.py` lưu `du_lieu/ho_tro/<tài khoản>.json`; API `GET /api/m/ho-tro[?sau=]`, `GET /api/m/ho-tro/chua-doc`, `POST /api/m/ho-tro/gui`; xoá tài khoản xoá luôn hội thoại. Test: `test_ho_tro.py`.
+
+**Kịch bản mở chat đúng lúc** (`mobile/src/lib/ho-tro.ts`, mốc lưu trên máy — SecureStore/localStorage):
+| Kịch bản | Khi nào | Giới hạn |
+|---|---|---|
+| `paywall` | rời màn gói khi đang thu tiền mà chưa có gói, hoặc mua lỗi → nút "Hỏi AiiLab về gói" | 1 lần / 3 ngày |
+| `y_kien` | khoảnh khắc vui (thêm con, chọn khoá, vào lớp) đủ 3 lần → "Anh/chị thấy AiiRob dùng ổn không?" 👍/👎. 👍 → cảm ơn + nút đánh giá App Store/Google Play; 👎 → giữ trong chat hỏi khó ở đâu | 60 ngày chưa hỏi, 180 ngày từ lần trả lời |
+| `onboarding` | dòng "Cần giúp kết nối? Chat với AiiLab" ở tab Kết nối AI khi chưa kết nối | — |
+| `cai_dat`, `nut_noi` | dòng Hỗ trợ ở Cài đặt, nút nổi mascot ở các tab (chấm đỏ = AiiLab đã trả lời chưa xem, hỏi 30 giây/lần) | — |
+
+Tin chào của kịch bản chỉ hiện trên app; máy chủ ghi nó (vai `tu_dong`) cùng lúc với câu trả lời đầu của phụ huynh — hộp thư không có rác.
+Màn chat poll `?sau=<giờ tin cuối>` 5 giây/lần khi đang mở; "Đã xem" = admin mở hội thoại sau tin cuối của phụ huynh.
+Ngôn ngữ: tiếng Việt mặc định, máy để ngôn ngữ khác thì tiếng Anh (`Intl…locale`). Đánh giá cửa hàng: không có thư viện StoreReview
+nên mở thẳng trang viết đánh giá (`EXPO_PUBLIC_IOS_APP_ID` = mã số app trên App Store, có sau khi tạo app record; chưa có thì mở trang tìm kiếm).
+
+**Hộp thư admin chung**: `https://aiirob.aiilab.vn/admin/ho-tro` (cookie admin AiiRob) — tab AiiRob đọc kho AiiRob, tab AiiControl gọi
+`https://aiicontrol.aiilab.vn/api/admin/ho-tro/*` bằng `Authorization: Bearer <ADMIN_MAT_KHAU>`. **Đặt `ADMIN_MAT_KHAU` GIỐNG NHAU trên Vercel hai dự án**
+(AiiRob thêm `AIICONTROL_URL` nếu khác `https://aiicontrol.aiilab.vn`); chưa đặt thì tab AiiControl báo "chưa nối", AiiControl trả 404.
+Đọc / trả lời / đánh dấu xong (phụ huynh nhắn tiếp thì tự mở lại), lọc Đang mở · Đã xong · Tất cả.
+
+**Không có trả lời bằng AI** (Thanh 20/10: *"ko cần chức năng trả lời AI"*) — chỉ người của AiiLab trả lời trong hộp thư.
+
 ## Kế hoạch theo cấu trúc AiiSI (bảng trắng Thanh 20/10 17:2x, sửa theo chốt 17:4x)
 
 Nguồn: vault `AiiLab/AiiSI — cấu trúc AiiRob và AiiControl (bảng trắng 20-10).md`. AiiRob chỉ có **một vai người dùng: phụ huynh**.

@@ -265,6 +265,17 @@ async def api(req: Request):
             return _json(_vao_lop(req, ai, p[1], await _body(req)))
         if len(p) == 3 and p[0] == "con" and p[2] == "danh-gia":
             return _json(await _danh_gia(ai, p[1], post and bool((await _body(req)).get("lamMoi"))))
+        if p and p[0] == "ho-tro":                       # chat hỗ trợ (ho_tro.py)
+            import ho_tro
+            try:
+                if p == ["ho-tro"] and get:
+                    return _json(ho_tro.xem_cua_toi(ai["hv"], req.query_params.get("sau") or None))
+                if p == ["ho-tro", "chua-doc"] and get:
+                    return _json({"n": ho_tro.so_chua_doc(ai["hv"])})
+                if p == ["ho-tro", "gui"] and post:
+                    return _json(ho_tro.gui(ai["hv"], await _body(req), ten_dn=ai.get("tk")))
+            except ho_tro.LoiHoTro as e:
+                raise Loi(e.ma, e.thong_diep, e.http) from None
         if p == ["goi"] and get:
             return _json(_goi(ai))
         if p == ["goi", "iap"] and post:

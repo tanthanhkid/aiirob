@@ -461,6 +461,18 @@ def admin_mo(cookie: str | None) -> bool:
     return mo
 
 
+async def trang_ho_tro(req: Request):
+    if not admin_mo(req.cookies.get(COOKIE_ADMIN)):
+        return RedirectResponse("/admin", 302)
+    return _html("admin_ho_tro.html")
+
+
+async def api_ho_tro(req: Request):
+    if not admin_mo(req.cookies.get(COOKIE_ADMIN)):
+        return JSONResponse({"error": "chua_dang_nhap", "message": "Đăng nhập admin trước"}, 401)
+    return await __import__("ho_tro").api_admin(req)
+
+
 def _html(ten, kieu="text/html"):
     return Response((HERE / ten).read_bytes(),
                     headers={"Cache-Control": "no-store", "Content-Type": f"{kieu}; charset=utf-8"})
@@ -818,6 +830,8 @@ def _tuyen():
         Route("/dieu-khoan", lambda r: HTMLResponse(__import__("trang_phu").DIEU_KHOAN)),
         Route("/goi", lambda r: HTMLResponse(__import__("trang_phu").GOI)),          # trang THÔNG TIN gói (luật kho ChatGPT)
         Route("/admin/widget", trang_widget_admin),
+        Route("/admin/ho-tro", trang_ho_tro),                      # hộp thư chat hỗ trợ chung AiiRob + AiiControl
+        Route("/admin/ho-tro/api/{app:str}/{duong:path}", api_ho_tro, methods=["GET", "POST"]),
         WebSocketRoute("/ws-admin", ws_admin),
         # SePay gọi vào — không phụ thuộc OAuth; thiếu SEPAY_WEBHOOK_KEY thì mọi lượt 401
         Route("/api/sepay/webhook", __import__("trang_thanh_toan").webhook, methods=["POST"]),

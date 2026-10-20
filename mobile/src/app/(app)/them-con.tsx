@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { router } from "expo-router";
 import { goi } from "@/lib/api";
+import { khiVui } from "@/lib/ho-tro";
 import { BaoLoi, Chu, M, Man, Nut, ONhap, useLam } from "@/lib/ui";
 
 export default function ThemCon() {
@@ -10,6 +11,7 @@ export default function ThemCon() {
   const gui = () => lam(async () => {
     const r = await goi<{ moi: { id: string }[]; loi: string[] }>("con", { ten });
     if (r.loi.length) { setLoi(r.loi.join("; ")); return; }
+    khiVui();
     if (router.canGoBack()) router.back(); else router.replace("/");
   });
   return (

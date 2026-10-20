@@ -3,6 +3,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { goi, LoiApi, tienDo, truoc, type Con, type DanhGia } from "@/lib/api";
+import { khiVui } from "@/lib/ho-tro";
 import { usePhien } from "@/lib/phien";
 import { NutChep } from "@/lib/chep";
 import { BaoLoi, Chu, DangTai, Dong, M, Man, Nhan, Nhom, Nut, ONhap, The, TrongRong, useLam, useTai, VongDo } from "@/lib/ui";
@@ -86,7 +87,7 @@ export default function HoSoCon() {
         <BaoLoi loi={loiLop} />
         {daVao ? <Nhan chu="Đã vào lớp — giáo viên lớp sẽ thấy tiến độ" /> : null}
         <Nut loai="vien" chu="Vào lớp" tat={maLop.trim().length < 4} dangChay={dangChay}
-          bam={() => lam(async () => { await goi(`con/${id}/lop`, { maLop: maLop.trim() }); setMaLop(""); setDaVao(true); tai(); })} />
+          bam={() => lam(async () => { await goi(`con/${id}/lop`, { maLop: maLop.trim() }); setMaLop(""); setDaVao(true); tai(); khiVui(); })} />
       </The>
     </Man>
   );
