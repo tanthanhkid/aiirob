@@ -8,8 +8,8 @@ màn Gia đình/Các con và sửa tới khi đều nhau. Đi kèm checklist 25 
    Ảnh cảnh là ảnh Gemini (`mobile/assets/gemini/canh-*.png`, brief ở `docs/ANH-GEMINI-CANH.md`). Không vẽ nhân vật bằng SVG/code.
 2. **UI mọc ra từ mascot**: thông điệp chính của màn nằm trong bong bóng thoại có đuôi chỉ về mascot (component `Canh`).
    Bong bóng là tiêu đề của màn, nên thanh điều hướng của màn đẩy vào để `title: ""` (chỉ còn nút quay lại).
-3. **Mascot to và tràn**: rộng ~46–50% bề ngang, thân tràn qua mép dưới panel cảnh (`bottom: -52`) và chồng lên thẻ
-   kế tiếp (`zIndex`), kiểu heysatya a1. Panel nền `M.chinhSoft`, bo 24, chữ chừa 48% bên phải cho mascot.
+3. **Mascot to và tràn**: rộng ~46–50% bề ngang, thân tràn qua mép dưới panel cảnh (`bottom: -36`, khoảng cách dưới 28 nên chỉ chồng mép thẻ
+   kế tiếp ~8px, `zIndex`) — không được che chữ/nút của thẻ kế, kiểu heysatya a1. Panel nền `M.chinhSoft`, bo 24, chữ chừa 48% bên phải cho mascot.
 4. **Biểu cảm theo trạng thái** (ảnh tư thế cùng nhân vật): thành công → vui/nhảy; chờ duyệt → đợi; từ chối/lỗi → bối rối;
    trống dữ liệu → ngủ/ngồi chờ + nút mời hành động; khoảnh khắc lớn (ghép xong, đổi điểm) → clip ngắn.
 5. **Màn trống/lỗi** dùng `Canh giua` (qua `TrongRong`): cảnh lớn ở giữa màn, bong bóng ngay dưới, nút hành động ngay dưới nữa —

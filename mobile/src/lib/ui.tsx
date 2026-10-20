@@ -73,7 +73,7 @@ export function Canh({ canh, tuThe, tieu, loi, children, mau = MAU_CANH, giua }:
   const anh = nguon !== undefined ? (
     <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[giua ? { width: "78%", maxWidth: 340, aspectRatio: 1, alignSelf: "center", marginBottom: -8 }
-        : { position: "absolute", zIndex: 2, bottom: -52, right: -8, width: laCanh ? "50%" : "46%", aspectRatio: 1 }, st]}>
+        : { position: "absolute", zIndex: 2, bottom: -36, right: -8, width: laCanh ? "50%" : "46%", aspectRatio: 1 }, st]}>
       <Image source={nguon} style={{ width: "100%", height: "100%" }} contentFit="contain" />
     </Animated.View>
   ) : null;
@@ -98,7 +98,7 @@ export function Canh({ canh, tuThe, tieu, loi, children, mau = MAU_CANH, giua }:
     );
   }
   return (
-    <View style={{ marginBottom: 16, zIndex: 5 }}>
+    <View style={{ marginBottom: 28, zIndex: 5 }}>
       <View style={{ zIndex: 2 }}>
         <View style={{ backgroundColor: mau, borderRadius: 24, minHeight: 168, paddingVertical: 16, paddingLeft: 16, paddingRight: nguon !== undefined ? "48%" : 16, justifyContent: "center" }}>
           {bong(false)}
@@ -373,7 +373,8 @@ export function useDemNguoc(den: string | null) {
 }
 
 const s = StyleSheet.create({
-  than: { padding: 16, gap: 12, paddingBottom: 32 },
+  // paddingBottom chừa chỗ nút chat nổi (60) để dòng cuối không bị che.
+  than: { padding: 16, gap: 12, paddingBottom: 96 },
   dau: { flexDirection: "row", alignItems: "flex-end", gap: 8, marginBottom: 4 },
   the: {
     backgroundColor: M.the, borderRadius: 20, borderWidth: 1, borderColor: M.vien, paddingHorizontal: 16,
