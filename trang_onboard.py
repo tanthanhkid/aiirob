@@ -325,9 +325,11 @@ def _man_ph(ai: dict, loi: str = "") -> str:
         if sp:
             ten.append(t._e(c["ten"]))
             cau += gd.chep(tph.cau_hoc(c["ten"], sp.get("ten") or sp["ma"]), f"câu học cho {c['ten']}", True)
+    # Tuỳ chọn phụ LUÔN hiện (link nối); câu học từng con chỉ có khi con đã có khoá.
     phu = t._mo("Học cùng ChatGPT/Claude (tuỳ chọn)",
                 '<p class="phu">Nhà đã dùng ChatGPT hoặc Claude? Con học trong đó cũng được, chung tiến độ với app. '
-                f'<a href="{D_PH}?lai=1">Kết nối ChatGPT/Claude</a> rồi chép câu học của con dán vào chat mới:</p>' + cau) if cau else ""
+                f'<a href="{D_PH}?lai=1">Kết nối ChatGPT/Claude</a>'
+                + (' rồi chép câu học của con dán vào chat mới:</p>' + cau if cau else '.</p>'))
     return _man(D_PH, n, n, "Xong! Các con học ngay trong app",
                 (f'<p style="margin-top:14px">Mở app <b>AiiRob</b> trên điện thoại hoặc máy tính bảng, đăng nhập tài khoản này → tab '
                  f'<b>Học</b> → chạm tên con (<b>{", ".join(ten)}</b>): làm bài, được chấm ngay, hỏi gia sư Rob, nhận điểm thưởng.</p>'
