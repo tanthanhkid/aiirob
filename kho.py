@@ -1416,6 +1416,7 @@ def xoa_tk_ph(chu: str) -> dict:
                 except Exception:
                     pass
         n += bool(__import__("ho_tro").xoa_cua(chu))   # hội thoại chat hỗ trợ
+        n += __import__("iap_apple").xoa_cua(chu)     # gói App Store + gỡ liên kết Apple ID (dùng lại được cho tài khoản mới)
     return {"id": chu, "con": len(con), "tep": n, "tk": len(tk_cua)}
 
 

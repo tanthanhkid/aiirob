@@ -1,0 +1,190 @@
+"""In-App Purchase của Apple (StoreKit 2) cho app AiiRob — Premium GIA ĐÌNH (cùng cách aiicontrol server/lib/iap-apple.ts).
+
+App mua xong gửi `signedTransaction` (JWS) lên `POST /api/m/goi/iap`; máy chủ tự xác minh chữ ký (`apple_jws.py`, không cần khoá API
+App Store Connect), kiểm bundle/sản phẩm/hạn rồi ghi hạn vào gói của PHỤ HUYNH. App Store Server Notifications V2 →
+`POST /api/apple/thong-bao` (gia hạn, hết hạn, hoàn tiền, thu hồi). Bật bằng env `IAP_IOS=1` (tắt mặc định).
+
+Sản phẩm (một nhóm subscription «AiiRob Premium gia đình»): gói thường cho 1–`so_con_thuong` (5) con; nhà từ 6 con chọn đúng BẬC theo số
+con (`.c6` … `.c10`) — giá = giá gói + phụ thu app/con/tháng × số con thêm × số tháng. Chọn bậc cùng nhóm vì ĐƠN GIẢN NHẤT: một lần
+mua, Apple tự gia hạn và tự xử lý nâng/hạ bậc khi nhà thêm/bớt con; consumable phụ thu thì phải mua lại tay mỗi tháng và máy chủ phải
+đếm tín dụng từng con. Nhà trên 10 con: liên hệ AiiLab (quản trị gia hạn tay). Giá thật đặt trên App Store Connect theo bảng `bang_san_pham()`.
+
+Một originalTransactionId (chuỗi gia hạn của một Apple ID) chỉ gắn MỘT phụ huynh (`iap_lien_ket/<id>.json`, ghi SET NX); nhà khác gửi
+cùng chuỗi → 409. Đã hoàn tiền/thu hồi một giao dịch thì KHÔNG BAO GIỜ nới hạn lại (app còn giữ JWS mua cũ, Apple có thể phát lại thông báo
+cũ); chưa thu hồi thì hạn chỉ tăng.
+
+Lưu (qua `kho`):
+  iap_apple/<chủ>.json      {chu, gd: {transactionId: {pid, goc, het, thu_hoi, moi_truong, luc}}}
+  iap_lien_ket/<goc>.json   {chu, luc}
+"""
+import datetime as dt
+import json
+import os
+
+import apple_jws
+import kho
+import luu_tru
+
+BUNDLE_APP = "vn.aiilab.aiirob"          # mobile/app.json ios.bundleIdentifier
+TIEN_TO = "vn.aiilab.aiirob"
+CON_TOI_DA_IAP = 10                       # bậc phụ thu cao nhất bán trong app
+
+
+class LoiIap(ValueError):
+    def __init__(self, ma: str, thong_diep: str, http: int = 400):
+        super().__init__(thong_diep)
+        self.ma, self.thong_diep, self.http = ma, thong_diep, http
+
+
+def iap_ios_bat() -> bool:
+    return os.environ.get("IAP_IOS") == "1"
+
+
+def _pid(so_thang: int, so_con: int, c: dict) -> str:
+    ky = "thang" if so_thang == 1 else "nam"
+    return f"{TIEN_TO}.{ky}" if so_con <= c["so_con_thuong"] else f"{TIEN_TO}.{ky}.c{so_con}"
+
+
+def bang_san_pham(c: dict | None = None) -> list[dict]:
+    """Mọi sản phẩm cần tạo trên App Store Connect: {pid, so_thang, so_con (None = 1–5 con), gia}."""
+    import thu_tien as tt
+    c = c or tt.cau_hinh()
+    ds = []
+    for so_thang, gia in ((1, c["gia_app_thang"]), (12, c["gia_app_nam"])):
+        ds.append({"pid": _pid(so_thang, 0, c), "so_thang": so_thang, "so_con": None, "gia": gia})
+        for n in range(c["so_con_thuong"] + 1, CON_TOI_DA_IAP + 1):
+            pt = tt.phu_thu(n, c, "app")
+            ds.append({"pid": _pid(so_thang, n, c), "so_thang": so_thang, "so_con": n, "gia": gia + pt["tien_thang"] * so_thang})
+    return ds
+
+
+def san_pham_cho(so_con: int, c: dict | None = None) -> dict:
+    """Mã sản phẩm app nên bán cho nhà có `so_con` con: {thang, nam} (None nếu quá bậc cao nhất)."""
+    import thu_tien as tt
+    c = c or tt.cau_hinh()
+    if so_con > CON_TOI_DA_IAP:
+        return {"thang": None, "nam": None}
+    return {"thang": _pid(1, so_con, c), "nam": _pid(12, so_con, c)}
+
+
+def _theo_pid(c: dict | None = None) -> dict:
+    return {s["pid"]: s for s in bang_san_pham(c)}
+
+
+def _ms(v) -> dt.datetime | None:
+    try:
+        return dt.datetime.fromtimestamp(int(v) / 1000, dt.timezone.utc) if v else None
+    except (TypeError, ValueError):
+        return None
+
+
+def doc_giao_dich(jws, goc=None, luc=None) -> dict:
+    """Xác minh + đọc một signedTransaction → {pid, so_thang, tx, goc, tu, het, thu_hoi, moi_truong}. Lỗi → LoiIap 400."""
+    try:
+        p = apple_jws.xac_minh_jws(str(jws or ""), goc=goc, luc=luc)
+    except apple_jws.LoiJws as e:
+        raise LoiIap("iap_sai", f"Giao dịch không hợp lệ: {e}") from None
+    if p.get("bundleId") != BUNDLE_APP:
+        raise LoiIap("iap_sai", "Giao dịch không thuộc app AiiRob")
+    sp = _theo_pid().get(p.get("productId"))
+    if not sp:
+        raise LoiIap("iap_sai", "Sản phẩm không phải gói AiiRob")
+    if p.get("type") and p["type"] != "Auto-Renewable Subscription":
+        raise LoiIap("iap_sai", "Gói phải là gói tự gia hạn")
+    tu, het = _ms(p.get("purchaseDate")), _ms(p.get("expiresDate"))
+    if not p.get("transactionId") or not p.get("originalTransactionId") or not tu or not het:
+        raise LoiIap("iap_sai", "Giao dịch thiếu thông tin")
+    return {"pid": sp["pid"], "so_thang": sp["so_thang"], "tx": str(p["transactionId"]), "goc": str(p["originalTransactionId"]),
+            "tu": tu, "het": het, "thu_hoi": _ms(p.get("revocationDate")), "moi_truong": p.get("environment") or ""}
+
+
+def _p_gd(chu: str):
+    return kho.DU_LIEU / "iap_apple" / f"{kho.an_toan(chu)}.json"
+
+
+def _p_lk(goc: str):
+    return kho.DU_LIEU / "iap_lien_ket" / f"{kho.an_toan(goc)}.json"
+
+
+def _doc(p) -> dict:
+    try:
+        return json.loads(kho._doc(p)) if kho._co(p) else {}
+    except Exception:
+        return {}
+
+
+def chu_cua_goc(goc: str) -> str | None:
+    return _doc(_p_lk(goc)).get("chu")
+
+
+def _iso(d: dt.datetime | None) -> str:
+    return d.isoformat() if d else ""
+
+
+def ghi_apple(chu: str, g: dict) -> dt.datetime:
+    """Ghi/cập nhật một giao dịch vào gói Apple của phụ huynh `chu` → hạn sau khi ghi.
+    Đã thu hồi → giữ nguyên; bản mới có thu hồi → hạn = min(cũ, lúc thu hồi); chưa thu hồi → hạn = max(cũ, mới)."""
+    p = _p_gd(chu)
+    d = _doc(p) or {"chu": chu, "gd": {}}
+    cu = d["gd"].get(g["tx"])
+    moi_het = min(g["het"], g["thu_hoi"]) if g["thu_hoi"] else g["het"]
+    if cu and cu.get("thu_hoi"):
+        het = dt.datetime.fromisoformat(cu["het"])
+    else:
+        cu_het = dt.datetime.fromisoformat(cu["het"]) if cu else None
+        het = (min(cu_het, moi_het) if g["thu_hoi"] else max(cu_het, moi_het)) if cu_het else moi_het
+        d["gd"][g["tx"]] = {"pid": g["pid"], "goc": g["goc"], "het": _iso(het), "thu_hoi": _iso(g["thu_hoi"]),
+                            "moi_truong": g["moi_truong"], "luc": kho.bay_gio()}
+        kho._ghi_json(p, d)
+    return het
+
+
+def han_apple(chu: str) -> dt.date | None:
+    """Ngày hết hạn xa nhất của các gói App Store của phụ huynh (giờ VN) — thu_tien cộng vào hạn gói gia đình."""
+    ds = [dt.datetime.fromisoformat(x["het"]) for x in (_doc(_p_gd(chu)).get("gd") or {}).values() if x.get("het")]
+    if not ds:
+        return None
+    return max(ds).astimezone(dt.timezone(dt.timedelta(hours=7))).date()
+
+
+def nhan_giao_dich(chu: str, jws, goc=None, luc=None) -> dict:
+    """App gửi lên sau khi mua hoặc «Khôi phục giao dịch». → {pid, den, conHan, moiTruong}."""
+    g = doc_giao_dich(jws, goc=goc, luc=luc)
+    luu_tru.ghi_neu_chua(_p_lk(g["goc"]), kho.DU_LIEU, json.dumps({"chu": chu, "luc": kho.bay_gio()}))
+    if chu_cua_goc(g["goc"]) != chu:
+        raise LoiIap("iap_da_gan", "Gói App Store này đang dùng cho một tài khoản AiiRob khác", 409)
+    het = ghi_apple(chu, g)
+    bay = luc or dt.datetime.now(dt.timezone.utc)
+    return {"pid": g["pid"], "den": het.isoformat(), "conHan": het > bay, "moiTruong": g["moi_truong"]}
+
+
+def xu_ly_thong_bao(signed_payload, goc=None, luc=None) -> dict:
+    """App Store Server Notifications V2. Xác minh signedPayload VÀ signedTransactionInfo bên trong cùng cách; chuỗi chưa gắn phụ huynh
+    nào (app chưa kịp gửi) → bỏ qua, app gửi sau vẫn ghi đúng."""
+    try:
+        tb = apple_jws.xac_minh_jws(str(signed_payload or ""), goc=goc, luc=luc)
+    except apple_jws.LoiJws as e:
+        raise LoiIap("iap_sai", f"Thông báo không hợp lệ: {e}") from None
+    loai = tb.get("notificationType") or ""
+    if loai == "TEST":
+        return {"ok": True, "loai": "TEST"}
+    data = tb.get("data") or {}
+    if data.get("bundleId") != BUNDLE_APP:
+        raise LoiIap("iap_sai", "Thông báo không thuộc app AiiRob")
+    if not data.get("signedTransactionInfo"):
+        return {"ok": True, "loai": loai, "boQua": "khong_co_giao_dich"}
+    g = doc_giao_dich(data["signedTransactionInfo"], goc=goc, luc=luc)
+    chu = chu_cua_goc(g["goc"])
+    if not chu:
+        return {"ok": True, "loai": loai, "boQua": "chua_gan"}
+    return {"ok": True, "loai": loai, "den": ghi_apple(chu, g).isoformat()}
+
+
+def xoa_cua(chu: str) -> int:
+    """Xoá tài khoản phụ huynh: xoá gói Apple + gỡ liên kết originalTransactionId (để Apple ID đó dùng lại cho tài khoản mới)."""
+    n = 0
+    for gd in (_doc(_p_gd(chu)).get("gd") or {}).values():
+        if gd.get("goc") and chu_cua_goc(gd["goc"]) == chu:
+            n += bool(kho._xoa(_p_lk(gd["goc"])))
+    n += bool(kho._xoa(_p_gd(chu)))
+    return n

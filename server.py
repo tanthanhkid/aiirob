@@ -835,6 +835,7 @@ def _tuyen():
         WebSocketRoute("/ws-admin", ws_admin),
         # SePay gọi vào — không phụ thuộc OAuth; thiếu SEPAY_WEBHOOK_KEY thì mọi lượt 401
         Route("/api/sepay/webhook", __import__("trang_thanh_toan").webhook, methods=["POST"]),
+        Route("/api/apple/thong-bao", __import__("api_m").apple_thong_bao, methods=["POST"]),
         # Xác minh miền khi nộp kho ChatGPT: cổng nộp đưa một token, máy chủ trả NGUYÊN token dạng chữ thường.
         # Đặt env OPENAI_APPS_CHALLENGE rồi deploy lại; chưa đặt thì 404.
         Route("/.well-known/openai-apps-challenge", _thach_thuc_openai),
