@@ -4,10 +4,20 @@ import { useEffect, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { goi, vnd } from "@/lib/api";
 import { khiBoNgangGoi, moChat, T } from "@/lib/ho-tro";
+import { usePhien } from "@/lib/phien";
 import { BaoLoi, Canh, Chu, DangTai, Dong, LoiThuLai, M, Man, Nhan, Nhom, Nut, The, useLam, useTai } from "@/lib/ui";
+
+// expo-iap cần native module (không có trên web / Expo Go) → chỉ nạp trên iOS.
+const MuaIos: typeof import("@/lib/mua-ios").MuaIos | null = (() => {
+  if (Platform.OS !== "ios") return null;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  try { return require("@/lib/mua-ios").MuaIos; } catch { return null; }
+})();
 
 type DuLieu = {
   thuTien: boolean; giaApp: { thang: number; nam: number };
+  /** IAP iOS bật (env IAP_IOS=1) + mã sản phẩm App Store đúng bậc số con (null = quá bậc, liên hệ AiiLab) — docs/IAP-APPLE.md */
+  iapIos?: boolean; sanPham?: { thang: string | null; nam: string | null };
   gd: { trangThai: string; han: string | null; den: string | null; conNgay: number | null; mien: boolean } | null;
   con: { id: string; ten: string }[];
   phuThu: { tuCon: number; giaCon: number; soConThem: number; tienThang: number };
@@ -24,6 +34,7 @@ function trangThai(g: NonNullable<DuLieu["gd"]>): [string, "ok" | "xam"] {
 export default function GoiMan() {
   const { d, loi, tai } = useTai(() => goi<DuLieu>("goi"));
   const { lam, loi: loiMua, dangChay } = useLam();
+  const { cauHinh } = usePhien();
   const [dangMua, setDangMua] = useState<number | null>(null);   // kỳ đang mua — chỉ nút đó quay
   // Rời màn gói mà chưa mua (đang thu tiền, nhà chưa có gói) → mở chat hỏi "Chưa sẵn sàng?" (lib/ho-tro.ts, tối đa 1 lần/3 ngày).
   const boNgang = useRef(false);
@@ -32,6 +43,13 @@ export default function GoiMan() {
   if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} /> : <DangTai />}</Man>;
   const ky = [{ soThang: 1, ten: "1 tháng", gia: d.giaApp.thang }, { soThang: 12, ten: "1 năm", gia: d.giaApp.nam }];
   const tt = d.gd ? trangThai(d.gd) : null;
+  // iOS: chỉ mua bằng IAP (Apple 3.1.1). IAP chưa bật hoặc nhà quá bậc con bán trong app → «Sắp có», không nút, không link web.
+  const kyIos = ky.flatMap((g) => {
+    const pid = g.soThang === 12 ? d.sanPham?.nam : d.sanPham?.thang;
+    return pid ? [{ pid, ten: g.ten, soThang: g.soThang, gia: g.gia + d.phuThu.tienThang * g.soThang }] : [];
+  });
+  const ios = Platform.OS === "ios";
+  const iosMua = ios && !!d.iapIos && !!MuaIos && kyIos.length > 0;
   return (
     <Man>
       <Canh tuThe="qua" tieu={d.thuTien ? "Premium gia đình" : "Đang miễn phí"}
@@ -44,7 +62,9 @@ export default function GoiMan() {
             <Dong ic="nguoi" tieu={`${d.con.length} con`} phu={d.con.map((c) => c.ten).join(", ") || "Chưa thêm con"} cuoi />
           </The>
           <Nhom tieu="Bảng giá" />
-          {ky.map((g, i) => (
+          {iosMua && MuaIos ? <MuaIos ky={kyIos} web={cauHinh?.web ?? ""} xong={tai} /> : ios ? (
+            <Chu co={14} mau={M.chu3} style={{ textAlign: "center" }}>Sắp có — chưa cần làm gì lúc này.</Chu>
+          ) : ky.map((g, i) => (
             <The key={g.soThang} thu={i + 1} style={{ paddingVertical: 16, gap: 8 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <Chu kieu="b" co={20}>{g.ten}</Chu>
