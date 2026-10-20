@@ -265,3 +265,33 @@ def test_goi_giao_trinh_xong_buoi_can_tro_chuyen_truoc(ung_dung):
         assert c.post(f"{u}/hoi", json={"noiDung": "Chào Rob"}, headers=_h(tok)).status_code == 200
         r = c.post(f"{u}/tra-loi", json={"nodeId": "ngay-1", "xongNgay": True}, headers=_h(tok)).json()
         assert r["xongBuoi"] is True and r["diemThuong"]["cong"] == 50 and r["nutKe"]["nodeId"] == "ngay-2"
+
+
+def test_khoa_kien_thuc_di_het_bang_dinh_dang_cua_app(ung_dung):
+    """App gửi đúng định dạng cham_kt: id / [id] / chuỗi / [id theo thứ tự] / {trái: phải} — đi hết khoá TC-CB qua JSON thật."""
+    _seed_kt()
+    sp = kho.doc_sp("TC-CB")
+    dk_goc = {(n["id"], d["id"]): d for n in sp["giaotrinh"]["nut"] for d in n["diem_kiem"]}
+    loai = set()
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        id_ = _con(c, tok, ma="TC-CB")
+        u = f"/api/m/con/{id_}/hoc"
+        b = c.get(u, headers=_h(tok)).json()["buoc"]
+        for _ in range(200):
+            if b is None:
+                break
+            x = next(x for x in b["diemKiem"] if not x["daDat"])
+            d = dk_goc[(b["nodeId"], x["id"])]
+            loai.add(d["loai"])
+            tl = d["dap_an"]
+            if d["loai"] == "dien_cho_trong":
+                tl = (tl.get("vi") or next(iter(tl.values()))) if isinstance(tl, dict) else tl
+                tl = tl[0] if isinstance(tl, list) else tl
+            elif d["loai"] == "tinh_so":
+                tl = str(tl)
+            r = c.post(f"{u}/tra-loi", json={"nodeId": b["nodeId"], "checkpointId": x["id"], "traLoi": tl}, headers=_h(tok)).json()
+            assert r["dung"] is True, (b["nodeId"], x["id"], d["loai"], r)
+            b = r["nutKe"]
+        assert r["xongKhoa"] is True and c.get(u, headers=_h(tok)).json()["xongKhoa"] is True
+    assert {"sap_xep", "ghep_cap", "trac_nghiem", "tinh_so"} <= loai
