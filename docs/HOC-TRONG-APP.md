@@ -44,7 +44,7 @@ ghép cặp = `{idTrái: idPhải}`.
 ## Gia sư Rob (`gia_su.py`) — máy chủ gọi LLM
 
 - **System prompt** dựng từ bài hiện tại (tình huống, câu mẫu, từ mới / ý chính, đề điểm kiểm — không đáp án / bài của ngày), xưng
-  hô theo `xung_ho` của khoá, luật an toàn trẻ 8–15 (không nội dung xấu, không hỏi thông tin cá nhân, buồn/bị bắt nạt → nói với bố
+  hô theo `xung_ho` của khoá, luật an toàn cho học sinh từ 13 tuổi (không nội dung xấu, không hỏi thông tin cá nhân, buồn/bị bắt nạt → nói với bố
   mẹ), tối đa 4 câu, không nói đáp án. Gửi kèm 8 tin gần nhất.
 - **Không gửi tên thật của con**: tên trong câu con gõ và lịch sử bị thay bằng cách gọi (`_an_ten`). Câu trả lời lỡ chứa đáp án
   (số / chữ điền không có trong đề) thì thay bằng gợi ý chung (`lo_dap_an`).
