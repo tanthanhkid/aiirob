@@ -19,7 +19,7 @@ export function NutTo({
   const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
   const nay = (v: number) => { if (!giam) sc.set(withSpring(v, { damping: 15, stiffness: 400 })); };
   const [nen, chuMau, vien] = {
-    chinh: [M.chinh, "#fff", M.chinh], vien: [M.the, M.chu, M.vien2], chon: [M.chinhSoft, M.chinhDam, M.chinh],
+    chinh: [M.chinh, M.tren, M.chinh], vien: [M.the, M.chu, M.vien2], chon: [M.chinhSoft, M.chinhDam, M.chinh],
     ok: [M.okSoft, M.chu, M.ok], sai: [M.loiSoft, M.chu, M.loi],
   }[loai];
   return (
@@ -116,7 +116,7 @@ function SapXep({ ds, gui, dangChay }: { ds: LuaChon[]; gui: (t: unknown) => voi
       {thu.map((id, i) => (
         <NutTo key={id} loai="chon" bam={() => setThu((x) => x.filter((y) => y !== id))} nhan={`Bỏ ${ten(id)} khỏi vị trí ${i + 1}`}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, alignSelf: "stretch" }}>
-            <View style={s.so}><Chu kieu="b" co={14} mau="#fff" style={{ fontVariant: ["tabular-nums"] }}>{i + 1}</Chu></View>
+            <View style={s.so}><Chu kieu="b" co={14} mau={M.tren} style={{ fontVariant: ["tabular-nums"] }}>{i + 1}</Chu></View>
             <Chu kieu="sb" co={16} mau={M.chinhDam} style={{ flexShrink: 1 }}>{ten(id)}</Chu>
           </View>
         </NutTo>
@@ -160,6 +160,6 @@ function GhepCap({ trai, phai, gui, dangChay }: { trai: LuaChon[]; phai: LuaChon
 
 const s = StyleSheet.create({
   nut: { minHeight: 56, borderRadius: 16, borderWidth: 1.5, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, paddingVertical: 12 },
-  o: { borderWidth: 1.5, borderColor: M.vien2, borderRadius: 16, paddingHorizontal: 16, minHeight: 56, fontSize: 16, fontFamily: F.r, color: M.chu, backgroundColor: M.the },
+  o: { borderWidth: 1.5, borderColor: M.vienO, borderRadius: 16, paddingHorizontal: 16, minHeight: 56, fontSize: 16, fontFamily: F.r, color: M.chu, backgroundColor: M.the },
   so: { width: 28, height: 28, borderRadius: 14, backgroundColor: M.chinh, alignItems: "center", justifyContent: "center" },
 });

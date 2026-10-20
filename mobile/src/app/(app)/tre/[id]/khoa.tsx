@@ -30,8 +30,8 @@ export default function ChonKhoa() {
             style={({ pressed }) => pressed && { opacity: 0.7 }}>
             <The thu={i} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 12, borderColor: dang ? M.chinh : M.vien, borderWidth: dang ? 2 : 1 }}>
               <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: dang ? M.chinh : M.chinhSoft, alignItems: "center", justifyContent: "center" }}>
-                {dangChay && dangGhi === k.ma ? <ActivityIndicator color={dang ? "#fff" : M.chinh} />
-                  : dang ? <Icon ten="tick" mau="#fff" /> : <Chu kieu="b" mau={M.chinhDam}>{k.ten.charAt(0).toUpperCase()}</Chu>}
+                {dangChay && dangGhi === k.ma ? <ActivityIndicator color={dang ? M.tren : M.chinh} />
+                  : dang ? <Icon ten="tick" mau={M.tren} /> : <Chu kieu="b" mau={M.chinhDam}>{k.ten.charAt(0).toUpperCase()}</Chu>}
               </View>
               <View style={{ flex: 1 }}>
                 <Chu kieu="sb">{k.ten}</Chu>

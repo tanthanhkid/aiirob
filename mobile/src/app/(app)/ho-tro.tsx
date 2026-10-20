@@ -109,7 +109,7 @@ export default function HoTro() {
                     style={[{ maxWidth: "78%", paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20 },
                       toi ? { backgroundColor: x.loi ? M.loiSoft : M.chinh, borderBottomRightRadius: cuoiNhom ? 6 : 20 }
                         : { backgroundColor: M.the, borderWidth: 1, borderColor: M.vien, borderBottomLeftRadius: cuoiNhom ? 6 : 20 }]}>
-                    <Chu co={16} mau={toi ? (x.loi ? M.loi : "#fff") : M.chu} style={{ lineHeight: 22 }}>{x.noiDung}</Chu>
+                    <Chu co={16} mau={toi ? (x.loi ? M.loi : M.tren) : M.chu} style={{ lineHeight: 22 }}>{x.noiDung}</Chu>
                   </Pressable>
                 </Animated.View>
                 {moiDanhGia(i) ? (
@@ -140,12 +140,12 @@ export default function HoTro() {
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: M.vien, backgroundColor: M.the }}>
           <TextInput
             value={chu} onChangeText={setChu} placeholder={T.nhap} placeholderTextColor={M.chu3} multiline maxLength={2000} accessibilityLabel={T.nhap}
-            style={{ flex: 1, minHeight: 48, maxHeight: 120, borderWidth: 1, borderColor: M.vien2, borderRadius: 24, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, fontFamily: F.r, fontSize: 16, color: M.chu, backgroundColor: M.nen }}
+            style={{ flex: 1, minHeight: 48, maxHeight: 120, borderWidth: 1, borderColor: M.vienO, borderRadius: 24, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, fontFamily: F.r, fontSize: 16, color: M.chu, backgroundColor: M.nen }}
           />
           <Pressable onPress={() => gui(chu)} disabled={!chu.trim()} accessibilityRole="button" accessibilityLabel={T.gui}
             accessibilityState={{ disabled: !chu.trim() }} hitSlop={4}
             style={({ pressed }) => [{ width: 48, height: 48, borderRadius: 24, backgroundColor: chu.trim() ? M.chinh : M.vien2, alignItems: "center", justifyContent: "center" }, pressed && { transform: [{ scale: 0.95 }] }]}>
-            <Icon ten="gui" mau="#fff" co={20} />
+            <Icon ten="gui" mau={M.tren} co={20} />
           </Pressable>
         </View>
       </KeyboardAvoidingView>

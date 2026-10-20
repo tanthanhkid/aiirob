@@ -74,7 +74,7 @@ export default function GiaSu() {
                   style={[{ maxWidth: "80%", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
                     con ? { backgroundColor: x.loi ? M.loiSoft : M.chinh, borderBottomRightRadius: 4, opacity: x.tam ? 0.7 : 1 }
                       : { backgroundColor: M.the, borderWidth: 1, borderColor: M.vien, borderBottomLeftRadius: 4 }]}>
-                  <Chu co={16} mau={con && !x.loi ? "#fff" : M.chu} style={{ lineHeight: 24 }}>{x.noiDung}</Chu>
+                  <Chu co={16} mau={con && !x.loi ? M.tren : M.chu} style={{ lineHeight: 24 }}>{x.noiDung}</Chu>
                   {x.loi ? <Chu co={12} mau={M.chu2}>Chưa gửi được — chạm để gửi lại</Chu> : null}
                 </Pressable>
               </Animated.View>
@@ -99,12 +99,12 @@ export default function GiaSu() {
           <TextInput
             value={chu} onChangeText={setChu} placeholder={hetLuot ? "Hết lượt hỏi tháng này" : "Hỏi Rob về bài đang học"} placeholderTextColor={M.chu3}
             multiline maxLength={500} editable={!hetLuot} accessibilityLabel="Câu hỏi cho Rob" selectionColor={M.chinh}
-            style={{ flex: 1, minHeight: 48, maxHeight: 120, borderWidth: 1, borderColor: M.vien2, borderRadius: 24, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, fontFamily: F.r, fontSize: 16, color: M.chu, backgroundColor: M.nen }}
+            style={{ flex: 1, minHeight: 48, maxHeight: 120, borderWidth: 1, borderColor: M.vienO, borderRadius: 24, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, fontFamily: F.r, fontSize: 16, color: M.chu, backgroundColor: M.nen }}
           />
           <Pressable onPress={() => gui(chu)} disabled={!chu.trim() || dang || hetLuot} accessibilityRole="button" accessibilityLabel="Gửi" hitSlop={4}
             accessibilityState={{ disabled: !chu.trim() || dang || hetLuot }}
             style={({ pressed }) => [{ width: 48, height: 48, borderRadius: 24, backgroundColor: chu.trim() && !hetLuot ? M.chinh : M.vien2, alignItems: "center", justifyContent: "center" }, pressed && { transform: [{ scale: 0.95 }] }]}>
-            <Icon ten="gui" mau="#fff" co={20} />
+            <Icon ten="gui" mau={M.tren} co={20} />
           </Pressable>
         </View>
       </KeyboardAvoidingView>

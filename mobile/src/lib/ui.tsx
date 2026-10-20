@@ -24,7 +24,20 @@ export const M = {
   chinh: "#6C5CE7", chinhDam: "#5443D6", chinhSoft: "#EEEAFE", chinhSang: "#8B7CF6",
   ok: "#1B8C69", okSoft: "#E9F8F2", okSang: "#20B486", coral: "#FF6B5F", teal: "#14B8A6", vang: "#FBBF24",
   canh: "#A66508", canhSoft: "#FFF4E5", loi: "#D94D4D", loiSoft: "#FDECEC", lam: "#1D6FA5", lamSoft: "#E6F6FC", xamSoft: "#F2F1EE",
+  troi: "#32B8E6",
+  /** Viền ô nhập / ô tích / rãnh công tắc tắt: ≥ 3:1 trên trắng và trên nền kem (UI-FOUNDATIONS #9). `vien`/`vien2` chỉ cho đường kẻ trang trí. */
+  vienO: "#868C9C",
+  /** Chữ/icon trên nền tô đặc (nút chính, bong bóng của mình, ô tích). */
+  tren: "#FFFFFF", den: "#000000",
 };
+
+const sang = (hex: string) => {
+  const k = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2];
+};
+const tuongPhan = (a: string, b: string) => { const [x, y] = [sang(a), sang(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+/** Chữ trên nền màu `nen`: trắng hay chữ đậm, lấy cái tương phản cao hơn (avatar nhiều màu — UI-FOUNDATIONS #9). */
+export const chuTren = (nen: string) => (tuongPhan(nen, M.tren) >= tuongPhan(nen, M.chu) ? M.tren : M.chu);
 const MAU_CANH = M.chinhSoft;
 export const F = { r: "Nunito_400Regular", m: "Nunito_600SemiBold", sb: "Nunito_700Bold", b: "Nunito_800ExtraBold" };
 
@@ -193,7 +206,7 @@ export function Man({
   )) : null;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: M.nen }} edges={tren ? ["top", "left", "right"] : ["left", "right", "bottom"]}>
-      {nenMem ? <LinearGradient colors={["#EEEAFE", "#FFF9F1"]} style={StyleSheet.absoluteFill} /> : null}
+      {nenMem ? <LinearGradient colors={[M.chinhSoft, M.nen]} style={StyleSheet.absoluteFill} /> : null}
       {khongCuon ? (
         <View style={[s.than, { flex: 1 }]}>{dau}{children}</View>
       ) : (
@@ -240,7 +253,7 @@ export function Nut({
   /** Nhãn cho trình đọc màn hình khi `chu` không tự nói rõ. */
   nhanDoc?: string;
 }) {
-  const mau = { chinh: [M.chinh, "#fff", M.chinh], vien: [M.the, M.chu, M.vien2], nguy: [M.the, M.loi, M.vien2], nhat: ["transparent", M.chinh, "transparent"] }[loai];
+  const mau = { chinh: [M.chinh, M.tren, M.chinh], vien: [M.the, M.chu, M.vien2], nguy: [M.the, M.loi, M.vien2], nhat: ["transparent", M.chinh, "transparent"] }[loai];
   const giam = useReducedMotion();
   const sc = useSharedValue(1);
   const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
@@ -276,7 +289,7 @@ export const Avt = ({ ten, mau, co = 44 }: { ten: string; mau: string; co?: numb
   // Chữ cái đầu chỉ để trang trí — tên con đã hiện ngay cạnh, trình đọc màn hình bỏ qua.
   <View style={{ width: co, height: co, borderRadius: co / 2, backgroundColor: mau, alignItems: "center", justifyContent: "center" }}
     accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    <Chu kieu="b" mau="#fff" co={co * 0.42}>{ten.trim().charAt(0).toUpperCase()}</Chu>
+    <Chu kieu="b" mau={chuTren(mau)} co={co * 0.42}>{ten.trim().charAt(0).toUpperCase()}</Chu>
   </View>
 );
 
@@ -310,7 +323,7 @@ export function BatTat({ chu, phu, gia, doi }: { chu: string; phu?: string; gia:
     <Pressable onPress={() => doi(!gia)} accessibilityRole="switch" accessibilityLabel={chu} accessibilityHint={phu}
       accessibilityState={{ checked: gia }} style={({ pressed }) => [s.dong, { paddingVertical: 10 }, pressed && { opacity: 0.7 }]}>
       <View style={{ flex: 1 }}><Chu kieu="sb">{chu}</Chu>{phu ? <Chu co={13} mau={M.chu3}>{phu}</Chu> : null}</View>
-      <Switch value={gia} onValueChange={doi} trackColor={{ true: M.chinhSang, false: M.vien2 }} thumbColor="#fff"
+      <Switch value={gia} onValueChange={doi} trackColor={{ true: M.chinhSang, false: M.vienO }} thumbColor={M.tren}
         importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
     </Pressable>
   );
@@ -406,14 +419,14 @@ const s = StyleSheet.create({
   dau: { flexDirection: "row", alignItems: "flex-end", gap: 8, marginBottom: 4 },
   the: {
     backgroundColor: M.the, borderRadius: 20, borderWidth: 1, borderColor: M.vien, paddingHorizontal: 16,
-    shadowColor: "#17181c", shadowOpacity: 0.04, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1,
+    shadowColor: M.chu, shadowOpacity: 0.04, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1,
   },
   dong: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, minHeight: 56 },
   dongVien: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: M.vien2 },
   bieu: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   nut: { minHeight: 52, borderRadius: 999, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
   nutBong: { shadowColor: M.chinh, shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
-  o: { borderWidth: 1, borderColor: M.vien2, borderRadius: 12, paddingHorizontal: 14, minHeight: 48, fontSize: 16, fontFamily: F.r, color: M.chu, backgroundColor: M.the },
+  o: { borderWidth: 1, borderColor: M.vienO, borderRadius: 12, paddingHorizontal: 14, minHeight: 48, fontSize: 16, fontFamily: F.r, color: M.chu, backgroundColor: M.the },
   day: { padding: 16, paddingTop: 10, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: M.vien2, backgroundColor: M.nen },
   loi: { backgroundColor: M.loiSoft, borderRadius: 10, padding: 12 },
   chonMot: { flexDirection: "row", backgroundColor: M.xamSoft, borderRadius: 12, padding: 4, gap: 4 },

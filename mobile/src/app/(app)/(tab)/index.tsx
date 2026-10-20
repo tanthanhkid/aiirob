@@ -5,7 +5,7 @@ import { goi, tienDo, truoc, type Con } from "@/lib/api";
 import { usePhien } from "@/lib/phien";
 import { Avt, Canh, Chu, DangTai, Icon, LoiThuLai, M, Man, Nhan, Nut, The, useTai } from "@/lib/ui";
 
-const MAU = ["#6C5CE7", "#FF6B5F", "#14B8A6", "#32B8E6", "#FBBF24", "#8B7CF6"];
+const MAU = [M.chinh, M.coral, M.teal, M.troi, M.vang, M.chinhSang];
 export const mauCon = (i: number) => MAU[i % MAU.length];
 
 /** Câu Rob nói ở đầu trang: con nào chưa chọn khoá, con nào đang học. */
