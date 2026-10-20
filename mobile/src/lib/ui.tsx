@@ -1,0 +1,324 @@
+// Bộ giao diện của app — màu như web (tokens.css), dáng và chuyển động học Kree8 (docs/MOBILE.md mục "Phong cách").
+// Cùng khung với app AiiControl (aiicontrol/mobile/src/lib/ui.tsx): sửa một bên thì xem bên kia.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type ViewStyle,
+} from "react-native";
+import { useFocusEffect } from "expo-router";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
+import Animated, {
+  Easing, FadeInDown, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming,
+} from "react-native-reanimated";
+import Svg, { Circle, SvgXml } from "react-native-svg";
+import { SafeAreaView } from "react-native-safe-area-context";
+import SVG from "./svg.json";
+import { LoiApi } from "./api";
+import { anhLinhVat, clipLinhVat, type ClipLinhVat, type LinhVat } from "./linh-vat";
+
+export type { LinhVat };
+
+export const M = {
+  nen: "#FFF9F1", the: "#FFFFFF", vien: "#E9EAF0", vien2: "#D5D8E1", chu: "#0B1F3B", chu2: "#475467", chu3: "#667085",
+  chinh: "#6C5CE7", chinhDam: "#5443D6", chinhSoft: "#EEEAFE", chinhSang: "#8B7CF6",
+  ok: "#1B8C69", okSoft: "#E9F8F2", okSang: "#20B486", coral: "#FF6B5F", teal: "#14B8A6", vang: "#FBBF24",
+  canh: "#A66508", canhSoft: "#FFF4E5", loi: "#D94D4D", loiSoft: "#FDECEC", lam: "#1D6FA5", lamSoft: "#E6F6FC", xamSoft: "#F2F1EE",
+};
+export const F = { r: "Nunito_400Regular", m: "Nunito_600SemiBold", sb: "Nunito_700Bold", b: "Nunito_800ExtraBold" };
+
+export type TenIcon = keyof typeof SVG;
+export function Icon({ ten, mau = M.chu2, co = 20 }: { ten: TenIcon; mau?: string; co?: number }) {
+  const xml = `<svg viewBox="0 0 24 24" fill="none" stroke="${mau}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${SVG[ten]}</svg>`;
+  return <SvgXml xml={xml} width={co} height={co} />;
+}
+
+const EASE = Easing.inOut(Easing.quad);
+
+/** Mascot robot AiiRob — ảnh/clip Gemini cục bộ (lib/linh-vat.ts); có clip thì phát clip (WebP động), không thì ảnh tĩnh "thở" nhẹ. */
+export function Rob({ ten, clip, co = 72 }: { ten?: LinhVat; clip?: ClipLinhVat; co?: number }) {
+  const nguon = clipLinhVat(clip) ?? anhLinhVat(ten);
+  const giam = useReducedMotion();
+  const sc = useSharedValue(1);
+  const laClip = nguon !== undefined && nguon === clipLinhVat(clip);
+  useEffect(() => {
+    if (!giam && !laClip) sc.value = withRepeat(withTiming(1.03, { duration: 1500, easing: EASE }), -1, true);
+  }, [giam, laClip, sc]);
+  const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
+  if (nguon === undefined) return null;
+  return (
+    <Animated.View style={st} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Image source={nguon} style={{ width: co, height: co }} contentFit="contain" autoplay={!giam} />
+    </Animated.View>
+  );
+}
+
+/** Vòng đo tiến độ (vd ngày 3/20) — vòng chạy và số đếm lên khi mở màn (≤ 600 ms). */
+const VongSvg = Animated.createAnimatedComponent(Circle);
+export function VongDo({ da, toi, co = 132, donVi = "phút" }: { da: number; toi: number | null; co?: number; donVi?: string }) {
+  const giam = useReducedMotion();
+  const tiLe = toi ? Math.min(da / toi, 1) : 0;
+  const p = useSharedValue(giam ? tiLe : 0);
+  useEffect(() => {
+    p.value = giam ? tiLe : withTiming(tiLe, { duration: 600, easing: Easing.out(Easing.cubic) });
+  }, [tiLe, giam, p]);
+  const day = 12, r = (co - day) / 2, chuVi = 2 * Math.PI * r;
+  const ap = useAnimatedProps(() => ({ strokeDashoffset: chuVi * (1 - p.value) }));
+  const so = useDemLen(da, giam ? 0 : 600);
+  return (
+    <View style={{ width: co, height: co, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={co} height={co} style={StyleSheet.absoluteFill}>
+        <Circle cx={co / 2} cy={co / 2} r={r} stroke={M.chinhSoft} strokeWidth={day} fill="none" />
+        {toi ? (
+          <VongSvg
+            cx={co / 2} cy={co / 2} r={r} stroke={M.chinh} strokeWidth={day} fill="none" strokeLinecap="round"
+            strokeDasharray={`${chuVi} ${chuVi}`} animatedProps={ap} transform={`rotate(-90 ${co / 2} ${co / 2})`}
+          />
+        ) : null}
+      </Svg>
+      <Chu kieu="b" co={co * 0.26} style={{ lineHeight: co * 0.3 }}>{so}</Chu>
+      <Chu co={12} mau={M.chu3}>{toi ? `/ ${toi} ${donVi}` : donVi}</Chu>
+    </View>
+  );
+}
+
+/** Số đếm từ 0 lên n trong `ms` mili giây (ms = 0 thì hiện ngay). */
+export function useDemLen(n: number, ms = 600) {
+  const [x, setX] = useState(ms ? 0 : n);
+  const raf = useRef(0);
+  useEffect(() => {
+    if (!ms) return;
+    const bd = Date.now();
+    const buoc = () => {
+      const t = Math.min((Date.now() - bd) / ms, 1);
+      setX(Math.round(n * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) raf.current = requestAnimationFrame(buoc);
+    };
+    raf.current = requestAnimationFrame(buoc);
+    return () => cancelAnimationFrame(raf.current);
+  }, [n, ms]);
+  return ms ? x : n;
+}
+
+export function Chu({ children, kieu = "r", co = 15, mau = M.chu, style }: { children: ReactNode; kieu?: keyof typeof F; co?: number; mau?: string; style?: object }) {
+  return <Text style={[{ fontFamily: F[kieu], fontSize: co, color: mau, lineHeight: Math.round(co * 1.4) }, style]}>{children}</Text>;
+}
+
+/** Khung một màn: tiêu đề + mascot, nội dung cuộn, kéo xuống để tải lại, nút chính dính đáy. */
+export function Man({
+  tieu, phu, lv, children, day, tai, dangTai, khongCuon, tren, nenMem,
+}: {
+  tieu?: string; phu?: string; lv?: LinhVat; children: ReactNode; day?: ReactNode; tai?: () => void; dangTai?: boolean; khongCuon?: boolean; tren?: boolean;
+  /** Nền gradient chàm rất nhạt kiểu Kree8 — chỉ cho màn Chào/đăng nhập. */
+  nenMem?: boolean;
+}) {
+  const dau = tieu ? (
+    <View style={s.dau}>
+      <View style={{ flex: 1 }}>
+        <Chu kieu="b" co={26}>{tieu}</Chu>
+        {phu ? <Chu mau={M.chu3} co={14} style={{ marginTop: 2 }}>{phu}</Chu> : null}
+      </View>
+      <Rob ten={lv} />
+    </View>
+  ) : null;
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: M.nen }} edges={tren ? ["top", "left", "right"] : ["left", "right", "bottom"]}>
+      {nenMem ? <LinearGradient colors={["#EEEAFE", "#FFF9F1"]} style={StyleSheet.absoluteFill} /> : null}
+      {khongCuon ? (
+        <View style={[s.than, { flex: 1 }]}>{dau}{children}</View>
+      ) : (
+        <ScrollView contentContainerStyle={s.than} refreshControl={tai ? <RefreshControl refreshing={!!dangTai} onRefresh={tai} tintColor={M.chinh} /> : undefined}>
+          {dau}
+          {children}
+        </ScrollView>
+      )}
+      {day ? <View style={[s.day, nenMem && { backgroundColor: "transparent", borderTopWidth: 0 }]}>{day}</View> : null}
+    </SafeAreaView>
+  );
+}
+
+/** Thẻ trắng bo 20. `thu` = thứ tự trên màn: thẻ trượt lên + hiện dần, lệch 40 ms mỗi thẻ (Reanimated tự tắt khi bật Reduce Motion). */
+export const The = ({ children, style, thu }: { children: ReactNode; style?: ViewStyle; thu?: number }) =>
+  thu === undefined ? <View style={[s.the, style]}>{children}</View> : (
+    <Animated.View entering={FadeInDown.delay(thu * 40).duration(320)} style={[s.the, style]}>{children}</Animated.View>
+  );
+
+export function Dong({
+  ic, mauIc, tieu, phu, phai, bam, cuoi, chon,
+}: { ic?: TenIcon; mauIc?: string; tieu: string; phu?: string; phai?: ReactNode; bam?: () => void; cuoi?: boolean; chon?: boolean }) {
+  const noi = (
+    <View style={[s.dong, !cuoi && s.dongVien]}>
+      {ic ? <View style={[s.bieu, { backgroundColor: chon ? M.chinhSoft : M.xamSoft }]}><Icon ten={ic} mau={mauIc ?? (chon ? M.chinh : M.chu2)} /></View> : null}
+      <View style={{ flex: 1 }}>
+        <Chu kieu="sb">{tieu}</Chu>
+        {phu ? <Chu co={13} mau={M.chu3}>{phu}</Chu> : null}
+      </View>
+      {phai ?? (bam ? <Icon ten="phai" mau={M.chu3} co={18} /> : null)}
+    </View>
+  );
+  return bam ? <Pressable onPress={bam} style={({ pressed }) => pressed && { opacity: 0.6 }} accessibilityRole="button">{noi}</Pressable> : noi;
+}
+
+export function Nut({
+  chu, bam, loai = "chinh", dangChay, tat, ic,
+}: { chu: string; bam: () => void; loai?: "chinh" | "vien" | "nguy" | "nhat"; dangChay?: boolean; tat?: boolean; ic?: TenIcon }) {
+  const mau = { chinh: [M.chinh, "#fff", M.chinh], vien: [M.the, M.chu, M.vien2], nguy: [M.the, M.loi, M.vien2], nhat: ["transparent", M.chinh, "transparent"] }[loai];
+  const giam = useReducedMotion();
+  const sc = useSharedValue(1);
+  const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
+  const nay = (v: number) => { if (!giam) sc.set(withSpring(v, { damping: 15, stiffness: 400 })); };
+  return (
+    <Animated.View style={st}>
+      <Pressable
+        onPress={bam} onPressIn={() => nay(0.96)} onPressOut={() => nay(1)} disabled={tat || dangChay} accessibilityRole="button"
+        style={[s.nut, { backgroundColor: mau[0], borderColor: mau[2], opacity: tat ? 0.5 : 1 }, loai === "chinh" && s.nutBong]}
+      >
+        {dangChay ? <ActivityIndicator color={mau[1]} /> : (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            {ic ? <Icon ten={ic} mau={mau[1]} co={18} /> : null}
+            <Chu kieu="sb" mau={mau[1]} co={16}>{chu}</Chu>
+          </View>
+        )}
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+export function ONhap({ nhan, ...p }: TextInputProps & { nhan: string }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Chu kieu="m" co={14} mau={M.chu2}>{nhan}</Chu>
+      <TextInput placeholderTextColor="#8a8d96" style={s.o} {...p} />
+    </View>
+  );
+}
+
+export const Avt = ({ ten, mau, co = 44 }: { ten: string; mau: string; co?: number }) => (
+  <View style={{ width: co, height: co, borderRadius: co / 2, backgroundColor: mau, alignItems: "center", justifyContent: "center" }}>
+    <Chu kieu="b" mau="#fff" co={co * 0.42}>{ten.trim().charAt(0).toUpperCase()}</Chu>
+  </View>
+);
+
+export const Nhan = ({ chu, loai = "ok" }: { chu: string; loai?: "ok" | "canh" | "loi" | "xam" }) => {
+  const [n, c] = { ok: [M.chinhSoft, M.chinhDam], canh: [M.canhSoft, M.canh], loi: [M.loiSoft, M.loi], xam: [M.xamSoft, M.chu2] }[loai];
+  return <View style={{ backgroundColor: n, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: "flex-start" }}><Chu kieu="sb" co={12} mau={c}>{chu}</Chu></View>;
+};
+
+export const BaoLoi = ({ loi }: { loi?: string | null }) =>
+  loi ? <View style={s.loi} accessibilityRole="alert"><Chu co={14} mau={M.loi}>{loi}</Chu></View> : null;
+
+export const Nhom = ({ tieu }: { tieu: string }) => <Chu kieu="sb" co={13} mau={M.chu3} style={{ marginTop: 6, textTransform: "uppercase", letterSpacing: 0.4 }}>{tieu}</Chu>;
+
+export function TrongRong({ chu, lv = "trong-loi", clip }: { chu: string; lv?: LinhVat; clip?: ClipLinhVat }) {
+  return (
+    <View style={{ alignItems: "center", gap: 10, paddingVertical: 32 }}>
+      <Rob ten={lv} clip={clip} co={120} />
+      <Chu mau={M.chu3} style={{ textAlign: "center" }}>{chu}</Chu>
+    </View>
+  );
+}
+
+export function BatTat({ chu, phu, gia, doi }: { chu: string; phu?: string; gia: boolean; doi: (v: boolean) => void }) {
+  return (
+    <View style={[s.dong, { paddingVertical: 10 }]}>
+      <View style={{ flex: 1 }}><Chu kieu="sb">{chu}</Chu>{phu ? <Chu co={13} mau={M.chu3}>{phu}</Chu> : null}</View>
+      <Switch value={gia} onValueChange={doi} trackColor={{ true: M.chinhSang, false: M.vien2 }} thumbColor="#fff" />
+    </View>
+  );
+}
+
+/** Chọn một trong vài giá trị (thanh phân đoạn). */
+export function ChonMot<T extends string | number>({ ds, gia, doi }: { ds: { gia: T; chu: string }[]; gia: T; doi: (v: T) => void }) {
+  return (
+    <View style={s.chonMot}>
+      {ds.map((x) => (
+        <Pressable key={String(x.gia)} onPress={() => doi(x.gia)} style={[s.chonO, x.gia === gia && s.chonOChon]} accessibilityRole="button" accessibilityState={{ selected: x.gia === gia }}>
+          <Chu kieu={x.gia === gia ? "sb" : "m"} co={14} mau={x.gia === gia ? M.chinhDam : M.chu2}>{x.chu}</Chu>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Bản nháp form lấy từ dữ liệu đã tải: dữ liệu gốc đổi (tải lại) thì nháp đặt lại theo gốc. Không dùng effect (luật React Compiler). */
+export function useBanNhap<S, T>(goc: S | null | undefined, chuyen: (s: S) => T) {
+  const [nguon, setNguon] = useState(goc);
+  const [v, setV] = useState<T | null>(goc ? chuyen(goc) : null);
+  if (goc !== nguon) {
+    setNguon(goc);
+    setV(goc ? chuyen(goc) : null);
+  }
+  return [v, setV] as const;
+}
+
+/** Tải dữ liệu mỗi lần màn được mở lại; trả { d, loi, tai, dangTai }. */
+export function useTai<T>(fn: () => Promise<T>) {
+  const [d, setD] = useState<T | null>(null);
+  const [loi, setLoi] = useState<string | null>(null);
+  const [dangTai, setDangTai] = useState(false);
+  const tai = useCallback(async () => {
+    setDangTai(true);
+    try {
+      setD(await fn());
+      setLoi(null);
+    } catch (e) {
+      setLoi(e instanceof LoiApi ? e.message : "Có lỗi — thử lại");
+    } finally {
+      setDangTai(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useFocusEffect(useCallback(() => { tai(); }, [tai]));
+  return { d, loi, tai, dangTai, setD };
+}
+
+/** Chạy một thao tác ghi, giữ trạng thái đang chạy và lỗi để hiện ngay dưới form. */
+export function useLam() {
+  const [dangChay, setDangChay] = useState(false);
+  const [loi, setLoi] = useState<string | null>(null);
+  const lam = useCallback(async (fn: () => Promise<unknown>) => {
+    setDangChay(true);
+    setLoi(null);
+    try {
+      await fn();
+      return true;
+    } catch (e) {
+      setLoi(e instanceof LoiApi ? e.message : "Có lỗi — thử lại");
+      return false;
+    } finally {
+      setDangChay(false);
+    }
+  }, []);
+  return { dangChay, loi, lam, setLoi };
+}
+
+export const DangTai = () => <View style={{ padding: 40 }}><ActivityIndicator color={M.chinh} /></View>;
+
+export function useDemNguoc(den: string | null) {
+  const [bay, setBay] = useState(() => Date.now());
+  useEffect(() => {
+    if (!den) return;
+    const h = setInterval(() => setBay(Date.now()), 1000);
+    return () => clearInterval(h);
+  }, [den]);
+  return den ? Math.max(0, Math.round((new Date(den).getTime() - bay) / 1000)) : 0;
+}
+
+const s = StyleSheet.create({
+  than: { padding: 16, gap: 12, paddingBottom: 32 },
+  dau: { flexDirection: "row", alignItems: "flex-end", gap: 8, marginBottom: 4 },
+  the: {
+    backgroundColor: M.the, borderRadius: 20, borderWidth: 1, borderColor: M.vien, paddingHorizontal: 16,
+    shadowColor: "#17181c", shadowOpacity: 0.04, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1,
+  },
+  dong: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, minHeight: 56 },
+  dongVien: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: M.vien2 },
+  bieu: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  nut: { minHeight: 52, borderRadius: 999, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
+  nutBong: { shadowColor: M.chinh, shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  o: { borderWidth: 1, borderColor: M.vien2, borderRadius: 12, paddingHorizontal: 14, minHeight: 48, fontSize: 16, fontFamily: F.r, color: M.chu, backgroundColor: M.the },
+  day: { padding: 16, paddingTop: 10, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: M.vien2, backgroundColor: M.nen },
+  loi: { backgroundColor: M.loiSoft, borderRadius: 10, padding: 12 },
+  chonMot: { flexDirection: "row", backgroundColor: M.xamSoft, borderRadius: 12, padding: 4, gap: 4 },
+  chonO: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  chonOChon: { backgroundColor: M.the, borderWidth: 1, borderColor: M.vien2 },
+});

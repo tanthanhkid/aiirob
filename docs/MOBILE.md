@@ -69,3 +69,36 @@ dịch SePay** (sổ kế toán; chỉ còn ID mồ côi). Token cũ chết ngay
 ```bash
 .venv/bin/python -m pytest test_api_m.py        # 13 test: phiên, cách ly, OAuth app (PKCE, mã một lần), xoá tài khoản
 ```
+
+## App (`mobile/`, Expo SDK 55, expo-router)
+
+Cùng khung với app AiiControl (`aiicontrol/mobile`): `src/lib/ui.tsx` (bảng màu chàm AiiRob, font Nunito, thẻ bo 20 trượt lên
+bằng Reanimated), `api.ts` (Bearer trong SecureStore, khoá `aiirob_token`; web dùng localStorage), `phien.tsx` (đăng nhập, đăng ký,
+Google/Facebook qua `/dang-nhap/{nha}?ve=app` + PKCE). Scheme `aiirob`, bundle/package `vn.aiilab.aiirob.ph`.
+
+| Màn | Đường | Gọi API |
+|---|---|---|
+| Chào, đăng nhập, đăng ký | `(khach)/*` | `dang-nhap`, `dang-ky`, `oauth/doi` |
+| Các con (tab) | `/` | `gia-dinh` — thẻ mỗi con: khoá đang học, ngày x/y, chép câu học |
+| Kết nối AI (tab) | `/ket-noi` | `toi` — các bước ChatGPT/Claude cùng câu chữ `trang_onboard.CONG_CU`, chép địa chỉ MCP + câu chào |
+| Cài đặt (tab) | `/cai-dat` | `toi` |
+| Hồ sơ con | `/con/:id` | vòng ngày x/y, câu học (chép + chia sẻ sang máy con), đã học, nhập mã lớp → `con/:id/lop` |
+| Chọn khoá | `/con/:id/khoa` | `con/:id/khoa` |
+| Thêm con (modal) | `/them-con` | `con` — nhận "Na, Bin" |
+| Gói | `/goi` | `goi`; chưa thu tiền thì chỉ báo miễn phí. Apple 3.1.1: trong app không link ra web trả tiền |
+| Xoá tài khoản | `/xoa-tai-khoan` | `xoa-tai-khoan` |
+
+**Mascot:** chỉ ảnh/clip Gemini (luật Thanh 20/10, `docs/ANH-GEMINI.md`). Tách nền `scripts/tach_nen_gemini.py` → `mobile/assets/gemini/ra/`
+và tự sinh `src/lib/anh-gemini.ts`. Chưa có ảnh thì màn đó không hiện mascot (không vẽ thay bằng code).
+
+### Chạy thử app
+
+```bash
+# máy chủ local có route /api/m (cần BASE_URL + BI_MAT; BI_MAT local là chuỗi ngẫu nhiên bất kỳ)
+BASE_URL=http://127.0.0.1:8877 BI_MAT=$(openssl rand -hex 24) .venv/bin/python server.py 8877
+cd mobile && npm install
+EXPO_PUBLIC_API=http://127.0.0.1:8877 npx expo start --web --port 8093   # web; /api/m không mở CORS → Chrome --disable-web-security
+npx tsc --noEmit && npx eslint src                                        # `npx expo lint` báo nhầm phiên bản ESLint
+```
+Định danh đăng ký phải là email hoặc số điện thoại Việt Nam. Đã thử 20/10: bản web đi 14 màn (đăng nhập bằng form, chọn khoá → API
+ghi `chon`, mã lớp sai báo lỗi, thêm con), không lỗi JS; Expo Go trên iOS Simulator mở màn Chào.
