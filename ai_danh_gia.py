@@ -50,9 +50,9 @@ def bat() -> bool:
 
 
 def la_premium(hv: str) -> bool:
-    """Premium = chưa bật thu tiền (mọi gia đình dùng thử, vẫn giới hạn lượt) hoặc gói còn hạn / được miễn."""
+    """Premium = chưa bật thu tiền (mọi gia đình dùng thử, vẫn giới hạn lượt), đang dùng thử, gói còn hạn hoặc được miễn."""
     import thu_tien as tt
-    return tt.trang_thai(hv)["trang_thai"] in ("tat", "hieu_luc", "mien")
+    return tt.trang_thai(hv)["trang_thai"] in ("tat", "dung_thu", "hieu_luc", "mien")
 
 
 def _bay_gio() -> dt.datetime:
