@@ -65,6 +65,13 @@ def _han(chu):
     return tt.trang_thai_gd(chu, {**tt.cau_hinh(), "bat": True})
 
 
+def _het_goi_apple(chu) -> bool:
+    """Gói App Store của nhà này đã hết: không có, hoặc hạn ≤ hôm nay. (Không so trang_thai tổng: hoàn tiền hôm nay cắt hạn về đúng
+    ngày hôm nay — hạn tính theo NGÀY nên hôm nay vẫn «hieu_luc», và tài khoản mới còn dùng thử.)"""
+    h = iap_apple.han_apple(chu)
+    return h is None or h <= tt.hom_nay()
+
+
 def test_jws_hop_le_va_goc_that_tu_choi_chuoi_gia():
     assert apple_jws.xac_minh_jws(ky(gd()), goc=GOC)["productId"] == "vn.aiilab.aiirob.nam"
     assert "CN=Apple Root CA - G3" in apple_jws._GOC_APPLE[0].subject.rfc4514_string()
@@ -138,7 +145,7 @@ def test_hoan_tien_roi_gui_lai_jws_cu_van_het_goi(nha):
     assert iap_apple.nhan_giao_dich(an, hoan, goc=GOC)["conHan"] is False
     assert iap_apple.nhan_giao_dich(an, mua, goc=GOC)["conHan"] is False
     assert iap_apple.nhan_giao_dich(an, mua, goc=GOC)["conHan"] is False
-    assert _han(an)["trang_thai"] != "hieu_luc"
+    assert _het_goi_apple(an)
 
 
 def test_chua_thu_hoi_ban_cu_khong_lui_han(nha):
@@ -163,7 +170,7 @@ def test_thong_bao_v2(nha):
     for tx, het in (("tb2", 33), ("tb1", 2)):
         iap_apple.xu_ly_thong_bao(tb("REFUND", gd(originalTransactionId=g, transactionId=tx, productId="vn.aiilab.aiirob.thang",
                                                   expiresDate=nay + het * NGAY, revocationDate=nay - 1000)), goc=GOC)
-    assert _han(an)["trang_thai"] != "hieu_luc"
+    assert _het_goi_apple(an)
     assert iap_apple.xu_ly_thong_bao(tb("SUBSCRIBED", gd(originalTransactionId="goc-chua-gan")), goc=GOC)["boQua"] == "chua_gan"
     assert iap_apple.chu_cua_goc("goc-chua-gan") is None
     assert iap_apple.xu_ly_thong_bao(ky({"notificationType": "TEST"}), goc=GOC)["loai"] == "TEST"
