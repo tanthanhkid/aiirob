@@ -4,6 +4,7 @@
 chỉ qua khi MÁY CHỦ nhận lượt MCP thật của chính tài khoản đó → bước theo vai đo trên dữ liệu thật → xong
 → vào trang chính, đăng nhập lại không phải làm lại."""
 import json
+import re
 
 import pytest
 
@@ -90,10 +91,12 @@ def test_phu_huynh_them_cac_con_roi_chon_khoa_tung_con(app):
             assert not kho.doc_khoa_chon(tk["hv"])
             h = (await c.get("/phu-huynh/bat-dau")).text
             assert "Xong! Các con học ngay trong app" in h and "tab <b>Học</b>" in h and "Bé Na, Bin" in h
-            # ChatGPT/Claude còn đó nhưng là tuỳ chọn phụ, nằm SAU nút chính
-            assert "Học cùng ChatGPT/Claude (tuỳ chọn)" in h, h[h.find("<main>"):]
+            # ChatGPT/Claude còn đó nhưng là tuỳ chọn phụ, nằm SAU nút chính. So trên chữ đã bỏ thẻ: tên hãng được
+            # bọc icon (<span class="ic-chu">…ChatGPT</span>) nên chuỗi thô không có trong HTML.
+            chu = re.sub(r"<[^>]+>", "", h)
+            assert "Học cùng ChatGPT/Claude (tuỳ chọn)" in chu
             assert 'href="/phu-huynh/bat-dau?lai=1"' in h
-            assert h.index("Vào trang phụ huynh") < h.index("Học cùng ChatGPT/Claude")
+            assert chu.index("Vào trang phụ huynh") < chu.index("Học cùng ChatGPT/Claude")
             assert "hôm nay Bé Na học khoá «Khách sạn»" in h and "hôm nay Bin học khoá «Bài thử»" in h
             assert (await c.get("/phu-huynh/bat-dau/kiem")).json()["ok"] is False   # chưa từng nối MCP — vẫn xong được
             r = await _bam(c, "/phu-huynh/bat-dau", buoc="xong")
