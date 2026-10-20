@@ -20,7 +20,7 @@ export default function ChonConHoc() {
       ) : null}
       {d?.con.map((c, i) => (
         <The key={c.id} thu={i} style={{ paddingHorizontal: 0 }}>
-          <Pressable onPress={() => router.push(c.hien ? `/con/${c.id}/hoc` : `/con/${c.id}/khoa`)} accessibilityRole="button"
+          <Pressable onPress={() => router.push(c.hien ? `/tre/${c.id}/hoc` : `/tre/${c.id}/khoa`)} accessibilityRole="button"
             accessibilityLabel={c.hien ? `${c.ten} học ngay: ${c.hien.ten}` : `Chọn khoá cho ${c.ten}`}
             style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16, minHeight: 72 }, pressed && { opacity: 0.7, transform: [{ scale: 0.98 }] }]}>
             <Avt ten={c.ten} mau={mauCon(i)} co={48} />

@@ -14,7 +14,7 @@ Repo đã đẩy: `github.com/tanthanhkid/dulich-mvp` (private), nhánh `main`.
 model rẻ (Gemini Flash-Lite/Haiku), giới hạn lượt/tháng, env `AI_PROVIDER`/`AI_API_KEY`; thiếu env thì ẩn. Chi tiết `docs/MOBILE.md`.
 
 **Ngoại lệ 2 — HỌC NGAY TRONG APP (Thanh 20/10/2026 21:1x):** *"đường học qua ChatGPT plugin/MCP khó bán → xây trang học ngay trong
-app phụ huynh"*. Trọng tâm học chuyển vào app (`mobile/…/con/[id]/hoc.tsx`, API `GET/POST /api/m/con/:id/hoc*`); MCP VẪN GIỮ nhưng là
+app phụ huynh"*. Trọng tâm học chuyển vào app (`mobile/…/tre/[id]/hoc.tsx`, API `GET/POST /api/m/con/:id/hoc*`); MCP VẪN GIỮ nhưng là
 đường phụ ("Học cùng ChatGPT/Claude"). Chấm KHÔNG gọi AI (`hoc_app.py` tái dùng `mcp_hoc._nop`/`cham_kt`/`loi_day`, chung tiến độ với MCP).
 Gia sư Rob (`gia_su.py`) do MÁY CHỦ gọi LLM: env `LLM_API_KEY`/`LLM_PROVIDER`/`LLM_MODEL`/`LLM_BASE_URL`, thiếu khoá thì GIẢ LẬP
 (`giaLap:true`), giới hạn lượt/gia đình/tháng (`GIA_SU_LUOT_FREE` 20, `GIA_SU_LUOT_PREMIUM` 300), log token+USD mỗi lượt, không gửi tên

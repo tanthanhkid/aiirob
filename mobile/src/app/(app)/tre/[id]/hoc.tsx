@@ -74,7 +74,7 @@ export default function HocNgay() {
         ) : (
           <>
             <Canh giua canh="canh-trong" tuThe="ngu" tieu={`${d.con.ten} chưa có khoá`} loi="Chọn một khoá là Rob bắt đầu dạy ngay.">
-              <Nut chu="Chọn khoá" bam={() => router.push(`/con/${id}/khoa`)} />
+              <Nut chu="Chọn khoá" bam={() => router.push(`/tre/${id}/khoa`)} />
             </Canh>
           </>
         )}
@@ -82,7 +82,7 @@ export default function HocNgay() {
     );
   }
 
-  const hoiRob = () => router.push(`/con/${id}/gia-su`);
+  const hoiRob = () => router.push(`/tre/${id}/gia-su`);
   const pt = buoc ? Math.min(1, (buoc.viTri + (ke ? 1 : 0)) / Math.max(1, buoc.tong)) : 1;
 
   // ---------------------------------------------------------------- nút đáy: một hành động chính
@@ -144,7 +144,7 @@ export default function HocNgay() {
         ) : null}
         {d.xongKhoa && !ke ? (
           <Canh giua canh="canh-diem" tuThe="sao" tieu="Xong khoá!" loi={`${d.con.ten} đã học hết «${d.khoa.ten}» và có ${d.diemThuong} điểm thưởng.`}>
-            <Nut loai="vien" chu="Chọn khoá khác" bam={() => router.push(`/con/${id}/khoa`)} />
+            <Nut loai="vien" chu="Chọn khoá khác" bam={() => router.push(`/tre/${id}/khoa`)} />
           </Canh>
         ) : null}
 

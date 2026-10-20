@@ -5,8 +5,8 @@ ChatGPT/MCP vẫn giữ nhưng thành phụ; trọng tâm là học trong app."*
 
 ## Luồng
 
-Phụ huynh mở app → tab **Học** ("Hôm nay ai học?") hoặc nút **«Na học ngay»** trên thẻ con → trang học `con/[id]/hoc` → con
-làm bài, gặp khó thì **Hỏi Rob** (`con/[id]/gia-su`). Chưa chọn khoá thì trang học mời chọn khoá; gói hết hạn thì mời xem gói
+Phụ huynh mở app → tab **Học** ("Hôm nay ai học?") hoặc nút **«Na học ngay»** trên thẻ con → trang học `tre/[id]/hoc` → con
+làm bài, gặp khó thì **Hỏi Rob** (`tre/[id]/gia-su`). Chưa chọn khoá thì trang học mời chọn khoá; gói hết hạn thì mời xem gói
 (tiến độ giữ nguyên). Học cùng ChatGPT/Claude còn ở Cài đặt và mục gập "Học cùng ChatGPT/Claude" trong hồ sơ con.
 
 Tiến độ **dùng chung** với đường MCP: cùng tệp `td/<con>__<khoá>.json`, lượt ghi `cach: "app"`. Học trong app rồi mở ChatGPT
@@ -84,9 +84,9 @@ AI nhận xét tuần (`ai_danh_gia.py`) dùng bộ env RIÊNG `AI_API_KEY`/`AI_
 | Màn | Tệp | Ghi chú |
 |---|---|---|
 | Tab Học | `(app)/(tab)/hoc.tsx` | thay tab "Kết nối AI"; danh sách con, chạm → trang học (chưa có khoá → chọn khoá) |
-| Trang học | `(app)/con/[id]/hoc.tsx` | đầu: khoá + vị trí + điểm; thanh tiến độ; Rob + bong bóng lời Rob; bài; thẻ phản hồi; "Chưa hiểu? Hỏi Rob"; nút đáy duy nhất |
+| Trang học | `(app)/tre/[id]/hoc.tsx` | đầu: khoá + vị trí + điểm; thanh tiến độ; Rob + bong bóng lời Rob; bài; thẻ phản hồi; "Chưa hiểu? Hỏi Rob"; nút đáy duy nhất |
 | Ô làm bài | `lib/bai-tap.tsx` | `NutTo` (≥56, bo 16, spring 0.97), trắc nghiệm một/nhiều, gõ số/chữ, xếp thứ tự, ghép cặp |
-| Hỏi Rob | `(app)/con/[id]/gia-su.tsx` | bong bóng như màn Hỗ trợ, gợi ý câu hỏi khi trống, lượt còn, hết lượt → Premium |
+| Hỏi Rob | `(app)/tre/[id]/gia-su.tsx` | bong bóng như màn Hỗ trợ, gợi ý câu hỏi khi trống, lượt còn, hết lượt → Premium |
 | Học cùng ChatGPT/Claude | `(app)/ket-noi.tsx` | dời khỏi tab, mở từ Cài đặt và hồ sơ con |
 
 Mascot theo việc Rob làm: đang dạy `hoc` (bài nói/gói) / `chi` (kiến thức), đúng `xong`, xong phần/khoá `sao`, sai `trong-loi`

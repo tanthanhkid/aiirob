@@ -66,14 +66,14 @@ export default function HoSoCon() {
               <Nhan chu={tienDo(h)} loai={h.xong ? "ok" : "xam"} />
             </View>
           </View>
-          <Nut chu={h.xong ? "Ôn lại khoá" : "Học ngay"} ic="sach" bam={() => router.push(`/con/${id}/hoc`)} />
+          <Nut chu={h.xong ? "Ôn lại khoá" : "Học ngay"} ic="sach" bam={() => router.push(`/tre/${id}/hoc`)} />
         </The>
       ) : (
         <The style={{ paddingVertical: 16 }}>
           <Chu co={16} mau={M.chu2}>{c.khoa.length ? `${c.ten} chưa chọn khoá. Chọn một khoá để bắt đầu.` : "Chưa có khoá. Nhập mã lớp thầy cô đưa, hoặc nhắn AiiLab."}</Chu>
         </The>
       )}
-      {c.khoa.length ? <Nut loai={h ? "vien" : "chinh"} chu={h ? "Đổi khoá" : `Chọn khoá cho ${c.ten}`} bam={() => router.push(`/con/${id}/khoa`)} /> : null}
+      {c.khoa.length ? <Nut loai={h ? "vien" : "chinh"} chu={h ? "Đổi khoá" : `Chọn khoá cho ${c.ten}`} bam={() => router.push(`/tre/${id}/khoa`)} /> : null}
       {cauHinh?.aiDanhGia ? <AiNhanXet id={c.id} ten={c.ten} /> : null}
       {khac.length ? (
         <>
