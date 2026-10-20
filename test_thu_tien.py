@@ -1,4 +1,4 @@
-"""Thu tiền theo tháng qua SePay (thu_tien.py, trang_thanh_toan.py). Gói theo TỪNG CON, phụ huynh trả; học viên ân hạn.
+"""Thu tiền theo tháng qua SePay (thu_tien.py, trang_thanh_toan.py). Gói Premium GIA ĐÌNH (phụ huynh trả), phụ thu từ con thứ 6; con có sẵn ân hạn.
 Webhook đi qua đúng route `/api/sepay/webhook` của app (không gọi thẳng hàm), payload đúng tên trường SePay."""
 import datetime as dt
 import json
@@ -64,8 +64,8 @@ def _dang_nhap(c, dn):
     assert r.status_code == 303, r.text
 
 
-def _tao_don(c, hv, so_thang=1):
-    r = c.post("/thanh-toan", data={"hv": hv, "so_thang": str(so_thang)}, follow_redirects=False)
+def _tao_don(c, so_thang=1):
+    r = c.post("/thanh-toan", data={"so_thang": str(so_thang)}, follow_redirects=False)
     assert r.status_code == 303, r.text
     return r.headers["location"].rsplit("/", 1)[-1]
 
@@ -103,14 +103,18 @@ def test_bat_xong_go_env_thi_khong_chan(app_tt, monkeypatch):
 
 
 def test_cau_hinh_kiem_gia_tri(app_tt):
+    assert (tt.cau_hinh()["gia_thang"], tt.cau_hinh()["gia_nam"], tt.cau_hinh()["gia_app_thang"], tt.cau_hinh()["gia_app_nam"]) \
+        == (49_000, 490_000, 59_000, 590_000)             # giá Thanh chốt 20/10
+    tt.ghi_cau_hinh({"gia_thang": 0})
     with pytest.raises(ValueError):
         tt.ghi_cau_hinh({"bat": True})                    # chưa có giá
-    for sai in ({"gia_thang": -1}, {"gia_thang": "1000"}, {"dung_thu_ngay": 999}, {"giam": {"3": 95}}):
+    for sai in ({"gia_thang": -1}, {"gia_thang": "1000"}, {"gia_nam": -5}, {"gia_app_thang": True}, {"gia_app_nam": 1e3},
+                {"dung_thu_ngay": 999}, {"giam": {"3": 95}}):
         with pytest.raises(ValueError):
             tt.ghi_cau_hinh(sai)
     _bat()
     assert tt.cau_hinh()["bat_luc"] == "2026-11-01"
-    assert [g["so_tien"] for g in tt.bang_gia()] == [100_000, 270_000, 510_000, 960_000]
+    assert [g["so_tien"] for g in tt.bang_gia()] == [100_000, 270_000, 510_000, 490_000]     # kỳ 12 tháng = giá năm, không giảm %
     tt.ghi_cau_hinh({"bat": False})
     _qua(app_tt, 5)
     tt.ghi_cau_hinh({"bat": True})
@@ -152,9 +156,9 @@ def test_dung_thu_an_han_hoc_vien_lop_mien(app_tt):
     assert tt.bi_chan(bin_) is None
     tt.dat_mien(bin_, False)
     assert tt.bi_chan(bin_)
-    # bảng admin: chỉ các con (phụ huynh không học, học thử giáo viên không có gói)
+    # bảng admin: theo phụ huynh có con (con và học thử giáo viên không có hàng riêng)
     bang = {x["hv"]: x for x in tt.bang_nguoi_hoc()}
-    assert chu not in bang and hv not in bang and bang[na]["chu_ten"] == "Chị Lan"
+    assert chu in bang and na not in bang and hv not in bang and bang[chu]["ten"] == "Chị Lan" and bang[chu]["so_con"] == 3
 
 
 def test_cong_thang_theo_lich():
@@ -184,10 +188,10 @@ def test_luong_day_du_khop_trung_lech_cong_don(app_tt):
     _bat()
     c = _tc(app_tt)
     _dang_nhap(c, dn)
-    r = c.get(f"/thanh-toan?hv={bin_}")
-    assert r.status_code == 200 and "Gia hạn cho con nào?" in r.text and "270.000 đ" in r.text
-    assert f'value="{bin_}" checked' in r.text
-    ma = _tao_don(c, na, 1)
+    r = c.get("/thanh-toan")
+    assert r.status_code == 200 and "Gia hạn gói Premium gia đình" in r.text and "270.000 đ" in r.text
+    assert "Gia hạn cho con nào?" not in r.text and 'name="hv"' not in r.text and "Từ con thứ 6" in r.text
+    ma = _tao_don(c, 1)
     assert ma.startswith("AIIROB") and len(ma) == 12
     r = c.get(f"/thanh-toan/don/{ma}")
     assert r.status_code == 200 and "qr.sepay.vn/img?acc=0123456789&amp;bank=MBBank&amp;amount=100000&amp;des=" + ma in r.text
@@ -196,38 +200,40 @@ def test_luong_day_du_khop_trung_lech_cong_don(app_tt):
     lon = f"MBVCB.12345.{ma[:8].lower()}-{ma[8:]} chuyen tien hoc"
     r = _hook(c, _gd(101, 100_000, lon))
     assert r.status_code == 201 and r.json()["ket_qua"] == "khop"
-    han1 = tt.doc_goi(na)["han"]
-    assert han1 == "2026-12-08"                           # còn dùng thử tới 08/11 ⇒ cộng nối từ đó
+    han1 = tt.doc_goi(chu)["han"]                         # gói ghi ở CHỦ, không ghi ở con
+    assert han1 == "2026-12-08" and tt.doc_goi(na).get("han") is None   # còn dùng thử tới 08/11 ⇒ cộng nối từ đó
     assert c.get(f"/thanh-toan/don/{ma}/kiem").json()["trang_thai"] == "da_tra"
     assert "Đã kích hoạt" in c.get(f"/thanh-toan/don/{ma}").text
     # SePay gửi lại cùng id: không cộng thêm
     r = _hook(c, _gd(101, 100_000, lon))
     assert r.status_code == 200 and r.json()["ket_qua"] == "trung"
-    assert tt.doc_goi(na)["han"] == han1
+    assert tt.doc_goi(chu)["han"] == han1
     # giao dịch khác cùng mã đơn đã trả ⇒ chuyển trùng, không cộng
     assert _hook(c, _gd(102, 100_000, ma)).json()["ket_qua"] == "thua"
-    assert tt.doc_goi(na)["han"] == han1
+    assert tt.doc_goi(chu)["han"] == han1
     # đơn 3 tháng, chuyển thiếu ⇒ chờ xử lý, không kích hoạt; chuyển bù đủ ⇒ kích hoạt, cộng nối từ hạn cũ
-    ma3 = _tao_don(c, na, 3)
+    ma3 = _tao_don(c, 3)
     assert _hook(c, _gd(103, 200_000, ma3)).json()["ket_qua"] == "thieu"
     d = tt.doc_don(ma3)
-    assert d["trang_thai"] == "cho_xu_ly" and d["da_nhan"] == 200_000 and tt.doc_goi(na)["han"] == han1
+    assert d["trang_thai"] == "cho_xu_ly" and d["da_nhan"] == 200_000 and tt.doc_goi(chu)["han"] == han1
     t = c.get(f"/thanh-toan/don/{ma3}").text
     assert "còn thiếu 70.000 đ" in t and "amount=70000" in t
     assert _hook(c, _gd(103, 200_000, ma3)).json()["ket_qua"] == "trung"     # gửi lại lần thiếu: không cộng 2 lần
     assert tt.doc_don(ma3)["da_nhan"] == 200_000
     assert _hook(c, _gd(104, 70_000, f"bu {ma3}")).json()["ket_qua"] == "khop"
-    assert tt.doc_goi(na)["han"] == "2027-03-08"
+    assert tt.doc_goi(chu)["han"] == "2027-03-08"
     # tiền ra: bỏ qua
     assert _hook(c, _gd(105, 50_000, ma3, transferType="out")).json()["ket_qua"] == "bo_qua"
-    # bin không bị ảnh hưởng
-    assert tt.doc_goi(bin_).get("han") is None
+    # gói gia đình: cả hai con cùng hiệu lực
+    assert tt.trang_thai(na)["han"] == tt.trang_thai(bin_)["han"] == "2027-03-08"
     # đơn của người khác: không xem được
     dn2, _c2, (x,) = _phu_huynh("Anh Tú", ("Tí",))
     c2 = _tc(app_tt)
     _dang_nhap(c2, dn2)
     assert c2.get(f"/thanh-toan/don/{ma}").status_code == 404
-    assert c2.post("/thanh-toan", data={"hv": na, "so_thang": "1"}).status_code == 400     # con nhà khác
+    assert c2.get("/thanh-toan").status_code == 200                       # nhà Tú chỉ thấy gói nhà mình
+    ma2 = _tao_don(c2, 1)
+    assert tt.doc_don(ma2)["chu"] != chu and c.get(f"/thanh-toan/don/{ma2}").status_code == 404
 
 
 def test_het_han_thi_cong_tu_hom_nay(app_tt):
@@ -235,25 +241,25 @@ def test_het_han_thi_cong_tu_hom_nay(app_tt):
     _bat()
     _qua(app_tt, 40)                                     # hết dùng thử từ lâu
     assert tt.trang_thai(na)["trang_thai"] == "het_han"
-    don = tt.tao_don(chu, na, 1)
+    don = tt.tao_don(chu, 1)
     assert tt.nhan_gd(tt.doc_gd(_gd(7, 100_000, don["ma"])))["ket_qua"] == "khop"
-    assert tt.doc_goi(na)["han"] == "2027-01-11"         # hôm nay 11/12 + 1 tháng
+    assert tt.doc_goi(chu)["han"] == "2027-01-11"         # hôm nay 11/12 + 1 tháng
     assert tt.trang_thai(na)["trang_thai"] == "hieu_luc"
 
 
 def test_khong_khop_quan_tri_gan_tay_va_kich_hoat_tay(app_tt):
     _dn, chu, (na,) = _phu_huynh(con=("Na",))
     _bat()
-    don = tt.tao_don(chu, na, 1)
+    don = tt.tao_don(chu, 1)
     assert tt.nhan_gd(tt.doc_gd(_gd(8, 100_000, "chuyen tien hoc cho be Na")))["ket_qua"] == "khong_khop"
     assert tt.gan_gd(8, don["ma"])["ket_qua"] == "khop"
     with pytest.raises(ValueError):
         tt.gan_gd(8, don["ma"])                           # đã khớp rồi
-    don2 = tt.tao_don(chu, na, 1)
+    don2 = tt.tao_don(chu, 1)
     assert tt.nhan_gd(tt.doc_gd(_gd(9, 98_000, don2["ma"])))["ket_qua"] == "thieu"
-    han = tt.doc_goi(na)["han"]
+    han = tt.doc_goi(chu)["han"]
     tt.kich_hoat_tay(don2["ma"], "thiếu phí ngân hàng")
-    assert tt.doc_goi(na)["han"] == tt.cong_thang(dt.date.fromisoformat(han), 1).isoformat()
+    assert tt.doc_goi(chu)["han"] == tt.cong_thang(dt.date.fromisoformat(han), 1).isoformat()
     with pytest.raises(ValueError):
         tt.kich_hoat_tay(don2["ma"])
     tt.danh_dau_gd(9, "ok")
@@ -264,7 +270,7 @@ def test_xu_ly_do_dang_thi_lam_tiep(app_tt):
     """Lần trước chết giữa chừng (bản ghi giao dịch còn «moi») ⇒ SePay gửi lại thì xử lý tiếp, không coi là trùng."""
     _dn, chu, (na,) = _phu_huynh(con=("Na",))
     _bat()
-    don = tt.tao_don(chu, na, 1)
+    don = tt.tao_don(chu, 1)
     g = tt.doc_gd(_gd(11, 100_000, don["ma"]))
     luu_tru.ghi_neu_chua(tt._p_gd(11), kho.DU_LIEU, json.dumps({**g, "trang_thai": "moi"}))
     assert tt.nhan_gd(g)["ket_qua"] == "khop"
@@ -274,7 +280,7 @@ def test_xu_ly_do_dang_thi_lam_tiep(app_tt):
 def test_song_song_cung_id_chi_cong_mot_lan(app_tt):
     _dn, chu, (na,) = _phu_huynh(con=("Na",))
     _bat()
-    don = tt.tao_don(chu, na, 1)
+    don = tt.tao_don(chu, 1)
     g = tt.doc_gd(_gd(12, 100_000, don["ma"]))
     kq = []
     ts = [threading.Thread(target=lambda: kq.append(tt.nhan_gd(dict(g))["ket_qua"])) for _ in range(8)]
@@ -283,7 +289,7 @@ def test_song_song_cung_id_chi_cong_mot_lan(app_tt):
     for x in ts:
         x.join()
     assert kq.count("khop") == 1, kq
-    assert len(tt.doc_goi(na)["lich_su"]) == 1
+    assert len(tt.doc_goi(chu)["lich_su"]) == 1
 
 
 # ---------------------------------------------------------------- chat + trang
@@ -311,7 +317,7 @@ def test_chat_het_han_chan_hoc_kem_link_van_xem_tien_do(app_tt):
     tt.ghi_cau_hinh({"bat": False})                      # tắt công tắc ⇒ không chặn ai
     chay(f(False))
     tt.ghi_cau_hinh({"bat": True})
-    tt.cong_han(na, 1, nguon="test")
+    tt.cong_han(chu, 1, nguon="test")
     chay(f(False))
 
 
@@ -330,11 +336,13 @@ def test_trang_phu_huynh_hien_trang_thai_tung_con(app_tt):
     _dang_nhap(c, dn)
     assert 'class="goi-hoc"' not in c.get("/phu-huynh").text        # tắt: không hiện gì
     _bat()
-    tt.cong_han(na, 1, nguon="test")
-    _qua(app_tt, 20)
+    tt.cong_han(na, 1, nguon="test")                      # gia hạn qua một con = gia hạn cả nhà
     t = c.get("/phu-huynh").text
-    assert 'data-goi="hieu_luc"' in t and 'data-goi="het_han"' in t
-    assert f'href="/thanh-toan?hv={bin_}"' in t and "Gia hạn để học tiếp cho Bin" in t
+    assert t.count('data-goi="hieu_luc"') == 2 and 'data-goi="het_han"' not in t
+    _qua(app_tt, 60)                                      # quá hạn: cả nhà hết hạn, nút dẫn tới gói gia đình
+    t = c.get("/phu-huynh").text
+    assert t.count('data-goi="het_han"') == 2
+    assert 'href="/thanh-toan"' in t and "Gia hạn gói gia đình để học tiếp" in t
 
 
 def test_admin_ws_thu_tien(app_tt):
@@ -347,18 +355,24 @@ def test_admin_ws_thu_tien(app_tt):
         m = ws.receive_json()
         assert m["type"] == "tt_ds" and m["cau_hinh"]["bat"] is False and m["ngan_hang"]["so_tk"] == "0123456789"
         assert m["webhook"].endswith("/api/sepay/webhook") and m["khoa_webhook"] is True and "khoa" not in json.dumps(m["ngan_hang"])
+        ws.send_json({"type": "tt_cau_hinh", "gia_thang": 0})
+        assert ws.receive_json()["cau_hinh"]["gia_thang"] == 0
         ws.send_json({"type": "tt_cau_hinh", "bat": True})
         assert ws.receive_json()["type"] == "loi"           # chưa có giá
-        ws.send_json({"type": "tt_cau_hinh", "gia_thang": 150_000, "dung_thu_ngay": 5, "giam": {"3": 5}})
+        ws.send_json({"type": "tt_cau_hinh", "gia_thang": 150_000, "gia_nam": 1_500_000, "gia_app_thang": 180_000,
+                      "gia_app_nam": 1_800_000, "dung_thu_ngay": 5, "giam": {"3": 5}})
         m = ws.receive_json()
         assert m["cau_hinh"]["gia_thang"] == 150_000 and m["bang_gia"][1]["so_tien"] == 428_000
+        assert (m["cau_hinh"]["gia_nam"], m["cau_hinh"]["gia_app_thang"], m["cau_hinh"]["gia_app_nam"]) == (1_500_000, 180_000, 1_800_000)
+        assert m["bang_gia"][3]["so_tien"] == 1_500_000
         ws.send_json({"type": "tt_cau_hinh", "bat": True})
         assert ws.receive_json()["cau_hinh"]["bat"] is True
         ws.send_json({"type": "tt_gia_han", "hv": na, "den_ngay": "2027-01-31"})
         assert ws.receive_json()["text"].endswith("2027-01-31.")
-        ws.send_json({"type": "tt_mien", "hv": na, "mien": True})
+        ws.send_json({"type": "tt_mien", "hv": chu, "mien": True})
         m = ws.receive_json()
-        assert next(x for x in m["nguoi_hoc"] if x["hv"] == na)["trang_thai"] == "mien"
+        row = next(x for x in m["nguoi_hoc"] if x["hv"] == chu)                  # bảng theo PHỤ HUYNH
+        assert row["trang_thai"] == "mien" and row["so_con"] == 1 and row["con"] == ["Na"]
         ws.send_json({"type": "tt_gan_gd", "id": 999, "ma": "AIIROBAAAAAA"})
         assert ws.receive_json()["type"] == "loi"
 
@@ -375,3 +389,65 @@ def test_phu_thu_tu_con_thu_6(app_tt):
     for sai in ({"gia_con_them": -1}, {"so_con_thuong": True}, {"them_app_phan_tram": 101}):
         with pytest.raises(ValueError):
             tt.ghi_cau_hinh(sai)
+
+
+# ---------------------------------------------------------------- gói GIA ĐÌNH (Thanh 20/10)
+
+def _nha_dong(n):
+    return _phu_huynh("Chị Đông", tuple(f"Con{i}" for i in range(1, n + 1)))
+
+
+def test_gia_dinh_7_con_don_1_thang_cong_phu_thu(app_tt):
+    dn, chu, ids = _nha_dong(7)
+    _bat(gia=49_000, giam={"3": 0, "6": 0, "12": 0})
+    assert tt.phu_thu(7)["tien_thang"] == 40_000
+    c = _tc(app_tt)
+    _dang_nhap(c, dn)
+    r = c.get("/thanh-toan")
+    assert "Từ con thứ 6: thêm 20.000 đ/con/tháng" in r.text and "2 con × 20.000 đ = <b>40.000 đ/tháng</b>" in r.text
+    ma = _tao_don(c, 1)
+    d = tt.doc_don(ma)
+    assert d["so_tien"] == 49_000 + 2 * 20_000 == 89_000 and d["hv"] == chu and d["so_con"] == 7 and d["phu_thu"] == 40_000
+    assert f"amount=89000" in c.get(f"/thanh-toan/don/{ma}").text
+    # thiếu phụ thu ⇒ chưa kích hoạt; đủ ⇒ gói của CHỦ hiệu lực cho cả 7 con
+    assert _hook(c, _gd(201, 49_000, ma)).json()["ket_qua"] == "thieu"
+    _qua(app_tt, 30)                                       # hết dùng thử
+    assert all(tt.trang_thai(i)["trang_thai"] == "het_han" for i in ids)
+    assert _hook(c, _gd(202, 40_000, ma)).json()["ket_qua"] == "khop"
+    assert tt.doc_goi(chu)["han"]
+    assert all(tt.trang_thai(i)["trang_thai"] == "hieu_luc" for i in ids)
+    assert all(tt.doc_goi(i).get("han") is None for i in ids)
+    assert tt.trang_thai_gd(chu)["trang_thai"] == "hieu_luc"
+    # đơn 3 tháng: phụ thu × 3
+    assert tt.tao_don(chu, 3)["so_tien"] == 3 * 49_000 + 3 * 40_000
+
+
+def test_ky_12_thang_la_gia_nam_khong_giam(app_tt):
+    _dn, chu, _ids = _nha_dong(2)
+    _bat(gia=49_000, giam={"3": 0, "6": 0, "12": 50})
+    assert tt.gia(12) == 490_000 and tt.tao_don(chu, 12)["so_tien"] == 490_000
+    _dn, chu7, _ = _phu_huynh("Chị Bảy", tuple(f"B{i}" for i in range(7)))
+    assert tt.tao_don(chu7, 12)["so_tien"] == 490_000 + 12 * 40_000
+    tt.ghi_cau_hinh({"gia_nam": 0})                        # không đặt giá năm ⇒ tính như kỳ khác (có giảm %)
+    assert tt.gia(12) == 294_000
+
+
+def test_goi_cu_theo_con_van_duoc_tinh(app_tt):
+    _dn, chu, (na, bin_) = _phu_huynh()
+    _bat()
+    _qua(app_tt, 40)                                       # hết dùng thử
+    assert tt.trang_thai(na)["trang_thai"] == "het_han"
+    tt._ghi_goi({"hv": na, "han": "2027-02-01", "lich_su": []})    # gói cũ theo con (mô hình trước 20/10)
+    assert tt.trang_thai(na)["trang_thai"] == "hieu_luc" and tt.trang_thai(na)["han"] == "2027-02-01"
+    assert tt.trang_thai(bin_)["trang_thai"] == "het_han"          # gói cũ chỉ của con đó
+    assert tt.trang_thai_gd(chu)["han"] == "2027-02-01"
+    # mua gói gia đình: cộng nối sau hạn cũ lớn nhất, không mất tiền ai đã trả
+    g = tt.cong_han(chu, 1, nguon="test")
+    assert g["han"] == "2027-03-01" and tt.trang_thai(bin_)["trang_thai"] == "hieu_luc"
+    # hạn của chủ lớn hơn thì thắng
+    tt.cong_han(chu, den_ngay="2028-01-01")
+    assert tt.trang_thai(na)["han"] == "2028-01-01"
+    # miễn ở chủ ⇒ cả nhà miễn; miễn theo con vẫn riêng từng con
+    tt.dat_mien(chu, True)
+    assert tt.trang_thai(na)["trang_thai"] == tt.trang_thai(bin_)["trang_thai"] == "mien"
+

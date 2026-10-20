@@ -82,6 +82,8 @@ def test_dang_ky_toi_them_con_gia_dinh_chon_khoa_lop(ung_dung):
         gj = c.get("/api/m/goi", headers=_h(tok)).json()
         assert gj["thuTien"] is False and gj["goi"] == [] and [x["ten"] for x in gj["con"]] == ["Na", "Bin"]
         assert gj["phuThu"] == {"tuCon": 6, "giaCon": 25_000, "soConThem": 0, "tienThang": 0}
+        assert gj["giaWeb"] == {"thang": 49_000, "nam": 490_000} and gj["giaApp"] == {"thang": 59_000, "nam": 590_000}
+        assert gj["gd"] is None                                       # chưa thu tiền ⇒ chưa có trạng thái gói
         r = c.post("/api/m/goi/iap", json={}, headers=_h(tok))
         assert r.status_code == 503 and r.json()["error"] == "chua_bat"
         assert c.post("/api/m/dang-xuat", json={}, headers=_h(tok)).json() == {"ok": True}
@@ -104,8 +106,15 @@ def test_goi_khi_dang_thu(ung_dung, monkeypatch):
         gj = c.get("/api/m/goi", headers=_h(tok)).json()
         assert gj["thuTien"] is True and [g["soThang"] for g in gj["goi"]] == [1, 3, 6, 12]
         assert gj["con"][0]["conHan"] is None
+        assert gj["gd"]["trangThai"] == "dung_thu" and gj["gd"]["han"] is None and gj["gd"]["conNgay"] is not None
         goi = c.get("/api/m/gia-dinh", headers=_h(tok)).json()["con"][0]["goi"]
         assert goi["trangThai"] == "dung_thu" and goi["conNgay"] is not None
+        import thu_tien as tt
+        chu = kho.doc_tk("an@gmail.com")["hv"]
+        tt.cong_han(chu, 1, nguon="test")                             # gói gia đình ⇒ mọi con cùng hạn (app cũ đọc conHan)
+        gj = c.get("/api/m/goi", headers=_h(tok)).json()
+        assert gj["gd"]["trangThai"] == "hieu_luc" and gj["gd"]["han"] and gj["con"][0]["conHan"] == gj["gd"]["han"]
+        assert c.get("/api/m/gia-dinh", headers=_h(tok)).json()["con"][0]["goi"]["trangThai"] == "hieu_luc"
 
 
 def test_dang_nhap_sai_va_khoa(ung_dung):
