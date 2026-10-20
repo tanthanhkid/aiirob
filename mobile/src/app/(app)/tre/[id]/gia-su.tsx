@@ -87,8 +87,8 @@ export default function GiaSu() {
             <View style={{ gap: 8, marginTop: 8 }}>
               <Chu co={12} mau={M.chu3}>Thử hỏi:</Chu>
               {GOI_Y.map((g) => (
-                <Pressable key={g} onPress={() => gui(g)} disabled={hetLuot} accessibilityRole="button"
-                  style={({ pressed }) => [{ minHeight: 48, justifyContent: "center", borderWidth: 1.5, borderColor: M.chinh, borderRadius: 16, paddingHorizontal: 16, backgroundColor: M.the }, pressed && { opacity: 0.6 }]}>
+                <Pressable key={g} onPress={() => gui(g)} disabled={hetLuot} accessibilityRole="button" accessibilityState={{ disabled: hetLuot }}
+                  style={({ pressed }) => [{ minHeight: 48, justifyContent: "center", borderWidth: 1.5, borderColor: M.chinh, borderRadius: 16, paddingHorizontal: 16, backgroundColor: M.the }, hetLuot && { opacity: 0.5 }, pressed && { opacity: 0.6 }]}>
                   <Chu kieu="sb" co={16} mau={M.chinh}>{g}</Chu>
                 </Pressable>
               ))}
@@ -102,6 +102,7 @@ export default function GiaSu() {
             style={{ flex: 1, minHeight: 48, maxHeight: 120, borderWidth: 1, borderColor: M.vien2, borderRadius: 24, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, fontFamily: F.r, fontSize: 16, color: M.chu, backgroundColor: M.nen }}
           />
           <Pressable onPress={() => gui(chu)} disabled={!chu.trim() || dang || hetLuot} accessibilityRole="button" accessibilityLabel="Gửi" hitSlop={4}
+            accessibilityState={{ disabled: !chu.trim() || dang || hetLuot }}
             style={({ pressed }) => [{ width: 48, height: 48, borderRadius: 24, backgroundColor: chu.trim() && !hetLuot ? M.chinh : M.vien2, alignItems: "center", justifyContent: "center" }, pressed && { transform: [{ scale: 0.95 }] }]}>
             <Icon ten="gui" mau="#fff" co={20} />
           </Pressable>

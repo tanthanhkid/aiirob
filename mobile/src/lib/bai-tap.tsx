@@ -150,7 +150,8 @@ function GhepCap({ trai, phai, gui, dangChay }: { trai: LuaChon[]; phai: LuaChon
       ))}
       <View style={{ height: 4 }} />
       {phai.map((p) => (
-        <NutTo key={p.id} loai={daDung.has(p.id) ? "ok" : "vien"} tat={!dang} bam={() => ghep(p.id)} chu={p.noiDung} />
+        <NutTo key={p.id} loai={daDung.has(p.id) ? "ok" : "vien"} tat={!dang} bam={() => ghep(p.id)} chu={p.noiDung}
+          ic={daDung.has(p.id) ? "tick" : undefined} nhan={daDung.has(p.id) ? `${p.noiDung}, đã ghép` : undefined} />
       ))}
       <NutTo chu="Kiểm tra" tat={Object.keys(cap).length !== trai.length} dangChay={dangChay} bam={() => gui(cap)} />
     </View>

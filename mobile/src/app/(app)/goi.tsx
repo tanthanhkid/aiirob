@@ -1,10 +1,10 @@
 // Gói Premium GIA ĐÌNH (20/10): một gói cho cả nhà, giá trong app (IAP), phụ thu từ con thứ 6. Chưa thu tiền thì chỉ báo miễn phí.
 // Luật Apple 3.1.1: trong app chỉ IAP, không link ra web trả tiền.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { goi, vnd } from "@/lib/api";
 import { khiBoNgangGoi, moChat, T } from "@/lib/ho-tro";
-import { BaoLoi, Canh, Chu, DangTai, Dong, M, Man, Nhan, Nhom, Nut, The, useLam, useTai } from "@/lib/ui";
+import { BaoLoi, Canh, Chu, DangTai, Dong, LoiThuLai, M, Man, Nhan, Nhom, Nut, The, useLam, useTai } from "@/lib/ui";
 
 type DuLieu = {
   thuTien: boolean; giaApp: { thang: number; nam: number };
@@ -22,13 +22,14 @@ function trangThai(g: NonNullable<DuLieu["gd"]>): [string, "ok" | "xam"] {
 }
 
 export default function GoiMan() {
-  const { d, loi } = useTai(() => goi<DuLieu>("goi"));
+  const { d, loi, tai } = useTai(() => goi<DuLieu>("goi"));
   const { lam, loi: loiMua, dangChay } = useLam();
+  const [dangMua, setDangMua] = useState<number | null>(null);   // kỳ đang mua — chỉ nút đó quay
   // Rời màn gói mà chưa mua (đang thu tiền, nhà chưa có gói) → mở chat hỏi "Chưa sẵn sàng?" (lib/ho-tro.ts, tối đa 1 lần/3 ngày).
   const boNgang = useRef(false);
   useEffect(() => { boNgang.current = !!d?.thuTien && !(d.gd && (d.gd.mien || ["hieu_luc", "dung_thu", "mien"].includes(d.gd.trangThai))); }, [d]);
   useEffect(() => () => { if (boNgang.current) khiBoNgangGoi(); }, []);
-  if (!d) return <Man>{loi ? <BaoLoi loi={loi} /> : <DangTai />}</Man>;
+  if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} /> : <DangTai />}</Man>;
   const ky = [{ soThang: 1, ten: "1 tháng", gia: d.giaApp.thang }, { soThang: 12, ten: "1 năm", gia: d.giaApp.nam }];
   const tt = d.gd ? trangThai(d.gd) : null;
   return (
@@ -46,15 +47,16 @@ export default function GoiMan() {
           {ky.map((g, i) => (
             <The key={g.soThang} thu={i + 1} style={{ paddingVertical: 16, gap: 8 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Chu kieu="b" co={18}>{g.ten}</Chu>
+                <Chu kieu="b" co={20}>{g.ten}</Chu>
                 {g.soThang === 12 && d.giaApp.nam < d.giaApp.thang * 12 ? <Nhan chu={`Tiết kiệm ${vnd(d.giaApp.thang * 12 - d.giaApp.nam)}`} /> : null}
               </View>
-              <Chu kieu="b" co={26} mau={M.chinhDam} style={{ lineHeight: 32 }}>{vnd(g.gia + d.phuThu.tienThang * g.soThang)}</Chu>
-              {d.phuThu.soConThem ? <Chu co={12} mau={M.chu3}>gồm {vnd(d.phuThu.tienThang * g.soThang)} phụ thu {d.phuThu.soConThem} con</Chu> : null}
-              <Nut chu={`Mua ${g.ten}`} dangChay={dangChay} bam={() => lam(() => goi("goi/iap", { soThang: g.soThang, nen: Platform.OS }))} />
+              <Chu kieu="b" co={24} mau={M.chinhDam} style={{ lineHeight: 32, fontVariant: ["tabular-nums"] }}>{vnd(g.gia + d.phuThu.tienThang * g.soThang)}</Chu>
+              {d.phuThu.soConThem ? <Chu co={12} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>gồm {vnd(d.phuThu.tienThang * g.soThang)} phụ thu {d.phuThu.soConThem} con</Chu> : null}
+              <Nut loai={g.soThang === 12 ? "chinh" : "vien"} chu={`Mua ${g.ten}`} dangChay={dangChay && dangMua === g.soThang} tat={dangChay && dangMua !== g.soThang}
+                bam={async () => { setDangMua(g.soThang); if (await lam(() => goi("goi/iap", { soThang: g.soThang, nen: Platform.OS }))) tai(); }} />
             </The>
           ))}
-          <Chu co={13} mau={M.chu2} style={{ textAlign: "center" }}>
+          <Chu co={14} mau={M.chu2} style={{ textAlign: "center", fontVariant: ["tabular-nums"] }}>
             Từ con thứ {d.phuThu.tuCon}: thêm {vnd(d.phuThu.giaCon)}/con/tháng.
           </Chu>
           <Chu co={12} mau={M.chu3} style={{ textAlign: "center" }}>Thanh toán qua {Platform.OS === "ios" ? "App Store" : "Google Play"}.</Chu>

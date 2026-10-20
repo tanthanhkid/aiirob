@@ -131,7 +131,7 @@ export default function HoTro() {
           <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, paddingHorizontal: 16, paddingBottom: 8 }}>
             {[true, false].map((tot) => (
               <Pressable key={String(tot)} onPress={() => traLoiNhanh(tot)} accessibilityRole="button"
-                style={({ pressed }) => [{ borderWidth: 1.5, borderColor: M.chinh, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: M.the }, pressed && { opacity: 0.6 }]}>
+                style={({ pressed }) => [{ borderWidth: 1.5, borderColor: M.chinh, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 8, minHeight: 44, justifyContent: "center", backgroundColor: M.the }, pressed && { opacity: 0.6 }]}>
                 <Chu kieu="sb" mau={M.chinh}>{tot ? T.on : T.chuaOn}</Chu>
               </Pressable>
             ))}
@@ -139,11 +139,12 @@ export default function HoTro() {
         ) : null}
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: M.vien, backgroundColor: M.the }}>
           <TextInput
-            value={chu} onChangeText={setChu} placeholder={T.nhap} placeholderTextColor="#8a8d96" multiline maxLength={2000}
-            style={{ flex: 1, minHeight: 40, maxHeight: 120, borderWidth: 1, borderColor: M.vien2, borderRadius: 20, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, fontFamily: F.r, fontSize: 16, color: M.chu, backgroundColor: M.nen }}
+            value={chu} onChangeText={setChu} placeholder={T.nhap} placeholderTextColor={M.chu3} multiline maxLength={2000} accessibilityLabel={T.nhap}
+            style={{ flex: 1, minHeight: 48, maxHeight: 120, borderWidth: 1, borderColor: M.vien2, borderRadius: 24, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, fontFamily: F.r, fontSize: 16, color: M.chu, backgroundColor: M.nen }}
           />
           <Pressable onPress={() => gui(chu)} disabled={!chu.trim()} accessibilityRole="button" accessibilityLabel={T.gui}
-            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: chu.trim() ? M.chinh : M.vien2, alignItems: "center", justifyContent: "center" }}>
+            accessibilityState={{ disabled: !chu.trim() }} hitSlop={4}
+            style={({ pressed }) => [{ width: 48, height: 48, borderRadius: 24, backgroundColor: chu.trim() ? M.chinh : M.vien2, alignItems: "center", justifyContent: "center" }, pressed && { transform: [{ scale: 0.95 }] }]}>
             <Icon ten="gui" mau="#fff" co={20} />
           </Pressable>
         </View>

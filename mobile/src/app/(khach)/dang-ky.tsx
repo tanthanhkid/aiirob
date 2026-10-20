@@ -11,12 +11,14 @@ export default function DangKy() {
   const [dd, setDd] = useState("");
   const [mk, setMk] = useState("");
   const { dangChay, loi, lam } = useLam();
-  const gui = () => lam(() => dangKy(ten.trim(), dd.trim(), mk));
+  const thieuMk = mk.length > 0 && mk.length < 6;
+  const gui = () => { if (ten.trim() && dd.trim() && mk.length >= 6) lam(() => dangKy(ten.trim(), dd.trim(), mk)); };
   return (
     <Man nenMem tieu="Đăng ký phụ huynh" phu="Một tài khoản cho cả nhà: thêm tên các con, mỗi con học bằng hồ sơ riêng." lv="chi">
       <ONhap nhan="Tên của bạn" value={ten} onChangeText={setTen} placeholder="vd: Mẹ Lan" autoComplete="name" />
       <ONhap nhan="Email hoặc số điện thoại" value={dd} onChangeText={setDd} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
       <ONhap nhan="Mật khẩu (ít nhất 6 ký tự)" value={mk} onChangeText={setMk} secureTextEntry autoComplete="new-password" textContentType="newPassword" onSubmitEditing={gui} />
+      {thieuMk ? <Chu co={14} mau={M.chu2} style={{ marginTop: -4 }}>Mật khẩu cần ít nhất 6 ký tự (còn thiếu {6 - mk.length}).</Chu> : null}
       <BaoLoi loi={loi} />
       <Nut chu="Tạo tài khoản" dangChay={dangChay} tat={!ten || !dd || mk.length < 6} bam={gui} />
       <MXH />
