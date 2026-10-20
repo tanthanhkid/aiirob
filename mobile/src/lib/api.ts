@@ -1,0 +1,80 @@
+// Gọi API máy chủ AiiRob (/api/m, xem api_m.py và docs/MOBILE.md). Token giữ trong SecureStore.
+import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
+
+export const GOC = (process.env.EXPO_PUBLIC_API ?? "https://aiirob.aiilab.vn").replace(/\/$/, "");
+const KHOA = "aiirob_token";
+
+let token: string | null = null;
+let khiHetPhien: (() => void) | null = null;
+export const onHetPhien = (fn: () => void) => (khiHetPhien = fn);
+
+const kho = {
+  doc: () => (Platform.OS === "web" ? Promise.resolve(globalThis.localStorage?.getItem(KHOA) ?? null) : SecureStore.getItemAsync(KHOA)),
+  ghi: (v: string) => (Platform.OS === "web" ? Promise.resolve(globalThis.localStorage?.setItem(KHOA, v)) : SecureStore.setItemAsync(KHOA, v)),
+  xoa: () => (Platform.OS === "web" ? Promise.resolve(globalThis.localStorage?.removeItem(KHOA)) : SecureStore.deleteItemAsync(KHOA)),
+};
+
+export async function napToken() {
+  token = await kho.doc();
+  return token;
+}
+export async function datToken(t: string | null) {
+  token = t;
+  await (t ? kho.ghi(t) : kho.xoa());
+}
+
+export class LoiApi extends Error {
+  constructor(public ma: string, msg: string, public status: number) { super(msg); }
+}
+
+export async function goi<T = any>(duong: string, body?: unknown): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(`${GOC}/api/m/${duong}`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new LoiApi("mat_mang", "Không kết nối được máy chủ — kiểm tra mạng rồi thử lại", 0);
+  }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && token && !duong.startsWith("dang-")) {
+    await datToken(null);
+    khiHetPhien?.();
+  }
+  if (!r.ok) throw new LoiApi(j.error ?? "loi", j.message ?? `Máy chủ trả lỗi ${r.status}`, r.status);
+  return j as T;
+}
+
+// ------------------------------------------------------------------ kiểu dữ liệu (khớp api_m.py)
+export type PhuHuynh = { id: string; ten: string; tenDangNhap: string };
+export type PhienMoi = { token: string; moi: boolean; ph: PhuHuynh };
+export type CauHinh = { oauth: ("google" | "facebook")[]; thuTien: boolean; web: string; mcp: string };
+export type Khoa = { ma: string; ten: string; ngay: number; soNgay: number; daHoc: boolean; xong: boolean; lanCuoi: string };
+export type Con = {
+  id: string; ten: string; lop: { ma: string; ten: string }[]; chon: string | null; hien: Khoa | null; khoa: Khoa[];
+  lanCuoi: string; cauHoc: string | null; goi: unknown;
+};
+export type Toi = { ph: PhuHuynh; ketNoi: { daKetNoi: boolean; client: string | null }; soCon: number };
+
+// ------------------------------------------------------------------ hiển thị
+export function truoc(d: string | null | undefined) {
+  if (!d) return "chưa học";
+  const p = Math.round((Date.now() - new Date(d).getTime()) / 60000);
+  if (!Number.isFinite(p)) return d;
+  if (p < 1) return "vừa xong";
+  if (p < 60) return `${p} phút trước`;
+  if (p < 1440) return `${Math.round(p / 60)} giờ trước`;
+  return `${Math.round(p / 1440)} ngày trước`;
+}
+
+/** "ngày 3/20", "đã xong", "20 ngày · chưa học" — cùng câu chữ với trang web phụ huynh. */
+export function tienDo(k: Khoa) {
+  if (k.xong) return "đã xong";
+  if (k.soNgay && k.daHoc) return `ngày ${k.ngay}/${k.soNgay}`;
+  return k.soNgay ? `${k.soNgay} ngày · chưa học` : "chưa học";
+}
+
+export const vnd = (n: number) => `${n.toLocaleString("vi-VN")}đ`;

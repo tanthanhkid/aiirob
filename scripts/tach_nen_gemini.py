@@ -72,6 +72,22 @@ def main():
             print(f"✓ clip {ten}.mp4 → ra/{ten}.webp {clip(p, f'{goc}/ra/{ten}.webp') // 1024} KB")
         so += 1
     print(f"{so} file" if so else "Chưa có ảnh/clip nào trong " + goc)
+    ghi_bang_app(goc)
+
+
+def ghi_bang_app(goc):
+    """Ghi <app>/src/lib/anh-gemini.ts liệt kê file đã tách — Metro cần require() tĩnh, ảnh chưa có thì không có dòng."""
+    lib = os.path.normpath(f"{goc}/../../src/lib")
+    if not os.path.isdir(lib):
+        return
+    dong = []
+    for p in sorted(glob.glob(f"{goc}/ra/*.png") + glob.glob(f"{goc}/ra/*.webp")):
+        ten = os.path.splitext(os.path.basename(p))[0]
+        dong.append(f'  "{ten}": require("{os.path.relpath(p, lib)}"),')
+    with open(f"{lib}/anh-gemini.ts", "w") as f:
+        f.write("// Tự sinh bởi scripts/tach_nen_gemini.py — đừng sửa tay. Tên → ảnh/clip Gemini đã tách nền.\n")
+        f.write("export const ANH: Record<string, number> = {\n" + "\n".join(dong) + ("\n" if dong else "") + "};\n")
+    print(f"✓ {os.path.relpath(lib)}/anh-gemini.ts: {len(dong)} file")
 
 
 if __name__ == "__main__":

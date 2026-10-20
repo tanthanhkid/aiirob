@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "AiiRob",
+    "slug": "aiirob",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "vn.aiilab.aiirob.ph"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#FFF9F1",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "vn.aiilab.aiirob.ph"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-image",
+      "expo-font"
+    ],
+    "scheme": "aiirob",
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

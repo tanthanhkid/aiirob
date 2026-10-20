@@ -1,0 +1,57 @@
+// Hồ sơ một con: vòng ngày x/y của khoá đang học, câu học để dán vào AI, các khoá đã học, lớp + nhập mã lớp.
+import { useState } from "react";
+import { View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { goi, tienDo, truoc, type Con } from "@/lib/api";
+import { NutChep } from "@/lib/chep";
+import { BaoLoi, Chu, DangTai, Dong, M, Man, Nhan, Nhom, Nut, ONhap, The, TrongRong, useLam, useTai, VongDo } from "@/lib/ui";
+
+export default function HoSoCon() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { d, loi, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
+  const [maLop, setMaLop] = useState("");
+  const [daVao, setDaVao] = useState(false);
+  const { lam, loi: loiLop, dangChay } = useLam();
+  if (!d) return <Man>{loi ? <BaoLoi loi={loi} /> : <DangTai />}</Man>;
+  const c = d.con.find((x) => x.id === id);
+  if (!c) return <Man><BaoLoi loi="Không thấy hồ sơ này." /></Man>;
+  const h = c.hien;
+  const khac = c.khoa.filter((k) => k.daHoc && k.ma !== c.chon);
+  return (
+    <Man tai={tai} dangTai={dangTai} lv={h?.xong ? "sao" : "hoc"} tieu={c.ten} phu={c.lanCuoi ? `Học lần cuối ${truoc(c.lanCuoi)}` : "Chưa học buổi nào"}>
+      {h ? (
+        <The thu={0} style={{ paddingVertical: 18, gap: 14 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
+            <VongDo da={h.xong ? h.soNgay : h.daHoc ? h.ngay : 0} toi={h.soNgay || null} donVi="ngày" />
+            <View style={{ flex: 1, gap: 6 }}>
+              <Chu kieu="b" co={17}>{h.ten}</Chu>
+              <Nhan chu={tienDo(h)} loai={h.xong ? "ok" : "xam"} />
+            </View>
+          </View>
+          {c.cauHoc ? <NutChep chu={c.cauHoc} nhan={`Chép câu học cho ${c.ten}`} hien chiaSe /> : null}
+          <Chu co={12} mau={M.chu3}>Dán câu này vào ChatGPT hoặc Claude trên máy con dùng — AI tự chuyển sang hồ sơ {c.ten}.</Chu>
+        </The>
+      ) : (
+        <TrongRong lv="chi" chu={c.khoa.length ? `${c.ten} chưa chọn khoá. Chọn một khoá để bắt đầu.` : "Chưa có khoá. Nhập mã lớp thầy cô đưa, hoặc nhắn AiiLab."} />
+      )}
+      {c.khoa.length ? <Nut loai={h ? "vien" : "chinh"} chu={h ? "Đổi khoá" : `Chọn khoá cho ${c.ten}`} bam={() => router.push(`/con/${id}/khoa`)} /> : null}
+      {khac.length ? (
+        <>
+          <Nhom tieu="Đã học" />
+          <The thu={1}>
+            {khac.map((k, i) => <Dong key={k.ma} ic="sach" tieu={k.ten} phu={tienDo(k)} cuoi={i === khac.length - 1} />)}
+          </The>
+        </>
+      ) : null}
+      <Nhom tieu="Lớp" />
+      <The thu={2} style={{ paddingVertical: 14, gap: 10 }}>
+        {c.lop.length ? <Chu kieu="sb">{c.lop.map((l) => l.ten).join(" · ")}</Chu> : <Chu co={14} mau={M.chu3}>Chưa vào lớp nào.</Chu>}
+        <ONhap nhan={`Mã lớp thầy cô đưa cho ${c.ten}`} value={maLop} onChangeText={(t) => { setMaLop(t.toUpperCase()); setDaVao(false); }} autoCapitalize="characters" autoCorrect={false} maxLength={20} placeholder="VD: ABCD-EFGH" />
+        <BaoLoi loi={loiLop} />
+        {daVao ? <Nhan chu="Đã vào lớp — giáo viên lớp sẽ thấy tiến độ" /> : null}
+        <Nut loai="vien" chu="Vào lớp" tat={maLop.trim().length < 4} dangChay={dangChay}
+          bam={() => lam(async () => { await goi(`con/${id}/lop`, { maLop: maLop.trim() }); setMaLop(""); setDaVao(true); tai(); })} />
+      </The>
+    </Man>
+  );
+}

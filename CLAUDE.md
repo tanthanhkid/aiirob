@@ -4,6 +4,8 @@
 trước**. File này chỉ ghi những gì KHÔNG suy ra được từ mã: số đo, cạm bẫy đã cắn, và ranh
 giới của dự án.
 
+**App di động phụ huynh (Expo, `mobile/`) + API `/api/m/*` (`api_m.py`): xem `docs/MOBILE.md`.**
+
 Repo đã đẩy: `github.com/tanthanhkid/dulich-mvp` (private), nhánh `main`.
 
 ## ⚠ Từ 08/10/2026 (#153): AiiRob CHỈ MCP — máy chủ KHÔNG gọi AI nào

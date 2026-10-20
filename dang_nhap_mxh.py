@@ -11,10 +11,18 @@ Luồng (authorization code, phía máy chủ):
     GET /dang-nhap/<nhà>/ve?code&state  → đổi code lấy hồ sơ (máy chủ gọi Google/Facebook — không phải AI), `kho.dang_nhap_mxh`
                                          (liên kết sẵn → vào; email trùng tài khoản có sẵn → GỘP; chưa có → tạo phụ huynh mới),
                                          đặt cookie nhớ người rồi về `tiep`.
+Cho APP DI ĐỘNG (Expo): `/dang-nhap/<nhà>?ve=app&den=<deep link>&thach=<base64url(sha256(verifier))>` (PKCE). Cùng luồng,
+nhưng callback KHÔNG đặt cookie: tạo MÃ MỘT LẦN (ký, sống 2 phút, dùng một lần) rồi chuyển về `den?ma=<mã>&moi=0|1` (lỗi:
+`den?loi=<câu>`); app đổi mã ở `POST /api/m/oauth/doi {ma, verifier}` lấy token phiên app. `den` hợp lệ: `aiirob://…`;
+`exp://…` chỉ khi KHÔNG phải production. Google/Meta không cần đăng ký thêm redirect URI (callback vẫn `/dang-nhap/<nhà>/ve`).
 `tiep` chỉ nhận đường nội bộ trong danh sách (/authorize?… của luồng kết nối ChatGPT/Claude, /phu-huynh, /thanh-toan) —
 không có chuyển hướng mở. Quay về /authorize thì màn đăng nhập hiện «Tiếp tục với tên …» (một bấm) như mọi lần nhớ người.
 """
+import base64
+import hashlib
+import hmac
 import os
+import re
 import secrets
 import urllib.parse
 
@@ -23,6 +31,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 import kho
+import luu_tru
 import oauth
 
 NHA = {
@@ -79,12 +88,58 @@ def nut(tiep: str) -> str:
         + '</div><div class="chia">hoặc</div>')
 
 
+MAU_THACH = re.compile(r"[A-Za-z0-9_-]{32,128}")     # base64url(sha256) = 43 ký tự, cho dư biên
+SONG_MA_APP = 120
+
+
+def den_hop_le(den: str) -> bool:
+    """Deep link app được quay về: `aiirob://` luôn được; `exp://` (Expo Go) chỉ khi không phải production."""
+    if not den or len(den) > 500 or re.search(r"[\s\\]", den):
+        return False
+    if den.startswith("aiirob://"):
+        return True
+    return den.startswith("exp://") and os.environ.get("VERCEL_ENV") != "production"
+
+
+def _noi_den(den: str, **q) -> str:
+    return den + ("&" if "?" in den else "?") + urllib.parse.urlencode(q)
+
+
+def tao_ma_app(ai: dict, thach: str, moi: bool) -> str:
+    """Mã một lần cho app: mang danh tính + `thach` (băm verifier PKCE); sống 2 phút; `doi_ma_app` đánh dấu đã dùng."""
+    return oauth.ky({**oauth.ai_cua(ai), "thach": thach, "moi": bool(moi)}, "app_ma", SONG_MA_APP)
+
+
+def doi_ma_app(ma: str, verifier: str) -> tuple[dict | None, bool, str]:
+    """Mã + verifier → (danh tính, tài khoản mới?, lý do). Mã chỉ đổi được MỘT lần (kể cả khi verifier sai: mã coi như
+    đã lộ). Sai verifier / mã hết hạn / đã dùng ⇒ (None, False, lý do)."""
+    d = oauth.doc(ma or "", "app_ma")
+    sai = (None, False, "Mã đăng nhập không đúng hoặc đã hết hạn")
+    if not d or not verifier or not luu_tru.dat_neu_chua("app_ma:" + str(d.get("jti")), SONG_MA_APP + 60):
+        return sai
+    khop = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    if not hmac.compare_digest(khop, str(d.get("thach", ""))):
+        return sai
+    ai = oauth.ai_cua(d)
+    if not oauth.con_hieu_luc(ai):
+        return sai
+    return ai, bool(d.get("moi")), ""
+
+
 async def bat_dau(req: Request) -> Response:
     nha = req.path_params["nha"]
     if not bat(nha):
         return HTMLResponse("Chưa bật đăng nhập bằng " + NHA.get(nha, {}).get("ten", nha), 404)
     nonce = secrets.token_urlsafe(16)
-    state = oauth.ky({"nha": nha, "tiep": tiep_an_toan(req.query_params.get("tiep")), "nb": oauth.bam(nonce)}, "mxh", 600)
+    noi = {"nha": nha, "tiep": tiep_an_toan(req.query_params.get("tiep")), "nb": oauth.bam(nonce)}
+    if req.query_params.get("ve") == "app":
+        den, thach = req.query_params.get("den", ""), req.query_params.get("thach", "")
+        if not den_hop_le(den):
+            return HTMLResponse("Địa chỉ quay về app không hợp lệ", 400)
+        if not MAU_THACH.fullmatch(thach):
+            return HTMLResponse("Thiếu mã thách thức PKCE", 400)
+        noi |= {"ve": "app", "den": den, "thach": thach}
+    state = oauth.ky(noi, "mxh", 600)
     d = NHA[nha]
     q = {"client_id": os.environ[d["env"][0]], "redirect_uri": callback(nha), "response_type": "code", "state": state}
     if nha == "google":
@@ -131,18 +186,31 @@ async def ve(req: Request) -> Response:
     nonce = req.cookies.get(COOKIE, "")
     if not st or st.get("nha") != nha or not nonce or oauth.bam(nonce) != st.get("nb"):
         return _loi("Phiên đăng nhập đã hết hoặc không khớp. Bấm thử lại từ đầu.")
+    app = st.get("ve") == "app" and den_hop_le(st.get("den", ""))      # luồng app: lỗi quay về app, không hiện trang web
+
+    def loi(thong_diep: str, ma: int = 400) -> Response:
+        r = RedirectResponse(_noi_den(st["den"], loi=thong_diep), 303) if app else _loi(thong_diep, ma)
+        r.delete_cookie(COOKIE, path="/dang-nhap")
+        return r
     if q.get("error") or not q.get("code"):
-        return _loi(f"Bạn chưa cho phép {NHA[nha]['ten']} chia sẻ thông tin đăng nhập.")
+        return loi(f"Bạn chưa cho phép {NHA[nha]['ten']} chia sẻ thông tin đăng nhập.")
+    t0 = kho.bay_gio()
     try:
         u = doi_code(nha, q["code"])
+        da_lien_ket = kho._co(kho._p_lien_ket(nha, u["sub"]))      # đã liên kết từ trước ⇒ chắc chắn không phải tài khoản mới
         tk = kho.dang_nhap_mxh(nha, u["sub"], u.get("email"), u.get("ten") or "")
     except ValueError as e:
-        return _loi(str(e))
+        return loi(str(e))
     except Exception:
-        return _loi(f"{NHA[nha]['ten']} không trả lời. Thử lại sau ít phút, hoặc đăng ký bằng email / số điện thoại.", 502)
+        return loi(f"{NHA[nha]['ten']} không trả lời. Thử lại sau ít phút, hoặc đăng ký bằng email / số điện thoại.", 502)
     if tk.get("trang_thai") != "hoat_dong":
-        return _loi("Tài khoản đang bị khoá.", 403)
+        return loi("Tài khoản đang bị khoá.", 403)
     ai = {"hv": tk["hv"], "mm": oauth.dau_tk(tk), "tk": tk["ten_dang_nhap"]}
+    if app:
+        moi = not da_lien_ket and (tk.get("tao_luc") or "") >= t0               # tạo ngay trong lượt này (gộp vào tài khoản cũ thì tao_luc cũ)
+        r = RedirectResponse(_noi_den(st["den"], ma=tao_ma_app(ai, st["thach"], moi), moi=int(moi)), 303)
+        r.delete_cookie(COOKIE, path="/dang-nhap")
+        return r
     r = oauth.dat_nho(RedirectResponse(tiep_an_toan(st.get("tiep")), 303), ai)
     r.delete_cookie(COOKIE, path="/dang-nhap")
     return r

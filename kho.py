@@ -1360,6 +1360,63 @@ def xoa_nguoi_hoc(hv: str) -> dict:
     return {"id": hv, "ten": d.get("ten", ""), "tep": n, "con": con}
 
 
+def xoa_tk_ph(chu: str) -> dict:
+    """XOÁ HẲN tài khoản phụ huynh `chu` (Apple 5.1.1(v): app cho tạo tài khoản thì phải cho xoá trong app): bản ghi chủ,
+    mọi hồ sơ con + tiến độ/con trỏ/khoá chọn/xếp loại/quyền/gói của từng con (`xoa_nguoi_hoc`), bản ghi onboard, trang AI
+    đã dựng cho các con (+ báo lỗi), mọi tài khoản đăng nhập trỏ vào `chu` (kể cả bản cất «chua-xac-minh.») cùng liên kết
+    Google/Facebook. Con đang trong lớp: bản ghi con mất nên lớp/giáo viên không còn thấy; chỗ ngồi trả về lớp. KHÔNG đụng
+    gia đình khác, lớp, giáo viên, sản phẩm. Đơn thanh toán/giao dịch SePay giữ lại (sổ kế toán, chỉ còn ID mồ côi).
+    Token/cookie cũ chết ngay: `oauth.tk_con_hieu_luc` không thấy tài khoản. Đi qua `luu_tru` nên chạy cả Redis lẫn tệp.
+    → {"id", "con": số con, "tep": số tệp dữ liệu, "tk": số tài khoản}. Không có / không phải chủ ⇒ ValueError."""
+    d = doc_hv(chu)
+    if not d or d.get("chu"):
+        raise ValueError("Không có tài khoản phụ huynh này")
+    with voi_ai(he_thong()):
+        con = [h for h in (doc_hv(i) for i in (d.get("ho_so") or [])) if h and h.get("chu") == chu]
+        bo = {chu} | {h["id"] for h in con}
+        for h in con:                                  # trả chỗ ngồi của lớp (bộ đếm nguyên tử như `con_vao_lop`)
+            for m in h.get("lop") or []:
+                if doc_lop(m):
+                    luu_tru.giam(f"lop_cho:{chuan_ma(m)}")
+        r = xoa_nguoi_hoc(chu)
+        n = r["tep"] + sum(c["tep"] for c in r["con"])
+        for q, noi in _doc_het(_trang_dir()):          # trang AI dựng cho các con (mang `hv`)
+            try:
+                if json.loads(noi).get("hv") in bo:
+                    _xoa(q)
+                    _xoa(_bao_loi_dir() / q.name)
+                    n += 1
+                    p = DU_LIEU / "trang_gan_day.json"
+                    ds = json.loads(_doc(p)) if _co(p) else []
+                    _ghi_json_list(p, [t for t in ds if an_toan(t.get("id", "")) != q.stem])
+            except Exception:
+                continue
+        tk_cua = []
+        for q, noi in _doc_het(DU_LIEU / "tai_khoan"):
+            try:
+                tk = json.loads(noi)
+            except Exception:
+                continue
+            if tk.get("hv") == chu:
+                tk_cua.append((q, tk))
+        ten_tk = {tk.get("ten_dang_nhap") for _q, tk in tk_cua}
+        for q, tk in tk_cua:
+            for nha, sub in (tk.get("lien_ket") or {}).items():
+                p = _p_lien_ket(nha, sub)
+                try:
+                    if _co(p) and json.loads(_doc(p)).get("tk") in ten_tk:      # liên kết đã trỏ sang người khác thì để yên
+                        n += bool(_xoa(p))
+                except Exception:
+                    pass
+            _xoa(q)
+            for f in NGHE_DOI_TK:
+                try:
+                    f(tk.get("ten_dang_nhap", ""))
+                except Exception:
+                    pass
+    return {"id": chu, "con": len(con), "tep": n, "tk": len(tk_cua)}
+
+
 def chuyen_hv_thanh_ph(hv: str) -> dict | None:
     """Một tài khoản HỌC VIÊN cũ (có tên đăng nhập) → tài khoản PHỤ HUYNH + một hồ sơ con cùng tên mang toàn bộ tiến độ,
     khoá đang chọn, quyền, lớp, gói. ID chủ giữ nguyên, mật khẩu giữ nguyên ⇒ token ChatGPT/Claude đang có vẫn chạy (token

@@ -1,0 +1,308 @@
+"""API JSON cho app di động phụ huynh `/api/m/*` (api_m.py, docs/MOBILE.md): phiên Bearer, cách ly gia đình, OAuth cho app
+(PKCE + mã một lần), xoá tài khoản (Apple 5.1.1(v))."""
+import base64
+import hashlib
+import json
+import urllib.parse
+
+import pytest
+
+import dang_nhap_mxh
+import kho
+import oauth
+from test_chatgpt import MK, ung_dung  # noqa: F401  (fixture)
+
+
+def _tc(app):
+    from starlette.testclient import TestClient
+    return TestClient(app, base_url="https://hoc.example.test")
+
+
+def _thach(v: str) -> str:
+    return base64.urlsafe_b64encode(hashlib.sha256(v.encode()).digest()).rstrip(b"=").decode()
+
+
+def _dk(c, ten="Chị An", dn="an@gmail.com"):
+    r = c.post("/api/m/dang-ky", json={"ten": ten, "dinhDanh": dn, "mk": MK})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _h(tok):
+    return {"Authorization": f"Bearer {tok}"}
+
+
+def _bat_mxh(monkeypatch):
+    for k in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET"):
+        monkeypatch.setenv(k, "thu-" + k.lower())
+
+
+def test_cau_hinh_khong_can_dang_nhap(ung_dung, monkeypatch):
+    for k in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET"):
+        monkeypatch.delenv(k, raising=False)
+    with _tc(ung_dung) as c:
+        j = c.get("/api/m/cau-hinh").json()
+        assert j["oauth"] == [] and j["thuTien"] is False and j["web"] == oauth.goc() and j["mcp"] == oauth.goc() + "/mcp"
+        _bat_mxh(monkeypatch)
+        assert c.get("/api/m/cau-hinh").json()["oauth"] == ["google", "facebook"]
+
+
+def test_dang_ky_toi_them_con_gia_dinh_chon_khoa_lop(ung_dung):
+    with _tc(ung_dung) as c:
+        j = _dk(c)
+        assert j["moi"] is True and j["ph"]["ten"] == "Chị An" and j["ph"]["tenDangNhap"] == "an@gmail.com"
+        tok = j["token"]
+        t = c.get("/api/m/toi", headers=_h(tok)).json()
+        assert t["soCon"] == 0 and t["ketNoi"] == {"daKetNoi": False, "client": None} and t["ph"]["id"] == j["ph"]["id"]
+        r = c.post("/api/m/con", json={"ten": "Na, Bin"}, headers=_h(tok))
+        assert r.status_code == 200 and [x["ten"] for x in r.json()["moi"]] == ["Na", "Bin"] and r.json()["loi"] == []
+        assert c.post("/api/m/con", json={"ten": "Na"}, headers=_h(tok)).status_code == 400      # trùng tên
+        assert c.get("/api/m/toi", headers=_h(tok)).json()["soCon"] == 2
+        g = c.get("/api/m/gia-dinh", headers=_h(tok)).json()["con"]
+        assert [x["ten"] for x in g] == ["Na", "Bin"]
+        na = g[0]
+        assert set(na) == {"id", "ten", "lop", "chon", "hien", "khoa", "lanCuoi", "cauHoc", "goi"}
+        assert na["hien"] is None and na["cauHoc"] is None and na["goi"] is None and na["lop"] == []
+        assert {k["ma"] for k in na["khoa"]} >= {"EN-T", "EN-KS"}
+        assert set(na["khoa"][0]) == {"ma", "ten", "ngay", "soNgay", "daHoc", "xong", "lanCuoi"}
+        # chọn khoá
+        r = c.post(f"/api/m/con/{na['id']}/khoa", json={"ma": "EN-KS"}, headers=_h(tok))
+        assert r.status_code == 200 and r.json()["ok"] is True and "Khách sạn" in r.json()["bao"]
+        na2 = c.get("/api/m/gia-dinh", headers=_h(tok)).json()["con"][0]
+        assert na2["chon"] == "EN-KS" and na2["hien"]["ma"] == "EN-KS" and "Na" in na2["cauHoc"] and "Khách sạn" in na2["cauHoc"]
+        assert c.post(f"/api/m/con/{na['id']}/khoa", json={"ma": "khong-co"}, headers=_h(tok)).status_code == 400
+        # lớp: mã sai 400, mã đúng vào được
+        r = c.post(f"/api/m/con/{na['id']}/lop", json={"maLop": "SAI1-SAI2"}, headers=_h(tok))
+        assert r.status_code == 400 and r.json()["error"] == "ma_lop_sai" and r.json()["message"]
+        lop = kho.tao_lop("Lớp thử", ["EN-T"], so_cho=5)
+        r = c.post(f"/api/m/con/{na['id']}/lop", json={"maLop": lop["ma"]}, headers=_h(tok))
+        assert r.status_code == 200 and r.json() == {"ok": True}
+        assert c.get("/api/m/gia-dinh", headers=_h(tok)).json()["con"][0]["lop"] == [{"ma": lop["ma"], "ten": "Lớp thử"}]
+        # gói + iap + đăng xuất
+        gj = c.get("/api/m/goi", headers=_h(tok)).json()
+        assert gj["thuTien"] is False and gj["goi"] == [] and [x["ten"] for x in gj["con"]] == ["Na", "Bin"]
+        r = c.post("/api/m/goi/iap", json={}, headers=_h(tok))
+        assert r.status_code == 503 and r.json()["error"] == "chua_bat"
+        assert c.post("/api/m/dang-xuat", json={}, headers=_h(tok)).json() == {"ok": True}
+        # đăng nhập lại bằng mật khẩu
+        r = c.post("/api/m/dang-nhap", json={"dinhDanh": "AN@gmail.com", "mk": MK})
+        assert r.status_code == 200 and r.json()["moi"] is False and r.json()["ph"]["id"] == j["ph"]["id"]
+        assert c.get("/api/m/toi", headers=_h(r.json()["token"])).status_code == 200
+
+
+def test_goi_khi_dang_thu(ung_dung, monkeypatch):
+    from test_thu_tien import _bat, app_tt  # noqa: F401
+    monkeypatch.setenv("SEPAY_WEBHOOK_KEY", "k")
+    monkeypatch.setenv("SEPAY_SO_TK", "0123456789")
+    monkeypatch.setenv("SEPAY_NGAN_HANG", "MBBank")
+    _bat()
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        c.post("/api/m/con", json={"ten": "Na"}, headers=_h(tok))
+        assert c.get("/api/m/cau-hinh").json()["thuTien"] is True
+        gj = c.get("/api/m/goi", headers=_h(tok)).json()
+        assert gj["thuTien"] is True and [g["soThang"] for g in gj["goi"]] == [1, 3, 6, 12]
+        assert gj["con"][0]["conHan"] is None
+        goi = c.get("/api/m/gia-dinh", headers=_h(tok)).json()["con"][0]["goi"]
+        assert goi["trangThai"] == "dung_thu" and goi["conNgay"] is not None
+
+
+def test_dang_nhap_sai_va_khoa(ung_dung):
+    with _tc(ung_dung) as c:
+        _dk(c)
+        r = c.post("/api/m/dang-nhap", json={"dinhDanh": "an@gmail.com", "mk": "sai-het"})
+        assert r.status_code == 401 and r.json()["error"] == "sai_dang_nhap"
+        for _ in range(oauth.SAI_TOI_DA):             # cùng ngưỡng khoá theo tên đăng nhập như web
+            r = c.post("/api/m/dang-nhap", json={"dinhDanh": "an@gmail.com", "mk": "sai-het"})
+        assert r.status_code == 429 and r.json()["error"] == "qua_nhieu_lan"
+        r = c.post("/api/m/dang-nhap", json={"dinhDanh": "an@gmail.com", "mk": MK})
+        assert r.status_code == 429
+
+
+def test_khong_token_token_rac_va_giao_vien(ung_dung):
+    gv = kho.tao_tk("co.xuan@gmail.com", MK, "giao_vien", "Cô Xuân")
+    with _tc(ung_dung) as c:
+        for duong in ("toi", "gia-dinh", "goi"):
+            assert c.get(f"/api/m/{duong}").status_code == 401
+            assert c.get(f"/api/m/{duong}", headers=_h("rac.rac.rac")).status_code == 401
+        r = c.post("/api/m/con", json={"ten": "X"}, headers=_h("x"))
+        assert r.status_code == 401 and r.json()["error"] == "chua_dang_nhap"
+        # token loại khác (cookie nhớ) không dùng làm token app được
+        _dk(c)
+        tk = kho.doc_tk("an@gmail.com")
+        ai = {"hv": tk["hv"], "mm": oauth.dau_tk(tk), "tk": tk["ten_dang_nhap"]}
+        assert c.get("/api/m/toi", headers=_h(oauth.ky(ai, "nho", 600))).status_code == 401
+        # giáo viên: đăng nhập 403, token app giả mạo cho giáo viên cũng 403
+        r = c.post("/api/m/dang-nhap", json={"dinhDanh": "co.xuan@gmail.com", "mk": MK})
+        assert r.status_code == 403 and r.json()["error"] == "giao_vien"
+        assert "/giao-vien" in r.json()["message"]
+        g = kho.doc_tk("co.xuan@gmail.com")
+        tok = oauth.ky({"gv": g["gv"], "mm": oauth.dau_tk(g), "tk": g["ten_dang_nhap"]}, "app", 600)
+        r = c.get("/api/m/toi", headers=_h(tok))
+        assert r.status_code == 403 and r.json()["error"] == "giao_vien"
+    assert gv["gv"]
+
+
+def test_doi_mat_khau_thi_token_cu_het(ung_dung):
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        assert c.get("/api/m/toi", headers=_h(tok)).status_code == 200
+        kho.doi_mk_tk("an@gmail.com", "mat-khau-moi-1")
+        oauth._MA_RAM.clear()                      # trong tiến trình thật hết sau NHO_MA giây
+        assert c.get("/api/m/toi", headers=_h(tok)).status_code == 401
+
+
+def test_cach_ly_hai_gia_dinh(ung_dung):
+    with _tc(ung_dung) as c:
+        ta = _dk(c, "Chị An", "an@gmail.com")["token"]
+        tb = _dk(c, "Anh Bảo", "bao@gmail.com")["token"]
+        c.post("/api/m/con", json={"ten": "Na"}, headers=_h(ta))
+        c.post("/api/m/con", json={"ten": "Tí"}, headers=_h(tb))
+        na = c.get("/api/m/gia-dinh", headers=_h(ta)).json()["con"][0]["id"]
+        ti = c.get("/api/m/gia-dinh", headers=_h(tb)).json()["con"][0]["id"]
+        gd_a = c.get("/api/m/gia-dinh", headers=_h(ta)).json()["con"]
+        assert ti not in json.dumps(gd_a) and "Tí" not in json.dumps(gd_a)
+        truoc = (kho.doc_hv(ti), kho.doc_khoa_chon(ti))
+        lop = kho.tao_lop("Lớp thử", ["EN-T"], so_cho=5)
+        r = c.post(f"/api/m/con/{ti}/khoa", json={"ma": "EN-T"}, headers=_h(ta))
+        assert r.status_code == 404 and r.json()["error"] == "khong_thay"
+        r = c.post(f"/api/m/con/{ti}/lop", json={"maLop": lop["ma"]}, headers=_h(ta))
+        assert r.status_code == 404
+        assert c.post("/api/m/con/hv-zzzzzz/khoa", json={"ma": "EN-T"}, headers=_h(ta)).status_code == 404   # ID bịa: cùng lỗi
+        assert (kho.doc_hv(ti), kho.doc_khoa_chon(ti)) == truoc
+        assert c.post(f"/api/m/con/{na}/khoa", json={"ma": "EN-T"}, headers=_h(ta)).status_code == 200
+        assert c.post(f"/api/m/con/{na}/khoa", json={"ma": "EN-T"}, headers=_h(tb)).status_code == 404
+
+
+def test_oauth_app_den_hop_le(ung_dung, monkeypatch):
+    _bat_mxh(monkeypatch)
+    v = "v" * 50
+    q = lambda den, **t: urllib.parse.urlencode({"ve": "app", "den": den, "thach": _thach(v), **t})  # noqa: E731
+    with _tc(ung_dung) as c:
+        assert c.get("/dang-nhap/google?" + q("https://evil.example/x"), follow_redirects=False).status_code == 400
+        assert c.get("/dang-nhap/google?" + q("javascript:alert(1)"), follow_redirects=False).status_code == 400
+        assert c.get("/dang-nhap/google?" + urllib.parse.urlencode({"ve": "app", "den": "aiirob://x"}),
+                     follow_redirects=False).status_code == 400                          # thiếu thách thức
+        assert c.get("/dang-nhap/google?" + q("aiirob://dang-nhap"), follow_redirects=False).status_code == 302
+        monkeypatch.setenv("VERCEL_ENV", "preview")
+        assert c.get("/dang-nhap/google?" + q("exp://192.168.1.2:8081/--/dn"), follow_redirects=False).status_code == 302
+        monkeypatch.setenv("VERCEL_ENV", "production")
+        assert c.get("/dang-nhap/google?" + q("exp://192.168.1.2:8081/--/dn"), follow_redirects=False).status_code == 400
+
+
+def _google_app(c, monkeypatch, sub, email, den, v, ten="Lan"):
+    monkeypatch.setattr(dang_nhap_mxh, "doi_code", lambda nha, code: {"sub": sub, "email": email, "ten": ten})
+    r = c.get("/dang-nhap/google?" + urllib.parse.urlencode({"ve": "app", "den": den, "thach": _thach(v)}),
+              follow_redirects=False)
+    st = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))["state"]
+    return c.get(f"/dang-nhap/google/ve?code=c&state={st}", follow_redirects=False)
+
+
+def test_oauth_app_luong_day_du_va_ma_mot_lan(ung_dung, monkeypatch):
+    _bat_mxh(monkeypatch)
+    v = "verifier-" + "x" * 40
+    with _tc(ung_dung) as c:
+        r = _google_app(c, monkeypatch, "g-1", "lan@gmail.com", "aiirob://dang-nhap", v)
+        assert r.status_code == 303 and "dulich_hv" not in r.headers.get("set-cookie", "")    # KHÔNG đặt cookie phiên
+        loc = urllib.parse.urlsplit(r.headers["location"])
+        assert loc.scheme == "aiirob"
+        q = dict(urllib.parse.parse_qsl(loc.query))
+        assert q["moi"] == "1" and q["ma"]
+        # verifier sai → 401 (và mã coi như đã lộ: dùng đúng verifier sau đó cũng không được)
+        r = c.post("/api/m/oauth/doi", json={"ma": q["ma"], "verifier": "sai"})
+        assert r.status_code == 401 and r.json()["error"] == "ma_sai"
+        assert c.post("/api/m/oauth/doi", json={"ma": q["ma"], "verifier": v}).status_code == 401
+        # lượt mới: đúng verifier → token dùng được; dùng lần hai bị từ chối
+        r = _google_app(c, monkeypatch, "g-1", "lan@gmail.com", "aiirob://dang-nhap?a=1", v)
+        loc = urllib.parse.urlsplit(r.headers["location"])
+        assert loc.query.startswith("a=1&ma=")
+        q = dict(urllib.parse.parse_qsl(loc.query))
+        assert q["moi"] == "0"                                                  # tài khoản đã có từ lượt trước
+        r = c.post("/api/m/oauth/doi", json={"ma": q["ma"], "verifier": v})
+        assert r.status_code == 200 and r.json()["moi"] is False and r.json()["ph"]["tenDangNhap"] == "lan@gmail.com"
+        assert c.get("/api/m/toi", headers=_h(r.json()["token"])).status_code == 200
+        assert c.post("/api/m/oauth/doi", json={"ma": q["ma"], "verifier": v}).status_code == 401
+        assert c.post("/api/m/oauth/doi", json={"ma": "rac", "verifier": v}).status_code == 401
+        # mã hết hạn
+        ma_het = oauth.ky({"hv": "x", "mm": "y", "thach": _thach(v), "moi": False}, "app_ma", -5)
+        assert c.post("/api/m/oauth/doi", json={"ma": ma_het, "verifier": v}).status_code == 401
+
+
+def test_oauth_app_loi_ve_app_va_moi_dung_dau(ung_dung, monkeypatch):
+    _bat_mxh(monkeypatch)
+    v = "v" * 50
+    with _tc(ung_dung) as c:
+        # người dùng từ chối ở Google → quay về app kèm ?loi=
+        r = c.get("/dang-nhap/google?" + urllib.parse.urlencode({"ve": "app", "den": "aiirob://dn", "thach": _thach(v)}),
+                  follow_redirects=False)
+        st = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))["state"]
+        r = c.get(f"/dang-nhap/google/ve?error=access_denied&state={st}", follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"].startswith("aiirob://dn?loi=")
+        # tài khoản email tự đăng ký (chưa xác minh) có sẵn + Google trùng email ⇒ cất, tạo mới ⇒ moi=1
+        _dk(c, "Kẻ xấu", "lan@gmail.com")
+        r = _google_app(c, monkeypatch, "g-9", "lan@gmail.com", "aiirob://dn", v)
+        assert dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))["moi"] == "1"
+
+
+def test_xoa_tai_khoan(ung_dung):
+    with _tc(ung_dung) as c:
+        ta, tb = _dk(c, "Chị An", "an@gmail.com"), _dk(c, "Anh Bảo", "bao@gmail.com")
+        ha, hb = {"Authorization": "Bearer " + ta["token"]}, {"Authorization": "Bearer " + tb["token"]}
+        c.post("/api/m/con", json={"ten": "Na, Bin"}, headers=ha)
+        c.post("/api/m/con", json={"ten": "Tí"}, headers=hb)
+        na, bin_ = [x["id"] for x in c.get("/api/m/gia-dinh", headers=ha).json()["con"]]
+        ti = c.get("/api/m/gia-dinh", headers=hb).json()["con"][0]["id"]
+        lop = kho.tao_lop("Lớp thử", ["EN-T"], so_cho=1)
+        assert c.post(f"/api/m/con/{na}/lop", json={"maLop": lop["ma"]}, headers=ha).status_code == 200
+        for hv in (na, ti):
+            kho.ghi_khoa_chon(hv, "EN-T")
+            kho.ghi_td(hv, "EN-T", 1, False, {"nut": "n01", "nhan": "dung", "luc": "2026-10-18 10:00:00"})
+        kho.sua_ob(f"hv:{ta['ph']['id']}", moc=1)
+        chu_a = ta["ph"]["id"]
+        # chưa đồng ý → 400, dữ liệu còn
+        assert c.post("/api/m/xoa-tai-khoan", json={}, headers=ha).status_code == 400
+        assert c.post("/api/m/xoa-tai-khoan", json={"dongY": "true"}, headers=ha).status_code == 400
+        assert kho.doc_hv(na)
+        truoc_b = (kho.doc_hv(ti), kho.doc_khoa_chon(ti), kho.doc_td(ti, "EN-T"), kho.doc_hv(hb_id := tb["ph"]["id"]))
+        r = c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=ha)
+        assert r.status_code == 200 and r.json()["ok"] is True
+        # token cũ chết, đăng nhập lại không được
+        oauth._MA_RAM.clear()
+        assert c.get("/api/m/toi", headers=ha).status_code == 401
+        assert c.post("/api/m/dang-nhap", json={"dinhDanh": "an@gmail.com", "mk": MK}).status_code == 401
+        # dữ liệu A biến mất
+        assert kho.doc_hv(chu_a) is None and kho.doc_hv(na) is None and kho.doc_hv(bin_) is None
+        assert kho.doc_tk("an@gmail.com") is None and kho.doc_ob(f"hv:{chu_a}") == {}
+        assert kho.doc_khoa_chon(na) is None
+        assert kho._tep_cua_hv(na) == [] and kho._tep_cua_hv(bin_) == [] and kho._tep_cua_hv(chu_a) == []
+        # chỗ lớp được trả lại: con nhà B vào được lớp 1 chỗ
+        assert c.post(f"/api/m/con/{ti}/lop", json={"maLop": lop["ma"]}, headers=hb).status_code == 200
+        # nhà B còn nguyên
+        assert (kho.doc_hv(ti), kho.doc_khoa_chon(ti), kho.doc_td(ti, "EN-T"), kho.doc_hv(hb_id)) == (
+            {**truoc_b[0], "lop": [lop["ma"]], "sua_luc": kho.doc_hv(ti)["sua_luc"]}, *truoc_b[1:])
+        assert c.get("/api/m/toi", headers=hb).json()["soCon"] == 1
+        # có thể đăng ký lại cùng email, ra tài khoản trống
+        j = _dk(c, "An mới", "an@gmail.com")
+        assert j["ph"]["id"] != chu_a and c.get("/api/m/toi", headers=_h(j["token"])).json()["soCon"] == 0
+
+
+def test_xoa_tai_khoan_mxh_go_lien_ket(ung_dung, monkeypatch):
+    _bat_mxh(monkeypatch)
+    v = "v" * 50
+    with _tc(ung_dung) as c:
+        r = _google_app(c, monkeypatch, "g-5", "mai@gmail.com", "aiirob://dn", v)
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))
+        j = c.post("/api/m/oauth/doi", json={"ma": q["ma"], "verifier": v}).json()
+        assert kho._co(kho._p_lien_ket("google", "g-5"))
+        r = c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=_h(j["token"]))
+        assert r.status_code == 200
+        assert not kho._co(kho._p_lien_ket("google", "g-5")) and kho.doc_tk("mai@gmail.com") is None
+
+
+def test_khong_co_duong_va_json_hong(ung_dung):
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        assert c.get("/api/m/khong-co", headers=_h(tok)).status_code == 404
+        r = c.post("/api/m/con", content=b"{hong", headers={**_h(tok), "content-type": "application/json"})
+        assert r.status_code == 400 and r.json()["error"] == "yeu_cau_sai"
+        assert c.get("/api/m/dang-nhap").status_code == 401        # sai phương thức: cần đăng nhập mới tới được 404
