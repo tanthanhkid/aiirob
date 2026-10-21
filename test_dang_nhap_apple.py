@@ -154,3 +154,23 @@ def test_api_email_giao_vien_bi_chan(ung_dung, apple):
     with _tc(ung_dung) as c:
         r = _vao(c, apple(sub="000561.gv", email="gv@aiilab.vn"))
         assert r.status_code == 401 and "giáo viên" in r.json()["message"]
+
+
+def test_api_xoa_tai_khoan_dang_nhap_apple_xoa_lien_ket_dang_nhap_lai_ra_tai_khoan_moi(ung_dung, apple):
+    """5.1.1(v): tài khoản Apple xoá được trong app; AiiRob chỉ xoá dữ liệu phía mình (thu hồi token Apple là việc chờ)."""
+    with _tc(ung_dung) as c:
+        j = _vao(c, apple(sub="000600.xoa", email="xoa@gmail.com")).json()
+        h = _h(j["token"])
+        assert c.post("/api/m/con", json={"ten": "Na"}, headers=h).status_code == 200
+        assert kho._co(kho._p_lien_ket("apple", "000600.xoa"))
+        t = c.get("/api/m/toi", headers=h).json()
+        assert t["lienKet"] == ["apple"] and t["goiAppleDen"] is None
+        import iap_apple
+        kho._ghi_json(iap_apple._p_gd(j["ph"]["id"]), {"gd": {"1": {"het": "2099-01-01T00:00:00+00:00"}}})   # gói App Store còn hạn
+        assert c.get("/api/m/toi", headers=h).json()["goiAppleDen"] == "2099-01-01"
+        assert c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=h).status_code == 200
+        assert not kho._co(kho._p_lien_ket("apple", "000600.xoa")) and kho.doc_tk("xoa@gmail.com") is None
+        assert kho.doc_hv(j["ph"]["id"]) is None
+        j2 = _vao(c, apple(sub="000600.xoa", email="xoa@gmail.com")).json()
+        assert j2["moi"] is True and j2["ph"]["id"] != j["ph"]["id"]
+        assert c.get("/api/m/gia-dinh", headers=_h(j2["token"])).json()["con"] == []

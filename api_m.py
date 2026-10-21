@@ -178,9 +178,16 @@ def _toi(ai: dict) -> dict:
     tk = kho.doc_tk(ai["tk"]) if ai.get("tk") else None
     ob = kho.doc_ob(f"hv:{ai['hv']}")
     kn = trang_onboard.da_ket_noi(ob)
+    import datetime as dt
+    import iap_apple
+    han = iap_apple.han_apple(ai["hv"])
+    homnay = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date()
     return {"ph": _ph(tk or {"hv": ai["hv"], "ten_dang_nhap": ai.get("tk", "")}),
             "ketNoi": {"daKetNoi": kn, "client": ((ob.get("ket_noi") or {}).get("client") or None) if kn else None},
-            "soCon": len(kho.ds_ho_so(ai["hv"]))}
+            "soCon": len(kho.ds_ho_so(ai["hv"])),
+            # màn Xoá tài khoản: cách đăng nhập đã liên kết + gói App Store còn hạn (xoá tài khoản KHÔNG huỷ gói Apple — nhắc tự huỷ)
+            "lienKet": sorted((tk or {}).get("lien_ket") or {}),
+            "goiAppleDen": han.isoformat() if han and han >= homnay else None}
 
 
 def _them_con(ai: dict, b: dict) -> dict:
