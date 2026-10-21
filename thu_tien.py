@@ -246,12 +246,19 @@ def _han(goi: dict | None) -> dt.date | None:
     return _ngay((goi or {}).get("han"))
 
 
-def _han_apple(chu: str) -> dt.date | None:
-    """Hạn gói App Store (IAP) của phụ huynh — cộng vào hạn gói gia đình như gói SePay (iap_apple.py)."""
+def _han_apple(chu: str, thu_tu: int | None = None, c: dict | None = None) -> dt.date | None:
+    """Hạn gói App Store (IAP) của phụ huynh — cộng vào hạn gói gia đình như gói SePay (iap_apple.py). `thu_tu` = con thứ mấy: chỉ tính
+    gói Apple có bậc che tới con đó."""
     if not chu:
         return None
     import iap_apple
-    return iap_apple.han_apple(chu)
+    return iap_apple.han_apple(chu, thu_tu, c)
+
+
+def thu_tu_con(chu: str, hv: str) -> int | None:
+    """Con `hv` là con thứ mấy (1…) trong nhà `chu` — theo thứ tự hồ sơ (con thêm trước được che trước khi vượt bậc)."""
+    ids = [h["id"] for h in kho.ds_ho_so(chu)]
+    return ids.index(hv) + 1 if hv in ids else None
 
 
 def _thu_den(tao: dt.date, c: dict) -> dt.date:
@@ -288,7 +295,7 @@ def trang_thai(hv: str, c: dict | None = None, hv_d: dict | None = None, goi: di
     if chu and goi_chu is None:
         goi_chu = doc_goi(chu)
     goi_chu = goi_chu or {}
-    han = max((d for d in (_han(goi), _han(goi_chu), _han_apple(chu)) if d), default=None)
+    han = max((d for d in (_han(goi), _han(goi_chu), _han_apple(chu, thu_tu_con(chu, hv) if chu else None, c)) if d), default=None)
     # Dùng thử tính theo ngày tạo tài khoản PHỤ HUYNH (một gói cho cả nhà): con thêm sau không mở thêm đợt dùng thử mới.
     tao = _ngay(((kho.doc_hv(chu) or {}) if chu else hv_d).get("tao_luc")) or _ngay(hv_d.get("tao_luc")) or hom_nay()
     thu_den = _thu_den(tao, c)
@@ -316,6 +323,11 @@ def trang_thai_gd(chu: str, c: dict | None = None, chu_d: dict | None = None, go
     thu_den = _thu_den(_ngay(chu_d.get("tao_luc")) or hom_nay(), c)
     mien = bool(goi_cua(chu).get("mien"))
     out = {"hv": chu, "han": han.isoformat() if han else "", "dung_thu_den": thu_den.isoformat(), "mien": mien}
+    # Gói App Store theo BẬC số con: nhà đã nhiều con hơn bậc đang mua ⇒ con vượt bậc không hưởng Premium Apple (trang_thai từng con);
+    # báo «cần nâng bậc» cho màn Gói / lúc thêm con. Không chặn thêm con (master 21/10).
+    import iap_apple
+    bac = iap_apple.bac_apple(chu, c) if chu else None
+    out["bac_apple"], out["can_nang_bac"] = bac, bool(bac and len(con_ids) > bac)
     return _xet(out, c, han, thu_den, mien)
 
 

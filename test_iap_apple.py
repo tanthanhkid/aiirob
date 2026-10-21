@@ -323,3 +323,55 @@ def test_song_song_nhieu_jws_gia_han_khong_mat_giao_dich(nha):
         x.join()
     assert not loi, loi
     assert sorted(iap_apple._doc(iap_apple._p_gd(an))["gd"]) == sorted(f"gh{i}" for i in range(8))
+
+
+# ---------------------------------------------------------------- bậc theo số con (master 21/10)
+
+def _nha_sau_con(ten="Chị Sáu", n=6):
+    chu = kho.doc_tk(ma_ph(ten))["hv"]
+    ids = [kho.them_ho_so(chu, f"Con{i}")["id"] for i in range(1, n + 1)]
+    return chu, ids
+
+
+def test_bac_goi_apple_con_vuot_bac_khong_duoc_premium(ung_dung):
+    """Gói App Store bậc thường (≤ 5 con): con thứ 6 KHÔNG được tính hạn Apple; nhà báo «cần nâng bậc». Mua bậc 6 con ⇒ cả 6 được."""
+    chu, ids = _nha_sau_con()
+    c = {**tt.cau_hinh(), "bat": True}
+    assert iap_apple.bac_cua("vn.aiilab.aiirob.nam", c) == c["so_con_thuong"] == 5 and iap_apple.bac_cua("vn.aiilab.aiirob.nam.c6", c) == 6
+    iap_apple.nhan_giao_dich(chu, ky(gd(originalTransactionId="goc-bac", transactionId="b1")), goc=GOC)
+    han = iap_apple.han_apple(chu).isoformat()
+    assert [tt.trang_thai(i, c)["han"] for i in ids] == [han] * 5 + [""]          # con thứ 6 không có hạn Apple
+    g = tt.trang_thai_gd(chu, c)
+    assert g["bac_apple"] == 5 and g["can_nang_bac"] is True
+    iap_apple.nhan_giao_dich(chu, ky(gd(originalTransactionId="goc-bac", transactionId="b2", productId="vn.aiilab.aiirob.nam.c6")), goc=GOC)
+    assert all(tt.trang_thai(i, c)["han"] for i in ids)
+    g = tt.trang_thai_gd(chu, c)
+    assert g["bac_apple"] == 6 and g["can_nang_bac"] is False
+
+
+def test_nha_it_con_hon_bac_khong_nhac_va_khong_co_goi_apple_khong_nhac(ung_dung):
+    chu, ids = _nha_sau_con("Chị Ba", 3)
+    c = {**tt.cau_hinh(), "bat": True}
+    assert tt.trang_thai_gd(chu, c)["can_nang_bac"] is False and tt.trang_thai_gd(chu, c)["bac_apple"] is None
+    iap_apple.nhan_giao_dich(chu, ky(gd(originalTransactionId="goc-ba", transactionId="ba1")), goc=GOC)
+    assert tt.trang_thai_gd(chu, c)["can_nang_bac"] is False
+    assert all(tt.trang_thai(i, c)["han"] for i in ids)
+
+
+def test_api_goi_va_them_con_bao_can_nang_bac(ung_dung, monkeypatch):
+    """Máy chủ quyết, app chỉ hiện: GET goi → gd.canNangBac + con.coPremium; POST con (thêm con thứ 7) → canNangBac, KHÔNG chặn thêm con."""
+    from test_api_m import _h, _tc
+    for k, v in (("SEPAY_WEBHOOK_KEY", "k"), ("SEPAY_SO_TK", "0123456789"), ("SEPAY_NGAN_HANG", "MBBank"), ("SEPAY_TEN_TK", "AIILAB")):
+        monkeypatch.setenv(k, v)
+    tt.ghi_cau_hinh({"gia_thang": 100_000})
+    tt.ghi_cau_hinh({"bat": True})
+    with _tc(ung_dung) as c:
+        r = c.post("/api/m/dang-ky", json={"ten": "Chị Sáu", "dinhDanh": "sau@gmail.com", "mk": MK}).json()
+        h, chu = _h(r["token"]), r["ph"]["id"]
+        assert c.post("/api/m/con", json={"ten": "A, B, C, D, E, F"}, headers=h).status_code == 200
+        iap_apple.nhan_giao_dich(chu, ky(gd(originalTransactionId="goc-api", transactionId="api1")), goc=GOC)
+        j = c.get("/api/m/goi", headers=h).json()
+        assert j["gd"]["canNangBac"] is True and j["gd"]["bacApple"] == 5
+        assert [x["coPremium"] for x in j["con"]][-1] is False and all(x["coPremium"] for x in j["con"][:5])
+        r = c.post("/api/m/con", json={"ten": "G"}, headers=h)
+        assert r.status_code == 200 and r.json()["moi"][0]["ten"] == "G" and r.json()["canNangBac"] is True

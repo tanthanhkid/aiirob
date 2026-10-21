@@ -164,12 +164,30 @@ def _ghi_apple(chu: str, g: dict) -> dt.datetime:
     return het
 
 
-def han_apple(chu: str) -> dt.date | None:
-    """Ngày hết hạn xa nhất của các gói App Store của phụ huynh (giờ VN) — thu_tien cộng vào hạn gói gia đình."""
-    ds = [dt.datetime.fromisoformat(x["het"]) for x in (_doc(_p_gd(chu)).get("gd") or {}).values() if x.get("het")]
+def bac_cua(pid: str, c: dict | None = None) -> int:
+    """Bậc của một sản phẩm App Store = số con TỐI ĐA nó che (gói thường: `so_con_thuong`, gói «.c<N>»: N)."""
+    import thu_tien as tt
+    c = c or tt.cau_hinh()
+    return (_theo_pid(c).get(pid) or {}).get("so_con") or int(c["so_con_thuong"])
+
+
+def han_apple(chu: str, thu_tu: int | None = None, c: dict | None = None) -> dt.date | None:
+    """Ngày hết hạn xa nhất của các gói App Store của phụ huynh (giờ VN) — thu_tien cộng vào hạn gói. `thu_tu` = con thứ mấy (1…) trong
+    nhà: chỉ tính giao dịch có BẬC ≥ thu_tu (master 21/10: con vượt bậc đã mua không hưởng Premium Apple — server quyết, app chỉ hiện).
+    Không truyền `thu_tu` = mọi giao dịch (hạn gói của cả nhà, như trước)."""
+    ds = [dt.datetime.fromisoformat(x["het"]) for x in (_doc(_p_gd(chu)).get("gd") or {}).values()
+          if x.get("het") and (thu_tu is None or bac_cua(x.get("pid") or "", c) >= thu_tu)]
     if not ds:
         return None
     return max(ds).astimezone(dt.timezone(dt.timedelta(hours=7))).date()
+
+
+def bac_apple(chu: str, c: dict | None = None, luc: dt.datetime | None = None) -> int | None:
+    """Bậc cao nhất trong các gói App Store CÒN HẠN của phụ huynh (None = không có gói Apple còn hạn)."""
+    bay = luc or dt.datetime.now(dt.timezone.utc)
+    ds = [bac_cua(x.get("pid") or "", c) for x in (_doc(_p_gd(chu)).get("gd") or {}).values()
+          if x.get("het") and dt.datetime.fromisoformat(x["het"]) > bay]
+    return max(ds) if ds else None
 
 
 def nhan_giao_dich(chu: str, jws, goc=None, luc=None) -> dict:
