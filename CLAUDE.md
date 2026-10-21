@@ -854,7 +854,7 @@ Khang: *"bỏ khái niệm nút, đổi thành khái niệm ngày"* + *"onboard 
 - **«Nút» chỉ còn là tên trong code/dữ liệu** (`giaotrinh.nut`, `nut_i` giữ nguyên). Ra người dùng đếm theo NGÀY: `ngay_hoc.ngay_cua(sp, td, gt)`
   → (ngày, tổng) — gói giáo trình: ngày; luyện nói: một ngày = một buổi (`khuon_buoi.chia_buoi`); kiến thức: mỗi phần một ngày.
   `KhoaTd.ngay/so_ngay`, `kho.ds_td` + `ds_san_pham.so_ngay`, `so_lieu_kt.tien_do_lop`, `open_course.dang_o` = «ngày N/M». /admin: soạn
-  kiến thức gọi là «ngày học», luyện nói gọi từng mục là «câu»; tiến độ «ngày N/M» (`ngayH`, `soNgayH`). `HUONG_DAN` cấm AI nói «nút».
+  kiến thức gọi là «ngày học», luyện nói gọi từng mục là «câu»; tiến độ «ngày N/M» (`ngayTdH`, `soNgayH`). `HUONG_DAN` cấm AI nói «nút».
   Test `test_admin_va_widget_het_chu_nut` chặn chữ «nút» quay lại /admin (trừ nghĩa cái nút bấm và comment).
 - **`/huong-dan`** (`trang_huong_dan.py`, `/bat-dau` chuyển về đây): tab Học viên · Cha mẹ · Giáo viên · Quản trị, các bước có ô «Đã xong»
   (localStorage) + nút Chép địa chỉ `/mcp`, `/mcp-soan`. «Cần giúp?» là hỏi-đáp SOẠN SẴN (`HOI_DAP`, khớp NGUYÊN TỪ không dấu, chạy trong
