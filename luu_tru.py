@@ -128,12 +128,16 @@ def ghi_neu_chua(p: pathlib.Path, goc: pathlib.Path, s: str) -> bool:
     _qua_cong(p, goc, True)
     if che_do() == "tep":
         p.parent.mkdir(parents=True, exist_ok=True)
+        # Ghi đủ vào tệp tạm rồi os.link (thất bại nếu đã có): bên đọc song song không bao giờ thấy tệp rỗng/ghi dở
+        # (O_EXCL rồi mới ghi thì có khe — vd. liên kết IAP đọc ra rỗng ⇒ báo nhầm «đang dùng cho tài khoản khác»).
+        tam = p.with_name(f".{p.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+        tam.write_text(s)
         try:
-            fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+            os.link(tam, p)
         except FileExistsError:
             return False
-        with os.fdopen(fd, "w") as f:
-            f.write(s)
+        finally:
+            tam.unlink(missing_ok=True)
         return True
     rel = _rel(p, goc)
     if redis().lenh("SET", "dl:" + rel, s, "NX") != "OK":

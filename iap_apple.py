@@ -144,9 +144,8 @@ def ghi_apple(chu: str, g: dict) -> dt.datetime:
     """Ghi/cập nhật một giao dịch vào gói Apple của phụ huynh `chu` → hạn sau khi ghi.
     Đã thu hồi → giữ nguyên; bản mới có thu hồi → hạn = min(cũ, lúc thu hồi); chưa thu hồi → hạn = max(cũ, mới).
     Đọc–sửa–ghi trong khoá theo phụ huynh (Codex P1 #192: JWS cũ gửi lên cùng lúc với thông báo REFUND từng ghi đè mất thu hồi)."""
-    g = _giu_thu_hoi(g)
     with luu_tru.khoa(f"iap:{chu}"):
-        return _ghi_apple(chu, g)
+        return _ghi_apple(chu, _giu_thu_hoi(g))           # đọc bia TRONG khoá: thông báo REFUND song song không lọt khe
 
 
 def _ghi_apple(chu: str, g: dict) -> dt.datetime:
@@ -203,7 +202,11 @@ def xu_ly_thong_bao(signed_payload, goc=None, luc=None) -> dict:
     chu = chu_cua_goc(g["goc"])
     if not chu:
         _giu_thu_hoi(g)   # chưa gắn phụ huynh: vẫn GIỮ thu hồi — app gắn sau bằng JWS mua cũ cũng không được nới hạn
-        return {"ok": True, "loai": loai, "boQua": "chua_gan"}
+        # Đọc lại liên kết SAU khi ghi bia: app gắn song song (ghi liên kết trước, đọc bia sau) mà đọc bia trước lúc ta ghi thì
+        # liên kết của nó chắc chắn đã có ở đây ⇒ ta tự áp thu hồi vào gói (trong khoá) — không bên nào bỏ sót.
+        chu = chu_cua_goc(g["goc"])
+        if not chu:
+            return {"ok": True, "loai": loai, "boQua": "chua_gan"}
     return {"ok": True, "loai": loai, "den": ghi_apple(chu, g).isoformat()}
 
 

@@ -266,3 +266,60 @@ def test_khoa_ghi_goi_apple_dang_giu_thi_bao_ban_khong_ghi_de(nha, monkeypatch):
     assert not (iap_apple._doc(iap_apple._p_gd(an)).get("gd") or {}).get("k1")
     luu_tru.bo_tam(f"khoa:iap:{an}")
     assert iap_apple.nhan_giao_dich(an, ky(gd(originalTransactionId="goc-khoa", transactionId="k1")), goc=GOC)["conHan"]
+
+
+def test_song_song_jws_mua_va_refund_chua_gan_khong_mat_thu_hoi(nha, monkeypatch):
+    """Race bằng luồng, ép đúng khe hở: REFUND đọc liên kết lúc app CHƯA gắn; app gắn rồi đọc bia (chưa có) trong khoá; REFUND
+    ghi bia. Bản cũ trả «chua_gan» ⇒ app ghi gói không thu hồi = mất hoàn tiền. Nay REFUND đọc lại liên kết sau khi ghi bia ⇒ tự áp."""
+    import threading
+    an, _ = nha
+    nay = int(time.time() * 1000)
+    g = dict(originalTransactionId="goc-ss", transactionId="ss1", expiresDate=nay + 300 * NGAY)
+    mua, hoan = ky(gd(**g)), _tb("REFUND", gd(**g, revocationDate=nay - 1000))
+    that, kq, ts = iap_apple._giu_thu_hoi, [], []
+    chu_that, lan_doc = iap_apple.chu_cua_goc, {"n": 0}
+
+    def chu_luc_truoc_khi_gan(goc):                       # REFUND đọc liên kết TRƯỚC khi app gắn (lần đọc đầu trong luồng REFUND)
+        if ts and threading.current_thread() is ts[0]:
+            lan_doc["n"] += 1
+            if lan_doc["n"] == 1:
+                return None
+        return chu_that(goc)
+    monkeypatch.setattr(iap_apple, "chu_cua_goc", chu_luc_truoc_khi_gan)
+
+    def giu_roi_chen_refund(x):
+        out = that(x)
+        if not x["thu_hoi"] and not ts:                   # app đang giữ khoá, đã đọc bia: REFUND chen vào đúng lúc này
+            t = threading.Thread(target=lambda: kq.append(iap_apple.xu_ly_thong_bao(hoan, goc=GOC)))
+            ts.append(t)
+            t.start()
+            t.join(0.5)                                   # REFUND ghi bia xong, đang chờ khoá (hoặc đã bỏ qua nếu có lỗi)
+        return out
+    monkeypatch.setattr(iap_apple, "_giu_thu_hoi", giu_roi_chen_refund)
+    iap_apple.nhan_giao_dich(an, mua, goc=GOC)
+    ts[0].join(15)
+    assert kq and "den" in kq[0], kq                      # REFUND đã áp vào gói, không «chua_gan»
+    assert _het_goi_apple(an)
+
+
+def test_song_song_nhieu_jws_gia_han_khong_mat_giao_dich(nha):
+    """8 lần gia hạn (khác transactionId) gửi lên cùng lúc: đọc–sửa–ghi trong khoá ⇒ đủ 8 giao dịch, hạn = xa nhất."""
+    import threading
+    an, _ = nha
+    nay = int(time.time() * 1000)
+    jws = [ky(gd(originalTransactionId="goc-gh", transactionId=f"gh{i}", expiresDate=nay + (30 + i) * NGAY)) for i in range(8)]
+    rao, loi = threading.Barrier(8), []
+
+    def chay(j):
+        try:
+            rao.wait()
+            iap_apple.nhan_giao_dich(an, j, goc=GOC)
+        except Exception as e:                            # noqa: BLE001
+            loi.append(repr(e))
+    ts = [threading.Thread(target=chay, args=(j,)) for j in jws]
+    for x in ts:
+        x.start()
+    for x in ts:
+        x.join()
+    assert not loi, loi
+    assert sorted(iap_apple._doc(iap_apple._p_gd(an))["gd"]) == sorted(f"gh{i}" for i in range(8))
