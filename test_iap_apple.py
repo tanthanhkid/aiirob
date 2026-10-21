@@ -370,6 +370,10 @@ def test_api_goi_va_them_con_bao_can_nang_bac(ung_dung, monkeypatch):
         h, chu = _h(r["token"]), r["ph"]["id"]
         assert c.post("/api/m/con", json={"ten": "A, B, C, D, E, F"}, headers=h).status_code == 200
         iap_apple.nhan_giao_dich(chu, ky(gd(originalTransactionId="goc-api", transactionId="api1")), goc=GOC)
+        # qua hết dùng thử cả nhà (7 ngày) — trong dùng thử con vượt bậc vẫn «dung_thu», chưa thấy được luật bậc
+        import datetime as dt
+        sau = tt.hom_nay() + dt.timedelta(days=30)
+        monkeypatch.setattr(tt, "hom_nay", lambda: sau)
         j = c.get("/api/m/goi", headers=h).json()
         assert j["gd"]["canNangBac"] is True and j["gd"]["bacApple"] == 5
         assert [x["coPremium"] for x in j["con"]][-1] is False and all(x["coPremium"] for x in j["con"][:5])

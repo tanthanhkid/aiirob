@@ -23,7 +23,7 @@ async function gui(p: Purchase) {
 }
 
 /** Màn Gói đang mở thì `MuaIos` tự xử lý giao dịch (có báo trên màn); bộ nghe nền nhường để không gửi/finish hai lần. */
-const manGoi = { mo: false };
+const manGoi = { mo: 0 };   // đếm, không cờ: hai màn Gói chồng nhau thì đóng một cái không làm bộ nền tranh xử lý
 
 /**
  * Bộ nghe giao dịch dở cho CẢ vòng đời app (gắn ở layout (app), chỉ iOS) — master 21/10, Codex P1 #194: trước đây `useIAP` chỉ sống ở màn
@@ -57,7 +57,7 @@ export function BoNgheIap() {
 }
 
 export function MuaIos({ ky, web, xong }: { ky: KyIos[]; web: string; xong: () => void }) {
-  useEffect(() => { manGoi.mo = true; return () => { manGoi.mo = false; }; }, []);
+  useEffect(() => { manGoi.mo++; return () => { manGoi.mo--; }; }, []);
   const [loi, setLoi] = useState<LoiMua | null>(null);
   const loiCua = (buoc: string, e: unknown, chu: string): LoiMua =>
     ({ chu: laMatMang(e) ? `${chu} Mất kết nối mạng — kiểm tra Wi‑Fi hoặc 4G.` : chu, matMang: laMatMang(e),
