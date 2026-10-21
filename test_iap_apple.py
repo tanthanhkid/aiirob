@@ -222,3 +222,104 @@ def test_xoa_tai_khoan_go_lien_ket_apple(nha):
     assert iap_apple.chu_cua_goc("goc-xoa") is None
     iap_apple.nhan_giao_dich(bao, ky(gd(originalTransactionId="goc-xoa", transactionId="z2")), goc=GOC)   # Apple ID dùng lại được
     assert iap_apple.chu_cua_goc("goc-xoa") == bao
+
+
+# ---------------------------------------------------------------- thu hồi không bao giờ mất (Codex P1 #192)
+
+def _tb(loai, giao_dich):
+    return ky({"notificationType": loai, "data": {"bundleId": "vn.aiilab.aiirob", "signedTransactionInfo": ky(giao_dich)}})
+
+
+def test_refund_toi_truoc_khi_gan_tai_khoan_jws_mua_cu_khong_duoc_goi(nha):
+    """REFUND tới khi app CHƯA gắn giao dịch (trả 200 ⇒ Apple không gửi lại): thu hồi vẫn được giữ; app gửi JWS lúc mua sau đó không có gói."""
+    an, _ = nha
+    nay = int(time.time() * 1000)
+    g = dict(originalTransactionId="goc-hoan-truoc", transactionId="ht1", expiresDate=nay + 300 * NGAY)
+    assert iap_apple.xu_ly_thong_bao(_tb("REFUND", gd(**g, revocationDate=nay - 1000)), goc=GOC)["boQua"] == "chua_gan"
+    assert iap_apple.nhan_giao_dich(an, ky(gd(**g)), goc=GOC)["conHan"] is False
+    assert _het_goi_apple(an)
+
+
+def test_hoan_tien_xoa_tai_khoan_roi_tai_khoan_moi_gui_jws_cu_khong_duoc_goi(nha):
+    """Hoàn tiền → xoá tài khoản (xoá gói + liên kết) → tài khoản khác gửi JWS mua cũ: thu hồi không mất theo tài khoản."""
+    an, bao = nha
+    nay = int(time.time() * 1000)
+    g = dict(originalTransactionId="goc-xoa-hoan", transactionId="xh1", expiresDate=nay + 300 * NGAY)
+    mua = ky(gd(**g))
+    assert iap_apple.nhan_giao_dich(an, mua, goc=GOC)["conHan"]
+    iap_apple.xu_ly_thong_bao(_tb("REFUND", gd(**g, revocationDate=nay - 1000)), goc=GOC)
+    kho.xoa_tk_ph(an)
+    assert iap_apple.chu_cua_goc("goc-xoa-hoan") is None
+    assert iap_apple.nhan_giao_dich(bao, mua, goc=GOC)["conHan"] is False
+    assert _het_goi_apple(bao)
+    assert kho._co(iap_apple._p_thu_hoi("xh1"))       # bia thu hồi còn sau khi xoá tài khoản
+
+
+def test_khoa_ghi_goi_apple_dang_giu_thi_bao_ban_khong_ghi_de(nha, monkeypatch):
+    """Ghi gói Apple là đọc–sửa–ghi trong khoá theo phụ huynh: request khác đang giữ khoá ⇒ báo bận, không ghi chồng."""
+    import luu_tru
+    an, _ = nha
+    monkeypatch.setattr(luu_tru, "KHOA_CHO_S", 0.2)
+    assert luu_tru.dat_neu_chua(f"khoa:iap:{an}", 30)
+    with pytest.raises(RuntimeError, match="bận"):
+        iap_apple.nhan_giao_dich(an, ky(gd(originalTransactionId="goc-khoa", transactionId="k1")), goc=GOC)
+    assert not (iap_apple._doc(iap_apple._p_gd(an)).get("gd") or {}).get("k1")
+    luu_tru.bo_tam(f"khoa:iap:{an}")
+    assert iap_apple.nhan_giao_dich(an, ky(gd(originalTransactionId="goc-khoa", transactionId="k1")), goc=GOC)["conHan"]
+
+
+def test_song_song_jws_mua_va_refund_chua_gan_khong_mat_thu_hoi(nha, monkeypatch):
+    """Race bằng luồng, ép đúng khe hở: REFUND đọc liên kết lúc app CHƯA gắn; app gắn rồi đọc bia (chưa có) trong khoá; REFUND
+    ghi bia. Bản cũ trả «chua_gan» ⇒ app ghi gói không thu hồi = mất hoàn tiền. Nay REFUND đọc lại liên kết sau khi ghi bia ⇒ tự áp."""
+    import threading
+    an, _ = nha
+    nay = int(time.time() * 1000)
+    g = dict(originalTransactionId="goc-ss", transactionId="ss1", expiresDate=nay + 300 * NGAY)
+    mua, hoan = ky(gd(**g)), _tb("REFUND", gd(**g, revocationDate=nay - 1000))
+    that, kq, ts = iap_apple._giu_thu_hoi, [], []
+    chu_that, lan_doc = iap_apple.chu_cua_goc, {"n": 0}
+
+    def chu_luc_truoc_khi_gan(goc):                       # REFUND đọc liên kết TRƯỚC khi app gắn (lần đọc đầu trong luồng REFUND)
+        if ts and threading.current_thread() is ts[0]:
+            lan_doc["n"] += 1
+            if lan_doc["n"] == 1:
+                return None
+        return chu_that(goc)
+    monkeypatch.setattr(iap_apple, "chu_cua_goc", chu_luc_truoc_khi_gan)
+
+    def giu_roi_chen_refund(x):
+        out = that(x)
+        if not x["thu_hoi"] and not ts:                   # app đang giữ khoá, đã đọc bia: REFUND chen vào đúng lúc này
+            t = threading.Thread(target=lambda: kq.append(iap_apple.xu_ly_thong_bao(hoan, goc=GOC)))
+            ts.append(t)
+            t.start()
+            t.join(0.5)                                   # REFUND ghi bia xong, đang chờ khoá (hoặc đã bỏ qua nếu có lỗi)
+        return out
+    monkeypatch.setattr(iap_apple, "_giu_thu_hoi", giu_roi_chen_refund)
+    iap_apple.nhan_giao_dich(an, mua, goc=GOC)
+    ts[0].join(15)
+    assert kq and "den" in kq[0], kq                      # REFUND đã áp vào gói, không «chua_gan»
+    assert _het_goi_apple(an)
+
+
+def test_song_song_nhieu_jws_gia_han_khong_mat_giao_dich(nha):
+    """8 lần gia hạn (khác transactionId) gửi lên cùng lúc: đọc–sửa–ghi trong khoá ⇒ đủ 8 giao dịch, hạn = xa nhất."""
+    import threading
+    an, _ = nha
+    nay = int(time.time() * 1000)
+    jws = [ky(gd(originalTransactionId="goc-gh", transactionId=f"gh{i}", expiresDate=nay + (30 + i) * NGAY)) for i in range(8)]
+    rao, loi = threading.Barrier(8), []
+
+    def chay(j):
+        try:
+            rao.wait()
+            iap_apple.nhan_giao_dich(an, j, goc=GOC)
+        except Exception as e:                            # noqa: BLE001
+            loi.append(repr(e))
+    ts = [threading.Thread(target=chay, args=(j,)) for j in jws]
+    for x in ts:
+        x.start()
+    for x in ts:
+        x.join()
+    assert not loi, loi
+    assert sorted(iap_apple._doc(iap_apple._p_gd(an))["gd"]) == sorted(f"gh{i}" for i in range(8))

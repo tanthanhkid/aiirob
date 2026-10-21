@@ -12,6 +12,7 @@ cũng được, hoặc quay về đĩa.
 Gọi ĐỒNG BỘ: `kho` được gọi từ khắp nơi (MCP, so_lieu, test), đổi sang async là đụng mọi
 chỗ gọi. Redis cùng region với function (Singapore) nên mỗi lệnh vài ms.
 """
+import contextlib
 import fnmatch
 import json
 import os
@@ -127,12 +128,16 @@ def ghi_neu_chua(p: pathlib.Path, goc: pathlib.Path, s: str) -> bool:
     _qua_cong(p, goc, True)
     if che_do() == "tep":
         p.parent.mkdir(parents=True, exist_ok=True)
+        # Ghi đủ vào tệp tạm rồi os.link (thất bại nếu đã có): bên đọc song song không bao giờ thấy tệp rỗng/ghi dở
+        # (O_EXCL rồi mới ghi thì có khe — vd. liên kết IAP đọc ra rỗng ⇒ báo nhầm «đang dùng cho tài khoản khác»).
+        tam = p.with_name(f".{p.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+        tam.write_text(s)
         try:
-            fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+            os.link(tam, p)
         except FileExistsError:
             return False
-        with os.fdopen(fd, "w") as f:
-            f.write(s)
+        finally:
+            tam.unlink(missing_ok=True)
         return True
     rel = _rel(p, goc)
     if redis().lenh("SET", "dl:" + rel, s, "NX") != "OK":
@@ -229,6 +234,26 @@ def dat_neu_chua(khoa: str, ttl: int) -> bool:
         return False
     finally:
         tam.unlink(missing_ok=True)
+
+
+KHOA_HET_S = 30          # khoá tự hết hạn nếu tiến trình chết giữa chừng (Vercel cắt hàm) — không kẹt vĩnh viễn
+KHOA_CHO_S = 10          # chờ tối đa để lấy khoá; quá thì RuntimeError (request lỗi, bên gọi thử lại)
+
+
+@contextlib.contextmanager
+def khoa(ten: str):
+    """Khoá loại trừ cho một đoạn ĐỌC–SỬA–GHI (Redis `SET NX EX`; chế độ tệp dùng tệp đếm), nhả trong `finally`.
+    Không lấy được trong `KHOA_CHO_S` ⇒ RuntimeError «đang bận»."""
+    k = "khoa:" + ten
+    het = time.monotonic() + KHOA_CHO_S
+    while not dat_neu_chua(k, KHOA_HET_S):
+        if time.monotonic() > het:
+            raise RuntimeError(f"Đang bận xử lý {ten} — thử lại sau ít phút")
+        time.sleep(0.05)
+    try:
+        yield
+    finally:
+        bo_tam(k)
 
 
 def ghi_tam(khoa: str, gt: str, ttl: int):
