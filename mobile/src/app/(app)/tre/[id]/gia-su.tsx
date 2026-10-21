@@ -88,7 +88,8 @@ export default function GiaSu() {
               : "Cả nhà đã dùng hết lượt hỏi Rob tháng này. Con vẫn học bài bình thường; gói Premium có nhiều lượt hơn."} ngay={`Làm mới ${moc(dauThangSau())}`}>
               {!tt.premium ? <Nut loai="vien" chu="Xem gói Premium" bam={() => router.push("/goi")} /> : null}
             </TinhTrang>
-          ) : loiGui?.ma === "het_luot" && !tt?.premium ? <Nut chu="Xem gói Premium" bam={() => router.push("/goi")} /> : null}
+          ) : loiGui?.ma === "het_luot" && !tt?.premium ? <Nut chu="Xem gói Premium" bam={() => router.push("/goi")} />
+            : loiGui?.ma === "het_han" ? <Nut loai="vien" chu="Xem gói học" bam={() => router.push("/goi")} /> : null}
           {d && !ds.length ? (
             <View style={{ gap: 8, marginTop: 8 }}>
               <Chu co={12} mau={M.chu3}>Thử hỏi:</Chu>

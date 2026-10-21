@@ -6,14 +6,21 @@ import { useEffect, useRef, useState } from "react";
 import { Linking, View } from "react-native";
 import { isUserCancelledError, useIAP, type Purchase } from "expo-iap";
 import { goi, vnd } from "@/lib/api";
-import { BaoLoi, Chu, M, Nhan, Nut, The } from "@/lib/ui";
+import { moChat } from "@/lib/ho-tro";
+import { BaoLoi, cauLoi, Chu, laMatMang, M, Nhan, Nut, The } from "@/lib/ui";
+
+/** Khoảnh khắc hỏng khi mua (premium #3): nói rõ tiền đã trừ hay chưa, gói ra sao, bước tiếp + nút Hỗ trợ kèm ngữ cảnh tại chỗ. */
+type LoiMua = { chu: string; nguCanh: string; matMang?: boolean };
 
 const EULA = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
 
 export type KyIos = { pid: string; ten: string; soThang: number; gia: number };
 
 export function MuaIos({ ky, web, xong }: { ky: KyIos[]; web: string; xong: () => void }) {
-  const [loi, setLoi] = useState<string | null>(null);
+  const [loi, setLoi] = useState<LoiMua | null>(null);
+  const loiCua = (buoc: string, e: unknown, chu: string): LoiMua =>
+    ({ chu: laMatMang(e) ? `${chu} Mất kết nối mạng — kiểm tra Wi‑Fi hoặc 4G.` : chu, matMang: laMatMang(e),
+      nguCanh: `[Mua gói AiiRob — ${buoc}] ${new Date().toLocaleString("vi-VN")} · ${cauLoi(e)}` });
   const [dang, setDang] = useState<string | null>(null);      // pid đang mua, hoặc "khoi-phuc"
   const [bao, setBao] = useState<string | null>(null);
   const khoiPhuc = useRef(false);
@@ -31,14 +38,17 @@ export function MuaIos({ ky, web, xong }: { ky: KyIos[]; web: string; xong: () =
         setBao("Đã kích hoạt Premium cho cả nhà. Cảm ơn bố mẹ!");
         xong();
       } catch (e) {
-        setLoi(e instanceof Error ? e.message : "Chưa ghi được gói — mở lại app, AiiRob sẽ thử lại");
+        // Apple ĐÃ nhận tiền nhưng máy chủ chưa ghi: không finish → StoreKit gửi lại lần mở app sau; dặn đừng mua lại.
+        setLoi({ ...loiCua("ghi gói", e, "Apple đã nhận thanh toán nhưng AiiRob chưa ghi được gói. Đừng mua lại — mở lại app, AiiRob sẽ tự ghi; hoặc bấm «Khôi phục giao dịch»."),
+          nguCanh: `[Mua gói AiiRob — đã thanh toán, chưa ghi gói] ${new Date().toLocaleString("vi-VN")} · sản phẩm ${p.productId} · ${cauLoi(e)}` });
       } finally {
         setDang(null);
       }
     },
     onPurchaseError: (e) => {
       setDang(null);
-      if (!isUserCancelledError(e)) setLoi(e.message || "Chưa mua được — thử lại");
+      if (isUserCancelledError(e)) setBao("Đã huỷ mua — Apple chưa trừ tiền, gói giữ nguyên.");
+      else setLoi(loiCua("mua", e, "Chưa mua được — Apple chưa trừ tiền, gói giữ nguyên. Thử lại sau ít phút."));
     },
   });
 
@@ -54,7 +64,7 @@ export function MuaIos({ ky, web, xong }: { ky: KyIos[]; web: string; xong: () =
       let n = 0;
       for (const p of iap.availablePurchases) {
         if (!laCuaMinh(p.productId)) continue;
-        try { await gui(p); n++; } catch (e) { setLoi(e instanceof Error ? e.message : "Chưa khôi phục được"); }
+        try { await gui(p); n++; } catch (e) { setLoi(loiCua("khôi phục", e, "Chưa khôi phục được một giao dịch — không trừ thêm tiền. Thử lại sau ít phút.")); }
       }
       setBao(n ? `Đã khôi phục ${n} giao dịch.` : "Không thấy gói nào đã mua bằng Apple ID này.");
       if (n) xong();
@@ -68,7 +78,8 @@ export function MuaIos({ ky, web, xong }: { ky: KyIos[]; web: string; xong: () =
       await iap.requestPurchase({ request: { apple: { sku: pid } }, type: "subs" });
     } catch (e) {
       setDang(null);
-      if (!isUserCancelledError(e as never)) setLoi(e instanceof Error ? e.message : "Chưa mua được — thử lại");
+      if (isUserCancelledError(e as never)) setBao("Đã huỷ mua — Apple chưa trừ tiền, gói giữ nguyên.");
+      else setLoi(loiCua("mở mua", e, "Chưa mở được bước mua của Apple — chưa trừ tiền, gói giữ nguyên. Thử lại sau ít phút."));
     }
   };
   const khoiPhucBam = async () => {
@@ -80,7 +91,7 @@ export function MuaIos({ ky, web, xong }: { ky: KyIos[]; web: string; xong: () =
     } catch {
       khoiPhuc.current = false;
       setDang(null);
-      setLoi("Chưa khôi phục được — kiểm tra mạng rồi thử lại");
+      setLoi({ chu: "Chưa khôi phục được — không trừ thêm tiền. Kiểm tra mạng rồi thử lại.", nguCanh: `[Mua gói AiiRob — khôi phục] ${new Date().toLocaleString("vi-VN")}` });
     }
   };
 
@@ -105,7 +116,9 @@ export function MuaIos({ ky, web, xong }: { ky: KyIos[]; web: string; xong: () =
           </The>
         );
       })}
-      <BaoLoi loi={loi} />
+      <BaoLoi loi={loi?.chu} matMang={loi?.matMang} />
+      {loi ? <Nut loai="vien" ic="chat" chu="Nhắn AiiLab về lỗi này" bam={() => moChat("paywall", `${loi.nguCanh}
+Mình cần giúp: `)} /> : null}
       {bao ? <Chu co={14} mau={M.chu2} style={{ textAlign: "center" }}>{bao}</Chu> : null}
       <Nut loai="nhat" chu="Khôi phục giao dịch" dangChay={dang === "khoi-phuc"} tat={!iap.connected || (!!dang && dang !== "khoi-phuc")} bam={khoiPhucBam} />
       {/* Apple 3.1.2: tự gia hạn, giá, kỳ hạn, cách huỷ + link Điều khoản (EULA chuẩn của Apple) và Quyền riêng tư. */}

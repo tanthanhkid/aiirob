@@ -86,7 +86,8 @@ const ghi = async (k: string, v: string) => {
 const NGAY = 86400000;
 const quaHan = async (k: string, ngay: number) => Date.now() - Number((await doc(k)) ?? 0) > ngay * NGAY;
 
-export const moChat = (kh: KichHoat = "nut_noi") => router.push({ pathname: "/ho-tro", params: { kh } });
+/** Mở chat Hỗ trợ. `nd`: câu soạn sẵn kèm ngữ cảnh (màn, mã lỗi, thời điểm) để AiiLab biết ngay chuyện gì. */
+export const moChat = (kh: KichHoat = "nut_noi", nd?: string) => router.push({ pathname: "/ho-tro", params: nd ? { kh, nd } : { kh } });
 
 /** Bỏ ngang màn gói: tối đa 1 lần / 3 ngày. Gọi khi rời màn gói mà chưa mua (hoặc huỷ IAP). */
 export async function khiBoNgangGoi() {
