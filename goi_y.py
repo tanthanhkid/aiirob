@@ -76,13 +76,19 @@ def cho_hoc_vien(hv: str, ten: str, gv: dict | None = None) -> tuple[list[dict],
         ung = ung[:1]                                   # bé: MỘT việc, vào thẳng, không bắt chọn
     ung = ung[:TOI_DA]
     loi_mo = f"Chào {ten}! " + _cau_hoi(ca["xung_ho"], ung[0][2])
+    # Codex P1 #124: mỗi việc một tool ĐÚNG — «ôn câu đến hạn» là start_review (start_lesson không mode mở câu mới, không mở phần ôn).
+    tool = TOOL_VIEC.get(ung[0][0]["viec"], "start_lesson")
     tiep = ("Chào ngắn rồi hỏi NGAY loi_mo (có/không); người dùng đồng ý thì làm luôn: "
-            + ("start_lesson (không hỏi lại)" if ung[0][0]["viec"] != "xem_tien_do" else "show_progress")
+            + (f"{tool} (không hỏi lại)" if tool != "show_progress" else "show_progress")
             + (f", lesson={ung[0][0]['lesson']}" if ung[0][0]["lesson"] else "") + ".")
     if ca["tre_em"]:
-        tiep = "Chào ngắn rồi vào thẳng bài (start_lesson), không bắt người học chọn trong danh sách."
+        tiep = ("Chào ngắn rồi vào thẳng bài (" + ("start_review — ôn câu đến hạn, không phải start_lesson" if tool == "start_review"
+                                                   else "start_lesson") + "), không bắt người học chọn trong danh sách.")
     tiep += CHON_KHOA
     return [g for g, _, _ in ung], loi_mo, tiep
+
+
+TOOL_VIEC = {"on_tap": "start_review", "xem_tien_do": "show_progress"}     # còn lại (hoc_tiep, bat_dau, hoc_lai): start_lesson
 
 
 def cho_giao_vien(gv: dict) -> tuple[list[dict], str, str]:
@@ -137,4 +143,4 @@ def cho_giao_vien(gv: dict) -> tuple[list[dict], str, str]:
     return [g for g, _ in ung], f"Chào {ten}! Mình {ung[0][1]} nhé?", \
         "Chào ngắn rồi hỏi NGAY loi_mo (có/không), kèm tối đa 2 lựa chọn khác trong goi_y; đồng ý thì làm luôn. " \
         "Hỏi có khoá nào của mình: list_courses; hỏi khoá để học thử: list_lessons rồi đọc ĐỦ tên (không bịa, không bớt), " \
-        "nói tên khoá thì start_lesson(lesson=<tên hoặc mã>)."
+        "nói tên khoá thì open_course(lesson=<tên hoặc mã>) rồi theo lua_chon."

@@ -23,7 +23,7 @@
           "description": "Navigate to a course for the chosen child and see where they left off.",
           "prompt": "I'm Minh. Where am I in my travel English course?",
           "tools_triggered": "switch_learner, open_course",
-          "expected_behavior": "Switches to Minh, says Minh is in session 1 of 'Tiếng Anh du lịch — cơ bản' after 3 sentences, and offers three choices: review, restart, continue."
+          "expected_behavior": "Switches to Minh, says where Minh is in 'Tiếng Anh du lịch — cơ bản' as open_course reports it (day N of M), and offers three choices: review, restart, continue."
         },
         {
           "description": "Continue a spoken-practice lesson: the server provides the script, the assistant teaches, the server grades and saves.",
@@ -35,7 +35,7 @@
           "description": "Ask about another child's progress in the same parent account.",
           "prompt": "How far has Lan got in her restaurant English course?",
           "tools_triggered": "open_course",
-          "expected_behavior": "Answers for Lan (not Minh): restaurant English, session 1, next sentence 4; does not change the active learner."
+          "expected_behavior": "Answers for Lan (not Minh): her restaurant English course and her current day (day N of M, from open_course); does not change the active learner."
         },
         {
           "description": "Open the progress page widget.",
