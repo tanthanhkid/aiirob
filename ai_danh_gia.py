@@ -17,6 +17,7 @@ Lưu (qua `kho`, chạy cả tệp JSON lẫn Redis):
 """
 import datetime as dt
 import json
+import logging
 import os
 
 import httpx
@@ -112,9 +113,18 @@ def _giu_luot(chu: str) -> bool:
 
 
 def _tra_luot(chu: str):
-    """Gọi AI hỏng ⇒ trả lại lượt đã giữ."""
-    with luu_tru.khoa(f"ai_luot:{chu}"):
-        _tru_luot(chu, -1)
+    """Gọi AI hỏng ⇒ trả lại lượt đã giữ. Khoá bận thì thử lại (tới 3 lần); vẫn hỏng thì ghi log — KHÔNG ném lỗi, để lỗi gốc của lần gọi
+    AI tới tay người dùng (master #213 điểm 5: RuntimeError của khoá từng đè lỗi gốc)."""
+    for _ in range(3):
+        try:
+            with luu_tru.khoa(f"ai_luot:{chu}"):
+                _tru_luot(chu, -1)
+            return
+        except RuntimeError:
+            continue
+        except Exception:
+            break
+    logging.getLogger(__name__).warning("ai_danh_gia: chưa trả lại được lượt cho %s", chu)
 
 
 def _diem_an_toan(s: dict) -> dict:

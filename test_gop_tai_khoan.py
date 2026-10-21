@@ -188,3 +188,24 @@ def test_cat_tai_khoan_song_song_khong_xoa_tai_khoan_da_xac_minh_vua_tao(ung_dun
     t = kho.doc_tk(EMAIL)
     assert t and t["hv"] == hv_that and t["email_xac_minh"] is True
     assert kho.doc_tk(moi1)["hv"] == xau["hv"]                     # bản cất vẫn còn (khoá, giữ dữ liệu)
+
+
+def test_cat_tai_khoan_do_dang_lan_sau_lam_tiep(ung_dung, monkeypatch):
+    """Codex #213: bản cất đã ghi nhưng chết trước khi gỡ khoá email ⇒ mọi lần sau từng return sớm, chủ email thật kẹt mãi «có lượt đăng ký
+    khác». Nay khoá email vẫn đúng bản chưa xác minh đó thì làm tiếp."""
+    import luu_tru
+    kho.dang_ky_ph("Kẻ Xấu", EMAIL, MK)
+    cu = kho.doc_tk(EMAIL)
+    that, lan = kho._xoa, {"n": 0}
+
+    def xoa(p):
+        if p == kho._p_tk(EMAIL) and lan["n"] == 0:
+            lan["n"] += 1
+            raise luu_tru.LoiLuu("Redis rớt")
+        return that(p)
+    monkeypatch.setattr(kho, "_xoa", xoa)
+    with pytest.raises(luu_tru.LoiLuu):
+        kho.cat_tk_chua_xac_minh(EMAIL, cu, "lượt 1")
+    assert kho.doc_tk(EMAIL)                                         # cất dở: khoá email còn
+    moi = kho.cat_tk_chua_xac_minh(EMAIL, cu, "lượt 2")
+    assert kho.doc_tk(EMAIL) is None and kho.doc_tk(moi)["hv"] == cu["hv"]

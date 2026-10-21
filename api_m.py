@@ -425,5 +425,5 @@ async def api(req: Request):
         raise Loi("khong_co_duong", "Không có đường này", 404)
     except Loi as e:
         return _tra_loi(e)
-    except luu_tru.LoiLuu:
+    except (luu_tru.LoiLuu, OSError):                  # Redis/đĩa lỗi (master #213 điểm 2: OSError từng ra 500) ⇒ 503 để thử lại
         return _json({"error": "kho_loi", "message": "Kho dữ liệu tạm lỗi. Thử lại sau ít phút."}, 503)

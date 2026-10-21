@@ -133,3 +133,20 @@ def test_dang_giu_khoa_luot_thi_bao_ban_khong_goi_ai(ung_dung, monkeypatch):
         assert luu_tru.dat_neu_chua(f"khoa:ai_luot:{d['ph']['id']}", 30)
         r = c.get(u, headers=_h(d["token"]))
         assert r.status_code == 503 and r.json()["error"] == "dang_ban" and goi == []
+
+
+def test_tra_luot_gap_khoa_ban_van_giu_loi_goc(ung_dung, monkeypatch):
+    """Master #213 điểm 5: gọi AI hỏng, lúc trả lượt khoá lại bận ⇒ người dùng vẫn nhận lỗi GỐC (502 ai_loi), không phải lỗi khoá."""
+    import luu_tru
+    _bat(monkeypatch)
+    monkeypatch.setattr(luu_tru, "KHOA_CHO_S", 0.1)
+    with _tc(ung_dung) as c:
+        d = _dk(c)
+        u = f"/api/m/con/{_con(c, d['token'])}/danh-gia"
+
+        def hong(prompt):
+            luu_tru.dat_neu_chua(f"khoa:ai_luot:{d['ph']['id']}", 30)    # lượt khác giữ khoá ngay lúc ta cần trả lượt
+            raise ag.LoiAi("ai_loi", "Dịch vụ AI trả lỗi 503 — thử lại sau", 502)
+        monkeypatch.setattr(ag, "_goi_ai", hong)
+        r = c.get(u, headers=_h(d["token"]))
+        assert r.status_code == 502 and r.json()["error"] == "ai_loi", r.text

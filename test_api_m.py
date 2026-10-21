@@ -372,3 +372,116 @@ def test_xoa_tai_khoan_loi_kho_giua_chung_bao_loi_va_xoa_lai_duoc(ung_dung, monk
         r = c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=_h(t["token"]))
         assert r.status_code == 200 and r.json()["ok"] is True
         assert not kho._co(trang) and kho.doc_tk("an@gmail.com") is None and kho.doc_hv(na) is None
+
+
+def _hong_mot_lan(monkeypatch, dieu_kien, loi=None):
+    """kho._xoa hỏng ĐÚNG một lần ở tệp thoả `dieu_kien(path)`."""
+    import luu_tru
+    that, lan = kho._xoa, {"n": 0}
+
+    def xoa(p):
+        if dieu_kien(pathlib.Path(p)) and lan["n"] == 0:
+            lan["n"] += 1
+            raise loi or luu_tru.LoiLuu("Redis rớt")
+        return that(p)
+    monkeypatch.setattr(kho, "_xoa", xoa)
+    return lan
+
+
+def test_xoa_tai_khoan_hong_o_buoc_tai_khoan_dang_nhap_van_thu_lai_duoc(ung_dung, monkeypatch):
+    """Master #213 điểm 1: hỏng lúc xoá tài khoản đăng nhập ⇒ bản ghi chủ CÒN (xoá sau cùng) nên token còn hiệu lực, bấm xoá lại được."""
+    with _tc(ung_dung) as c:
+        t = _dk(c, "Chị An", "an@gmail.com")
+        lan = _hong_mot_lan(monkeypatch, lambda p: p.parent.name == "tai_khoan")
+        assert c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=_h(t["token"])).status_code == 503
+        assert lan["n"] == 1 and kho.doc_hv(t["ph"]["id"])
+        oauth._MA_RAM.clear()
+        r = c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=_h(t["token"]))
+        assert r.status_code == 200, r.text
+        assert kho.doc_tk("an@gmail.com") is None and kho.doc_hv(t["ph"]["id"]) is None
+
+
+def test_xoa_tai_khoan_hong_o_buoc_cuoi_quan_tri_don_duoc(ung_dung, monkeypatch):
+    """Hỏng ở bước cuối (xoá bản ghi chủ, sau khi tài khoản đăng nhập đã xoá): token đã chết; /admin «Dọn xoá dở» xoá nốt bản ghi mồ côi.
+    Và bản ghi chủ mất mà tài khoản còn (kiểu hỏng cũ): xoa_tk_ph làm tiếp được, không ValueError."""
+    with _tc(ung_dung) as c:
+        t = _dk(c, "Chị An", "an@gmail.com")
+        chu = t["ph"]["id"]
+        _hong_mot_lan(monkeypatch, lambda p: p.parent.name == "hoc_vien" and p.stem == kho.an_toan(chu))
+        assert c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=_h(t["token"])).status_code == 503
+        assert kho.doc_tk("an@gmail.com") is None and kho.doc_hv(chu)            # còn mỗi bản ghi chủ mồ côi
+    assert chu in kho.don_tai_khoan_do()["xong_ban_ghi"] and kho.doc_hv(chu) is None
+    with _tc(ung_dung) as c:
+        t2 = _dk(c, "Anh Bảo", "bao@gmail.com")
+    kho._xoa(kho._p_hv(t2["ph"]["id"]))                                          # bản ghi chủ mất trước, tài khoản còn
+    assert t2["ph"]["id"] in kho.don_tai_khoan_do()["xong_tk"] and kho.doc_tk("bao@gmail.com") is None
+
+
+def test_don_xoa_do_chi_dung_ban_ghi_dang_xoa(ung_dung, monkeypatch):
+    """«Dọn xoá dở» CHỈ dọn bản ghi chủ mang dấu `dang_xoa` (xoa_tk_ph đặt trước mọi bước). Bản ghi chủ không có tài khoản đăng nhập
+    mà không có dấu — người học admin tạo bằng mã, phụ huynh tạo thẳng trong kho, đăng ký đang dở — không bị đụng."""
+    hv_ma = kho.tao_hv("Bé Mã")["id"]                                          # admin «hv_tao»: có mã, không tài khoản
+    ph = kho.tao_hv("Mẹ Lan")["id"]
+    con = kho.them_ho_so(ph, "Na")["id"]
+    with _tc(ung_dung) as c:
+        t = _dk(c, "Chị An", "an@gmail.com")
+        chu = t["ph"]["id"]
+        _hong_mot_lan(monkeypatch, lambda p: p.parent.name == "tai_khoan")     # hỏng giữa chừng: tài khoản đăng nhập còn
+        assert c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=_h(t["token"])).status_code == 503
+        assert kho.doc_hv(chu)["dang_xoa"] and kho.doc_tk("an@gmail.com")
+    r = kho.don_tai_khoan_do()
+    assert r == {"xong_tk": [], "xong_ban_ghi": [chu]}
+    assert kho.doc_hv(chu) is None and kho.doc_tk("an@gmail.com") is None       # đúng tài khoản đang xoá dở: xoá tới hết
+    assert kho.doc_hv(hv_ma) and kho.doc_hv(ph) and kho.doc_hv(con)              # người khác còn nguyên
+    assert kho.don_tai_khoan_do() == {"xong_tk": [], "xong_ban_ghi": []}
+
+
+def test_don_xoa_do_chi_qua_ws_admin(ung_dung, monkeypatch):
+    """Nút «Dọn xoá dở» gửi `tk_don_do` qua /ws-admin — chỉ có cookie admin mới mở được kênh này."""
+    from starlette.testclient import TestClient
+    from starlette.websockets import WebSocketDisconnect
+    goi = []
+    monkeypatch.setattr(kho, "don_tai_khoan_do", lambda: goi.append(1) or {"xong_tk": [], "xong_ban_ghi": ["x"]})
+    with TestClient(ung_dung, base_url="https://testserver") as tc:
+        with pytest.raises(WebSocketDisconnect) as e, tc.websocket_connect("wss://testserver/ws-admin") as ws:
+            ws.send_json({"type": "tk_don_do"})
+            ws.receive_json()
+        assert e.value.code == 4401 and not goi
+        assert tc.post("/admin/dang-nhap", data={"mk": "mat-khau-admin"}, follow_redirects=False).status_code == 303
+        with tc.websocket_connect("wss://testserver/ws-admin") as ws:
+            ws.send_json({"type": "tk_don_do"})
+            m = ws.receive_json()
+            while m.get("type") == "dang":
+                m = ws.receive_json()
+        assert goi == [1] and m["type"] == "tk_ds" and "1 bản ghi" in m["text"]
+
+
+def test_xoa_tai_khoan_thu_lai_khong_tra_cho_lop_hai_lan(ung_dung, monkeypatch):
+    """Master #213 điểm 3: trả chỗ lớp rồi hỏng khi xoá con ⇒ thử lại KHÔNG trả chỗ lần nữa (dấu một lần / con–lớp)."""
+    import luu_tru
+    with _tc(ung_dung) as c:
+        t = _dk(c, "Chị An", "an@gmail.com")
+        c.post("/api/m/con", json={"ten": "Na"}, headers=_h(t["token"]))
+        na = c.get("/api/m/gia-dinh", headers=_h(t["token"])).json()["con"][0]["id"]
+        lop = kho.tao_lop("Lớp thử", ["EN-T"], so_cho=2)
+        assert c.post(f"/api/m/con/{na}/lop", json={"maLop": lop["ma"]}, headers=_h(t["token"])).status_code == 200
+        k = f"lop_cho:{kho.chuan_ma(lop['ma'])}"
+        assert luu_tru.doc_so(k) == 1
+        _hong_mot_lan(monkeypatch, lambda p: p.parent.name == "hoc_vien" and p.stem == kho.an_toan(na))
+        assert c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=_h(t["token"])).status_code == 503
+        assert luu_tru.doc_so(k) == 0                                           # đã trả một chỗ
+        oauth._MA_RAM.clear()
+        assert c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=_h(t["token"])).status_code == 200
+        assert luu_tru.doc_so(k) == 0 and kho.doc_hv(na) is None                # không trả lần hai (không xuống -1)
+        assert not kho._co(kho._p_lop_tra(na, lop["ma"]))                        # dấu đã dọn
+
+
+def test_os_error_khi_xoa_tai_khoan_ra_503(ung_dung, monkeypatch):
+    """Master #213 điểm 2: OSError (đĩa) từng ra 500 — nay 503 + thử lại được như LoiLuu."""
+    with _tc(ung_dung) as c:
+        t = _dk(c, "Chị An", "an@gmail.com")
+        _hong_mot_lan(monkeypatch, lambda p: p.parent.name == "tai_khoan", OSError("đĩa đầy"))
+        r = c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=_h(t["token"]))
+        assert r.status_code == 503 and r.json()["error"] == "kho_loi"
+        oauth._MA_RAM.clear()
+        assert c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=_h(t["token"])).status_code == 200
