@@ -587,6 +587,7 @@ class GoiNgay(BaseModel):
     xa_nhat: int = Field(description="Furthest day the learner has unlocked; days 1..xa_nhat can be reopened with start_lesson(day=N).")
     the_truoc: list[TheTruoc] = Field(default_factory=list, description="Wrap-up cards of the learner's previous sessions, oldest first. Use them to fill the prompt's paste-in slots (e.g. [LAST SESSION CARD] = the last card, [ERRORS FROM LAST TIME] = its error line, week/level checks = the cards of that week) — never ask the learner to paste them.")
     on_tap_phu: list[str] = Field(default_factory=list, description="Extra review prompts of the package (e.g. Review Day per level), open with start_lesson(extra=<1-based index>) when a card says so.")
+    extra: int | None = Field(default=None, description="Set when an extra review prompt is open now (start_lesson extra=N): pass the same extra=N to finish_day, so the review never moves the learner's day.")
 
 
 class BaiHoc(BaseModel):
@@ -2178,7 +2179,7 @@ CACH_DAY_GOI = """Đây là GÓI GIÁO TRÌNH soạn sẵn: master_prompt và go
 4b. DỪNG GIỮA CHỪNG (luật AiiRob, đứng trên prompt của tác giả kể cả khi prompt bảo không dừng): học viên nói bất cứ ý nào là muốn nghỉ — mệt, bận, buồn ngủ, thôi, nghỉ nhé, mai học tiếp, bye — thì KHÔNG chào tạm biệt ngay: hỏi câu đúc kết (mục 4), viết thẻ tổng kết (chưa qua cổng kiểm thì REPEAT), gọi finish_day (mục 5), rồi mới chào. Chưa gọi finish_day là buổi KHÔNG được lưu.
 5. Viết xong thẻ tổng kết thì gọi finish_day(lesson, day = goi.ngay, passed, decision, card = NGUYÊN VĂN thẻ, reflection = lời học viên trả lời câu đúc kết). passed = true chỉ khi thẻ ghi đạt (PASSED / ADVANCE / READY …); học viên dừng sớm thì REPEAT, passed = false — vẫn gọi finish_day để lưu thẻ. Nếu ChatGPT hỏi duyệt thì nhắc học viên bấm duyệt.
 6. goi.on_lai = true: đang ôn lại ngày đã qua — dạy y như vậy; finish_day không đổi chỗ đang học.
-7. Không tự nhảy ngày. Thẻ bảo làm lại ngày nào thì start_lesson(lesson, day = N) (N ≤ goi.xa_nhat); thẻ bảo ôn theo cấp (REVIEW) thì start_lesson(lesson, extra = số thứ tự trong goi.on_tap_phu)."""
+7. Không tự nhảy ngày. Thẻ bảo làm lại ngày nào thì start_lesson(lesson, day = N) (N ≤ goi.xa_nhat); thẻ bảo ôn theo cấp (REVIEW) thì start_lesson(lesson, extra = số thứ tự trong goi.on_tap_phu), và nộp buổi đó bằng finish_day(…, extra = goi.extra) — buổi ôn tập phụ không đổi ngày đang học."""
 
 
 def _mo_goi(n, sp, gt, ban, mode, day, extra, khac, ten_hv):
@@ -2199,7 +2200,7 @@ def _mo_goi(n, sp, gt, ban, mode, day, extra, khac, ten_hv):
         ten_ngay, chu, on_lai = x["ten"], x["text"], True
     else:
         if mode == "on_lai" and not day:
-            qua = [t["ngay"] for t in g["the"] if t.get("qua")]
+            qua = [t["ngay"] for t in g["the"] if t.get("qua") and not t.get("phu")]   # thẻ ôn tập phụ không phải «đã qua ngày»
             day = qua[-1] if qua else None
             if not day:
                 return _loi("Học viên chưa qua ngày nào để ôn lại. Gợi ý: Học tiếp (start_lesson không mode).")
@@ -2213,10 +2214,15 @@ def _mo_goi(n, sp, gt, ban, mode, day, extra, khac, ten_hv):
         if not d:
             return _loi(f"Nội dung ngày {so} chưa nạp lên máy chủ. Báo người phụ trách khoá.")
         ten_ngay, chu = d["ten"], d["text"]
+    # #157: start_lesson(extra) trả goi.ngay = NGÀY ĐANG HỌC, nên finish_day(day=goi.ngay, passed) của buổi Review Day từng đẩy sang
+    # ngày kế. Ghi dấu «đang ôn tập phụ» (buổi thường thì bỏ dấu) để finish_day nhận ra cả khi AI không gửi extra (schema cũ).
+    if goi_prompt.dat_phu(td, sp, extra):
+        kho._ghi_json(kho._p_td(n["hv"], sp["ma"]), td)
     the = [TheTruoc(ngay=t["ngay"], qua=t.get("qua", False), quyet_dinh=t.get("quyet_dinh", ""),
                     the=(t.get("the") or "")[:1500]) for t in g["the"][-goi_prompt.THE_TRA:]]
     goi = GoiNgay(ngay=so, tong_ngay=len(so_ds), ten_ngay=ten_ngay, prompt_ngay=chu, on_lai=on_lai,
-                  ngay_dang_hoc=g["ngay"], xa_nhat=g["xa_nhat"], the_truoc=the, on_tap_phu=[x["ten"] for x in phu])
+                  ngay_dang_hoc=g["ngay"], xa_nhat=g["xa_nhat"], the_truoc=the, on_tap_phu=[x["ten"] for x in phu],
+                  extra=extra or None)
     vi = so_ds.index(so) if so in so_ds else 0
     kq = BaiHoc(san_pham=SanPham(ma=sp["ma"], ten=sp.get("ten") or sp["ma"]), ban=ban, ten_bai=sp.get("ten") or "",
                 master_prompt=mp.get("text") or "", cach_day=CACH_DAY_GOI, nut=[], vi_tri=vi,
@@ -2226,7 +2232,8 @@ def _mo_goi(n, sp, gt, ban, mode, day, extra, khac, ten_hv):
            + (f"Học viên: {ten_hv} (từ tài khoản, không hỏi tên). " if ten_hv else "")
            + "Học viên muốn nghỉ/dừng lúc nào (mệt, bận, thôi…): hỏi đúc kết rồi finish_day TRƯỚC khi chào. "
            + "Làm NGAY theo master_prompt + goi.prompt_ngay (nguyên văn, xem cach_day); ô cần dán lấy từ goi.the_truoc "
-           + f"({len(the)} thẻ). Trước thẻ tổng kết hỏi đúc kết «{kq.dut_ket}», xong gọi finish_day(lesson=\"{sp['ma']}\", day={so}, …).")
+           + f"({len(the)} thẻ). Trước thẻ tổng kết hỏi đúc kết «{kq.dut_ket}», xong gọi finish_day(lesson=\"{sp['ma']}\", day={so}"
+           + (f", extra={extra}" if extra else "") + ", …).")
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
 
 
@@ -2245,7 +2252,8 @@ class KetQuaNgay(BaseModel):
     description=("Prompt-package courses (kieu = goi_prompt) only: save the result of today's session after you wrote the "
                  "wrap-up card the day prompt asks for. card = the card verbatim; passed = true only if the card says the day "
                  "was passed (PASSED / ADVANCE / ready); decision = its decision line; reflection = the learner's answer to "
-                 "the end-of-session reflection question (dut_ket). Passing the current day unlocks the next one; a review "
+                 "the end-of-session reflection question (dut_ket); extra = goi.extra when the session was an extra review "
+                 "prompt (start_lesson extra=N). Passing the current day unlocks the next one; a review, an extra review "
                  "or a repeat only stores the card. The cards are given back at the next start_lesson to fill the paste-in "
                  "slots, so the learner never copies anything. Re-sending the same card is ignored."),
     annotations=GHI,
@@ -2259,6 +2267,7 @@ def finish_day(
     card: Annotated[str, Field(min_length=1, max_length=6000, description="The wrap-up card, verbatim.")],
     decision: Annotated[str, Field(max_length=80, description="Decision line, e.g. «DAY DECISION: PASSED (Day 3)».")] = "",
     reflection: Annotated[str, Field(max_length=1500, description="The learner's own answer to the reflection question.")] = "",
+    extra: Annotated[int | None, Field(ge=1, le=50, description="goi.extra from start_lesson when an extra review prompt was open (start_lesson extra=N); omit for a normal day.")] = None,
 ) -> Annotated[CallToolResult, KetQuaNgay]:
     nc, loi = _ngu_canh(lesson, cho_goi=True)
     if loi:
@@ -2273,17 +2282,23 @@ def finish_day(
     truoc = goi_prompt.td_goi(kho.doc_td(n["hv"], sp["ma"]), sp)
     if day > truoc["xa_nhat"]:
         return _loi(f"Học viên mới mở tới ngày {truoc['xa_nhat']}; không nộp được kết quả ngày {day}.")
+    if extra and extra > len(goi_prompt.doc_master(sp["ma"]).get("phu") or []):
+        return _loi(f"Gói này không có prompt ôn tập phụ số {extra}.")
+    # Buổi ôn tập phụ: AI gửi extra (schema mới), hoặc AI cũ không gửi mà start_lesson(extra) vừa để lại dấu — cả hai không đẩy ngày.
+    phu = extra or goi_prompt.phu_dang(truoc, day)
     so_the = len(truoc["the"])
-    td = goi_prompt.ghi_ket_qua(n["hv"], sp, day, passed, decision, card, reflection)
+    td = goi_prompt.ghi_ket_qua(n["hv"], sp, day, passed, decision, card, reflection, extra=phu or 0)
     g = td["goi"]
     trung = len(g["the"]) == so_the and so_the > 0 and g["the"][-1]["the"] == card.strip()[:goi_prompt.THE_DAI] \
         and truoc["ngay"] == g["ngay"]
-    kq = KetQuaNgay(ngay_vua_hoc=day, qua=passed, on_lai=day != truoc["ngay"], ngay_dang_hoc=g["ngay"],
+    kq = KetQuaNgay(ngay_vua_hoc=day, qua=passed, on_lai=bool(phu) or day != truoc["ngay"], ngay_dang_hoc=g["ngay"],
                     tong_ngay=len(so_ds), xong_khoa=bool(td.get("xong")), trung_lap=trung)
     if kq.trung_lap:
         tom = "Thẻ này đã lưu từ trước, không ghi lại."
     elif kq.xong_khoa:
         tom = f"Đã lưu. Học viên đã xong cả gói ({len(so_ds)} ngày) — chúc mừng!"
+    elif phu:
+        tom = f"Đã lưu thẻ buổi ôn tập phụ. Chỗ đang học vẫn là ngày {g['ngay']}."
     elif kq.on_lai:
         tom = f"Đã lưu thẻ buổi ôn ngày {day}. Chỗ đang học vẫn là ngày {g['ngay']}."
     elif passed:
@@ -2344,7 +2359,7 @@ def open_course(
         dn = goi_prompt.doc_ngay(ma, g["ngay"]) or {"ten": f"Ngày {g['ngay']}"}
         da_hoc = bool(g["the"])
         dang_o = ("đã xong cả gói" if td.get("xong") else f"{dn['ten']} (ngày {g['ngay']}/{len(so_ds)})")
-        qua = [t["ngay"] for t in g["the"] if t.get("qua")]
+        qua = [t["ngay"] for t in g["the"] if t.get("qua") and not t.get("phu")]
         on = (LuaChon(ma="on_lai", nhan="Ôn lại", mo_ta=f"Học lại ngày {qua[-1]} đã qua; không đổi chỗ đang học.",
                       goi=f'start_lesson(lesson="{ma}", mode="on_lai")') if qua else
               LuaChon(ma="on_lai", nhan="Ôn lại", mo_ta="Chưa qua ngày nào — ôn lại chính ngày đang học.",

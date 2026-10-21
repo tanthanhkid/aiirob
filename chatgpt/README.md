@@ -40,6 +40,14 @@ Máy chủ AiiRob không còn gọi LLM/TTS/STT nào; trang học giọng nói t
 thấy 31 tool), rồi **Upload new version** gói 1.5.0 (`sh chatgpt/scripts/dong_goi_plugin.sh`, skill
 `hoc-theo-khoa` đổi). Không Refresh thì ChatGPT không thấy 5 tool mới.
 
+## Việc chờ (master làm sau khi merge + deploy)
+
+- **#157 `finish_day` + ôn tập phụ (21/10/2026)**: `finish_day` thêm tham số tuỳ chọn `extra`, `start_lesson` trả thêm
+  `goi.extra` ⇒ **Refresh tools** (kiểm `updated_at` như trên), rồi **Upload new version** plugin **1.7.1**
+  (`sh chatgpt/scripts/dong_goi_plugin.sh`; SKILL `hoc-theo-khoa` thêm một câu về `extra`) và dựng lại gói nộp kho
+  (`chatgpt/scripts/dong_goi_nop_kho.py`) nếu đang chờ duyệt. Chưa Refresh vẫn an toàn: ChatGPT gọi `finish_day` dạng cũ
+  (không `extra`) thì máy chủ nhận ra buổi ôn tập phụ nhờ dấu `start_lesson(extra)` để lại, không đẩy ngày.
+
 ## Hiện trạng (soát 03/10/2026 — lịch sử)
 
 | thứ | trạng thái |

@@ -114,6 +114,67 @@ def test_hoc_goi_qua_mcp(ung_dung):
     chay(f())
 
 
+def test_on_tap_phu_khong_day_ngay(ung_dung):
+    """#157: start_lesson(extra) trả goi.ngay = ngày đang học ⇒ finish_day(day=goi.ngay, passed) của buổi Review Day từng đẩy sang
+    ngày kế. Nay: gửi extra thì không đẩy; AI cũ KHÔNG gửi extra (schema trước) cũng không đẩy nhờ dấu start_lesson để lại; buổi
+    thường mở sau đó (dấu bị bỏ) vẫn đẩy như cũ."""
+    goi_prompt.luu("DE-PHU", "German A1 (ôn tập phụ)", goi_prompt.tach(MAU))
+
+    async def f():
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma_cua("Phạm Thu")))[0]["access_token"]
+
+            async def nop(day, the, **them):
+                return (await tool(c, tok, "finish_day", {"lesson": "DE-PHU", "day": day, "passed": True,
+                                                          "decision": "PASSED", "card": the, **them}))["structuredContent"]
+
+            await tool(c, tok, "start_lesson", {"lesson": "DE-PHU"})
+            assert (await nop(1, "Day 1 PASSED"))["ngay_dang_hoc"] == 2
+            # schema mới: start_lesson(extra) báo goi.extra, finish_day(extra) không đẩy ngày
+            r = await tool(c, tok, "start_lesson", {"lesson": "DE-PHU", "extra": 1})
+            b = r["structuredContent"]["goi"]
+            assert b["ngay"] == 2 and b["extra"] == 1 and "extra=1" in r["content"][0]["text"]
+            k = await nop(b["ngay"], "REVIEW DAY A1: PASSED", extra=1)
+            assert k["ngay_dang_hoc"] == 2 and k["on_lai"] and not k["xong_khoa"]
+            # dạng cũ: không gửi extra — dấu của start_lesson(extra) vẫn chặn đẩy ngày, và chỉ dùng một lần
+            await tool(c, tok, "start_lesson", {"lesson": "DE-PHU", "extra": 1})
+            k = await nop(2, "REVIEW DAY A1: PASSED (lần 2)")
+            assert k["ngay_dang_hoc"] == 2 and k["on_lai"]
+            # mở Review Day rồi đổi ý học ngày thường: dấu bị bỏ, qua ngày 2 → ngày 3
+            await tool(c, tok, "start_lesson", {"lesson": "DE-PHU", "extra": 1})
+            b = (await tool(c, tok, "start_lesson", {"lesson": "DE-PHU"}))["structuredContent"]["goi"]
+            assert b["ngay"] == 2 and b["extra"] is None
+            k = await nop(2, "Day 2 PASSED")
+            assert k["ngay_dang_hoc"] == 3 and not k["on_lai"]
+            # thẻ ôn tập phụ không phải «ngày đã qua»: Ôn lại mở ngày 2 (qua thật gần nhất)
+            b = (await tool(c, tok, "start_lesson", {"lesson": "DE-PHU", "mode": "on_lai"}))["structuredContent"]["goi"]
+            assert b["ngay"] == 2 and b["on_lai"]
+            # extra không có trong gói ⇒ lỗi thường
+            assert (await tool(c, tok, "finish_day", {"lesson": "DE-PHU", "day": 3, "passed": True, "card": "x", "extra": 9}))["isError"]
+    chay(f())
+
+
+def test_dau_phu_het_han_va_hoc_trong_app(tmp_path, monkeypatch):
+    """Dấu «đang ôn tập phụ» chỉ khớp đúng ngày nó mở, hết hạn sau 12 giờ; extra=0 (học trong app) bỏ qua dấu và không xoá nó."""
+    sp = {"ma": "DE-X", "ngay": [{"so": 1}, {"so": 2}, {"so": 3}]}
+    monkeypatch.setattr(goi_prompt, "ds_so_ngay", lambda _sp: [1, 2, 3])
+    td = {"goi": {"ngay": 2, "xa_nhat": 2, "the": []}}
+    assert goi_prompt.dat_phu(td, sp, 1) and goi_prompt.phu_dang(td["goi"], 2) == 1
+    assert goi_prompt.phu_dang(td["goi"], 1) is None                        # mở lúc ngày 2, nộp ngày 1 ⇒ không phải buổi phụ
+    td["goi"]["phu_dang"]["t"] -= goi_prompt.PHU_HAN_S + 1
+    assert goi_prompt.phu_dang(td["goi"], 2) is None                        # quá 12 giờ
+    assert goi_prompt.dat_phu(td, sp, None) and "phu_dang" not in td["goi"]   # buổi thường bỏ dấu
+    assert not goi_prompt.dat_phu(td, sp, None)                             # không dấu ⇒ không ghi gì
+
+    luu = {}
+    monkeypatch.setattr(kho, "doc_td", lambda hv, ma: luu.get("td") or {"goi": {"ngay": 2, "xa_nhat": 2, "the": [],
+                                                                              "phu_dang": {"extra": 1, "ngay": 2, "t": __import__("time").time()}}})
+    monkeypatch.setattr(kho, "_ghi_json", lambda p, d: luu.__setitem__("td", d))
+    monkeypatch.setattr(kho, "_p_td", lambda hv, ma: "p")
+    td = goi_prompt.ghi_ket_qua("hv", sp, 2, True, "APP", "Học trong app", "", extra=0)
+    assert td["goi"]["ngay"] == 3 and "phu_dang" in td["goi"]               # app: buổi thường, đẩy ngày, dấu MCP còn nguyên
+
+
 def test_hoc_lai_tu_dau_bai_noi(ung_dung):
     async def f():
         async with khach(ung_dung) as c:

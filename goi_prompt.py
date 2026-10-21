@@ -15,6 +15,7 @@ Lưu (đi qua `kho`, chạy được cả tệp lẫn Redis):
 """
 import json
 import re
+import time
 import zipfile
 from xml.etree import ElementTree as ET
 
@@ -205,19 +206,53 @@ def ngay_ke(sp: dict, so: int) -> int | None:
     return sau[0] if sau else None
 
 
-def ghi_ket_qua(hv: str, sp: dict, so: int, qua: bool, quyet_dinh: str, the: str, dut_ket: str) -> dict:
+PHU_HAN_S = 12 * 3600      # dấu «đang ôn tập phụ» sống tối đa 12 giờ (như con trỏ phiên #85)
+
+
+def dat_phu(td: dict, sp: dict, extra: int | None) -> bool:
+    """start_lesson của gói: `extra` = đang mở prompt ôn tập phụ số mấy (None = buổi thường). Ghi dấu vào `td["goi"]["phu_dang"]` để
+    finish_day KHÔNG đẩy ngày cả khi AI (client cũ, schema trước #157) không gửi `extra` — start_lesson(extra) trả goi.ngay = ngày
+    đang học, nên trước đây «qua» buổi Review Day là nhảy luôn sang ngày kế. Trả True khi có đổi (người gọi ghi tiến độ)."""
+    g = td_goi(td, sp)
+    if extra:
+        g["phu_dang"] = {"extra": int(extra), "ngay": g["ngay"], "luc": kho.bay_gio(), "t": time.time()}
+    elif "phu_dang" in g:
+        g.pop("phu_dang")
+    else:
+        return False
+    td["goi"] = g
+    return True
+
+
+def phu_dang(g: dict, so: int) -> int | None:
+    """Prompt ôn tập phụ đang mở (dấu của start_lesson) nếu nó mở đúng ngày `so` và chưa quá hạn."""
+    p = g.get("phu_dang") or {}
+    if p.get("extra") and p.get("ngay") == so and time.time() - float(p.get("t") or 0) < PHU_HAN_S:
+        return int(p["extra"])
+    return None
+
+
+def ghi_ket_qua(hv: str, sp: dict, so: int, qua: bool, quyet_dinh: str, the: str, dut_ket: str,
+                extra: int | None = None) -> dict:
     """Nộp kết quả một buổi → tiến độ gói mới. CHỈ buổi của ngày đang học + qua mới đẩy sang ngày kế; học lại
-    ngày cũ (ôn) chỉ ghi thẻ. Gửi trùng (cùng ngày, cùng thẻ) không ghi thêm — ChatGPT có thể gọi lại tool ghi."""
+    ngày cũ (ôn) chỉ ghi thẻ. Gửi trùng (cùng ngày, cùng thẻ) không ghi thêm — ChatGPT có thể gọi lại tool ghi.
+    Buổi ôn tập phụ (`extra` ≥ 1, hoặc `extra` None mà còn dấu `phu_dang` start_lesson để lại — AI cũ không gửi `extra`) chỉ ghi
+    thẻ, không đẩy ngày, rồi bỏ dấu. `extra=0` = chắc chắn buổi thường (học trong app), không đụng dấu."""
     td = kho.doc_td(hv, sp["ma"])
     g = td_goi(td, sp)
+    phu = phu_dang(g, so) if extra is None else extra
+    if phu:
+        g.pop("phu_dang", None)
     the = (the or "").strip()[:THE_DAI]
     muc = {"ngay": so, "qua": bool(qua), "quyet_dinh": (quyet_dinh or "").strip()[:80], "the": the,
            "dut_ket": (dut_ket or "").strip()[:1500], "luc": kho.bay_gio()}
+    if phu:
+        muc["phu"] = phu
     trung = g["the"] and g["the"][-1]["ngay"] == so and g["the"][-1]["the"] == the
     if not trung:
         g["the"] = (g["the"] + [muc])[-THE_GIU:]
     moi = g["ngay"]
-    if qua and so == g["ngay"] and not trung:
+    if qua and so == g["ngay"] and not trung and not phu:
         ke = ngay_ke(sp, so)
         if ke is None:
             td["xong"] = True
