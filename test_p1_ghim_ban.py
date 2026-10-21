@@ -80,6 +80,15 @@ def test_goi_prompt_nap_cho_duyet_khong_doi_noi_dung_ban_dang_day(ung_dung):
     kho.xuat_ban("DE-B")
     assert "SỬA" in goi_prompt.doc_ngay("DE-B", 1)["text"]            # duyệt rồi: bản 2
     assert goi_prompt.doc_ngay("DE-B", 1, 1)["text"] == cu, "người ghim bản 1 vẫn đọc bản 1"
+    # xuất bản lại KHÔNG nạp gói mới (bản 3 không có thư mục riêng) ⇒ đọc lần nạp gần nhất (bản 2), không rơi về rỗng
+    kho.xuat_ban("DE-B")
+    assert "SỬA" in goi_prompt.doc_ngay("DE-B", 1)["text"] and "SỬA" in goi_prompt.doc_ngay("DE-B", 1, 3)["text"]
+    assert goi_prompt.doc_master("DE-B", 3)["text"]
+    # học thử giáo viên (số bản giả 10^7+): thấy bản đang chờ duyệt nếu có, không thì bản mới nhất
+    assert "SỬA" in goi_prompt.doc_ngay("DE-B", 1, 10 ** 7 + 5)["text"]
+    goi_prompt.luu("DE-B", "Gói", goi_prompt.tach(MAU.replace("Topic Hallo", "Topic Hallo CHỜ")), xuat_ban=False)
+    assert "CHỜ" in goi_prompt.doc_ngay("DE-B", 1, 10 ** 7 + 5)["text"]
+    assert "CHỜ" not in goi_prompt.doc_ngay("DE-B", 1)["text"]
     # gói nạp trước #157 (tệp không theo bản) vẫn đọc được
     kho._ghi_json(kho.DU_LIEU / "goi" / kho.an_toan("DE-CU") / "1.json", {"so": 1, "ten": "Ngày 1", "text": "cũ"})
     kho.ghi_sp({"ma": "DE-CU", "ten": "Cũ", "kieu": goi_prompt.KIEU, "ban": 3})

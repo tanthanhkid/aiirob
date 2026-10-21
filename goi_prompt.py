@@ -148,16 +148,21 @@ def _p(ma: str, ten: str, ban: int | None = None):
     return (goc / f"b{int(ban)}" if ban else goc) / f"{ten}.json"
 
 
-def _ban_doc(ma: str, ban: int | None) -> int:
-    """Bản để đọc nội dung: bản người học đang ghim nếu người gọi biết, không thì bản đã xuất bản mới nhất (chưa xuất bản lần nào:
-    bản 1 đang chờ duyệt — chưa ai học, người duyệt / tác giả xem được)."""
-    return int(ban or (kho.doc_sp(ma) or {}).get("ban") or 1)
+def _cac_ban_doc(ma: str, ban: int | None) -> list[int]:
+    """Các bản thử đọc, theo thứ tự: bản người học đang ghim (người gọi không biết thì bản đã xuất bản mới nhất), rồi LÙI dần — xuất
+    bản lại mà không nạp gói mới (đổi tên, duyệt lại…) thì bản mới không có thư mục riêng, nội dung là của lần nạp gần nhất trước nó.
+    Số bản lớn hơn bản đã xuất bản (học thử của giáo viên — số bản giả 10^7+, hoặc gói chưa xuất bản lần nào) ⇒ bản đang chờ duyệt
+    (`b<mới nhất + 1>`) trước, rồi lùi như trên."""
+    moi = int((kho.doc_sp(ma) or {}).get("ban") or 0)
+    b = int(ban or moi or 1)
+    if b > moi:
+        b = moi + 1
+    return list(range(b, 0, -1))
 
 
 def _doc_theo_ban(ma: str, ten: str, ban: int | None):
-    """Đọc tệp của bản `ban`; chưa có (gói nạp trước #157) thì tệp không theo bản."""
-    b = _ban_doc(ma, ban)
-    for p in ([_p(ma, ten, b)] if b else []) + [_p(ma, ten)]:
+    """Đọc tệp của bản `ban` (lùi về lần nạp gần nhất trước nó); chưa có (gói nạp trước #157) thì tệp không theo bản."""
+    for p in [_p(ma, ten, b) for b in _cac_ban_doc(ma, ban)] + [_p(ma, ten)]:
         try:
             return json.loads(kho._doc(p))
         except FileNotFoundError:
