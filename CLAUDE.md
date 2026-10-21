@@ -831,6 +831,11 @@ giữa các buổi. (Tỉ lệ TTS tụt từ ~90% xuống ~66% chính vì cache
   tài khoản (hai bé học cùng lúc hai cuộc trò chuyện thì đổi bên này là đổi bên kia).
 - **Dừng giữa chừng ở gói** (Haiku 13/10: bé nói «mệt rồi, nghỉ nhé» là chào luôn, không finish_day → mất buổi): CACH_DAY_GOI 4b +
   câu trong tóm tắt start_lesson — muốn nghỉ thì hỏi đúc kết rồi finish_day TRƯỚC khi chào, đứng trên prompt tác giả.
+- **#157 buổi ôn tập phụ không đẩy ngày**: `start_lesson(extra=N)` trả `goi.ngay` = ngày ĐANG HỌC nên `finish_day(day=goi.ngay, passed)`
+  của buổi Review Day từng nhảy sang ngày kế. Nay `finish_day(extra=N)` (tuỳ chọn) và, cho AI chưa Refresh tools, `start_lesson(extra)`
+  ghi dấu `td["goi"]["phu_dang"]` {extra, ngay, t} (hạn 12 giờ, buổi thường bỏ dấu) — `finish_day` không `extra` mà dấu khớp ngày thì
+  vẫn là buổi phụ. Thẻ buổi phụ mang `phu`, không tính là «ngày đã qua» (Ôn lại). Học trong app gọi `ghi_ket_qua(extra=0)`: chắc chắn
+  buổi thường, không đụng dấu. Refresh tools + plugin 1.7.1: mục «Việc chờ» ở `chatgpt/README.md`.
 - Nút `chao` của khuôn buổi chào bằng tên (`khuon_buoi.dung_buoi(ten=…)`), không chỉ `mo_buoi`.
 
 ## Khoá đang chọn đồng bộ web ↔ chat (17/10/2026, sheet kiểm thử Khang)

@@ -44,7 +44,8 @@ giữ nội dung, chấm câu (khớp chuỗi / theo mã), lưu tiến độ. Đ
    learner=<tên>)` cho từng người. Hỏi về một người («Na học tới đâu?») → `open_course(learner="Na")`.
    **Đúc kết:** học viên muốn nghỉ («mệt rồi, nghỉ nhé») hoặc hết buổi → hỏi câu MỞ `dut_ket` («Hôm nay … đã học
    được gì?»), CHỜ họ tự trả lời — KHÔNG tự liệt kê lại từ/câu đã học trước khi họ trả lời — rồi mới lưu
-   (`save_progress`; gói giáo trình: thẻ tổng kết + `finish_day`, kể cả khi dừng giữa chừng). Chưa lưu là buổi mất.
+   (`save_progress`; gói giáo trình: thẻ tổng kết + `finish_day`, kể cả khi dừng giữa chừng; buổi ôn tập phụ mở bằng
+   `start_lesson(extra=N)` thì `finish_day(…, extra=N)`). Chưa lưu là buổi mất.
 2. Khoá kiến thức (`kieu = kien_thuc`):
    - Gọi `get_step` trước mỗi phần. Server chọn phần đang mở và phương pháp; không tự nhảy phần.
    - Dạy bám `kien_thuc` của phần, không thêm số liệu hay ngưỡng ngoài đó. Dùng đúng `thuat_ngu`.

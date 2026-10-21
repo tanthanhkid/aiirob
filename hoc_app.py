@@ -306,7 +306,7 @@ def _xong_goi(con: dict, sp: dict, td: dict, node_id: str) -> dict:
         raise LoiHoc("chua_hoc", "Trò chuyện với Rob ít nhất một lần rồi mới xong buổi nhé.", 409)
     so = int(b["nodeId"].split("-", 1)[1])
     truoc = goi_prompt.td_goi(td, sp)["ngay"]
-    moi = goi_prompt.ghi_ket_qua(hv, sp, so, True, "APP", f"Học trong app: {b['ten']}"[:200], "")
+    moi = goi_prompt.ghi_ket_qua(hv, sp, so, True, "APP", f"Học trong app: {b['ten']}"[:200], "", extra=0)
     tien = goi_prompt.td_goi(moi, sp)["ngay"] != truoc or bool(moi.get("xong"))
     diem = DIEM_XONG_BUOI if tien else 0
     tong = cong_diem(hv, diem, f"{sp['ma']}:{b['nodeId']}") if diem else diem_thuong(hv)
