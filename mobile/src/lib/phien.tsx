@@ -10,6 +10,8 @@ WebBrowser.maybeCompleteAuthSession();
 
 type Phien = {
   san: boolean; ph: PhuHuynh | null; cauHinh: CauHinh | null;
+  /** Mở app khi mất mạng mà máy đang có phiên: KHÔNG coi là đăng xuất — hiện màn chờ mạng, tự thử lại. */
+  matMangLucMo: boolean; thuLaiMo: () => Promise<void>;
   dangNhap: (dinhDanh: string, mk: string) => Promise<PhienMoi>;
   dangKy: (ten: string, dinhDanh: string, mk: string) => Promise<PhienMoi>;
   mxh: (nen: "google" | "facebook") => Promise<PhienMoi | null>;
@@ -30,21 +32,32 @@ export function PhienProvider({ children }: { children: ReactNode }) {
   const [san, setSan] = useState(false);
   const [ph, setPh] = useState<PhuHuynh | null>(null);
   const [cauHinh, setCauHinh] = useState<CauHinh | null>(null);
+  const [matMangLucMo, setMatMangLucMo] = useState(false);
+  const napPhien = useCallback(async () => {
+    goi<CauHinh>("cau-hinh").then(setCauHinh).catch(() => {});
+    if (await napToken()) {
+      try {
+        setPh((await goi<Toi>("toi")).ph);
+        setMatMangLucMo(false);
+      } catch (e) {
+        if (!(e instanceof LoiApi) || e.status === 401) await datToken(null);
+        setMatMangLucMo(e instanceof LoiApi && e.ma === "mat_mang");
+      }
+    }
+  }, []);
 
   useEffect(() => {
     onHetPhien(() => setPh(null));
     (async () => {
-      goi<CauHinh>("cau-hinh").then(setCauHinh).catch(() => {});
-      if (await napToken()) {
-        try {
-          setPh((await goi<Toi>("toi")).ph);
-        } catch (e) {
-          if (!(e instanceof LoiApi) || e.status === 401) await datToken(null);
-        }
-      }
+      await napPhien();
       setSan(true);
     })();
-  }, []);
+  }, [napPhien]);
+  useEffect(() => {
+    if (!matMangLucMo) return;
+    const t = setInterval(napPhien, 5000);
+    return () => clearInterval(t);
+  }, [matMangLucMo, napPhien]);
 
   const nhan = useCallback(async (p: PhienMoi) => {
     await datToken(p.token);
@@ -66,7 +79,7 @@ export function PhienProvider({ children }: { children: ReactNode }) {
   }, [nhan]);
 
   const v: Phien = {
-    san, ph, cauHinh, mxh,
+    san, ph, cauHinh, mxh, matMangLucMo, thuLaiMo: napPhien,
     dangNhap: async (dinhDanh, mk) => nhan(await goi<PhienMoi>("dang-nhap", { dinhDanh, mk })),
     dangKy: async (ten, dinhDanh, mk) => nhan(await goi<PhienMoi>("dang-ky", { ten, dinhDanh, mk })),
     dangXuat: async () => {

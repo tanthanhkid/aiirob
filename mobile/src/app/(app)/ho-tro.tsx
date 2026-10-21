@@ -8,19 +8,22 @@ import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   chaoCua, daTraLoiYKien, gioPhut, guiTin, moDanhGia, nhanNgay, T, taiHoiThoai, type HoiThoai, type KichHoat, type Tin,
 } from "@/lib/ho-tro";
-import { BaoLoi, Canh, Chu, F, Icon, M, Nut, Rob } from "@/lib/ui";
+import { Canh, Chu, F, Icon, laMatMang, LoiThuLai, M, Nut, Rob, cauLoi, DangTai } from "@/lib/ui";
 
 const KH: KichHoat[] = ["cai_dat", "nut_noi", "paywall", "y_kien", "onboarding"];
 const CACH_PHUT = 15;
 
 export default function HoTro() {
-  const p = useLocalSearchParams<{ kh?: string }>();
+  // `nd`: câu soạn sẵn kèm ngữ cảnh (vd lỗi mua gói) — mở chat là có sẵn trong ô, bố mẹ chỉ cần bấm gửi.
+  const p = useLocalSearchParams<{ kh?: string; nd?: string }>();
   const kh = KH.includes(p.kh as KichHoat) ? (p.kh as KichHoat) : "nut_noi";
   const coKichBan = kh === "paywall" || kh === "y_kien" || kh === "onboarding";
   const [ht, setHt] = useState<HoiThoai | null>(null);
   const [tin, setTin] = useState<Tin[]>([]);
   const [loi, setLoi] = useState<string | null>(null);
-  const [chu, setChu] = useState("");
+  const [matMang, setMatMang] = useState(false);
+  const [lan, setLan] = useState(0);   // bấm Thử lại → tải lại hội thoại
+  const [chu, setChu] = useState(typeof p.nd === "string" ? p.nd.slice(0, 2000) : "");
   // Tin chào của kịch bản chỉ nằm trên máy cho tới khi phụ huynh trả lời (khi đó gửi kèm để máy chủ ghi cả hai).
   const [chao, setChao] = useState<Tin | null>(null);
   const [daTraLoi, setDaTraLoi] = useState(false);
@@ -37,8 +40,12 @@ export default function HoTro() {
       setHt(h);
       setTin(h.tin);
       if (coKichBan || !h.tin.length) setChao({ id: "chao", vai: "tu_dong", noiDung: chaoCua(coKichBan ? kh : undefined), kichHoat: coKichBan ? kh : null, luc: new Date().toISOString() });
-    }, (e) => setLoi(e.message));
-  }, [kh, coKichBan]);
+      setLoi(null);
+    }, (e) => {
+      setMatMang(laMatMang(e));
+      setLoi(laMatMang(e) ? "Mất kết nối mạng — chưa tải được tin nhắn. Có mạng lại thì bấm Thử lại; tin bạn gõ vẫn giữ trong ô." : cauLoi(e));
+    });
+  }, [kh, coKichBan, lan]);
 
   // Poll tin mới khi màn đang mở.
   const tinRef = useRef(tin);
@@ -91,7 +98,7 @@ export default function HoTro() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}>
         <ScrollView ref={cuon} contentContainerStyle={{ padding: 16, gap: 4 }} onContentSizeChange={() => cuon.current?.scrollToEnd({ animated: true })}>
           <Canh tuThe="chi" tieu={T.aiilab} loi={T.phu} />
-          <BaoLoi loi={loi} />
+          {!ht ? (loi ? <LoiThuLai loi={loi} tai={() => { setLoi(null); setLan((x) => x + 1); }} matMang={matMang} /> : <DangTai />) : null}
           {ds.map((x, i) => {
             const truoc = ds[i - 1];
             const sau = ds[i + 1];

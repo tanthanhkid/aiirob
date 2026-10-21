@@ -18,7 +18,7 @@ export default function HocNgay() {
   const [kq, setKq] = useState<KetQua | null>(null);
   const [ke, setKe] = useState<KetQua | null>(null);   // đã đúng / xong phần: chờ trẻ bấm Tiếp tục mới sang bước sau
   const [chu, setChu] = useState("");
-  const { lam, loi: loiGui, dangChay, setLoi } = useLam();
+  const { lam, loi: loiGui, matMang: mmGui, ma: maGui, dangChay, setLoi } = useLam();
 
   const buoc = d?.buoc ?? null;
   const gui = (body: Record<string, unknown>) => lam(async () => {
@@ -134,7 +134,10 @@ export default function HocNgay() {
         <Canh key={lv} canh={kq ? undefined : "canh-hoc"} tuThe={lv}
           tieu={kq ? (kq.dung ? "Đúng rồi!" : "Gần được rồi!") : ke ? "Giỏi lắm!" : "Rob nè!"} loi={loiRob(d, buoc, kq, ke)} />
 
-        <BaoLoi loi={loiGui} />
+        <BaoLoi loi={loiGui} matMang={mmGui} />
+        {/* Lỗi có bước tiếp rõ: bài đã sang bước khác (mở trên máy khác / ChatGPT) → mở lại bài; gói hết hạn → xem gói. */}
+        {maGui === "lech_buoc" ? <Nut loai="vien" chu="Mở lại bài" bam={() => { setLoi(null); setKq(null); setKe(null); tai(); }} /> : null}
+        {maGui === "het_han" ? <Nut loai="vien" chu="Xem gói học" bam={() => router.push("/goi")} /> : null}
         {kq ? <PhanHoi kq={kq} /> : null}
 
         {!ke && buoc?.loai === "noi" ? <BaiNoi b={buoc} /> : null}

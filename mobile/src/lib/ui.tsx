@@ -406,12 +406,14 @@ export function useLam() {
   const [dangChay, setDangChay] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
   const [matMang, setMatMang] = useState(false);
+  const [ma, setMa] = useState<string | null>(null);   // mã lỗi máy chủ (vd lech_buoc, het_han) — để màn đưa đúng bước tiếp
   const conMo = useRef(true);
   useEffect(() => () => { conMo.current = false; }, []);
   const lam = useCallback(async (fn: () => Promise<unknown>, tuyChon?: { hangDoi?: boolean }) => {
     setDangChay(true);
     setLoi(null);
     setMatMang(false);
+    setMa(null);
     const het = Date.now() + 120_000;
     try {
       for (;;) {
@@ -429,6 +431,7 @@ export function useLam() {
             if (!conMo.current) return false;
             continue;
           }
+          setMa(e instanceof LoiApi ? e.ma : null);
           setLoi(mm ? "Mất kết nối mạng — chưa gửi được, chưa có gì thay đổi. Có mạng lại thì bấm lần nữa." : cauLoi(e));
           return false;
         }
@@ -437,7 +440,7 @@ export function useLam() {
       if (conMo.current) setDangChay(false);
     }
   }, []);
-  return { dangChay, loi, matMang, lam, setLoi };
+  return { dangChay, loi, matMang, ma, lam, setLoi };
 }
 
 /** Mốc thời gian nói cụ thể: hôm nay «lúc 14:05», ngày khác «ngày 01/11» (không «sắp», không «vài ngày nữa»). */

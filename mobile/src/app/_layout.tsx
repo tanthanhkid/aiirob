@@ -4,11 +4,27 @@ import { StatusBar } from "expo-status-bar";
 import { useFonts, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from "@expo-google-fonts/nunito";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { PhienProvider, usePhien } from "@/lib/phien";
-import { DangTai, F, M } from "@/lib/ui";
+import { View } from "react-native";
+import { Chu, DangTai, F, M, Nut, Rob } from "@/lib/ui";
+
+/** Mở app khi mất mạng (máy vẫn giữ phiên): Rob «đợi», nói rõ chuyện gì, tự thử lại mỗi 5 giây — không đá về màn đăng nhập. */
+function ChoMang({ thuLai }: { thuLai: () => void }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: M.nen, alignItems: "center", justifyContent: "center", padding: 24, gap: 16 }}>
+      <Rob ten="cho" co={160} />
+      <Chu kieu="b" co={20} style={{ textAlign: "center" }}>Chưa kết nối được mạng</Chu>
+      <Chu co={16} mau={M.chu2} style={{ textAlign: "center" }}>
+        Bạn vẫn đang đăng nhập — không cần đăng nhập lại. AiiRob sẽ tự mở khi có mạng. Kiểm tra Wi‑Fi hoặc 4G.
+      </Chu>
+      <Nut loai="vien" chu="Thử lại ngay" bam={thuLai} />
+    </View>
+  );
+}
 
 function Nhanh() {
-  const { san, ph } = usePhien();
+  const { san, ph, matMangLucMo, thuLaiMo } = usePhien();
   if (!san) return <DangTai />;
+  if (!ph && matMangLucMo) return <ChoMang thuLai={thuLaiMo} />;
   return (
     <Stack
       screenOptions={{
