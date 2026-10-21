@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import pathlib
 import urllib.parse
 
 import pytest
@@ -344,3 +345,30 @@ def test_xoa_tai_khoan_xoa_ca_ai_nhan_xet_va_luot_gia_su(ung_dung):
         assert c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=ha).status_code == 200
         assert [p.parent.name for p in tep(na, a) if kho._co(p)] == []
         assert all(kho._co(p) for p in tep(ti, b))                       # nhà B không bị đụng
+
+
+def test_xoa_tai_khoan_loi_kho_giua_chung_bao_loi_va_xoa_lai_duoc(ung_dung, monkeypatch):
+    """Codex P1 #174: lỗi lưu trữ khi xoá (vd Redis rớt lúc xoá trang AI của con) KHÔNG được nuốt rồi báo «đã xoá» — API trả 503,
+    tài khoản còn nguyên để bấm xoá lại; lần sau xoá sạch (trang AI của con cũng mất)."""
+    import luu_tru
+    with _tc(ung_dung) as c:
+        t = _dk(c, "Chị An", "an@gmail.com")
+        c.post("/api/m/con", json={"ten": "Na"}, headers=_h(t["token"]))
+        na = c.get("/api/m/gia-dinh", headers=_h(t["token"])).json()["con"][0]["id"]
+        trang = kho._trang_dir() / "tr-na-1.json"
+        kho._ghi_json(trang, {"hv": na, "id": "tr-na-1"})
+        that = kho._xoa
+        lan = {"n": 0}
+
+        def xoa_hong(p):
+            if pathlib.Path(p).name == "tr-na-1.json" and lan["n"] == 0:
+                lan["n"] += 1
+                raise luu_tru.LoiLuu("Redis rớt")
+            return that(p)
+        monkeypatch.setattr(kho, "_xoa", xoa_hong)
+        r = c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=_h(t["token"]))
+        assert r.status_code == 503, r.text
+        assert kho.doc_tk("an@gmail.com") and kho.doc_hv(t["ph"]["id"])          # chưa báo xong, tài khoản còn để xoá lại
+        r = c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=_h(t["token"]))
+        assert r.status_code == 200 and r.json()["ok"] is True
+        assert not kho._co(trang) and kho.doc_tk("an@gmail.com") is None and kho.doc_hv(na) is None

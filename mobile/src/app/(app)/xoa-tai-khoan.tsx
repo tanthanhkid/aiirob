@@ -12,7 +12,10 @@ export default function XoaTaiKhoan() {
   const { xoaKhoiMay } = usePhien();
   const [dongY, setDongY] = useState(false);
   const { lam, loi, dangChay } = useLam();
-  const { d } = useTai(() => goi<Toi>("toi"));
+  const { d, loi: loiTai } = useTai(() => goi<Toi>("toi"));
+  // Codex P1 #205: chưa kiểm xong gói (đang tải / lỗi) thì KHÔNG để bố mẹ xoá mà chưa thấy lời nhắc huỷ gói App Store.
+  const dangKiem = !d && !loiTai;
+  const nhacApple = d ? !!d.goiAppleDen : !!loiTai;
   const coApple = !!d?.lienKet?.includes("apple");
   const xoa = () => lam(async () => {
     await goi("xoa-tai-khoan", { dongY: true });
@@ -20,7 +23,7 @@ export default function XoaTaiKhoan() {
     await xoaKhoiMay();
   });
   return (
-    <Man tieu="Xoá tài khoản" lv="trong-loi" day={<Nut loai="nguy" chu="Xoá vĩnh viễn" tat={!dongY} dangChay={dangChay} bam={xoa} />}>
+    <Man tieu="Xoá tài khoản" lv="trong-loi" day={<Nut loai="nguy" chu="Xoá vĩnh viễn" tat={!dongY || dangKiem} dangChay={dangChay || dangKiem} bam={xoa} />}>
       <The style={{ paddingVertical: 16, gap: 8 }}>
         <Chu kieu="sb">Sẽ bị xoá ngay và không khôi phục được:</Chu>
         {[
@@ -33,11 +36,11 @@ export default function XoaTaiKhoan() {
           <View key={x} style={{ flexDirection: "row", gap: 8 }}><Chu mau={M.chu3}>•</Chu><Chu mau={M.chu2} style={{ flex: 1 }}>{x}</Chu></View>
         ))}
       </The>
-      {d?.goiAppleDen ? (
+      {nhacApple ? (
         <The style={{ paddingVertical: 16, gap: 12, backgroundColor: M.canhSoft, borderColor: M.canhSoft }}>
           <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
             <Icon ten="qua" mau={M.canh} co={18} />
-            <Chu kieu="sb" style={{ flex: 1 }}>Gói đang trả tiền qua App Store chưa bị huỷ</Chu>
+            <Chu kieu="sb" style={{ flex: 1 }}>{d ? "Gói đang trả tiền qua App Store chưa bị huỷ" : "Nếu bạn có gói mua qua App Store"}</Chu>
           </View>
           <Chu co={14} mau={M.chu}>
             Xoá tài khoản không huỷ gói — Apple vẫn tự gia hạn và trừ tiền. Huỷ trước trong Cài đặt → tên bạn → Đăng ký → AiiRob.

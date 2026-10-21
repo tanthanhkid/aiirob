@@ -12,6 +12,8 @@ Repo đã đẩy: `github.com/tanthanhkid/dulich-mvp` (private), nhánh `main`.
 
 **Ngoại lệ duy nhất (Thanh 20/10/2026 17:2x):** tính năng *AI đánh giá/summary* cho phụ huynh — máy chủ gọi AI, CHỈ gói Premium,
 model rẻ (Gemini Flash-Lite/Haiku), giới hạn lượt/tháng, env `AI_PROVIDER`/`AI_API_KEY`; thiếu env thì ẩn. Chi tiết `docs/MOBILE.md`.
+Dữ liệu gửi AI chỉ là SỐ LIỆU theo danh sách trắng (`ai_danh_gia._diem_an_toan`: tổng, đạt, điểm từng tiêu chí, ngày) — KHÔNG gửi chữ tự do
+(`dut_ket` lời con tự đúc kết, `dan_chung`, `nhan_xet`); lượt GIỮ trước khi gọi (kiểm + trừ trong `luu_tru.khoa`), gọi hỏng thì trả lại (Codex P1 #177).
 
 **Ngoại lệ 2 — HỌC NGAY TRONG APP (Thanh 20/10/2026 21:1x):** *"đường học qua ChatGPT plugin/MCP khó bán → xây trang học ngay trong
 app phụ huynh"*. Trọng tâm học chuyển vào app (`mobile/…/tre/[id]/hoc.tsx`, API `GET/POST /api/m/con/:id/hoc*`); MCP VẪN GIỮ nhưng là

@@ -155,7 +155,9 @@ if (process.argv.includes("--giao-dien")) {
   const vao = async (m) => {
     kb = { ...coBan, ...them, ...(m.kb ?? {}) };
     await di(m.duong, m.token === undefined ? "tok-thu" : m.token);
-    if (!(await doi(m.cho, 8000))) console.log(`    (chưa thấy «${m.cho}» ở ${m.duong}: ${(await chu())?.replace(/\s+/g, " ").slice(0, 160)})`);
+    if (await doi(m.cho, 8000)) return true;
+    console.log(`    KHÔNG TẢI: chưa thấy «${m.cho}» ở ${m.duong}: ${(await chu())?.replace(/\s+/g, " ").slice(0, 160)}`);
+    return false;   // cổng tính là lỗi — màn trắng/lỗi tải không được «đạt» (Codex P1 #210)
   };
   const tong = await chayCong({ goi, js, sleep, dsMan, vao });
   ws.close(); chrome.kill(); may.close();

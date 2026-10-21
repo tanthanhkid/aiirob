@@ -172,3 +172,19 @@ def test_ke_dang_ky_chen_vao_khe_vua_cat_khong_duoc_gop(ung_dung, monkeypatch):
     t = kho.dang_nhap_mxh("google", "g-that", EMAIL, "Lan")
     assert t["email_xac_minh"] is True and t["hv"] != chen[0]["hv"] and kho.dang_nhap_tk(EMAIL, MK + "2") is None
     assert len([x for x in kho.ds_tk() if x["ten_dang_nhap"].startswith(kho.TIEN_TO_CAT)]) == 2
+
+
+def test_cat_tai_khoan_song_song_khong_xoa_tai_khoan_da_xac_minh_vua_tao(ung_dung):
+    """Codex P1 #171: hai lượt đăng nhập Google cùng email tới song song. Lượt 1 cất tài khoản chưa xác minh và tạo tài khoản ĐÃ xác minh
+    ở khoá email; lượt 2 (cầm bản chụp cũ) không được xoá tài khoản vừa tạo đó."""
+    xau = kho.dang_ky_ph("Kẻ Xấu", EMAIL, MK)
+    cu = kho.doc_tk(EMAIL)
+    moi1 = kho.cat_tk_chua_xac_minh(EMAIL, cu, "lượt 1")
+    kho.tao_tk(EMAIL, None, "phu_huynh", "Lan", them={"nguon": "google", "email_xac_minh": True})
+    hv_that = kho.doc_tk(EMAIL)["hv"]
+    assert hv_that != xau["hv"]
+    moi2 = kho.cat_tk_chua_xac_minh(EMAIL, cu, "lượt 2")            # lượt song song, bản chụp cũ
+    assert moi2 == moi1
+    t = kho.doc_tk(EMAIL)
+    assert t and t["hv"] == hv_that and t["email_xac_minh"] is True
+    assert kho.doc_tk(moi1)["hv"] == xau["hv"]                     # bản cất vẫn còn (khoá, giữ dữ liệu)

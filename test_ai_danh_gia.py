@@ -77,3 +77,59 @@ def test_du_lieu_con_chua_hoc_rong(ung_dung):
         tok = _dk(c)["token"]
         id_ = _con(c, tok)
     assert ag.du_lieu(kho.doc_hv(id_)) == []
+
+
+# ---------------------------------------------------------------- Codex P1 #177
+
+DIEM_CO_CHU = {"tieu_chi": {"phat_am": {"diem": 80, "dan_chung": "Con nói «I am Nguyen Thi Na» rất rõ"}}, "tong": 80, "dat": True,
+               "nhan_xet": "Na làm tốt", "can_luyen_them": ["âm cuối của Na"], "dut_ket": "Hôm nay Na học ở nhà bà ngoại số 12",
+               "ban": 3, "nguon": "ai_nguoi_dung", "luc": "2026-10-20 19:00:00", "khoa": "rv-x"}
+
+
+def test_diem_gui_ai_chi_so_lieu_khong_chu_tu_do():
+    assert ag._diem_an_toan(DIEM_CO_CHU) == {"tong": 80, "dat": True, "ngay": "2026-10-20", "tieu_chi": {"phat_am": 80}}
+    assert ag._diem_an_toan({"tong": "80", "tieu_chi": "rác"}) == {"dat": False}
+
+
+def test_du_lieu_gui_ai_khong_co_loi_con_tu_viet(ung_dung):
+    import json
+    import kho
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        id_ = _con(c, tok)
+        assert c.post(f"/api/m/con/{id_}/khoa", json={"ma": "EN-T"}, headers=_h(tok)).status_code == 200
+    kho.ghi_td(id_, "EN-T", 1, False, {"nut": "n01", "nhan": "dung", "luc": "2026-10-20 19:00:00"})
+    kho.ghi_diem(id_, "EN-T", DIEM_CO_CHU, khoa="rv-x")
+    s = json.dumps(ag.du_lieu(kho.doc_hv(id_)), ensure_ascii=False)
+    assert '"tong": 80' in s
+    for bi_mat in ("bà ngoại", "Nguyen Thi Na", "Na làm tốt", "âm cuối", "dut_ket", "dan_chung", "nhan_xet"):
+        assert bi_mat not in s, bi_mat
+
+
+def test_goi_ai_hong_thi_tra_lai_luot(ung_dung, monkeypatch):
+    """Lượt được GIỮ trước khi gọi AI (kiểm + trừ trong khoá — song song không vượt giới hạn); gọi hỏng thì trả lại."""
+    _bat(monkeypatch, luot=1)
+
+    def hong(prompt):
+        raise ag.LoiAi("ai_loi", "Dịch vụ AI trả lỗi 503 — thử lại sau", 502)
+    monkeypatch.setattr(ag, "_goi_ai", hong)
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        u = f"/api/m/con/{_con(c, tok)}/danh-gia"
+        assert c.get(u, headers=_h(tok)).status_code == 502
+        monkeypatch.setattr(ag, "_goi_ai", lambda prompt: ("Nhận xét: ổn", "m"))
+        j = c.get(u, headers=_h(tok)).json()
+        assert j["moi"] is True and j["luotCon"] == 0           # lượt hỏng đã trả lại ⇒ lần này vẫn gọi được
+        assert c.post(u, json={"lamMoi": True}, headers=_h(tok)).status_code == 429
+
+
+def test_dang_giu_khoa_luot_thi_bao_ban_khong_goi_ai(ung_dung, monkeypatch):
+    import luu_tru
+    goi = _bat(monkeypatch)
+    monkeypatch.setattr(luu_tru, "KHOA_CHO_S", 0.2)
+    with _tc(ung_dung) as c:
+        d = _dk(c)
+        u = f"/api/m/con/{_con(c, d['token'])}/danh-gia"
+        assert luu_tru.dat_neu_chua(f"khoa:ai_luot:{d['ph']['id']}", 30)
+        r = c.get(u, headers=_h(d["token"]))
+        assert r.status_code == 503 and r.json()["error"] == "dang_ban" and goi == []
