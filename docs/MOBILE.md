@@ -13,7 +13,7 @@ Gắn trong `server.py` cùng nhóm `/phu-huynh` (chỉ chạy khi có `BASE_URL
 |---|---|
 | Không cần đăng nhập | `GET cau-hinh` · `POST dang-nhap {dinhDanh, mk}` · `POST dang-ky {ten, dinhDanh, mk}` · `POST oauth/doi {ma, verifier}` |
 | Tài khoản | `GET toi` · `POST dang-xuat` · `POST xoa-tai-khoan {dongY:true}` |
-| Gia đình, con | `GET gia-dinh` · `POST con {ten}` · `POST con/:id/khoa {ma}` · `POST con/:id/lop {maLop}` |
+| Gia đình, con | `GET gia-dinh` · `POST con {ten}` · `POST con/:id/khoa {ma}` · `POST con/:id/lop {maLop}` · `GET/POST con/:id/aiigrow {ma}` |
 | Gói | `GET goi` · `POST goi/iap` (chưa bật, 503 `chua_bat`) |
 | Học trong app | `GET con/:id/hoc` · `POST con/:id/hoc/tra-loi {nodeId, checkpointId?, traLoi \| boQua \| xongNgay \| hocLai}` · `POST con/:id/hoc/hoi {noiDung}` · `GET con/:id/hoc/hoi` — xem `docs/HOC-TRONG-APP.md` |
 
@@ -27,6 +27,7 @@ Hình dạng trả về:
 - `con` → `{moi:[{id,ten}], loi:[str]}` (nhập «Na, Bin» được; trùng tên/quá 6 hồ sơ nằm ở `loi`). Chỉ 400 khi không thêm được ai.
 - `con/:id/khoa` → `{ok, bao}`. Chọn khoá ghi cho đúng con đó, không đổi con đang học trong trợ lý.
 - `con/:id/lop` → `{ok:true}`. Mã sai 400 `ma_lop_sai`; sai nhiều lần theo IP 429 (cùng bộ đếm với web).
+- `con/:id/aiigrow` → `{ma}` (null = chưa liên kết). POST `{ma: "<mã gia đình>.<mã con>"}` lấy ở hồ sơ Con trong app AiiGrow (mục «Liên kết AiiRob»); `ma` rỗng = bỏ liên kết; sai dạng 400 `ma_sai`. Đã liên kết + máy chủ có `AIIROB_WEBHOOK_SECRET` ⇒ mỗi lần con xong buổi / phần / ngày (app hoặc MCP) máy chủ báo AiiGrow (`aiigrow_webhook.py`, env `AIIGROW_WEBHOOK_URL`, `AIIGROW_WEBHOOK_TIMEOUT` mặc định 3 s; lỗi mạng chỉ ghi log).
 - `goi` → `{thuTien, giaWeb:{thang,nam}, giaApp:{thang,nam}, gd:{trangThai,han,den,conNgay,mien}|null, phuThu:{tuCon,giaCon,soConThem,tienThang}, goi:[{soThang,soTien,giam}], con:[{id,ten,conHan}]}`.
   Gói Premium là của GIA ĐÌNH (20/10): `gd` = trạng thái gói cả nhà (null khi chưa thu tiền), `conHan` mỗi con = hạn gói gia đình (giữ cho app cũ).
   `thuTien=false` thì `goi` rỗng và `gd` null; `giaWeb`/`giaApp` luôn có. `goi[].soTien` là giá kỳ web CHƯA gồm phụ thu (phụ thu: `phuThu.tienThang` giá app × số tháng).

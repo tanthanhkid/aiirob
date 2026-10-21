@@ -194,6 +194,7 @@ def _tra_loi_noi(con, sp, gt, ban, b_td, node_id: str, tra_loi: str, bo_qua: boo
     _ghi_noi(hv, ma, ban, luot, min(nut_i, len(gt["nut"])), xong, None if het_buoi else b)
     if het_buoi:
         diem += DIEM_XONG_BUOI
+        _bao_aiigrow(hv, sp, f"buoi-{gb['buoi']['so']}", f"buổi {gb['buoi']['so']}", _ty_le_dung(b))
     tong = cong_diem(hv, diem, f"{ma}:{x['id']}") if diem else diem_thuong(hv)
     goi = {} if dung or bo_qua else loi_day.goi_y_sai(tra_loi, x, xh)
     return {"dung": dung, "diem": c["diem"], "ganDung": bool(c.get("gan_dung")),
@@ -263,6 +264,7 @@ def _tra_loi_kt(con, sp, gt, ban, td, node_id: str, dk_id: str, tra_loi, khoa: s
     xong_phan = kq.hanh_dong in ("sang_nut", "xong_khoa")
     if xong_phan:
         diem += DIEM_XONG_BUOI
+        _bao_aiigrow(hv, sp, nut["id"], kien_thuc.chu_hoac_nguon(nut.get("ten"), _lang(sp), kien_thuc.nguon_cua(sp)) or nut["id"], 100)
     tong = cong_diem(hv, diem, f"{sp['ma']}:{nut['id']}:{dk['id']}") if diem else diem_thuong(hv)
     goi_y = None
     if not kq.dung:
@@ -309,6 +311,8 @@ def _xong_goi(con: dict, sp: dict, td: dict, node_id: str) -> dict:
     moi = goi_prompt.ghi_ket_qua(hv, sp, so, True, "APP", f"Học trong app: {b['ten']}"[:200], "", extra=0)
     tien = goi_prompt.td_goi(moi, sp)["ngay"] != truoc or bool(moi.get("xong"))
     diem = DIEM_XONG_BUOI if tien else 0
+    if tien:
+        _bao_aiigrow(hv, sp, b["nodeId"], b["ten"], 100)
     tong = cong_diem(hv, diem, f"{sp['ma']}:{b['nodeId']}") if diem else diem_thuong(hv)
     return {"dung": True, "diem": 1.0, "ganDung": False, "goiY": None, "moiNoiLai": None, "khen": "Xong buổi rồi, giỏi quá!",
             "giaiThich": None, "xongBuoi": True, "xongKhoa": bool(moi.get("xong")), "ket": None,
@@ -382,3 +386,21 @@ def hoc_lai(con: dict) -> None:
         goi_prompt.hoc_lai_tu_dau(con["id"], sp)
     else:
         kho.hoc_lai_tu_dau(con["id"], sp["ma"])
+
+
+# ---------------------------------------------------------------- AiiGrow (app thưởng của Ba Mẹ): «Con học xong một bài»
+
+def _ty_le_dung(b: dict) -> int:
+    """Điểm buổi nói cho AiiGrow: % câu của buổi đúng ngay, không sai lần nào (bỏ qua = đã sai ≥ 2 lần)."""
+    n = len((b.get("gt") or {}).get("nut") or []) or 1
+    sai = sum(1 for v in (b.get("sai") or {}).values() if int(v or 0) > 0)
+    return round(100 * max(0, n - sai) / n)
+
+
+def _bao_aiigrow(hv: str, sp: dict, duoi: str, ten: str, diem_so) -> None:
+    """Xong buổi / xong phần trong app ⇒ webhook AiiGrow (chỉ khi con đã liên kết và máy chủ có khoá). Không bao giờ làm hỏng lượt học."""
+    try:
+        import aiigrow_webhook
+        aiigrow_webhook.bao_bai_dat(hv, sp, duoi, ten, diem_so)
+    except Exception:
+        pass

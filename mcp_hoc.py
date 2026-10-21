@@ -1228,6 +1228,9 @@ def submit_checkpoint(
     kq, e = _nop(n, sp, gt, ban, node_id, checkpoint_id, answer, lang, "chatgpt-ui", idempotency_key, pp_dang)
     if e:
         return _loi(e)
+    if kq.hanh_dong in ("sang_nut", "xong_khoa") and not n.get("thu"):     # xong một phần ⇒ AiiGrow (aiigrow_webhook.py)
+        _bao_aiigrow(n["hv"], sp, node_id, kien_thuc.chu_hoac_nguon((kien_thuc.nut_theo_id(gt, node_id)[1] or {}).get("ten"), lang,
+                                                                   kien_thuc.nguon_cua(sp)) or node_id, 100)
     return CallToolResult(content=_chu(kq.thong_diep), structured_content=kq.model_dump(mode="json"))
 
 
@@ -2151,6 +2154,8 @@ def submit_session_review(
         idempotency_key = "rv-" + hashlib.sha256(raw.encode()).hexdigest()[:24]
     moi = kho.ghi_diem(n["hv"], sp["ma"], d, khoa=idempotency_key)
     kq = DaChamBuoi(tong=tong, dat=tong >= nguong, nguong_dat=nguong, trung_lap=not moi)
+    if moi and kq.dat and not n.get("thu"):                               # buổi nói đạt rubric ⇒ AiiGrow
+        _bao_aiigrow(n["hv"], sp, f"buoi-{time.strftime('%Y-%m-%d')}", f"buổi {time.strftime('%d/%m')}", tong)
     tom = (f"Đã lưu nhận xét buổi: {tong}/100 — {'ĐẠT' if kq.dat else 'chưa đạt'} (ngưỡng {nguong})."
            if moi else "Nhận xét này đã lưu từ trước, không ghi lại.")
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
@@ -2298,6 +2303,8 @@ def finish_day(
         and truoc["ngay"] == g["ngay"]
     kq = KetQuaNgay(ngay_vua_hoc=day, qua=passed, on_lai=bool(phu) or day != truoc["ngay"], ngay_dang_hoc=g["ngay"],
                     tong_ngay=len(so_ds), xong_khoa=bool(td.get("xong")), trung_lap=trung)
+    if passed and not kq.trung_lap and not kq.on_lai and not n.get("thu"):  # ngày đang học ĐẠT ⇒ AiiGrow (cùng maBai với học trong app)
+        _bao_aiigrow(n["hv"], sp, f"ngay-{day}", (goi_prompt.doc_ngay(sp["ma"], day, ban) or {}).get("ten") or f"Ngày {day}", 100)
     if kq.trung_lap:
         tom = "Thẻ này đã lưu từ trước, không ghi lại."
     elif kq.xong_khoa:
@@ -2563,3 +2570,13 @@ def add_learner(
                            "Xác nhận lại với người dùng, rồi gọi choose_learner để con chọn tên, và hỏi mỗi con học khoá nào "
                            "(select_course(lesson, learner=<tên>)).")
 
+
+# ---------------------------------------------------------------- AiiGrow (app thưởng của Ba Mẹ): «Con học xong một bài»
+
+def _bao_aiigrow(hv: str, sp: dict, duoi: str, ten: str, diem_so) -> None:
+    """Đường MCP xong buổi / phần / ngày ⇒ webhook AiiGrow (aiigrow_webhook.py). Không bao giờ làm hỏng tool."""
+    try:
+        import aiigrow_webhook
+        aiigrow_webhook.bao_bai_dat(hv, sp, duoi, ten, diem_so)
+    except Exception:
+        pass
