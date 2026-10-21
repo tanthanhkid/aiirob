@@ -1398,6 +1398,11 @@ def xoa_tk_ph(chu: str) -> dict:
             raise ValueError("Không có tài khoản phụ huynh này")
         d = {"id": chu}
     with voi_ai(he_thong()):
+        if doc_hv(chu) and not d.get("dang_xoa"):
+            # Đánh dấu ĐANG XOÁ trước mọi bước: `don_tai_khoan_do` chỉ dọn bản ghi mang dấu này — bản ghi chủ không có tài khoản đăng nhập
+            # là chuyện bình thường (người học admin tạo bằng mã, hồ sơ đang đăng ký dở), không được coi là «xoá dở».
+            d = {**d, "dang_xoa": bay_gio()}
+            _ghi_json(_p_hv(chu), d)
         con = [h for h in (doc_hv(i) for i in (d.get("ho_so") or [])) if h and h.get("chu") == chu]
         bo = {chu} | {h["id"] for h in con}
         # Thứ tự để THỬ LẠI ĐƯỢC (Codex P1 #174): mọi bước idempotent; lỗi lưu trữ (LoiLuu/OSError) KHÔNG nuốt — API trả 503 — và tài
@@ -1460,8 +1465,9 @@ def _tk_tro_vao(chu: str) -> list[tuple[pathlib.Path, dict]]:
 
 
 def don_tai_khoan_do() -> dict:
-    """/admin «Dọn tài khoản xoá dở»: (1) tài khoản phụ huynh còn đó mà bản ghi chủ đã mất ⇒ xoa_tk_ph làm tiếp; (2) bản ghi chủ phụ huynh
-    (không `chu`, không phải học thử «thu-») không còn tài khoản đăng nhập nào ⇒ xoá nốt (xoá dở ở bước cuối). → {xong_tk, xong_ban_ghi}."""
+    """/admin «Dọn tài khoản xoá dở»: (1) tài khoản phụ huynh còn đó mà bản ghi chủ đã mất (kiểu hỏng cũ) ⇒ xoa_tk_ph làm tiếp; (2) bản
+    ghi chủ mang dấu `dang_xoa` (xoa_tk_ph đặt trước mọi bước) ⇒ xoa_tk_ph làm tiếp tới hết. CHỈ dấu đó — bản ghi chủ không tài khoản mà
+    không có dấu (người học admin tạo bằng mã, đăng ký đang dở) không bị đụng. → {xong_tk, xong_ban_ghi}."""
     with voi_ai(he_thong()):
         tk_ds = []
         for _q, noi in _doc_het(DU_LIEU / "tai_khoan"):
@@ -1471,7 +1477,6 @@ def don_tai_khoan_do() -> dict:
                 continue
             if isinstance(tk, dict) and tk.get("vai") == "phu_huynh" and tk.get("hv"):
                 tk_ds.append(tk["hv"])
-        co_tk = set(tk_ds)
         xong_tk = sorted({hv for hv in tk_ds if not doc_hv(hv)})
         for hv in xong_tk:
             xoa_tk_ph(hv)
@@ -1482,8 +1487,8 @@ def don_tai_khoan_do() -> dict:
             except ValueError:
                 continue
             hv = h.get("id") if isinstance(h, dict) else None
-            if hv and la_phu_huynh(h) and hv not in co_tk and not any(doc_hv(i) for i in h.get("ho_so") or []):
-                _xoa(_p_hv(hv))
+            if hv and h.get("dang_xoa") and la_phu_huynh(h):
+                xoa_tk_ph(hv)
                 xong_bg.append(hv)
     return {"xong_tk": xong_tk, "xong_ban_ghi": xong_bg}
 
