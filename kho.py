@@ -213,7 +213,8 @@ def khoi_cho(sp: dict) -> tuple[list[dict], list[str]]:
     # Chuỗi cũ chỉ nhường chỗ khi có khối SCOPE THẬT SỰ thay nó. Trước đây chỉ cần `khoi`
     # không rỗng là chuỗi bị bỏ — mà `/admin` vẫn hiện ô Master Prompt to đùng, nên admin
     # thêm một khối TONE rồi sửa ô đó cả buổi mà bài sinh ra không đổi gì.
-    if not any((k.get("loai") or "").upper() == "SCOPE"
+    # Codex P1 #30: khối SCOPE để INHERIT (nhường nhóm) không phải «SCOPE thật» — `hop_nhat` bỏ qua nó, nên chuỗi cũ phải giữ.
+    if not any((k.get("loai") or "").upper() == "SCOPE" and (k.get("ke_thua") or "").upper() != "INHERIT"
                and (k.get("noi_dung") or "").strip() for k in l2 if isinstance(k, dict)):
         l2 += khoi.tu_chuoi(sp.get("master_prompt") or "")
     nh = doc_nhom(sp.get("nhom") or "") if sp.get("nhom") else None
@@ -293,7 +294,12 @@ def giao_trinh_cho(hv: str, ma: str) -> tuple[dict | None, int, bool]:
     moi = bao_dam_ban(sp)
     td = doc_td(hv, ma) if hv else {}
     ghim = td.get("ban") or 0
-    if not ghim or td.get("xong") or ghim >= moi:
+    if ghim == moi and not td.get("xong"):
+        # Codex P1 #25: đang học dở ĐÚNG bản mới nhất ⇒ vẫn là ẢNH CHỤP bản đó, không phải bản sống — sửa nút / luật trên sản phẩm
+        # đã xuất bản (sua_nut, luat_ghi không tăng `ban`) không được đổi bài dưới chân người đang học. Mất ảnh chụp ⇒ bản sống.
+        anh = doc_ban(ma, ghim)
+        return (anh or sp)["giaotrinh"], moi, False
+    if not ghim or td.get("xong") or ghim > moi:     # chưa học / học xong / học thử giáo viên (số bản giả 10^7+…): bản sống
         return sp["giaotrinh"], moi, False
     anh = doc_ban(ma, ghim)
     if not anh:
@@ -310,10 +316,26 @@ def ghim_ban(hv: str, ma: str, n: int):
     d = doc_td(hv, ma)
     if d.get("ban") and not d.get("xong"):
         return
+    _sang_ban(d, n)
     d["ban"], d["sua_luc"] = n, bay_gio()
     if d.get("xong"):                 # sang bản mới là học lại từ đầu, không giữ cờ xong cũ
         d["xong"], d["nut_i"] = False, 0
     _ghi_json(_p_td(hv, ma), d)
+
+
+THEO_BAN = {"nang_luc": dict, "on_tap": list, "loi_hay_mac": dict}
+
+
+def _sang_ban(d: dict, ban: int):
+    """Codex P1 #25: sang BẢN MỚI thì trạng thái học gắn với id nút của bản cũ (năng lực, hàng đợi Leitner, lỗi hay mắc) cất vào
+    `cu[<bản cũ>]` rồi đặt rỗng — không thì `den_han_on` kích phần ôn trỏ vào nút đã đổi / không còn. Lượt (`luot`, mang `ban`) và
+    điểm buổi (`diem`) là lịch sử, giữ nguyên. Cùng bản (học lại) thì không đụng."""
+    cu = d.get("ban")
+    if not cu or cu == ban:
+        return
+    d.setdefault("cu", {})[str(cu)] = {k: d.get(k) or f() for k, f in THEO_BAN.items()}
+    for k, f in THEO_BAN.items():
+        d[k] = f()
 
 
 # ---------------------------------------------------------------- tiến độ
@@ -519,6 +541,7 @@ def ghi_loat(hv: str, ma: str, ban: int, luot_ds: list[dict], nut_i: int, xong: 
     if not d.get("ban") or d.get("xong") or d.get("ban") == ban:
         if d.get("ban") != ban or d.get("xong"):
             d["xong"], d["nut_i"] = False, 0          # sang bản mới / học lại: như `ghim_ban`
+        _sang_ban(d, ban)
         d["ban"] = ban
     for l in luot_ds:
         d["luot"].append(l)
@@ -545,6 +568,7 @@ def sua_td(hv: str, ma: str, ban: int, ham, khoa: str | None = None):
     if not d.get("ban") or d.get("xong") or d.get("ban") == ban:
         if d.get("ban") != ban:
             d["xong"], d["nut_i"], d["kt"] = False, 0, {}
+        _sang_ban(d, ban)
         d["ban"] = ban
     kq = ham(d)
     if khoa:

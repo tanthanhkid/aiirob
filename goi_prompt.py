@@ -142,20 +142,42 @@ def la_goi(sp: dict | None) -> bool:
     return bool(sp) and sp.get("kieu") == KIEU
 
 
-def _p(ma: str, ten: str):
-    return kho.DU_LIEU / "goi" / kho.an_toan(ma) / f"{ten}.json"
+def _p(ma: str, ten: str, ban: int | None = None):
+    """`goi/<ma>/b<bản>/<tên>.json` (Codex P1 #157: nội dung gói theo BẢN); `ban` None = tệp không theo bản kiểu cũ."""
+    goc = kho.DU_LIEU / "goi" / kho.an_toan(ma)
+    return (goc / f"b{int(ban)}" if ban else goc) / f"{ten}.json"
+
+
+def _ban_doc(ma: str, ban: int | None) -> int:
+    """Bản để đọc nội dung: bản người học đang ghim nếu người gọi biết, không thì bản đã xuất bản mới nhất (chưa xuất bản lần nào:
+    bản 1 đang chờ duyệt — chưa ai học, người duyệt / tác giả xem được)."""
+    return int(ban or (kho.doc_sp(ma) or {}).get("ban") or 1)
+
+
+def _doc_theo_ban(ma: str, ten: str, ban: int | None):
+    """Đọc tệp của bản `ban`; chưa có (gói nạp trước #157) thì tệp không theo bản."""
+    b = _ban_doc(ma, ban)
+    for p in ([_p(ma, ten, b)] if b else []) + [_p(ma, ten)]:
+        try:
+            return json.loads(kho._doc(p))
+        except FileNotFoundError:
+            continue
+    return None
 
 
 def luu(ma: str, ten: str, goi: dict, tu_khoa: list[str] | None = None, nguon: str = "", tac_gia: dict | None = None,
         cau_dut_ket: str = "", xuat_ban: bool = True) -> dict:
-    """Ghi gói thành sản phẩm `ma` (ghi đè nội dung cũ cùng mã) → sản phẩm. Tiến độ học viên giữ nguyên (theo số ngày)."""
+    """Ghi gói thành sản phẩm `ma` → sản phẩm. Tiến độ học viên giữ nguyên (theo số ngày).
+    Codex P1 #157: nội dung ghi vào thư mục của BẢN SẮP XUẤT BẢN (`b<bản hiện tại + 1>`), không ghi đè tệp người học bản đang chạy đọc —
+    giáo viên không có quyền xuất bản nạp gói (vào hàng chờ duyệt) trước đây đổi ngay nội dung của gói đang dạy."""
     if not goi["ngay"]:
         raise ValueError("Gói không có ngày nào: " + " ".join(goi.get("canh_bao") or []))
-    kho._ghi_json(_p(ma, "master"), {"text": goi["master"], "gioi_thieu": goi.get("gioi_thieu", ""),
-                                     "phu": goi.get("phu") or []})
-    for d in goi["ngay"]:
-        kho._ghi_json(_p(ma, str(d["so"])), d)
     sp = kho.doc_sp(ma) or {"ma": ma}
+    ban_moi = int(sp.get("ban") or 0) + 1
+    kho._ghi_json(_p(ma, "master", ban_moi), {"text": goi["master"], "gioi_thieu": goi.get("gioi_thieu", ""),
+                                              "phu": goi.get("phu") or []})
+    for d in goi["ngay"]:
+        kho._ghi_json(_p(ma, str(d["so"]), ban_moi), d)
     sp.update({
         "ten": ten, "kieu": KIEU,
         "giaotrinh": {"ten": ten, "nut": [{"id": f"ngay-{d['so']}", "ten": d["ten"]} for d in goi["ngay"]]},
@@ -170,18 +192,13 @@ def luu(ma: str, ten: str, goi: dict, tu_khoa: list[str] | None = None, nguon: s
     return kho.xuat_ban(ma) if xuat_ban else sp
 
 
-def doc_master(ma: str) -> dict:
-    try:
-        return json.loads(kho._doc(_p(ma, "master")))
-    except FileNotFoundError:
-        return {"text": "", "phu": []}
+def doc_master(ma: str, ban: int | None = None) -> dict:
+    """Master prompt + prompt phụ của bản `ban` (người học đang ghim); None = bản đã xuất bản mới nhất."""
+    return _doc_theo_ban(ma, "master", ban) or {"text": "", "phu": []}
 
 
-def doc_ngay(ma: str, so: int) -> dict | None:
-    try:
-        return json.loads(kho._doc(_p(ma, str(so))))
-    except FileNotFoundError:
-        return None
+def doc_ngay(ma: str, so: int, ban: int | None = None) -> dict | None:
+    return _doc_theo_ban(ma, str(so), ban)
 
 
 def ds_so_ngay(sp: dict) -> list[int]:
