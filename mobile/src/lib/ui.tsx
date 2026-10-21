@@ -2,7 +2,7 @@
 // Cùng khung với app AiiControl (aiicontrol/mobile/src/lib/ui.tsx): sửa một bên thì xem bên kia.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type ViewStyle,
+  ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type ViewStyle,
 } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { Image } from "expo-image";
@@ -297,6 +297,20 @@ export const Avt = ({ ten, mau, co = 44 }: { ten: string; mau: string; co?: numb
     <Chu kieu="b" mau={chuTren(mau)} co={co * 0.42}>{ten.trim().charAt(0).toUpperCase()}</Chu>
   </View>
 );
+
+/**
+ * Hỏi xác nhận trước một việc không hoàn tác được. iOS/Android: `Alert.alert` hai nút; WEB: `Alert.alert` của react-native-web không
+ * làm gì (nút bấm xong im lặng — Codex P1 #198 «Học lại từ đầu») ⇒ dùng `window.confirm`.
+ */
+export function hoiXacNhan(tieu: string, noi: string | undefined, nut: string, lam: () => void, nguy = false) {
+  if (Platform.OS === "web") {
+    if (typeof window !== "undefined" && window.confirm(noi ? `${tieu}
+
+${noi}` : tieu)) lam();
+    return;
+  }
+  Alert.alert(tieu, noi, [{ text: "Huỷ", style: "cancel" }, { text: nut, style: nguy ? "destructive" : "default", onPress: lam }]);
+}
 
 export const Nhan = ({ chu, loai = "ok" }: { chu: string; loai?: "ok" | "canh" | "loi" | "xam" }) => {
   const [n, c] = { ok: [M.chinhSoft, M.chinhDam], canh: [M.canhSoft, M.canh], loi: [M.loiSoft, M.loi], xam: [M.xamSoft, M.chu2] }[loai];

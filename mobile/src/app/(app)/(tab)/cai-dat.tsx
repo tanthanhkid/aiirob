@@ -1,11 +1,11 @@
 // Cài đặt: tài khoản, gói, liên kết, đăng xuất, xoá tài khoản.
-import { Alert, Linking, View } from "react-native";
+import { Linking, View } from "react-native";
 import { router } from "expo-router";
 import Constants from "expo-constants";
 import { goi, type Toi } from "@/lib/api";
 import { moChat, T } from "@/lib/ho-tro";
 import { usePhien } from "@/lib/phien";
-import { Chu, Dong, LoiThuLai, M, Man, Nhom, Nut, The, useTai } from "@/lib/ui";
+import { Chu, Dong, hoiXacNhan, LoiThuLai, M, Man, Nhom, Nut, The, useTai } from "@/lib/ui";
 
 export default function CaiDat() {
   const { cauHinh, dangXuat } = usePhien();
@@ -28,7 +28,7 @@ export default function CaiDat() {
         <Dong ic="khien" tieu="Quyền riêng tư" bam={() => Linking.openURL(`${web}/quyen-rieng-tu`)} />
         <Dong ic="dau_hoi" tieu="Zalo AiiLab" phu="0946 011 320" bam={() => Linking.openURL("https://zalo.me/0946011320")} cuoi />
       </The>
-      <Nut loai="vien" ic="thoat" chu="Đăng xuất" bam={() => Alert.alert("Đăng xuất khỏi máy này?", undefined, [{ text: "Huỷ", style: "cancel" }, { text: "Đăng xuất", onPress: dangXuat }])} />
+      <Nut loai="vien" ic="thoat" chu="Đăng xuất" bam={() => hoiXacNhan("Đăng xuất khỏi máy này?", undefined, "Đăng xuất", dangXuat)} />
       <View style={{ height: 24 }} />
       <Nut loai="nguy" chu="Xoá tài khoản" bam={() => router.push("/xoa-tai-khoan")} />
       <Chu co={12} mau={M.chu3} style={{ textAlign: "center" }}>AiiRob {Constants.expoConfig?.version} · AiiLab</Chu>

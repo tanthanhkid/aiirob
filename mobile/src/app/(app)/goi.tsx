@@ -45,7 +45,12 @@ export default function GoiMan() {
   useEffect(() => () => { if (boNgang.current) khiBoNgangGoi(); }, []);
   if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} matMang={matMang} /> : <DangTai />}</Man>;
   const ky = [{ soThang: 1, ten: "1 tháng", gia: d.giaApp.thang }, { soThang: 12, ten: "1 năm", gia: d.giaApp.nam }];
-  const tt = d.gd ? trangThai(d.gd) : null;
+  const tt0 = d.gd ? trangThai(d.gd) : null;
+  // Codex P1 #179: hạn «gói nhà mình» là hạn XA NHẤT (gồm cả gói cũ theo từng con) — có con không còn Premium (gói cũ của con đó hết,
+  // hoặc vượt bậc App Store) thì đừng hiện như cả nhà còn hạn: nói rõ bao nhiêu con, và ai chưa có.
+  const thieu = d.con.filter((c) => c.coPremium === false);
+  const tt: [string, "ok" | "canh" | "loi" | "xam"] | null = tt0 && tt0[1] === "ok" && thieu.length
+    ? [`Còn hạn cho ${d.con.length - thieu.length}/${d.con.length} con`, "canh"] : tt0;
   // iOS: chỉ mua bằng IAP (Apple 3.1.1). IAP chưa bật hoặc nhà quá bậc con bán trong app → «Sắp có», không nút, không link web.
   const kyIos = ky.flatMap((g) => {
     const pid = g.soThang === 12 ? d.sanPham?.nam : d.sanPham?.thang;
@@ -69,6 +74,9 @@ export default function GoiMan() {
             <TinhTrang lv="trong-loi" so={`Gói cho ${d.gd.bacApple} con`}
               chu={`Nhà mình có ${d.con.length} con, gói App Store đang dùng cho tối đa ${d.gd.bacApple} con${
                 d.con.some((c) => c.coPremium === false) ? ` — ${d.con.filter((c) => c.coPremium === false).map((c) => c.ten).join(", ")} chưa có Premium` : ""}. Mua gói ${d.con.length} con bên dưới để cả nhà cùng học.`} />
+          ) : thieu.length && tt0?.[1] === "ok" ? (
+            <TinhTrang lv="trong-loi" so="Chưa có Premium"
+              chu={`${thieu.map((c) => c.ten).join(", ")} chưa có Premium — gói cũ theo từng con đã hết hạn. Gia hạn gói gia đình bên dưới để cả nhà cùng học.`} />
           ) : null}
           <Nhom tieu="Bảng giá" />
           {iosMua && MuaIos ? <MuaIos ky={kyIos} web={cauHinh?.web ?? ""} xong={tai} /> : ios ? (

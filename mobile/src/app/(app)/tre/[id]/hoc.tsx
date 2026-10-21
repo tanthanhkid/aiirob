@@ -2,13 +2,13 @@
 // gói giáo trình (trò chuyện với Rob rồi bấm xong buổi). Máy chủ chấm (hoc_app.py, không gọi AI), đáp án không về máy.
 // Mascot đổi tư thế theo việc đang làm: dạy = hoc/chi, đúng = xong/sao, sai = trong-loi/nghi, chờ = cho, trống = ngu.
 import { useState, type ReactNode } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { goi, type Buoc, type BuocKienThuc, type BuocNoi, type Hoc, type KetQua } from "@/lib/api";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { khiVui } from "@/lib/ho-tro";
-import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, Rob, The, useDemLen, useLam, LoiThuLai, useTai, type LinhVat , dauThangSau, moc } from "@/lib/ui";
+import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, Rob, The, useDemLen, useLam, LoiThuLai, useTai, type LinhVat , dauThangSau, moc, hoiXacNhan } from "@/lib/ui";
 
 const cung = (a: Buoc | null, b: Buoc | null) => !!a && !!b && a.nodeId === b.nodeId && a.viTri === b.viTri;
 
@@ -48,9 +48,8 @@ export default function HocNgay() {
     setKe(null);
     await tai();
   });
-  const hocLai = () => Alert.alert("Học lại khoá này từ đầu?", "Con quay về ngày 1 của khoá. Lịch sử học và điểm thưởng vẫn giữ nguyên.", [
-    { text: "Huỷ", style: "cancel" }, { text: "Học lại từ đầu", onPress: () => { hocLaiThat(); } },
-  ]);
+  const hocLai = () => hoiXacNhan("Học lại khoá này từ đầu?", "Con quay về ngày 1 của khoá. Lịch sử học và điểm thưởng vẫn giữ nguyên.",
+    "Học lại từ đầu", () => { hocLaiThat(); });
 
   const tieu = d?.con.ten ? `${d.con.ten} học` : "Học";
   if (!d) {
