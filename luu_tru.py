@@ -197,9 +197,10 @@ def _don_het_han():
 
 def _doc_dem(khoa: str):
     p = _p_dem(khoa)
-    if not p.exists():
+    try:
+        v = json.loads(p.read_text())
+    except FileNotFoundError:                             # chưa có, hoặc request khác vừa gỡ (bo_tam) giữa chừng
         return None
-    v = json.loads(p.read_text())
     if v["het"] < time.time():
         p.unlink(missing_ok=True)
         return None
@@ -210,12 +211,24 @@ def dat_neu_chua(khoa: str, ttl: int) -> bool:
     """SET NX có hạn: True nếu khoá chưa từng có. Mã OAuth chỉ đổi được một lần nhờ nó."""
     if che_do() == "redis":
         return redis().lenh("SET", "he:" + khoa, "1", "NX", "EX", ttl) == "OK"
-    if _doc_dem(khoa):
-        return False
+    # Kho kiểu file cũng phải NGUYÊN TỬ (thu_tien._khoa dựa vào nó): ghi đủ nội dung vào tệp tạm rồi os.link — link thất bại nếu
+    # tên đã có, nên hai luồng cùng lúc đúng một bên thắng, và bên đọc không bao giờ thấy tệp ghi dở. Hết hạn ⇒ gỡ rồi thử lại.
     _don_het_han()
     _TEP_DEM.mkdir(parents=True, exist_ok=True)
-    _p_dem(khoa).write_text(json.dumps({"v": 1, "het": time.time() + ttl}))
-    return True
+    p = _p_dem(khoa)
+    tam = p.with_name(f".{p.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tam.write_text(json.dumps({"v": 1, "het": time.time() + ttl}))
+    try:
+        for _ in range(2):
+            try:
+                os.link(tam, p)
+                return True
+            except FileExistsError:
+                if _doc_dem(khoa):                        # còn hạn ⇒ người khác đang giữ; hết hạn thì _doc_dem đã gỡ
+                    return False
+        return False
+    finally:
+        tam.unlink(missing_ok=True)
 
 
 def ghi_tam(khoa: str, gt: str, ttl: int):

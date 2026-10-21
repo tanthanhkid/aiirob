@@ -522,3 +522,34 @@ def test_dang_co_khoa_thi_bao_ban_khong_ghi_de(app_tt, monkeypatch):
     luu_tru.bo_tam(f"tt_khoa:goi:{chu}")
     assert tt.cong_han(chu, 1, nguon="quan_tri")["lich_su"][-1]["nguon"] == "quan_tri"
     assert tt.ap_vao_don(tt.doc_gd(_gd(41, 100_000, don["ma"])), don)["ket_qua"] == "khop"   # khoá đã nhả ⇒ chạy bình thường
+
+
+def test_song_song_nhieu_giao_dich_cung_don_va_nhieu_don_cung_gia_dinh(app_tt):
+    """Race THẬT bằng luồng: 6 lần chuyển khác id cùng một đơn + 4 đơn khác của cùng gia đình, tới cùng lúc.
+    Không mất lần trả nào (da_nhan đủ), đơn đầu kích hoạt một lần, mỗi đơn cộng hạn đúng một lần, không lần nào lỗi."""
+    _dn, chu, (na,) = _phu_huynh(con=("Na",))
+    _bat()
+    don = tt.tao_don(chu, 3)                              # 270.000 đ = 6 x 45.000
+    khac = [tt.tao_don(chu, 1) for _ in range(4)]
+    viec = [tt.doc_gd(_gd(500 + i, 45_000, don["ma"])) for i in range(6)]
+    viec += [tt.doc_gd(_gd(600 + i, 100_000, d["ma"])) for i, d in enumerate(khac)]
+    kq, loi = [], []
+    rao = threading.Barrier(len(viec))
+
+    def chay_mot(g):
+        try:
+            rao.wait()
+            kq.append(tt.nhan_gd(dict(g))["ket_qua"])
+        except Exception as e:                            # noqa: BLE001
+            loi.append(repr(e))
+    ts = [threading.Thread(target=chay_mot, args=(g,)) for g in viec]
+    for x in ts:
+        x.start()
+    for x in ts:
+        x.join()
+    assert not loi, loi
+    d = tt.doc_don(don["ma"])
+    assert d["da_nhan"] == 270_000 and sorted(d["gd"]) == list(range(500, 506)) and d["trang_thai"] == "da_tra"
+    assert kq.count("khop") == 5 and kq.count("thieu") == 5, kq
+    nguon = sorted(x["nguon"] for x in tt.doc_goi(chu)["lich_su"])
+    assert nguon == sorted(f"don:{x['ma']}" for x in [don, *khac]), nguon
