@@ -10,6 +10,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "vn.aiilab.aiirob",
       "buildNumber": "3",
+      "usesAppleSignIn": true,
       "config": {
         "usesNonExemptEncryption": false
       }
@@ -31,6 +32,7 @@
       "expo-router",
       "expo-secure-store",
       "expo-web-browser",
+      "expo-apple-authentication",
       "expo-image",
       "expo-font",
       "expo-iap"

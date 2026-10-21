@@ -58,7 +58,7 @@ IAP: `docs/IAP-APPLE.md`. Hồ sơ nộp kho ChatGPT là việc khác (vault `Ai
 | Liên hệ — Tên | Có (tên phụ huynh; tên gọi các con do phụ huynh nhập) | Chức năng app | Có |
 | Liên hệ — Email | Có (đăng nhập / Google / Facebook) | Chức năng app | Có |
 | Liên hệ — Số điện thoại | Có nếu đăng ký bằng SĐT | Chức năng app | Có |
-| Định danh — User ID | Có (ID tài khoản, mã liên kết Google/Facebook) | Chức năng app | Có |
+| Định danh — User ID | Có (ID tài khoản, mã liên kết Apple/Google/Facebook) | Chức năng app | Có |
 | Nội dung người dùng — Khác | Có: câu trả lời bài tập, tối đa 60 tin hỏi gia sư Rob mỗi khoá, tin nhắn chat Hỗ trợ | Chức năng app | Có |
 | Mua hàng — Lịch sử mua | Có (giao dịch App Store: mã giao dịch, hạn gói; chuyển khoản web SePay) | Chức năng app | Có |
 | Dữ liệu sử dụng — Tương tác sản phẩm | Có (tiến độ học, ngày học, điểm thưởng) | Chức năng app; cá nhân hoá (gợi ý bài, nhận xét tuần) | Có |
@@ -87,7 +87,7 @@ Nguồn: trang `/quyen-rieng-tu` (`trang_phu.QUYEN_RIENG_TU`).
 ## TestFlight — «What to Test»
 
 > Bản thử AiiRob cho phụ huynh. Nhờ thử:
-> 1. Đăng ký bằng email/SĐT (hoặc Google/Facebook), thêm 1–2 con, chọn khoá cho từng con.
+> 1. Đăng ký bằng email/SĐT (hoặc Apple/Google/Facebook), thêm 1–2 con, chọn khoá cho từng con.
 > 2. Tab Học → chạm tên con → làm vài câu; xem chấm điểm, điểm thưởng, thanh tiến độ.
 > 3. Bấm «Hỏi Rob» hỏi một câu về bài đang học; xem số lượt còn lại.
 > 4. Hồ sơ con: xem ngày đang học, đổi khoá, nhập mã lớp (nếu có).
@@ -112,9 +112,15 @@ Nguồn: trang `/quyen-rieng-tu` (`trang_phu.QUYEN_RIENG_TU`).
 - [ ] Tạo app trên App Store Connect, sản phẩm IAP + bậc giá (`docs/IAP-APPLE.md`), URL Notifications V2.
 - [ ] Bật `IAP_IOS=1` + công tắc thu tiền trên PROD khi muốn bán; chưa bật thì app miễn phí.
 - [ ] Ảnh chụp màn hình (bảng trên).
-- [ ] **Guideline 4.8 (Login Services)**: app có đăng nhập Google/Facebook (`dang_nhap_mxh.py`, `mobile/src/lib/phien.tsx`) nhưng **chưa có
-  Sign in with Apple** — Apple đòi kèm một cách đăng nhập tương đương bảo vệ quyền riêng tư. Đề xuất thêm Sign in with Apple trước khi
-  nộp (cùng áp cho AiiControl) — cần master quyết.
+- [x] **Guideline 4.8 (Login Services)**: đã có **Sign in with Apple** trong app iOS (nút «Tiếp tục với Apple» đứng đầu,
+  `mobile/src/lib/dang-nhap-apple.tsx`). Máy chủ (`dang_nhap_apple.py`, `POST /api/m/oauth/apple`) kiểm identity token bằng khoá công
+  khai của Apple (JWKS `https://appleid.apple.com/auth/keys`): chữ ký RS256, `iss`, `aud` = `vn.aiilab.aiirob`, `exp`/`iat`, `nonce`
+  (SHA-256 của nonce app sinh, mỗi nonce dùng một lần). Không cần khoá/secret nào. Liên kết qua `kho.dang_nhap_mxh("apple", …)` — cùng
+  luật gộp email đã xác minh như Google/Facebook; không chia sẻ email thì tài khoản khoá «ap.<id>». Email ẩn danh
+  `@privaterelay.appleid.com`: muốn gửi thư tới đó phải đăng ký tên miền gửi thư ở Sign in with Apple for Email Communication.
+- [ ] Bật capability **Sign in with Apple** cho App ID `vn.aiilab.aiirob` trên Apple Developer — Thanh làm (`app.json` đã có `usesAppleSignIn`).
+- [ ] Thu hồi token Apple (/auth/revoke) — làm nếu reviewer đòi, cần khoá Sign in with Apple do master tạo. (5.1.1(v): xoá tài khoản đã xoá
+  liên kết Apple trong AiiRob; AiiRob không giữ refresh token nào của Apple.)
 
 ## Build bằng EAS (`mobile/eas.json`)
 

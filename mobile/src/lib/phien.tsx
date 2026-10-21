@@ -15,6 +15,8 @@ type Phien = {
   dangNhap: (dinhDanh: string, mk: string) => Promise<PhienMoi>;
   dangKy: (ten: string, dinhDanh: string, mk: string) => Promise<PhienMoi>;
   mxh: (nen: "google" | "facebook") => Promise<PhienMoi | null>;
+  /** Sign in with Apple: identity token + nonce gốc (lib/dang-nhap-apple.tsx); máy chủ tự kiểm token. */
+  apple: (identityToken: string, nonce: string, ten: string) => Promise<PhienMoi>;
   dangXuat: () => Promise<void>;
   xoaKhoiMay: () => Promise<void>;
 };
@@ -80,6 +82,7 @@ export function PhienProvider({ children }: { children: ReactNode }) {
 
   const v: Phien = {
     san, ph, cauHinh, mxh, matMangLucMo, thuLaiMo: napPhien,
+    apple: async (identityToken, nonce, ten) => nhan(await goi<PhienMoi>("oauth/apple", { identityToken, nonce, ten })),
     dangNhap: async (dinhDanh, mk) => nhan(await goi<PhienMoi>("dang-nhap", { dinhDanh, mk })),
     dangKy: async (ten, dinhDanh, mk) => nhan(await goi<PhienMoi>("dang-ky", { ten, dinhDanh, mk })),
     dangXuat: async () => {

@@ -119,7 +119,7 @@ def _cau_hinh() -> dict:
     import thu_tien as tt
     import ai_danh_gia
     import gia_su
-    return {"oauth": dang_nhap_mxh.ds_bat(), "thuTien": tt.dang_thu(), "web": oauth.goc(), "mcp": oauth.goc() + "/mcp",
+    return {"oauth": dang_nhap_mxh.ds_bat(), "apple": True, "thuTien": tt.dang_thu(), "web": oauth.goc(), "mcp": oauth.goc() + "/mcp",
             "aiDanhGia": ai_danh_gia.bat(), "giaSu": {"bat": True, "giaLap": gia_su.gia_lap()}}
 
 
@@ -146,6 +146,18 @@ async def _dang_ky(req: Request, b: dict) -> JSONResponse:
     if not tk:
         raise Loi("dang_ky_loi", ly_do, 429 if "quá nhiều" in ly_do else 400)
     return _json(_phien(tk, True))
+
+
+async def _oauth_apple(b: dict) -> JSONResponse:
+    """Sign in with Apple (iOS): identity token + nonce gốc; máy chủ tự kiểm bằng JWKS công khai của Apple."""
+    import dang_nhap_apple
+    try:
+        tk, moi = dang_nhap_apple.dang_nhap(_s(b, "identityToken")[:4000], _s(b, "nonce")[:200], _s(b, "ten")[:40])
+    except ValueError as e:                                   # gồm LoiApple
+        raise Loi("apple", str(e), 401)
+    if tk.get("trang_thai") != "hoat_dong":
+        raise Loi("bi_khoa", "Tài khoản đang bị khoá.", 403)
+    return _json(_phien(tk, moi))
 
 
 async def _oauth_doi(b: dict) -> JSONResponse:
@@ -348,6 +360,8 @@ async def api(req: Request):
             return await _dang_ky(req, await _body(req))
         if p == ["oauth", "doi"] and post:
             return await _oauth_doi(await _body(req))
+        if p == ["oauth", "apple"] and post:
+            return await _oauth_apple(await _body(req))
         # --- cần đăng nhập
         ai = _xac_thuc(req)
         if p == ["toi"] and get:
