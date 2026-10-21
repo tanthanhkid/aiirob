@@ -1413,7 +1413,7 @@
     else if (m.type === "kt_so_lieu") { if (m.ma === skMa) veKtSk(m); }
     else if (m.type === "lop_ds") { nhanLopDs(m); }
     else if (m.type === "tk_ds") { nhanTkDs(m); }
-    else if (m.type === "tt_ds") { nhanTt(m); }
+    else if (m.type === "tt_ds") { nhanTtDs(m); }
     else if (m.type === "kt_cho_duyet") { nhanChoDuyet(m); }
     else if (m.type === "kt_tham_dinh") { nhanThamDinh(m); }
     else if (m.type === "lop_hv") { lopUi.hv[m.ma] = m.ds || []; veLopHv(); }
@@ -1730,7 +1730,8 @@
   var TEN_TT_CB = { moi: "Mới", da_xu_ly: "Đã xử lý" };
   /** n02 -> «nút 2»; mã gốc nằm trong tooltip. Không giống dạng nXX thì giữ nguyên. */
   // Tiến độ đếm theo NGÀY (góp ý Khang 17/10): server gửi ngay/so_ngay (ngay_hoc.py) — gói: ngày; luyện nói: buổi; kiến thức: phần
-  function ngayH(x) { return x && x.so_ngay ? "ngày " + (x.ngay || 1) + "/" + x.so_ngay : "ngày " + (((x && x.nut_i) || 0) + 1); }
+  // Tiến độ «ngày N/M» — khác ngayH(t) (ngày giờ) bên dưới; trùng tên thì bản sau đè, bảng Tiến độ hiện sai (cùng lỗi #173).
+  function ngayTdH(x) { return x && x.so_ngay ? "ngày " + (x.ngay || 1) + "/" + x.so_ngay : "ngày " + (((x && x.nut_i) || 0) + 1); }
   function soNgayH(d) { return (d.so_ngay != null ? d.so_ngay : (d.so_nut || 0)) + " ngày"; }
   function tenNut(id) { var k = /^n0*(\d+)$/i.exec(String(id || "")); return k ? "câu " + k[1] : String(id || "?"); }
   function chipNutH(id) { return '<span class="ma" title="Mã: ' + esc(id) + '">' + esc(tenNut(id)) + "</span>"; }
@@ -1990,7 +1991,7 @@
         + "<td>" + (thu ? "<span class='nh np tron'>Học thử</span>" : d.ban ? (cu
             ? "<b>" + d.ban + "</b> <span class='nh dg tron'>mới: " + d.ban_moi + "</span>"
             : String(d.ban)) : "—") + "</td>"
-        + "<td>" + (d.xong ? "<span class='nh xb'>đã xong</span>" : ngayH(d)) + "</td><td>" + d.so_luot + "</td>"
+        + "<td>" + (d.xong ? "<span class='nh xb'>đã xong</span>" : ngayTdH(d)) + "</td><td>" + d.so_luot + "</td>"
         + "<td>" + (d.diem ? "<b>" + d.diem.tong + "/100</b> "
             + (d.diem.dat ? "<span class='nh xb'>đạt</span>" : "<span class='nh dg'>chưa đạt</span>")
             + (d.diem.nhan_xet ? "<br>" + ctCat(d.diem.nhan_xet) : "") : "—") + "</td>"
@@ -2168,7 +2169,7 @@
       });
       var td = (d.tien_do || []).map(function (t) {
         var n = (tenSp[t.san_pham] || {}).so_nut || 0;
-        return '<div><span class="ma">' + esc(t.san_pham) + "</span> " + (t.xong ? "xong" : ngayH(t)) + "</div>";
+        return '<div><span class="ma">' + esc(t.san_pham) + "</span> " + (t.xong ? "xong" : ngayTdH(t)) + "</div>";
       }).join("") || '<span class="mo">chưa học</span>';
       h += '<tr data-dong="' + esc(d.id) + '"' + (mo ? "" : ' class="hv-khoa"') + "><td><b>" + esc(d.ten) + "</b>"
         + (d.ghi_chu ? '<div class="mo">' + esc(d.ghi_chu) + "</div>" : "")
@@ -4560,7 +4561,7 @@
       var o = tao("div"), cuoi = "";
       (h.khoa || []).forEach(function (x) {
         var d = tao("div", "quyen-dong");
-        them(d, tao("span", "ma", x.ma), x.xong ? nhanNh("xong", "xb tron") : tao("span", "", ngayH(x)));
+        them(d, tao("span", "ma", x.ma), x.xong ? nhanNh("xong", "xb tron") : tao("span", "", ngayTdH(x)));
         if (x.diem_kiem_tong) d.appendChild(tao("span", "mo", "· điểm kiểm " + x.diem_kiem_dat + "/" + x.diem_kiem_tong));
         o.appendChild(d);
         if (x.lan_cuoi && x.lan_cuoi > cuoi) cuoi = x.lan_cuoi;
@@ -5163,7 +5164,8 @@
                 khong_khop: ["không khớp", "hg"], bo_qua: ["tiền ra", "np"], da_xu_ly: ["đã xử lý", "np"] };
   function ttTien(n) { return (Number(n) || 0).toLocaleString("vi-VN") + " đ"; }
   function ttNgay(s) { return s ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4) : "—"; }
-  function nhanTt(m) {
+  // Tên riêng: trùng «nhanTt» (nhãn trạng thái khoá) thì khai báo sau đè khai báo trước ⇒ tab Nội dung hiện «undefined» (#173).
+  function nhanTtDs(m) {
     ttUi.m = m;
     if (m.text) bao(m.text, "ok");
     var c = m.cau_hinh || {};
