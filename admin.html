@@ -1042,7 +1042,7 @@
           <div class="hang" style="margin-top:var(--s3)"><button class="chinh" id="bTaoTk">Tạo tài khoản</button></div>
         </div>
         <div class="the">
-          <div class="the-dau"><h3>Danh sách tài khoản</h3><span class="gian"></span><button class="nho" id="bLamMoiTk">Làm mới</button></div>
+          <div class="the-dau"><h3>Danh sách tài khoản</h3><span class="gian"></span><button class="nho" id="bDonTk" title="Xoá tài khoản bị hỏng giữa chừng: làm tiếp phần còn lại">Dọn xoá dở</button><button class="nho" id="bLamMoiTk">Làm mới</button></div>
           <div id="bangTk"></div>
         </div>
       </div>
@@ -5027,6 +5027,7 @@
   });
   Array.prototype.forEach.call(document.getElementsByName("tkVai"), function (r) { r.onchange = veTk; });
   $("bLamMoiTk").onclick = function () { guiWs({ type: "tk_ds" }); };
+  $("bDonTk").onclick = function () { guiWs({ type: "tk_don_do" }); };   // kho.don_tai_khoan_do — xoá tài khoản hỏng giữa chừng
   $("tTk").onclick = function () { doiTab("tk"); };
 
   // ---------- điều hướng ----------

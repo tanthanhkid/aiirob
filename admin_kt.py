@@ -30,6 +30,7 @@ nói) trả lỗi. Từ #153 gỡ hẳn: máy chủ không gọi AI nào, biến
   tk_tao {ten_dang_nhap, mat_khau, vai, ten, quyen?, noi_voi?} → tk_ds {…, text}   vai: phu_huynh | giao_vien
   tk_doi_mk {ten_dang_nhap, mat_khau}        → tk_ds {…, text}      đặt lại mật khẩu: mọi kết nối cũ chết
   tk_trang_thai {ten_dang_nhap, trang_thai}  → tk_ds {…, text}      hoat_dong | khoa
+  tk_don_do                                  → tk_ds {…, text}      dọn tài khoản xoá dở (kho.don_tai_khoan_do)
   trang_ds                                   → trang_ds {ds}        200 trang gần nhất
   trang_doc {id}                             → trang_doc {trang, trang_day_du}   bản đã điền để vẽ lại trong widget
   bao_loi_ds                                 → bao_loi_ds {ds}
@@ -118,6 +119,10 @@ async def _xu_ly_tk(a, m, loai):
                 return await a.gui({"type": "loi", "text": "Không có tài khoản này"})
             a.log("TAI_KHOAN", "đổi mật khẩu", ten_dn)
             return await _gui_tk(a, f"Đã đặt lại mật khẩu «{ten_dn}». Các kết nối cũ phải đăng nhập lại.")
+        if loai == "tk_don_do":
+            r = kho.don_tai_khoan_do()
+            a.log("TAI_KHOAN", "dọn xoá dở", len(r["xong_tk"]), len(r["xong_ban_ghi"]))
+            return await _gui_tk(a, f"Đã dọn tài khoản xoá dở: {len(r['xong_tk'])} tài khoản làm tiếp, {len(r['xong_ban_ghi'])} bản ghi chủ mồ côi.")
         if loai == "tk_trang_thai":
             d = kho.dat_trang_thai_tk(ten_dn, m.get("trang_thai") or "")
             if not d:

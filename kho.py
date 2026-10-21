@@ -1348,8 +1348,9 @@ def _chuyen_du_lieu(tu: str, den: str) -> int:
     return n
 
 
-def xoa_nguoi_hoc(hv: str) -> dict:
+def xoa_nguoi_hoc(hv: str, giu_ban_ghi: bool = False) -> dict:
     """Xoá HẲN một bản ghi người học/chủ tài khoản cùng mọi dữ liệu khoá theo ID (và các hồ sơ con của nó).
+    `giu_ban_ghi`: xoá hết dữ liệu nhưng CHƯA xoá `hoc_vien/<hv>` (xoa_tk_ph xoá nó sau cùng, sau tài khoản đăng nhập).
     → {"id", "ten", "tep": số tệp đã xoá, "con": [...]}. Không đụng tài khoản đăng nhập (nơi gọi tự quyết)."""
     d = doc_hv(hv) or {"id": hv}
     con = [xoa_nguoi_hoc(i) for i in (d.get("ho_so") or []) if (doc_hv(i) or {}).get("chu") == hv]
@@ -1359,8 +1360,25 @@ def xoa_nguoi_hoc(hv: str) -> dict:
     if d.get("ma"):
         n += bool(_xoa(_p_mm(d["ma"])))
     n += bool(_xoa(_p_ob(f"hv:{hv}")))
-    n += bool(_xoa(_p_hv(hv)))
+    if not giu_ban_ghi:
+        n += bool(_xoa(_p_hv(hv)))
     return {"id": hv, "ten": d.get("ten", ""), "tep": n, "con": con}
+
+
+def _p_lop_tra(con: str, ma_lop: str) -> pathlib.Path:
+    return DU_LIEU / "lop_tra" / f"{an_toan(con)}__{chuan_ma(ma_lop)}.json"
+
+
+def _tra_cho_lop(con: str, ma_lop: str):
+    """Trả MỘT chỗ ngồi của lớp khi xoá con — đúng một lần cho mỗi (con, lớp) nhờ dấu ghi `ghi_neu_chua` (master #213 điểm 3: xoá dở
+    rồi thử lại từng trả chỗ hai lần). Dấu xoá sau khi con đã xoá xong (`_bo_dau_lop_tra`)."""
+    if doc_lop(ma_lop) and luu_tru.ghi_neu_chua(_p_lop_tra(con, ma_lop), DU_LIEU, json.dumps({"luc": bay_gio()})):
+        luu_tru.giam(f"lop_cho:{chuan_ma(ma_lop)}")
+
+
+def _bo_dau_lop_tra(con: str, lop: list):
+    for m in lop or []:
+        _xoa(_p_lop_tra(con, m))
 
 
 def xoa_tk_ph(chu: str) -> dict:
@@ -1372,8 +1390,13 @@ def xoa_tk_ph(chu: str) -> dict:
     Token/cookie cũ chết ngay: `oauth.tk_con_hieu_luc` không thấy tài khoản. Đi qua `luu_tru` nên chạy cả Redis lẫn tệp.
     → {"id", "con": số con, "tep": số tệp dữ liệu, "tk": số tài khoản}. Không có / không phải chủ ⇒ ValueError."""
     d = doc_hv(chu)
-    if not d or d.get("chu"):
+    if d and d.get("chu"):
         raise ValueError("Không có tài khoản phụ huynh này")
+    if not d:
+        # Bản ghi chủ đã mất mà còn tài khoản đăng nhập trỏ vào (xoá dở ở bước cuối — master #213 điểm 1): làm tiếp phần còn lại.
+        if not _tk_tro_vao(chu):
+            raise ValueError("Không có tài khoản phụ huynh này")
+        d = {"id": chu}
     with voi_ai(he_thong()):
         con = [h for h in (doc_hv(i) for i in (d.get("ho_so") or [])) if h and h.get("chu") == chu]
         bo = {chu} | {h["id"] for h in con}
@@ -1394,20 +1417,15 @@ def xoa_tk_ph(chu: str) -> dict:
                 _ghi_json_list(p, [t for t in ds if an_toan(t.get("id", "")) != q.stem])
         n += bool(__import__("ho_tro").xoa_cua(chu))   # hội thoại chat hỗ trợ
         n += __import__("iap_apple").xoa_cua(chu)     # gói App Store + gỡ liên kết Apple ID (dùng lại được cho tài khoản mới)
-        for h in con:                                  # từng con: trả chỗ ngồi lớp NGAY TRƯỚC khi xoá chính con đó — thử lại không trả hai lần
+        for h in con:                                  # từng con: trả chỗ lớp (một lần / cặp con–lớp) rồi xoá con
             for m in h.get("lop") or []:
-                if doc_lop(m):
-                    luu_tru.giam(f"lop_cho:{chuan_ma(m)}")
+                _tra_cho_lop(h["id"], m)
             n += xoa_nguoi_hoc(h["id"])["tep"]
-        n += xoa_nguoi_hoc(chu)["tep"]                 # bản ghi chủ (con đã xoá ở trên nên không lặp)
-        tk_cua = []
-        for q, noi in _doc_het(DU_LIEU / "tai_khoan"):
-            try:
-                tk = json.loads(noi)
-            except Exception:
-                continue
-            if tk.get("hv") == chu:
-                tk_cua.append((q, tk))
+            _bo_dau_lop_tra(h["id"], h.get("lop"))
+        # Dữ liệu của chủ xoá hết nhưng GIỮ bản ghi chủ tới sau cùng: tài khoản đăng nhập xoá trước nó, nên hỏng ở bước tài khoản thì token
+        # vẫn còn hiệu lực (bản ghi chủ còn) để bấm xoá lại; hỏng ở bước cuối thì còn mỗi bản ghi chủ, quản trị dọn bằng `don_tai_khoan_do`.
+        n += xoa_nguoi_hoc(chu, giu_ban_ghi=True)["tep"]
+        tk_cua = _tk_tro_vao(chu)
         ten_tk = {tk.get("ten_dang_nhap") for _q, tk in tk_cua}
         for q, tk in tk_cua:
             for nha, sub in (tk.get("lien_ket") or {}).items():
@@ -1424,7 +1442,50 @@ def xoa_tk_ph(chu: str) -> dict:
                     f(tk.get("ten_dang_nhap", ""))
                 except Exception:
                     pass
+        n += bool(_xoa(_p_hv(chu)))                    # bản ghi chủ: SAU CÙNG
     return {"id": chu, "con": len(con), "tep": n, "tk": len(tk_cua)}
+
+
+def _tk_tro_vao(chu: str) -> list[tuple[pathlib.Path, dict]]:
+    """Mọi tài khoản đăng nhập trỏ vào `chu` (kể cả bản cất «chua-xac-minh.»)."""
+    out = []
+    for q, noi in _doc_het(DU_LIEU / "tai_khoan"):
+        try:
+            tk = json.loads(noi or "")
+        except ValueError:
+            continue
+        if isinstance(tk, dict) and tk.get("hv") == chu:
+            out.append((q, tk))
+    return out
+
+
+def don_tai_khoan_do() -> dict:
+    """/admin «Dọn tài khoản xoá dở»: (1) tài khoản phụ huynh còn đó mà bản ghi chủ đã mất ⇒ xoa_tk_ph làm tiếp; (2) bản ghi chủ phụ huynh
+    (không `chu`, không phải học thử «thu-») không còn tài khoản đăng nhập nào ⇒ xoá nốt (xoá dở ở bước cuối). → {xong_tk, xong_ban_ghi}."""
+    with voi_ai(he_thong()):
+        tk_ds = []
+        for _q, noi in _doc_het(DU_LIEU / "tai_khoan"):
+            try:
+                tk = json.loads(noi or "")
+            except ValueError:
+                continue
+            if isinstance(tk, dict) and tk.get("vai") == "phu_huynh" and tk.get("hv"):
+                tk_ds.append(tk["hv"])
+        co_tk = set(tk_ds)
+        xong_tk = sorted({hv for hv in tk_ds if not doc_hv(hv)})
+        for hv in xong_tk:
+            xoa_tk_ph(hv)
+        xong_bg = []
+        for q, noi in _doc_het(DU_LIEU / "hoc_vien"):
+            try:
+                h = json.loads(noi or "")
+            except ValueError:
+                continue
+            hv = h.get("id") if isinstance(h, dict) else None
+            if hv and la_phu_huynh(h) and hv not in co_tk and not any(doc_hv(i) for i in h.get("ho_so") or []):
+                _xoa(_p_hv(hv))
+                xong_bg.append(hv)
+    return {"xong_tk": xong_tk, "xong_ban_ghi": xong_bg}
 
 
 def chuyen_hv_thanh_ph(hv: str) -> dict | None:
@@ -2291,10 +2352,14 @@ def cat_tk_chua_xac_minh(khoa: str, tk: dict, ly_do: str) -> str:
     ts = re.sub(r"\D", "", tk.get("tao_luc") or "")[:14] or re.sub(r"\D", "", bay_gio())[:14]
     moi = f"{TIEN_TO_CAT}{khoa}.{ts}." + re.sub(r"[^a-z0-9]", "", str(tk.get("hv") or "").lower())[-8:]
     cat = {**tk, "ten_dang_nhap": moi, "trang_thai": "khoa", "khoa_goc": khoa, "cat_luc": bay_gio(), "cat_ly_do": ly_do}
-    if not luu_tru.ghi_neu_chua(_p_tk(moi), DU_LIEU, json.dumps(cat, ensure_ascii=False, indent=1)):
-        # Lượt song song đã cất rồi — và có thể đã tạo tài khoản ĐÃ XÁC MINH ở khoá email. Không xoá gì nữa (Codex P1 #171: xoá
-        # vô điều kiện ở đây từng xoá mất tài khoản vừa tạo, liên kết của nhà cung cấp kia trỏ vào khoảng trống).
-        return moi
+    moi_cat = luu_tru.ghi_neu_chua(_p_tk(moi), DU_LIEU, json.dumps(cat, ensure_ascii=False, indent=1))
+    if not moi_cat:
+        # Bản cất đã có: hoặc lượt song song đã cất xong (và có thể đã tạo tài khoản ĐÃ XÁC MINH ở khoá email — Codex P1 #171: xoá vô
+        # điều kiện ở đây từng xoá mất nó), hoặc lần trước chết giữa chừng. Khoá email VẪN là đúng bản chưa xác minh đó ⇒ cất dở, làm
+        # tiếp (Codex #213: không thì người chủ email thật bị kẹt mãi «có lượt đăng ký khác»); đã đổi chủ ⇒ không đụng.
+        hien = doc_tk(khoa)
+        if not (hien and hien.get("hv") == tk.get("hv") and hien.get("email_xac_minh") is not True):
+            return moi
     for nha, sub in (tk.get("lien_ket") or {}).items():
         p = _p_lien_ket(nha, sub)
         try:
@@ -2310,6 +2375,8 @@ def cat_tk_chua_xac_minh(khoa: str, tk: dict, ly_do: str) -> str:
             f(khoa)
         except Exception:
             pass
+    if not moi_cat:
+        return moi                                     # cảnh báo đã ghi ở lần cất đầu
     with voi_ai(he_thong()):
         so_con = len(ds_ho_so(tk.get("hv", ""))) if tk.get("hv") else 0
     them_canh_bao("tk_chua_xac_minh", "Cất tài khoản email chưa xác minh",
