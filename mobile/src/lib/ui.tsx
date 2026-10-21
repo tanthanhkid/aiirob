@@ -23,7 +23,7 @@ export const M = {
   nen: "#FFF9F1", the: "#FFFFFF", vien: "#E9EAF0", vien2: "#D5D8E1", chu: "#0B1F3B", chu2: "#475467", chu3: "#667085",
   chinh: "#6C5CE7", chinhDam: "#5443D6", chinhSoft: "#EEEAFE", chinhSang: "#8B7CF6",
   ok: "#1B8C69", okSoft: "#E9F8F2", okSang: "#20B486", coral: "#FF6B5F", teal: "#14B8A6", vang: "#FBBF24",
-  canh: "#A66508", canhSoft: "#FFF4E5", loi: "#D94D4D", loiSoft: "#FDECEC", lam: "#1D6FA5", lamSoft: "#E6F6FC", xamSoft: "#F2F1EE",
+  canh: "#A66508", canhSoft: "#FFF4E5", loi: "#C53A3A", loiSoft: "#FDECEC", lam: "#1D6FA5", lamSoft: "#E6F6FC", xamSoft: "#F2F1EE",
   troi: "#32B8E6",
   /** Viền ô nhập / ô tích / rãnh công tắc tắt: ≥ 3:1 trên trắng và trên nền kem (UI-FOUNDATIONS #9). `vien`/`vien2` chỉ cho đường kẻ trang trí. */
   vienO: "#868C9C",
