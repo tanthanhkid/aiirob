@@ -348,8 +348,34 @@ def doc_con_tro(hv: str, ma: str, ban: int) -> int:
         return 0
 
 
-def ghi_con_tro(hv: str, ma: str, ban: int, i: int):
-    _ghi_json(_p_con_tro(hv, ma), {"i": int(i), "ban": ban, "luc": bay_gio()})
+_GIU = object()
+
+
+def ghi_con_tro(hv: str, ma: str, ban: int, i: int, ke=_GIU):
+    """`ke` = (số buổi, id nút KẾ TIẾP trong buổi) sau lần chấm đúng gần nhất — check_answer thiếu node_id dùng nó (Codex P1 #143:
+    không thì bỏ qua các nút không phải câu mới S1–S4, S6–S8). Không truyền `ke` thì giữ giá trị cũ (cùng bản); None = xoá."""
+    d = {"i": int(i), "ban": ban, "luc": bay_gio()}
+    if ke is _GIU:
+        ke = doc_buoi_ke(hv, ma, ban)
+    if ke:
+        d["ke"] = [int(ke[0]), str(ke[1])]
+    _ghi_json(_p_con_tro(hv, ma), d)
+
+
+def doc_buoi_ke(hv: str, ma: str, ban: int) -> tuple[int, str] | None:
+    """(số buổi, id nút kế tiếp) ghi bởi check_answer; None nếu không có / hết hạn / khác bản."""
+    p = _p_con_tro(hv, ma)
+    try:
+        if not _co(p):
+            return None
+        d = json.loads(_doc(p))
+        if d.get("ban") != ban or not d.get("ke"):
+            return None
+        if time.time() - time.mktime(time.strptime(d["luc"], "%Y-%m-%d %H:%M:%S")) > CON_TRO_HAN_GIO * 3600:
+            return None
+        return int(d["ke"][0]), str(d["ke"][1])
+    except Exception:
+        return None
 
 
 def xoa_con_tro(hv: str, ma: str) -> bool:

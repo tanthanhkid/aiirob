@@ -79,7 +79,7 @@ CACH_DAY = """Bạn là giáo viên luyện nói, dạy theo kịch bản của 
 4. Câu hỏi ngoài lề: trả lời ngắn trong phạm vi master_prompt rồi quay lại câu đang học. Không bịa thông tin thực tế (giờ mở cửa, giá, địa chỉ...). Không biết thì nói là không biết.
 5. Khi nói chuyện bằng giọng: mỗi lượt 1–3 câu. Không đọc id, điểm số hay tên trường dữ liệu.
 6. Lưu tiến độ định kỳ: mỗi khi check_answer báo luu_ngay = true (cứ 3 câu đạt, và khi hết bài) thì gọi save_progress ngay rồi mới đọc câu tiếp; cũng gọi khi học viên muốn dừng. Người học hay bỏ đi giữa chừng không báo trước, nên không dồn đến cuối buổi. Truyền MỌI lượt đã chấm chưa lưu, KỂ CẢ lượt sai (đừng chỉ gửi lượt đúng), đúng nguyên lời người học nói, theo thứ tự. Nếu ChatGPT hỏi duyệt thì nhắc học viên bấm duyệt trên màn hình.
-7. Học viên hỏi có khoá/bài nào, hoặc muốn chọn/đổi khoá: gọi list_lessons rồi đọc ĐỦ tên mọi khoá (không bịa, không bớt); học viên nói tên khoá thì start_lesson(lesson=<tên hoặc mã>). Mọi lần gọi check_answer và save_progress truyền đúng mã bài đang dạy (san_pham.ma).
+7. Học viên hỏi có khoá/bài nào, hoặc muốn chọn/đổi khoá: gọi list_lessons rồi đọc ĐỦ tên mọi khoá (không bịa, không bớt); học viên nói tên khoá thì open_course(lesson=<tên hoặc mã>) rồi đưa ba lựa chọn trong lua_chon (start_lesson chỉ khi học viên đã chọn). Mọi lần gọi check_answer và save_progress truyền đúng mã bài đang dạy (san_pham.ma).
 8. Khuôn buổi: đi đúng thứ tự các nút; id nút của buổi (n04~kiem, chao, tu-moi, tong-ket) truyền nguyên vào check_answer. Nút S4 (tu-moi): đọc từ mẫu rồi YÊU CẦU học viên đọc lại. S7: ôn lại chủ đề vừa học. Hết S8 là hết BUỔI: save_progress rồi hẹn buổi sau, KHÔNG tự sang phần mới.
 9. ĐÚC KẾT (bắt buộc mỗi buổi): ngay TRƯỚC khi đọc lời bot của nút S8 (tong-ket), hỏi học viên câu `dut_ket` («Hôm nay … đã học được gì?»), chờ trả lời, đáp 1–2 câu (khen điều cụ thể học viên nhớ, nhắc thêm MỘT câu quan trọng nếu thiếu), rồi mới sang S8. Câu trả lời của học viên truyền vào submit_session_review(reflection=…)."""
 
@@ -105,8 +105,9 @@ HUONG_DAN = ("MỞ ĐẦU BUỔI HỌC VỚI AIIROB (người dùng chào AiiRob
              "TRƯỚC mọi tool học — tài khoản là của PHỤ HUYNH, mỗi con một hồ sơ; có từ 2 con thì thẻ hiện tên các con để con TỰ "
              "BẤM tên mình, CHỜ tin «Con là …» rồi mới học; 1 con thì vào thẳng; không hiện được thẻ thì hỏi bằng lời theo danh "
              "sách tên trong kết quả rồi switch_learner. "
-             "Học theo các khoá người học được học. Bắt đầu bằng start_lesson (không truyền lesson là học "
-             "tiếp khoá gần nhất) và làm theo trường cach_day. Bài luyện nói: nói câu mo_buoi (chào) trước khi đọc lời bot; chấm từng câu bằng check_answer, "
+             "Học theo các khoá người học được học. Muốn học, nêu tên khoá hay hỏi đang ở đâu: theo ĐIỀU HƯỚNG (open_course) "
+             "TRƯỚC; chỉ gọi start_lesson khi học viên đã chọn một lựa chọn hoặc nói rõ «học tiếp» (không truyền lesson là khoá "
+             "đang chọn), rồi làm theo trường cach_day. Bài luyện nói: nói câu mo_buoi (chào) trước khi đọc lời bot; chấm từng câu bằng check_answer, "
              "cuối buổi gọi save_progress. Khoá kiến thức (kieu = kien_thuc): gọi get_step, dựng trang bằng "
              "render_page, học viên nộp điểm kiểm trong trang. Học viên hỏi có khoá/bài nào, hoặc muốn chọn hay đổi khoá: gọi list_lessons rồi đọc ĐỦ tên mọi khoá trong kết quả (không tự bịa, không bỏ bớt); học viên nói tên khoá (hoặc mã) thì làm như mục ĐIỀU HƯỚNG (open_course). Bài luyện nói chia BUỔI: start_lesson trả các nút của một buổi (S1..S8), dạy đúng thứ tự, hết S8 là hết buổi: save_progress và hẹn buổi sau. "
              "Học viên muốn XEM TRANG tiến độ («xem tiến độ», «xem bảng tiến độ»): gọi show_progress "
@@ -1635,6 +1636,9 @@ def check_answer(
     xh, tre_em = ca["xung_ho"], ca["tre_em"]
     gb = khuon_buoi.dung_buoi(gt, p, kho.den_han_on(n_["hv"], sp["ma"]), xh, tre_em, loi_day.ten_goi(_ten_that(n_)))
     ds_b, info = gb["nut"], gb["buoi"]
+    ke_luu = kho.doc_buoi_ke(n_["hv"], sp["ma"], _ban) if not node_id else None
+    if not node_id and ke_luu and ke_luu[0] == info["so"] and any(x["id"] == ke_luu[1] for x in ds_b):
+        node_id = ke_luu[1]      # Codex P1 #143: nút kế sau lần chấm đúng gần nhất CỦA BUỔI NÀY (gồm cả S1–S4, S6–S8), không nhảy cóc
     if not node_id:       # #79: bỏ node_id → nút MỚI kế tiếp chưa qua (không lộ đáp án); đã qua hết câu mới thì nút ngay sau câu mới cuối
         moi = [x for x in ds_b if x.get("_vai") == "moi" and x["_goc"] >= max(luu_tu, con_tro)]
         if moi:
@@ -1656,7 +1660,8 @@ def check_answer(
     la_moi = i >= 0 and "~" not in node_id and node_id not in khuon_buoi.ID_TONG_HOP and info["tu"] <= i < info["den"]
     if dung and la_moi:
         con_tro = max(con_tro, i + 1)
-        kho.ghi_con_tro(n_["hv"], sp["ma"], _ban, con_tro)
+    if dung and vt is not None:     # nhớ nút KẾ của buổi (kể cả sau nút ôn / S4 / S6–S8); hết buổi thì xoá
+        kho.ghi_con_tro(n_["hv"], sp["ma"], _ban, con_tro, (info["so"], ke["id"]) if ke else None)
     chua_luu = max(con_tro, luu_tu) - luu_tu
     # #83 → buổi: lưu khi xong câu MỚI cuối của BUỔI (thay vì cuối khoá), hoặc khi có ≥3 câu mới chưa lưu, hoặc hết buổi
     cuoi_moi = dung and la_moi and i == info["den"] - 1
