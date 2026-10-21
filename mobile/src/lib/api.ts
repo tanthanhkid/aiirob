@@ -63,7 +63,11 @@ export type Con = {
   id: string; ten: string; lop: { ma: string; ten: string }[]; chon: string | null; hien: Khoa | null; khoa: Khoa[];
   lanCuoi: string; cauHoc: string | null; goi: unknown; diemThuong?: number;
 };
-export type Toi = { ph: PhuHuynh; ketNoi: { daKetNoi: boolean; client: string | null }; soCon: number };
+export type Toi = {
+  ph: PhuHuynh; ketNoi: { daKetNoi: boolean; client: string | null }; soCon: number;
+  /** Cách đăng nhập đã liên kết (google/facebook/apple) + ngày hết hạn gói App Store còn hạn (null nếu không có) — màn Xoá tài khoản. */
+  lienKet?: string[]; goiAppleDen?: string | null;
+};
 
 // ------------------------------------------------------------------ học ngay trong app (hoc_app.py) — đáp án không bao giờ về máy
 export type LuaChon = { id: string; noiDung: string };

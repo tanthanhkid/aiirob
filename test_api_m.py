@@ -322,3 +322,25 @@ def test_khong_co_duong_va_json_hong(ung_dung):
         r = c.post("/api/m/con", content=b"{hong", headers={**_h(tok), "content-type": "application/json"})
         assert r.status_code == 400 and r.json()["error"] == "yeu_cau_sai"
         assert c.get("/api/m/dang-nhap").status_code == 401        # sai phương thức: cần đăng nhập mới tới được 404
+
+
+def test_xoa_tai_khoan_xoa_ca_ai_nhan_xet_va_luot_gia_su(ung_dung):
+    """Rà 5.1.1(v) 21/10: AI nhận xét tuần của con (ai_dg) + lượt AI, lượt và log token gia sư của gia đình cũng phải mất."""
+    import ai_danh_gia
+    import gia_su
+    with _tc(ung_dung) as c:
+        ta, tb = _dk(c, "Chị An", "an@gmail.com"), _dk(c, "Anh Bảo", "bao@gmail.com")
+        ha, hb = _h(ta["token"]), _h(tb["token"])
+        c.post("/api/m/con", json={"ten": "Na"}, headers=ha)
+        c.post("/api/m/con", json={"ten": "Tí"}, headers=hb)
+        na = c.get("/api/m/gia-dinh", headers=ha).json()["con"][0]["id"]
+        ti = c.get("/api/m/gia-dinh", headers=hb).json()["con"][0]["id"]
+        a, b = ta["ph"]["id"], tb["ph"]["id"]
+        tep = lambda con, chu: [ai_danh_gia._p_dg(con, "2026-W42"), ai_danh_gia._p_luot(chu, "2026-10"),  # noqa: E731
+                                gia_su._p_luot(chu), gia_su._p_log(chu, "2026-10")]
+        for p in tep(na, a) + tep(ti, b):
+            kho._ghi_json(p, {"n": 1})
+        assert all(kho._co(p) for p in tep(na, a))
+        assert c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=ha).status_code == 200
+        assert [p.parent.name for p in tep(na, a) if kho._co(p)] == []
+        assert all(kho._co(p) for p in tep(ti, b))                       # nhà B không bị đụng

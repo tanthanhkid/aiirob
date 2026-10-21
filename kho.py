@@ -1311,7 +1311,9 @@ def chuyen_hv() -> list[dict]:
 
 # Học trong app (20/10): điểm thưởng (hoc_app) và lịch sử hỏi gia sư Rob (gia_su) cũng là dữ liệu của con — xoá/chuyển cùng.
 DL_THEO_HV = ("khoa_chon", "xep_loai", "quyen", "tt_goi", "diem_thuong")          # <thư mục>/<id>.json
-DL_THEO_HV_BAI = ("tien_do", "con_tro", "gia_su_hoi")                            # <thư mục>/<id>__<bài>.json
+# AI nhận xét tuần (ai_dg, theo con) + lượt AI / lượt và log token gia sư (ai_luot, gia_su_luot, gia_su_log, theo chủ tài khoản):
+# cũng là dữ liệu của gia đình — xoá tài khoản phải xoá (21/10, rà 5.1.1(v)).
+DL_THEO_HV_BAI = ("tien_do", "con_tro", "gia_su_hoi", "ai_dg", "ai_luot", "gia_su_luot", "gia_su_log")   # <thư mục>/<id>__<…>.json
 
 
 def _tep_cua_hv(hv: str) -> list[pathlib.Path]:
