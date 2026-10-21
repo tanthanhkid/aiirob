@@ -8,7 +8,7 @@ import { useFocusEffect } from "expo-router";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
-  Easing, FadeInDown, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming,
+  Easing, FadeInDown, FadeOutDown, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming,
 } from "react-native-reanimated";
 import Svg, { Circle, SvgXml } from "react-native-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -220,7 +220,7 @@ export function Man({
         </ScrollView>
       )}
       {day ? <View style={[s.day, nenMem && { backgroundColor: "transparent", borderTopWidth: 0 }]}>{day}</View> : null}
-      {noi ? <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 16, bottom: day ? 104 : 24 }}>{noi}</View> : null}
+      {noi ? <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 16, bottom: day ? 104 : 24, zIndex: Z.toast }}>{noi}</View> : null}
     </SafeAreaView>
   );
 }
@@ -501,18 +501,31 @@ export function useHoanTac() {
     setTb({ chu, hoan: () => { cho.current = null; huy?.(); } });
     hen.current = setTimeout(() => { hen.current = null; setTb(null); const f = cho.current; cho.current = null; f?.(); }, HOAN_TAC_MS);
   }, []);
+  // Hiện 200 ms / tắt 120 ms (UI-FOUNDATIONS #18); Reanimated tự bỏ hoạt cảnh khi bật Giảm chuyển động (#19).
   const noi = tb ? (
-    <View style={s.toast} accessibilityRole="alert" accessibilityLiveRegion="polite">
+    <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOutDown.duration(120)} style={s.toast}
+      accessibilityRole="alert" accessibilityLiveRegion="polite">
       <Chu co={14} mau={M.tren} style={{ flex: 1 }}>{tb.chu}</Chu>
-      {tb.hoan ? (
-        <Pressable onPress={() => { const h = tb.hoan; tat(); h?.(); }} accessibilityRole="button" accessibilityLabel="Hoàn tác"
-          style={({ pressed }) => [VUNG_CHAM, { paddingHorizontal: 8 }, pressed && { opacity: 0.6 }]}>
-          <Chu kieu="b" co={14} mau={M.chinhSang}>Hoàn tác</Chu>
-        </Pressable>
-      ) : null}
-    </View>
+      {tb.hoan ? <NutHoanTac bam={() => { const h = tb.hoan; tat(); h?.(); }} /> : null}
+    </Animated.View>
   ) : null;
   return { bao, guiCham, noi };
+}
+
+/** Nút chữ «Hoàn tác» trong toast: nhấn là co 0.97 bằng spring + mờ nhẹ (UI-FOUNDATIONS #17), vùng chạm 44. */
+function NutHoanTac({ bam }: { bam: () => void }) {
+  const giam = useReducedMotion();
+  const sc = useSharedValue(1);
+  const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
+  const nay = (v: number) => { if (!giam) sc.set(withSpring(v, { damping: 20, stiffness: 300 })); };
+  return (
+    <Animated.View style={st}>
+      <Pressable onPress={bam} onPressIn={() => nay(0.97)} onPressOut={() => nay(1)} accessibilityRole="button" accessibilityLabel="Hoàn tác"
+        hitSlop={4} style={({ pressed }) => [VUNG_CHAM, { paddingHorizontal: 8, borderRadius: 8 }, pressed && { opacity: 0.8 }]}>
+        <Chu kieu="b" co={14} mau={M.chinhSang}>Hoàn tác</Chu>
+      </Pressable>
+    </Animated.View>
+  );
 }
 
 export const DangTai = () => <View style={{ padding: 48 }}><ActivityIndicator color={M.chinh} /></View>;
@@ -520,6 +533,9 @@ export const DangTai = () => <View style={{ padding: 48 }}><ActivityIndicator co
 /** Tải hỏng: báo lỗi + Thử lại (đừng chỉ báo lỗi rồi bỏ đó — UI-FOUNDATIONS #16). */
 export const LoiThuLai = ({ loi, tai, matMang }: { loi?: string | null; tai: () => void; matMang?: boolean }) =>
   loi ? <View style={{ gap: 12 }}><BaoLoi loi={loi} matMang={matMang} /><Nut loai="vien" chu={matMang ? "Thử lại ngay" : "Thử lại"} bam={tai} /></View> : null;
+
+/** Thứ tự lớp (UI-FOUNDATIONS #20 depth/ethos-overlay): nội dung < dính < menu < modal < toast. */
+export const Z = { base: 0, sticky: 10, dropdown: 20, modal: 30, toast: 40 } as const;
 
 /** Vùng chạm tối thiểu 44×44 cho nút chỉ có icon (UI-FOUNDATIONS #13). */
 export const VUNG_CHAM = { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" } as const;
