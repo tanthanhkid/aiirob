@@ -553,3 +553,44 @@ def test_song_song_nhieu_giao_dich_cung_don_va_nhieu_don_cung_gia_dinh(app_tt):
     assert kq.count("khop") == 5 and kq.count("thieu") == 5, kq
     nguon = sorted(x["nguon"] for x in tt.doc_goi(chu)["lich_su"])
     assert nguon == sorted(f"don:{x['ma']}" for x in [don, *khac]), nguon
+
+
+def test_huy_don_cho_khoa_don_khong_de_len_don_vua_kich_hoat(app_tt):
+    """VIỆC 3: quản trị huỷ đơn đúng lúc tiền về. `huy_don` trước đây đọc–sửa–ghi KHÔNG khoá ⇒ bản «huy» đọc trước khi webhook ghi
+    «da_tra» đè lên đơn vừa kích hoạt (gói đã cộng mà đơn hiện «đã huỷ»). Nay nó chờ khoá theo đơn và đọc lại trong khoá."""
+    _dn, chu, _con = _phu_huynh(con=("Na",))
+    _bat()
+    don = tt.tao_don(chu, 1)
+    kq = {}
+
+    def huy():
+        try:
+            kq["don"] = tt.huy_don(don["ma"])
+        except ValueError as e:
+            kq["loi"] = str(e)
+    with tt._khoa(f"don:{don['ma']}"):                    # webhook đang giữ khoá đơn này
+        t = threading.Thread(target=huy)
+        t.start()
+        t.join(0.5)
+        assert t.is_alive(), "huy_don phải chờ khoá theo đơn, không ghi ngay"
+        assert tt._ap_vao_don(tt.doc_gd(_gd(701, 100_000, don["ma"])), tt.doc_don(don["ma"]), "")["ket_qua"] == "khop"
+    t.join(15)
+    assert kq.get("loi") == "Đơn đã kích hoạt, không huỷ được"
+    assert tt.doc_don(don["ma"])["trang_thai"] == "da_tra"
+
+
+def test_giao_dich_toi_sau_khi_don_bi_huy_trong_luc_cho_khoa_khong_kich_hoat(app_tt):
+    """`_khop` kiểm «huy» trên bản đọc TRƯỚC khoá; đơn bị huỷ trong lúc giao dịch chờ khoá thì bản đọc lại trong khoá phải chặn: không
+    kích hoạt đơn đã huỷ, giao dịch vào hàng «không khớp» (quản trị gắn tay / hoàn tiền), gói không cộng."""
+    _dn, chu, _con = _phu_huynh(con=("Na",))
+    _bat()
+    don = tt.tao_don(chu, 1)
+    cu = tt.doc_don(don["ma"])                            # bản giao dịch đọc lúc đơn còn «cho»
+    han_truoc = tt.doc_goi(chu).get("han")
+    tt.huy_don(don["ma"])
+    g = tt.doc_gd(_gd(702, 100_000, don["ma"]))
+    assert tt.ap_vao_don(g, cu)["ket_qua"] == "khong_khop"
+    assert tt.doc_don(don["ma"])["trang_thai"] == "huy" and tt.doc_goi(chu).get("han") == han_truoc
+    assert json.loads(kho._doc(tt._p_gd(702)))["trang_thai"] == "khong_khop"
+    with pytest.raises(ValueError, match="đã huỷ"):
+        tt.kich_hoat_tay(don["ma"])

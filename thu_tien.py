@@ -619,6 +619,12 @@ def ap_vao_don(g: dict, don: dict, ghi_chu: str = "") -> dict:
 
 
 def _ap_vao_don(g: dict, don: dict, ghi_chu: str) -> dict:
+    if don.get("trang_thai") == "huy":
+        # Đơn bị huỷ trong lúc giao dịch này chờ khoá (`_khop` kiểm «huy» TRƯỚC khoá, trên bản đọc cũ): không kích hoạt đơn đã huỷ —
+        # giao dịch vào hàng «không khớp» như khi đơn đã huỷ từ trước, quản trị gắn tay / hoàn tiền.
+        g["trang_thai"] = "khong_khop"
+        _ghi_gd(g)
+        return {"ket_qua": "khong_khop"}
     g["ma_don"] = don["ma"]
     if g["id"] in (don.get("gd") or []):                  # đã tính vào đơn này rồi (xử lý lại sau lỗi)
         g["trang_thai"] = "khop" if don["trang_thai"] == "da_tra" else "thieu"
@@ -703,6 +709,13 @@ def danh_dau_gd(gd_id: int, ghi_chu: str = "") -> dict:
 
 
 def huy_don(ma_don: str) -> dict:
+    """Quản trị huỷ đơn chưa trả. Cùng khoá theo đơn với webhook và ĐỌC LẠI trong khoá: trước đây đọc–sửa–ghi không khoá, nên huỷ đúng
+    lúc tiền về thì bản «huy» (đọc trước khi webhook ghi «da_tra») ghi đè đơn vừa kích hoạt — gói đã cộng mà đơn hiện «đã huỷ»."""
+    with _khoa(f"don:{chuan_ma(ma_don)}"):
+        return _huy_don(ma_don)
+
+
+def _huy_don(ma_don: str) -> dict:
     don = doc_don(ma_don)
     if not don:
         raise ValueError("Không có đơn này")
