@@ -2,7 +2,7 @@
 // gói giáo trình (trò chuyện với Rob rồi bấm xong buổi). Máy chủ chấm (hoc_app.py, không gọi AI), đáp án không về máy.
 // Mascot đổi tư thế theo việc đang làm: dạy = hoc/chi, đúng = xong/sao, sai = trong-loi/nghi, chờ = cho, trống = ngu.
 import { useState, type ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { goi, type Buoc, type BuocKienThuc, type BuocNoi, type Hoc, type KetQua } from "@/lib/api";
@@ -41,12 +41,16 @@ export default function HocNgay() {
     setChu("");
     setLoi(null);
   };
-  const hocLai = () => lam(async () => {
+  // Học lại từ đầu không có API hoàn tác → hỏi rõ trước, nói rõ cái gì mất / cái gì giữ.
+  const hocLaiThat = () => lam(async () => {
     await goi(`con/${id}/hoc/tra-loi`, { hocLai: true });
     setKq(null);
     setKe(null);
     await tai();
   });
+  const hocLai = () => Alert.alert("Học lại khoá này từ đầu?", "Con quay về ngày 1 của khoá. Lịch sử học và điểm thưởng vẫn giữ nguyên.", [
+    { text: "Huỷ", style: "cancel" }, { text: "Học lại từ đầu", onPress: () => { hocLaiThat(); } },
+  ]);
 
   const tieu = d?.con.ten ? `${d.con.ten} học` : "Học";
   if (!d) {

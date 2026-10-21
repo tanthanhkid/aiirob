@@ -9,8 +9,13 @@ export default function ThemCon() {
   const [ten, setTen] = useState("");
   const { lam, loi, dangChay, setLoi } = useLam();
   const gui = () => ten.trim() && lam(async () => {
-    const r = await goi<{ moi: { id: string }[]; loi: string[] }>("con", { ten });
-    if (r.loi.length) { setLoi(r.loi.join("; ")); return; }
+    const r = await goi<{ moi: { id: string; ten: string }[]; loi: string[] }>("con", { ten });
+    // Thêm được một phần: nói rõ ai đã thêm, ai chưa và vì sao — để ô chỉ còn tên chưa thêm được.
+    if (r.loi.length) {
+      setLoi((r.moi.length ? `Đã thêm ${r.moi.map((x) => x.ten).join(", ")}. ` : "") + `Chưa thêm được: ${r.loi.join("; ")}`);
+      if (r.moi.length) { khiVui(); setTen(""); }
+      return;
+    }
     khiVui();
     if (router.canGoBack()) router.back(); else router.replace("/");
   });
