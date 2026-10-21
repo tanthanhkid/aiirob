@@ -67,6 +67,7 @@ kịch bản — không gọi máy chủ thật (cùng cách aiicontrol):
 cd mobile
 EXPO_PUBLIC_API=http://localhost:8091 npx expo export --platform web --output-dir /tmp/web-pha
 node scripts/pha.mjs /tmp/web-pha
+PHA_RONG=320 node scripts/pha.mjs /tmp/web-pha   # máy nhỏ nhất, kiểm thêm chữ/nút không tràn ngang (27/27)
 ```
 
 | Kịch bản | Kiểm | Kết quả (21/10) |
