@@ -190,13 +190,15 @@ export function Chu({ children, kieu = "r", co = 16, mau = M.chu, style }: { chi
 
 /** Khung một màn: tiêu đề + mascot, nội dung cuộn, kéo xuống để tải lại, nút chính dính đáy. */
 export function Man({
-  tieu, phu, lv, canh, children, day, tai, dangTai, khongCuon, tren, nenMem,
+  tieu, phu, lv, canh, children, day, tai, dangTai, khongCuon, tren, nenMem, noi,
 }: {
   tieu?: string; phu?: string; lv?: LinhVat;
   /** Ảnh cảnh Gemini `canh-*` của màn (docs/ANH-GEMINI-CANH.md); chưa có ảnh thì dùng tư thế `lv`. */
   canh?: string; children: ReactNode; day?: ReactNode; tai?: () => void; dangTai?: boolean; khongCuon?: boolean; tren?: boolean;
   /** Nền gradient chàm rất nhạt kiểu Kree8 — chỉ cho màn Chào/đăng nhập. */
   nenMem?: boolean;
+  /** Lớp nổi trên đáy màn (toast «Hoàn tác» — `useHoanTac().noi`). */
+  noi?: ReactNode;
 }) {
   const dau = tieu ? (lv || canh ? <Canh canh={canh} tuThe={lv} tieu={tieu} loi={phu} /> : (
     <View style={s.dau}>
@@ -218,6 +220,7 @@ export function Man({
         </ScrollView>
       )}
       {day ? <View style={[s.day, nenMem && { backgroundColor: "transparent", borderTopWidth: 0 }]}>{day}</View> : null}
+      {noi ? <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 16, bottom: day ? 104 : 24 }}>{noi}</View> : null}
     </SafeAreaView>
   );
 }
@@ -471,6 +474,44 @@ export function TinhTrang({ lv = "cho", so, chu, ngay, children }: { lv?: LinhVa
   );
 }
 
+const HOAN_TAC_MS = 5000;
+
+/**
+ * Hoàn tác (premium #1 — mỗi bước biết vừa xảy ra gì và rút lại được). `bao(chu, hoan)`: thao tác ĐÃ chạy, toast 5 giây có nút
+ * «Hoàn tác» (gọi `hoan`). `guiCham(chu, lam, xong)`: thao tác KHÔNG đảo được trên máy chủ (từ chối xin giờ…) — đợi 5 giây rồi mới
+ * gửi; bấm Hoàn tác là huỷ, rời màn giữa chừng thì gửi luôn (không mất thao tác). Gắn `noi` vào `<Man noi={…}>`.
+ */
+export function useHoanTac() {
+  const [tb, setTb] = useState<{ chu: string; hoan?: () => void } | null>(null);
+  const hen = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cho = useRef<(() => void) | null>(null);
+  const tat = () => { if (hen.current) clearTimeout(hen.current); hen.current = null; setTb(null); };
+  useEffect(() => () => { if (hen.current) clearTimeout(hen.current); cho.current?.(); }, []);
+  const bao = useCallback((chu: string, hoan?: () => void) => {
+    if (hen.current) clearTimeout(hen.current);
+    setTb({ chu, hoan });
+    hen.current = setTimeout(() => { hen.current = null; setTb(null); }, HOAN_TAC_MS);
+  }, []);
+  const guiCham = useCallback((chu: string, lam: () => void, huy?: () => void) => {
+    if (hen.current) clearTimeout(hen.current);
+    cho.current = lam;
+    setTb({ chu, hoan: () => { cho.current = null; huy?.(); } });
+    hen.current = setTimeout(() => { hen.current = null; setTb(null); const f = cho.current; cho.current = null; f?.(); }, HOAN_TAC_MS);
+  }, []);
+  const noi = tb ? (
+    <View style={s.toast} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <Chu co={14} mau={M.tren} style={{ flex: 1 }}>{tb.chu}</Chu>
+      {tb.hoan ? (
+        <Pressable onPress={() => { const h = tb.hoan; tat(); h?.(); }} accessibilityRole="button" accessibilityLabel="Hoàn tác"
+          style={({ pressed }) => [VUNG_CHAM, { paddingHorizontal: 8 }, pressed && { opacity: 0.6 }]}>
+          <Chu kieu="b" co={14} mau={M.chinhSang}>Hoàn tác</Chu>
+        </Pressable>
+      ) : null}
+    </View>
+  ) : null;
+  return { bao, guiCham, noi };
+}
+
 export const DangTai = () => <View style={{ padding: 48 }}><ActivityIndicator color={M.chinh} /></View>;
 
 /** Tải hỏng: báo lỗi + Thử lại (đừng chỉ báo lỗi rồi bỏ đó — UI-FOUNDATIONS #16). */
@@ -506,6 +547,8 @@ const s = StyleSheet.create({
   o: { borderWidth: 1, borderColor: M.vienO, borderRadius: 12, paddingHorizontal: 16, minHeight: 48, fontSize: 16, fontFamily: F.r, color: M.chu, backgroundColor: M.the },
   day: { padding: 16, paddingTop: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: M.vien2, backgroundColor: M.nen },
   loi: { backgroundColor: M.loiSoft, borderRadius: 12, padding: 12 },
+  toast: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: M.chu, borderRadius: 16, paddingLeft: 16, paddingRight: 8, minHeight: 52,
+    shadowColor: M.den, shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
   chonMot: { flexDirection: "row", backgroundColor: M.xamSoft, borderRadius: 12, padding: 4, gap: 4 },
   chonO: { flex: 1, minHeight: 40, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   chonOChon: { backgroundColor: M.the, borderWidth: 1, borderColor: M.vien2 },
