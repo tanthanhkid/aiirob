@@ -57,3 +57,26 @@ Hiện có đủ tư thế «đợi» (`cho`) và «bối rối» (`trong-loi`) 
 | `canh-mat-mang.png` | Rob cầm cột sóng điện thoại chờ tín hiệu, mặt bình tĩnh | thẻ mất mạng toàn màn |
 | `canh-thanh-toan-loi.png` | Rob cầm thẻ/hoá đơn, mặt trấn an («chưa trừ tiền») | lỗi / huỷ IAP |
 | `canh-het-luot.png` | Rob ngồi cạnh đồng hồ cát / lịch tháng | hết lượt hỏi Rob / AI nhận xét |
+
+## G. «Cố tình phá» tự động — `mobile/scripts/pha.mjs`
+
+Chạy bản web export trong một Chrome headless riêng (hồ sơ tạm), chặn mọi lời gọi `/api/m` bằng CDP `Fetch` và trả dữ liệu giả theo
+kịch bản — không gọi máy chủ thật (cùng cách aiicontrol):
+
+```sh
+cd mobile
+EXPO_PUBLIC_API=http://localhost:8091 npx expo export --platform web --output-dir /tmp/web-pha
+node scripts/pha.mjs /tmp/web-pha
+```
+
+| Kịch bản | Kiểm | Kết quả (21/10) |
+|---|---|---|
+| Mở app khi mất mạng (đang có phiên) | màn chờ mạng, không về Đăng nhập; có mạng lại tự vào app | đạt |
+| Danh sách trống | Gia đình có «Thêm con»; tab Học «Chưa có con nào…» | đạt |
+| Mất mạng giữa luồng (điều hướng trong app) | hồ sơ con «Mất kết nối mạng» + Thử lại ngay; có mạng lại tự tải | đạt |
+| Hết lượt hỏi Rob | «0/20 lượt», «Làm mới ngày 01/11» (ngày máy chủ), Xem gói Premium | đạt |
+| Đổi khoá + Hoàn tác | toast «Đã đổi khoá của Na sang …»; Hoàn tác gửi lại khoá cũ | đạt |
+| Thanh toán lỗi (web/Android, máy chủ 503) | báo rõ lý do + «Hỏi AiiLab về gói» | đạt |
+| Gói đã hết hạn | «Premium hết hạn ngày 12/10» + Xem gói học | đạt |
+
+**Chưa kiểm được trên web:** luồng IAP iOS (expo-iap cần native — kiểm trên TestFlight với Apple ID Sandbox).
