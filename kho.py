@@ -1377,23 +1377,29 @@ def xoa_tk_ph(chu: str) -> dict:
     with voi_ai(he_thong()):
         con = [h for h in (doc_hv(i) for i in (d.get("ho_so") or [])) if h and h.get("chu") == chu]
         bo = {chu} | {h["id"] for h in con}
-        for h in con:                                  # trả chỗ ngồi của lớp (bộ đếm nguyên tử như `con_vao_lop`)
+        # Thứ tự để THỬ LẠI ĐƯỢC (Codex P1 #174): mọi bước idempotent; lỗi lưu trữ (LoiLuu/OSError) KHÔNG nuốt — API trả 503 — và tài
+        # khoản đăng nhập xoá SAU CÙNG, nên lỗi giữa chừng thì token vẫn còn để bấm xoá lại (trước: nuốt lỗi, báo xong, trang AI của con còn).
+        n = 0
+        for q, noi in _doc_het(_trang_dir()):          # trang AI dựng cho các con (mang `hv`)
+            try:
+                hv_trang = json.loads(noi or "").get("hv")
+            except (ValueError, AttributeError):        # chỉ bỏ qua tệp hỏng / không phải object
+                continue
+            if hv_trang in bo:
+                _xoa(q)
+                _xoa(_bao_loi_dir() / q.name)
+                n += 1
+                p = DU_LIEU / "trang_gan_day.json"
+                ds = json.loads(_doc(p)) if _co(p) else []
+                _ghi_json_list(p, [t for t in ds if an_toan(t.get("id", "")) != q.stem])
+        n += bool(__import__("ho_tro").xoa_cua(chu))   # hội thoại chat hỗ trợ
+        n += __import__("iap_apple").xoa_cua(chu)     # gói App Store + gỡ liên kết Apple ID (dùng lại được cho tài khoản mới)
+        for h in con:                                  # từng con: trả chỗ ngồi lớp NGAY TRƯỚC khi xoá chính con đó — thử lại không trả hai lần
             for m in h.get("lop") or []:
                 if doc_lop(m):
                     luu_tru.giam(f"lop_cho:{chuan_ma(m)}")
-        r = xoa_nguoi_hoc(chu)
-        n = r["tep"] + sum(c["tep"] for c in r["con"])
-        for q, noi in _doc_het(_trang_dir()):          # trang AI dựng cho các con (mang `hv`)
-            try:
-                if json.loads(noi).get("hv") in bo:
-                    _xoa(q)
-                    _xoa(_bao_loi_dir() / q.name)
-                    n += 1
-                    p = DU_LIEU / "trang_gan_day.json"
-                    ds = json.loads(_doc(p)) if _co(p) else []
-                    _ghi_json_list(p, [t for t in ds if an_toan(t.get("id", "")) != q.stem])
-            except Exception:
-                continue
+            n += xoa_nguoi_hoc(h["id"])["tep"]
+        n += xoa_nguoi_hoc(chu)["tep"]                 # bản ghi chủ (con đã xoá ở trên nên không lặp)
         tk_cua = []
         for q, noi in _doc_het(DU_LIEU / "tai_khoan"):
             try:
@@ -1407,18 +1413,17 @@ def xoa_tk_ph(chu: str) -> dict:
             for nha, sub in (tk.get("lien_ket") or {}).items():
                 p = _p_lien_ket(nha, sub)
                 try:
-                    if _co(p) and json.loads(_doc(p)).get("tk") in ten_tk:      # liên kết đã trỏ sang người khác thì để yên
-                        n += bool(_xoa(p))
-                except Exception:
-                    pass
+                    tk_lk = json.loads(_doc(p)).get("tk") if _co(p) else None
+                except (ValueError, AttributeError, TypeError):
+                    tk_lk = None
+                if tk_lk in ten_tk:                    # liên kết đã trỏ sang người khác thì để yên
+                    n += bool(_xoa(p))
             _xoa(q)
-            for f in NGHE_DOI_TK:
+            for f in NGHE_DOI_TK:                      # chỉ quên kết quả nhớ trong RAM — hỏng thì token cũ sống tối đa 60 s
                 try:
                     f(tk.get("ten_dang_nhap", ""))
                 except Exception:
                     pass
-        n += bool(__import__("ho_tro").xoa_cua(chu))   # hội thoại chat hỗ trợ
-        n += __import__("iap_apple").xoa_cua(chu)     # gói App Store + gỡ liên kết Apple ID (dùng lại được cho tài khoản mới)
     return {"id": chu, "con": len(con), "tep": n, "tk": len(tk_cua)}
 
 
@@ -2286,7 +2291,10 @@ def cat_tk_chua_xac_minh(khoa: str, tk: dict, ly_do: str) -> str:
     ts = re.sub(r"\D", "", tk.get("tao_luc") or "")[:14] or re.sub(r"\D", "", bay_gio())[:14]
     moi = f"{TIEN_TO_CAT}{khoa}.{ts}." + re.sub(r"[^a-z0-9]", "", str(tk.get("hv") or "").lower())[-8:]
     cat = {**tk, "ten_dang_nhap": moi, "trang_thai": "khoa", "khoa_goc": khoa, "cat_luc": bay_gio(), "cat_ly_do": ly_do}
-    luu_tru.ghi_neu_chua(_p_tk(moi), DU_LIEU, json.dumps(cat, ensure_ascii=False, indent=1))   # lượt song song: đã cất
+    if not luu_tru.ghi_neu_chua(_p_tk(moi), DU_LIEU, json.dumps(cat, ensure_ascii=False, indent=1)):
+        # Lượt song song đã cất rồi — và có thể đã tạo tài khoản ĐÃ XÁC MINH ở khoá email. Không xoá gì nữa (Codex P1 #171: xoá
+        # vô điều kiện ở đây từng xoá mất tài khoản vừa tạo, liên kết của nhà cung cấp kia trỏ vào khoảng trống).
+        return moi
     for nha, sub in (tk.get("lien_ket") or {}).items():
         p = _p_lien_ket(nha, sub)
         try:
@@ -2294,7 +2302,9 @@ def cat_tk_chua_xac_minh(khoa: str, tk: dict, ly_do: str) -> str:
                 _ghi_json(p, {"tk": moi, "luc": bay_gio()})
         except Exception:
             pass
-    _xoa(_p_tk(khoa))
+    hien = doc_tk(khoa)
+    if hien and hien.get("hv") == tk.get("hv") and hien.get("email_xac_minh") is not True:   # so rồi mới xoá: vẫn đúng bản đã cất
+        _xoa(_p_tk(khoa))
     for f in NGHE_DOI_TK:
         try:
             f(khoa)

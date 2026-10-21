@@ -22,6 +22,7 @@ import os
 import httpx
 
 import kho
+import luu_tru
 
 MODEL_MAC_DINH = {"gemini": "gemini-2.5-flash-lite", "anthropic": "claude-haiku-4-5"}
 VN = dt.timezone(dt.timedelta(hours=7))
@@ -94,16 +95,43 @@ def luot_con(chu: str) -> int:
     return max(0, cau_hinh()["luot_thang"] - int(d.get("n") or 0))
 
 
-def _tru_luot(chu: str):
+def _tru_luot(chu: str, so: int = 1):
     p = _p_luot(chu, _bay_gio().strftime("%Y-%m"))
     d = _doc(p) or {}
-    kho._ghi_json(p, {"n": int(d.get("n") or 0) + 1})
+    kho._ghi_json(p, {"n": max(0, int(d.get("n") or 0) + so)})
+
+
+def _giu_luot(chu: str) -> bool:
+    """Giữ MỘT lượt trước khi gọi AI (kiểm + trừ trong khoá) — Codex P1 #177: kiểm rồi mới gọi, gọi xong mới trừ thì N request song song
+    đều qua kiểm và đều gọi nhà cung cấp (tốn tiền AI vượt giới hạn tháng). → False nếu hết lượt."""
+    with luu_tru.khoa(f"ai_luot:{chu}"):
+        if luot_con(chu) <= 0:
+            return False
+        _tru_luot(chu)
+        return True
+
+
+def _tra_luot(chu: str):
+    """Gọi AI hỏng ⇒ trả lại lượt đã giữ."""
+    with luu_tru.khoa(f"ai_luot:{chu}"):
+        _tru_luot(chu, -1)
+
+
+def _diem_an_toan(s: dict) -> dict:
+    """Một lần chấm cuối buổi → CHỈ số liệu (danh sách trắng): tổng, đạt, điểm từng tiêu chí, ngày. Bỏ mọi chữ tự do — `dut_ket` (lời con
+    tự đúc kết, có thể có tên/chuyện riêng), `dan_chung`, `nhan_xet`, `can_luyen_them` — Codex P1 #177: không gửi chữ của con cho AI."""
+    tc = s.get("tieu_chi")
+    tc = {str(m): v.get("diem") for m, v in tc.items() if isinstance(v, dict) and isinstance(v.get("diem"), (int, float))} \
+        if isinstance(tc, dict) else {}
+    out = {"tong": s.get("tong") if isinstance(s.get("tong"), (int, float)) else None, "dat": s.get("dat") is True,
+           "ngay": str(s.get("luc") or "")[:10], "tieu_chi": tc}
+    return {k: v for k, v in out.items() if v not in (None, "", {})}
 
 
 # ---------------------------------------------------------------- dữ liệu → prompt
 
 def du_lieu(con: dict) -> list[dict]:
-    """Số liệu các khoá con đã học — không tên con, không nội dung câu trả lời."""
+    """Số liệu các khoá con đã học — không tên con, không nội dung câu trả lời, không chữ tự do (`_diem_an_toan`)."""
     import trang_phu_huynh as tph
     x = tph.tien_do_con(con)
     out = []
@@ -121,7 +149,7 @@ def du_lieu(con: dict) -> list[dict]:
             "cau_sai": sum(1 for l in luot if l.get("nhan") == "sai"),
             "nang_luc": {k: nl.count(k) for k in ("da_dat", "dang_luyen", "can_on") if nl.count(k)},
             "loi_hay_mac": [k for k, _ in loi],
-            "diem_gan_day": [{k: v for k, v in s.items() if k != "khoa"} for s in (td.get("diem") or [])[-3:]],
+            "diem_gan_day": [_diem_an_toan(s) for s in (td.get("diem") or [])[-3:] if isinstance(s, dict)],
         })
     return out
 
@@ -179,11 +207,14 @@ def danh_gia(chu: str, con: dict, lam_moi: bool = False) -> dict:
     so_lieu = du_lieu(con)
     if not so_lieu:
         raise LoiAi("chua_hoc", "Con chưa học buổi nào — học vài buổi rồi xem nhận xét nhé", 409)
-    if luot_con(chu) <= 0:
+    if not _giu_luot(chu):
         n, (y, m, d) = cau_hinh()["luot_thang"], ngay_lam_moi().split("-")
         raise LoiAi("het_luot", f"Đã dùng hết {n}/{n} lượt AI nhận xét tháng này — làm mới ngày {d}/{m}/{y}.", 429)
-    van_ban, model = _goi_ai(PROMPT.format(so_lieu=json.dumps(so_lieu, ensure_ascii=False)))
-    _tru_luot(chu)
+    try:
+        van_ban, model = _goi_ai(PROMPT.format(so_lieu=json.dumps(so_lieu, ensure_ascii=False)))
+    except Exception:
+        _tra_luot(chu)
+        raise
     luc = _bay_gio().strftime("%Y-%m-%d %H:%M:%S")
     kho._ghi_json(p, {"tuan": tuan, "van_ban": van_ban, "model": model, "luc": luc})
     return {"tuan": tuan, "vanBan": van_ban, "model": model, "luc": luc, **_luot(chu), "moi": True}

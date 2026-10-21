@@ -111,7 +111,8 @@ export async function chayCong({ goi, js, sleep, dsMan, vao }) {
     let loi = 0;
     console.log(`\n## ${rong}px${gian ? " + giãn chữ (WCAG 1.4.12)" : ""}`);
     for (const man of dsMan) {
-      await vao(man);
+      // vao trả false khi màn đích không tải được (không thấy chữ mốc) ⇒ một lỗi KHONG-TAI, không đo trên màn trắng / màn lỗi.
+      if ((await vao(man)) === false) { loi++; console.log(`${man.ten.padEnd(34)} 1 lỗi`); console.log("    " + JSON.stringify({ luat: "KHONG-TAI", duong: man.duong, cho: man.cho })); continue; }
       if (gian) await js(GIAN);
       await sleep(600);
       await js("window.__gdCuoi = false");

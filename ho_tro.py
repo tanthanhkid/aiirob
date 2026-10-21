@@ -68,7 +68,14 @@ def _tin(t: dict) -> dict:
 
 # ---------------------------------------------------------------- phía app
 
+# Mọi hàm ĐỌC–SỬA–GHI hội thoại chạy trong khoá theo hội thoại (Codex P1 #180): app poll 5 giây/lần ghi `ph_xem` trên bản đọc cũ
+# từng ghi đè mất tin vừa gửi / vừa trả lời giữa lúc đọc và lúc ghi.
 def xem_cua_toi(chu: str, sau: str | None = None) -> dict:
+    with luu_tru.khoa(f"ho_tro:{chu}"):
+        return _xem_cua_toi(chu, sau)
+
+
+def _xem_cua_toi(chu: str, sau: str | None = None) -> dict:
     """App mở màn chat / poll tin mới (`sau` = giờ tin cuối app đã có). Đánh dấu phụ huynh đã xem."""
     d = _doc(_p(chu))
     if not d:
@@ -99,6 +106,11 @@ def _them(d: dict, vai: str, noi_dung: str, kh: str | None) -> dict:
 
 
 def gui(chu: str, b: dict, ten_dn: str | None = None) -> dict:
+    with luu_tru.khoa(f"ho_tro:{chu}"):
+        return _gui(chu, b, ten_dn)
+
+
+def _gui(chu: str, b: dict, ten_dn: str | None = None) -> dict:
     """Phụ huynh gửi tin. `chao` = tin chào của kịch bản (ghi trước tin phụ huynh), `tiep` = câu app tự đáp ngay sau
     (vd hỏi ý kiến → cảm ơn + mời đánh giá)."""
     noi_dung = str(b.get("noiDung") or "").strip()[:TOI_DA_CHU]
@@ -152,6 +164,11 @@ def _hoi_thoai(id_: str) -> dict:
 
 
 def chi_tiet(id_: str) -> dict:
+    with luu_tru.khoa(f"ho_tro:{id_}"):
+        return _chi_tiet(id_)
+
+
+def _chi_tiet(id_: str) -> dict:
     d = _hoi_thoai(id_)
     d["admin_xem"] = _gio()
     _ghi(_p(id_), d)
@@ -161,6 +178,11 @@ def chi_tiet(id_: str) -> dict:
 
 
 def tra_loi(id_: str, noi_dung: str) -> dict:
+    with luu_tru.khoa(f"ho_tro:{id_}"):
+        return _tra_loi(id_, noi_dung)
+
+
+def _tra_loi(id_: str, noi_dung: str) -> dict:
     chu = str(noi_dung or "").strip()[:TOI_DA_CHU]
     if not chu:
         raise LoiHoTro("trong", "Nhập nội dung trả lời")
@@ -172,6 +194,11 @@ def tra_loi(id_: str, noi_dung: str) -> dict:
 
 
 def danh_dau_xong(id_: str, xong: bool = True) -> dict:
+    with luu_tru.khoa(f"ho_tro:{id_}"):
+        return _danh_dau_xong(id_, xong)
+
+
+def _danh_dau_xong(id_: str, xong: bool = True) -> dict:
     d = _hoi_thoai(id_)
     d["trang_thai"] = "xong" if xong else "mo"
     _ghi(_p(id_), d)
@@ -232,3 +259,5 @@ async def api_admin(req):
         raise LoiHoTro("khong_co", "Không có đường này", 404)
     except LoiHoTro as e:
         return JSONResponse({"error": e.ma, "message": e.thong_diep}, e.http, headers=h)
+    except RuntimeError as e:                          # luu_tru.khoa: lượt khác đang ghi hội thoại này ⇒ 503 như phía app, không 500
+        return JSONResponse({"error": "dang_ban", "message": str(e)}, 503, headers=h)

@@ -216,6 +216,8 @@ async def _danh_gia(ai: dict, id_: str, lam_moi: bool) -> dict:
         return await asyncio.to_thread(ag.danh_gia, ai["hv"], con, lam_moi)
     except ag.LoiAi as e:
         raise Loi(e.ma, str(e), e.status)
+    except RuntimeError as e:                      # luu_tru.khoa: request khác đang giữ lượt của nhà này
+        raise Loi("dang_ban", str(e), 503)
 
 
 # ---------------------------------------------------------------- học ngay trong app (hoc_app.py, gia_su.py)
@@ -405,6 +407,8 @@ async def api(req: Request):
                     return _json(ho_tro.gui(ai["hv"], await _body(req), ten_dn=ai.get("tk")))
             except ho_tro.LoiHoTro as e:
                 raise Loi(e.ma, e.thong_diep, e.http) from None
+            except RuntimeError as e:                  # luu_tru.khoa: lượt khác đang ghi hội thoại này
+                raise Loi("dang_ban", str(e), 503) from None
         if p == ["goi"] and get:
             return _json(_goi(ai))
         if p == ["goi", "iap"] and post:

@@ -95,3 +95,29 @@ def test_hop_thu_aiicontrol_qua_proxy(ung_dung, monkeypatch):
         monkeypatch.delenv("ADMIN_MAT_KHAU")
         r = c.get("/admin/ho-tro/api/aiicontrol/ds")
         assert r.status_code in (401, 503)
+
+
+def test_ghi_hoi_thoai_trong_khoa_khong_ghi_de_mat_tin(ung_dung, monkeypatch):
+    """Codex P1 #180: app poll 5 giây/lần ghi `ph_xem` trên bản đọc cũ từng xoá mất tin vừa gửi / vừa trả lời. Nay mọi lượt đọc–sửa–ghi
+    hội thoại nằm trong khoá theo hội thoại: lượt đang chờ khoá báo bận (503), không ghi chồng."""
+    import luu_tru
+    monkeypatch.setattr(luu_tru, "KHOA_CHO_S", 0.2)
+    with _tc(ung_dung) as c:
+        d = _dk(c)
+        h = _h(d["token"])
+        assert c.post("/api/m/ho-tro/gui", json={"noiDung": "Tin một"}, headers=h).status_code == 200
+        k = f"khoa:ho_tro:{d['ph']['id']}"
+        assert luu_tru.dat_neu_chua(k, 30)                         # một lượt khác đang ghi hội thoại
+        r = c.get("/api/m/ho-tro", headers=h)
+        assert r.status_code == 503 and r.json()["error"] == "dang_ban"
+        assert c.post("/api/m/ho-tro/gui", json={"noiDung": "Tin hai"}, headers=h).status_code == 503
+        luu_tru.bo_tam(k)
+        assert c.post("/api/m/ho-tro/gui", json={"noiDung": "Tin hai"}, headers=h).status_code == 200
+        assert [t["noiDung"] for t in c.get("/api/m/ho-tro", headers=h).json()["tin"]] == ["Tin một", "Tin hai"]
+        # phía admin (hộp thư chung): khoá bận ⇒ 503 `dang_ban`, không 500, không ghi chồng
+        _admin(c)
+        assert luu_tru.dat_neu_chua(k, 30)
+        r = c.post(f"/admin/ho-tro/api/aiirob/hoi-thoai/{d['ph']['id']}/tra-loi", json={"noiDung": "Trả lời"})
+        assert r.status_code == 503 and r.json()["error"] == "dang_ban"
+        luu_tru.bo_tam(k)
+        assert [t["noiDung"] for t in c.get("/api/m/ho-tro", headers=h).json()["tin"]] == ["Tin một", "Tin hai"]
