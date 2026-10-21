@@ -391,6 +391,15 @@ def bo_tam(khoa: str):
     _p_dem(khoa).unlink(missing_ok=True)
 
 
+def dat_so(khoa: str, n: int, ttl: int):
+    """Đặt thẳng bộ đếm `dem` = `n` (đối soát một lần, vd chỗ lớp tính thừa trước #151)."""
+    if che_do() == "redis":
+        redis().lenh("SET", "he:" + khoa, int(n), "EX", int(ttl))
+        return
+    _TEP_DEM.mkdir(parents=True, exist_ok=True)
+    _p_dem(khoa).write_text(json.dumps({"v": int(n), "het": time.time() + ttl}))
+
+
 def doc_so(khoa: str) -> int:
     if che_do() == "redis":
         return int(redis().lenh("GET", "he:" + khoa) or 0)

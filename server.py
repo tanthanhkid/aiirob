@@ -360,6 +360,8 @@ class Admin:
             d = kho.doc_hv(m.get("hv") or "")
             if not d:
                 return await self.gui({"type": "loi", "text": "Không có học viên này"})
+            if d.get("chu"):                               # Codex P1 #158: con dùng quyền của tài khoản phụ huynh (+ lớp)
+                return await self.gui({"type": "loi", "text": "Hồ sơ con dùng quyền của tài khoản phụ huynh — cấp quyền ở phụ huynh"})
             kho.ghi_quyen(d["id"], m.get("quyen") or [])
             self.log("QUYEN", d["id"], f"{len(m.get('quyen') or [])} quyền")
             await self.gui_hv(f"Đã lưu quyền cho «{d['ten']}»")

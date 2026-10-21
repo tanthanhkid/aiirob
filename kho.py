@@ -802,8 +802,17 @@ def co_quyen(hv: str, ma: str) -> tuple[bool, str]:
     if not hv:
         return False, "chưa có tên học viên"
     hom_nay = time.strftime("%Y-%m-%d")
-    chu = (doc_hv(hv) or {}).get("chu")             # hồ sơ con: dùng chung quyền của chủ tài khoản
-    for q in doc_quyen(hv).get("quyen", []) + (doc_quyen(chu).get("quyen", []) if chu else []):
+    ban_ghi = doc_hv(hv) or {}
+    chu = ban_ghi.get("chu")                         # hồ sơ con: dùng chung quyền của chủ tài khoản
+    rieng = doc_quyen(hv).get("quyen", [])
+    if chu:
+        # Codex P1 #158: quyền của con = quyền của CHỦ + quyền lớp con đã vào (`nguon` «lop:…», con_vao_lop). Quyền cấp thẳng cho con
+        # từ trước (admin cũ cho phép) KHÔNG còn hiệu lực — không thì thu hồi khoá ở tài khoản phụ huynh vẫn để con học tiếp.
+        # Quyền lớp chỉ còn hiệu lực khi con VẪN thuộc lớp đó (quản trị gỡ con khỏi lớp bằng gan_lop ⇒ mất quyền lớp ngay).
+        lop_dang = {chuan_ma(m) for m in ban_ghi.get("lop") or []}
+        rieng = [q for q in rieng if str(q.get("nguon") or "").startswith("lop:")
+                 and chuan_ma(str(q["nguon"])[4:]) in lop_dang] + doc_quyen(chu).get("quyen", [])
+    for q in rieng:
         if q.get("trang_thai") not in (None, "hoat_dong"):
             continue
         if q.get("den_ngay") and q["den_ngay"] < hom_nay:
@@ -1565,6 +1574,45 @@ def bo_hoc_vien() -> dict:
     return {"chuyen": chuyen, "xoa": xoa}
 
 
+BO_HV_HAN_S = 600
+
+
+def _can_chay_lai(co: pathlib.Path) -> bool:
+    """Cờ chuyển dữ liệu một lần đã có nhưng lượt trước chết giữa chừng (chưa có kết quả, quá hạn) ⇒ cần chạy lại."""
+    if not _co(co):
+        return False
+    try:
+        d = json.loads(_doc(co))
+    except Exception:
+        return False
+    if not d.get("dang_chay") or "chuyen" in d:
+        return False
+    het = d.get("het")
+    if het is None:                                   # cờ cũ (trước #166) không có hạn: tính từ `luc`
+        try:
+            het = time.mktime(time.strptime(d["luc"], "%Y-%m-%d %H:%M:%S")) + BO_HV_HAN_S
+        except Exception:
+            return True
+    return time.time() > float(het)
+
+
+def doi_soat_cho_lop() -> dict:
+    """Đặt bộ đếm chỗ `lop_cho:<mã>` của mọi lớp = số hồ sơ con ĐANG thuộc lớp (`lop` trên bản ghi con). → {mã: (cũ, mới)} các lớp
+    lệch. Chạy một lần trong seed; quản trị chạy lại được (lệnh /ws-admin `lop_doi_soat`)."""
+    dang = {}
+    for h in ds_hv():
+        if h.get("chu"):
+            for m in h.get("lop") or []:
+                dang[chuan_ma(m)] = dang.get(chuan_ma(m), 0) + 1
+    lech = {}
+    for p, _chu in _doc_het(DU_LIEU / "lop"):
+        ma, cu = p.stem, luu_tru.doc_so(f"lop_cho:{p.stem}")
+        if cu != dang.get(ma, 0):
+            luu_tru.dat_so(f"lop_cho:{ma}", dang.get(ma, 0), 10 * 365 * 86400)
+            lech[ma] = [cu, dang.get(ma, 0)]
+    return lech
+
+
 def con_vao_lop(chu: str, con_id: str, ma_lop: str) -> tuple[dict | None, str]:
     """Phụ huynh nhập MÃ LỚP cho một con → con thuộc lớp (giáo viên lớp thấy tiến độ) + được các khoá của lớp. Ăn một chỗ
     (bộ đếm nguyên tử như `vao_lop`); con đã trong lớp thì không ăn thêm chỗ. → (hồ sơ con | None, lý do).
@@ -1716,10 +1764,18 @@ def seed():
         _ghi_json(DU_LIEU / "_chuyen_hv.json", {"luc": bay_gio()})
     # Bỏ vai Học viên (Thanh 18/10 tối): MỘT lần. Cờ đặt bằng ghi_neu_chua (SET NX) TRƯỚC khi chạy — nhiều function Vercel
     # khởi động lạnh cùng lúc thì chỉ một cái chạy; kết quả (id đã chuyển / đã xoá) ghi vào tệp cờ để tra lại.
+    # Codex P1 #166: cờ «đang chạy» có HẠN — function chết giữa chừng (Vercel cắt) thì lần khởi động lạnh sau chạy lại
+    # (bo_hoc_vien idempotent). Chỉ coi là XONG khi cờ có kết quả (`chuyen`). Cờ cũ không có hạn mà chưa có kết quả: quá
+    # BO_HV_HAN_S tính từ `luc` thì cũng chạy lại.
     co = DU_LIEU / "_bo_hoc_vien.json"
-    if not _co(co) and luu_tru.ghi_neu_chua(co, DU_LIEU, json.dumps({"luc": bay_gio(), "dang_chay": True})):
+    if _can_chay_lai(co) or (not _co(co) and luu_tru.ghi_neu_chua(
+            co, DU_LIEU, json.dumps({"luc": bay_gio(), "dang_chay": True, "het": time.time() + BO_HV_HAN_S}))):
         kq = bo_hoc_vien()
         _ghi_json(co, {"luc": bay_gio(), **kq})
+    # Codex P1 #151: bộ đếm chỗ lớp tạo trước #151 có thể đếm thừa (lượt bị từ chối từng không trả chỗ) ⇒ đối soát MỘT lần.
+    co_lop = DU_LIEU / "_doi_soat_lop.json"
+    if not _co(co_lop) and luu_tru.ghi_neu_chua(co_lop, DU_LIEU, json.dumps({"luc": bay_gio(), "dang_chay": True})):
+        _ghi_json(co_lop, {"luc": bay_gio(), "lop": doi_soat_cho_lop()})
     seed_kien_thuc()
     if any(p.stem not in ("TC-CB", "YT-01") for p in _ds(SAN_PHAM, "*.json")):
         return

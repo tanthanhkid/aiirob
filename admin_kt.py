@@ -21,7 +21,7 @@ nói) trả lỗi. Từ #153 gỡ hẳn: máy chủ không gọi AI nào, biến
   kt_so_lieu {ma}                            → kt_so_lieu {...so_lieu_kt.tong_hop}
   pp_ds                                      → pp_ds {ds, khoi}
   pp_ghi {pp}  · pp_xoa {ma}                 → pp_ds {ds, khoi, text}
-  lop_ds · lop_tao {ten, bai, so_cho, han, giao_vien} · lop_sua {ma, …} → lop_ds {ds, gv, san_pham, text}
+  lop_ds · lop_tao {ten, bai, so_cho, han, giao_vien} · lop_sua {ma, …} · lop_doi_soat → lop_ds {ds, gv, san_pham, text}
   lop_hv {ma}                                → lop_hv {ma, ds}      học viên + tiến độ (so_lieu_kt.tien_do_lop)
   gv_tao {ten, quyen?} · gv_trang_thai {ma, trang_thai} · gv_quyen {ma, quyen[]} → lop_ds {…}
   gv_khoa_api {ma, nhan?}                    → lop_ds {…, khoa_moi}  khoá API cho Claude Code, hiện MỘT lần
@@ -287,6 +287,10 @@ async def xu_ly(a, m: dict):
     # ---- lớp, giáo viên ---------------------------------------------------
     if loai == "lop_ds":
         return await _gui_lop(a)
+    if loai == "lop_doi_soat":                          # Codex P1 #151: đặt lại chỗ đã dùng = số con đang thuộc lớp
+        lech = kho.doi_soat_cho_lop()
+        a.log("LOP", "đối soát", f"{len(lech)} lớp lệch")
+        return await _gui_lop(a, f"Đã đối soát chỗ lớp: {len(lech)} lớp lệch đã sửa." if lech else "Đối soát chỗ lớp: không lớp nào lệch.")
     if loai == "lop_tao":
         try:
             d = kho.tao_lop(m.get("ten") or "", m.get("bai") or [], int(m.get("so_cho") or 0),
