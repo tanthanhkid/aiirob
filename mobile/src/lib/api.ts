@@ -37,14 +37,14 @@ export async function goi<T = any>(duong: string, body?: unknown): Promise<T> {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new LoiApi("mat_mang", "Không kết nối được máy chủ — kiểm tra mạng rồi thử lại", 0);
+    throw new LoiApi("mat_mang", "Mất kết nối mạng — kiểm tra Wi‑Fi hoặc 4G rồi thử lại.", 0);
   }
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && token && !duong.startsWith("dang-")) {
     await datToken(null);
     khiHetPhien?.();
   }
-  if (!r.ok) throw new LoiApi(j.error ?? "loi", j.message ?? `Máy chủ trả lỗi ${r.status}`, r.status);
+  if (!r.ok) throw new LoiApi(j.error ?? "loi", j.message ?? `Máy chủ AiiRob đang trục trặc (mã ${r.status}) — thử lại sau ít phút; nếu lặp lại, nhắn AiiLab ở mục Hỗ trợ.`, r.status);
   return j as T;
 }
 

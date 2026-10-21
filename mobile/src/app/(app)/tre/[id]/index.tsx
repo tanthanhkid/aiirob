@@ -44,13 +44,13 @@ function AiNhanXet({ id, ten }: { id: string; ten: string }) {
 
 export default function HoSoCon() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { d, loi, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
+  const { d, loi, matMang, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
   const [maLop, setMaLop] = useState("");
   const [daVao, setDaVao] = useState(false);
   const [moAi, setMoAi] = useState(false);
   const { lam, loi: loiLop, dangChay } = useLam();
   const { cauHinh } = usePhien();
-  if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} /> : <DangTai />}</Man>;
+  if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} matMang={matMang} /> : <DangTai />}</Man>;
   const c = d.con.find((x) => x.id === id);
   if (!c) return <Man><BaoLoi loi="Không thấy hồ sơ này." /></Man>;
   const h = c.hien;

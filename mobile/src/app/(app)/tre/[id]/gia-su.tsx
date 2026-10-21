@@ -6,14 +6,14 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { goi, LoiApi, type LuotGiaSu, type TinGiaSu, type TraLoiGiaSu } from "@/lib/api";
-import { BaoLoi, Canh, Chu, DangTai, F, Icon, M, Nut, Rob, useTai } from "@/lib/ui";
+import { BaoLoi, Canh, Chu, DangTai, F, Icon, M, Nut, LoiThuLai, Rob, useTai } from "@/lib/ui";
 
 type Dong = TinGiaSu & { tam?: boolean; loi?: boolean };
 const GOI_Y = ["Con chưa hiểu bài này", "Cho con một ví dụ", "Gợi ý cho con bài tập với"];
 
 export default function GiaSu() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { d, loi, tai } = useTai(() => goi<LuotGiaSu & { tin: TinGiaSu[] }>(`con/${id}/hoc/hoi`));
+  const { d, loi, matMang, tai } = useTai(() => goi<LuotGiaSu & { tin: TinGiaSu[] }>(`con/${id}/hoc/hoi`));
   const [them, setThem] = useState<Dong[]>([]);
   const [luot, setLuot] = useState<LuotGiaSu | null>(null);
   const [chu, setChu] = useState("");
@@ -39,7 +39,7 @@ export default function GiaSu() {
       setLuot({ luotCon: r.luotCon, luotThang: r.luotThang, premium: tt?.premium ?? false, giaLap: r.giaLap });
     } catch (e) {
       setThem((x) => x.map((y) => (y === tam ? { ...y, tam: false, loi: true } : y)));
-      setLoiGui(e instanceof LoiApi ? e : new LoiApi("loi", "Có lỗi — thử lại", 0));
+      setLoiGui(e instanceof LoiApi ? e : new LoiApi("loi", "Chưa gửi được câu hỏi cho Rob — chạm vào bong bóng để gửi lại.", 0));
       if (e instanceof LoiApi && e.ma === "het_luot" && tt) setLuot({ ...tt, luotCon: 0 });
     } finally {
       setDang(false);
@@ -62,7 +62,7 @@ export default function GiaSu() {
             ) : null}
           </View>
           {!d && !loi ? <DangTai /> : null}
-          {loi ? <><BaoLoi loi={loi} /><Nut loai="vien" chu="Thử lại" bam={tai} /></> : null}
+          <LoiThuLai loi={loi} tai={tai} matMang={matMang} />
           {ds.map((x, i) => {
             const con = x.vai === "con";
             return (

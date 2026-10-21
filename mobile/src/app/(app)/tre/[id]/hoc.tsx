@@ -8,13 +8,13 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { goi, type Buoc, type BuocKienThuc, type BuocNoi, type Hoc, type KetQua } from "@/lib/api";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { khiVui } from "@/lib/ho-tro";
-import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, Rob, The, useDemLen, useLam, useTai, type LinhVat } from "@/lib/ui";
+import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, Rob, The, useDemLen, useLam, LoiThuLai, useTai, type LinhVat } from "@/lib/ui";
 
 const cung = (a: Buoc | null, b: Buoc | null) => !!a && !!b && a.nodeId === b.nodeId && a.viTri === b.viTri;
 
 export default function HocNgay() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { d, loi, tai, dangTai, setD } = useTai(() => goi<Hoc>(`con/${id}/hoc`));
+  const { d, loi, matMang, tai, dangTai, setD } = useTai(() => goi<Hoc>(`con/${id}/hoc`));
   const [kq, setKq] = useState<KetQua | null>(null);
   const [ke, setKe] = useState<KetQua | null>(null);   // đã đúng / xong phần: chờ trẻ bấm Tiếp tục mới sang bước sau
   const [chu, setChu] = useState("");
@@ -50,7 +50,7 @@ export default function HocNgay() {
 
   const tieu = d?.con.ten ? `${d.con.ten} học` : "Học";
   if (!d) {
-    return <Man><Stack.Screen options={{ title: "" }} />{loi ? <><BaoLoi loi={loi} /><Nut loai="vien" chu="Thử lại" bam={tai} /></> : <DangTai />}</Man>;
+    return <Man><Stack.Screen options={{ title: "" }} />{loi ? <LoiThuLai loi={loi} tai={tai} matMang={matMang} /> : <DangTai />}</Man>;
   }
 
   const lv: LinhVat = dangChay ? "cho"
