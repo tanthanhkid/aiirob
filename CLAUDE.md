@@ -1058,3 +1058,8 @@ Họ tên Apple chỉ đưa cho app LẦN ĐẦU — app gửi kèm `ten`. `moi`
 JWKS tải lại tối đa 1 lần / 5 phút mỗi tiến trình (kể cả lần hỏng; Apple trục trặc thì dùng tạm khoá đã nhớ) — `kid` lạ trong
 khoảng đó ⇒ từ chối. Tệp nonce mang `het` = exp + 60 s, chỉ dọn khi đã qua `het` (dọn sớm là mở khe dùng lại token); dọn kèm lượt
 đăng nhập, tối đa 1 lần / 5 phút. Test `test_dang_nhap_apple.py` (khoá RSA giả qua tham số/monkeypatch, không gọi mạng).
+
+IAP Apple — thu hồi không bao giờ mất (Codex P1 #192): mọi REFUND/REVOKE ghi bia `iap_thu_hoi/<transactionId>.json` (ghi một lần, KHÔNG
+gắn phụ huynh, `xoa_cua` KHÔNG xoá — đã ghi ở trang quyền riêng tư), kể cả khi thông báo tới lúc chưa gắn tài khoản; `ghi_apple` luôn áp
+bia rồi mới đọc–sửa–ghi trong `luu_tru.khoa("iap:<chủ>")`. Không có bia thì JWS mua cũ (không revocationDate) gửi vào tài khoản mới sau
+khi xoá tài khoản là được trọn kỳ.

@@ -12,6 +12,7 @@ cũng được, hoặc quay về đĩa.
 Gọi ĐỒNG BỘ: `kho` được gọi từ khắp nơi (MCP, so_lieu, test), đổi sang async là đụng mọi
 chỗ gọi. Redis cùng region với function (Singapore) nên mỗi lệnh vài ms.
 """
+import contextlib
 import fnmatch
 import json
 import os
@@ -229,6 +230,26 @@ def dat_neu_chua(khoa: str, ttl: int) -> bool:
         return False
     finally:
         tam.unlink(missing_ok=True)
+
+
+KHOA_HET_S = 30          # khoá tự hết hạn nếu tiến trình chết giữa chừng (Vercel cắt hàm) — không kẹt vĩnh viễn
+KHOA_CHO_S = 10          # chờ tối đa để lấy khoá; quá thì RuntimeError (request lỗi, bên gọi thử lại)
+
+
+@contextlib.contextmanager
+def khoa(ten: str):
+    """Khoá loại trừ cho một đoạn ĐỌC–SỬA–GHI (Redis `SET NX EX`; chế độ tệp dùng tệp đếm), nhả trong `finally`.
+    Không lấy được trong `KHOA_CHO_S` ⇒ RuntimeError «đang bận»."""
+    k = "khoa:" + ten
+    het = time.monotonic() + KHOA_CHO_S
+    while not dat_neu_chua(k, KHOA_HET_S):
+        if time.monotonic() > het:
+            raise RuntimeError(f"Đang bận xử lý {ten} — thử lại sau ít phút")
+        time.sleep(0.05)
+    try:
+        yield
+    finally:
+        bo_tam(k)
 
 
 def ghi_tam(khoa: str, gt: str, ttl: int):

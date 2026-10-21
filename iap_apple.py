@@ -116,6 +116,22 @@ def _doc(p) -> dict:
         return {}
 
 
+def _p_thu_hoi(tx: str):
+    return kho.DU_LIEU / "iap_thu_hoi" / f"{kho.an_toan(tx)}.json"
+
+
+def _giu_thu_hoi(g: dict) -> dict:
+    """Thu hồi theo transactionId, KHÔNG gắn phụ huynh (`iap_thu_hoi/<tx>.json`, ghi một lần, `xoa_cua` không xoá) — Codex P1 #192:
+    REFUND/REVOKE tới khi app chưa kịp gắn giao dịch từng bị bỏ hẳn, và xoá tài khoản xoá luôn dấu thu hồi ⇒ gửi lại JWS mua cũ (không có
+    revocationDate) vào tài khoản mới là được trọn kỳ. Có thu hồi ⇒ ghi bia; không có ⇒ áp bia nếu đã có. → giao dịch đã áp."""
+    p = _p_thu_hoi(g["tx"])
+    if g["thu_hoi"]:
+        luu_tru.ghi_neu_chua(p, kho.DU_LIEU, json.dumps({"thu_hoi": _iso(g["thu_hoi"]), "luc": kho.bay_gio()}))
+        return g
+    bia = _doc(p).get("thu_hoi")
+    return {**g, "thu_hoi": dt.datetime.fromisoformat(bia)} if bia else g
+
+
 def chu_cua_goc(goc: str) -> str | None:
     return _doc(_p_lk(goc)).get("chu")
 
@@ -126,7 +142,14 @@ def _iso(d: dt.datetime | None) -> str:
 
 def ghi_apple(chu: str, g: dict) -> dt.datetime:
     """Ghi/cập nhật một giao dịch vào gói Apple của phụ huynh `chu` → hạn sau khi ghi.
-    Đã thu hồi → giữ nguyên; bản mới có thu hồi → hạn = min(cũ, lúc thu hồi); chưa thu hồi → hạn = max(cũ, mới)."""
+    Đã thu hồi → giữ nguyên; bản mới có thu hồi → hạn = min(cũ, lúc thu hồi); chưa thu hồi → hạn = max(cũ, mới).
+    Đọc–sửa–ghi trong khoá theo phụ huynh (Codex P1 #192: JWS cũ gửi lên cùng lúc với thông báo REFUND từng ghi đè mất thu hồi)."""
+    g = _giu_thu_hoi(g)
+    with luu_tru.khoa(f"iap:{chu}"):
+        return _ghi_apple(chu, g)
+
+
+def _ghi_apple(chu: str, g: dict) -> dt.datetime:
     p = _p_gd(chu)
     d = _doc(p) or {"chu": chu, "gd": {}}
     cu = d["gd"].get(g["tx"])
@@ -163,7 +186,7 @@ def nhan_giao_dich(chu: str, jws, goc=None, luc=None) -> dict:
 
 def xu_ly_thong_bao(signed_payload, goc=None, luc=None) -> dict:
     """App Store Server Notifications V2. Xác minh signedPayload VÀ signedTransactionInfo bên trong cùng cách; chuỗi chưa gắn phụ huynh
-    nào (app chưa kịp gửi) → bỏ qua, app gửi sau vẫn ghi đúng."""
+    nào (app chưa kịp gửi) → chỉ giữ thu hồi (nếu có) vào iap_thu_hoi, app gửi sau vẫn ghi đúng."""
     try:
         tb = apple_jws.xac_minh_jws(str(signed_payload or ""), goc=goc, luc=luc)
     except apple_jws.LoiJws as e:
@@ -179,12 +202,14 @@ def xu_ly_thong_bao(signed_payload, goc=None, luc=None) -> dict:
     g = doc_giao_dich(data["signedTransactionInfo"], goc=goc, luc=luc)
     chu = chu_cua_goc(g["goc"])
     if not chu:
+        _giu_thu_hoi(g)   # chưa gắn phụ huynh: vẫn GIỮ thu hồi — app gắn sau bằng JWS mua cũ cũng không được nới hạn
         return {"ok": True, "loai": loai, "boQua": "chua_gan"}
     return {"ok": True, "loai": loai, "den": ghi_apple(chu, g).isoformat()}
 
 
 def xoa_cua(chu: str) -> int:
-    """Xoá tài khoản phụ huynh: xoá gói Apple + gỡ liên kết originalTransactionId (để Apple ID đó dùng lại cho tài khoản mới)."""
+    """Xoá tài khoản phụ huynh: xoá gói Apple + gỡ liên kết originalTransactionId (để Apple ID đó dùng lại cho tài khoản mới).
+    CỐ Ý không xoá `iap_thu_hoi/` (chỉ mã giao dịch + giờ thu hồi, không tên/email/phụ huynh): xoá thì giao dịch đã hoàn tiền mở lại được."""
     n = 0
     for gd in (_doc(_p_gd(chu)).get("gd") or {}).values():
         if gd.get("goc") and chu_cua_goc(gd["goc"]) == chu:

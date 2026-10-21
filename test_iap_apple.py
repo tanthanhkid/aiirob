@@ -222,3 +222,47 @@ def test_xoa_tai_khoan_go_lien_ket_apple(nha):
     assert iap_apple.chu_cua_goc("goc-xoa") is None
     iap_apple.nhan_giao_dich(bao, ky(gd(originalTransactionId="goc-xoa", transactionId="z2")), goc=GOC)   # Apple ID dùng lại được
     assert iap_apple.chu_cua_goc("goc-xoa") == bao
+
+
+# ---------------------------------------------------------------- thu hồi không bao giờ mất (Codex P1 #192)
+
+def _tb(loai, giao_dich):
+    return ky({"notificationType": loai, "data": {"bundleId": "vn.aiilab.aiirob", "signedTransactionInfo": ky(giao_dich)}})
+
+
+def test_refund_toi_truoc_khi_gan_tai_khoan_jws_mua_cu_khong_duoc_goi(nha):
+    """REFUND tới khi app CHƯA gắn giao dịch (trả 200 ⇒ Apple không gửi lại): thu hồi vẫn được giữ; app gửi JWS lúc mua sau đó không có gói."""
+    an, _ = nha
+    nay = int(time.time() * 1000)
+    g = dict(originalTransactionId="goc-hoan-truoc", transactionId="ht1", expiresDate=nay + 300 * NGAY)
+    assert iap_apple.xu_ly_thong_bao(_tb("REFUND", gd(**g, revocationDate=nay - 1000)), goc=GOC)["boQua"] == "chua_gan"
+    assert iap_apple.nhan_giao_dich(an, ky(gd(**g)), goc=GOC)["conHan"] is False
+    assert _het_goi_apple(an)
+
+
+def test_hoan_tien_xoa_tai_khoan_roi_tai_khoan_moi_gui_jws_cu_khong_duoc_goi(nha):
+    """Hoàn tiền → xoá tài khoản (xoá gói + liên kết) → tài khoản khác gửi JWS mua cũ: thu hồi không mất theo tài khoản."""
+    an, bao = nha
+    nay = int(time.time() * 1000)
+    g = dict(originalTransactionId="goc-xoa-hoan", transactionId="xh1", expiresDate=nay + 300 * NGAY)
+    mua = ky(gd(**g))
+    assert iap_apple.nhan_giao_dich(an, mua, goc=GOC)["conHan"]
+    iap_apple.xu_ly_thong_bao(_tb("REFUND", gd(**g, revocationDate=nay - 1000)), goc=GOC)
+    kho.xoa_tk_ph(an)
+    assert iap_apple.chu_cua_goc("goc-xoa-hoan") is None
+    assert iap_apple.nhan_giao_dich(bao, mua, goc=GOC)["conHan"] is False
+    assert _het_goi_apple(bao)
+    assert kho._co(iap_apple._p_thu_hoi("xh1"))       # bia thu hồi còn sau khi xoá tài khoản
+
+
+def test_khoa_ghi_goi_apple_dang_giu_thi_bao_ban_khong_ghi_de(nha, monkeypatch):
+    """Ghi gói Apple là đọc–sửa–ghi trong khoá theo phụ huynh: request khác đang giữ khoá ⇒ báo bận, không ghi chồng."""
+    import luu_tru
+    an, _ = nha
+    monkeypatch.setattr(luu_tru, "KHOA_CHO_S", 0.2)
+    assert luu_tru.dat_neu_chua(f"khoa:iap:{an}", 30)
+    with pytest.raises(RuntimeError, match="bận"):
+        iap_apple.nhan_giao_dich(an, ky(gd(originalTransactionId="goc-khoa", transactionId="k1")), goc=GOC)
+    assert not (iap_apple._doc(iap_apple._p_gd(an)).get("gd") or {}).get("k1")
+    luu_tru.bo_tam(f"khoa:iap:{an}")
+    assert iap_apple.nhan_giao_dich(an, ky(gd(originalTransactionId="goc-khoa", transactionId="k1")), goc=GOC)["conHan"]
