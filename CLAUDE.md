@@ -1071,6 +1071,10 @@ gắn phụ huynh, `xoa_cua` KHÔNG xoá — đã ghi ở trang quyền riêng t
 bia rồi mới đọc–sửa–ghi trong `luu_tru.khoa("iap:<chủ>")`. Không có bia thì JWS mua cũ (không revocationDate) gửi vào tài khoản mới sau
 khi xoá tài khoản là được trọn kỳ.
 
+Bậc gói App Store theo số người học: `thu_tien.nguoi_hoc(chu)` (= `kho.ds_ho_so`: phụ huynh → các con; tài khoản tự học → chủ + hồ sơ
+phụ) là MỘT nguồn cho cả `thu_tu_con` (ai vượt bậc mất Premium) và `trang_thai_gd.can_nang_bac` (ai được nhắc) — đếm hai kiểu là mất
+Premium mà không được nhắc. `trang_thai_gd` gọi bằng ID hồ sơ con thì tính cho NGƯỜI CHỦ gói.
+
 Khoá loại trừ dùng CHUNG `luu_tru.khoa(ten, tien_to, cho_s, het_s)` (iap_apple, thu_tien qua `_khoa` tiền tố `tt_khoa:`, ai_danh_gia, ho_tro):
 `lay_khoa` trả TOKEN chủ (Redis `SET NX EX`; tệp `O_CREAT|O_EXCL` — nguyên tử), `nha_khoa` so-và-xoá (Redis `EVAL`) — request treo quá
 hạn 30 s rồi mới nhả không gỡ khoá của request sau. Đoạn được khoá phải ngắn (không gọi mạng chậm bên trong). Webhook SePay gặp khoá bận
