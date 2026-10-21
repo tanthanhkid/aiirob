@@ -15,7 +15,7 @@ export default function CaiDat() {
     <Man tren tieu="Cài đặt" lv="so-tay" tai={tai} dangTai={dangTai}>
       <LoiThuLai loi={loi} tai={tai} matMang={matMang} />
       <The thu={0}>
-        <Dong ic="nguoi" tieu={d?.ph.ten ?? "…"} phu={d?.ph.tenDangNhap} />
+        <Dong ic="nguoi" tieu={d?.ph.ten ?? (loi ? "Chưa tải được tên" : "Đang tải…")} phu={d?.ph.tenDangNhap} />
         <Dong ic="sach" tieu="Hồ sơ con" phu={d ? `${d.soCon} con` : undefined} cuoi />
       </The>
       <Nhom tieu="Gói" />

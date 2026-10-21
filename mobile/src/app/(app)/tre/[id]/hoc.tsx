@@ -104,6 +104,10 @@ export default function HocNgay() {
           {kq?.boQuaDuoc || buoc.daSai >= 2 ? <NutTo loai="vien" chu="Bỏ qua" style={{ flex: 1 }} tat={dangChay} bam={() => gui({ boQua: true })} /> : null}
           <NutTo chu="Trả lời" ic="gui" style={{ flex: 2 }} tat={!chu.trim()} dangChay={dangChay} bam={nop} />
         </View>
+        {/* Bỏ qua là thao tác không hoàn tác — nói rõ hệ quả trước khi bấm (câu không được điểm và sẽ gặp lại). */}
+        {kq?.boQuaDuoc || buoc.daSai >= 2 ? (
+          <Chu co={12} mau={M.chu2}>Bỏ qua: câu này không được điểm, Rob sẽ cho con gặp lại câu này ở buổi sau.</Chu>
+        ) : null}
       </View>
     );
   } else if (buoc?.loai === "goi") {

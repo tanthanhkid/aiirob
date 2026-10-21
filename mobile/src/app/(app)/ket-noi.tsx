@@ -6,7 +6,7 @@ import { goi, type Toi } from "@/lib/api";
 import { NutChep } from "@/lib/chep";
 import { CanGiup } from "@/lib/nut-ho-tro";
 import { usePhien } from "@/lib/phien";
-import { ChonMot, Chu, LoiThuLai, M, Man, Nhan, Nhom, The, useTai } from "@/lib/ui";
+import { ChonMot, Chu, DangTai, LoiThuLai, M, Man, Nhan, Nhom, The, useTai } from "@/lib/ui";
 
 type CongCu = "chatgpt" | "claude";
 const TEN: Record<CongCu, string> = { chatgpt: "ChatGPT", claude: "Claude" };
@@ -42,7 +42,7 @@ export default function KetNoi() {
           <Chu kieu="sb" style={{ flex: 1 }}>{kn?.daKetNoi ? `Đã kết nối${kn.client ? ` với ${kn.client}` : ""}` : "Chưa kết nối AI nào"}</Chu>
           {kn?.daKetNoi ? <Nhan chu="Sẵn sàng" /> : <Nhan chu="Làm 3 bước dưới" loai="xam" />}
         </The>
-      ) : null}
+      ) : !loi ? <DangTai /> : null}
       <ChonMot ds={(Object.keys(TEN) as CongCu[]).map((k) => ({ gia: k, chu: TEN[k] }))} gia={cc} doi={setCc} />
       {BUOC[cc].map((b, i) => (
         <The key={`${cc}-${i}`} thu={i + 1} style={{ paddingVertical: 16, gap: 12 }}>

@@ -8,45 +8,49 @@ Năm trạng thái mỗi màn: **đang tải · trống · lỗi · mất mạng
 
 ## Hạ tầng chung (`mobile/src/lib/ui.tsx`, `api.ts`)
 
-| Việc | Trước | Sau | Sửa ở |
+Cột «Trước» giữ lại để thấy đã đổi gì; «Bây giờ» là trạng thái trên `main` (rà lại 21/10 bằng mã + `scripts/pha.mjs`).
+
+| Việc | Trước | Bây giờ | PR |
 |---|---|---|---|
-| Mất mạng | ❌ giống mọi lỗi (chữ đỏ, mã `mat_mang` không màn nào đọc) | `useTai`/`useLam` trả `matMang`; màn tự tải lại mỗi 5 s; Rob «đợi»; câu nói rõ app sẽ tự làm lại | Premium 1 |
-| Hàng đợi gửi lại | ❌ | `useLam(fn, {hangDoi})` cho thao tác đặt trạng thái (gửi lại vẫn một kết quả); cộng dồn thì không | Premium 1 |
-| Lỗi không phải của máy chủ | ⚠️ «Có lỗi — thử lại» | «App gặp lỗi lạ khi làm việc này — thử lại; nếu vẫn vậy, nhắn AiiLab ở mục Hỗ trợ.» | Premium 1 |
-| Máy chủ trả mã lạ | ⚠️ «Máy chủ trả lỗi 500» | «Máy chủ AiiRob đang trục trặc (mã N) — thử lại sau ít phút; nếu lặp lại, nhắn AiiLab…» | Premium 1 |
-| Thử lại khi tải hỏng | ⚠️ vài màn chỉ có kéo-để-tải | `LoiThuLai` (có «Thử lại ngay» khi mất mạng) ở mọi màn tải dữ liệu | Premium 1 |
-| Mở app khi mất mạng | ❌ giữ token nhưng hiện màn Chào như đã đăng xuất (`lib/phien.tsx`) | — | Premium 4 |
+| Mất mạng | ❌ giống mọi lỗi | ✅ `useTai`/`useLam` trả `matMang`; màn tự tải lại mỗi 5 s; Rob «đợi»; câu nói rõ app sẽ tự làm lại | #196 |
+| Hàng đợi gửi lại | ❌ | ✅ `useLam(fn, {hangDoi})` cho thao tác đặt trạng thái; cộng dồn thì không | #196 |
+| Lỗi không phải của máy chủ / mã lạ | ⚠️ «Có lỗi — thử lại», «Máy chủ trả lỗi 500» | ✅ câu nói rõ chuyện gì + làm gì tiếp (`cauLoi`) | #196 |
+| Thử lại khi tải hỏng | ⚠️ vài màn chỉ có kéo-để-tải | ✅ `LoiThuLai` (có «Thử lại ngay» khi mất mạng) ở mọi màn tải dữ liệu | #196 |
+| Mở app khi mất mạng | ❌ giữ token nhưng hiện màn Chào như đã đăng xuất | ✅ màn «Chưa kết nối được mạng», tự vào app khi có mạng (`pha.mjs`) | #199 |
 
 ## Luồng chính
 
-| Màn | Đang tải | Trống | Lỗi | Mất mạng | Thành công (biết gì đã xảy ra · rút lại · bước tiếp) | Sửa ở |
-|---|---|---|---|---|---|---|
-| Chào / Đăng nhập / Đăng ký `(khach)` | ✅ vòng quay ở nút | — | ✅ tại form | ⚠️→✅ câu mất mạng rõ | ⚠️ vào thẳng app, không lời chào | Premium 1 |
-| Thêm con `them-con` | ✅ | — | ⚠️ tạo được một phần mà vẫn đứng ở màn, chỉ ghép chuỗi lỗi | ⚠️→✅ | ⚠️ quay lại không báo | Premium 3 (báo «Đã thêm Na, Bin» + tên lỗi) |
-| Chọn khoá `tre/[id]/khoa` | ✅ vòng quay đúng dòng | ✅ + «Nhập mã lớp» | ✅ Thử lại | ⚠️→✅ | ⚠️ quay lại không báo; đổi khoá rút lại được bằng chọn lại | Premium 3 (toast «Đã đổi sang …» + Hoàn tác) |
-| Hồ sơ con `tre/[id]` | ✅ | ✅ | ✅ Thử lại + kéo | ⚠️→✅ | ✅ vào lớp có nhãn | — |
-| Học bài `tre/[id]/hoc` | ✅ Rob «đợi» khi gửi | ✅ chưa khoá / hết hạn có nút | ⚠️ gửi hỏng chỉ có chữ; `lech_buoc` 409 không có nút tải lại | ⚠️→✅ | ✅ chấm ngay, +điểm, Câu tiếp | Premium 4 (409 → nút «Mở lại bài») |
-| Học lại từ đầu | — | — | — | — | ❌ một chạm, không xác nhận, không hoàn tác | Premium 3 (xác nhận rõ) |
-| Hỏi Rob `tre/[id]/gia-su` | ✅ «Rob đang nghĩ…» | ✅ 3 câu gợi ý | ✅ bong bóng «chạm để gửi lại» | ⚠️→✅ | ✅ | — |
-| Hết lượt hỏi Rob | — | — | ⚠️ «Còn x/y lượt tháng này», hết thì ô mờ; **không ngày làm mới** | — | — | Premium 2 (mẫu chung: «0/20 lượt · làm mới 01/11») |
-| Gói hết hạn | — | — | ⚠️ màn học có cảnh + nút; Hỏi Rob/trả lời 402 chỉ chữ | — | — | Premium 2 (mẫu chung + nút Xem gói) |
-| AI nhận xét hết lượt | — | — | ⚠️ «còn N lượt tháng này», không ngày làm mới | — | — | Premium 2 |
-| Mua gói `goi` + `lib/mua-ios` | ✅ vòng quay đúng nút | ✅ «Sắp có» / «Chưa cần làm gì» | ⚠️ lỗi mua chỉ chữ; có «Hỏi AiiLab về gói» nhưng không kèm ngữ cảnh; không nói «chưa trừ tiền» | ⚠️→✅ | ✅ «Đã kích hoạt Premium cho cả nhà» + tải lại | Premium 4 (lỗi/huỷ: giữ nguyên, «chưa trừ tiền», Hỗ trợ kèm ngữ cảnh) |
-| Chat Hỗ trợ `ho-tro` | ❌ không vòng quay lần đầu | ✅ lời chào | ⚠️ tải hỏng chỉ chữ; poll hỏng im lặng | ⚠️ | ✅ Đang gửi / Đã gửi / Đã xem; gửi hỏng chạm để gửi lại | Premium 4 |
-| Tab Gia đình / Học | ✅ | ✅ | ✅ Thử lại + kéo | ⚠️→✅ | — | Premium 1 |
-| Cài đặt | ⚠️ «…» thay tên | — | ⚠️→✅ Thử lại | ⚠️→✅ | — | Premium 1 |
-| Học cùng ChatGPT/Claude `ket-noi` | ⚠️ thẻ ẩn tới khi tải xong | ✅ | ⚠️→✅ Thử lại | ⚠️→✅ | ✅ «Đã kết nối với …» | Premium 1 |
-| Xoá tài khoản | ✅ | — | ✅ | ⚠️→✅ | ⚠️ đăng xuất luôn, không câu xác nhận đã xoá | Premium 3 |
+| Màn | Trước | Bây giờ | PR |
+|---|---|---|---|
+| Chào / Đăng nhập / Đăng ký `(khach)` | ⚠️ vào thẳng app, không lời chào | ✅ có Apple/Google/Facebook; tài khoản mới vào «Rob đang chờ học trò» + Thêm con (lời chào + bước tiếp), đã có con thì «Chào <tên>!» | #196, #204 |
+| Thêm con `them-con` | ⚠️ tạo được một phần mà chỉ ghép chuỗi lỗi | ✅ «Đã thêm Na, Bin. Chưa thêm được: …», ô chỉ còn tên chưa thêm | #198 |
+| Chọn khoá `tre/[id]/khoa` | ⚠️ quay lại không báo | ✅ toast «Đã đổi khoá của Na sang …» + Hoàn tác 5 s (`pha.mjs`) | #198 |
+| Hồ sơ con `tre/[id]` | ✅ | ✅ mất mạng giữa luồng tự tải lại (`pha.mjs`) | #196 |
+| Học bài `tre/[id]/hoc` | ⚠️ gửi hỏng chỉ chữ; `lech_buoc` 409 không có nút | ✅ 409 → nút «Mở lại bài»; gói hết hạn có ngày + «Xem gói học» | #199, #200 |
+| Học lại từ đầu | ❌ một chạm, không xác nhận | ✅ hộp xác nhận nói rõ lịch sử vẫn giữ, vị trí về ngày 1 | #198 |
+| Bỏ qua câu | ⚠️ chỉ có nút | ✅ dưới nút: «câu này không được điểm, Rob sẽ cho con gặp lại câu này ở buổi sau» (đúng máy chủ: câu bỏ qua không tính đã qua) | PR này |
+| Hỏi Rob `tre/[id]/gia-su` | ✅ | ✅ | — |
+| Hết lượt hỏi Rob | ⚠️ không ngày làm mới | ✅ `TinhTrang` «0/20 lượt · Làm mới ngày 01/11» theo ngày máy chủ + Xem gói Premium | #197, #200 |
+| Gói hết hạn | ⚠️ Hỏi Rob / trả lời 402 chỉ chữ | ✅ «Premium hết hạn ngày dd/mm» + nút Xem gói ở màn học và Hỏi Rob | #197, #200 |
+| AI nhận xét hết lượt | ⚠️ không ngày làm mới | ✅ máy chủ trả `lamMoi` | #200 |
+| Mua gói `goi` + `lib/mua-ios` | ⚠️ lỗi chỉ chữ, không nói «chưa trừ tiền» | ✅ lỗi/huỷ: «Apple chưa trừ tiền, gói giữ nguyên» + Hỗ trợ kèm ngữ cảnh | #199 |
+| Chat Hỗ trợ `ho-tro` | ❌ không vòng quay lần đầu; ⚠️ poll hỏng im lặng | ✅ vòng quay + Thử lại khi tải hỏng; poll hỏng hiện «Đang mất kết nối — tin trả lời mới sẽ hiện khi có mạng lại» | #199, PR này |
+| Tab Gia đình / Học | ✅ | ✅ màn trống + lần đầu dùng có lời mời hành động | #196, #207 |
+| Cài đặt | ⚠️ «…» thay tên khi đang tải | ✅ «Đang tải…» / «Chưa tải được tên» + Thử lại | PR này |
+| Học cùng ChatGPT/Claude `ket-noi` | ⚠️ thẻ ẩn tới khi tải xong | ✅ vòng quay khi đang tải | PR này |
+| Xoá tài khoản | ⚠️ đăng xuất luôn, không câu xác nhận đã xoá | ✅ liệt kê đủ cái bị xoá, nhắc huỷ gói App Store, «Đã xoá tài khoản»; máy chủ xoá thật | #205 |
 
 ## Thao tác phá
 
-| Thao tác | Trước | Sau | Sửa ở |
-|---|---|---|---|
-| Đổi khoá | một chạm, không báo | toast «Đã đổi khoá cho Na sang …» + **Hoàn tác** 5 s (chọn lại khoá cũ; máy chủ giữ tiến độ khoá cũ) | Premium 3 |
-| Học lại từ đầu | một chạm, máy chủ đặt lại vị trí, không API hoàn tác | **xác nhận rõ** (nói rõ lịch sử vẫn giữ, vị trí về ngày 1) | Premium 3 |
-| Bỏ qua câu | sau 2 lần sai, ghi `bo_qua` 0 điểm | giữ (ý đồ sư phạm), chữ nói rõ «câu này 0 điểm, ôn lại sau» | Premium 3 |
-| Xoá tài khoản | ô tích + nút đỏ; không hoàn tác (máy chủ xoá ngay) | giữ xác nhận; thêm màn «Đã xoá» trước khi về màn Chào | Premium 3 |
-| Đăng xuất | hộp xác nhận | giữ | — |
+| Thao tác | Bây giờ | PR |
+|---|---|---|
+| Đổi khoá | toast + **Hoàn tác** 5 s (chọn lại khoá cũ; máy chủ giữ tiến độ khoá cũ) | #198 |
+| Học lại từ đầu | **xác nhận rõ** (lịch sử vẫn giữ, vị trí về ngày 1) | #198 |
+| Bỏ qua câu | giữ (ý đồ sư phạm, chỉ sau 2 lần sai), chữ nói rõ hệ quả | PR này |
+| Xoá tài khoản | ô tích + nút đỏ; không hoàn tác (máy chủ xoá ngay); hộp «Đã xoá» | #205 |
+| Đăng xuất | hộp xác nhận | — |
+
+**Còn mở:** chỉ ảnh mascot cảnh riêng (bảng dưới — chờ master tạo bằng Gemini).
 
 ## Chỗ cần ảnh mascot mới (master tạo bằng Gemini — không tự vẽ, không SVG)
 
