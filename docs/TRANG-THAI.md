@@ -115,3 +115,13 @@ từng phần, lỗi mua gói (`mua-ios`), chat Hỗ trợ. Số đo tương ph�
 | 23 | Ảnh | đạt — dùng ảnh Rob có sẵn, không đụng ảnh mascot |
 | 24 | Căn quang học | đạt — toast padding trái 16 / phải 8 cho nút chữ |
 | 25 | Máy nhỏ, cỡ chữ 200%, nội dung dài | một phần: `PHA_RONG=320 node scripts/pha.mjs …` **27/27** (chữ/nút không tràn, trang không cuộn ngang; ảnh Rob góc cố ý chờm mép). Cỡ chữ hệ thống 200% và máy thật: cần máy Mac/TestFlight |
+
+## B. Màn trống / lần đầu dùng — lời mời hành động cho các tab chính (21/10)
+
+| Tab | Chưa có con | Có con, lần đầu |
+|---|---|---|
+| Các con (Gia đình) | «Rob đang chờ học trò» + **Thêm con** (đã có) | mỗi con một nút bước tiếp: **Chọn khoá cho <tên>** / **Nhập mã lớp cho <tên>** / **<tên> học ngay** (đã có) |
+| Học | «Chưa có con nào…» + **Thêm con** (đã có) | trước: chữ xám «Chưa chọn khoá» → nay chữ nhấn **Chọn khoá để bắt đầu học** / **Nhập mã lớp để có khoá học** (chạm đi đúng màn); chưa học buổi nào → «<khoá> · **Chạm để học buổi đầu**» |
+| Cài đặt | — (luôn có nội dung) | — |
+
+Kiểm: `pha.mjs` kịch bản «Danh sách trống» + «Lần đầu dùng» — 24/24 (390pt), 32/32 (`PHA_RONG=320`).
