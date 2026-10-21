@@ -192,7 +192,7 @@ def test_het_luot_free_va_premium_nhieu_hon(ung_dung, monkeypatch):
         assert c.post(f"/api/m/con/{id2}/hoc/hoi", json={"noiDung": "x"}, headers=_h(tok)).status_code == 429
         monkeypatch.setattr(gia_su, "la_premium", lambda hv: True)
         j = c.get(f"/api/m/con/{id_}/hoc", headers=_h(tok)).json()["giaSu"]
-        assert j == {"luotCon": 3, "luotThang": 5, "premium": True, "giaLap": True}
+        assert j == {"luotCon": 3, "luotThang": 5, "lamMoi": gia_su.ngay_lam_moi(), "premium": True, "giaLap": True}
         assert c.post(u, json={"noiDung": "giúp với"}, headers=_h(tok)).status_code == 200
 
 

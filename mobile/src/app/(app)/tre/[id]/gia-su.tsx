@@ -57,7 +57,7 @@ export default function GiaSu() {
           <View style={{ alignItems: "center" }}>
             {tt && tt.luotCon > 0 ? (
               <Chu co={12} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>
-                Còn {tt.luotCon}/{tt.luotThang} lượt tháng này · làm mới {moc(dauThangSau())}{tt.giaLap ? " · bản thử (trả lời mẫu)" : ""}
+                Còn {tt.luotCon}/{tt.luotThang} lượt tháng này · làm mới {moc(tt.lamMoi ?? dauThangSau())}{tt.giaLap ? " · bản thử (trả lời mẫu)" : ""}
               </Chu>
             ) : null}
           </View>
@@ -85,7 +85,7 @@ export default function GiaSu() {
           {loiGui ? <BaoLoi loi={loiGui.message} /> : null}
           {tt && tt.luotCon <= 0 ? (
             <TinhTrang lv="cho" so={`0/${tt.luotThang} lượt`} chu={tt.premium ? "Cả nhà đã dùng hết lượt hỏi Rob tháng này. Con vẫn học bài và làm bài tập bình thường."
-              : "Cả nhà đã dùng hết lượt hỏi Rob tháng này. Con vẫn học bài bình thường; gói Premium có nhiều lượt hơn."} ngay={`Làm mới ${moc(dauThangSau())}`}>
+              : "Cả nhà đã dùng hết lượt hỏi Rob tháng này. Con vẫn học bài bình thường; gói Premium có nhiều lượt hơn."} ngay={`Làm mới ${moc(tt.lamMoi ?? dauThangSau())}`}>
               {!tt.premium ? <Nut loai="vien" chu="Xem gói Premium" bam={() => router.push("/goi")} /> : null}
             </TinhTrang>
           ) : loiGui?.ma === "het_luot" && !tt?.premium ? <Nut chu="Xem gói Premium" bam={() => router.push("/goi")} />

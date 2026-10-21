@@ -71,7 +71,7 @@ export default function HocNgay() {
         <Stack.Screen options={{ title: tieu }} />
         {d.hetHan ? (
           <>
-            <Canh giua canh="canh-trong" tuThe="ngu" tieu="Gói học đã hết hạn" loi="Tiến độ của con vẫn được giữ nguyên — gia hạn là học tiếp được ngay.">
+            <Canh giua canh="canh-trong" tuThe="ngu" tieu={d.hetHanLuc ? `Premium hết hạn ${moc(d.hetHanLuc)}` : "Gói học đã hết hạn"} loi="Tiến độ của con vẫn được giữ nguyên — gia hạn là học tiếp được ngay.">
               <Nut chu="Xem gói học" bam={() => router.push("/goi")} />
             </Canh>
           </>
@@ -161,7 +161,7 @@ export default function HocNgay() {
             <Rob ten="chi" co={40} />
             <View style={{ flex: 1 }}>
               <Chu kieu="sb" co={16} mau={M.chinhDam}>Chưa hiểu? Hỏi Rob</Chu>
-              <Chu co={12} mau={M.chu2} style={{ fontVariant: ["tabular-nums"] }}>{d.giaSu.luotCon > 0 ? `Còn ${d.giaSu.luotCon}/${d.giaSu.luotThang} lượt hỏi tháng này` : `0/${d.giaSu.luotThang} lượt · làm mới ${moc(dauThangSau())}`}{d.giaSu.giaLap ? " · bản thử" : ""}</Chu>
+              <Chu co={12} mau={M.chu2} style={{ fontVariant: ["tabular-nums"] }}>{d.giaSu.luotCon > 0 ? `Còn ${d.giaSu.luotCon}/${d.giaSu.luotThang} lượt hỏi tháng này` : `0/${d.giaSu.luotThang} lượt · làm mới ${moc(d.giaSu.lamMoi ?? dauThangSau())}`}{d.giaSu.giaLap ? " · bản thử" : ""}</Chu>
             </View>
             <Icon ten="phai" mau={M.chinhDam} co={20} />
           </Pressable>

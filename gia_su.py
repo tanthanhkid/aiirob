@@ -119,9 +119,15 @@ def luot_con(chu: str, hv_con: str) -> int:
     return max(0, luot_thang(hv_con) - da_dung(chu))
 
 
+def ngay_lam_moi(luc: dt.datetime | None = None) -> str:
+    """Ngày làm mới lượt hỏi Rob: ngày 1 tháng sau theo giờ VN (khoá lượt là `YYYY-MM` giờ VN), "YYYY-MM-DD"."""
+    t = (luc or _bay_gio()).astimezone(VN)
+    return f"{t.year + 1}-01-01" if t.month == 12 else f"{t.year}-{t.month + 1:02d}-01"
+
+
 def trang_thai(chu: str, hv_con: str) -> dict:
     t = luot_thang(hv_con)
-    return {"luotCon": max(0, t - da_dung(chu)), "luotThang": t, "premium": la_premium(hv_con), "giaLap": gia_lap()}
+    return {"luotCon": max(0, t - da_dung(chu)), "luotThang": t, "lamMoi": ngay_lam_moi(), "premium": la_premium(hv_con), "giaLap": gia_lap()}
 
 
 def _tru_luot(chu: str):
@@ -341,7 +347,9 @@ def hoi(chu: str, con: dict, noi_dung: str) -> dict:
     if not nc:
         raise LoiGiaSu("chua_chon_khoa", "Chưa chọn khoá cho con — chọn khoá trước nhé", 409)
     if luot_con(chu, con["id"]) <= 0:
-        raise LoiGiaSu("het_luot", "Đã dùng hết lượt hỏi gia sư tháng này" + ("" if la_premium(con["id"]) else " — gói Premium có nhiều lượt hơn"), 429)
+        y, m, d = ngay_lam_moi().split("-")
+        raise LoiGiaSu("het_luot", f"Cả nhà đã dùng hết lượt hỏi Rob tháng này — làm mới ngày {d}/{m}/{y}"
+                       + ("." if la_premium(con["id"]) else "; gói Premium có nhiều lượt hơn."), 429)
     gl = gia_lap()
     cu = [{"vai": t["vai"], "noi_dung": _an_ten(t["noi_dung"], con.get("ten") or "", nc["xh"]["hoc_vien"])}
           for t in lich_su(con["id"], nc["ma"], GUI_LICH_SU)]

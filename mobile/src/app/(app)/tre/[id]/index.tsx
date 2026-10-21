@@ -31,8 +31,8 @@ function AiNhanXet({ id, ten }: { id: string; ten: string }) {
             <Chu co={16} style={{ lineHeight: 22 }}>{dg.vanBan}</Chu>
             <Chu co={12} mau={M.chu3}>Tuần {dg.tuan.split("-W")[1]}</Chu>
             {dg.luotCon <= 0 ? (
-              <TinhTrang lv="cho" so="0 lượt còn lại" chu="Đã dùng hết lượt AI viết lại nhận xét tháng này — nhận xét trên vẫn xem được." ngay={`Làm mới ${moc(dauThangSau())}`} />
-            ) : <Chu co={12} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>Còn {dg.luotCon} lượt viết lại · làm mới {moc(dauThangSau())}</Chu>}
+              <TinhTrang lv="cho" so={dg.luotThang ? `0/${dg.luotThang} lượt` : "0 lượt còn lại"} chu="Đã dùng hết lượt AI viết lại nhận xét tháng này — nhận xét trên vẫn xem được." ngay={`Làm mới ${moc(dg.lamMoi ?? dauThangSau())}`} />
+            ) : <Chu co={12} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>Còn {dg.luotCon} lượt viết lại · làm mới {moc(dg.lamMoi ?? dauThangSau())}</Chu>}
           </>
         ) : (
           <Chu co={14} mau={M.chu2}>AI đọc số liệu học tuần này của {ten} rồi gợi ý việc bố mẹ làm được. Gói Premium.</Chu>

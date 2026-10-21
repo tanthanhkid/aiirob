@@ -28,6 +28,7 @@ function trangThai(g: NonNullable<DuLieu["gd"]>): [string, "ok" | "xam"] {
   if (g.mien || g.trangThai === "mien") return ["Được miễn phí", "ok"];
   if (g.trangThai === "hieu_luc") return [`Còn hạn tới ${ngayVN(g.den)}`, "ok"];
   if (g.trangThai === "dung_thu") return [`Dùng thử tới ${ngayVN(g.den)}`, "ok"];
+  if (g.trangThai === "het_han" && g.den) return [`Hết hạn ${ngayVN(g.den)}`, "xam"];
   return ["Chưa có gói", "xam"];
 }
 

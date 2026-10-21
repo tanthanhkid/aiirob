@@ -79,6 +79,16 @@ def _doc(p) -> dict | None:
         return None
 
 
+def ngay_lam_moi(luc: dt.datetime | None = None) -> str:
+    """Ngày làm mới lượt theo tháng: ngày 1 tháng sau theo giờ VN, "YYYY-MM-DD" (app hiện «làm mới 01/11»)."""
+    t = (luc or _bay_gio()).astimezone(VN)
+    return f"{t.year + 1}-01-01" if t.month == 12 else f"{t.year}-{t.month + 1:02d}-01"
+
+
+def _luot(chu: str) -> dict:
+    return {"luotCon": luot_con(chu), "luotThang": cau_hinh()["luot_thang"], "lamMoi": ngay_lam_moi()}
+
+
 def luot_con(chu: str) -> int:
     d = _doc(_p_luot(chu, _bay_gio().strftime("%Y-%m"))) or {}
     return max(0, cau_hinh()["luot_thang"] - int(d.get("n") or 0))
@@ -165,14 +175,15 @@ def danh_gia(chu: str, con: dict, lam_moi: bool = False) -> dict:
     p = _p_dg(con["id"], tuan)
     cu = _doc(p)
     if cu and not lam_moi:
-        return {"tuan": tuan, "vanBan": cu["van_ban"], "model": cu["model"], "luc": cu["luc"], "luotCon": luot_con(chu), "moi": False}
+        return {"tuan": tuan, "vanBan": cu["van_ban"], "model": cu["model"], "luc": cu["luc"], **_luot(chu), "moi": False}
     so_lieu = du_lieu(con)
     if not so_lieu:
         raise LoiAi("chua_hoc", "Con chưa học buổi nào — học vài buổi rồi xem nhận xét nhé", 409)
     if luot_con(chu) <= 0:
-        raise LoiAi("het_luot", "Đã dùng hết lượt AI đánh giá tháng này", 429)
+        n, (y, m, d) = cau_hinh()["luot_thang"], ngay_lam_moi().split("-")
+        raise LoiAi("het_luot", f"Đã dùng hết {n}/{n} lượt AI nhận xét tháng này — làm mới ngày {d}/{m}/{y}.", 429)
     van_ban, model = _goi_ai(PROMPT.format(so_lieu=json.dumps(so_lieu, ensure_ascii=False)))
     _tru_luot(chu)
     luc = _bay_gio().strftime("%Y-%m-%d %H:%M:%S")
     kho._ghi_json(p, {"tuan": tuan, "van_ban": van_ban, "model": model, "luc": luc})
-    return {"tuan": tuan, "vanBan": van_ban, "model": model, "luc": luc, "luotCon": luot_con(chu), "moi": True}
+    return {"tuan": tuan, "vanBan": van_ban, "model": model, "luc": luc, **_luot(chu), "moi": True}
