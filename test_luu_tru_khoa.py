@@ -183,3 +183,50 @@ def test_quet_het_han_go_ca_tep_khoa_hong_cu(ung_dung):
     luu_tru._DON_LUC[0] = 0
     luu_tru._don_het_han()
     assert not p.exists()
+
+
+def _chet_giua_chung(tmp_dem, buoc: str):
+    """Chạy MỘT tiến trình thật, cho nó chết (os._exit, không dọn dẹp) đúng khe nguy hiểm:
+    - "cu": cách cũ — tạo tệp khoá bằng O_CREAT|O_EXCL rồi chết trước khi ghi (tệp rỗng);
+    - "moi": cách mới — đã ghi tệp tạm, chết trước os.link."""
+    import os
+    import subprocess
+    import sys
+    ma = {
+        "cu": "import os,luu_tru; luu_tru._TEP_DEM.mkdir(parents=True, exist_ok=True); "
+              "os.open(luu_tru._p_dem('khoa:chet'), os.O_WRONLY|os.O_CREAT|os.O_EXCL, 0o644); os._exit(9)",
+        "moi": "import os,luu_tru; luu_tru.os.link = lambda *a: os._exit(9); luu_tru.lay_khoa('khoa:chet')",
+    }[buoc]
+    env = {**os.environ, "DULICH_DEM": str(tmp_dem)}
+    env.pop("DULICH_KHO", None)
+    r = subprocess.run([sys.executable, "-c", ma], env=env, cwd=os.path.dirname(os.path.abspath(luu_tru.__file__)), timeout=30)
+    assert r.returncode == 9
+
+
+def test_tien_trinh_that_chet_giua_chung_khong_lam_ket_khoa(ung_dung):
+    """Tiến trình THẬT chết giữa chừng: (1) bản cũ để lại tệp rỗng ⇒ chặn tạm rồi được gỡ khi cũ; (2) bản mới chết trước link
+    ⇒ khoá vẫn trống ngay, flock được nhả, chỉ còn tệp tạm và lượt quét dọn nó khi cũ."""
+    import os
+    dem = luu_tru._TEP_DEM
+    _chet_giua_chung(dem, "cu")
+    p = luu_tru._p_dem("khoa:chet")
+    assert p.exists() and p.read_text() == ""
+    assert luu_tru.lay_khoa("khoa:chet") is None
+    cu = time.time() - luu_tru.KHOA_HET_S - 5
+    os.utime(p, (cu, cu))
+    tok = luu_tru.lay_khoa("khoa:chet")
+    assert tok and luu_tru.nha_khoa("khoa:chet", tok) is True
+
+    _chet_giua_chung(dem, "moi")
+    assert not p.exists()
+    tam = list(dem.glob(".*.tmp"))
+    assert len(tam) == 1                                             # rác của tiến trình chết, không chặn ai
+    tok = luu_tru.lay_khoa("khoa:chet")                              # flock của tiến trình chết đã nhả, khoá trống
+    assert tok and luu_tru.nha_khoa("khoa:chet", tok) is True
+    luu_tru._DON_LUC[0] = 0
+    luu_tru._don_het_han()
+    assert tam[0].exists()                                           # còn mới: để yên
+    os.utime(tam[0], (cu, cu))
+    luu_tru._DON_LUC[0] = 0
+    luu_tru._don_het_han()
+    assert not tam[0].exists()

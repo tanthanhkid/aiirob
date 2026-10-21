@@ -217,6 +217,12 @@ def _don_het_han():
                 _go_neu_hong_cu(p)                         # tệp khoá hỏng/rỗng: trước đây nằm lại mãi
             except OSError:
                 pass
+        for p in _TEP_DEM.glob(".*.tmp"):                  # tệp tạm của tiến trình chết giữa ghi-tạm và os.link: không chặn khoá, chỉ rác
+            try:
+                if time.time() - p.stat().st_mtime > KHOA_HET_S:
+                    p.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 def _go_neu_hong_cu(p: pathlib.Path) -> bool:
