@@ -48,7 +48,7 @@ def _loi(fn, mau):
 
 
 def test_token_dung():
-    assert _kiem(_token()) == {"sub": "000123.abc", "email": "lan@gmail.com", "rieng_tu": False}
+    assert _kiem(_token()) == {"sub": "000123.abc", "email": "lan@gmail.com", "rieng_tu": False, "het": BAY + 600 + 60}
 
 
 def test_tu_choi_iss_aud_han_nonce():
@@ -174,3 +174,74 @@ def test_api_xoa_tai_khoan_dang_nhap_apple_xoa_lien_ket_dang_nhap_lai_ra_tai_kho
         j2 = _vao(c, apple(sub="000600.xoa", email="xoa@gmail.com")).json()
         assert j2["moi"] is True and j2["ph"]["id"] != j["ph"]["id"]
         assert c.get("/api/m/gia-dinh", headers=_h(j2["token"])).json()["con"] == []
+
+
+# ---------------------------------------------------------------- tải lại JWKS có giới hạn + dọn nonce cũ (21/10)
+
+@pytest.fixture
+def dong_ho(monkeypatch):
+    """Đồng hồ giả cho dang_nhap_apple + bộ nhớ khoá trống; trả [giây hiện tại] để test chỉnh."""
+    gio = [1_000_000.0]
+    monkeypatch.setattr(da, "_gio", lambda: gio[0])
+    monkeypatch.setattr(da, "_nho", {"luc": 0.0, "thu": 0.0, "khoa": [], "don": 0.0})
+    return gio
+
+
+def test_jwks_kid_la_tai_lai_toi_da_1_lan_moi_5_phut(monkeypatch, dong_ho):
+    import httpx
+    goi, hong = [], [False]
+
+    def gia(url, timeout=None):
+        goi.append(url)
+        if hong[0]:
+            raise httpx.ConnectError("mất mạng")
+        return httpx.Response(200, json={"keys": [JWK]}, request=httpx.Request("GET", url))
+    monkeypatch.setattr(httpx, "get", gia)
+    assert da._khoa_apple("k1") == JWK and len(goi) == 1
+    assert da._khoa_apple("k1") == JWK and len(goi) == 1               # nhớ 1 giờ
+    for _ in range(50):                                                # token rác với kid lạ: không gọi Apple dồn dập
+        assert da._khoa_apple("k-la") is None
+    assert len(goi) == 1
+    dong_ho[0] += 299
+    assert da._khoa_apple("k-la") is None and len(goi) == 1
+    dong_ho[0] += 2                                                    # quá 5 phút từ lần tải trước ⇒ được tải lại một lần
+    assert da._khoa_apple("k-la") is None and len(goi) == 2
+    assert da._khoa_apple("k-la") is None and len(goi) == 2
+    assert da._khoa_apple("k1") == JWK                                 # khoá đã nhớ vẫn dùng được trong lúc chặn
+    dong_ho[0] += 3700                                                 # hết hạn nhớ + Apple trục trặc: dùng tạm khoá đã nhớ
+    hong[0] = True
+    assert da._khoa_apple("k1") == JWK and len(goi) == 3
+    dong_ho[0] += 400
+    with pytest.raises(da.LoiApple, match="Chưa lấy được khoá"):
+        da._khoa_apple("k-moi")
+    assert len(goi) == 4
+
+
+def test_don_nonce_chi_xoa_khi_token_da_het_han(ung_dung, dong_ho):
+    import time as t
+    tm = da._thu_muc_nonce()
+    bay = dong_ho[0]
+    cu = lambda giay: t.strftime("%Y-%m-%d %H:%M:%S", t.localtime(bay - giay))  # noqa: E731
+    mau = {"het-roi": {"luc": cu(700), "het": int(bay) - 1},
+           "con-han": {"luc": cu(700), "het": int(bay) + 30},             # ghi 11 phút trước nhưng token còn nhận ⇒ GIỮ (không mở khe dùng lại)
+           "cu-qua-10-phut": {"luc": cu(601)},                           # tệp kiểu cũ (#204) không có het
+           "cu-moi": {"luc": cu(60)}}
+    for ten, d in mau.items():
+        kho._ghi_json(tm / f"{ten}.json", d)
+    kho._ghi_json(tm / "hong.json", {"luc": "không phải giờ"})
+    assert da._don_nonce(bat_buoc=True) == 3
+    assert sorted(p.stem for p, _ in kho._doc_het(tm)) == ["con-han", "cu-moi"]
+    assert da._don_nonce() == 0                                        # vừa dọn: 5 phút sau mới dọn lại
+    dong_ho[0] += 301
+    assert da._don_nonce() == 1                                        # «con-han» đã hết hạn
+
+
+def test_dang_nhap_ghi_han_token_vao_nonce_va_van_chan_dung_lai(ung_dung, apple):
+    with _tc(ung_dung) as c:
+        t = apple(sub="000700.n")
+        assert _vao(c, t).status_code == 200
+        (p, noi), = [(p, n) for p, n in kho._doc_het(da._thu_muc_nonce())]
+        assert json.loads(noi)["het"] > time.time() + 500                # exp (~10 phút) + 60 s
+        da._don_nonce(bat_buoc=True)                                    # token còn hạn ⇒ không bị dọn
+        assert _vao(c, t).status_code == 401
+
