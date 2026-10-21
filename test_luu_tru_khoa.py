@@ -147,3 +147,39 @@ def test_cho_khoa_khong_chan_event_loop(ung_dung, monkeypatch):
     r, moc = chay(f())
     assert r.status_code == 503 and r.json()["error"] == "dang_ban"
     assert moc["khac"] < moc["chat"] - 0.3, moc                     # việc khác xong ~0.3 s, không phải đợi request chat (~1 s)
+
+
+def test_tep_khoa_khong_bao_gio_rong_va_khong_de_tep_tam(ung_dung):
+    """Codex P1 #214: tệp khoá được công bố khi ĐÃ đủ nội dung (tệp tạm + os.link), không còn khe «đã tạo, chưa ghi»."""
+    tok = luu_tru.lay_khoa("khoa:du")
+    v = json.loads(luu_tru._p_dem("khoa:du").read_text())
+    assert v["v"] == tok and v["het"] > time.time()
+    assert not list(luu_tru._TEP_DEM.glob(".*.tmp")), "không để lại tệp tạm"
+    assert luu_tru.lay_khoa("khoa:du") is None and not list(luu_tru._TEP_DEM.glob(".*.tmp"))
+
+
+def test_tep_khoa_rong_do_ban_cu_de_lai_cu_qua_han_thi_go_moi_thi_cho(ung_dung):
+    """Tệp khoá rỗng (tiến trình chết giữa tạo và ghi — cách cũ) từng làm khoá kẹt vĩnh viễn. Cũ hơn KHOA_HET_S ⇒ gỡ và lấy được;
+    còn mới ⇒ coi như đang có người giữ."""
+    import os
+    p = luu_tru._p_dem("khoa:ket")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("")
+    assert luu_tru.lay_khoa("khoa:ket") is None                       # vừa tạo: có thể bên khác đang ghi
+    cu = time.time() - luu_tru.KHOA_HET_S - 5
+    os.utime(p, (cu, cu))
+    tok = luu_tru.lay_khoa("khoa:ket")
+    assert tok and json.loads(p.read_text())["v"] == tok
+    assert luu_tru.nha_khoa("khoa:ket", tok) is True
+
+
+def test_quet_het_han_go_ca_tep_khoa_hong_cu(ung_dung):
+    import os
+    p = luu_tru._p_dem("khoa:rac")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("{khong phai json")
+    cu = time.time() - luu_tru.KHOA_HET_S - 5
+    os.utime(p, (cu, cu))
+    luu_tru._DON_LUC[0] = 0
+    luu_tru._don_het_han()
+    assert not p.exists()

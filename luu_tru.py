@@ -213,8 +213,23 @@ def _don_het_han():
             try:
                 if json.loads(p.read_text())["het"] < time.time():
                     p.unlink(missing_ok=True)
-            except Exception:
+            except (ValueError, KeyError, TypeError):
+                _go_neu_hong_cu(p)                         # tệp khoá hỏng/rỗng: trước đây nằm lại mãi
+            except OSError:
                 pass
+
+
+def _go_neu_hong_cu(p: pathlib.Path) -> bool:
+    """Tệp khoá đọc không ra (rỗng / ghi dở — bản trước Codex P1 #214 tạo tệp RỒI mới ghi, tiến trình chết giữa hai bước) mà đã cũ hơn
+    `KHOA_HET_S` ⇒ coi như hết hạn và gỡ (không thì khoá thu tiền / IAP kẹt vĩnh viễn). Còn mới thì để yên — có thể là bên khác
+    đang ghi theo cách cũ. → True nếu tệp không còn."""
+    try:
+        if time.time() - p.stat().st_mtime > KHOA_HET_S:
+            p.unlink(missing_ok=True)
+            return True
+        return False
+    except FileNotFoundError:
+        return True
 
 
 def _doc_dem(khoa: str):
@@ -262,27 +277,32 @@ _XOA_NEU_DUNG = "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call
 
 
 def lay_khoa(k: str, het_s: float | None = None) -> str | None:
-    """Lấy khoá `k` MỘT lần (không chờ) → token chủ (chuỗi ngẫu nhiên), None nếu đang có người giữ. Redis `SET NX EX`; chế độ tệp tạo
-    tệp bằng `O_CREAT|O_EXCL` — nguyên tử, hai tiến trình không cùng lấy được (Codex #211/#212: đọc-rồi-ghi `dat_neu_chua` thì có)."""
+    """Lấy khoá `k` MỘT lần (không chờ) → token chủ (chuỗi ngẫu nhiên), None nếu đang có người giữ. Redis `SET NX EX`; chế độ tệp ghi
+    ĐỦ nội dung vào tệp tạm rồi `os.link` sang tên khoá — nguyên tử (link thất bại nếu tên đã có), và tệp khoá không bao giờ ở trạng
+    thái rỗng/ghi dở (Codex P1 #214: `O_CREAT|O_EXCL` rồi mới ghi ⇒ chết giữa hai bước là tệp rỗng, mọi lần sau coi là «đang giữ»)."""
     tok = secrets.token_hex(12)
     ttl = het_s or KHOA_HET_S
     if che_do() == "redis":
         return tok if redis().lenh("SET", "he:" + k, tok, "NX", "EX", int(max(1, ttl))) == "OK" else None
     with _khoa_tep():
-        for _ in range(2):
-            try:
-                fd = os.open(_p_dem(k), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
-            except FileExistsError:
+        p = _p_dem(k)
+        tam = p.with_name(f".{p.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+        tam.write_text(json.dumps({"v": tok, "het": time.time() + ttl}))
+        try:
+            for _ in range(2):
                 try:
-                    if _doc_dem(k) is not None:            # còn hạn (hết hạn thì _doc_dem tự gỡ ⇒ thử tạo lại một lần)
-                        return None
-                except ValueError:                         # tệp hỏng/ghi dở (ngoài flock) ⇒ coi như đang giữ
-                    return None
-                continue
-            with os.fdopen(fd, "w") as f:
-                f.write(json.dumps({"v": tok, "het": time.time() + ttl}))
-            return tok
-    return None
+                    os.link(tam, p)
+                    return tok
+                except FileExistsError:
+                    try:
+                        if _doc_dem(k) is not None:        # còn hạn (hết hạn thì _doc_dem tự gỡ ⇒ thử lại một lần)
+                            return None
+                    except (ValueError, KeyError, TypeError):
+                        if not _go_neu_hong_cu(p):         # tệp hỏng còn mới ⇒ coi như đang giữ; cũ ⇒ đã gỡ, thử lại
+                            return None
+            return None
+        finally:
+            tam.unlink(missing_ok=True)
 
 
 def nha_khoa(k: str, tok: str) -> bool:
@@ -293,7 +313,7 @@ def nha_khoa(k: str, tok: str) -> bool:
     with _khoa_tep():                                      # đọc và xoá trong cùng flock — không khe cho bên khác chen vào
         try:
             v = _doc_dem(k)
-        except ValueError:
+        except (ValueError, KeyError, TypeError):
             return False
         if v and v.get("v") == tok:
             _p_dem(k).unlink(missing_ok=True)
