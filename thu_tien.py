@@ -32,14 +32,12 @@ Lưu (qua `kho`, chạy được cả tệp JSON lẫn Redis):
   cau_hinh.json → khoá "thu_tien"
 """
 import calendar
-import contextlib
 import datetime as dt
 import hmac
 import json
 import os
 import re
 import secrets
-import time
 
 import kho
 import luu_tru
@@ -339,21 +337,11 @@ KHOA_HET_S = 30          # khoá tự hết hạn nếu tiến trình chết gi�
 KHOA_CHO_S = 10          # chờ tối đa để lấy khoá; quá thì báo bận (webhook trả 5xx, SePay gửi lại)
 
 
-@contextlib.contextmanager
 def _khoa(ten: str):
-    """Khoá loại trừ cho một đoạn ĐỌC–SỬA–GHI (Redis `SET NX EX`; chế độ tệp dùng tệp đếm). Codex P1 #165: hai giao dịch cùng một đơn,
-    hay hai đơn cùng một gia đình, tới cùng lúc thì mỗi bên đọc bản cũ rồi ghi đè nhau — mất một lần trả tiền / một lần cộng hạn.
-    Không lấy được trong `KHOA_CHO_S` ⇒ RuntimeError: webhook trả lỗi, bản ghi giao dịch còn «moi» nên lần SePay gửi lại xử lý tiếp."""
-    k = "tt_khoa:" + ten
-    het = time.monotonic() + KHOA_CHO_S
-    while not luu_tru.dat_neu_chua(k, KHOA_HET_S):
-        if time.monotonic() > het:
-            raise RuntimeError(f"Đang bận xử lý {ten} — thử lại sau ít phút")
-        time.sleep(0.05)
-    try:
-        yield
-    finally:
-        luu_tru.bo_tam(k)
+    """Khoá đọc–sửa–ghi đơn/gói (Codex P1 #165: hai giao dịch cùng một đơn, hay hai đơn cùng một gia đình, tới cùng lúc thì mỗi bên đọc bản
+    cũ rồi ghi đè nhau). Dùng CHUNG `luu_tru.khoa` (token chủ, so-và-xoá khi nhả); tiền tố `tt_khoa:` và hằng ở module này giữ như cũ.
+    Không lấy được trong `KHOA_CHO_S` ⇒ RuntimeError — `nhan_gd` để bản ghi giao dịch thử lại được ngay."""
+    return luu_tru.khoa(ten, tien_to="tt_khoa:", cho_s=KHOA_CHO_S, het_s=KHOA_HET_S)
 
 
 def cong_han(hv: str, so_thang: int = 0, den_ngay: str = "", nguon: str = "", ghi_chu: str = "", mot_lan: bool = False) -> dict:
@@ -572,7 +560,13 @@ def nhan_gd(gd: dict) -> dict:
         if tuoi < 60:                       # request khác đang xử lý đúng giao dịch này (SePay gửi trùng song song)
             return {"ket_qua": "trung", "trang_thai": "moi"}
         ban_ghi = cu
-    return _khop(ban_ghi)
+    try:
+        return _khop(ban_ghi)
+    except RuntimeError:
+        # Bận khoá (request khác đang ghi cùng đơn/gói): webhook trả lỗi để SePay gửi lại — đặt lùi giờ nhận để lần gửi lại đó xử lý
+        # NGAY, không bị coi là «request song song đang làm» (dưới 60 s ⇒ «trung» ⇒ 200 ⇒ khoản tiền không bao giờ được áp; Codex #211).
+        _ghi_gd({**ban_ghi, "trang_thai": "moi", "nhan_luc": "2000-01-01T00:00:00"})
+        raise
 
 
 def _khop(g: dict) -> dict:
