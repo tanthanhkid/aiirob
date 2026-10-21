@@ -23,6 +23,7 @@ export default function HoTro() {
   const [loi, setLoi] = useState<string | null>(null);
   const [matMang, setMatMang] = useState(false);
   const [lan, setLan] = useState(0);   // bấm Thử lại → tải lại hội thoại
+  const [pollHong, setPollHong] = useState(false);   // hỏi tin mới 5 giây/lần bị hỏng → nói rõ, không im lặng
   const [chu, setChu] = useState(typeof p.nd === "string" ? p.nd.slice(0, 2000) : "");
   // Tin chào của kịch bản chỉ nằm trên máy cho tới khi phụ huynh trả lời (khi đó gửi kèm để máy chủ ghi cả hai).
   const [chao, setChao] = useState<Tin | null>(null);
@@ -56,7 +57,8 @@ export default function HoTro() {
       taiHoiThoai(that.at(-1)?.luc).then((r) => {
         setHt((x) => (x ? { ...x, adminXemLuc: r.adminXemLuc, trangThai: r.trangThai, id: r.id } : r));
         if (r.tin.length) gop(r.tin);
-      }, () => {});
+        setPollHong(false);
+      }, () => setPollHong(true));
     }, 5000);
     return () => clearInterval(h);
   }, [gop]));
@@ -98,6 +100,11 @@ export default function HoTro() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}>
         <ScrollView ref={cuon} contentContainerStyle={{ padding: 16, gap: 4 }} onContentSizeChange={() => cuon.current?.scrollToEnd({ animated: true })}>
           <Canh tuThe="chi" tieu={T.aiilab} loi={T.phu} />
+          {ht && pollHong ? (
+            <Chu co={12} mau={M.chu2} style={{ textAlign: "center", paddingVertical: 4 }}>
+              Đang mất kết nối — tin trả lời mới của AiiLab sẽ hiện khi có mạng lại.
+            </Chu>
+          ) : null}
           {!ht ? (loi ? <LoiThuLai loi={loi} tai={() => { setLoi(null); setLan((x) => x + 1); }} matMang={matMang} /> : <DangTai />) : null}
           {ds.map((x, i) => {
             const truoc = ds[i - 1];
