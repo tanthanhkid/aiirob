@@ -79,7 +79,9 @@ ws.onmessage = async (e) => {
 const goi = (method, params = {}) => new Promise((r) => { cho[++so] = r; ws.send(JSON.stringify({ id: so, method, params })); });
 await goi("Page.enable");
 await goi("Fetch.enable", { patterns: [{ urlPattern: `${GOC}/api/*`, requestStage: "Request" }] });
-await goi("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+// PHA_RONG=320: chạy mọi kịch bản ở bề ngang máy nhỏ nhất (UI-FOUNDATIONS #25) và kiểm thêm không phần tử nào tràn ngang.
+const RONG = Number(process.env.PHA_RONG) || 390;
+await goi("Emulation.setDeviceMetricsOverride", { width: RONG, height: 844, deviceScaleFactor: 2, mobile: true });
 await goi("Emulation.setLocaleOverride", { locale: "vi-VN" });   // chữ app theo ngôn ngữ máy — người dùng Việt
 const js = async (expr) => (await goi("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true })).result?.value;
 const chu = () => js("document.body.innerText");
@@ -106,7 +108,13 @@ const bam = async (txt) => {
 let sai = 0;
 const kq = [];
 const xet = (dk, ten) => { kq.push([dk, ten]); console.log(`${dk ? "đạt" : "SAI"} ${ten}`); if (!dk) sai++; };
-const kichBan = async (ten, fn) => { console.log(`\n# ${ten}`); kb = { ...coBan }; matMang = false; nhatKy.length = 0; try { await fn(); } catch (e) { xet(false, `${ten}: lỗi ${e}`); } };
+const kichBan = async (ten, fn) => { console.log(`\n# ${ten}`); kb = { ...coBan }; matMang = false; nhatKy.length = 0; try { await fn(); } catch (e) { xet(false, `${ten}: lỗi ${e}`); }
+  if (RONG < 390) {
+    // Chỉ xét phần tử có chữ (chữ, nút) + bề ngang cuộn của trang: ảnh mascot trang trí cố ý chờm mép ở góc (right -8, bị cắt, không cuộn).
+    const tran = await js(`[...document.querySelectorAll("div,span,img")].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && e.innerText?.trim() && (b.right > innerWidth + 1 || b.left < -1); }).map((e) => (e.innerText || e.getAttribute("src") || e.tagName).trim().slice(0, 30)).concat(document.scrollingElement.scrollWidth > innerWidth ? ["trang cuộn ngang"] : [])`);
+    xet(!tran.length, `không tràn ngang ở ${RONG}pt${tran.length ? ": " + tran.slice(0, 6).join(" | ") : ""}`);
+  }
+};
 
 await kichBan("Mở app khi mất mạng (đang có phiên)", async () => {
   matMang = true;
