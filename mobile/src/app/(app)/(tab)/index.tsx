@@ -62,7 +62,7 @@ export default function CacCon() {
                 ) : null}
               </View>
             </Pressable>
-            {h ? <Nut chu={`${c.ten} học ngay`} ic="sach" bam={() => router.push(`/tre/${c.id}/hoc`)} /> : (
+            {h ? <Nut chu="Học ngay" nhanDoc={`${c.ten} học ngay`} ic="sach" bam={() => router.push(`/tre/${c.id}/hoc`)} /> : (
               <Nut loai="vien" chu={c.khoa.length ? `Chọn khoá cho ${c.ten}` : `Nhập mã lớp cho ${c.ten}`} bam={() => router.push(c.khoa.length ? `/tre/${c.id}/khoa` : `/tre/${c.id}`)} />
             )}
           </The>

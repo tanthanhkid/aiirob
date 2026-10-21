@@ -42,7 +42,7 @@ export default function XoaTaiKhoan() {
           <Chu co={14} mau={M.chu}>
             Xoá tài khoản không huỷ gói — Apple vẫn tự gia hạn và trừ tiền. Huỷ trước trong Cài đặt → tên bạn → Đăng ký → AiiRob.
           </Chu>
-          <Nut loai="vien" chu="Mở trang Đăng ký của Apple" bam={() => Linking.openURL(DANG_KY_APPLE)} />
+          <Nut loai="vien" chu="Mở Đăng ký của Apple" bam={() => Linking.openURL(DANG_KY_APPLE)} />
         </The>
       ) : null}
       {coApple ? (

@@ -54,7 +54,7 @@ export default function KetNoi() {
           </View>
           <Chu mau={M.chu2}>{b.chu}</Chu>
           {b.chep === "mcp" ? <NutChep chu={mcp} nhan="Chép địa chỉ máy chủ" hien /> : null}
-          {b.chep === "chao" ? <NutChep chu={CAU_CHAO[cc]} nhan={`Chép câu dán vào ${TEN[cc]}`} hien chiaSe /> : null}
+          {b.chep === "chao" ? <NutChep chu={CAU_CHAO[cc]} nhan="Chép câu để dán" hien chiaSe /> : null}
         </The>
       ))}
       <Nhom tieu="Mẹo" />

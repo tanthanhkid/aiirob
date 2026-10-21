@@ -4,6 +4,7 @@
 //
 //   EXPO_PUBLIC_API=http://localhost:8091 npx expo export --platform web --output-dir <thư mục>
 //   node scripts/pha.mjs <thư mục> [đường chrome]
+//   node scripts/pha.mjs <thư mục> --giao-dien     # cổng chuẩn giao diện (scripts/giao-dien.mjs)
 // Kết quả: từng kịch bản «đạt/SAI» + mã thoát 1 nếu có SAI. Ghi chỗ lệch vào docs/TRANG-THAI.md.
 import http from "node:http";
 import { readFileSync, existsSync, statSync, mkdtempSync, rmSync } from "node:fs";
@@ -12,7 +13,7 @@ import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
 
 const DIR = process.argv[2] ?? "dist";
-const CHROME = process.argv[3] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const CHROME = process.argv.slice(3).find((x) => !x.startsWith("--")) ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const CONG = 8091, CDP = 9399, GOC = `http://localhost:${CONG}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -104,6 +105,65 @@ const bam = async (txt) => {
 };
 
 
+// ---------------------------------------------------------------- cổng chuẩn giao diện (--giao-dien, scripts/giao-dien.mjs)
+// node scripts/pha.mjs <thư mục> --giao-dien — đo 5 luật (TUONG-PHAN, NUT-2-DONG, DE-ANH, TRAN, GIAN-CHU) trên mọi màn chính ở 320 / 390 /
+// 390 + giãn chữ, dữ liệu giả đủ dài để lộ lỗi (tên con dài, tên khoá dài). Mã thoát 1 khi còn lỗi. GD_CHUP=<thư mục> chụp màn có lỗi.
+if (process.argv.includes("--giao-dien")) {
+  const { chayCong } = await import("./giao-dien.mjs");
+  const KD = { ...khoa("EN-KS", "Tiếng Anh du lịch — Nhận phòng khách sạn"), ngay: 3, soNgay: 20 };
+  const dai = { ...con0(), ten: "Nguyễn Ngọc Bảo Anh", hien: KD, khoa: [KD, KB], lop: [{ ma: "L1", ten: "Lớp Tiếng Anh cô Hoa" }] };
+  const them = {
+    "GET toi": { ph: { id: "p1", ten: "Mẹ Bảo Anh", tenDangNhap: "me.bao.anh@vidu.vn" }, ketNoi: { daKetNoi: true, client: "ChatGPT" }, soCon: 2,
+      lienKet: ["google", "apple"], goiAppleDen: "2027-05-01" },
+    "GET gia-dinh": { con: [dai, { ...con0(), id: "c2", ten: "Bin", chon: null, hien: null, lanCuoi: null, diemThuong: 0 }] },
+    "GET con/c1/hoc": { con: { id: "c1", ten: "Nguyễn Ngọc Bảo Anh" }, khoa: { ma: "EN-KS", ten: KD.ten, loai: "noi", ngay: 3, soNgay: 20 },
+      buoc: { loai: "noi", nodeId: "n03", viTri: 3, tong: 10, giaiDoan: "S5", tenGiaiDoan: "Câu mới", vai: "Lễ tân khách sạn",
+        tinhHuong: "Con đến quầy lễ tân khách sạn và muốn nhận phòng đã đặt trước bằng tên của mình.",
+        loiRob: "Con thử nói với lễ tân rằng con đã đặt phòng trước nhé!", mauCau: "I have a reservation under the name Bao Anh.",
+        tuMoi: [{ noiDung: "reservation", nghia: "sự đặt chỗ trước" }, { noiDung: "check in", nghia: "nhận phòng" }], buoi: { so: 1, tong: 3 }, daSai: 0 },
+      xongKhoa: false, hetHan: false, hetHanLuc: null, diemThuong: 120, giaSu: luot() },
+    "GET con/c1/hoc/hoi": { tin: [
+      { vai: "con", noiDung: "Reservation nghĩa là gì vậy Rob?", luc: new Date(Date.now() - 60000).toISOString() },
+      { vai: "rob", noiDung: "Reservation là «sự đặt chỗ trước» — ví dụ đặt phòng khách sạn trước khi đến. Con thử đặt câu với từ này nhé!", luc: new Date().toISOString() }],
+      ...luot(12) },
+    "GET goi": { thuTien: true, giaApp: { thang: 59000, nam: 590000 }, gd: { trangThai: "dung_thu", han: null, den: "2026-10-27", conNgay: 6, mien: false },
+      con: [{ id: "c1", ten: "Nguyễn Ngọc Bảo Anh" }, { id: "c2", ten: "Bin" }], phuThu: { tuCon: 6, giaCon: 25000, soConThem: 0, tienThang: 0 }, goi: [],
+      iapIos: false, sanPham: { thang: null, nam: null } },
+    "GET ho-tro": { id: "t1", trangThai: "mo", adminXemLuc: null, tin: [
+      { id: "h1", vai: "ph", noiDung: "Con nhà mình học khoá khách sạn bị kẹt ở câu 3, nhờ AiiLab xem giúp.", kichHoat: null, luc: new Date(Date.now() - 3600000).toISOString() },
+      { id: "h2", vai: "admin", noiDung: "Chào chị, AiiLab đã mở lại bài cho bé. Chị bấm «Mở lại bài» trong màn học giúp em nhé.", kichHoat: null, luc: new Date().toISOString() }] },
+  };
+  const M = (ten, duong, cho, tc = {}) => ({ ten, duong, cho, ...tc });
+  const dsMan = [
+    M("Chào (chưa đăng nhập)", "/", "Đăng", { token: null }),
+    M("Đăng nhập", "/dang-nhap", "Mật khẩu", { token: null }),
+    M("Đăng ký", "/dang-ky", "Mật khẩu", { token: null }),
+    M("Các con", "/", "Bảo Anh"),
+    M("Các con trống", "/", "Thêm con", { kb: { "GET gia-dinh": { con: [] } } }),
+    M("Học (chọn con)", "/hoc", "Bảo Anh"),
+    M("Cài đặt", "/cai-dat", "Xoá tài khoản"),
+    M("Hồ sơ con", "/tre/c1", "Bảo Anh"),
+    M("Chọn khoá", "/tre/c1/khoa", "Bài thử"),
+    M("Học bài", "/tre/c1/hoc", "reservation"),
+    M("Hỏi Rob", "/tre/c1/gia-su", "Rob"),
+    M("Thêm con", "/them-con", "Tên"),
+    M("Gói", "/goi", "Gói"),
+    M("Hỗ trợ", "/ho-tro", "Mở lại bài"),
+    M("Học cùng ChatGPT/Claude", "/ket-noi", "ChatGPT"),
+    M("Xoá tài khoản", "/xoa-tai-khoan", "Xoá vĩnh viễn"),
+  ];
+  const vao = async (m) => {
+    kb = { ...coBan, ...them, ...(m.kb ?? {}) };
+    await di(m.duong, m.token === undefined ? "tok-thu" : m.token);
+    if (!(await doi(m.cho, 8000))) console.log(`    (chưa thấy «${m.cho}» ở ${m.duong}: ${(await chu())?.replace(/\s+/g, " ").slice(0, 160)})`);
+  };
+  const tong = await chayCong({ goi, js, sleep, dsMan, vao });
+  ws.close(); chrome.kill(); may.close();
+  await sleep(500);
+  try { rmSync(hoSo, { recursive: true, force: true }); } catch { /* Chrome còn giữ tệp */ }
+  process.exit(tong ? 1 : 0);
+}
+
 // ---------------------------------------------------------------- kịch bản
 let sai = 0;
 const kq = [];
@@ -144,7 +204,7 @@ await kichBan("Lần đầu dùng: con chưa chọn khoá / chưa có khoá / ch
   xet(await doi("Nhập mã lớp để có khoá học"), "Học: con chưa có khoá → mời nhập mã lớp");
   xet(await doi("Chạm để học buổi đầu"), "Học: con chưa học buổi nào → mời học buổi đầu");
   await di("/");
-  xet(await doi("Chọn khoá cho Na") && await doi("Nhập mã lớp cho Bin") && await doi("Su học ngay"), "Gia đình: mỗi con một bước tiếp");
+  xet(await doi("Chọn khoá cho Na") && await doi("Nhập mã lớp cho Bin") && await doi("Học ngay"), "Gia đình: mỗi con một bước tiếp");
 });
 
 await kichBan("Mất mạng giữa luồng", async () => {
