@@ -6,10 +6,10 @@ import { Avt, Chu, DangTai, Icon, LoiThuLai, M, Man, Nut, The, TrongRong, useTai
 import { mauCon } from "./index";
 
 export default function ChonConHoc() {
-  const { d, loi, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
+  const { d, loi, matMang, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
   return (
     <Man tren tieu="Hôm nay ai học?" phu="Chạm tên con rồi đưa máy cho con học cùng Rob." lv={d && !d.con.length ? undefined : "hoc"} tai={tai} dangTai={dangTai}>
-      <LoiThuLai loi={loi} tai={tai} />
+      <LoiThuLai loi={loi} tai={tai} matMang={matMang} />
       {!d && !loi ? <DangTai /> : null}
       {d && !d.con.length ? (
         <>

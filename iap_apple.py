@@ -19,6 +19,7 @@ Lưu (qua `kho`):
 """
 import datetime as dt
 import json
+import logging
 import os
 
 import apple_jws
@@ -83,7 +84,9 @@ def doc_giao_dich(jws, goc=None, luc=None) -> dict:
     try:
         p = apple_jws.xac_minh_jws(str(jws or ""), goc=goc, luc=luc)
     except apple_jws.LoiJws as e:
-        raise LoiIap("iap_sai", f"Giao dịch không hợp lệ: {e}") from None
+        logging.getLogger(__name__).warning("IAP: JWS bị từ chối — %s", e)   # chi tiết kỹ thuật chỉ vào log, không đưa người dùng
+        raise LoiIap("iap_sai", "Apple chưa xác nhận được giao dịch này nên AiiRob chưa ghi gói — không trừ thêm tiền. Bấm «Khôi phục giao "
+                             "dịch»; nếu vẫn vậy, nhắn AiiLab ở mục Hỗ trợ.") from None
     if p.get("bundleId") != BUNDLE_APP:
         raise LoiIap("iap_sai", "Giao dịch không thuộc app AiiRob")
     sp = _theo_pid().get(p.get("productId"))

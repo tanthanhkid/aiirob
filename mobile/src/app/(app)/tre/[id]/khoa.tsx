@@ -8,10 +8,10 @@ import { BaoLoi, Chu, DangTai, Icon, LoiThuLai, M, Man, Nut, The, useLam, useTai
 
 export default function ChonKhoa() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { d, loi, tai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
+  const { d, loi, matMang, tai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
   const { lam, loi: loiChon, dangChay } = useLam();
   const [dangGhi, setDangGhi] = useState<string | null>(null);   // khoá đang lưu — hiện vòng quay ở đúng dòng đó
-  if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} /> : <DangTai />}</Man>;
+  if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} matMang={matMang} /> : <DangTai />}</Man>;
   const c = d.con.find((x) => x.id === id);
   if (!c) return <Man><BaoLoi loi="Không thấy hồ sơ này." /></Man>;
   return (

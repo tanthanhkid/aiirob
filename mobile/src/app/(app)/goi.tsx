@@ -32,7 +32,7 @@ function trangThai(g: NonNullable<DuLieu["gd"]>): [string, "ok" | "xam"] {
 }
 
 export default function GoiMan() {
-  const { d, loi, tai } = useTai(() => goi<DuLieu>("goi"));
+  const { d, loi, matMang, tai } = useTai(() => goi<DuLieu>("goi"));
   const { lam, loi: loiMua, dangChay } = useLam();
   const { cauHinh } = usePhien();
   const [dangMua, setDangMua] = useState<number | null>(null);   // kỳ đang mua — chỉ nút đó quay
@@ -40,7 +40,7 @@ export default function GoiMan() {
   const boNgang = useRef(false);
   useEffect(() => { boNgang.current = !!d?.thuTien && !(d.gd && (d.gd.mien || ["hieu_luc", "dung_thu", "mien"].includes(d.gd.trangThai))); }, [d]);
   useEffect(() => () => { if (boNgang.current) khiBoNgangGoi(); }, []);
-  if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} /> : <DangTai />}</Man>;
+  if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} matMang={matMang} /> : <DangTai />}</Man>;
   const ky = [{ soThang: 1, ten: "1 tháng", gia: d.giaApp.thang }, { soThang: 12, ten: "1 năm", gia: d.giaApp.nam }];
   const tt = d.gd ? trangThai(d.gd) : null;
   // iOS: chỉ mua bằng IAP (Apple 3.1.1). IAP chưa bật hoặc nhà quá bậc con bán trong app → «Sắp có», không nút, không link web.

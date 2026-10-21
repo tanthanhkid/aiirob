@@ -17,13 +17,13 @@ function loiChao(con: Con[]) {
 
 export default function CacCon() {
   const { ph } = usePhien();
-  const { d, loi, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
+  const { d, loi, matMang, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
   return (
     <Man tren tieu="Các con" tai={tai} dangTai={dangTai}>
       {d?.con.length ? (
         <Canh canh="canh-cac-con" tuThe="chao" tieu={`Chào ${ph?.ten ?? "bạn"}!`} loi={loiChao(d.con)} />
       ) : null}
-      <LoiThuLai loi={loi} tai={tai} />
+      <LoiThuLai loi={loi} tai={tai} matMang={matMang} />
       {!d && !loi ? <DangTai /> : null}
       {d && !d.con.length ? (
         <>

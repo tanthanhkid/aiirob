@@ -300,11 +300,13 @@ export const Nhan = ({ chu, loai = "ok" }: { chu: string; loai?: "ok" | "canh" |
   return <View style={{ backgroundColor: n, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, alignSelf: "flex-start" }}><Chu kieu="sb" co={12} mau={c} style={{ fontVariant: ["tabular-nums"] }}>{chu}</Chu></View>;
 };
 
-export const BaoLoi = ({ loi }: { loi?: string | null }) =>
+export const BaoLoi = ({ loi, matMang }: { loi?: string | null; matMang?: boolean }) =>
   // Chữ màu thường trên nền hồng (đỏ/hồng chỉ 3,6:1) + icon ✗ để lỗi không chỉ nhận ra bằng màu (UI-FOUNDATIONS #9, #10).
+  // Rob trấn an: «đợi» khi mất mạng (app tự làm lại), «bối rối» khi lỗi — khoảnh khắc hỏng cũng được chăm như màn thành công.
   loi ? (
-    <View style={[s.loi, { flexDirection: "row", gap: 8, alignItems: "flex-start" }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
-      <Icon ten="x" mau={M.loi} co={18} />
+    <View style={[s.loi, { flexDirection: "row", gap: 8, alignItems: "center" }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <Rob ten={matMang ? "cho" : "trong-loi"} co={40} />
+      {matMang ? null : <Icon ten="x" mau={M.loi} co={18} />}
       <Chu co={14} mau={M.chu} style={{ flex: 1 }}>{loi}</Chu>
     </View>
   ) : null;
@@ -356,51 +358,90 @@ export function useBanNhap<S, T>(goc: S | null | undefined, chuyen: (s: S) => T)
 }
 
 /** Tải dữ liệu mỗi lần màn được mở lại; trả { d, loi, tai, dangTai }. */
+/** Câu lỗi cho người dùng: nói rõ chuyện gì + làm gì tiếp (không «Có lỗi»). */
+export const cauLoi = (e: unknown) => (e instanceof LoiApi ? e.message : "App gặp lỗi lạ khi làm việc này — thử lại; nếu vẫn vậy, nhắn AiiLab ở mục Hỗ trợ.");
+export const laMatMang = (e: unknown) => e instanceof LoiApi && e.ma === "mat_mang";
+const CHO_MANG_MS = 5000;
+
+/** Tải dữ liệu của màn (mỗi lần màn được mở lại). Mất mạng → `matMang`, tự tải lại mỗi 5 giây khi màn còn mở. */
 export function useTai<T>(fn: () => Promise<T>) {
   const [d, setD] = useState<T | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
+  const [matMang, setMatMang] = useState(false);
   const [dangTai, setDangTai] = useState(false);
   const tai = useCallback(async () => {
     setDangTai(true);
     try {
       setD(await fn());
       setLoi(null);
+      setMatMang(false);
     } catch (e) {
-      setLoi(e instanceof LoiApi ? e.message : "Có lỗi — thử lại");
+      const mm = laMatMang(e);
+      setMatMang(mm);
+      setLoi(mm ? "Mất kết nối mạng — AiiRob sẽ tự tải lại khi có mạng. Kiểm tra Wi‑Fi hoặc 4G." : cauLoi(e));
     } finally {
       setDangTai(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useFocusEffect(useCallback(() => { tai(); }, [tai]));
-  return { d, loi, tai, dangTai, setD };
+  useFocusEffect(useCallback(() => {
+    if (!matMang) return;
+    const t = setInterval(tai, CHO_MANG_MS);
+    return () => clearInterval(t);
+  }, [matMang, tai]));
+  return { d, loi, matMang, tai, dangTai, setD };
 }
 
-/** Chạy một thao tác ghi, giữ trạng thái đang chạy và lỗi để hiện ngay dưới form. */
+/**
+ * Chạy một thao tác ghi, giữ trạng thái đang chạy và lỗi để hiện ngay dưới form.
+ * `hangDoi: true` — CHỈ cho thao tác đặt trạng thái (gửi lại nhiều lần vẫn ra một kết quả: đổi chế độ, lưu lịch/giới hạn, duyệt):
+ * mất mạng thì giữ trong hàng đợi, thử lại mỗi 5 giây tới 2 phút khi màn còn mở, báo rõ đang chờ; có mạng lại thì gửi và chạy tiếp.
+ * Thao tác cộng dồn (cộng điểm, cho thêm giờ) KHÔNG dùng hàng đợi — gửi trùng là cộng hai lần; mất mạng thì báo để bấm lại.
+ */
 export function useLam() {
   const [dangChay, setDangChay] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
-  const lam = useCallback(async (fn: () => Promise<unknown>) => {
+  const [matMang, setMatMang] = useState(false);
+  const conMo = useRef(true);
+  useEffect(() => () => { conMo.current = false; }, []);
+  const lam = useCallback(async (fn: () => Promise<unknown>, tuyChon?: { hangDoi?: boolean }) => {
     setDangChay(true);
     setLoi(null);
+    setMatMang(false);
+    const het = Date.now() + 120_000;
     try {
-      await fn();
-      return true;
-    } catch (e) {
-      setLoi(e instanceof LoiApi ? e.message : "Có lỗi — thử lại");
-      return false;
+      for (;;) {
+        try {
+          await fn();
+          if (conMo.current) { setLoi(null); setMatMang(false); }
+          return true;
+        } catch (e) {
+          const mm = laMatMang(e);
+          if (!conMo.current) return false;
+          setMatMang(mm);
+          if (mm && tuyChon?.hangDoi && Date.now() < het) {
+            setLoi("Mất kết nối mạng — chưa gửi được. AiiRob đang chờ mạng và sẽ tự gửi lại; đừng thoát màn này.");
+            await new Promise((r) => setTimeout(r, CHO_MANG_MS));
+            if (!conMo.current) return false;
+            continue;
+          }
+          setLoi(mm ? "Mất kết nối mạng — chưa gửi được, chưa có gì thay đổi. Có mạng lại thì bấm lần nữa." : cauLoi(e));
+          return false;
+        }
+      }
     } finally {
-      setDangChay(false);
+      if (conMo.current) setDangChay(false);
     }
   }, []);
-  return { dangChay, loi, lam, setLoi };
+  return { dangChay, loi, matMang, lam, setLoi };
 }
 
 export const DangTai = () => <View style={{ padding: 48 }}><ActivityIndicator color={M.chinh} /></View>;
 
 /** Tải hỏng: báo lỗi + Thử lại (đừng chỉ báo lỗi rồi bỏ đó — UI-FOUNDATIONS #16). */
-export const LoiThuLai = ({ loi, tai }: { loi?: string | null; tai: () => void }) =>
-  loi ? <View style={{ gap: 12 }}><BaoLoi loi={loi} /><Nut loai="vien" chu="Thử lại" bam={tai} /></View> : null;
+export const LoiThuLai = ({ loi, tai, matMang }: { loi?: string | null; tai: () => void; matMang?: boolean }) =>
+  loi ? <View style={{ gap: 12 }}><BaoLoi loi={loi} matMang={matMang} /><Nut loai="vien" chu={matMang ? "Thử lại ngay" : "Thử lại"} bam={tai} /></View> : null;
 
 /** Vùng chạm tối thiểu 44×44 cho nút chỉ có icon (UI-FOUNDATIONS #13). */
 export const VUNG_CHAM = { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" } as const;

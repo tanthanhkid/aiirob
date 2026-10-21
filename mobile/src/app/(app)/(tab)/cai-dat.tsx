@@ -5,15 +5,15 @@ import Constants from "expo-constants";
 import { goi, type Toi } from "@/lib/api";
 import { moChat, T } from "@/lib/ho-tro";
 import { usePhien } from "@/lib/phien";
-import { BaoLoi, Chu, Dong, M, Man, Nhom, Nut, The, useTai } from "@/lib/ui";
+import { Chu, Dong, LoiThuLai, M, Man, Nhom, Nut, The, useTai } from "@/lib/ui";
 
 export default function CaiDat() {
   const { cauHinh, dangXuat } = usePhien();
-  const { d, loi, tai, dangTai } = useTai(() => goi<Toi>("toi"));
+  const { d, loi, matMang, tai, dangTai } = useTai(() => goi<Toi>("toi"));
   const web = cauHinh?.web ?? "https://aiirob.aiilab.vn";
   return (
     <Man tren tieu="Cài đặt" lv="so-tay" tai={tai} dangTai={dangTai}>
-      <BaoLoi loi={loi} />
+      <LoiThuLai loi={loi} tai={tai} matMang={matMang} />
       <The thu={0}>
         <Dong ic="nguoi" tieu={d?.ph.ten ?? "…"} phu={d?.ph.tenDangNhap} />
         <Dong ic="sach" tieu="Hồ sơ con" phu={d ? `${d.soCon} con` : undefined} cuoi />

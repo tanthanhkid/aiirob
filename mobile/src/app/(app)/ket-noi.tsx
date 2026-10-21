@@ -6,7 +6,7 @@ import { goi, type Toi } from "@/lib/api";
 import { NutChep } from "@/lib/chep";
 import { CanGiup } from "@/lib/nut-ho-tro";
 import { usePhien } from "@/lib/phien";
-import { BaoLoi, ChonMot, Chu, M, Man, Nhan, Nhom, The, useTai } from "@/lib/ui";
+import { ChonMot, Chu, LoiThuLai, M, Man, Nhan, Nhom, The, useTai } from "@/lib/ui";
 
 type CongCu = "chatgpt" | "claude";
 const TEN: Record<CongCu, string> = { chatgpt: "ChatGPT", claude: "Claude" };
@@ -29,13 +29,13 @@ const BUOC: Record<CongCu, { tieu: string; chu: string; chep?: "mcp" | "chao" }[
 
 export default function KetNoi() {
   const { cauHinh } = usePhien();
-  const { d, loi, tai, dangTai } = useTai(() => goi<Toi>("toi"));
+  const { d, loi, matMang, tai, dangTai } = useTai(() => goi<Toi>("toi"));
   const [cc, setCc] = useState<CongCu>("chatgpt");
   const mcp = cauHinh?.mcp ?? "https://aiirob.aiilab.vn/mcp";
   const kn = d?.ketNoi;
   return (
     <Man tieu="Học cùng ChatGPT hoặc Claude" phu="Tuỳ chọn thêm: nhà đã dùng ChatGPT hoặc Claude thì con học tiếp ở đó được — giáo trình và tiến độ vẫn là một." lv={kn?.daKetNoi ? "xong" : "chi"} tai={tai} dangTai={dangTai}>
-      <BaoLoi loi={loi} />
+      <LoiThuLai loi={loi} tai={tai} matMang={matMang} />
       {d ? (
         <The thu={0} style={{ paddingVertical: 16, flexDirection: "row", alignItems: "center", gap: 12 }}>
           <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: kn?.daKetNoi ? M.ok : M.vien2 }} />
