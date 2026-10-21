@@ -114,3 +114,10 @@ def test_ghi_hoi_thoai_trong_khoa_khong_ghi_de_mat_tin(ung_dung, monkeypatch):
         luu_tru.bo_tam(k)
         assert c.post("/api/m/ho-tro/gui", json={"noiDung": "Tin hai"}, headers=h).status_code == 200
         assert [t["noiDung"] for t in c.get("/api/m/ho-tro", headers=h).json()["tin"]] == ["Tin một", "Tin hai"]
+        # phía admin (hộp thư chung): khoá bận ⇒ 503 `dang_ban`, không 500, không ghi chồng
+        _admin(c)
+        assert luu_tru.dat_neu_chua(k, 30)
+        r = c.post(f"/admin/ho-tro/api/aiirob/hoi-thoai/{d['ph']['id']}/tra-loi", json={"noiDung": "Trả lời"})
+        assert r.status_code == 503 and r.json()["error"] == "dang_ban"
+        luu_tru.bo_tam(k)
+        assert [t["noiDung"] for t in c.get("/api/m/ho-tro", headers=h).json()["tin"]] == ["Tin một", "Tin hai"]

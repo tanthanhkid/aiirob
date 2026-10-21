@@ -259,3 +259,5 @@ async def api_admin(req):
         raise LoiHoTro("khong_co", "Không có đường này", 404)
     except LoiHoTro as e:
         return JSONResponse({"error": e.ma, "message": e.thong_diep}, e.http, headers=h)
+    except RuntimeError as e:                          # luu_tru.khoa: lượt khác đang ghi hội thoại này ⇒ 503 như phía app, không 500
+        return JSONResponse({"error": "dang_ban", "message": str(e)}, 503, headers=h)
