@@ -1357,7 +1357,7 @@
       if (sp) { veDauSp(); veLenhTheoKieu(); }
       if (m.text) bao(m.text, "ok");
     }
-    else if (m.type === "doc") { sp = m.sp; veSp(); moNutSauDoc(); }
+    else if (m.type === "doc") { sp = m.sp; boLuatLech(); veSp(); moNutSauDoc(); }
     else if (m.type === "suc_khoe") { if (m.ma === skMa) { skDl = m; veSk(); } }
     else if (m.type === "cham_oan") { if (m.ma === skMa) { oanDl = m; veOan(); } }
     else if (m.type === "da_luu" && choChapNhan && m.sp && m.sp.ma === choChapNhan.ma) {
@@ -1424,6 +1424,7 @@
     else if (m.type === "nhom") { nhom = m.nhom; veNhKhoi(); if (m.text) bao(m.text, "ok"); }
     else if (m.type === "khoi_xem") { veHopNhat(m); }
     else if (m.type === "luat") {
+      luatMa = m.ma;                                   // bộ luật trong ô soạn thuộc ĐÚNG sản phẩm này (Codex P1 #27)
       $("dLuat").open = true;
       $("khungLuat").hidden = false;
       $("fLuat").value = JSON.stringify(m.ds, null, 1);
@@ -1925,8 +1926,14 @@
   $("bXemHn").onclick = function () { if (sp) guiWs({ type: "khoi_xem", ma: sp.ma }); };
   $("bHienLuat").onclick = function () { $("khungLuat").hidden = !$("khungLuat").hidden; };
   $("bDocLuat").onclick = function () { if (sp) guiWs({ type: "luat_doc", ma: sp.ma }); };
+  // Codex P1 #27: ô soạn luật giữ nguyên khi chuyển sản phẩm ⇒ «Lưu luật» từng ghi bộ luật của sản phẩm A vào sản phẩm B.
+  var luatMa = null;
+  function boLuatLech() {
+    if (luatMa && sp && sp.ma !== luatMa) { luatMa = null; $("fLuat").value = ""; $("khungLuat").hidden = true; $("luatTt").textContent = ""; }
+  }
   $("bLuuLuat").onclick = function () {
     if (!sp) return;
+    if (luatMa !== sp.ma) return bao("Bộ luật trong ô chưa được đọc cho «" + sp.ma + "» — bấm Đọc luật trước khi lưu.", "loi");
     var ds;
     try { ds = JSON.parse($("fLuat").value); }
     catch (e) { return bao("JSON của bộ luật không đọc được: " + e.message, "loi"); }

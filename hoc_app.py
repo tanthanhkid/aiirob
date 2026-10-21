@@ -285,7 +285,7 @@ def _buoc_goi(con: dict, sp: dict, td: dict) -> dict | None:
     if not so_ds:
         return None
     so = goi_prompt.td_goi(td, sp)["ngay"]
-    d = goi_prompt.doc_ngay(sp["ma"], so) or {}
+    d = goi_prompt.doc_ngay(sp["ma"], so, td.get("ban")) or {}
     ten = (d.get("ten") or f"Ngày {so}").strip()
     xh, _ = _xh(sp)
     return {"loai": "goi", "nodeId": f"ngay-{so}", "viTri": so_ds.index(so) if so in so_ds else 0, "tong": len(so_ds),

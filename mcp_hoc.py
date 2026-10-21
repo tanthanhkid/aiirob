@@ -2194,7 +2194,7 @@ def _mo_goi(n, sp, gt, ban, mode, day, extra, khac, ten_hv):
     td = kho.doc_td(n["hv"], sp["ma"])
     g = goi_prompt.td_goi(td, sp)
     so_ds = goi_prompt.ds_so_ngay(sp)
-    mp = goi_prompt.doc_master(sp["ma"])
+    mp = goi_prompt.doc_master(sp["ma"], ban)
     phu = mp.get("phu") or []
     on_lai, ten_ngay, chu = False, "", ""
     so = g["ngay"]
@@ -2215,7 +2215,7 @@ def _mo_goi(n, sp, gt, ban, mode, day, extra, khac, ten_hv):
             if day > g["xa_nhat"]:
                 return _loi(f"Học viên mới mở tới ngày {g['xa_nhat']}; chưa được mở ngày {day}. Học tiếp ngày {g['ngay']}.")
             so, on_lai = day, day != g["ngay"]
-        d = goi_prompt.doc_ngay(sp["ma"], so)
+        d = goi_prompt.doc_ngay(sp["ma"], so, ban)
         if not d:
             return _loi(f"Nội dung ngày {so} chưa nạp lên máy chủ. Báo người phụ trách khoá.")
         ten_ngay, chu = d["ten"], d["text"]
@@ -2287,7 +2287,7 @@ def finish_day(
     truoc = goi_prompt.td_goi(kho.doc_td(n["hv"], sp["ma"]), sp)
     if day > truoc["xa_nhat"]:
         return _loi(f"Học viên mới mở tới ngày {truoc['xa_nhat']}; không nộp được kết quả ngày {day}.")
-    if extra and extra > len(goi_prompt.doc_master(sp["ma"]).get("phu") or []):
+    if extra and extra > len(goi_prompt.doc_master(sp["ma"], ban).get("phu") or []):
         return _loi(f"Gói này không có prompt ôn tập phụ số {extra}.")
     # Buổi ôn tập phụ: AI gửi extra (schema mới), hoặc AI cũ không gửi mà start_lesson(extra) vừa để lại dấu — cả hai không đẩy ngày.
     phu = extra or goi_prompt.phu_dang(truoc, day)
@@ -2361,7 +2361,7 @@ def open_course(
     if goi_prompt.la_goi(sp):
         g = goi_prompt.td_goi(td, sp)
         so_ds = goi_prompt.ds_so_ngay(sp)
-        dn = goi_prompt.doc_ngay(ma, g["ngay"]) or {"ten": f"Ngày {g['ngay']}"}
+        dn = goi_prompt.doc_ngay(ma, g["ngay"], td.get("ban")) or {"ten": f"Ngày {g['ngay']}"}
         da_hoc = bool(g["the"])
         dang_o = ("đã xong cả gói" if td.get("xong") else f"{dn['ten']} (ngày {g['ngay']}/{len(so_ds)})")
         qua = [t["ngay"] for t in g["the"] if t.get("qua") and not t.get("phu")]
