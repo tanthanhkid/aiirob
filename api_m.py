@@ -7,6 +7,7 @@ Lỗi: `{"error": <mã>, "message": <câu tiếng Việt>}` + mã HTTP đúng. K
 Máy chủ gọi AI ở HAI chỗ (đổi luật «chỉ MCP» — Thanh 20/10/2026): AI nhận xét tuần (`ai_danh_gia.py`, Premium) và gia sư trong trang
 học của app (`gia_su.py`, giới hạn lượt theo gói, thiếu khoá thì giả lập). Chấm điểm khi học trong app KHÔNG gọi AI (`hoc_app.py`).
 """
+import asyncio
 import json
 
 from starlette.requests import Request
@@ -339,7 +340,8 @@ async def apple_thong_bao(req: Request):
     if not iap_apple.iap_ios_bat():
         return _tra_loi(Loi("chua_bat", "IAP iOS chưa bật", 503))
     try:
-        return _json(iap_apple.xu_ly_thong_bao((await _body(req)).get("signedPayload")))
+        b = await _body(req)
+        return _json(await asyncio.to_thread(iap_apple.xu_ly_thong_bao, b.get("signedPayload")))
     except iap_apple.LoiIap as e:
         return _tra_loi(Loi(e.ma, e.thong_diep, e.http))
     except Loi as e:
@@ -400,11 +402,13 @@ async def api(req: Request):
             import ho_tro
             try:
                 if p == ["ho-tro"] and get:
-                    return _json(ho_tro.xem_cua_toi(ai["hv"], req.query_params.get("sau") or None))
+                    # ho_tro đọc–sửa–ghi trong luu_tru.khoa (chờ tối đa KHOA_CHO_S bằng time.sleep) ⇒ chạy trong luồng, không chặn loop
+                    return _json(await asyncio.to_thread(ho_tro.xem_cua_toi, ai["hv"], req.query_params.get("sau") or None))
                 if p == ["ho-tro", "chua-doc"] and get:
                     return _json({"n": ho_tro.so_chua_doc(ai["hv"])})
                 if p == ["ho-tro", "gui"] and post:
-                    return _json(ho_tro.gui(ai["hv"], await _body(req), ten_dn=ai.get("tk")))
+                    b = await _body(req)
+                    return _json(await asyncio.to_thread(ho_tro.gui, ai["hv"], b, ten_dn=ai.get("tk")))
             except ho_tro.LoiHoTro as e:
                 raise Loi(e.ma, e.thong_diep, e.http) from None
             except RuntimeError as e:                  # luu_tru.khoa: lượt khác đang ghi hội thoại này
@@ -412,7 +416,8 @@ async def api(req: Request):
         if p == ["goi"] and get:
             return _json(_goi(ai))
         if p == ["goi", "iap"] and post:
-            return _json(_goi_iap(ai, await _body(req)))
+            b = await _body(req)
+            return _json(await asyncio.to_thread(_goi_iap, ai, b))          # có khoá (luu_tru.khoa) — không chặn event loop
         if p == ["dang-xuat"] and post:
             return _json({"ok": True})
         if p == ["xoa-tai-khoan"] and post:

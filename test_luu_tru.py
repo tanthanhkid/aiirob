@@ -56,6 +56,14 @@ class RedisGia:
                 self.kv[k] = "0"
             self.kv[k] = str(int(self.kv[k]) + 1)
             return int(self.kv[k])
+        if c == "EVAL":                               # chỉ script so-và-xoá của luu_tru.nha_khoa
+            assert a[1] == luu_tru._XOA_NEU_DUNG and str(a[2]) == "1", a
+            k, tok = a[3], a[4]
+            if self._song(k) and self.kv[k] == tok:
+                self.kv.pop(k, None)
+                self.het.pop(k, None)
+                return 1
+            return 0
         if c == "EXPIRE":
             if "NX" in [x.upper() for x in a[3:]] and k in self.het:
                 return 0
@@ -154,3 +162,19 @@ def test_ds_tien_do_mot_vong_mang(rg):
     truoc = rg.so_lenh
     assert len(kho.ds_td("EN-R")) == 20
     assert rg.so_lenh - truoc < 10
+
+
+def test_khoa_token_so_va_xoa_qua_redis(rg):
+    """Chế độ Redis: lấy bằng SET NX EX (token), nhả bằng EVAL so-và-xoá — token lạ/khoá hết hạn đã thuộc người khác không bị gỡ."""
+    a = luu_tru.lay_khoa("khoa:r")
+    assert a and luu_tru.lay_khoa("khoa:r") is None
+    assert luu_tru.nha_khoa("khoa:r", "token-la") is False and rg.kv["he:khoa:r"] == a
+    rg.het["he:khoa:r"] = time.time() - 1                    # A treo quá hạn
+    b = luu_tru.lay_khoa("khoa:r")
+    assert b and b != a
+    assert luu_tru.nha_khoa("khoa:r", a) is False             # A nhả muộn: khoá của B còn nguyên
+    assert luu_tru.lay_khoa("khoa:r") is None
+    assert luu_tru.nha_khoa("khoa:r", b) is True and "he:khoa:r" not in rg.kv
+    with luu_tru.khoa("r2"):
+        assert luu_tru.lay_khoa("khoa:r2") is None
+    assert "he:khoa:r2" not in rg.kv

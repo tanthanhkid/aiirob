@@ -1065,3 +1065,8 @@ IAP Apple — thu hồi không bao giờ mất (Codex P1 #192): mọi REFUND/REV
 gắn phụ huynh, `xoa_cua` KHÔNG xoá — đã ghi ở trang quyền riêng tư), kể cả khi thông báo tới lúc chưa gắn tài khoản; `ghi_apple` luôn áp
 bia rồi mới đọc–sửa–ghi trong `luu_tru.khoa("iap:<chủ>")`. Không có bia thì JWS mua cũ (không revocationDate) gửi vào tài khoản mới sau
 khi xoá tài khoản là được trọn kỳ.
+
+Khoá loại trừ dùng CHUNG `luu_tru.khoa(ten, tien_to, cho_s, het_s)` (iap_apple, thu_tien qua `_khoa` tiền tố `tt_khoa:`, ai_danh_gia, ho_tro):
+`lay_khoa` trả TOKEN chủ (Redis `SET NX EX`; tệp `O_CREAT|O_EXCL` — nguyên tử), `nha_khoa` so-và-xoá (Redis `EVAL`) — request treo quá
+hạn 30 s rồi mới nhả không gỡ khoá của request sau. Đoạn được khoá phải ngắn (không gọi mạng chậm bên trong). Webhook SePay gặp khoá bận
+thì đặt lùi `nhan_luc` của bản ghi giao dịch để lần SePay gửi lại xử lý ngay (Codex #211/#212).

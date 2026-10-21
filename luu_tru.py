@@ -13,10 +13,12 @@ Gọi ĐỒNG BỘ: `kho` được gọi từ khắp nơi (MCP, so_lieu, test), 
 chỗ gọi. Redis cùng region với function (Singapore) nên mỗi lệnh vài ms.
 """
 import contextlib
+import fcntl
 import fnmatch
 import json
 import os
 import pathlib
+import secrets
 import threading
 import time
 
@@ -182,6 +184,20 @@ def _p_dem(khoa: str) -> pathlib.Path:
     return _TEP_DEM / (khoa.replace(":", "__").replace("/", "_") + ".json")
 
 
+@contextlib.contextmanager
+def _khoa_tep():
+    """Chế độ tệp: `flock` một tệp chung quanh mọi đoạn ĐỌC-rồi-XOÁ tệp khoá (lay_khoa gỡ khoá hết hạn, nha_khoa so-và-xoá, quét hết
+    hạn) — không có khe giữa đọc và xoá: request A đọc thấy token của mình, B không thể gỡ-hết-hạn-rồi-tạo-mới chen vào trước khi A
+    xoá (nếu không, A xoá mất khoá của B). flock khoá theo lần mở tệp nên chặn cả luồng cùng tiến trình lẫn tiến trình khác."""
+    _TEP_DEM.mkdir(parents=True, exist_ok=True)
+    fd = os.open(_TEP_DEM / ".khoa.lock", os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)                                       # đóng là nhả flock
+
+
 _DON_LUC = [0.0]
 
 
@@ -192,12 +208,13 @@ def _don_het_han():
     if time.time() - _DON_LUC[0] < 60 or not _TEP_DEM.exists():
         return
     _DON_LUC[0] = time.time()
-    for p in _TEP_DEM.glob("*.json"):
-        try:
-            if json.loads(p.read_text())["het"] < time.time():
-                p.unlink(missing_ok=True)
-        except Exception:
-            pass
+    with _khoa_tep():                                      # đọc-hết-hạn-rồi-xoá không chen vào giữa lay_khoa/nha_khoa của bên khác
+        for p in _TEP_DEM.glob("*.json"):
+            try:
+                if json.loads(p.read_text())["het"] < time.time():
+                    p.unlink(missing_ok=True)
+            except Exception:
+                pass
 
 
 def _doc_dem(khoa: str):
@@ -240,20 +257,65 @@ KHOA_HET_S = 30          # khoá tự hết hạn nếu tiến trình chết gi�
 KHOA_CHO_S = 10          # chờ tối đa để lấy khoá; quá thì RuntimeError (request lỗi, bên gọi thử lại)
 
 
+# So-và-xoá nguyên tử: chỉ gỡ khoá khi giá trị còn đúng token của người nhả.
+_XOA_NEU_DUNG = "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end"
+
+
+def lay_khoa(k: str, het_s: float | None = None) -> str | None:
+    """Lấy khoá `k` MỘT lần (không chờ) → token chủ (chuỗi ngẫu nhiên), None nếu đang có người giữ. Redis `SET NX EX`; chế độ tệp tạo
+    tệp bằng `O_CREAT|O_EXCL` — nguyên tử, hai tiến trình không cùng lấy được (Codex #211/#212: đọc-rồi-ghi `dat_neu_chua` thì có)."""
+    tok = secrets.token_hex(12)
+    ttl = het_s or KHOA_HET_S
+    if che_do() == "redis":
+        return tok if redis().lenh("SET", "he:" + k, tok, "NX", "EX", int(max(1, ttl))) == "OK" else None
+    with _khoa_tep():
+        for _ in range(2):
+            try:
+                fd = os.open(_p_dem(k), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+            except FileExistsError:
+                try:
+                    if _doc_dem(k) is not None:            # còn hạn (hết hạn thì _doc_dem tự gỡ ⇒ thử tạo lại một lần)
+                        return None
+                except ValueError:                         # tệp hỏng/ghi dở (ngoài flock) ⇒ coi như đang giữ
+                    return None
+                continue
+            with os.fdopen(fd, "w") as f:
+                f.write(json.dumps({"v": tok, "het": time.time() + ttl}))
+            return tok
+    return None
+
+
+def nha_khoa(k: str, tok: str) -> bool:
+    """Nhả khoá `k` CHỈ KHI còn đúng token `tok` (so-và-xoá). Request treo quá hạn khoá (`KHOA_HET_S`) rồi mới nhả thì khoá đã hết
+    hạn và có thể đã thuộc request sau — không được gỡ khoá của người ta. → True nếu đã gỡ."""
+    if che_do() == "redis":
+        return bool(redis().lenh("EVAL", _XOA_NEU_DUNG, 1, "he:" + k, tok))
+    with _khoa_tep():                                      # đọc và xoá trong cùng flock — không khe cho bên khác chen vào
+        try:
+            v = _doc_dem(k)
+        except ValueError:
+            return False
+        if v and v.get("v") == tok:
+            _p_dem(k).unlink(missing_ok=True)
+            return True
+        return False
+
+
 @contextlib.contextmanager
-def khoa(ten: str):
-    """Khoá loại trừ cho một đoạn ĐỌC–SỬA–GHI (Redis `SET NX EX`; chế độ tệp dùng tệp đếm), nhả trong `finally`.
-    Không lấy được trong `KHOA_CHO_S` ⇒ RuntimeError «đang bận»."""
-    k = "khoa:" + ten
-    het = time.monotonic() + KHOA_CHO_S
-    while not dat_neu_chua(k, KHOA_HET_S):
+def khoa(ten: str, tien_to: str = "khoa:", cho_s: float | None = None, het_s: float | None = None):
+    """Khoá loại trừ dùng chung cho một đoạn ĐỌC–SỬA–GHI (iap_apple, thu_tien, ai_danh_gia, ho_tro): lấy bằng `lay_khoa`, nhả trong
+    `finally` bằng `nha_khoa` (chỉ khi còn đúng token của mình). Không lấy được trong `cho_s` (mặc định `KHOA_CHO_S`) ⇒ RuntimeError
+    «đang bận». Khoá tự hết sau `het_s` (mặc định `KHOA_HET_S`) nếu tiến trình chết — đoạn được khoá phải ngắn hơn thế nhiều."""
+    k = tien_to + ten
+    het = time.monotonic() + (KHOA_CHO_S if cho_s is None else cho_s)
+    while not (tok := lay_khoa(k, het_s)):
         if time.monotonic() > het:
             raise RuntimeError(f"Đang bận xử lý {ten} — thử lại sau ít phút")
         time.sleep(0.05)
     try:
         yield
     finally:
-        bo_tam(k)
+        nha_khoa(k, tok)
 
 
 def ghi_tam(khoa: str, gt: str, ttl: int):

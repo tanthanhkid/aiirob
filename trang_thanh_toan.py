@@ -7,6 +7,7 @@ Ai trả: CHỈ phụ huynh, MỘT gói Premium cho cả gia đình (Thanh 20/10
 Màn đơn `/thanh-toan/don/<MÃ>`: QR VietQR (ảnh từ qr.sepay.vn, trình duyệt tự tải — máy chủ không gọi ra ngoài), số tài
 khoản, số tiền, nội dung = mã đơn; trang hỏi `…/kiem` mỗi 4 giây, tiền về (SePay gọi webhook) là tự báo «đã kích hoạt».
 """
+import asyncio
 import json
 
 from starlette.requests import Request
@@ -246,5 +247,8 @@ async def webhook(req: Request):
     gd_ = tt.doc_gd(body)
     if not gd_:
         return JSONResponse({"success": False, "message": "bad payload"}, 400)
-    kq = tt.nhan_gd(gd_)
+    try:
+        kq = await asyncio.to_thread(tt.nhan_gd, gd_)       # có khoá đơn/gói (chờ tới KHOA_CHO_S) — không chặn event loop
+    except RuntimeError:                                   # khoá bận: 503 để SePay gửi lại (nhan_gd đã để bản ghi thử lại được ngay)
+        return JSONResponse({"success": False, "message": "busy"}, 503)
     return JSONResponse({"success": True, **kq}, 201 if kq["ket_qua"] == "khop" else 200)

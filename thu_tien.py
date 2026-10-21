@@ -31,15 +31,14 @@ Lưu (qua `kho`, chạy được cả tệp JSON lẫn Redis):
   tt_gd/<id>.json    giao dịch SePay đã nhận (+ trang_thai: moi|khop|thieu|thua|khong_khop|bo_qua|da_xu_ly)
   cau_hinh.json → khoá "thu_tien"
 """
+import asyncio
 import calendar
-import contextlib
 import datetime as dt
 import hmac
 import json
 import os
 import re
 import secrets
-import time
 
 import kho
 import luu_tru
@@ -339,21 +338,11 @@ KHOA_HET_S = 30          # khoá tự hết hạn nếu tiến trình chết gi�
 KHOA_CHO_S = 10          # chờ tối đa để lấy khoá; quá thì báo bận (webhook trả 5xx, SePay gửi lại)
 
 
-@contextlib.contextmanager
 def _khoa(ten: str):
-    """Khoá loại trừ cho một đoạn ĐỌC–SỬA–GHI (Redis `SET NX EX`; chế độ tệp dùng tệp đếm). Codex P1 #165: hai giao dịch cùng một đơn,
-    hay hai đơn cùng một gia đình, tới cùng lúc thì mỗi bên đọc bản cũ rồi ghi đè nhau — mất một lần trả tiền / một lần cộng hạn.
-    Không lấy được trong `KHOA_CHO_S` ⇒ RuntimeError: webhook trả lỗi, bản ghi giao dịch còn «moi» nên lần SePay gửi lại xử lý tiếp."""
-    k = "tt_khoa:" + ten
-    het = time.monotonic() + KHOA_CHO_S
-    while not luu_tru.dat_neu_chua(k, KHOA_HET_S):
-        if time.monotonic() > het:
-            raise RuntimeError(f"Đang bận xử lý {ten} — thử lại sau ít phút")
-        time.sleep(0.05)
-    try:
-        yield
-    finally:
-        luu_tru.bo_tam(k)
+    """Khoá đọc–sửa–ghi đơn/gói (Codex P1 #165: hai giao dịch cùng một đơn, hay hai đơn cùng một gia đình, tới cùng lúc thì mỗi bên đọc bản
+    cũ rồi ghi đè nhau). Dùng CHUNG `luu_tru.khoa` (token chủ, so-và-xoá khi nhả); tiền tố `tt_khoa:` và hằng ở module này giữ như cũ.
+    Không lấy được trong `KHOA_CHO_S` ⇒ RuntimeError — `nhan_gd` để bản ghi giao dịch thử lại được ngay."""
+    return luu_tru.khoa(ten, tien_to="tt_khoa:", cho_s=KHOA_CHO_S, het_s=KHOA_HET_S)
 
 
 def cong_han(hv: str, so_thang: int = 0, den_ngay: str = "", nguon: str = "", ghi_chu: str = "", mot_lan: bool = False) -> dict:
@@ -572,7 +561,13 @@ def nhan_gd(gd: dict) -> dict:
         if tuoi < 60:                       # request khác đang xử lý đúng giao dịch này (SePay gửi trùng song song)
             return {"ket_qua": "trung", "trang_thai": "moi"}
         ban_ghi = cu
-    return _khop(ban_ghi)
+    try:
+        return _khop(ban_ghi)
+    except RuntimeError:
+        # Bận khoá (request khác đang ghi cùng đơn/gói): webhook trả lỗi để SePay gửi lại — đặt lùi giờ nhận để lần gửi lại đó xử lý
+        # NGAY, không bị coi là «request song song đang làm» (dưới 60 s ⇒ «trung» ⇒ 200 ⇒ khoản tiền không bao giờ được áp; Codex #211).
+        _ghi_gd({**ban_ghi, "trang_thai": "moi", "nhan_luc": "2000-01-01T00:00:00"})
+        raise
 
 
 def _khop(g: dict) -> dict:
@@ -738,39 +733,45 @@ async def xu_ly_admin(a, m: dict):
       tt_huy_don {ma}
     """
     loai = m.get("type")
-    text = ""
+    if loai not in ("tt_ds", "tt_cau_hinh", "tt_gia_han", "tt_mien", "tt_lop_tra", "tt_kich_hoat", "tt_gan_gd", "tt_xong_gd", "tt_huy_don"):
+        return await a.gui({"type": "loi", "text": f"Lệnh lạ: {loai}"})
     try:
-        if loai == "tt_cau_hinh":
-            ghi_cau_hinh({k: m[k] for k in ("gia_thang", "gia_nam", "gia_app_thang", "gia_app_nam", "dung_thu_ngay", "an_han_ngay", "giam", "bat",
-                                            "so_con_thuong", "gia_con_them", "them_app_phan_tram") if k in m})
-            text = "Đã lưu cấu hình thu tiền."
-        elif loai == "tt_gia_han":
-            g = cong_han(str(m.get("hv", "")), int(m.get("so_thang") or 0), str(m.get("den_ngay") or ""),
-                         nguon="quan_tri", ghi_chu=str(m.get("ghi_chu") or ""))
-            text = f"Đã gia hạn gói gia đình {kho.ten_hv(g['hv'])} tới {g['han']}."
-        elif loai == "tt_mien":
-            dat_mien(str(m.get("hv", "")), bool(m.get("mien")), str(m.get("ghi_chu") or ""))
-            text = "Đã cập nhật miễn phí."
-        elif loai == "tt_lop_tra":
-            l = dat_lop_tra(str(m.get("ma", "")), bool(m.get("bat")))
-            text = f"Lớp {l.get('ten') or l['ma']}: {'trả qua lớp — người học được miễn' if l['tra_qua_lop'] else 'người học tự trả'}."
-        elif loai == "tt_kich_hoat":
-            r = kich_hoat_tay(str(m.get("ma", "")), str(m.get("ghi_chu") or ""))
-            text = f"Đã kích hoạt đơn {r['ma_don']}."
-        elif loai == "tt_gan_gd":
-            r = gan_gd(int(m.get("id")), str(m.get("ma", "")))
-            text = {"khop": "Đã gắn và kích hoạt.", "thieu": "Đã gắn — đơn vẫn thiếu tiền, chờ xử lý."}.get(r["ket_qua"], "Đã gắn.")
-        elif loai == "tt_xong_gd":
-            danh_dau_gd(int(m.get("id")), str(m.get("ghi_chu") or ""))
-            text = "Đã đánh dấu giao dịch đã xử lý."
-        elif loai == "tt_huy_don":
-            huy_don(str(m.get("ma", "")))
-            text = "Đã huỷ đơn."
-        elif loai != "tt_ds":
-            return await a.gui({"type": "loi", "text": f"Lệnh lạ: {loai}"})
-    except (ValueError, TypeError) as e:
+        # Lệnh có khoá đơn/gói (chờ tới KHOA_CHO_S bằng time.sleep) ⇒ chạy trong luồng, không chặn event loop của cả máy chủ.
+        text, bang = await asyncio.to_thread(_lenh_admin, loai, m)
+    except (ValueError, TypeError, RuntimeError) as e:
         return await a.gui({"type": "loi", "text": str(e)})
-    await a.gui(bang_admin(text))
+    await a.gui(bang)
+
+
+def _lenh_admin(loai: str, m: dict) -> tuple[str, dict]:
+    text = ""
+    if loai == "tt_cau_hinh":
+        ghi_cau_hinh({k: m[k] for k in ("gia_thang", "gia_nam", "gia_app_thang", "gia_app_nam", "dung_thu_ngay", "an_han_ngay", "giam", "bat",
+                                        "so_con_thuong", "gia_con_them", "them_app_phan_tram") if k in m})
+        text = "Đã lưu cấu hình thu tiền."
+    elif loai == "tt_gia_han":
+        g = cong_han(str(m.get("hv", "")), int(m.get("so_thang") or 0), str(m.get("den_ngay") or ""),
+                     nguon="quan_tri", ghi_chu=str(m.get("ghi_chu") or ""))
+        text = f"Đã gia hạn gói gia đình {kho.ten_hv(g['hv'])} tới {g['han']}."
+    elif loai == "tt_mien":
+        dat_mien(str(m.get("hv", "")), bool(m.get("mien")), str(m.get("ghi_chu") or ""))
+        text = "Đã cập nhật miễn phí."
+    elif loai == "tt_lop_tra":
+        l = dat_lop_tra(str(m.get("ma", "")), bool(m.get("bat")))
+        text = f"Lớp {l.get('ten') or l['ma']}: {'trả qua lớp — người học được miễn' if l['tra_qua_lop'] else 'người học tự trả'}."
+    elif loai == "tt_kich_hoat":
+        r = kich_hoat_tay(str(m.get("ma", "")), str(m.get("ghi_chu") or ""))
+        text = f"Đã kích hoạt đơn {r['ma_don']}."
+    elif loai == "tt_gan_gd":
+        r = gan_gd(int(m.get("id")), str(m.get("ma", "")))
+        text = {"khop": "Đã gắn và kích hoạt.", "thieu": "Đã gắn — đơn vẫn thiếu tiền, chờ xử lý."}.get(r["ket_qua"], "Đã gắn.")
+    elif loai == "tt_xong_gd":
+        danh_dau_gd(int(m.get("id")), str(m.get("ghi_chu") or ""))
+        text = "Đã đánh dấu giao dịch đã xử lý."
+    elif loai == "tt_huy_don":
+        huy_don(str(m.get("ma", "")))
+        text = "Đã huỷ đơn."
+    return text, bang_admin(text)
 
 
 def bang_admin(text: str = "") -> dict:
