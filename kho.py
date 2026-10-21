@@ -802,12 +802,16 @@ def co_quyen(hv: str, ma: str) -> tuple[bool, str]:
     if not hv:
         return False, "chưa có tên học viên"
     hom_nay = time.strftime("%Y-%m-%d")
-    chu = (doc_hv(hv) or {}).get("chu")             # hồ sơ con: dùng chung quyền của chủ tài khoản
+    ban_ghi = doc_hv(hv) or {}
+    chu = ban_ghi.get("chu")                         # hồ sơ con: dùng chung quyền của chủ tài khoản
     rieng = doc_quyen(hv).get("quyen", [])
     if chu:
         # Codex P1 #158: quyền của con = quyền của CHỦ + quyền lớp con đã vào (`nguon` «lop:…», con_vao_lop). Quyền cấp thẳng cho con
         # từ trước (admin cũ cho phép) KHÔNG còn hiệu lực — không thì thu hồi khoá ở tài khoản phụ huynh vẫn để con học tiếp.
-        rieng = [q for q in rieng if str(q.get("nguon") or "").startswith("lop:")] + doc_quyen(chu).get("quyen", [])
+        # Quyền lớp chỉ còn hiệu lực khi con VẪN thuộc lớp đó (quản trị gỡ con khỏi lớp bằng gan_lop ⇒ mất quyền lớp ngay).
+        lop_dang = {chuan_ma(m) for m in ban_ghi.get("lop") or []}
+        rieng = [q for q in rieng if str(q.get("nguon") or "").startswith("lop:")
+                 and chuan_ma(str(q["nguon"])[4:]) in lop_dang] + doc_quyen(chu).get("quyen", [])
     for q in rieng:
         if q.get("trang_thai") not in (None, "hoat_dong"):
             continue

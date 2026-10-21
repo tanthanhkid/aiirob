@@ -19,15 +19,19 @@ def test_con_chi_dung_quyen_cua_chu_va_quyen_lop(ung_dung):
     Quyền con nhận từ lớp (`nguon` «lop:…») vẫn giữ."""
     kho.ghi_cau_hinh({"siet_quyen": True})
     chu, con = _nha()
+    lop = kho.tao_lop("Lớp ABC", ["EN-L"], 5)
+    kho.gan_lop(con, [lop["ma"]])
     kho.ghi_quyen(chu, [{"pham_vi": "san_pham", "ma": "EN-T", "trang_thai": "hoat_dong"}])
     kho.ghi_quyen(con, [{"pham_vi": "san_pham", "ma": "EN-T", "trang_thai": "hoat_dong"},          # cấp thẳng kiểu cũ
-                        {"ma": "EN-L", "trang_thai": "hoat_dong", "nguon": "lop:LOPABC"}])
+                        {"ma": "EN-L", "trang_thai": "hoat_dong", "nguon": f"lop:{lop['ma']}"}])
     assert kho.co_quyen(con, "EN-T")[0] is True                      # nhờ quyền của chủ
     assert kho.co_quyen(con, "EN-L")[0] is True                      # quyền lớp của chính con
     kho.ghi_quyen(chu, [])                                           # phụ huynh bị thu hồi khoá
     assert kho.co_quyen(con, "EN-T")[0] is False, "quyền cấp thẳng cho con không được giữ khoá đã thu hồi ở chủ"
     assert kho.co_quyen(con, "EN-L")[0] is True
     assert kho.co_quyen(chu, "EN-T")[0] is False
+    kho.gan_lop(con, [])                                             # quản trị gỡ con khỏi lớp
+    assert kho.co_quyen(con, "EN-L")[0] is False, "con rời lớp thì mất quyền lớp ngay"
 
 
 def test_admin_khong_cap_quyen_thang_cho_con(ung_dung):
