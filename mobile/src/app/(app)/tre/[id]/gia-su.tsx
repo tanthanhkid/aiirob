@@ -6,7 +6,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { goi, LoiApi, type LuotGiaSu, type TinGiaSu, type TraLoiGiaSu } from "@/lib/api";
-import { BaoLoi, Canh, Chu, DangTai, F, Icon, M, Nut, LoiThuLai, Rob, useTai } from "@/lib/ui";
+import { BaoLoi, Canh, Chu, DangTai, F, Icon, M, Nut, LoiThuLai, Rob, useTai , dauThangSau, moc, TinhTrang } from "@/lib/ui";
 
 type Dong = TinGiaSu & { tam?: boolean; loi?: boolean };
 const GOI_Y = ["Con chưa hiểu bài này", "Cho con một ví dụ", "Gợi ý cho con bài tập với"];
@@ -55,9 +55,9 @@ export default function GiaSu() {
           <Canh canh={dang || loiGui || ds.length ? undefined : "canh-hoc"} tuThe={dang ? "cho" : loiGui ? "trong-loi" : ds.length ? "chi" : "hoc"}
             tieu={dang ? "Rob đang nghĩ…" : "Gia sư Rob"} loi="Rob giúp con hiểu bài đang học — gợi ý từng bước, không làm hộ." />
           <View style={{ alignItems: "center" }}>
-            {tt ? (
+            {tt && tt.luotCon > 0 ? (
               <Chu co={12} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>
-                Còn {tt.luotCon}/{tt.luotThang} lượt tháng này{tt.giaLap ? " · bản thử (trả lời mẫu)" : ""}
+                Còn {tt.luotCon}/{tt.luotThang} lượt tháng này · làm mới {moc(dauThangSau())}{tt.giaLap ? " · bản thử (trả lời mẫu)" : ""}
               </Chu>
             ) : null}
           </View>
@@ -83,7 +83,12 @@ export default function GiaSu() {
           {/* thẳng mép chữ bong bóng của Rob: avatar 44 + gap 8 (căn quang học #7) */}
           {dang ? <Chu co={14} mau={M.chu3} style={{ marginLeft: 52 }}>Rob đang nghĩ…</Chu> : null}
           {loiGui ? <BaoLoi loi={loiGui.message} /> : null}
-          {loiGui?.ma === "het_luot" && !tt?.premium ? <Nut chu="Xem gói Premium" bam={() => router.push("/goi")} /> : null}
+          {tt && tt.luotCon <= 0 ? (
+            <TinhTrang lv="cho" so={`0/${tt.luotThang} lượt`} chu={tt.premium ? "Cả nhà đã dùng hết lượt hỏi Rob tháng này. Con vẫn học bài và làm bài tập bình thường."
+              : "Cả nhà đã dùng hết lượt hỏi Rob tháng này. Con vẫn học bài bình thường; gói Premium có nhiều lượt hơn."} ngay={`Làm mới ${moc(dauThangSau())}`}>
+              {!tt.premium ? <Nut loai="vien" chu="Xem gói Premium" bam={() => router.push("/goi")} /> : null}
+            </TinhTrang>
+          ) : loiGui?.ma === "het_luot" && !tt?.premium ? <Nut chu="Xem gói Premium" bam={() => router.push("/goi")} /> : null}
           {d && !ds.length ? (
             <View style={{ gap: 8, marginTop: 8 }}>
               <Chu co={12} mau={M.chu3}>Thử hỏi:</Chu>
