@@ -451,3 +451,74 @@ def test_goi_cu_theo_con_van_duoc_tinh(app_tt):
     tt.dat_mien(chu, True)
     assert tt.trang_thai(na)["trang_thai"] == tt.trang_thai(bin_)["trang_thai"] == "mien"
 
+
+
+# ---------------------------------------------------------------- race thanh toán (Codex P1 #165)
+
+def _sau_phut(app, phut):
+    app.dong_ho["t"] = app.dong_ho["t"] + dt.timedelta(minutes=phut)
+
+
+@pytest.mark.parametrize("cho_chet", ["_ghi_goi", "_ghi_don"])
+def test_kich_hoat_chet_giua_chung_lan_sepay_gui_lai_cong_han_dung_mot_lan(app_tt, monkeypatch, cho_chet):
+    """Chết khi đang ghi gói (chưa cộng hạn) hoặc ngay sau khi cộng (chưa ghi đơn) ⇒ SePay gửi lại sau 60 s: hạn được cộng ĐÚNG một lần.
+    Bản cũ ghi cờ tt_kich TRƯỚC khi cộng ⇒ chết ở _ghi_goi là đơn «đã trả» mà gia đình không được cộng hạn."""
+    _dn, chu, (na,) = _phu_huynh(con=("Na",))
+    _bat()
+    don = tt.tao_don(chu, 1)
+    g = tt.doc_gd(_gd(21, 100_000, don["ma"]))
+    that = getattr(tt, cho_chet)
+    lan = {"n": 0}
+
+    def hong(*a, **k):
+        lan["n"] += 1
+        if lan["n"] == 1:
+            raise OSError("Redis mất kết nối")
+        return that(*a, **k)
+    monkeypatch.setattr(tt, cho_chet, hong)
+    with pytest.raises(OSError):
+        tt.nhan_gd(dict(g))
+    han_sau_loi = tt.doc_goi(chu).get("han")
+    _sau_phut(app_tt, 2)                                  # bản ghi giao dịch còn «moi» quá 60 s ⇒ xử lý tiếp
+    assert tt.nhan_gd(dict(g))["ket_qua"] == "khop"
+    goi = tt.doc_goi(chu)
+    assert [x["nguon"] for x in goi["lich_su"]] == [f"don:{don['ma']}"], goi["lich_su"]
+    assert goi["han"] == "2026-12-08" and (han_sau_loi is None or han_sau_loi == goi["han"])
+    assert tt.doc_don(don["ma"])["trang_thai"] == "da_tra"
+    assert tt.nhan_gd(dict(g))["ket_qua"] == "trung"
+    assert len(tt.doc_goi(chu)["lich_su"]) == 1
+
+
+def test_hai_giao_dich_cung_don_khong_mat_lan_tra_khi_don_doc_cu(app_tt):
+    """Giao dịch 2 cầm bản đơn đọc TRƯỚC khi giao dịch 1 ghi (hai request song song): vẫn cộng dồn đủ 2 lần chuyển."""
+    _dn, chu, _ids = _phu_huynh()
+    _bat()
+    don = tt.tao_don(chu, 3)                              # 270.000 đ
+    cu = tt.doc_don(don["ma"])                            # request 2 đọc đơn lúc này
+    assert tt.ap_vao_don(tt.doc_gd(_gd(31, 100_000, don["ma"])), tt.doc_don(don["ma"]))["ket_qua"] == "thieu"
+    assert tt.ap_vao_don(tt.doc_gd(_gd(32, 170_000, don["ma"])), cu)["ket_qua"] == "khop"
+    d = tt.doc_don(don["ma"])
+    assert d["da_nhan"] == 270_000 and d["gd"] == [31, 32] and d["trang_thai"] == "da_tra"
+    # cùng kiểu với đơn đã trả: giao dịch thứ ba cầm bản đơn cũ (chưa trả) vẫn bị coi là chuyển trùng, không cộng hạn lần nữa
+    han = tt.doc_goi(chu)["han"]
+    assert tt.ap_vao_don(tt.doc_gd(_gd(33, 270_000, don["ma"])), cu)["ket_qua"] == "thua"
+    assert tt.doc_goi(chu)["han"] == han
+
+
+def test_dang_co_khoa_thi_bao_ban_khong_ghi_de(app_tt, monkeypatch):
+    """Khoá theo đơn / theo gia đình đang bị request khác giữ ⇒ báo bận (webhook lỗi, SePay gửi lại), không đọc-sửa-ghi chồng."""
+    _dn, chu, (na,) = _phu_huynh(con=("Na",))
+    _bat()
+    monkeypatch.setattr(tt, "KHOA_CHO_S", 0.2)
+    don = tt.tao_don(chu, 1)
+    assert luu_tru.dat_neu_chua(f"tt_khoa:don:{don['ma']}", 30)
+    with pytest.raises(RuntimeError, match="bận"):
+        tt.ap_vao_don(tt.doc_gd(_gd(41, 100_000, don["ma"])), don)
+    assert tt.doc_don(don["ma"]).get("da_nhan") in (None, 0)
+    luu_tru.bo_tam(f"tt_khoa:don:{don['ma']}")
+    assert luu_tru.dat_neu_chua(f"tt_khoa:goi:{chu}", 30)
+    with pytest.raises(RuntimeError, match="bận"):
+        tt.cong_han(chu, 1, nguon="quan_tri")
+    luu_tru.bo_tam(f"tt_khoa:goi:{chu}")
+    assert tt.cong_han(chu, 1, nguon="quan_tri")["lich_su"][-1]["nguon"] == "quan_tri"
+    assert tt.ap_vao_don(tt.doc_gd(_gd(41, 100_000, don["ma"])), don)["ket_qua"] == "khop"   # khoá đã nhả ⇒ chạy bình thường

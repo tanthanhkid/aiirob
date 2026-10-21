@@ -32,12 +32,14 @@ Lưu (qua `kho`, chạy được cả tệp JSON lẫn Redis):
   cau_hinh.json → khoá "thu_tien"
 """
 import calendar
+import contextlib
 import datetime as dt
 import hmac
 import json
 import os
 import re
 import secrets
+import time
 
 import kho
 import luu_tru
@@ -333,14 +335,44 @@ def bi_chan(hv: str) -> dict | None:
     return tt if tt["trang_thai"] == "het_han" else None
 
 
-def cong_han(hv: str, so_thang: int = 0, den_ngay: str = "", nguon: str = "", ghi_chu: str = "") -> dict:
+KHOA_HET_S = 30          # khoá tự hết hạn nếu tiến trình chết giữa chừng (Vercel cắt hàm) — không kẹt vĩnh viễn
+KHOA_CHO_S = 10          # chờ tối đa để lấy khoá; quá thì báo bận (webhook trả 5xx, SePay gửi lại)
+
+
+@contextlib.contextmanager
+def _khoa(ten: str):
+    """Khoá loại trừ cho một đoạn ĐỌC–SỬA–GHI (Redis `SET NX EX`; chế độ tệp dùng tệp đếm). Codex P1 #165: hai giao dịch cùng một đơn,
+    hay hai đơn cùng một gia đình, tới cùng lúc thì mỗi bên đọc bản cũ rồi ghi đè nhau — mất một lần trả tiền / một lần cộng hạn.
+    Không lấy được trong `KHOA_CHO_S` ⇒ RuntimeError: webhook trả lỗi, bản ghi giao dịch còn «moi» nên lần SePay gửi lại xử lý tiếp."""
+    k = "tt_khoa:" + ten
+    het = time.monotonic() + KHOA_CHO_S
+    while not luu_tru.dat_neu_chua(k, KHOA_HET_S):
+        if time.monotonic() > het:
+            raise RuntimeError(f"Đang bận xử lý {ten} — thử lại sau ít phút")
+        time.sleep(0.05)
+    try:
+        yield
+    finally:
+        luu_tru.bo_tam(k)
+
+
+def cong_han(hv: str, so_thang: int = 0, den_ngay: str = "", nguon: str = "", ghi_chu: str = "", mot_lan: bool = False) -> dict:
     """Cộng `so_thang` tháng cho gói GIA ĐÌNH (tính từ ngày hết hạn hiện tại nếu còn hạn — kể cả còn dùng thử, kể cả gói cũ
     của một con — không thì từ hôm nay), hoặc đặt thẳng `den_ngay` (quản trị gia hạn tay). `hv` = phụ huynh hoặc một con
-    của họ; luôn ghi vào gói của CHỦ. Ghi lịch sử. → gói mới."""
+    của họ; luôn ghi vào gói của CHỦ. Ghi lịch sử. → gói mới.
+    Đọc–sửa–ghi trong khoá theo chủ (hai đơn cùng lúc không mất một lần cộng). `mot_lan`: lịch sử đã có đúng `nguon` (vd «don:<mã>»)
+    thì KHÔNG cộng nữa — kích hoạt đơn chạy lại sau khi chết giữa chừng vẫn chỉ cộng một lần."""
     chu = chu_cua(hv)
     if not chu:
         raise ValueError("Không có tài khoản phụ huynh này")
+    with _khoa(f"goi:{chu}"):
+        return _cong_han(chu, so_thang, den_ngay, nguon, ghi_chu, mot_lan)
+
+
+def _cong_han(chu: str, so_thang: int, den_ngay: str, nguon: str, ghi_chu: str, mot_lan: bool) -> dict:
     goi = doc_goi(chu)
+    if mot_lan and nguon and any(x.get("nguon") == nguon for x in goi.get("lich_su") or []):
+        return goi
     cu = _ngay(goi.get("han"))
     if den_ngay:
         moi = _ngay(den_ngay)
@@ -562,7 +594,13 @@ def _khop(g: dict) -> dict:
 
 def ap_vao_don(g: dict, don: dict, ghi_chu: str = "") -> dict:
     """Ghi tiền giao dịch `g` vào đơn. Đủ tiền (cộng dồn các lần chuyển) ⇒ kích hoạt MỘT lần; thiếu ⇒ chờ xử lý;
-    đơn đã kích hoạt mà lại có tiền ⇒ `thua` (chuyển trùng — quản trị hoàn tiền tay)."""
+    đơn đã kích hoạt mà lại có tiền ⇒ `thua` (chuyển trùng — quản trị hoàn tiền tay).
+    Trong khoá theo đơn, và ĐỌC LẠI đơn trong khoá: `don` truyền vào có thể đã cũ (đọc trước khi giao dịch song song ghi)."""
+    with _khoa(f"don:{don['ma']}"):
+        return _ap_vao_don(g, doc_don(don["ma"]) or don, ghi_chu)
+
+
+def _ap_vao_don(g: dict, don: dict, ghi_chu: str) -> dict:
     g["ma_don"] = don["ma"]
     if g["id"] in (don.get("gd") or []):                  # đã tính vào đơn này rồi (xử lý lại sau lỗi)
         g["trang_thai"] = "khop" if don["trang_thai"] == "da_tra" else "thieu"
@@ -584,10 +622,14 @@ def ap_vao_don(g: dict, don: dict, ghi_chu: str = "") -> dict:
 
 
 def _kich_hoat(don: dict, g: dict | None, ghi_chu: str = "") -> dict:
-    # Khoá MỘT lần cho mỗi đơn: hai giao dịch khác nhau cùng mã tới song song không cộng hạn hai lần.
-    if luu_tru.ghi_neu_chua(kho.DU_LIEU / "tt_kich" / f"{don['ma']}.json", kho.DU_LIEU, json.dumps({"luc": _luc()})):
-        goi = cong_han(don["hv"], don["so_thang"], nguon=f"don:{don['ma']}", ghi_chu=ghi_chu)
+    # Cộng hạn MỘT lần cho mỗi đơn, theo NGUỒN «don:<mã>» trong lịch sử gói (cong_han mot_lan, trong khoá theo chủ) — Codex P1 #165:
+    # trước đây cờ tt_kich ghi TRƯỚC khi cộng, chết giữa hai bước thì lần SePay gửi lại thấy cờ, bỏ qua cộng hạn mà vẫn ghi «đã trả».
+    # Cờ tt_kich nay ghi SAU khi cộng xong (đơn cũ hơn 50 lần gia hạn, lịch sử đã cắt bớt, vẫn được nó chặn).
+    p_kich = kho.DU_LIEU / "tt_kich" / f"{don['ma']}.json"
+    if not kho._co(p_kich):
+        goi = cong_han(don["hv"], don["so_thang"], nguon=f"don:{don['ma']}", ghi_chu=ghi_chu, mot_lan=True)
         don["han_moi"] = goi["han"]
+        luu_tru.ghi_neu_chua(p_kich, kho.DU_LIEU, json.dumps({"luc": _luc()}))
     don["trang_thai"], don["tra_luc"] = "da_tra", _luc()
     if ghi_chu:
         don["ghi_chu"] = ghi_chu[:200]
@@ -601,7 +643,12 @@ def _kich_hoat(don: dict, g: dict | None, ghi_chu: str = "") -> dict:
 # ---------------------------------------------------------------- quản trị xử lý tay
 
 def kich_hoat_tay(ma_don: str, ghi_chu: str = "") -> dict:
-    """Quản trị chấp nhận đơn (vd. thiếu vài nghìn phí ngân hàng) ⇒ kích hoạt như đã đủ tiền."""
+    """Quản trị chấp nhận đơn (vd. thiếu vài nghìn phí ngân hàng) ⇒ kích hoạt như đã đủ tiền. Cùng khoá theo đơn với webhook."""
+    with _khoa(f"don:{chuan_ma(ma_don)}"):
+        return _kich_hoat_tay(ma_don, ghi_chu)
+
+
+def _kich_hoat_tay(ma_don: str, ghi_chu: str) -> dict:
     don = doc_don(ma_don)
     if not don:
         raise ValueError("Không có đơn này")

@@ -914,7 +914,9 @@ TỪNG CON, người trả luôn là phụ huynh, học viên tự học hiện 
   `SEPAY_WEBHOOK_KEY`) VÀ có giá. Bật công tắc thiếu env bị từ chối; env bị gỡ sau khi bật thì tự thôi chặn.
 - Webhook: `Authorization: Apikey <SEPAY_WEBHOOK_KEY>`; mỗi giao dịch ghi một lần theo `id` (`luu_tru.ghi_neu_chua` = Redis
   `SET NX` / đĩa `O_EXCL`); bản ghi kẹt «moi» quá 60 s mới xử lý lại (trẻ hơn = request song song đang làm ⇒ `trung`).
-  Kích hoạt đơn khoá một lần (`tt_kich/<MÃ>`). Thiếu tiền ⇒ đơn `cho_xu_ly`, chuyển bù cùng mã thì cộng dồn; đơn đã trả mà
+  Đọc–sửa–ghi đơn và gói nằm trong khoá `thu_tien._khoa` (`tt_khoa:don:<MÃ>`, `tt_khoa:goi:<chủ>`; SET NX 30 s, chờ 10 s rồi báo bận ⇒
+  webhook lỗi, SePay gửi lại) và ĐỌC LẠI trong khoá — Codex P1 #165. Kích hoạt đơn cộng hạn một lần theo NGUỒN `don:<MÃ>` trong
+  lịch sử gói (`cong_han(mot_lan=True)`); cờ `tt_kich/<MÃ>` ghi SAU khi cộng (trước đây ghi trước ⇒ chết giữa chừng là trả tiền mà không có gói). Thiếu tiền ⇒ đơn `cho_xu_ly`, chuyển bù cùng mã thì cộng dồn; đơn đã trả mà
   lại có tiền ⇒ `thua` (hoàn tay). Mã đơn `AIIROB`+6 ký tự `CHU_MA`, tìm trên chuỗi đã bỏ mọi ký tự ngoài A-Z0-9.
 - Máy chủ không gọi SePay: ảnh QR là `qr.sepay.vn/img?...` trình duyệt tự tải.
 
