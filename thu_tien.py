@@ -255,9 +255,16 @@ def _han_apple(chu: str, thu_tu: int | None = None, c: dict | None = None) -> dt
     return iap_apple.han_apple(chu, thu_tu, c)
 
 
+def nguoi_hoc(chu: str) -> list[str]:
+    """Những người học tính vào BẬC gói App Store của tài khoản `chu`, theo thứ tự che: `kho.ds_ho_so` (phụ huynh: các con; tài khoản
+    tự học: chính chủ + hồ sơ phụ). MỘT nguồn cho cả `thu_tu_con` (ai mất Premium) lẫn `can_nang_bac` (ai được nhắc) — trước đây
+    `trang_thai_gd` chỉ đếm con của phụ huynh nên tài khoản tự học có hồ sơ phụ vượt bậc mất Premium mà không bao giờ được nhắc."""
+    return [h["id"] for h in kho.ds_ho_so(chu)]
+
+
 def thu_tu_con(chu: str, hv: str) -> int | None:
     """Con `hv` là con thứ mấy (1…) trong nhà `chu` — theo thứ tự hồ sơ (con thêm trước được che trước khi vượt bậc)."""
-    ids = [h["id"] for h in kho.ds_ho_so(chu)]
+    ids = nguoi_hoc(chu)
     return ids.index(hv) + 1 if hv in ids else None
 
 
@@ -314,6 +321,9 @@ def trang_thai_gd(chu: str, c: dict | None = None, chu_d: dict | None = None, go
     khoản phụ huynh. (Miễn/«trả qua lớp» theo từng con nằm ở `trang_thai(con)`, không ở đây.)"""
     c = c or cau_hinh()
     chu_d = chu_d if chu_d is not None else (kho.doc_hv(chu) or {})
+    if chu_d.get("chu"):
+        # Được gọi bằng ID một hồ sơ con (vd hồ sơ đang học): gói và lời nhắc nâng bậc thuộc NGƯỜI CHỦ gói, không thuộc hồ sơ.
+        chu, chu_d, con_ids = chu_d["chu"], kho.doc_hv(chu_d["chu"]) or {}, None
     if con_ids is None:
         con_ids = [h["id"] for h in kho.ds_ho_so(chu)] if kho.la_phu_huynh(chu_d) else []
 
@@ -327,7 +337,8 @@ def trang_thai_gd(chu: str, c: dict | None = None, chu_d: dict | None = None, go
     # báo «cần nâng bậc» cho màn Gói / lúc thêm con. Không chặn thêm con (master 21/10).
     import iap_apple
     bac = iap_apple.bac_apple(chu, c) if chu else None
-    out["bac_apple"], out["can_nang_bac"] = bac, bool(bac and len(con_ids) > bac)
+    so_hoc = len(con_ids) if kho.la_phu_huynh(chu_d) else len(nguoi_hoc(chu)) if chu else 0
+    out["bac_apple"], out["can_nang_bac"] = bac, bool(bac and so_hoc > bac)
     return _xet(out, c, han, thu_den, mien)
 
 

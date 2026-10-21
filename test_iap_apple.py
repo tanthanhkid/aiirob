@@ -379,3 +379,31 @@ def test_api_goi_va_them_con_bao_can_nang_bac(ung_dung, monkeypatch):
         assert [x["coPremium"] for x in j["con"]][-1] is False and all(x["coPremium"] for x in j["con"][:5])
         r = c.post("/api/m/con", json={"ten": "G"}, headers=h)
         assert r.status_code == 200 and r.json()["moi"][0]["ten"] == "G" and r.json()["canNangBac"] is True
+
+
+def test_tai_khoan_tu_hoc_co_ho_so_phu_vuot_bac_duoc_nhac_dung_chu_goi(ung_dung):
+    """Tài khoản TỰ HỌC (chủ không phải phụ huynh — `kho.ds_ho_so` gồm chính chủ + hồ sơ phụ): hồ sơ vượt bậc mất Premium Apple
+    (`thu_tu_con` đếm cả chủ), nên `can_nang_bac` cũng phải đếm như vậy — trước đây chỉ đếm con của phụ huynh, luôn False. Gọi bằng ID
+    hồ sơ phụ (hồ sơ đang học) thì lời nhắc vẫn là của NGƯỜI CHỦ gói."""
+    chu = kho.hv_thu_cua_gv(kho.tao_gv("Cô Lan"))["id"]
+    assert not kho.la_phu_huynh(chu)
+    phu = [kho.them_ho_so(chu, f"Phụ{i}")["id"] for i in range(1, 6)]   # chủ + 5 hồ sơ = 6 người học
+    assert tt.nguoi_hoc(chu) == [chu, *phu] and tt.thu_tu_con(chu, phu[-1]) == 6
+    c = {**tt.cau_hinh(), "bat": True}
+    iap_apple.nhan_giao_dich(chu, ky(gd(originalTransactionId="goc-tu-hoc", transactionId="th1")), goc=GOC)   # bậc thường: 5
+    assert [bool(tt.trang_thai(i, c)["han"]) for i in phu] == [True] * 4 + [False]                         # hồ sơ thứ 6 mất Premium
+    g = tt.trang_thai_gd(chu, c)
+    assert (g["bac_apple"], g["can_nang_bac"]) == (5, True)
+    g2 = tt.trang_thai_gd(phu[0], c)                                                  # gọi bằng ID hồ sơ phụ
+    assert (g2["hv"], g2["bac_apple"], g2["can_nang_bac"]) == (chu, 5, True)
+    iap_apple.nhan_giao_dich(chu, ky(gd(originalTransactionId="goc-tu-hoc", transactionId="th2", productId="vn.aiilab.aiirob.nam.c6")), goc=GOC)
+    assert tt.trang_thai_gd(chu, c)["can_nang_bac"] is False and all(tt.trang_thai(i, c)["han"] for i in phu)
+
+
+def test_phu_huynh_goi_bang_id_con_van_nhac_cho_chu(ung_dung):
+    chu, ids = _nha_sau_con("Chị Bảy", 6)
+    c = {**tt.cau_hinh(), "bat": True}
+    iap_apple.nhan_giao_dich(chu, ky(gd(originalTransactionId="goc-bay", transactionId="by1")), goc=GOC)
+    g = tt.trang_thai_gd(ids[0], c)
+    assert (g["hv"], g["can_nang_bac"]) == (chu, True)
+    assert tt.trang_thai_gd(chu, c)["can_nang_bac"] is True
