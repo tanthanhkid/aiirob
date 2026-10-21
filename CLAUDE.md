@@ -1053,4 +1053,6 @@ lệch ±60 s, `nonce` = SHA-256 hex của nonce gốc app gửi; nonce dùng M�
 nào của AiiLab — master quyết không tạo khoá, nên chưa thu hồi token Apple khi xoá tài khoản (làm nếu reviewer đòi). Liên kết đi qua
 `kho.dang_nhap_mxh("apple", …)` (cùng luật gộp email đã xác minh; email chưa xác minh coi như không có; không email ⇒ khoá `ap.<sub>`).
 Họ tên Apple chỉ đưa cho app LẦN ĐẦU — app gửi kèm `ten`. `moi` so theo ID hv trước/sau, không theo `tao_luc` (chỉ tới giây).
-Test `test_dang_nhap_apple.py` (khoá RSA giả qua tham số/monkeypatch, không gọi mạng).
+JWKS tải lại tối đa 1 lần / 5 phút mỗi tiến trình (kể cả lần hỏng; Apple trục trặc thì dùng tạm khoá đã nhớ) — `kid` lạ trong
+khoảng đó ⇒ từ chối. Tệp nonce mang `het` = exp + 60 s, chỉ dọn khi đã qua `het` (dọn sớm là mở khe dùng lại token); dọn kèm lượt
+đăng nhập, tối đa 1 lần / 5 phút. Test `test_dang_nhap_apple.py` (khoá RSA giả qua tham số/monkeypatch, không gọi mạng).
