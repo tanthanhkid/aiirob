@@ -8,7 +8,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { goi, type Buoc, type BuocKienThuc, type BuocNoi, type Hoc, type KetQua } from "@/lib/api";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { khiVui } from "@/lib/ho-tro";
-import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, Rob, The, useDemLen, useLam, LoiThuLai, useTai, type LinhVat } from "@/lib/ui";
+import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, Rob, The, useDemLen, useLam, LoiThuLai, useTai, type LinhVat , dauThangSau, moc } from "@/lib/ui";
 
 const cung = (a: Buoc | null, b: Buoc | null) => !!a && !!b && a.nodeId === b.nodeId && a.viTri === b.viTri;
 
@@ -154,7 +154,7 @@ export default function HocNgay() {
             <Rob ten="chi" co={40} />
             <View style={{ flex: 1 }}>
               <Chu kieu="sb" co={16} mau={M.chinhDam}>Chưa hiểu? Hỏi Rob</Chu>
-              <Chu co={12} mau={M.chu2} style={{ fontVariant: ["tabular-nums"] }}>Còn {d.giaSu.luotCon}/{d.giaSu.luotThang} lượt hỏi tháng này{d.giaSu.giaLap ? " · bản thử" : ""}</Chu>
+              <Chu co={12} mau={M.chu2} style={{ fontVariant: ["tabular-nums"] }}>{d.giaSu.luotCon > 0 ? `Còn ${d.giaSu.luotCon}/${d.giaSu.luotThang} lượt hỏi tháng này` : `0/${d.giaSu.luotThang} lượt · làm mới ${moc(dauThangSau())}`}{d.giaSu.giaLap ? " · bản thử" : ""}</Chu>
             </View>
             <Icon ten="phai" mau={M.chinhDam} co={20} />
           </Pressable>

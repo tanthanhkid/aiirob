@@ -437,6 +437,40 @@ export function useLam() {
   return { dangChay, loi, matMang, lam, setLoi };
 }
 
+/** Mốc thời gian nói cụ thể: hôm nay «lúc 14:05», ngày khác «ngày 01/11» (không «sắp», không «vài ngày nữa»). */
+export function moc(d: Date | string | null | undefined): string {
+  if (!d) return "";
+  const t = new Date(d);
+  const hh = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+  return t.toDateString() === new Date().toDateString() ? `lúc ${hh}` : `ngày ${String(t.getDate()).padStart(2, "0")}/${String(t.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Ngày đầu tháng sau (giờ máy) — lượt dùng theo tháng làm mới lúc này. */
+export const dauThangSau = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth() + 1, 1); };
+
+/**
+ * MỘT mẫu cho mọi tình huống lặp (premium #2 — cùng tình huống thì cùng một mẫu): hết lượt, gói hết hạn, chờ duyệt, mã hết hạn,
+ * máy ngoại tuyến. Huy hiệu `so` (con số + đơn vị, vd «0/30 lượt»), MỘT câu `chu`, mốc `ngay` cụ thể (vd «Làm mới ngày 01/11»),
+ * một hành động. Rob đúng tư thế (đợi / bối rối) — ảnh có sẵn.
+ */
+export function TinhTrang({ lv = "cho", so, chu, ngay, children }: { lv?: LinhVat; so?: string; chu: string; ngay?: string; children?: ReactNode }) {
+  return (
+    <View style={[s.the, { flexDirection: "row", gap: 12, alignItems: "center", paddingVertical: 12 }]} accessibilityRole="summary">
+      <Rob ten={lv} co={48} />
+      <View style={{ flex: 1, gap: 4 }}>
+        {so ? (
+          <View style={{ alignSelf: "flex-start", backgroundColor: M.xamSoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 }}>
+            <Chu kieu="b" co={12} mau={M.chu} style={{ fontVariant: ["tabular-nums"] }}>{so}</Chu>
+          </View>
+        ) : null}
+        <Chu co={14} mau={M.chu}>{chu}</Chu>
+        {ngay ? <Chu co={12} mau={M.chu2} style={{ fontVariant: ["tabular-nums"] }}>{ngay}</Chu> : null}
+        {children ? <View style={{ marginTop: 4 }}>{children}</View> : null}
+      </View>
+    </View>
+  );
+}
+
 export const DangTai = () => <View style={{ padding: 48 }}><ActivityIndicator color={M.chinh} /></View>;
 
 /** Tải hỏng: báo lỗi + Thử lại (đừng chỉ báo lỗi rồi bỏ đó — UI-FOUNDATIONS #16). */

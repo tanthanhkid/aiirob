@@ -7,7 +7,7 @@ import { goi, LoiApi, tienDo, truoc, type Con, type DanhGia } from "@/lib/api";
 import { khiVui } from "@/lib/ho-tro";
 import { usePhien } from "@/lib/phien";
 import { NutChep } from "@/lib/chep";
-import { BaoLoi, Chu, DangTai, Dong, LoiThuLai, M, Man, Nhan, Nhom, Nut, ONhap, The, useLam, useTai, VongDo } from "@/lib/ui";
+import { BaoLoi, Chu, DangTai, Dong, LoiThuLai, M, Man, Nhan, Nhom, Nut, ONhap, The, useLam, useTai, VongDo , dauThangSau, moc, TinhTrang } from "@/lib/ui";
 
 /** Chỉ gọi khi phụ huynh bấm (mỗi lần tạo mới tốn một lượt/tháng); trong tuần bấm lại trả bản đã lưu. */
 function AiNhanXet({ id, ten }: { id: string; ten: string }) {
@@ -29,7 +29,10 @@ function AiNhanXet({ id, ten }: { id: string; ten: string }) {
         {dg ? (
           <>
             <Chu co={16} style={{ lineHeight: 22 }}>{dg.vanBan}</Chu>
-            <Chu co={12} mau={M.chu3}>Tuần {dg.tuan.split("-W")[1]} · còn {dg.luotCon} lượt tháng này</Chu>
+            <Chu co={12} mau={M.chu3}>Tuần {dg.tuan.split("-W")[1]}</Chu>
+            {dg.luotCon <= 0 ? (
+              <TinhTrang lv="cho" so="0 lượt còn lại" chu="Đã dùng hết lượt AI viết lại nhận xét tháng này — nhận xét trên vẫn xem được." ngay={`Làm mới ${moc(dauThangSau())}`} />
+            ) : <Chu co={12} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>Còn {dg.luotCon} lượt viết lại · làm mới {moc(dauThangSau())}</Chu>}
           </>
         ) : (
           <Chu co={14} mau={M.chu2}>AI đọc số liệu học tuần này của {ten} rồi gợi ý việc bố mẹ làm được. Gói Premium.</Chu>
