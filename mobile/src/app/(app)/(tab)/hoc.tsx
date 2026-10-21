@@ -20,13 +20,18 @@ export default function ChonConHoc() {
       ) : null}
       {d?.con.map((c, i) => (
         <The key={c.id} thu={i} style={{ paddingHorizontal: 0 }}>
-          <Pressable onPress={() => router.push(c.hien ? `/tre/${c.id}/hoc` : `/tre/${c.id}/khoa`)} accessibilityRole="button"
-            accessibilityLabel={c.hien ? `${c.ten} học ngay: ${c.hien.ten}` : `Chọn khoá cho ${c.ten}`}
+          <Pressable onPress={() => router.push(c.hien ? `/tre/${c.id}/hoc` : c.khoa.length ? `/tre/${c.id}/khoa` : `/tre/${c.id}`)} accessibilityRole="button"
+            accessibilityLabel={c.hien ? `${c.ten} học ngay: ${c.hien.ten}` : c.khoa.length ? `Chọn khoá cho ${c.ten}` : `Nhập mã lớp cho ${c.ten}`}
             style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16, minHeight: 72 }, pressed && { opacity: 0.7, transform: [{ scale: 0.98 }] }]}>
             <Avt ten={c.ten} mau={mauCon(i)} co={48} />
             <View style={{ flex: 1, gap: 2 }}>
               <Chu kieu="b" co={20}>{c.ten}</Chu>
-              <Chu co={14} mau={M.chu3}>{c.hien ? c.hien.ten : "Chưa chọn khoá"}</Chu>
+              {/* Lần đầu dùng: nói rõ bước tiếp (chọn khoá / buổi đầu) bằng màu nhấn, không chỉ chữ xám. */}
+              {c.hien ? (
+                <Chu co={14} mau={c.lanCuoi ? M.chu3 : M.chinhDam}>{c.lanCuoi ? c.hien.ten : `${c.hien.ten} · Chạm để học buổi đầu`}</Chu>
+              ) : (
+                <Chu kieu="sb" co={14} mau={M.chinhDam}>{c.khoa.length ? "Chọn khoá để bắt đầu học" : "Nhập mã lớp để có khoá học"}</Chu>
+              )}
             </View>
             {c.diemThuong ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }} accessibilityLabel={`${c.diemThuong} điểm thưởng`}>

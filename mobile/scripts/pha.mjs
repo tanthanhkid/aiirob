@@ -130,7 +130,21 @@ await kichBan("Danh sách trống", async () => {
   await di("/");
   xet(await doi("Thêm con"), "Gia đình trống có lời mời Thêm con");
   await di("/hoc");
-  xet(await doi("Chưa có con nào"), "tab Học trống có câu giải thích");
+  xet(await doi("Chưa có con nào") && await doi("Thêm con"), "tab Học trống có câu giải thích + Thêm con");
+});
+
+await kichBan("Lần đầu dùng: con chưa chọn khoá / chưa có khoá / chưa học buổi nào", async () => {
+  kb["GET gia-dinh"] = { con: [
+    { ...con0(), id: "c1", ten: "Na", chon: null, hien: null },
+    { ...con0(), id: "c2", ten: "Bin", chon: null, hien: null, khoa: [] },
+    { ...con0(), id: "c3", ten: "Su", lanCuoi: null },
+  ] };
+  await di("/hoc");
+  xet(await doi("Chọn khoá để bắt đầu học"), "Học: con chưa chọn khoá → mời chọn khoá");
+  xet(await doi("Nhập mã lớp để có khoá học"), "Học: con chưa có khoá → mời nhập mã lớp");
+  xet(await doi("Chạm để học buổi đầu"), "Học: con chưa học buổi nào → mời học buổi đầu");
+  await di("/");
+  xet(await doi("Chọn khoá cho Na") && await doi("Nhập mã lớp cho Bin") && await doi("Su học ngay"), "Gia đình: mỗi con một bước tiếp");
 });
 
 await kichBan("Mất mạng giữa luồng", async () => {
