@@ -39,6 +39,33 @@ def test_request_treo_qua_han_khong_go_khoa_cua_request_sau(ung_dung):
     assert luu_tru.nha_khoa("khoa:y", gio_b["tok"]) is True
 
 
+def test_nha_khoa_che_do_tep_khong_co_khe_giua_doc_va_xoa(ung_dung, monkeypatch):
+    """A đọc thấy token của mình; đúng lúc đó khoá «hết hạn» và B lấy lại. Không có khe: B phải chờ A xoá xong rồi mới tạo khoá
+    mới — nếu B chen được vào giữa thì A xoá mất khoá của B (C vào cùng lúc với B)."""
+    a = luu_tru.lay_khoa("khoa:g")
+    doc_that = luu_tru._doc_dem
+    kq, xong_b = {}, threading.Event()
+
+    def b():
+        kq["b"] = luu_tru.lay_khoa("khoa:g")
+        xong_b.set()
+
+    def doc_cham(k):
+        v = doc_that(k)
+        if k == "khoa:g" and "chay" not in kq:
+            kq["chay"] = 1
+            _het_han_ngay("khoa:g")                             # khoá A vừa quá hạn ngay sau khi A đọc
+            threading.Thread(target=b).start()
+            kq["b_chen_vao"] = xong_b.wait(0.3)                 # B KHÔNG được xong trong khi A đang giữa đọc và xoá
+        return v
+    monkeypatch.setattr(luu_tru, "_doc_dem", doc_cham)
+    assert luu_tru.nha_khoa("khoa:g", a) is True
+    assert xong_b.wait(2) and kq["b_chen_vao"] is False
+    monkeypatch.setattr(luu_tru, "_doc_dem", doc_that)
+    assert kq["b"] and luu_tru.lay_khoa("khoa:g") is None      # khoá của B còn nguyên
+    assert luu_tru.nha_khoa("khoa:g", kq["b"]) is True
+
+
 def test_lay_khoa_che_do_tep_nguyen_tu(ung_dung):
     """20 luồng cùng lấy một khoá: đúng MỘT được (O_CREAT|O_EXCL), không như đọc-rồi-ghi."""
     cho = threading.Barrier(20)

@@ -13,6 +13,7 @@ Gọi ĐỒNG BỘ: `kho` được gọi từ khắp nơi (MCP, so_lieu, test), 
 chỗ gọi. Redis cùng region với function (Singapore) nên mỗi lệnh vài ms.
 """
 import contextlib
+import fcntl
 import fnmatch
 import json
 import os
@@ -183,6 +184,20 @@ def _p_dem(khoa: str) -> pathlib.Path:
     return _TEP_DEM / (khoa.replace(":", "__").replace("/", "_") + ".json")
 
 
+@contextlib.contextmanager
+def _khoa_tep():
+    """Chế độ tệp: `flock` một tệp chung quanh mọi đoạn ĐỌC-rồi-XOÁ tệp khoá (lay_khoa gỡ khoá hết hạn, nha_khoa so-và-xoá, quét hết
+    hạn) — không có khe giữa đọc và xoá: request A đọc thấy token của mình, B không thể gỡ-hết-hạn-rồi-tạo-mới chen vào trước khi A
+    xoá (nếu không, A xoá mất khoá của B). flock khoá theo lần mở tệp nên chặn cả luồng cùng tiến trình lẫn tiến trình khác."""
+    _TEP_DEM.mkdir(parents=True, exist_ok=True)
+    fd = os.open(_TEP_DEM / ".khoa.lock", os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)                                       # đóng là nhả flock
+
+
 _DON_LUC = [0.0]
 
 
@@ -193,12 +208,13 @@ def _don_het_han():
     if time.time() - _DON_LUC[0] < 60 or not _TEP_DEM.exists():
         return
     _DON_LUC[0] = time.time()
-    for p in _TEP_DEM.glob("*.json"):
-        try:
-            if json.loads(p.read_text())["het"] < time.time():
-                p.unlink(missing_ok=True)
-        except Exception:
-            pass
+    with _khoa_tep():                                      # đọc-hết-hạn-rồi-xoá không chen vào giữa lay_khoa/nha_khoa của bên khác
+        for p in _TEP_DEM.glob("*.json"):
+            try:
+                if json.loads(p.read_text())["het"] < time.time():
+                    p.unlink(missing_ok=True)
+            except Exception:
+                pass
 
 
 def _doc_dem(khoa: str):
@@ -252,20 +268,20 @@ def lay_khoa(k: str, het_s: float | None = None) -> str | None:
     ttl = het_s or KHOA_HET_S
     if che_do() == "redis":
         return tok if redis().lenh("SET", "he:" + k, tok, "NX", "EX", int(max(1, ttl))) == "OK" else None
-    _TEP_DEM.mkdir(parents=True, exist_ok=True)
-    for _ in range(2):
-        try:
-            fd = os.open(_p_dem(k), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
-        except FileExistsError:
+    with _khoa_tep():
+        for _ in range(2):
             try:
-                if _doc_dem(k) is not None:                # còn hạn (hết hạn thì _doc_dem tự gỡ ⇒ thử tạo lại một lần)
+                fd = os.open(_p_dem(k), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+            except FileExistsError:
+                try:
+                    if _doc_dem(k) is not None:            # còn hạn (hết hạn thì _doc_dem tự gỡ ⇒ thử tạo lại một lần)
+                        return None
+                except ValueError:                         # tệp hỏng/ghi dở (ngoài flock) ⇒ coi như đang giữ
                     return None
-            except ValueError:                             # tệp đang được bên kia ghi dở ⇒ coi như đang giữ
-                return None
-            continue
-        with os.fdopen(fd, "w") as f:
-            f.write(json.dumps({"v": tok, "het": time.time() + ttl}))
-        return tok
+                continue
+            with os.fdopen(fd, "w") as f:
+                f.write(json.dumps({"v": tok, "het": time.time() + ttl}))
+            return tok
     return None
 
 
@@ -274,14 +290,15 @@ def nha_khoa(k: str, tok: str) -> bool:
     hạn và có thể đã thuộc request sau — không được gỡ khoá của người ta. → True nếu đã gỡ."""
     if che_do() == "redis":
         return bool(redis().lenh("EVAL", _XOA_NEU_DUNG, 1, "he:" + k, tok))
-    try:
-        v = _doc_dem(k)
-    except ValueError:
+    with _khoa_tep():                                      # đọc và xoá trong cùng flock — không khe cho bên khác chen vào
+        try:
+            v = _doc_dem(k)
+        except ValueError:
+            return False
+        if v and v.get("v") == tok:
+            _p_dem(k).unlink(missing_ok=True)
+            return True
         return False
-    if v and v.get("v") == tok:
-        _p_dem(k).unlink(missing_ok=True)
-        return True
-    return False
 
 
 @contextlib.contextmanager
