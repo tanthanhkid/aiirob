@@ -90,3 +90,33 @@ def test_thu_tien_dung_chung_khoa_va_webhook_ban_thi_gui_lai_xu_ly_ngay(ung_dung
     assert luu_tru.nha_khoa(k, tok)
     assert tt.nhan_gd(dict(g))["ket_qua"] == "khop"           # cùng phút, không chờ 60 s
     assert tt.doc_don(don["ma"])["trang_thai"] == "da_tra"
+
+
+def test_cho_khoa_khong_chan_event_loop(ung_dung, monkeypatch):
+    """Master #213 điểm 4: luu_tru.khoa chờ bằng time.sleep (tới KHOA_CHO_S) — gọi thẳng trong handler async thì cả máy chủ đứng.
+    Nay mọi đường có khoá chạy qua asyncio.to_thread: trong lúc một request chờ khoá ~1 s, coroutine khác vẫn chạy xong trước."""
+    import asyncio
+    from test_api_m import _dk, _h, _tc
+    from test_chatgpt import chay, khach
+    monkeypatch.setattr(luu_tru, "KHOA_CHO_S", 1.0)
+    with _tc(ung_dung) as c:
+        d = _dk(c)
+    luu_tru.lay_khoa(f"khoa:ho_tro:{d['ph']['id']}")               # một lượt khác đang ghi hội thoại
+
+    async def f():
+        moc = {}
+        async with khach(ung_dung) as c:
+            async def goi_chat():
+                r = await c.get("/api/m/ho-tro", headers=_h(d["token"]))
+                moc["chat"] = time.monotonic()
+                return r
+
+            async def viec_khac():
+                for _ in range(10):
+                    await asyncio.sleep(0.03)
+                moc["khac"] = time.monotonic()
+            r, _ = await asyncio.gather(goi_chat(), viec_khac())
+        return r, moc
+    r, moc = chay(f())
+    assert r.status_code == 503 and r.json()["error"] == "dang_ban"
+    assert moc["khac"] < moc["chat"] - 0.3, moc                     # việc khác xong ~0.3 s, không phải đợi request chat (~1 s)

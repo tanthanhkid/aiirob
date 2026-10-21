@@ -10,6 +10,7 @@ Hộp thư admin `/admin/ho-tro` (cookie admin): app «aiirob» đọc kho này;
 
 Chỉ người của AiiLab trả lời — không có trả lời bằng AI (Thanh 20/10: «ko cần chức năng trả lời AI»).
 """
+import asyncio
 import datetime as dt
 import json
 import os
@@ -251,11 +252,11 @@ async def api_admin(req):
         if p == ["ds"] and not post:
             return JSONResponse({"app": APP, "ds": ds_hoi_thoai(tt)}, headers=h)
         if len(p) == 2 and p[0] == "hoi-thoai" and not post:
-            return JSONResponse(chi_tiet(p[1]), headers=h)
+            return JSONResponse(await asyncio.to_thread(chi_tiet, p[1]), headers=h)   # có khoá — không chặn event loop
         if len(p) == 3 and p[0] == "hoi-thoai" and p[2] == "tra-loi" and post:
-            return JSONResponse(tra_loi(p[1], b.get("noiDung")), headers=h)
+            return JSONResponse(await asyncio.to_thread(tra_loi, p[1], b.get("noiDung")), headers=h)
         if len(p) == 3 and p[0] == "hoi-thoai" and p[2] == "xong" and post:
-            return JSONResponse(danh_dau_xong(p[1], b.get("xong") is not False), headers=h)
+            return JSONResponse(await asyncio.to_thread(danh_dau_xong, p[1], b.get("xong") is not False), headers=h)
         raise LoiHoTro("khong_co", "Không có đường này", 404)
     except LoiHoTro as e:
         return JSONResponse({"error": e.ma, "message": e.thong_diep}, e.http, headers=h)
