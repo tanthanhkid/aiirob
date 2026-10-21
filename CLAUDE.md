@@ -1044,3 +1044,13 @@ email (`email_xac_minh=True`, không mật khẩu). Khôi phục = mở khoá t�
   Tài khoản quản trị tạo bằng email (không có cờ) cũng bị coi là chưa xác minh.
 - Tài khoản đã bị gộp kiểu cũ (có `lien_ket` mà `email_xac_minh` không True) KHÔNG tự sửa — xem quét PROD trong vault.
 - Test `test_gop_tai_khoan.py`; tắt nhánh cất ⇒ 3 đỏ, tắt `_quen_tk` ⇒ 2 đỏ (đo 18/10).
+
+## Sign in with Apple trong app iOS (21/10/2026, Guideline 4.8) — `dang_nhap_apple.py`
+
+App có Google/Facebook ⇒ Apple đòi Sign in with Apple. `POST /api/m/oauth/apple` {identityToken, nonce, ten}: máy chủ kiểm token bằng
+JWKS CÔNG KHAI của Apple (nhớ 1 giờ, `kid` lạ thì tải lại), RS256, `iss`, `aud` = `vn.aiilab.aiirob` (+ env `APPLE_BUNDLE_IDS`), exp/iat
+lệch ±60 s, `nonce` = SHA-256 hex của nonce gốc app gửi; nonce dùng MỘT lần (`du_lieu/apple_nonce/`, `ghi_neu_chua`). KHÔNG khoá/secret
+nào của AiiLab — master quyết không tạo khoá, nên chưa thu hồi token Apple khi xoá tài khoản (làm nếu reviewer đòi). Liên kết đi qua
+`kho.dang_nhap_mxh("apple", …)` (cùng luật gộp email đã xác minh; email chưa xác minh coi như không có; không email ⇒ khoá `ap.<sub>`).
+Họ tên Apple chỉ đưa cho app LẦN ĐẦU — app gửi kèm `ten`. `moi` so theo ID hv trước/sau, không theo `tao_luc` (chỉ tới giây).
+Test `test_dang_nhap_apple.py` (khoá RSA giả qua tham số/monkeypatch, không gọi mạng).

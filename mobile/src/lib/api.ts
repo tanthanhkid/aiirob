@@ -52,7 +52,7 @@ export async function goi<T = any>(duong: string, body?: unknown): Promise<T> {
 export type PhuHuynh = { id: string; ten: string; tenDangNhap: string };
 export type PhienMoi = { token: string; moi: boolean; ph: PhuHuynh };
 export type CauHinh = {
-  oauth: ("google" | "facebook")[]; thuTien: boolean; web: string; mcp: string; aiDanhGia?: boolean;
+  oauth: ("google" | "facebook")[]; apple?: boolean; thuTien: boolean; web: string; mcp: string; aiDanhGia?: boolean;
   /** Gia sư AI trong trang học (gia_su.py). `giaLap` = máy chủ chưa có khoá AI, trả lời mẫu. */
   giaSu?: { bat: boolean; giaLap: boolean };
 };

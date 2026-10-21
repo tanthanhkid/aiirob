@@ -2307,12 +2307,15 @@ def cat_tk_chua_xac_minh(khoa: str, tk: dict, ly_do: str) -> str:
     return moi
 
 
+TEN_NHA = {"google": "Google", "facebook": "Facebook", "apple": "Apple"}
+
+
 def dang_nhap_mxh(nha: str, sub: str, email: str | None, ten: str) -> dict:
-    """Đăng nhập Google/Facebook (`nha` = "google" | "facebook", `sub` = id người dùng ở nhà đó) → tài khoản (kèm băm).
+    """Đăng nhập Google/Facebook/Apple (`nha` = "google" | "facebook" | "apple", `sub` = id người dùng ở nhà đó) → tài khoản (kèm băm).
     Đã liên kết → tài khoản đó. Chưa: email (đã xác minh bởi nhà cung cấp) trùng tài khoản có `email_xac_minh` → GỘP vào;
     trùng tài khoản email CHƯA xác minh → cất tài khoản đó (`cat_tk_chua_xac_minh`) rồi tạo mới; không có → tạo tài khoản
-    phụ huynh mới (khoá = email, hoặc «fb.<id>» / «gg.<id>» khi nhà cung cấp không cho email)."""
-    if nha not in ("google", "facebook") or not sub:
+    phụ huynh mới (khoá = email, hoặc «fb.<id>» / «gg.<id>» / «ap.<id>» khi nhà cung cấp không cho email)."""
+    if nha not in TEN_NHA or not sub:
         raise ValueError("Nhà cung cấp không hợp lệ")
     p = _p_lien_ket(nha, sub)
     if _co(p):
@@ -2322,12 +2325,12 @@ def dang_nhap_mxh(nha: str, sub: str, email: str | None, ten: str) -> dict:
     email = (email or "").strip().lower()
     if email and loai_dinh_danh(email)[0] != "email":
         email = ""
-    khoa = email or ("gg." if nha == "google" else "fb.") + re.sub(r"[^a-z0-9]", "", str(sub).lower())[:28]
+    khoa = email or {"google": "gg.", "facebook": "fb.", "apple": "ap."}[nha] + re.sub(r"[^a-z0-9]", "", str(sub).lower())[:28]
     tk = doc_tk(khoa)
     if tk and tk.get("vai") == "giao_vien":
         raise ValueError("Email này là tài khoản giáo viên — giáo viên đăng nhập bằng mật khẩu ở trang giáo viên")
     if tk and email and tk.get("email_xac_minh") is not True:
-        cat_tk_chua_xac_minh(khoa, tk, f"{'Google' if nha == 'google' else 'Facebook'} đã xác minh email này (id {sub})")
+        cat_tk_chua_xac_minh(khoa, tk, f"{TEN_NHA[nha]} đã xác minh email này (id {sub})")
         tk = None
     if not tk:
         them = {"nguon": nha} | ({"email": email, "email_xac_minh": True} if email else {})
