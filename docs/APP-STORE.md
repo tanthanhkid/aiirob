@@ -108,10 +108,25 @@ Nguồn: trang `/quyen-rieng-tu` (`trang_phu.QUYEN_RIENG_TU`).
 
 ## Việc còn thiếu trước khi nộp
 
-- [ ] `mobile/eas.json` (build + submit, `ascAppId`) — chưa có trong repo.
+- [x] `mobile/eas.json` (mục «Build bằng EAS» dưới đây); còn thêm `ascAppId` sau khi tạo app trên App Store Connect.
 - [ ] Tạo app trên App Store Connect, sản phẩm IAP + bậc giá (`docs/IAP-APPLE.md`), URL Notifications V2.
 - [ ] Bật `IAP_IOS=1` + công tắc thu tiền trên PROD khi muốn bán; chưa bật thì app miễn phí.
 - [ ] Ảnh chụp màn hình (bảng trên).
 - [ ] **Guideline 4.8 (Login Services)**: app có đăng nhập Google/Facebook (`dang_nhap_mxh.py`, `mobile/src/lib/phien.tsx`) nhưng **chưa có
   Sign in with Apple** — Apple đòi kèm một cách đăng nhập tương đương bảo vệ quyền riêng tư. Đề xuất thêm Sign in with Apple trước khi
   nộp (cùng áp cho AiiControl) — cần master quyết.
+
+## Build bằng EAS (`mobile/eas.json`)
+
+Có dự định build qua EAS: app dùng `expo-iap` (native) nên không chạy trong Expo Go, PC không có Xcode, và Android cũng build từ cùng
+dự án Expo này. `eas.json` chỉ là cấu hình, không chứa khoá; chạy lệnh cần đăng nhập tài khoản Expo của AiiLab (`npx eas-cli@latest login`),
+việc này do Thanh/Mac làm, PC không tự tạo tài khoản hay token.
+
+| Hồ sơ | Dùng cho | Lệnh |
+|---|---|---|
+| `preview` | bản cài nội bộ: Android ra `.apk`, iOS ad-hoc (cần đăng ký UDID máy thử) | `npx eas-cli@latest build -p android --profile preview` |
+| `production` | TestFlight / App Store, Google Play (`.aab`); số build tự tăng trong `app.json` (`appVersionSource: local`) | `npx eas-cli@latest build -p ios --profile production` (Mac có thể thêm `--local`) |
+| submit `production` | đẩy bản build lên App Store Connect | `npx eas-cli@latest submit -p ios --profile production` |
+
+`ascAppId` chưa ghi vì app chưa tạo trên App Store Connect — tạo xong thì thêm `"ios": { "ascAppId": "<số app>" }` vào `submit.production`
+(không có thì `eas submit` hỏi). `EXPO_PUBLIC_API` mặc định trỏ máy chủ thật (`src/lib/api.ts`), không cần đặt trong `eas.json`.
