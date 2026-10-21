@@ -16,7 +16,48 @@ const EULA = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
 
 export type KyIos = { pid: string; ten: string; soThang: number; gia: number };
 
+const laCuaMinh = (pid: string) => pid.startsWith("vn.aiilab.aiirob.");
+async function gui(p: Purchase) {
+  if (!p.purchaseToken) throw new Error("Giao dịch thiếu chữ ký");
+  await goi("goi/iap", { signedTransaction: p.purchaseToken, nen: "ios" });
+}
+
+/** Màn Gói đang mở thì `MuaIos` tự xử lý giao dịch (có báo trên màn); bộ nghe nền nhường để không gửi/finish hai lần. */
+const manGoi = { mo: 0 };   // đếm, không cờ: hai màn Gói chồng nhau thì đóng một cái không làm bộ nền tranh xử lý
+
+/**
+ * Bộ nghe giao dịch dở cho CẢ vòng đời app (gắn ở layout (app), chỉ iOS) — master 21/10, Codex P1 #194: trước đây `useIAP` chỉ sống ở màn
+ * Gói, nên «đã trả tiền mà AiiRob chưa ghi» (mất mạng / app bị tắt giữa chừng) chỉ tự ghi khi phụ huynh mở lại đúng màn Gói, trái với câu
+ * «mở lại app, AiiRob sẽ tự ghi». Giao dịch tới (kể cả StoreKit gửi lại lúc mở app) → gửi máy chủ → finish; gửi hỏng thì để treo, StoreKit
+ * gửi lại. Mỗi lần mở app đồng bộ một lần các giao dịch đang có (máy chủ bỏ qua cái đã ghi — không trừ tiền, không cộng đôi).
+ */
+export function BoNgheIap() {
+  const daDongBo = useRef(false);
+  const iap = useIAP({
+    onPurchaseSuccess: async (p) => {
+      if (manGoi.mo || !laCuaMinh(p.productId)) return;
+      try {
+        await gui(p);
+        await iap.finishTransaction({ purchase: p, isConsumable: false });
+      } catch {
+        // chưa ghi được: KHÔNG finish — StoreKit gửi lại lần sau
+      }
+    },
+  });
+  useEffect(() => {
+    if (!iap.connected || daDongBo.current) return;
+    daDongBo.current = true;
+    iap.getAvailablePurchases().catch(() => {});
+  }, [iap.connected]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (manGoi.mo) return;
+    for (const p of iap.availablePurchases) if (laCuaMinh(p.productId)) gui(p).catch(() => {});
+  }, [iap.availablePurchases]);
+  return null;
+}
+
 export function MuaIos({ ky, web, xong }: { ky: KyIos[]; web: string; xong: () => void }) {
+  useEffect(() => { manGoi.mo++; return () => { manGoi.mo--; }; }, []);
   const [loi, setLoi] = useState<LoiMua | null>(null);
   const loiCua = (buoc: string, e: unknown, chu: string): LoiMua =>
     ({ chu: laMatMang(e) ? `${chu} Mất kết nối mạng — kiểm tra Wi‑Fi hoặc 4G.` : chu, matMang: laMatMang(e),
@@ -24,12 +65,7 @@ export function MuaIos({ ky, web, xong }: { ky: KyIos[]; web: string; xong: () =
   const [dang, setDang] = useState<string | null>(null);      // pid đang mua, hoặc "khoi-phuc"
   const [bao, setBao] = useState<string | null>(null);
   const khoiPhuc = useRef(false);
-  const laCuaMinh = (pid: string) => pid.startsWith("vn.aiilab.aiirob.");
 
-  const gui = async (p: Purchase) => {
-    if (!p.purchaseToken) throw new Error("Giao dịch thiếu chữ ký");
-    await goi("goi/iap", { signedTransaction: p.purchaseToken, nen: "ios" });
-  };
   const iap = useIAP({
     onPurchaseSuccess: async (p) => {
       try {

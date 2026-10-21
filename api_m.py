@@ -196,7 +196,12 @@ def _them_con(ai: dict, b: dict) -> dict:
     moi, loi = tph.them_con(ai["hv"], _s(b, "ten"))
     if loi and not moi:
         raise Loi("them_con_loi", "; ".join(loi))
-    return {"moi": [{"id": h["id"], "ten": h["ten"]} for h in moi], "loi": loi}
+    # Không chặn thêm con; nhà vượt bậc gói App Store đang mua thì báo để app nhắc «cần nâng bậc» (master 21/10).
+    import thu_tien as tt
+    c = tt.cau_hinh()
+    gd = tt.trang_thai_gd(ai["hv"], c) if tt.dang_thu(c) else {}
+    return {"moi": [{"id": h["id"], "ten": h["ten"]} for h in moi], "loi": loi,
+            "canNangBac": bool(gd.get("can_nang_bac")), "bacApple": gd.get("bac_apple")}
 
 
 def _chon_khoa(ai: dict, id_: str, b: dict) -> dict:
@@ -312,12 +317,20 @@ def _goi(ai: dict) -> dict:
             "giaWeb": {"thang": c["gia_thang"], "nam": c["gia_nam"]},
             "giaApp": {"thang": c["gia_app_thang"], "nam": c["gia_app_nam"]},
             "gd": {"trangThai": gd["trang_thai"], "han": gd["han"] or None, "den": gd["den"] or None,
-                   "conNgay": gd["con_ngay"], "mien": gd["mien"]} if gd else None,
+                   "conNgay": gd["con_ngay"], "mien": gd["mien"],
+                   # gói App Store theo bậc số con: nhà nhiều con hơn bậc đang mua ⇒ con vượt bậc chưa có Premium, cần mua bậc cao hơn
+                   "bacApple": gd.get("bac_apple"), "canNangBac": bool(gd.get("can_nang_bac"))} if gd else None,
             # phụ huynh từ con thứ 6: mỗi con thêm gia_con/tháng (giá app); app chỉ hiện khi thuTien
             "phuThu": {"tuCon": pt["tu_con"], "giaCon": pt["gia_con"], "soConThem": pt["so_con_them"], "tienThang": pt["tien_thang"]},
             "goi": [{"soThang": g["so_thang"], "soTien": g["so_tien"], "giam": g["giam"]} for g in tt.bang_gia(c)] if co else [],
-            "con": [{"id": h["id"], "ten": h["ten"],
-                     "conHan": ((tt.trang_thai(h["id"], c)["han"]) or None) if co else None} for h in ds]}
+            "con": [{"id": h["id"], "ten": h["ten"], **(_con_goi(h["id"], c) if co else {"conHan": None, "coPremium": None})} for h in ds]}
+
+
+def _con_goi(hv: str, c: dict) -> dict:
+    """Hạn + có Premium của MỘT con (con vượt bậc gói App Store thì không — server quyết, app chỉ hiện)."""
+    import thu_tien as tt
+    t = tt.trang_thai(hv, c)
+    return {"conHan": t["han"] or None, "coPremium": t["trang_thai"] in ("hieu_luc", "dung_thu", "mien")}
 
 
 def _goi_iap(ai: dict, b: dict) -> dict:

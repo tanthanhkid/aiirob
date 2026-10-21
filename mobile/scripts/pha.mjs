@@ -252,6 +252,23 @@ await kichBan("Thanh toán lỗi (web/Android: máy chủ chưa mở IAP)", asyn
   xet(await doi("Hỏi AiiLab về gói"), "có nút Hỗ trợ tại chỗ");
 });
 
+await kichBan("Vượt bậc gói App Store: màn Gói và lúc thêm con nhắc nâng bậc", async () => {
+  kb["GET goi"] = { thuTien: true, giaApp: { thang: 59000, nam: 590000 },
+    gd: { trangThai: "hieu_luc", han: "2027-05-01", den: "2027-05-01", conNgay: 190, mien: false, bacApple: 5, canNangBac: true },
+    con: ["Na", "Bin", "Su", "Tí", "Tèo", "Mai"].map((ten, i) => ({ id: `c${i + 1}`, ten, coPremium: i < 5 })),
+    phuThu: { tuCon: 6, giaCon: 25000, soConThem: 1, tienThang: 25000 }, goi: [], iapIos: false, sanPham: { thang: null, nam: null } };
+  await di("/goi");
+  xet(await doi("Gói cho 5 con") && await doi("Mai chưa có Premium"), "màn Gói: «Gói cho 5 con» + nói rõ con nào chưa có Premium");
+  kb["POST con"] = { moi: [{ id: "c7", ten: "Bo" }], loi: [], canNangBac: true, bacApple: 5 };
+  await di("/them-con");
+  xet(await doi("Tên các con"), "màn thêm con");
+  await js(`(() => { const o = document.querySelector("input"); const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    s.call(o, "Bo"); o.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+  await sleep(200);
+  await bam("Thêm");
+  xet(await doi("cần nâng bậc gói") && await doi("Xem gói") && await doi("Để sau"), "thêm con vượt bậc: ở lại báo cần nâng bậc + Xem gói");
+});
+
 await kichBan("Gói đã hết hạn có ngày cụ thể", async () => {
   kb["GET con/c1/hoc"] = { con: { id: "c1", ten: "Na" }, khoa: null, buoc: null, xongKhoa: false, hetHan: true, hetHanLuc: "2026-10-12",
     diemThuong: 120, giaSu: luot() };

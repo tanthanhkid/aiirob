@@ -5,7 +5,7 @@ import { Platform, View } from "react-native";
 import { goi, vnd } from "@/lib/api";
 import { khiBoNgangGoi, moChat, T } from "@/lib/ho-tro";
 import { usePhien } from "@/lib/phien";
-import { BaoLoi, Canh, Chu, DangTai, Dong, LoiThuLai, M, Man, Nhan, Nhom, Nut, The, useLam, useTai } from "@/lib/ui";
+import { BaoLoi, Canh, Chu, DangTai, Dong, LoiThuLai, M, Man, Nhan, Nhom, Nut, The, TinhTrang, useLam, useTai } from "@/lib/ui";
 
 // expo-iap cần native module (không có trên web / Expo Go) → chỉ nạp trên iOS.
 const MuaIos: typeof import("@/lib/mua-ios").MuaIos | null = (() => {
@@ -18,8 +18,10 @@ type DuLieu = {
   thuTien: boolean; giaApp: { thang: number; nam: number };
   /** IAP iOS bật (env IAP_IOS=1) + mã sản phẩm App Store đúng bậc số con (null = quá bậc, liên hệ AiiLab) — docs/IAP-APPLE.md */
   iapIos?: boolean; sanPham?: { thang: string | null; nam: string | null };
-  gd: { trangThai: string; han: string | null; den: string | null; conNgay: number | null; mien: boolean } | null;
-  con: { id: string; ten: string }[];
+  gd: { trangThai: string; han: string | null; den: string | null; conNgay: number | null; mien: boolean;
+    /** Gói App Store theo bậc số con (máy chủ quyết): bậc đang mua + nhà đã nhiều con hơn bậc đó. */
+    bacApple?: number | null; canNangBac?: boolean } | null;
+  con: { id: string; ten: string; coPremium?: boolean | null }[];
   phuThu: { tuCon: number; giaCon: number; soConThem: number; tienThang: number };
 };
 
@@ -62,6 +64,12 @@ export default function GoiMan() {
             <Dong ic="nha" tieu="Gói của nhà mình" phai={tt ? <Nhan chu={tt[0]} loai={tt[1]} /> : null} />
             <Dong ic="nguoi" tieu={`${d.con.length} con`} phu={d.con.map((c) => c.ten).join(", ") || "Chưa thêm con"} cuoi />
           </The>
+          {/* Vượt bậc gói App Store: không chặn thêm con, nhưng con vượt bậc chưa có Premium — nói rõ ai, và mua bậc nào. */}
+          {d.gd?.canNangBac ? (
+            <TinhTrang lv="trong-loi" so={`Gói cho ${d.gd.bacApple} con`}
+              chu={`Nhà mình có ${d.con.length} con, gói App Store đang dùng cho tối đa ${d.gd.bacApple} con${
+                d.con.some((c) => c.coPremium === false) ? ` — ${d.con.filter((c) => c.coPremium === false).map((c) => c.ten).join(", ")} chưa có Premium` : ""}. Mua gói ${d.con.length} con bên dưới để cả nhà cùng học.`} />
+          ) : null}
           <Nhom tieu="Bảng giá" />
           {iosMua && MuaIos ? <MuaIos ky={kyIos} web={cauHinh?.web ?? ""} xong={tai} /> : ios ? (
             <Chu co={14} mau={M.chu3} style={{ textAlign: "center" }}>Sắp có — chưa cần làm gì lúc này.</Chu>
