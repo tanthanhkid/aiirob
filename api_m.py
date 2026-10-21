@@ -206,14 +206,22 @@ def _het_han(id_: str) -> bool:
     return bool(thu_tien.bi_chan(id_))
 
 
+def _het_han_luc(id_: str) -> str | None:
+    """Ngày gói hết hạn ("YYYY-MM-DD") khi đang bị chặn — app nói «Premium hết hạn ngày 30/10» thay vì chỉ «hết hạn»."""
+    import thu_tien
+    chan = thu_tien.bi_chan(id_)
+    return (chan.get("den") or None) if chan else None
+
+
 def _hoc(ai: dict, id_: str) -> dict:
     """Trang học của một con: khoá, bước đang học (đã bỏ đáp án), điểm thưởng, lượt gia sư."""
     import gia_su
     import hoc_app
     con = _con_cua(id_)
-    het = _het_han(id_)
+    het_luc = _het_han_luc(id_)
+    het = het_luc is not None or _het_han(id_)
     khoa, buoc, xong = hoc_app.buoc_hien_tai(con) if not het else (None, None, False)
-    return {"con": {"id": con["id"], "ten": con["ten"]}, "khoa": khoa, "buoc": buoc, "xongKhoa": xong, "hetHan": het,
+    return {"con": {"id": con["id"], "ten": con["ten"]}, "khoa": khoa, "buoc": buoc, "xongKhoa": xong, "hetHan": het, "hetHanLuc": het_luc,
             "diemThuong": hoc_app.diem_thuong(id_), "giaSu": gia_su.trang_thai(ai["hv"], id_)}
 
 

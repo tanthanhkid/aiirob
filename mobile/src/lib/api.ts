@@ -57,7 +57,7 @@ export type CauHinh = {
   giaSu?: { bat: boolean; giaLap: boolean };
 };
 /** AI nhận xét tuần (chỉ Premium, máy chủ gọi AI — ai_danh_gia.py). */
-export type DanhGia = { tuan: string; vanBan: string; model: string; luc: string; luotCon: number; moi: boolean };
+export type DanhGia = { tuan: string; vanBan: string; model: string; luc: string; luotCon: number; luotThang?: number; lamMoi?: string; moi: boolean };
 export type Khoa = { ma: string; ten: string; ngay: number; soNgay: number; daHoc: boolean; xong: boolean; lanCuoi: string };
 export type Con = {
   id: string; ten: string; lop: { ma: string; ten: string }[]; chon: string | null; hien: Khoa | null; khoa: Khoa[];
@@ -83,9 +83,9 @@ export type BuocKienThuc = {
 export type BuocGoi = { loai: "goi"; nodeId: string; viTri: number; tong: number; ten: string; loiRob: string };
 export type Buoc = BuocNoi | BuocKienThuc | BuocGoi;
 export type KhoaHoc = { ma: string; ten: string; loai: Buoc["loai"]; ngay: number; soNgay: number };
-export type LuotGiaSu = { luotCon: number; luotThang: number; premium: boolean; giaLap: boolean };
+export type LuotGiaSu = { luotCon: number; luotThang: number; lamMoi?: string; premium: boolean; giaLap: boolean };
 export type Hoc = {
-  con: { id: string; ten: string }; khoa: KhoaHoc | null; buoc: Buoc | null; xongKhoa: boolean; hetHan: boolean;
+  con: { id: string; ten: string }; khoa: KhoaHoc | null; buoc: Buoc | null; xongKhoa: boolean; hetHan: boolean; hetHanLuc?: string | null;
   diemThuong: number; giaSu: LuotGiaSu;
 };
 export type KetQua = {
