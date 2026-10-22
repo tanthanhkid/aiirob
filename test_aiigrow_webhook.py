@@ -1,6 +1,7 @@
 """Webhook AiiRob → AiiGrow (aiigrow_webhook.py): chữ ký đúng hợp đồng phía AiiGrow (`aiigrow/server/lib/aiirob.ts`), không gửi
 khi chưa liên kết / thiếu khoá, lỗi mạng không ném ra ngoài, API lưu mã liên kết theo con (cách ly gia đình), và điểm gọi ở
 học trong app. KHÔNG gọi mạng thật (thay `aiigrow_webhook.httpx`)."""
+import asyncio
 import hashlib
 import hmac
 import json
@@ -33,11 +34,18 @@ def _mang(monkeypatch, tra=200, nem: Exception | None = None):
     """Thay httpx của module: ghi lại mọi lượt gửi; `nem` ⇒ mô phỏng lỗi mạng."""
     goi = []
 
+    tra_ds = list(tra) if isinstance(tra, (list, tuple)) else None
+
     def post(url, content=None, headers=None, timeout=None, **_k):
-        goi.append({"url": url, "content": content, "headers": headers, "timeout": timeout})
+        try:
+            asyncio.get_running_loop()
+            trong_loop = True
+        except RuntimeError:
+            trong_loop = False
+        goi.append({"url": url, "content": content, "headers": headers, "timeout": timeout, "trong_loop": trong_loop})
         if nem:
             raise nem
-        return types.SimpleNamespace(status_code=tra)
+        return types.SimpleNamespace(status_code=tra_ds.pop(0) if tra_ds else tra)
     monkeypatch.setattr(aw, "httpx", types.SimpleNamespace(post=post))
     return goi
 
@@ -73,7 +81,8 @@ def test_gui_dung_hop_dong(ung_dung, monkeypatch):
     assert aw.gui_bai_dat(hv, "EN-T:buoi-1", "Bài thử · buổi 1", 90, bay_gio=1761100000) is True
     assert len(goi) == 1
     g = goi[0]
-    assert g["url"] == "https://aiigrow.aiilab.vn/api/aiirob" and 0 < g["timeout"] <= 3
+    assert g["url"] == "https://aiigrow.aiilab.vn/api/aiirob"
+    assert isinstance(g["timeout"], httpx.Timeout) and 0 < g["timeout"].read <= 2 and g["timeout"].connect <= 1
     h = {k.lower(): v for k, v in g["headers"].items()}
     assert h["x-aiirob-timestamp"] == "1761100000" and h["content-type"] == "application/json"
     than = g["content"].decode("utf-8")
@@ -113,7 +122,7 @@ def test_loi_mang_khong_nem_ra_ngoai(ung_dung, monkeypatch, capsys, nem):
     goi = _mang(monkeypatch, nem=nem)
     assert aw.gui_bai_dat(hv, "EN-T:buoi-1", "x", 90) is False
     assert aw.bao_bai_dat(hv, {"ma": "EN-T", "ten": "Bài thử"}, "buoi-1", "buổi 1", 90) is False
-    assert len(goi) == 2
+    assert len(goi) == (4 if isinstance(nem, (httpx.TransportError, OSError)) else 2)     # lỗi mạng: thử lại đúng 1 lần
     log = capsys.readouterr().out
     assert "aiigrow_webhook" in log and KHOA not in log and "sha256=" not in log     # log không lộ khoá / chữ ký
 
@@ -189,4 +198,103 @@ def test_hoc_trong_app_xong_ngay_bao_aiigrow_loi_mang_khong_hong_luot(ung_dung, 
         goi_loi = _mang(monkeypatch, nem=httpx.ConnectError("mất mạng"))
         assert c.post(f"{u}/hoi", json={"noiDung": "Học màu"}, headers=_h(tok)).status_code == 200
         r = c.post(f"{u}/tra-loi", json={"nodeId": "ngay-3", "xongNgay": True}, headers=_h(tok))
-        assert r.status_code == 200 and r.json()["xongBuoi"] is True and len(goi_loi) == 1
+        assert r.status_code == 200 and r.json()["xongBuoi"] is True and len(goi_loi) == 2     # 1 lần + 1 lần thử lại
+    assert goi and not any(g["trong_loop"] for g in goi + goi_loi)    # api_m chạy _hoc_tra_loi trong to_thread
+
+
+# ---------------------------------------------------------------- thử lại + timeout
+
+def _lk(monkeypatch):
+    hv = kho.tao_hv("Na")["id"]
+    aw.dat_lien_ket(hv, "fam01.con01")
+    monkeypatch.setenv("AIIROB_WEBHOOK_SECRET", KHOA)
+    return hv
+
+
+def test_thu_lai_mot_lan_khi_5xx(ung_dung, monkeypatch):
+    hv = _lk(monkeypatch)
+    goi = _mang(monkeypatch, tra=[503, 200])
+    assert aw.gui_bai_dat(hv, "EN-T:buoi-1", "x", 90) is True and len(goi) == 2
+    assert goi[0]["content"] == goi[1]["content"] and goi[0]["headers"] == goi[1]["headers"]   # cùng byte, cùng chữ ký
+    goi = _mang(monkeypatch, tra=[502, 500, 200])
+    assert aw.gui_bai_dat(hv, "EN-T:buoi-1", "x", 90) is False and len(goi) == 2               # chỉ thử lại MỘT lần
+    goi = _mang(monkeypatch, tra=[404, 200])
+    assert aw.gui_bai_dat(hv, "EN-T:buoi-1", "x", 90) is False and len(goi) == 1               # 4xx không thử lại
+    goi = _mang(monkeypatch, nem=RuntimeError("lạ"))
+    assert aw.gui_bai_dat(hv, "EN-T:buoi-1", "x", 90) is False and len(goi) == 1
+
+
+def test_timeout_env_kep_va_ngan_sach_thu_lai(ung_dung, monkeypatch):
+    hv = _lk(monkeypatch)
+    for gt, mong in (("0.1", 0.5), ("99", 10.0), ("khong-so", 2.0), ("3", 3.0)):
+        monkeypatch.setenv("AIIGROW_WEBHOOK_TIMEOUT", gt)
+        assert aw._timeout() == mong
+    monkeypatch.setenv("AIIGROW_WEBHOOK_TIMEOUT", "2")
+    goi = _mang(monkeypatch, tra=[503, 200])
+    assert aw.gui_bai_dat(hv, "EN-T:buoi-1", "x", 90) is True
+    t1, t2 = goi[0]["timeout"], goi[1]["timeout"]
+    assert t1.read == 2 and t1.connect == 1 and t2.read <= 2 and t2.connect <= 1
+    # lượt đầu đã ăn gần hết ngân sách (timeout + 1 s) ⇒ không thử lại
+    dong_ho = iter([0.0, 0.0, 2.8, 2.8, 2.8])
+    monkeypatch.setattr(aw.time, "monotonic", lambda: next(dong_ho, 2.8))
+    goi = _mang(monkeypatch, tra=[503, 200])
+    assert aw.gui_bai_dat(hv, "EN-T:buoi-1", "x", 90) is False and len(goi) == 1
+
+
+# ---------------------------------------------------------------- đường MCP: cùng maBai với app, không chặn loop
+
+def test_mcp_review_dung_maBai_buoi_nhu_app(ung_dung, monkeypatch):
+    from test_chatgpt import chay, hv_cua, khach, lay_token, ma_cua, tool
+
+    async def f():
+        ma = ma_cua("An")
+        hv = hv_cua(ma)
+        aw.dat_lien_ket(hv, "fam01.con01")
+        monkeypatch.setenv("AIIROB_WEBHOOK_SECRET", KHOA)
+        goi = _mang(monkeypatch)
+        tham = {"lesson": "EN-T", "comment": "Tốt.",
+                "criteria": [{"code": "dung_mau", "score": 90, "evidence": "A table for two, please."},
+                             {"code": "tu_luc", "score": 80, "evidence": "tự nói"},
+                             {"code": "tham_gia", "score": 80, "evidence": "trả lời mọi câu"}]}
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma))[0]["access_token"]
+            await tool(c, tok, "start_lesson", {"lesson": "EN-T"})
+            r = await tool(c, tok, "submit_session_review", tham)              # chưa lưu lượt nào ⇒ không báo
+            assert _sc(r)["dat"] is True and goi == []
+            s = await tool(c, tok, "save_progress", {"lesson": "EN-T", "idempotency_key": "khoa-aig1",
+                                                     "attempts": [{"node_id": "n01", "learner_said": "A table for two, please"}]})
+            assert not s.get("isError")
+            r = await tool(c, tok, "submit_session_review", {**tham, "comment": "Tốt lắm."})
+            assert _sc(r)["dat"] is True and len(goi) == 1
+            b = json.loads(goi[0]["content"])
+            assert b["maBai"] == "EN-T:buoi-1" and b["diemSo"] == _sc(r)["tong"]     # KHÔNG theo ngày lịch
+            assert goi[0]["trong_loop"] is False                                      # tool sync chạy trong thread
+    chay(f())
+
+
+def _sc(r):
+    return r.get("structuredContent") or {}
+
+
+def test_finish_day_kho_loi_khi_lay_ten_khong_hong_tool(ung_dung, monkeypatch):
+    from test_chatgpt import chay, hv_cua, khach, lay_token, ma_cua, tool
+    from test_goi_prompt import MAU
+    goi_prompt.luu("DE-TEST", "German A1 (thử)", goi_prompt.tach(MAU), tu_khoa=["German"])
+
+    async def f():
+        ma = ma_cua("An")
+        aw.dat_lien_ket(hv_cua(ma), "fam01.con01")
+        monkeypatch.setenv("AIIROB_WEBHOOK_SECRET", KHOA)
+        goi = _mang(monkeypatch)
+        async with khach(ung_dung) as c:
+            tok = (await lay_token(c, ma))[0]["access_token"]
+            assert not (await tool(c, tok, "start_lesson", {"lesson": "DE-TEST"})).get("isError")
+
+            def hong(*_a, **_k):
+                raise OSError("kho lỗi")
+            monkeypatch.setattr(goi_prompt, "doc_ngay", hong)
+            r = await tool(c, tok, "finish_day", {"lesson": "DE-TEST", "day": 1, "passed": True,
+                                                  "decision": "DAY DECISION: PASSED (Day 1)",
+                                                  "card": "DAY DECISION: PASSED (Day 1)\nSätze: Hallo!"})
+            assert not r.get("isError") and _sc(r)["ngay_dang_hoc"] == 2 and goi == []
+    chay(f())

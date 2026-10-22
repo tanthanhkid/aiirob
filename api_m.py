@@ -404,7 +404,8 @@ async def api(req: Request):
             if len(p) == 3 and get:
                 return _json(_hoc(ai, p[1]))
             if p[3:] == ["tra-loi"] and post:
-                return _json(_hoc_tra_loi(ai, p[1], await _body(req)))
+                # sync (kho + webhook AiiGrow khi xong buổi/phần) ⇒ thread, không chặn event loop (PR #224)
+                return _json(await asyncio.to_thread(_hoc_tra_loi, ai, p[1], await _body(req)))
             if p[3:] == ["hoi"] and post:
                 return _json(await _hoc_hoi(ai, p[1], await _body(req)))
             if p[3:] == ["hoi"] and get:

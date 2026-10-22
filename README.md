@@ -128,6 +128,11 @@ còn dùng cho Redis REST và đọc CIMD của OAuth.
 | `CHO_LOCALHOST=1` | cho redirect loopback trên `/mcp` (thử ở máy) |
 | `TEN_TRO_LY` | tên trợ lý trên trang đăng nhập (mặc định `AiiRob`) |
 | `DULICH_DEM` | thư mục bộ đếm nguyên tử khi chạy kho file (mặc định `du_lieu/_dem`) |
+| `AIIROB_WEBHOOK_SECRET` | bật webhook sang AiiGrow (app thưởng của Ba Mẹ, `aiigrow_webhook.py`). **Bắt buộc ở CẢ HAI bên** — AiiRob (dulich-mvp) và AiiGrow — **cùng một giá trị** (AiiGrow thiếu thì trả 503). Đặt bằng `printf %s "$KHOA" \| vercel env add AIIROB_WEBHOOK_SECRET production`, KHÔNG dùng `echo` (thêm `\n` cuối ⇒ AiiGrow so chữ ký sai, mọi webhook 401). Không đặt = không gửi gì |
+| `AIIGROW_WEBHOOK_URL` | tuỳ chọn, mặc định **prod** `https://aiigrow.aiilab.vn/api/aiirob` |
+| `AIIGROW_WEBHOOK_TIMEOUT` | tuỳ chọn, giây mỗi lượt gửi (mặc định 2, kẹp 0,5–10; connect tối đa 1). Lỗi mạng / 5xx thử lại đúng 1 lần trong ngân sách timeout + 1 s |
+
+> ⚠️ Chỉ đặt `AIIROB_WEBHOOK_SECRET` ở môi trường **Production**. URL mặc định trỏ prod AiiGrow, nên Preview hay máy dev nào có khoá cũng sẽ cộng điểm thật cho con. Muốn thử thì đặt thêm `AIIGROW_WEBHOOK_URL` trỏ bản thử của AiiGrow.
 
 ## HTTP
 

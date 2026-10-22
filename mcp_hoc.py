@@ -2155,7 +2155,9 @@ def submit_session_review(
     moi = kho.ghi_diem(n["hv"], sp["ma"], d, khoa=idempotency_key)
     kq = DaChamBuoi(tong=tong, dat=tong >= nguong, nguong_dat=nguong, trung_lap=not moi)
     if moi and kq.dat and not n.get("thu"):                               # buổi nói đạt rubric ⇒ AiiGrow
-        _bao_aiigrow(n["hv"], sp, f"buoi-{time.strftime('%Y-%m-%d')}", f"buổi {time.strftime('%d/%m')}", tong)
+        so = _buoi_vua_hoc(n["hv"], sp, gt, ban)                         # cùng maBai `buoi-<số>` với học trong app
+        if so:
+            _bao_aiigrow(n["hv"], sp, f"buoi-{so}", f"buổi {so}", tong)
     tom = (f"Đã lưu nhận xét buổi: {tong}/100 — {'ĐẠT' if kq.dat else 'chưa đạt'} (ngưỡng {nguong})."
            if moi else "Nhận xét này đã lưu từ trước, không ghi lại.")
     return CallToolResult(content=_chu(tom), structured_content=kq.model_dump(mode="json"))
@@ -2304,7 +2306,8 @@ def finish_day(
     kq = KetQuaNgay(ngay_vua_hoc=day, qua=passed, on_lai=bool(phu) or day != truoc["ngay"], ngay_dang_hoc=g["ngay"],
                     tong_ngay=len(so_ds), xong_khoa=bool(td.get("xong")), trung_lap=trung)
     if passed and not kq.trung_lap and not kq.on_lai and not n.get("thu"):  # ngày đang học ĐẠT ⇒ AiiGrow (cùng maBai với học trong app)
-        _bao_aiigrow(n["hv"], sp, f"ngay-{day}", (goi_prompt.doc_ngay(sp["ma"], day, ban) or {}).get("ten") or f"Ngày {day}", 100)
+        _bao_aiigrow(n["hv"], sp, f"ngay-{day}",                         # ngày giáo trình (không phải ngày lịch); tên đọc kho
+                     lambda: (goi_prompt.doc_ngay(sp["ma"], day, ban) or {}).get("ten") or f"Ngày {day}", 100)  # TRONG try
     if kq.trung_lap:
         tom = "Thẻ này đã lưu từ trước, không ghi lại."
     elif kq.xong_khoa:
@@ -2573,10 +2576,24 @@ def add_learner(
 
 # ---------------------------------------------------------------- AiiGrow (app thưởng của Ba Mẹ): «Con học xong một bài»
 
-def _bao_aiigrow(hv: str, sp: dict, duoi: str, ten: str, diem_so) -> None:
-    """Đường MCP xong buổi / phần / ngày ⇒ webhook AiiGrow (aiigrow_webhook.py). Không bao giờ làm hỏng tool."""
+def _buoi_vua_hoc(hv: str, sp: dict, gt: dict, ban: int) -> int:
+    """Bài nói: số buổi (1-based, theo `khuon_buoi.chia_buoi`) chứa câu vừa lưu gần nhất — cùng số `gb["buoi"]["so"]` mà
+    học trong app dùng cho maBai `buoi-<số>`. 0 = chưa lưu lượt nào (không báo AiiGrow)."""
+    td = kho.doc_td(hv, sp["ma"]) or {}
+    if not td.get("luot") or not gt.get("nut"):
+        return 0
+    if td.get("xong"):
+        return len(khuon_buoi.chia_buoi(gt))
+    return khuon_buoi.buoi_cua(gt, max(0, int(td.get("nut_i") or 0) - 1)) + 1
+
+
+def _bao_aiigrow(hv: str, sp: dict, duoi: str, ten, diem_so) -> None:
+    """Đường MCP xong buổi / phần / ngày ⇒ webhook AiiGrow (aiigrow_webhook.py). Không bao giờ làm hỏng tool.
+    `ten` có thể là hàm (đọc kho) — gọi bên trong try. Tool MCP sync chạy trong thread (mcp 2.2.0 `anyio.to_thread`)."""
     try:
         import aiigrow_webhook
+        if callable(ten):
+            ten = ten()
         aiigrow_webhook.bao_bai_dat(hv, sp, duoi, ten, diem_so)
     except Exception:
         pass

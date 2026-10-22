@@ -12,7 +12,19 @@ trong app AiiRob (`/api/m/con/:id/aiigrow`). Mã lưu ngay trong bản ghi hồ 
 qua `kho` ⇒ ghi đi qua lưới cách ly gia đình như mọi lần ghi hồ sơ.
 
 Không bao giờ làm hỏng luồng học: thiếu khoá / chưa liên kết ⇒ không gửi; lỗi mạng, hết giờ, AiiGrow trả lỗi ⇒ ghi một dòng log
-rồi bỏ qua (`gui_bai_dat` không ném ngoại lệ). Timeout ngắn (AIIGROW_WEBHOOK_TIMEOUT, mặc định 3 giây). Log không chứa khoá/chữ ký.
+rồi bỏ qua (`gui_bai_dat` không ném ngoại lệ). Log không chứa khoá/chữ ký.
+
+Thời gian: mỗi lượt gửi `httpx.Timeout(AIIGROW_WEBHOOK_TIMEOUT, connect=1)` (mặc định 2 giây, kẹp 0,5–10). Lỗi mạng / hết giờ /
+5xx ⇒ thử lại ĐÚNG MỘT lần trong phần thời gian còn lại của ngân sách (timeout + 1 giây) — an toàn vì AiiGrow chống trùng theo
+(con, maBai). 4xx không thử lại. Hàm này chạy ĐỒNG BỘ: đường app gọi nó trong `asyncio.to_thread` (api_m), đường MCP chạy tool
+sync trong thread của `mcp` (anyio.to_thread) — không chặn event loop. KHÔNG gửi trong thread nền sau khi trả response: Vercel
+đóng băng function ngay khi trả xong.
+
+maBai (khoá chống trùng bên AiiGrow, "<mã khoá>:<đuôi>") — app và MCP dùng CÙNG đuôi cho cùng một bài:
+  bài nói        `buoi-<số buổi>` (buổi theo giáo trình, `khuon_buoi`), xong buổi trong app hoặc submit_session_review đạt
+  bài kiến thức  `<id phần>` khi xong một phần (app hoặc submit_checkpoint)
+  gói giáo trình `ngay-<số ngày giáo trình>` (ngày 1, 2… của gói, KHÔNG phải ngày lịch) khi ngày đó đạt (app hoặc finish_day)
+Không có thưởng theo ngày lịch; nếu sau này cần thì dùng không gian tên riêng `ngay-lich:<YYYY-MM-DD giờ Asia/Ho_Chi_Minh>`.
 """
 import hashlib
 import hmac
@@ -26,7 +38,11 @@ import httpx
 import kho
 
 URL_MAC_DINH = "https://aiigrow.aiilab.vn/api/aiirob"
-TIMEOUT_MAC_DINH = 3.0
+TIMEOUT_MAC_DINH = 2.0
+CONNECT_TOI_DA = 1.0
+DU_THU_LAI = 1.0                 # ngân sách cả hai lượt = timeout + DU_THU_LAI
+_Timeout = httpx.Timeout          # giữ tham chiếu gốc (test thay `aiigrow_webhook.httpx`)
+_LOI_MANG = (httpx.TransportError, OSError)
 TRUONG = "aiigrow"
 MAU_MA = re.compile(r"^([A-Za-z0-9_-]{1,40})\.([A-Za-z0-9_-]{1,40})$")
 
@@ -109,8 +125,25 @@ def gui_bai_dat(hv: str, ma_bai: str, ten_bai: str, diem_so, bay_gio: float | No
         than = than_bai_dat(ma, ma_bai, ten_bai, diem_so)
         ts = str(int(bay_gio if bay_gio is not None else time.time()))
         url = (os.environ.get("AIIGROW_WEBHOOK_URL") or "").strip() or URL_MAC_DINH
-        r = httpx.post(url, content=than.encode("utf-8"), timeout=_timeout(),
-                       headers={"content-type": "application/json", "x-aiirob-timestamp": ts, "x-aiirob-signature": ky(bimat, ts, than)})
+        hd = {"content-type": "application/json", "x-aiirob-timestamp": ts, "x-aiirob-signature": ky(bimat, ts, than)}
+        t = _timeout()
+        het = time.monotonic() + t + DU_THU_LAI
+        lan = 0
+        while True:
+            lan += 1
+            con_lai = min(t, het - time.monotonic())
+            try:
+                r = httpx.post(url, content=than.encode("utf-8"), headers=hd,
+                               timeout=_Timeout(con_lai, connect=min(CONNECT_TOI_DA, con_lai)))
+            except _LOI_MANG as e:
+                if lan == 1 and het - time.monotonic() >= 0.5:
+                    _log(hv=hv, ma_bai=str(ma_bai)[:80], loi=type(e).__name__, thu_lai=True)
+                    continue
+                raise
+            if r.status_code >= 500 and lan == 1 and het - time.monotonic() >= 0.5:
+                _log(hv=hv, ma_bai=str(ma_bai)[:80], http=r.status_code, thu_lai=True)
+                continue
+            break
         ok = 200 <= r.status_code < 300
         _log(hv=hv, ma_bai=str(ma_bai)[:80], http=r.status_code, ok=ok)
         return ok
