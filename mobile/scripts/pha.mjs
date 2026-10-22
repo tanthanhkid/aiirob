@@ -14,7 +14,7 @@ import { spawn } from "node:child_process";
 
 const DIR = process.argv[2] ?? "dist";
 const CHROME = process.argv.slice(3).find((x) => !x.startsWith("--")) ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
-const CONG = 8091, CDP = 9399, GOC = `http://localhost:${CONG}`;
+const CONG = Number(process.env.PHA_CONG ?? 8091), CDP = Number(process.env.PHA_CDP ?? 9399), GOC = `http://localhost:${CONG}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------------------------------------------------------------- web tĩnh (SPA: đường lạ → index.html)
@@ -42,6 +42,9 @@ const coBan = {
   "GET con/c1/hoc/hoi": { tin: [], ...luot() },
   "POST con/c1/khoa": { ok: true, bao: "Đã chọn khoá." },
 };
+// liên kết AiiGrow (aiigrow_webhook.py): mặc định chưa liên kết; mã thật dài 41 ký tự ⇒ đo tràn dòng ở 320px
+const MA_AIIGROW = "3f9a1c0e7b2d4a6f8e1c.c1d2e3f4a5b6c7d8e9f0";
+coBan["GET con/c1/aiigrow"] = { ma: null };
 let kb = { ...coBan };          // bảng trả lời hiện tại: "METHOD đường" → dữ liệu | { status, body } | "mat_mang"
 let matMang = false;
 const nhatKy = [];              // mọi lời gọi app gửi lên: { m, d, body }
@@ -143,6 +146,8 @@ if (process.argv.includes("--giao-dien")) {
     M("Học (chọn con)", "/hoc", "Bảo Anh"),
     M("Cài đặt", "/cai-dat", "Xoá tài khoản"),
     M("Hồ sơ con", "/tre/c1", "Bảo Anh"),
+    M("Hồ sơ con (AiiGrow chưa liên kết)", "/tre/c1", "Dán mã liên kết"),
+    M("Hồ sơ con (AiiGrow đã liên kết)", "/tre/c1", MA_AIIGROW, { kb: { "GET con/c1/aiigrow": { ma: MA_AIIGROW } } }),
     M("Chọn khoá", "/tre/c1/khoa", "Bài thử"),
     M("Học bài", "/tre/c1/hoc", "reservation"),
     M("Hỏi Rob", "/tre/c1/gia-su", "Rob"),

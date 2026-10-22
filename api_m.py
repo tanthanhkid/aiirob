@@ -404,13 +404,16 @@ async def api(req: Request):
             if len(p) == 3 and get:
                 return _json(_hoc(ai, p[1]))
             if p[3:] == ["tra-loi"] and post:
-                return _json(_hoc_tra_loi(ai, p[1], await _body(req)))
+                # sync (kho + webhook AiiGrow khi xong buổi/phần) ⇒ thread, không chặn event loop (PR #224)
+                return _json(await asyncio.to_thread(_hoc_tra_loi, ai, p[1], await _body(req)))
             if p[3:] == ["hoi"] and post:
                 return _json(await _hoc_hoi(ai, p[1], await _body(req)))
             if p[3:] == ["hoi"] and get:
                 return _json(_hoc_lich_su(ai, p[1]))
         if len(p) == 3 and p[0] == "con" and p[2] == "danh-gia":
             return _json(await _danh_gia(ai, p[1], post and bool((await _body(req)).get("lamMoi"))))
+        if len(p) == 3 and p[0] == "con" and p[2] == "aiigrow":      # liên kết AiiGrow (aiigrow_webhook.py)
+            return _json(_aiigrow(p[1], (await _body(req)) if post else None))
         if p and p[0] == "ho-tro":                       # chat hỗ trợ (ho_tro.py)
             import ho_tro
             try:
@@ -440,3 +443,20 @@ async def api(req: Request):
         return _tra_loi(e)
     except (luu_tru.LoiLuu, OSError):                  # Redis/đĩa lỗi (master #213 điểm 2: OSError từng ra 500) ⇒ 503 để thử lại
         return _json({"error": "kho_loi", "message": "Kho dữ liệu tạm lỗi. Thử lại sau ít phút."}, 503)
+
+
+# ---------------------------------------------------------------- liên kết AiiGrow (app thưởng của Ba Mẹ)
+
+def _aiigrow(id_: str, b: dict | None) -> dict:
+    """GET → {ma: mã đã lưu | null}; POST {ma} → lưu «<mã gia đình>.<mã con>» (ma rỗng = bỏ liên kết). Con nhà khác = 404."""
+    import aiigrow_webhook as aw
+    if b is None:
+        _con_cua(id_)
+        return {"ma": aw.lien_ket(id_)}
+    _con_cua(id_, ghi=True)
+    try:
+        return {"ma": aw.dat_lien_ket(id_, b.get("ma") if isinstance(b.get("ma"), str) else "")}
+    except kho.KhongThay:
+        raise Loi("khong_thay", kho.LOI_KHONG_THAY, 404) from None
+    except ValueError as e:
+        raise Loi("ma_sai", str(e)) from None
