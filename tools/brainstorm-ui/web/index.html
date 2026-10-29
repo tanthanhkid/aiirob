@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bàn brainstorm AiiRob</title>
+<link rel="icon" href="/assets/logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/realtime.css">
+<link rel="stylesheet" href="/tro-ly.css">
+</head>
+<body>
+<header id="thanh">
+  <div class="thuong-hieu"><img src="/assets/logo.png" alt=""><b>Bàn brainstorm</b><span>AiiRob</span></div>
+  <div class="nhom">
+    <button id="nut-thu" title="Thu nhỏ (−)">−</button>
+    <button id="nut-zoom" class="so" title="Về 100%">100%</button>
+    <button id="nut-phong" title="Phóng to (+)">+</button>
+    <button id="nut-vua" title="Vừa màn hình (Shift+1)">Vừa màn</button>
+  </div>
+  <div class="nhom">
+    <button id="nut-so-sanh" class="chi-canvas" disabled title="Shift+bấm để chọn 2–4 khung">So sánh</button>
+    <button id="nut-xep" class="chi-canvas" title="Xếp gọn cả bàn: hành trình theo hàng, biến thể thành cây dưới khung cha">Sắp xếp lại</button>
+    <button id="nut-xoa-bt" class="chi-canvas" title="Xoá mọi biến thể màn lẻ (giữ biến thể đang dùng làm màn)">Dọn biến thể</button>
+    <button id="nut-rac" class="chi-canvas" title="Biến thể / phương án đã xoá (giữ 7 ngày, khôi phục được)">🗑 Thùng rác</button>
+    <button type="button" id="nut-dc" title="Màn dùng chung giữa các luồng">🔗 Dùng chung <span class="dem"></span></button>
+  </div>
+  <div class="nhom">
+    <button id="nut-lk" class="bat-tat chi-canvas" title="Hiện/ẩn mũi tên liên kết giữa các màn (L)">Liên kết <kbd>L</kbd></button>
+    <button id="nut-anh" class="bat-tat chi-canvas" title="Phủ ảnh chụp thật lên màn gốc để đối chiếu">Ảnh thật</button>
+    <button id="nut-qt" class="bat-tat" title="Đổi Canvas ⇄ Quy trình (sơ đồ BPMN gắn giao diện) — phím B">Quy trình <kbd>B</kbd></button>
+    <button id="nut-qt-svg" class="chi-qt" title="Xuất sơ đồ quy trình của section ra SVG">Xuất SVG</button>
+    <button id="nut-qt-png" class="chi-qt" title="Xuất sơ đồ quy trình của section ra PNG">Xuất PNG</button>
+    <button id="nut-play" class="nut-chinh nho" title="Play prototype từ màn đang chọn (P)">▶ Play</button>
+  </div>
+  <select id="chon-sec" aria-label="Section"></select>
+  <div class="nhom phai">
+    <div id="nguoi" class="nguoi" aria-label="Người đang xem bàn"></div>
+    <button type="button" id="nut-ls-thay-doi" hidden title="Lịch sử thay đổi trên máy chủ (audit) — chỉ chủ quản">🕘 Lịch sử</button>
+    <button type="button" id="nut-gop-y" title="Góp ý của người review, đề xuất thay đổi chờ duyệt, link chia sẻ">💬 Góp ý</button>
+    <button type="button" id="che-do" class="nhan-che-do" hidden title="Đang ở chế độ mock — bấm để xem cách gọi Claude thật"></button>
+    <button id="nut-cai-dat" class="nut-cai-dat" title="Cài đặt API key và model">⚙ Cài đặt</button>
+  </div>
+</header>
+
+<nav id="ben" aria-label="Hành trình">
+  <div class="ben-dau"><div class="ben-tieu"><b>Hành trình</b><button type="button" id="an-ben" class="nut-x" aria-expanded="true" aria-controls="ben" title="Ẩn thanh bên (\ hoặc ⌘\)">‹</button></div><span id="ben-dem" class="phu"></span></div>
+  <div id="ben-ds" class="ben-ds"></div>
+</nav>
+
+<button type="button" id="mo-ben" hidden title="Hiện thanh hành trình (\ hoặc ⌘\)" aria-label="Hiện thanh hành trình">›</button>
+
+<main id="vung" tabindex="0" aria-label="Bàn vẽ: kéo nền để di chuyển, cuộn để di chuyển, Ctrl/⌘ + cuộn để phóng to">
+  <div id="the-gioi"><svg id="noi" width="1" height="1" overflow="visible"></svg></div>
+  <div id="goi-y">Kéo nền để di chuyển · Ctrl/⌘ + cuộn (hoặc chụm 2 ngón) để phóng · Kéo thanh tiêu đề để dời khung · Shift+bấm để chọn nhiều · Bấm đúp để xem lớn · P để Play · L bật/tắt liên kết · B Canvas ⇄ Quy trình (bấm một màn trong sơ đồ để Play)</div>
+</main>
+
+<aside id="bang" hidden>
+  <div class="dau-bang"><div><div id="bang-nhom" class="phu"></div><b id="bang-ten"></b></div><button id="bang-dong" class="nut-x" aria-label="Bỏ chọn">×</button></div>
+  <label for="y-tuong" class="phu" id="nhan-y">Ý của anh cho biến thể</label>
+  <textarea id="y-tuong" rows="4" placeholder="Ví dụ: cho mascot Rob cầm đồng hồ, gom việc chờ thành một thẻ lớn, nút Duyệt to hơn…"></textarea>
+  <div class="hang">
+    <label class="phu" for="so-bt" id="nhan-so">Số biến thể</label>
+    <select id="so-bt"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select>
+    <select id="chon-model" aria-label="Model"></select>
+  </div>
+  <button id="nut-sinh" class="nut-chinh">Sinh biến thể <kbd>⌘↵</kbd></button>
+  <button id="nut-dung" class="nut-phu" hidden>Dừng tất cả</button>
+  <div id="bang-trang-thai" class="phu" aria-live="polite"></div>
+  <div class="luoi-nut">
+    <button id="nut-play-bang">▶ Play</button>
+    <button id="nut-xem">Xem lớn</button>
+    <button id="nut-thay-bang" class="nut-chinh" title="Thay màn hiện tại bằng biến thể này — biến thể rời bàn (chỗ để trống), bản cũ và bản mới đều trong Lịch sử">✓ Thay màn</button>
+    <button id="nut-ls-bang" title="Các phiên bản của màn này">Lịch sử</button>
+    <button id="nut-au-bang" hidden title="Mọi thay đổi của khung này trên máy chủ (audit) — chỉ chủ quản">🕘 Nhật ký</button>
+    <button id="nut-xoa" class="nguy" title="Xoá biến thể (⌘Z hoàn tác)">✕ Xoá</button>
+  </div>
+  <details class="menu-phu"><summary class="phu">Tải về…</summary><div class="luoi-nut"><button id="nut-html">Tải HTML</button><button id="nut-png">Tải PNG</button></div></details>
+  <details><summary class="phu">Prompt Claude nhận (xem)</summary><pre id="xem-prompt"></pre></details>
+</aside>
+
+<div id="lop-xem" class="lop" hidden>
+  <div class="hop-xem">
+    <div class="dau-bang"><b id="xem-tieu"></b><button id="xem-dong" class="nut-x" aria-label="Đóng">×</button></div>
+    <div id="xem-luoi"></div>
+  </div>
+</div>
+
+<div id="lop-ten" class="lop" hidden>
+  <form id="hop-ten" class="hop" autocomplete="off">
+    <div class="dau-bang"><b>Bạn tên gì?</b><button type="button" id="ten-dong" class="nut-x" aria-label="Đóng">×</button></div>
+    <p class="phu">Tên hiện cạnh con trỏ của bạn để mọi người cùng xem bàn biết ai đang ở đâu. Lưu trong trình duyệt này, đổi được bất cứ lúc nào (bấm vòng tên góc trên phải).</p>
+    <input id="ten-nhap" maxlength="40" placeholder="Ví dụ: Thanh" spellcheck="false" aria-label="Tên của bạn">
+    <div class="hang ket"><span style="flex:1"></span><button type="submit" class="nut-chinh">Vào bàn</button></div>
+  </form>
+</div>
+<div id="di-theo" hidden><span></span><button type="button">Thôi đi theo (Esc)</button></div>
+
+<div id="lop-rac" class="lop" hidden>
+  <div class="hop-xem hop-rac" role="dialog" aria-labelledby="rac-tieu">
+    <div class="dau-bang"><b id="rac-tieu">🗑 Thùng rác — giữ 7 ngày</b><button type="button" id="rac-dong" class="nut-x" aria-label="Đóng">×</button></div>
+    <div id="rac-ds" class="rac-ds"></div>
+  </div>
+</div>
+<!-- Góp ý: bảng bên phải (góp ý / đề xuất chờ duyệt / link chia sẻ) -->
+<aside id="pn-gy" class="pn-gy" hidden aria-label="Góp ý">
+  <div class="dau-bang"><b>Góp ý</b><button type="button" id="pn-gy-dong" class="nut-x" aria-label="Đóng">×</button></div>
+  <div class="pn-tab" role="tablist"><button type="button" data-tab="gy">Góp ý</button><button type="button" data-tab="dx">Đề xuất</button><button type="button" data-tab="cs">Chia sẻ</button></div>
+  <div id="pn-gy-than" class="pn-gy-than"></div>
+</aside>
+<!-- duyệt một đề xuất: gốc | đề xuất | chênh lệch -->
+<div id="lop-dx" class="lop" hidden>
+  <div class="hop-xem hop-dx" role="dialog" aria-labelledby="dx-tieu">
+    <div class="dau-bang"><b id="dx-tieu"></b><button type="button" id="dx-dong" class="nut-x" aria-label="Đóng">×</button></div>
+    <p id="dx-gy" class="phu"></p>
+    <div id="dx-luoi" class="dx-luoi"></div>
+    <textarea id="dx-ly" rows="2" maxlength="600" placeholder="Lý do từ chối (người review sẽ thấy)" hidden></textarea>
+    <div class="dx-nut">
+      <button type="button" id="dx-sua" title="Mở bản đề xuất trong Chế độ Sửa trên bàn; Thay màn từ đó = chấp nhận">✎ Sửa tiếp</button>
+      <button type="button" id="dx-tu" class="nguy">Từ chối</button>
+      <button type="button" id="dx-chap" class="nut-chinh">✓ Accept changes</button>
+    </div>
+  </div>
+</div>
+<!-- Lịch sử thay đổi (audit, chỉ chủ quản) -->
+<div id="lop-au" class="lop" hidden>
+  <div class="hop-xem hop-au" role="dialog" aria-labelledby="au-tieu">
+    <div class="dau-bang"><b id="au-tieu">🕘 Lịch sử thay đổi</b><button type="button" id="au-dong" class="nut-x" aria-label="Đóng">×</button></div>
+    <div class="au-loc">
+      <input id="au-nguoi" list="au-nguoi-ds" placeholder="Người (tên / mã /r/)" aria-label="Lọc theo người" maxlength="40"><datalist id="au-nguoi-ds"></datalist>
+      <select id="au-loai" aria-label="Lọc theo loại"></select>
+      <select id="au-man" aria-label="Lọc theo màn"></select>
+      <select id="au-ht" aria-label="Lọc theo hành trình"></select>
+      <input id="au-id" placeholder="id biến thể / góp ý" aria-label="Lọc theo id" maxlength="120">
+      <label class="phu">Từ <input type="date" id="au-tu"></label><label class="phu">đến <input type="date" id="au-den"></label>
+      <button type="button" id="au-bo-loc" class="nut-nhe">Bỏ lọc</button>
+      <span class="au-xuat"><button type="button" id="au-xuat-csv">Xuất CSV</button><button type="button" id="au-xuat-jsonl">Xuất JSONL</button></span>
+    </div>
+    <div class="au-than">
+      <div id="au-ds" class="au-ds" aria-label="Sự kiện"></div>
+      <div id="au-chi-tiet" class="au-chi-tiet"></div>
+    </div>
+  </div>
+</div>
+<div id="lop-ls" class="lop" hidden>
+  <div class="hop-xem hop-ls" role="dialog" aria-labelledby="ls-tieu">
+    <div class="dau-bang"><b id="ls-tieu"></b><button id="ls-dong" class="nut-x" aria-label="Đóng">×</button></div>
+    <div class="ls-than">
+      <div id="ls-ds" class="ls-ds" aria-label="Các phiên bản"></div>
+      <div class="ls-xem"><div id="ls-vo" class="vo"><iframe sandbox="allow-same-origin" referrerpolicy="no-referrer" title="Xem trước phiên bản"></iframe></div>
+        <button type="button" id="ls-khoi-phuc" class="nut-chinh">Khôi phục bản này</button></div>
+    </div>
+  </div>
+</div>
+<div id="lop-lk" class="lop" hidden>
+  <div class="hop hop-lk" role="dialog" aria-labelledby="lk-tieu">
+    <div class="dau-bang"><b id="lk-tieu"></b><button id="lk-dong" class="nut-x" aria-label="Đóng">×</button></div>
+    <p id="lk-giai" class="lk-giai">Chọn màn đích cho từng nút. Mỗi thay đổi lưu thành một phiên bản mới của màn (xem trong Lịch sử) — Play, Quy trình và link góp ý /r/ dùng ngay.</p>
+    <label class="o-chon"><input type="checkbox" id="lk-tat-ca"> Hiện cả nút chưa nối (để tạo liên kết mới)</label>
+    <div id="lk-ds" class="lk-ds"></div>
+  </div>
+</div>
+
+<div id="lop-them" class="lop" hidden>
+  <form id="hop-them" class="hop hop-them" autocomplete="off" role="dialog" aria-labelledby="them-tieu">
+    <div class="dau-bang"><b id="them-tieu">+ Thêm màn</b><button type="button" id="them-dong" class="nut-x" aria-label="Đóng">×</button></div>
+    <p id="them-ht" class="phu"></p>
+    <label for="them-ten">Tên màn</label>
+    <input id="them-ten" maxlength="80" placeholder="Ví dụ: Xác nhận gỡ thiết bị" spellcheck="false">
+    <label for="them-vi-tri">Vị trí</label>
+    <select id="them-vi-tri"></select>
+    <label>Nội dung</label>
+    <div class="them-cach" role="radiogroup" aria-label="Nội dung màn mới">
+      <label><input type="radio" name="them-cach" value="trong" checked> Khung trống (chỉ có tiêu đề)</label>
+      <label><input type="radio" name="them-cach" value="nhan-ban"> Nhân bản một màn có sẵn</label>
+      <label><input type="radio" name="them-cach" value="html"> Dán HTML</label>
+    </div>
+    <select id="them-tu" aria-label="Màn để nhân bản" hidden></select>
+    <textarea id="them-html" rows="7" placeholder="<!doctype html>…" spellcheck="false" aria-label="HTML của màn" hidden></textarea>
+    <div id="them-co" class="hang"><label for="them-w">Rộng</label><input id="them-w" type="number" min="200" max="4999"><label for="them-h">Cao</label><input id="them-h" type="number" min="200" max="19999"></div>
+    <p class="phu">Màn mới lưu ở kho chung — mọi người thấy ngay, không cần deploy. Sau đó dùng như màn gốc: Thay màn, biến thể, góp ý, 🔗 nối nút, dùng chung; ✎ đổi tên, ◀ ▶ đổi chỗ, 🗑 xoá trên đầu khung.</p>
+    <div class="hang ket"><span style="flex:1"></span><button type="button" id="them-huy">Huỷ</button><button type="submit" id="them-ok" class="nut-chinh">Thêm màn</button></div>
+  </form>
+</div>
+
+<div id="lop-dc" class="lop" hidden>
+  <div class="hop hop-dc" role="dialog" aria-labelledby="dc-tieu">
+    <div class="dau-bang"><b id="dc-tieu">🔗 Màn dùng chung giữa các luồng</b><button id="dc-dong" class="nut-x" aria-label="Đóng">×</button></div>
+    <p class="lk-giai">Màn dùng chung: nhiều luồng dùng MỘT nội dung — sửa ở một nơi thì các luồng kia cập nhật theo; nút sang màn kế giữ riêng từng luồng. Gợi ý chỉ là gợi ý, không tự gộp.</p>
+    <div id="dc-luoi" class="dc-luoi"></div>
+  </div>
+</div>
+
+<div id="lop-play" class="lop lop-play" hidden>
+  <div class="play-tren">
+    <button id="pl-lui" title="Quay lại (←)">← Quay lại</button>
+    <div id="pl-vet" class="vet" aria-label="Các màn đã đi"></div>
+    <label class="o-chon"><input type="checkbox" id="pl-anh"> Ảnh thật</label>
+    <button id="pl-dong" class="nut-x" aria-label="Thoát Play (Esc)">×</button>
+  </div>
+  <div id="pl-san" class="play-san"><div id="pl-thiet-bi" class="thiet-bi"></div><img id="pl-anh-that" alt="Ảnh chụp thật" hidden></div>
+  <div class="play-duoi"><button id="pl-truoc">‹ Bước trước</button><span id="pl-buoc"></span><button id="pl-ke">Bước kế ›</button></div>
+</div>
+
+<button type="button" id="nut-tro-ly" class="nut-tro-ly" aria-expanded="false" aria-controls="pn-tl" title="Trợ lý AI: ra lệnh bằng lời — tạo biến thể, nối, thay, thêm, xoá màn… (phím /)">✦ Trợ lý</button>
+<aside id="pn-tl" class="pn-tl" hidden aria-label="Trợ lý AI">
+  <div class="dau-bang"><b>✦ Trợ lý</b><span style="flex:1"></span><button type="button" id="tl-moi" title="Bắt đầu cuộc chat mới (xoá lịch sử chat trong trình duyệt này)">Mới</button><button type="button" id="pn-tl-dong" class="nut-x" aria-label="Đóng">×</button></div>
+  <div id="tl-than" class="tl-than" aria-live="polite"></div>
+  <form id="tl-form" class="tl-form" autocomplete="off">
+    <textarea id="tl-nhap" rows="3" placeholder="Ra lệnh… vd «thay màn Ví điểm bằng biến thể 2» (Enter gửi, Shift+Enter xuống dòng)" aria-label="Lệnh cho Trợ lý"></textarea>
+    <div class="hang">
+      <label class="tl-bat" title="Bật: xoá/thay/gộp/khôi phục chạy luôn, không hỏi «Làm / Bỏ»"><input type="checkbox" id="tl-tu-lam"> Tự làm không hỏi</label>
+      <select id="tl-model" aria-label="Model của Trợ lý"></select>
+      <span style="flex:1"></span>
+      <button type="button" id="tl-dung" class="nguy" hidden>■ Dừng</button>
+      <button type="submit" id="tl-gui" class="nut-chinh">Gửi</button>
+    </div>
+  </form>
+</aside>
+
+<div id="lop-cai-dat" class="lop" hidden>
+  <form id="hop-cai-dat" class="hop" autocomplete="off">
+    <div class="dau-bang"><b>Cài đặt</b><button type="button" id="cd-dong" class="nut-x" aria-label="Đóng">×</button></div>
+    <label for="cd-key">API key Claude (Anthropic)</label>
+    <div class="hang"><input id="cd-key" type="password" spellcheck="false" placeholder="sk-ant-…" autocomplete="off"><button type="button" id="cd-hien">Hiện</button></div>
+    <p class="phu">Key chỉ lưu trong trình duyệt này (localStorage) và chỉ gửi tới <code>api.anthropic.com</code>. Không ghi ra tệp, không đi qua máy chủ cục bộ. Gõ key bắt đầu bằng <code>mock</code> để thử mà không gọi API.</p>
+    <label for="cd-model">Model mặc định</label>
+    <select id="cd-model"></select>
+    <input id="cd-model-khac" placeholder="Mã model khác (tuỳ chọn)" spellcheck="false">
+    <div class="hang">
+      <div style="flex:1"><label for="cd-max">max_tokens mỗi biến thể</label><input id="cd-max" type="number" min="2000" max="64000" step="1000"></div>
+    </div>
+    <details class="cd-ls"><summary>✦ Trợ lý · LangSmith tracing (tuỳ chọn)</summary>
+      <label for="cd-ls-key">LangSmith API key (tuỳ chọn)</label>
+      <input id="cd-ls-key" type="password" spellcheck="false" placeholder="lsv2_…" autocomplete="off">
+      <label for="cd-ls-du-an">Project</label>
+      <input id="cd-ls-du-an" spellcheck="false" placeholder="aiirob-figma">
+      <p class="phu">Có key thì mỗi lệnh của ✦ Trợ lý được ghi vết lên LangSmith (api.smith.langchain.com). Key lưu trong trình duyệt này, để trống = tắt.</p>
+    </details>
+    <div class="hang ket">
+      <button type="button" id="cd-xoa" class="nguy">Xoá key</button>
+      <span style="flex:1"></span>
+      <button type="submit" class="nut-chinh">Lưu</button>
+    </div>
+  </form>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/phien.js"></script>
+<script type="module" src="/app.js"></script>
+<script type="module" src="/tro-ly.js"></script>
+</body>
+</html>

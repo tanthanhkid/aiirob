@@ -1,0 +1,121 @@
+{
+ "ph-chao": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /",
+  "ke": null
+ },
+ "ph-dang-ky": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /dang-ky",
+  "ke": null
+ },
+ "ph-dang-nhap": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /dang-nhap",
+  "ke": null
+ },
+ "ph-cac-con-trong": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /",
+  "ke": null
+ },
+ "ph-them-con": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /them-con",
+  "ke": null
+ },
+ "ph-cac-con": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /",
+  "ke": null
+ },
+ "ph-ho-so-con": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /tre/:id",
+  "ke": null
+ },
+ "ph-chon-khoa": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /tre/:id/khoa",
+  "ke": null
+ },
+ "ph-tab-hoc": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /hoc",
+  "ke": null
+ },
+ "ph-trang-hoc": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /tre/:id/hoc",
+  "ke": null
+ },
+ "ph-hoi-rob": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /tre/:id/gia-su",
+  "ke": null
+ },
+ "ph-ho-so-na": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /tre/:id",
+  "ke": null
+ },
+ "ph-cai-dat": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /cai-dat",
+  "ke": null
+ },
+ "ph-goi": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /goi",
+  "ke": null
+ },
+ "ph-ket-noi": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /ket-noi",
+  "ke": null
+ },
+ "ph-ho-tro": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /ho-tro",
+  "ke": null
+ },
+ "ph-xoa-tk": {
+  "w": 375,
+  "h": 812,
+  "anh": "",
+  "nguon": "mobile/src/app — /xoa-tai-khoan",
+  "ke": null
+ }
+}
