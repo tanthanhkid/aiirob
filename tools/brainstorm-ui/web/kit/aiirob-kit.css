@@ -1,0 +1,31 @@
+/* AiiRob — bộ token cho bàn brainstorm. Lấy từ mobile/src/lib/ui.tsx (bảng màu chàm, font Nunito) và tokens.css của web.
+   Màn chụp từ app thật (web/that/) đã nhúng CSS riêng; tệp này cho màn thêm mới và biến thể do Claude viết. */
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap');
+:root{
+--nen:#FFF9F1;--the:#FFFFFF;--vien:#E9EAF0;--vien2:#D5D8E1;--vienO:#868C9C;
+--chu:#0B1F3B;--chu2:#475467;--chu3:#667085;
+--chinh:#6C5CE7;--chinhDam:#5443D6;--chinhSoft:#EEEAFE;--chinhSang:#8B7CF6;
+--ok:#1B8C69;--okSoft:#E9F8F2;--coral:#FF6B5F;--teal:#14B8A6;--vang:#FBBF24;
+--canh:#A66508;--canhSoft:#FFF4E5;--loi:#C53A3A;--loiSoft:#FDECEC;--lam:#1D6FA5;--lamSoft:#E6F6FC;--xamSoft:#F2F1EE;
+--bongThe:0 4px 12px rgba(11,31,59,.04);--bongNut:0 4px 10px rgba(108,92,231,.25);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--nen);color:var(--chu);font:400 16px/24px Nunito,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.dt{width:375px;height:812px;overflow:hidden;position:relative;background:var(--nen)}
+.cuon{position:absolute;inset:50px 0 84px;overflow:hidden;padding:8px 16px;display:flex;flex-direction:column;gap:16px}
+.tieuLon{margin:0;font:800 32px/38px Nunito;letter-spacing:-.4px}
+.phu{font:400 16px/24px Nunito;color:var(--chu2)}
+.the{background:var(--the);border:1px solid var(--vien);border-radius:24px;padding:16px;box-shadow:var(--bongThe)}
+.nut{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 20px;border-radius:16px;border:0;background:var(--chinh);color:#fff;font:700 16px Nunito;white-space:nowrap;box-shadow:var(--bongNut)}
+.nut.vien{background:var(--the);color:var(--chinh);border:1.5px solid var(--chinh);box-shadow:none}
+.nut.nho{min-height:44px;padding:0 14px;font-size:14px}
+.o{display:flex;align-items:center;min-height:48px;padding:0 16px;border:1px solid var(--vienO);border-radius:12px;background:var(--the);font:400 16px Nunito;color:var(--chu3)}
+.nhan{font:700 12px Nunito;letter-spacing:1px;text-transform:uppercase;color:var(--chu3)}
+.huy{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:99px;font:700 12px Nunito;background:var(--chinhSoft);color:var(--chinhDam)}
+.huy.ok{background:var(--okSoft);color:var(--ok)}.huy.canh{background:var(--canhSoft);color:var(--canh)}
+.avt{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 18px Nunito;color:#fff;background:var(--chinh);flex:none}
+.tab{position:absolute;left:0;right:0;bottom:0;height:84px;background:var(--the);border-top:1px solid var(--vien);display:flex;justify-content:space-around;padding-top:8px}
+.tab div{display:flex;flex-direction:column;align-items:center;gap:2px;font:600 12px Nunito;color:var(--chu3);min-width:64px}
+.tab div.c{color:var(--chinh)}
+.rob{width:120px;height:120px;object-fit:contain}
