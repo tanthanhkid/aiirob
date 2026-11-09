@@ -6,7 +6,7 @@ import { heThong, loiNguoiDung, tachKetQua, HUONG } from './prompt.js';
 import { goiClaude, goiMock, mockSua, chayLoat, lamSach, taiAssets } from './claude.js';
 import { taoAnXuLy, daXuLyGy, daXuLyDx } from './an-xu-ly.js';
 import { ganToi, apLop, phatVideo } from './gan-toi.js';
-import { MAU_BUT, NHAN_BUT, hinhSvg, khungCua, rutGon } from './but-khoanh.js';
+import { MAU_BUT, NHAN_BUT, diemGop, hinhSvg, khungCua, rutGon } from './but-khoanh.js';
 
 const $ = (s) => document.querySelector(s);
 const MA = (location.pathname.match(/^\/r\/([a-f0-9]{32})\/?$/) || [])[1] || '';
@@ -394,7 +394,7 @@ svgVe.addEventListener('pointerdown', (e) => {
 });
 svgVe.addEventListener('pointermove', (e) => {
   const v = B.dang; if (!v) return; const p = phanTram(e);
-  if (v.k === 'tay') { const q = v.d.at(-1); if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) >= 0.4 && v.d.length < 2000) v.d.push(p); }
+  if (v.k === 'tay') { for (const ev of diemGop(e)) { const r = phanTram(ev), q = v.d.at(-1); if (Math.abs(r[0] - q[0]) + Math.abs(r[1] - q[1]) >= 0.2 && v.d.length < 2000) v.d.push(r); } }
   else { v.x = Math.min(v.x0, p[0]); v.y = Math.min(v.y0, p[1]); v.w = Math.abs(p[0] - v.x0); v.h = Math.abs(p[1] - v.y0); }
   veNetDangVe();
 });

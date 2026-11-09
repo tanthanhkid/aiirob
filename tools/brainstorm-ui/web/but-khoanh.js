@@ -14,11 +14,23 @@ export function hinhSvg(v, dam) {
   const mau = MAU_BUT.includes(v.mau) ? v.mau : MAU_BUT[0];
   let e;
   if (v.k === 'cn') { e = document.createElementNS(NS_SVG, 'rect'); for (const k of ['x', 'y']) e.setAttribute(k, Number(v[k]) || 0); e.setAttribute('width', Number(v.w) || 0); e.setAttribute('height', Number(v.h) || 0); e.setAttribute('rx', '1.2'); }
-  else { e = document.createElementNS(NS_SVG, 'polygon'); e.setAttribute('points', (Array.isArray(v.d) ? v.d : []).map((p) => `${Number(p[0]) || 0},${Number(p[1]) || 0}`).join(' ')); e.setAttribute('stroke-linejoin', 'round'); e.setAttribute('stroke-linecap', 'round'); }
-  e.setAttribute('fill', mau + '22'); e.setAttribute('stroke', mau); e.setAttribute('vector-effect', 'non-scaling-stroke');
+  else { e = document.createElementNS(NS_SVG, 'path'); e.setAttribute('d', duongMem(Array.isArray(v.d) ? v.d : [])); e.setAttribute('stroke-linejoin', 'round'); e.setAttribute('stroke-linecap', 'round'); }
+  // nét tay là nét bút thật: không tô, không tự nối điểm cuối về điểm đầu
+  e.setAttribute('fill', v.k === 'cn' ? mau + '22' : 'none'); e.setAttribute('stroke', mau); e.setAttribute('vector-effect', 'non-scaling-stroke');
   e.style.strokeWidth = dam ? '5px' : '3px';
   return e;
 }
+// đường cong mềm qua các điểm (cong bậc hai qua trung điểm) — nét tay trông như vẽ bằng bút, không gãy khúc
+export function duongMem(d) {
+  const p = d.map((q) => [Number(q[0]) || 0, Number(q[1]) || 0]);
+  if (!p.length) return '';
+  if (p.length < 3) return `M${p[0][0]} ${p[0][1]}` + p.slice(1).map((q) => ` L${q[0]} ${q[1]}`).join('');
+  let s = `M${p[0][0]} ${p[0][1]}`;
+  for (let i = 1; i < p.length - 1; i++) { const m = [(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2]; s += ` Q${p[i][0]} ${p[i][1]} ${m[0].toFixed(2)} ${m[1].toFixed(2)}`; }
+  const z = p.at(-1); return s + ` L${z[0]} ${z[1]}`;
+}
+// lấy cả các điểm trình duyệt gộp giữa hai lần pointermove (chuột/bút nhanh) để nét không bị thành đoạn thẳng
+export const diemGop = (e) => { try { const c = e.getCoalescedEvents?.(); if (c && c.length) return c; } catch { /* bỏ qua */ } return [e]; };
 export const khungCua = (v) => { if (v.k === 'cn') return v; const xs = v.d.map((p) => p[0]), ys = v.d.map((p) => p[1]); const x = Math.min(...xs), y = Math.min(...ys); return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }; };
 // nét dài: lấy đều tối đa 300 điểm (giữ đầu + cuối) cho gọn — máy chủ cũng rút lại lần nữa
 export const rutGon = (d) => (d.length <= 300 ? d : Array.from({ length: 300 }, (_, i) => d[Math.round((i * (d.length - 1)) / 299)]));
@@ -39,7 +51,7 @@ export function ganVe(svg, T) {
   });
   svg.addEventListener('pointermove', (e) => {
     const v = S.dang; if (!v) return; const p = phanTramTheo(T.khung(), e);
-    if (v.k === 'tay') { const q = v.d.at(-1); if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) >= 0.4 && v.d.length < 2000) v.d.push(p); }
+    if (v.k === 'tay') { for (const ev of diemGop(e)) { const r = phanTramTheo(T.khung(), ev), q = v.d.at(-1); if (Math.abs(r[0] - q[0]) + Math.abs(r[1] - q[1]) >= 0.2 && v.d.length < 2000) v.d.push(r); } }
     else { v.x = Math.min(v.x0, p[0]); v.y = Math.min(v.y0, p[1]); v.w = Math.abs(p[0] - v.x0); v.h = Math.abs(p[1] - v.y0); }
     ve();
   });
