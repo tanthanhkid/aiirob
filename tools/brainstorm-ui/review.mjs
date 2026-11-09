@@ -13,6 +13,31 @@ const MUC = new Set(['loi', 'de-xuat', 'cau-hoi']);
 const MA = /^[a-f0-9]{32}$/;
 const ID = /^[a-z0-9]{6,40}$/;
 
+// «Bút khoanh chỗ sai»: vùng vẽ lên màn, toạ độ % khung (0..100, làm tròn 0.1). Sai dạng ⇒ null (bỏ vùng, không lỗi).
+const MAU_VUNG = new Set(['#e5484d', '#f59e0b', '#7c5cff']);
+const pc = (v) => { const n = typeof v === 'number' || typeof v === 'string' ? Number(v) : NaN; return Number.isFinite(n) ? Math.round(Math.min(100, Math.max(0, n)) * 10) / 10 : null; };
+function sachVung(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const mau = MAU_VUNG.has(v.mau) ? v.mau : '#e5484d';
+  if (v.k === 'cn') {
+    const [x, y, w, h] = [pc(v.x), pc(v.y), pc(v.w), pc(v.h)];
+    if ([x, y, w, h].some((n) => n === null) || w < 0.5 || h < 0.5) return null;
+    return { k: 'cn', x, y, w: Math.round(Math.min(w, 100 - x) * 10) / 10, h: Math.round(Math.min(h, 100 - y) * 10) / 10, mau };
+  }
+  if (v.k === 'tay' && Array.isArray(v.d) && v.d.length >= 2) {
+    let d = v.d.slice(0, 5000).map((p) => (Array.isArray(p) ? [pc(p[0]), pc(p[1])] : null));
+    if (d.some((p) => !p || p[0] === null || p[1] === null)) return null;
+    if (d.length > 300) { const b = (d.length - 1) / 299; d = Array.from({ length: 300 }, (_, i) => d[Math.round(i * b)]); } // rút gọn đều, giữ đầu + cuối
+    return { k: 'tay', d, mau };
+  }
+  return null;
+}
+// điểm ghim của một vùng = góc trên-phải (để «Tới» ghim, xuất Markdown, MCP vẫn dùng được `ghim`)
+const ghimCuaVung = (v) => {
+  if (v.k === 'cn') return { x: Math.round((v.x + v.w) * 10) / 10, y: v.y, sel: '' };
+  const xs = v.d.map((p) => p[0]), ys = v.d.map((p) => p[1]);
+  return { x: Math.max(...xs), y: Math.min(...ys), sel: '' };
+};
 const sachChu = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, n) : '');
 const ten40 = (v) => sachChu(v, 40).replace(/\s+/g, ' ') || 'Khách';
 const idMoi = () => Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
@@ -234,8 +259,10 @@ export function taoReview(C) {
             } else {
               const key = t.key == null || t.key === '' ? null : String(t.key);
               if (key && !keySnap.has(key)) return json(res, 400, { loi: 'Màn không thuộc link này' }), true;
-              const gh = t.ghim && key ? { x: Math.min(100, Math.max(0, Number(t.ghim.x) || 0)), y: Math.min(100, Math.max(0, Number(t.ghim.y) || 0)), sel: sachChu(t.ghim.sel, 300) } : null;
-              moi = { id: idMoi(), ma: s.ma, v: s.v, key, ghim: gh, muc: MUC.has(t.muc) ? t.muc : 'de-xuat', tt: 'mo', ten: ten40(t.ten), noi, t: new Date().toISOString(), tl: [], ycBt: false };
+              let gh = t.ghim && key ? { x: Math.min(100, Math.max(0, Number(t.ghim.x) || 0)), y: Math.min(100, Math.max(0, Number(t.ghim.y) || 0)), sel: sachChu(t.ghim.sel, 300) } : null;
+              const vung = key ? sachVung(t.vung) : null;
+              if (vung && !gh) gh = ghimCuaVung(vung);
+              moi = { id: idMoi(), ma: s.ma, v: s.v, key, ghim: gh, ...(vung ? { vung } : {}), muc: MUC.has(t.muc) ? t.muc : 'de-xuat', tt: 'mo', ten: ten40(t.ten), noi, t: new Date().toISOString(), tl: [], ycBt: false };
               g.ds.push(moi);
               ev = { loai: 'gop-y.tao', dt: { ht: s.ht, id: moi.id, key: key || undefined, ma: s.ma }, truoc: null, sau: sao(moi) };
             }

@@ -198,6 +198,15 @@ export function ganGopY(A) {
     setTimeout(() => {
       const el = A.dom.get(g.key)?.el; if (!el) return;
       el.querySelectorAll('.ghim-tam').forEach((x) => x.remove());
+      if (g.vung) { // bút khoanh: vẽ lại vùng (SVG % khung màn) như ghim tạm
+        const mau = ['#e5484d', '#f59e0b', '#7c5cff'].includes(g.vung.mau) ? g.vung.mau : '#e5484d';
+        const NS = 'http://www.w3.org/2000/svg'; const lop = tao('div', 'vung-tam'); const sv = document.createElementNS(NS, 'svg');
+        sv.setAttribute('viewBox', '0 0 100 100'); sv.setAttribute('preserveAspectRatio', 'none');
+        let f; if (g.vung.k === 'cn') { f = document.createElementNS(NS, 'rect'); f.setAttribute('x', Number(g.vung.x) || 0); f.setAttribute('y', Number(g.vung.y) || 0); f.setAttribute('width', Number(g.vung.w) || 0); f.setAttribute('height', Number(g.vung.h) || 0); f.setAttribute('rx', '1.2'); }
+        else { f = document.createElementNS(NS, 'polygon'); f.setAttribute('points', (Array.isArray(g.vung.d) ? g.vung.d : []).map((q) => `${Number(q[0]) || 0},${Number(q[1]) || 0}`).join(' ')); f.setAttribute('stroke-linejoin', 'round'); }
+        f.setAttribute('fill', mau + '22'); f.setAttribute('stroke', mau); f.setAttribute('vector-effect', 'non-scaling-stroke'); f.style.strokeWidth = '4px';
+        sv.append(f); lop.append(sv); lop.title = `${g.ten}: ${g.noi}`; el.append(lop); setTimeout(() => lop.remove(), 6000);
+      }
       if (!g.ghim) return;
       const p = tao('div', 'ghim-tam'); p.title = `${g.ten}: ${g.noi}`;
       p.style.left = `${g.ghim.x}%`; p.style.top = `calc(var(--dau-khung, 34px) + (100% - var(--dau-khung, 34px)) * ${g.ghim.y / 100})`;
