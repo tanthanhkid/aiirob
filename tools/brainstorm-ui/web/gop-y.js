@@ -36,7 +36,7 @@ export function ganGopY(A) {
         try { const du = await goi('/api/review'); await D.truot; D.du = du; D.canMa = false; } catch { /* đã hiện lý do */ } // đang trượt thẻ: vẽ lại sau khi trượt xong
       } while (D.lai);
       A.donKhungDeXuat?.(Object.values(D.du?.deXuat || {}).flat()); // đề xuất đã Accept/Từ chối ⇒ khung «Sửa tiếp» của nó rời bàn
-      ve(); A.veBen(); A.veTatCa(false);
+      ve(); A.veBen(); A.veTatCa(false); A.khiDoiGopY?.();
     })().finally(() => { D.dangTai = null; });
     return D.dangTai;
   }
@@ -130,7 +130,7 @@ export function ganGopY(A) {
   function theGopY(g) {
     const the = tao('article', `pn-the muc-${g.muc}` + (g.tt === 'xong' ? ' xong' : '')); the.dataset.gy = `${g.ht}/${g.id}`;
     const dau = tao('div', 'pn-gy-dau');
-    dau.append(tao('b', '', g.ten), tao('span', 'chip muc', MUC_TEN[g.muc] || g.muc), tao('span', 'chip', `v${g.v}`));
+    dau.append(tao('b', '', g.ten), tao('span', 'chip muc', MUC_TEN[g.muc] || g.muc), tao('span', 'chip', g.v != null ? `v${g.v}` : 'bàn chính'));
     if (g.ghim) dau.append(tao('span', 'chip', '📌 ghim'));
     if (g.ycBt) dau.append(tao('span', 'chip vang', 'Yêu cầu biến thể'));
     if (g.tt === 'xong') dau.append(tao('span', 'chip chap', 'Đã xử lý'));
@@ -227,7 +227,7 @@ export function ganGopY(A) {
     for (const g of ds.sort((a, b) => (a.ht + (a.key || '')).localeCompare(b.ht + (b.key || '')) || a.t.localeCompare(b.t))) {
       if (g.ht !== htCu) { dong.push(`## ${tenHt(g.ht)}`, ''); htCu = g.ht; keyCu = null; }
       if (g.key !== keyCu) { dong.push(`### ${tenMan(g.key)}`, ''); keyCu = g.key; }
-      dong.push(`- [${g.tt === 'xong' ? 'x' : ' '}] **${MUC_TEN[g.muc] || g.muc}** · ${sach(g.ten)} · v${g.v} · ${gioVN(g.t)}${g.ghim ? ` · 📌 ${g.ghim.x}%/${g.ghim.y}%` : ''} — ${sach(g.noi)}`);
+      dong.push(`- [${g.tt === 'xong' ? 'x' : ' '}] **${MUC_TEN[g.muc] || g.muc}** · ${sach(g.ten)} · ${g.v != null ? `v${g.v}` : 'bàn chính'} · ${gioVN(g.t)}${g.ghim ? ` · 📌 ${g.ghim.x}%/${g.ghim.y}%` : ''} — ${sach(g.noi)}`);
       for (const t of g.tl || []) dong.push(`  - ${sach(t.ten)}${t.chuQuan ? ' (phụ trách)' : ''}: ${sach(t.noi)}`);
     }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([dong.join('\n') + '\n'], { type: 'text/markdown' }));
@@ -351,5 +351,8 @@ export function ganGopY(A) {
     nhanRv(m) {
       if (m.loai === 'thay' && m.key && m.tu !== A.phien) A.napLai(m.key).then(() => { if (m.ten && !m.im && m.tu !== A.phien && A.MAN[m.key]) A.toast(`${m.ten} vừa đổi phiên bản màn «${A.MAN[m.key].ten}».`); }); clearTimeout(this.hen); this.hen = setTimeout(tai, 250); },
     du: () => D.du,
+    // Play: góp ý của một màn trong hành trình (bút khoanh ở bàn chính) + gửi góp ý mới (POST /api/review/gop-y/<ht>)
+    cuaMan: (ht, key) => gopYCua(ht).filter((g) => g.key === key),
+    async guiGopY(ht, than) { const j = await goi(`/api/review/gop-y/${encodeURIComponent(ht)}`, than); tai(); return j; },
   };
 }
