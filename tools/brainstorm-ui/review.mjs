@@ -41,6 +41,13 @@ const ghimCuaVung = (v) => {
 const sachChu = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, n) : '');
 const ten40 = (v) => sachChu(v, 40).replace(/\s+/g, ' ') || 'Khách';
 const idMoi = () => Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
+// dựng một góp ý mới (ghim, vùng, mức, nội dung, tên đều làm sạch ở đây) — dùng chung cho link /r/ (goc = {ma, v}) và bàn chính (goc = {ma: null, v: null, nguon: 'ban'})
+function gopYMoi(t, key, noi, goc) {
+  let gh = t.ghim && key ? { x: Math.min(100, Math.max(0, Number(t.ghim.x) || 0)), y: Math.min(100, Math.max(0, Number(t.ghim.y) || 0)), sel: sachChu(t.ghim.sel, 300) } : null;
+  const vung = key ? sachVung(t.vung) : null;
+  if (vung && !gh) gh = ghimCuaVung(vung);
+  return { id: idMoi(), ma: goc.ma, v: goc.v, ...(goc.nguon ? { nguon: goc.nguon } : {}), key, ghim: gh, ...(vung ? { vung } : {}), muc: MUC.has(t.muc) ? t.muc : 'de-xuat', tt: 'mo', ten: ten40(t.ten), noi, t: new Date().toISOString(), tl: [], ycBt: false };
+}
 const ngu = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // C: { THIET_KE, hanhTrinh() → Map(id → {id, ten, buoc:[key]}), hopLeNguon(req), json(res, ma, obj), docThan(req, gioiHan), ghiAtomic(tep, nd),
@@ -259,10 +266,7 @@ export function taoReview(C) {
             } else {
               const key = t.key == null || t.key === '' ? null : String(t.key);
               if (key && !keySnap.has(key)) return json(res, 400, { loi: 'Màn không thuộc link này' }), true;
-              let gh = t.ghim && key ? { x: Math.min(100, Math.max(0, Number(t.ghim.x) || 0)), y: Math.min(100, Math.max(0, Number(t.ghim.y) || 0)), sel: sachChu(t.ghim.sel, 300) } : null;
-              const vung = key ? sachVung(t.vung) : null;
-              if (vung && !gh) gh = ghimCuaVung(vung);
-              moi = { id: idMoi(), ma: s.ma, v: s.v, key, ghim: gh, ...(vung ? { vung } : {}), muc: MUC.has(t.muc) ? t.muc : 'de-xuat', tt: 'mo', ten: ten40(t.ten), noi, t: new Date().toISOString(), tl: [], ycBt: false };
+              moi = gopYMoi(t, key, noi, { ma: s.ma, v: s.v });
               g.ds.push(moi);
               ev = { loai: 'gop-y.tao', dt: { ht: s.ht, id: moi.id, key: key || undefined, ma: s.ma }, truoc: null, sau: sao(moi) };
             }
@@ -310,6 +314,27 @@ export function taoReview(C) {
           } finally { mo(); }
         }
         return json(res, 404, { loi: 'Không có' }), true;
+      }
+
+      // ===== bàn chính: góp ý ngay trong Play (bút khoanh) — POST /api/review/gop-y/<ht> =====
+      // Quyền như các thao tác cộng tác viên khác của bàn chính: đã qua cổng mật khẩu chung; khoaBang bật ⇒ qua tên miền phải có mã chủ quản.
+      if (a === 'gop-y' && ghiVao && b && !c) {
+        if (khoaBang() && !laChuQuan(req)) return json(res, 403, { loi: 'Cần mã chủ quản', canMa: true }), true;
+        if (!choGhi(req, 'gy-ban', 60)) return json(res, 429, { loi: 'Gửi nhanh quá — đợi chút' }), true;
+        const HTb = await C.hanhTrinh(); if (!HTb.has(b)) return json(res, 404, { loi: 'Không có hành trình này' }), true;
+        const t = await docBody(16 * 1024);
+        const noi = sachChu(t.noi, 2000); if (!noi) return json(res, 400, { loi: 'Góp ý trống' }), true;
+        const key = typeof t.key === 'string' && /^[A-Za-z0-9_.-]{1,80}$/.test(t.key) ? t.key : null; if (!key) return json(res, 400, { loi: 'Thiếu màn để góp ý' }), true;
+        const mo = await khoa();
+        try {
+          const g = docJson(tepGopY(b), () => ({ ds: [] }));
+          if (g.ds.length >= TOI_DA.gopY) return json(res, 409, { loi: 'Hành trình này đã quá nhiều góp ý' }), true;
+          const moi = gopYMoi(t, key, noi, { ma: null, v: null, nguon: 'ban' });
+          g.ds.push(moi); ghi(tepGopY(b), g);
+          AU.ghi({ loai: 'gop-y.tao', dt: { ht: b, id: moi.id, key, ma: null }, ai: aiCua(req, { ten: moi.ten }), truoc: null, sau: sao(moi) });
+          bao(b, 'gop-y');
+          return json(res, 200, moi), true;
+        } finally { mo(); }
       }
 
       // ===== phía chủ quản (bàn chính) =====

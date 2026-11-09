@@ -6,6 +6,7 @@ import { heThong, loiNguoiDung, tachKetQua, HUONG } from './prompt.js';
 import { goiClaude, goiMock, mockSua, chayLoat, lamSach, taiAssets } from './claude.js';
 import { taoAnXuLy, daXuLyGy, daXuLyDx } from './an-xu-ly.js';
 import { ganToi, apLop, phatVideo } from './gan-toi.js';
+import { MAU_BUT, NHAN_BUT, diemGop, hinhSvg, khungCua, rutGon } from './but-khoanh.js';
 
 const $ = (s) => document.querySelector(s);
 const MA = (location.pathname.match(/^\/r\/([a-f0-9]{32})\/?$/) || [])[1] || '';
@@ -336,15 +337,10 @@ function veGhim() {
 // ---------- bút khoanh chỗ sai (vẽ vòng/khung quanh chỗ sai → góp ý có «vung») ----------
 // vung = { k:'tay', d:[[x,y],…], mau } hoặc { k:'cn', x,y,w,h, mau } — toạ độ % khung màn (0..100), máy chủ làm sạch lại.
 // Bật được cả trong Play: màn đứng yên (lớp vẽ phủ lên màn), tắt bút thì Play chạy tiếp như cũ.
-const NS_SVG = 'http://www.w3.org/2000/svg';
-const MAU_BUT = ['#e5484d', '#f59e0b', '#7c5cff'];
 const KHOA_MACH = 'bs.r-but-mach';
 const B = { bat: false, kieu: 'tay', mau: '#e5484d', muc: 'loi', dang: null, cho: null, chon: null };
 const daThayMach = () => { try { return !!localStorage.getItem(KHOA_MACH); } catch { return false; } };
 const ghiThayMach = () => { try { localStorage.setItem(KHOA_MACH, '1'); } catch { /* bỏ qua */ } };
-const NHAN_BUT = (bat) => (bat
-  ? '<span class="ic">✕</span><span><b>Tắt bút</b><small>quay lại chạy thử</small></span>'
-  : '<span class="ic">✏️</span><span><b>Khoanh chỗ sai</b><small>để góp ý cho người sửa</small></span>');
 function veNhanBut() { const b = $('#b-but'); b.innerHTML = NHAN_BUT(B.bat); b.classList.toggle('bat', B.bat); b.setAttribute('aria-pressed', String(B.bat)); }
 // Nút sát bên phải khung màn; màn hẹp (không đủ chỗ) thì về dòng thường phía trên khung.
 function vitriBut() {
@@ -368,16 +364,6 @@ function vitriBut() {
   mach.hidden = B.bat || daThayMach();
   tb.hidden = !B.bat;
 }
-// vẽ một vùng bằng SVG (createElementNS + số/màu đã lọc — không chèn chuỗi người khác vào HTML)
-function hinhSvg(v, dam) {
-  const mau = MAU_BUT.includes(v.mau) ? v.mau : MAU_BUT[0];
-  let e;
-  if (v.k === 'cn') { e = document.createElementNS(NS_SVG, 'rect'); for (const k of ['x', 'y']) e.setAttribute(k, Number(v[k]) || 0); e.setAttribute('width', Number(v.w) || 0); e.setAttribute('height', Number(v.h) || 0); e.setAttribute('rx', '1.2'); }
-  else { e = document.createElementNS(NS_SVG, 'polygon'); e.setAttribute('points', (Array.isArray(v.d) ? v.d : []).map((p) => `${Number(p[0]) || 0},${Number(p[1]) || 0}`).join(' ')); e.setAttribute('stroke-linejoin', 'round'); e.setAttribute('stroke-linecap', 'round'); }
-  e.setAttribute('fill', mau + '22'); e.setAttribute('stroke', mau); e.setAttribute('vector-effect', 'non-scaling-stroke');
-  e.style.strokeWidth = dam ? '5px' : '3px';
-  return e;
-}
 function veVungDaLuu() {
   const s = $('#svg-vung'); s.replaceChildren();
   for (const g of gopYCua(R.mo)) { if (g.vung && hienGy(g)) s.append(hinhSvg(g.vung, B.chon === g.id)); }
@@ -397,7 +383,6 @@ function datBut(bat) {
 function huyHopBut() { B.cho = null; $('#hop-but').hidden = true; veNetDangVe(); }
 // toạ độ % theo đúng khung màn (getBoundingClientRect đã gồm scale) — cùng hệ với ghim
 const phanTram = (e) => { const r = $('#san').getBoundingClientRect(); const c = (v) => Math.round(Math.max(0, Math.min(100, v)) * 10) / 10; return [c(((e.clientX - r.left) / r.width) * 100), c(((e.clientY - r.top) / r.height) * 100)]; };
-const khungCua = (v) => { if (v.k === 'cn') return v; const xs = v.d.map((p) => p[0]), ys = v.d.map((p) => p[1]); const x = Math.min(...xs), y = Math.min(...ys); return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }; };
 const svgVe = $('#svg-ve');
 svgVe.addEventListener('pointerdown', (e) => {
   if (!B.bat || e.button > 0) return;
@@ -409,7 +394,7 @@ svgVe.addEventListener('pointerdown', (e) => {
 });
 svgVe.addEventListener('pointermove', (e) => {
   const v = B.dang; if (!v) return; const p = phanTram(e);
-  if (v.k === 'tay') { const q = v.d.at(-1); if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) >= 0.4 && v.d.length < 2000) v.d.push(p); }
+  if (v.k === 'tay') { for (const ev of diemGop(e)) { const r = phanTram(ev), q = v.d.at(-1); if (Math.abs(r[0] - q[0]) + Math.abs(r[1] - q[1]) >= 0.2 && v.d.length < 2000) v.d.push(r); } }
   else { v.x = Math.min(v.x0, p[0]); v.y = Math.min(v.y0, p[1]); v.w = Math.abs(p[0] - v.x0); v.h = Math.abs(p[1] - v.y0); }
   veNetDangVe();
 });
@@ -452,8 +437,6 @@ $('#but-luu').onclick = async () => {
     hoiBienThe(j);
   } finally { btn.disabled = false; }
 };
-// nét dài: lấy đều tối đa 300 điểm (giữ đầu + cuối) cho gọn — máy chủ cũng rút lại lần nữa
-const rutGon = (d) => (d.length <= 300 ? d : Array.from({ length: 300 }, (_, i) => d[Math.round((i * (d.length - 1)) / 299)]));
 veNhanBut();
 // làm đậm vùng đã lưu khi bấm số / bấm góp ý trong danh sách
 function chonVung(id) { B.chon = B.chon === id ? null : id; veGhim(); document.querySelectorAll('[data-gy]').forEach((a) => a.classList.toggle('vung-dam', a.dataset.gy === B.chon)); }
@@ -482,7 +465,7 @@ function veGopY() {
     const av = tao('span', 'avt nho', ([...g.ten][0] || '?').toUpperCase()); av.style.setProperty('--mau', mauTen(g.ten));
     dau.append(av, tao('b', '', g.ten), tao('span', `chip muc`, MUC_TEN[g.muc] || g.muc));
     if (g.ghim) dau.append(tao('span', 'chip', `📌 ${soGhim.get(g.id)}`));
-    if (g.v !== R.goi.v) dau.append(tao('span', 'chip cu', `từ v${g.v}`));
+    if (g.v !== R.goi.v) dau.append(tao('span', 'chip cu', g.v != null ? `từ v${g.v}` : 'từ bàn chính'));
     dau.append(tao('span', 'chip ' + (g.tt === 'xong' ? 'ok' : 'mo'), g.tt === 'xong' ? 'Đã xử lý' : 'Mở'));
     if (g.ycBt) dau.append(tao('span', 'chip', 'Đã yêu cầu biến thể'));
     const moi = XL.moiSauXl(g).length; if (moi) dau.append(tao('span', 'chip cu', `↩ ${moi} trả lời sau khi xử lý`));

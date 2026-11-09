@@ -94,6 +94,14 @@ await buoc('góp ý có vung (bút khoanh) → ds_gop_y thấy vung đã làm s�
   const ds = (await goi('ds_gop_y', { hanh_trinh: ht })).data; const t = JSON.stringify(ds); can(t.includes('"vung"') && t.includes('khoanh kiểm'), t.slice(0, 300));
   await goi('xoa_gop_y', { hanh_trinh: ht, id: g.id });
 });
+await buoc('góp ý từ bàn chính (POST /api/review/gop-y/<ht>, bút trong Play) có vung → ds_gop_y thấy, ma=null', async () => {
+  const r = await fetch(U + '/api/review/gop-y/' + encodeURIComponent(ht), { method: 'POST', headers: { 'content-type': 'application/json', origin: U, 'x-bs-nguoi': encodeURIComponent('Kiểm bàn') }, body: JSON.stringify({ key, noi: 'khoanh từ bàn chính', muc: 'loi', ten: 'Kiểm bàn', vung: { k: 'tay', d: [[10, 10], [30, 12], [32, 30], [12, 28]], mau: '#f59e0b' } }) });
+  const g = await r.json(); can(r.ok && g.ma === null && g.v === null && g.nguon === 'ban' && g.vung?.k === 'tay' && g.ghim?.x === 32 && g.ghim?.y === 10, JSON.stringify(g).slice(0, 300));
+  const ds = (await goi('ds_gop_y', { hanh_trinh: ht })).data; const t = JSON.stringify(ds); can(t.includes('khoanh từ bàn chính') && t.includes('"vung"'), t.slice(0, 300));
+  const x = await fetch(U + '/api/review/gop-y/khong-co-ht', { method: 'POST', headers: { 'content-type': 'application/json', origin: U }, body: JSON.stringify({ key, noi: 'x' }) }); can(x.status === 404, 'ht lạ phải 404: ' + x.status);
+  const y = await fetch(U + '/api/review/gop-y/' + encodeURIComponent(ht), { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://evil.example' }, body: JSON.stringify({ key, noi: 'x' }) }); can(y.status === 403, 'origin lạ phải 403: ' + y.status);
+  await goi('xoa_gop_y', { hanh_trinh: ht, id: g.id });
+});
 await buoc('them_gop_y → sua_gop_y → xoa_gop_y', async () => {
   const g = (await goi('them_gop_y', { key, noi: 'góp ý kiểm', ma_link: ma })).data; gy = g.id; can(gy, JSON.stringify(g));
   const g2 = (await goi('them_gop_y', { key, noi: 'góp ý cho đề xuất', ma_link: ma })).data; gy2 = g2.id;
