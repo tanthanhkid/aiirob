@@ -1,0 +1,49 @@
+{
+ "luc": "2026-10-20 19:20:32",
+ "chuyen": [],
+ "xoa": [
+  {
+   "id": "B-G-26cc6b",
+   "ten": "Bé GĐ",
+   "tep": 3,
+   "con": []
+  },
+  {
+   "id": "B-H-t-2d5a13",
+   "ten": "Bé Hết",
+   "tep": 3,
+   "con": []
+  },
+  {
+   "id": "B-L-5af8aa",
+   "ten": "Bé Lạ",
+   "tep": 3,
+   "con": []
+  },
+  {
+   "id": "be-luat",
+   "ten": "be-luat",
+   "tep": 3,
+   "con": []
+  },
+  {
+   "id": "be-nghiem-thu",
+   "ten": "be-nghiem-thu",
+   "tep": 3,
+   "con": []
+  },
+  {
+   "id": "Demo-33",
+   "ten": "Demo-33",
+   "tep": 3,
+   "con": []
+  },
+  {
+   "id": "ken",
+   "ten": "ken",
+   "tep": 4,
+   "con": []
+  }
+ ],
+ "trang_xoa": []
+}

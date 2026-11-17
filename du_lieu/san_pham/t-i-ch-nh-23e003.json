@@ -1,0 +1,286 @@
+{
+ "ma": "tài chính",
+ "ten": "",
+ "master_prompt": "",
+ "so_nut": 8,
+ "nhom": "EN",
+ "khoi": [],
+ "trang_thai": "nhap",
+ "giaotrinh": {
+  "ten": "Gọi cà phê tại quầy",
+  "ket": "Tuyệt vời lắm, bạn đã hoàn thành xuất sắc bài học hôm nay! Bạn đã có thể tự tin gọi đồ uống bằng tiếng Anh rồi đấy.",
+  "nut": [
+   {
+    "id": "n01",
+    "giai_doan": "S2",
+    "tinh_huong": "Khởi động và gọi một món cà phê cơ bản",
+    "bot": "Chào bạn, khi bước vào quán và muốn gọi một cốc cà phê đơn giản, bạn hãy nói theo mình câu sau nhé. Can I get a coffee? Nào, bạn thử nói đi!",
+    "muc_tieu": "Can I get a coffee?",
+    "chap_nhan": [
+     "I want a coffee, please.",
+     "Can I have a coffee?",
+     "A coffee, please."
+    ],
+    "loi_thuong_gap": [
+     "Quên nối âm giữa get và a thành get-a",
+     "Phát âm sai từ coffee thành co-phi thay vì đuôi fi ngắn"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "can",
+      "nghia": "có thể",
+      "phien_am": "/kæn/"
+     },
+     {
+      "noi_dung": "get",
+      "nghia": "lấy hoặc gọi món",
+      "phien_am": "/ɡet/"
+     },
+     {
+      "noi_dung": "coffee",
+      "nghia": "cà phê",
+      "phien_am": "/ˈkɒfi/"
+     }
+    ]
+   },
+   {
+    "id": "n02",
+    "giai_doan": "S4",
+    "tinh_huong": "Nói rõ loại cà phê đen bạn muốn uống",
+    "bot": "Nhân viên hỏi bạn muốn uống loại cà phê cụ thể nào. Bạn hãy nói câu này với họ nhé: I want a black coffee, please. Mời bạn lặp lại câu này.",
+    "muc_tieu": "I want a black coffee, please.",
+    "chap_nhan": [
+     "A black coffee, please.",
+     "Can I get a black coffee?",
+     "I would like a black coffee, please."
+    ],
+    "loi_thuong_gap": [
+     "Quên âm đuôi k trong từ black",
+     "Quên nói âm z ở cuối từ please"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "want",
+      "nghia": "muốn",
+      "phien_am": "/wɒnt/"
+     },
+     {
+      "noi_dung": "black coffee",
+      "nghia": "cà phê đen",
+      "phien_am": "/blæk ˈkɒfi/"
+     },
+     {
+      "noi_dung": "please",
+      "nghia": "làm ơn hoặc xin vui lòng",
+      "phien_am": "/pliːz/"
+     }
+    ]
+   },
+   {
+    "id": "n03",
+    "giai_doan": "S5",
+    "tinh_huong": "Chọn kích cỡ ly cà phê loại vừa",
+    "bot": "Nhân viên hỏi bạn uống cỡ nào. Bạn hãy trả lời bằng câu sau nhé: I would like a medium size. Bạn nói to rõ cho mình nghe nào.",
+    "muc_tieu": "I would like a medium size.",
+    "chap_nhan": [
+     "A medium size, please.",
+     "Medium size, please.",
+     "I want a medium one."
+    ],
+    "loi_thuong_gap": [
+     "Phát âm sai từ medium thành me-đum",
+     "Quên âm đuôi z trong từ size"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "would like",
+      "nghia": "muốn hoặc muốn dùng",
+      "phien_am": "/wʊd laɪk/"
+     },
+     {
+      "noi_dung": "medium",
+      "nghia": "cỡ vừa",
+      "phien_am": "/ˈmiːdiəm/"
+     },
+     {
+      "noi_dung": "size",
+      "nghia": "kích cỡ",
+      "phien_am": "/saɪz/"
+     }
+    ]
+   },
+   {
+    "id": "n04",
+    "giai_doan": "S5",
+    "tinh_huong": "Yêu cầu cho ít đường vào đồ uống",
+    "bot": "Nếu bạn muốn gọi ít đường hơn bình thường, bạn hãy nói câu này: Less sugar for me, please. Xin mời bạn phát âm thử nhé.",
+    "muc_tieu": "Less sugar for me, please.",
+    "chap_nhan": [
+     "Less sugar, please.",
+     "Not too much sugar, please.",
+     "Little sugar, please."
+    ],
+    "loi_thuong_gap": [
+     "Phát âm sai âm đầu của từ sugar thành âm x nhẹ",
+     "Nuốt mất âm s ở cuối từ less"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "less",
+      "nghia": "ít hơn",
+      "phien_am": "/les/"
+     },
+     {
+      "noi_dung": "sugar",
+      "nghia": "đường",
+      "phien_am": "/ˈʃʊɡər/"
+     },
+     {
+      "noi_dung": "for me",
+      "nghia": "cho tôi",
+      "phien_am": "/fɔːr miː/"
+     }
+    ]
+   },
+   {
+    "id": "n05",
+    "giai_doan": "S5",
+    "tinh_huong": "Hỏi giá tiền của món đồ uống",
+    "bot": "Để hỏi xem món đồ uống của mình có giá bao nhiêu tiền, bạn hãy hỏi nhân viên câu này nhé. How much is it? Bạn hãy thử nói câu này xem sao.",
+    "muc_tieu": "How much is it?",
+    "chap_nhan": [
+     "How much does it cost?",
+     "How much is that?",
+     "How much, please?"
+    ],
+    "loi_thuong_gap": [
+     "Không phát âm rõ âm đuôi ch trong từ much",
+     "Quên nối âm giữa is và it thành is-it"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "how much",
+      "nghia": "bao nhiêu tiền",
+      "phien_am": "/haʊ mʌtʃ/"
+     },
+     {
+      "noi_dung": "is",
+      "nghia": "là",
+      "phien_am": "/ɪz/"
+     },
+     {
+      "noi_dung": "it",
+      "nghia": "nó",
+      "phien_am": "/ɪt/"
+     }
+    ]
+   },
+   {
+    "id": "n06",
+    "giai_doan": "S5",
+    "tinh_huong": "Yêu cầu mang cà phê về chứ không ngồi lại quán",
+    "bot": "Khi nhân viên hỏi bạn uống ở đây hay mang đi, bạn hãy chọn mang đi bằng câu này: To go, please. Mời bạn cùng luyện tập nhé.",
+    "muc_tieu": "To go, please.",
+    "chap_nhan": [
+     "Take away, please.",
+     "For takeaway, please.",
+     "To go, thanks."
+    ],
+    "loi_thuong_gap": [
+     "Phát âm từ go nghe như gô trong tiếng Việt",
+     "Quên nói âm đuôi z của từ please"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "to go",
+      "nghia": "mang đi",
+      "phien_am": "/tə ɡəʊ/"
+     },
+     {
+      "noi_dung": "go",
+      "nghia": "đi",
+      "phien_am": "/ɡəʊ/"
+     },
+     {
+      "noi_dung": "please",
+      "nghia": "làm ơn",
+      "phien_am": "/pliːz/"
+     }
+    ]
+   },
+   {
+    "id": "n07",
+    "giai_doan": "S6",
+    "tinh_huong": "Hỏi nhân viên xem có thể thanh toán bằng thẻ không",
+    "bot": "Khi chuẩn bị trả tiền, bạn muốn hỏi xem quán có nhận thẻ ngân hàng không. Bạn hãy nói câu: Can I pay by card? Mời bạn thử nói nhé.",
+    "muc_tieu": "Can I pay by card?",
+    "chap_nhan": [
+     "Do you take cards?",
+     "Can I use my card?",
+     "May I pay by card?"
+    ],
+    "loi_thuong_gap": [
+     "Bỏ quên âm đuôi d trong từ card",
+     "Phát âm sai nguyên âm a dài trong từ card"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "can",
+      "nghia": "có thể",
+      "phien_am": "/kæn/"
+     },
+     {
+      "noi_dung": "pay",
+      "nghia": "trả tiền hoặc thanh toán",
+      "phien_am": "/peɪ/"
+     },
+     {
+      "noi_dung": "card",
+      "nghia": "thẻ",
+      "phien_am": "/kɑːd/"
+     }
+    ]
+   },
+   {
+    "id": "n08",
+    "giai_doan": "S7",
+    "tinh_huong": "Gọi trọn vẹn một ly cà phê đen cỡ vừa mang đi",
+    "bot": "Bây giờ là thử thách tổng hợp để kiểm tra trí nhớ của bạn. Bạn hãy gọi một cốc cà phê đen cỡ vừa mang đi bằng câu: One medium black coffee to go, please. Bạn hãy tự tin nói thật chuẩn xác nhé!",
+    "muc_tieu": "One medium black coffee to go, please.",
+    "chap_nhan": [
+     "A medium black coffee to go, please.",
+     "Can I get one medium black coffee to go?",
+     "One medium black coffee for takeaway, please."
+    ],
+    "loi_thuong_gap": [
+     "Ngập ngừng và quên thứ tự từ kích cỡ trước loại đồ uống",
+     "Bỏ quên âm k ở từ black khi nói nhanh",
+     "Quên từ nối to trong cụm to go"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "medium",
+      "nghia": "cỡ vừa",
+      "phien_am": "/ˈmiːdiəm/"
+     },
+     {
+      "noi_dung": "black coffee",
+      "nghia": "cà phê đen",
+      "phien_am": "/blæk ˈkɒfi/"
+     },
+     {
+      "noi_dung": "to go",
+      "nghia": "mang đi",
+      "phien_am": "/tə ɡəʊ/"
+     },
+     {
+      "noi_dung": "please",
+      "nghia": "làm ơn",
+      "phien_am": "/pliːz/"
+     }
+    ]
+   }
+  ]
+ },
+ "sua_luc": "2026-09-26 14:10:49"
+}
