@@ -1090,6 +1090,11 @@ def test_cham_cjk_khong_khop_giua_chu():
     assert mcp_hoc.cham("こんにちは", {"muc_tieu": "こんにちは。"})["ket_qua"] == "dung"
     assert mcp_hoc.cham("oh a cat please", {"muc_tieu": "A cat."})["ket_qua"] == "dung"
     assert mcp_hoc.cham("Well, ‘I’m fine’ thank you", {"muc_tieu": "I'm fine"})["ket_qua"] == "dung"
+    assert mcp_hoc.cham("ありがとうございます", {"muc_tieu": "ありがとう"})["ket_qua"] == "dung"
+    assert mcp_hoc.cham("สวัสดีครับ", {"muc_tieu": "สวัสดี"})["ket_qua"] == "dung"
+    assert mcp_hoc.cham("３時です", {"muc_tieu": "3時です"})["ket_qua"] == "dung"        # chữ số toàn khổ (NFKC)
+    import loi_day
+    assert "nhớ tiếng" not in loi_day.goi_y_sai("Je suis cafe", {"muc_tieu": "Je suis café"}, XH_CO)["goi_y"]
 
 
 def test_goi_y_sai_an_chu_so_cua_hoc_vien():

@@ -28,7 +28,7 @@ export default function HocNgay() {
   const yPhanHoi = useRef(0);   // đáy khối lời Rob + phản hồi
   const caoCuon = useRef(0);
   useEffect(() => {
-    if (!kq || d?.buoc?.loai !== "noi") return;
+    if (!kq || ke || d?.buoc?.loai !== "noi") return;     // đúng / bỏ qua ⇒ thẻ câu mẫu đã gỡ, không cuộn theo số đo cũ
     const h = setTimeout(() => {
       const y = Math.max(0, yMau.current - 8, yPhanHoi.current - caoCuon.current + 8);
       cuon.current?.scrollTo({ y, animated: true });

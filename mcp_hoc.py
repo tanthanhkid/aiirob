@@ -152,6 +152,16 @@ TRUONG_NUT = ("id", "tinh_huong", "bot", "muc_tieu", "chap_nhan", "loi_thuong_ga
 
 # ---------------------------------------------------------------- tiện ích
 
+_DUOI_LICH_SU = ("ございます", "ございました", "です", "ます", "ね", "よ", "ครับ", "ค่ะ", "คะ", "นะ", "นะครับ", "นะคะ", "จ้ะ")
+
+
+def _duoi_lich_su(c: str, m: str) -> bool:
+    """Câu mẫu chữ không dấu cách (Nhật, Thái) + đúng một đuôi lịch sự ngay sau, theo ranh giới từ."""
+    if not m or m[-1].isascii():
+        return False
+    return any(f" {m}{d} " in f" {c} " for d in _DUOI_LICH_SU)
+
+
 def cham(noi: str, nut: dict) -> dict:
     """Luật chấm khớp chuỗi (không LLM), cộng điểm gần đúng. NGHIÊM: cùng nghĩa mà khác
     từ khoá là sai; muốn nới một câu thì thêm vào `chap_nhan` của nút."""
@@ -162,8 +172,9 @@ def cham(noi: str, nut: dict) -> dict:
         if not m:
             continue
         ti_le = difflib.SequenceMatcher(None, c, m).ratio()
-        # chứa cả câu mẫu theo RANH GIỚI TỪ (#237: chữ Nhật/CJK không có dấu cách — «はい» không được khớp trong «はいしゃです»)
-        if f" {m} " in f" {c} " or ti_le >= NGUONG:
+        # chứa cả câu mẫu theo RANH GIỚI TỪ (#237: chữ Nhật/Thái không có dấu cách — «はい» không khớp trong «はいしゃです»),
+        # riêng chữ không dấu cách: câu mẫu + đuôi lịch sự («ありがとうございます», «สวัสดีครับ») vẫn là đúng
+        if f" {m} " in f" {c} " or _duoi_lich_su(c, m) or ti_le >= NGUONG:
             return {"ket_qua": "dung", "diem": round(ti_le, 2), "gan_dung": False}
         diem = max(diem, ti_le)
     return {"ket_qua": "sai", "diem": round(diem, 2), "gan_dung": diem >= GAN_DUNG}

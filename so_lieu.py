@@ -42,11 +42,11 @@ def _giu(ch: str) -> bool:
 
 
 def chuan(s: str) -> str:
-    """Chuẩn hoá chữ để chấm khớp chuỗi bài nói: chữ thường rồi NFC, chỉ giữ chữ/số Unicode (Việt, Đức, Nhật, Thái…),
+    """Chuẩn hoá chữ để chấm khớp chuỗi bài nói: chữ thường rồi NFKC (gộp chữ/số toàn khổ của bộ gõ Nhật), chỉ giữ chữ/số Unicode (Việt, Đức, Nhật, Thái…),
     nháy đơn GIỮA từ (I'm; nháy ở mép từ — trích dẫn ‘…’ — bỏ) và dấu cách.
 
     #237: trước đây lọc cứng a–z nên «học khác được không» thành «h c kh c c kh ng»; câu mẫu tiếng Nhật thành rỗng."""
-    t = unicodedata.normalize("NFC", (s or "").lower().replace("’", "'").replace("‘", "'"))
+    t = unicodedata.normalize("NFKC", (s or "").lower().replace("’", "'").replace("‘", "'"))
     t = "".join(ch if _giu(ch) else " " for ch in t)
     return re.sub(r"(?<!\S)'+|'+(?!\S)", " ", t).strip()
 
@@ -188,7 +188,8 @@ def cham_oan(ma: str) -> dict:
             if not vi_sao:
                 continue
             k = _khoa(nut["id"], l["nguoi"])
-            if k in bo or _khoa_cu(nut["id"], l["nguoi"]) in bo:
+            # khoá cũ chỉ tin khi câu toàn ASCII (khoá cũ bỏ mọi chữ có dấu ⇒ «tôi», «tại», «tới» cùng một khoá)
+            if k in bo or (c.isascii() and _khoa_cu(nut["id"], l["nguoi"]) in bo):
                 continue
             m = gom.setdefault(k, {"khoa": k, "nut": nut["id"], "muc_tieu": nut.get("muc_tieu", ""),
                                    "cau": l["nguoi"].strip(), "nhan": l["nhan"], "gan": round(g, 3),

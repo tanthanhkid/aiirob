@@ -94,7 +94,7 @@ def _tu_goc(s: str) -> list[str]:
 
     Tách cùng ranh giới với `ca_tinh.chuan` («fine,thank» → «fine», «thank»); lệch số từ thì dùng nguyên cụm."""
     out = []
-    for p in unicodedata.normalize("NFC", s).split():
+    for p in unicodedata.normalize("NFKC", s).split():
         n = len(_tu(p))
         q = p.replace("’", "'").replace("‘", "'")
         manh = [m.strip("'") for m in "".join(ch if ca_tinh._giu(ch) and ch != " " else " " for ch in q).split() if m.strip("'")]
@@ -143,6 +143,8 @@ def khac_biet(noi: str, mau: str) -> list[tuple[str, list[str], list[str]]]:
 def _goi_y_tu(s: list[str], d: list[str]) -> str:
     """Một từ nói sai một từ đúng: chỉ thêm chỗ khác (đuôi / đầu)."""
     if len(s) != 1 or len(d) != 1 or len(d[0]) < 2:
+        return ""
+    if not (d[0].isascii() and s[0].isascii()):     # chỉ chữ Latin không dấu: «é», dấu Thái… không phải phụ âm cuối
         return ""
     x, y = s[0], d[0]
     if y[-1] not in "aeiouy" and not x.endswith(y[-1]):

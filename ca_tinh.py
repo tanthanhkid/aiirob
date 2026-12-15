@@ -37,11 +37,11 @@ def _giu(ch: str) -> bool:
 
 
 def chuan(s: str) -> str:
-    """Chuẩn hoá chữ để chấm khớp chuỗi bài nói: chữ thường rồi NFC, chỉ giữ chữ/số Unicode (Việt, Đức, Nhật, Thái…),
+    """Chuẩn hoá chữ để chấm khớp chuỗi bài nói: chữ thường rồi NFKC (gộp chữ/số toàn khổ của bộ gõ Nhật), chỉ giữ chữ/số Unicode (Việt, Đức, Nhật, Thái…),
     nháy đơn GIỮA từ (I'm; nháy ở mép từ — trích dẫn ‘…’ — bỏ) và dấu cách.
 
     #237: trước đây lọc cứng a–z nên «học khác được không» thành «h c kh c c kh ng»; câu mẫu tiếng Nhật thành rỗng."""
-    t = unicodedata.normalize("NFC", (s or "").lower().replace("’", "'").replace("‘", "'"))
+    t = unicodedata.normalize("NFKC", (s or "").lower().replace("’", "'").replace("‘", "'"))
     t = "".join(ch if _giu(ch) else " " for ch in t)
     return re.sub(r"(?<!\S)'+|'+(?!\S)", " ", t).strip()
 
