@@ -1,6 +1,6 @@
 // Giọng nói trong trang học (máy chủ giong_noi.py, issue #228): nút loa đọc to một câu (TTS), nút micro ghi câu bé nói rồi trả chữ (STT).
 // Khoá AIVE chỉ ở máy chủ — app gọi /api/m/giong/*. Máy chủ tắt giọng (cauHinh.giongNoi.bat ≠ true) ⇒ hai nút không hiện.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Alert, Pressable, type ViewStyle } from "react-native";
 import {
   createAudioPlayer, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, RecordingPresets, type AudioPlayer,
@@ -16,8 +16,15 @@ export function useGiongBat() {
   return usePhien().cauHinh?.giongNoi?.bat === true;
 }
 
+// Đang ghi âm ở đâu đó trên màn ⇒ khoá nút loa (đổi chế độ âm thanh giữa chừng làm hỏng bản ghi, micro thu luôn tiếng loa).
+let dangGhi = false;
+const ngheGhi = new Set<() => void>();
+const datDangGhi = (v: boolean) => { dangGhi = v; ngheGhi.forEach((f) => f()); };
+const useDangGhi = () => useSyncExternalStore((f) => { ngheGhi.add(f); return () => { ngheGhi.delete(f); }; }, () => dangGhi, () => dangGhi);
+
 let trinhPhat: AudioPlayer | null = null;
 const phat = async (url: string) => {
+  if (dangGhi) return;
   await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
   if (!trinhPhat) trinhPhat = createAudioPlayer(null);
   trinhPhat.replace({ uri: url });
@@ -26,16 +33,17 @@ const phat = async (url: string) => {
 
 const baoLoi = (e: unknown) => Alert.alert("Chưa dùng được giọng nói", e instanceof LoiApi ? e.message : "Thử lại sau ít phút nhé.");
 
-/** Nút loa nhỏ: đọc to `chu`. */
-export function NutNghe({ chu, nhan = "Nghe đọc" }: { chu: string; nhan?: string }) {
+/** Nút loa nhỏ: đọc to `chu` (máy chủ tự bỏ tên thật của con `conId` khỏi câu trước khi gửi nhà cung cấp giọng). */
+export function NutNghe({ chu, conId, nhan = "Nghe đọc" }: { chu: string; conId: string; nhan?: string }) {
   const bat = useGiongBat();
+  const ghiDang = useDangGhi();
   const [dang, setDang] = useState(false);
   if (!bat || !chu.trim()) return null;
   const bam = async () => {
-    if (dang) return;
+    if (dang || dangGhi) return;
     setDang(true);
     try {
-      const r = await goi<{ url: string; cache: boolean }>("giong/doc", { chu });
+      const r = await goi<{ url: string; cache: boolean }>("giong/doc", { chu, conId });
       await phat(r.url);
     } catch (e) {
       baoLoi(e);
@@ -44,8 +52,9 @@ export function NutNghe({ chu, nhan = "Nghe đọc" }: { chu: string; nhan?: str
     }
   };
   return (
-    <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={nhan} hitSlop={8} disabled={dang}
-      style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, minWidth: 44, paddingHorizontal: 8,
+    <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={nhan} hitSlop={8} disabled={dang || ghiDang}
+      accessibilityState={{ disabled: dang || ghiDang }}
+      style={({ pressed }) => [ghiDang && { opacity: 0.4 }, { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, minWidth: 44, paddingHorizontal: 8,
         borderRadius: 999, backgroundColor: M.chinhSoft, alignSelf: "flex-start", justifyContent: "center" }, pressed && { opacity: 0.7 }]}>
       {dang ? <ActivityIndicator color={M.chinhDam} /> : <Icon ten="loa" mau={M.chinhDam} co={20} />}
       <Chu kieu="sb" co={14} mau={M.chinhDam}>{nhan}</Chu>
@@ -78,7 +87,7 @@ function NutNoiBat({ ngonNgu, xong, tat, style }: PropNoi) {
   useEffect(() => () => {
     if (hen.current) clearTimeout(hen.current);
     // hook useAudioRecorder có thể đã giải phóng bộ ghi trước cleanup này ⇒ stop() có thể ném lỗi đồng bộ
-    if (phaRef.current === "ghi") { try { ghi.stop()?.catch(() => {}); } catch { /* đã giải phóng */ } }
+    if (phaRef.current === "ghi") { datDangGhi(false); try { ghi.stop()?.catch(() => {}); } catch { /* đã giải phóng */ } }
   }, [ghi]);
 
   const dung = async () => {
@@ -86,7 +95,7 @@ function NutNoiBat({ ngonNgu, xong, tat, style }: PropNoi) {
     if (phaRef.current !== "ghi") return;
     setPha("gui");
     try {
-      await ghi.stop();
+      try { await ghi.stop(); } finally { datDangGhi(false); }
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
       const uri = ghi.uri;
       if (!uri) throw new LoiApi("thieu_am", "Chưa nghe thấy gì — bấm micro rồi nói nhé.", 400);
@@ -108,12 +117,15 @@ function NutNoiBat({ ngonNgu, xong, tat, style }: PropNoi) {
         Alert.alert("Cần quyền micro", "Mở Cài đặt → AiiRob → bật Micro để con trả lời bằng giọng nói.");
         return;
       }
+      trinhPhat?.pause();
+      datDangGhi(true);
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
       await ghi.prepareToRecordAsync();
       ghi.record();
       setPha("ghi");
       hen.current = setTimeout(() => { dung(); }, NOI_TOI_DA_MS);
     } catch (e) {
+      datDangGhi(false);
       setPha("nghi");
       baoLoi(e);
     }

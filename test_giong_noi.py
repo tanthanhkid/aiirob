@@ -21,6 +21,7 @@ def _env(monkeypatch):
     def cam(*a, **k):
         raise AssertionError("test không được gọi mạng thật")
     monkeypatch.setattr(gn.httpx, "post", cam)
+    _CON.clear()                                   # token có thể trùng giữa các test (cùng BI_MAT, cùng giây) — hồ sơ con thì không
 
 
 def _bat(monkeypatch, **env):
@@ -54,6 +55,18 @@ def _gia_stt(monkeypatch, tra="I'd like a window seat, please."):
     return goi
 
 
+_CON: dict = {}
+
+
+def _doc(c, tok, chu, con=None):
+    """POST giong/doc kèm conId (bắt buộc) — mỗi token một hồ sơ con «Na» tạo lần đầu."""
+    if con is None:
+        if tok not in _CON:
+            _CON[tok] = c.post("/api/m/con", json={"ten": "Na"}, headers=_h(tok)).json()["moi"][0]["id"]
+        con = _CON[tok]
+    return c.post("/api/m/giong/doc", json={"chu": chu, "conId": con}, headers=_h(tok))
+
+
 def _am(c, tok, du_lieu=b"\x00\x00\x00\x18ftypM4A ", loai="audio/mp4", nn=None):
     q = f"?ngonNgu={nn}" if nn else ""
     return c.post(f"/api/m/giong/nghe{q}", content=du_lieu, headers={**_h(tok), "content-type": loai})
@@ -69,7 +82,7 @@ def test_thieu_khoa_hoac_co_tat_thi_tat_va_khong_goi_aive(ung_dung, monkeypatch,
     with _tc(ung_dung) as c:
         assert c.get("/api/m/cau-hinh").json()["giongNoi"] == {"bat": False}
         tok = _dk(c)["token"]
-        r = c.post("/api/m/giong/doc", json={"chu": "Xin chào"}, headers=_h(tok))
+        r = _doc(c, tok, "Xin chào")
         assert r.status_code == 503 and r.json()["error"] == "giong_noi_tat"
         r = _am(c, tok)
         assert r.status_code == 503 and r.json()["error"] == "giong_noi_tat"
@@ -100,16 +113,16 @@ def test_doc_sinh_mot_lan_roi_lay_cache_va_phat_mp3(ung_dung, monkeypatch):
     tts = _gia_tts(monkeypatch)
     with _tc(ung_dung) as c:
         tok = _dk(c)["token"]
-        r = c.post("/api/m/giong/doc", json={"chu": "  I'd like a   window seat, please. "}, headers=_h(tok))
+        r = _doc(c, tok, "  I'd like a   window seat, please. ")
         assert r.status_code == 200, r.text
         d = r.json()
         assert d["cache"] is False and d["url"].endswith(".mp3") and KHOA not in r.text
         # cùng câu (khác khoảng trắng) ⇒ cache: không gọi AIVE, không trừ lượt (trần 1 lượt/ngày vẫn qua)
-        r2 = c.post("/api/m/giong/doc", json={"chu": "I'd like a window seat, please."}, headers=_h(tok))
+        r2 = _doc(c, tok, "I'd like a window seat, please.")
         assert r2.status_code == 200 and r2.json() == {**d, "cache": True}
         # gia đình khác đọc cùng câu cũng lấy cache
         tok2 = _dk(c, ten="Anh Bình", dn="binh@gmail.com")["token"]
-        assert c.post("/api/m/giong/doc", json={"chu": "I'd like a window seat, please."}, headers=_h(tok2)).json()["cache"] is True
+        assert _doc(c, tok2, "I'd like a window seat, please.").json()["cache"] is True
         duong = d["url"].split("hoc.example.test", 1)[-1] if "hoc.example.test" in d["url"] else d["url"][d["url"].index("/api/m/"):]
         a = c.get(duong)
         assert a.status_code == 200 and a.headers["content-type"] == "audio/mpeg" and a.content == MP3
@@ -129,11 +142,11 @@ def test_chan_cau_rong_va_qua_dai(ung_dung, monkeypatch):
     tts = _gia_tts(monkeypatch)
     with _tc(ung_dung) as c:
         tok = _dk(c)["token"]
-        r = c.post("/api/m/giong/doc", json={"chu": "x" * 21}, headers=_h(tok))
+        r = _doc(c, tok, "x" * 21)
         assert r.status_code == 400 and r.json()["error"] == "chu_qua_dai"
-        r = c.post("/api/m/giong/doc", json={"chu": "   "}, headers=_h(tok))
+        r = _doc(c, tok, "   ")
         assert r.status_code == 400 and r.json()["error"] == "thieu_chu"
-        assert c.post("/api/m/giong/doc", json={"chu": "x" * 20}, headers=_h(tok)).status_code == 200
+        assert _doc(c, tok, "x" * 20).status_code == 200
     assert tts == ["x" * 20]
 
 
@@ -143,11 +156,11 @@ def test_het_luot_doc_ngay_thi_429_va_tach_theo_gia_dinh(ung_dung, monkeypatch):
     with _tc(ung_dung) as c:
         tok = _dk(c)["token"]
         for i in range(2):
-            assert c.post("/api/m/giong/doc", json={"chu": f"câu {i}"}, headers=_h(tok)).status_code == 200
-        r = c.post("/api/m/giong/doc", json={"chu": "câu 3"}, headers=_h(tok))
+            assert _doc(c, tok, f"câu {i}").status_code == 200
+        r = _doc(c, tok, "câu 3")
         assert r.status_code == 429 and r.json()["error"] == "het_luot"
         tok2 = _dk(c, ten="Anh Bình", dn="binh@gmail.com")["token"]
-        assert c.post("/api/m/giong/doc", json={"chu": "câu 3"}, headers=_h(tok2)).status_code == 200
+        assert _doc(c, tok2, "câu 3").status_code == 200
     assert len(tts) == 3
 
 
@@ -157,14 +170,11 @@ def test_aive_hong_tra_lai_luot_va_khong_cache(ung_dung, monkeypatch):
     with _tc(ung_dung) as c:
         tok = _dk(c)["token"]
         hv = c.get("/api/m/toi", headers=_h(tok)).json()["ph"]["id"]
-        r = c.post("/api/m/giong/doc", json={"chu": "Xin chào"}, headers=_h(tok))
+        r = _doc(c, tok, "Xin chào")
         assert r.status_code == 502 and r.json()["error"] == "aive_loi" and KHOA not in r.text
         assert gn.da_dung("doc", hv) == 0
-        _gia_tts(monkeypatch, tra=b"<html>khong phai mp3</html>")
-        assert c.post("/api/m/giong/doc", json={"chu": "Xin chào"}, headers=_h(tok)).status_code == 502
-        assert gn.da_dung("doc", hv) == 0
         tts = _gia_tts(monkeypatch)
-        r = c.post("/api/m/giong/doc", json={"chu": "Xin chào"}, headers=_h(tok))
+        r = _doc(c, tok, "Xin chào")
         assert r.status_code == 200 and r.json()["cache"] is False and tts == ["Xin chào"]
 
 
@@ -238,9 +248,9 @@ def test_tran_tong_he_thong_chan_nhieu_tai_khoan(ung_dung, monkeypatch):
     tts, stt = _gia_tts(monkeypatch), _gia_stt(monkeypatch)
     with _tc(ung_dung) as c:
         toks = [_dk(c, ten=f"PH {i}", dn=f"ph{i}@gmail.com")["token"] for i in range(3)]
-        assert c.post("/api/m/giong/doc", json={"chu": "a"}, headers=_h(toks[0])).status_code == 200
-        assert c.post("/api/m/giong/doc", json={"chu": "b"}, headers=_h(toks[1])).status_code == 200
-        r = c.post("/api/m/giong/doc", json={"chu": "c"}, headers=_h(toks[2]))
+        assert _doc(c, toks[0], "a").status_code == 200
+        assert _doc(c, toks[1], "b").status_code == 200
+        r = _doc(c, toks[2], "c")
         assert r.status_code == 429 and r.json()["error"] == "het_luot"
         hv2 = c.get("/api/m/toi", headers=_h(toks[2])).json()["ph"]["id"]
         assert gn.da_dung("doc", hv2) == 0                 # lượt gia đình được trả lại khi trần tổng chặn
@@ -255,7 +265,7 @@ def test_ten_tep_khong_tinh_duoc_tu_cau(ung_dung, monkeypatch):
     _gia_tts(monkeypatch)
     with _tc(ung_dung) as c:
         tok = _dk(c)["token"]
-        url = c.post("/api/m/giong/doc", json={"chu": "Chào An"}, headers=_h(tok)).json()["url"]
+        url = _doc(c, tok, "Chào An").json()["url"]
     assert hashlib.sha256("T1|Chào An".encode()).hexdigest() not in url
 
 
@@ -264,7 +274,7 @@ def test_am_ho_tro_range_va_head(ung_dung, monkeypatch):
     _gia_tts(monkeypatch)
     with _tc(ung_dung) as c:
         tok = _dk(c)["token"]
-        url = c.post("/api/m/giong/doc", json={"chu": "Xin chào"}, headers=_h(tok)).json()["url"]
+        url = _doc(c, tok, "Xin chào").json()["url"]
         duong = url[url.index("/api/m/"):]
         r = c.get(duong, headers={"Range": "bytes=0-1"})
         assert r.status_code == 206 and r.content == MP3[:2] and r.headers["content-range"] == f"bytes 0-1/{len(MP3)}"
@@ -285,3 +295,35 @@ def test_nghe_mime_audio_la_van_nhan_thanh_m4a(ung_dung, monkeypatch):
         tok = _dk(c)["token"]
         assert _am(c, tok, loai="audio/mp4a-latm").status_code == 200
     assert stt[0][1] == "m4a"
+
+
+def test_bo_ten_that_cua_con_o_may_chu_va_chan_con_nha_khac(ung_dung, monkeypatch):
+    _bat(monkeypatch)
+    tts = _gia_tts(monkeypatch)
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        cid = c.post("/api/m/con", json={"ten": "Nguyễn Văn An"}, headers=_h(tok)).json()["moi"][0]["id"]
+        assert _doc(c, tok, "Giỏi lắm An! Nguyễn Văn An học tốt. Anh ơi.", cid).status_code == 200
+        tok2 = _dk(c, ten="Anh Bình", dn="binh@gmail.com")["token"]
+        assert _doc(c, tok2, "Xin chào", cid).status_code == 404          # con nhà khác
+        assert c.post("/api/m/giong/doc", json={"chu": "Xin chào"}, headers=_h(tok2)).status_code == 404   # thiếu conId
+    assert tts == ["Giỏi lắm con! con học tốt. Anh ơi."]
+
+
+def test_tran_ip_chan_nhieu_tai_khoan_cung_mang(ung_dung, monkeypatch):
+    _bat(monkeypatch, GIONG_NOI_DOC_IP_NGAY=1)
+    _gia_tts(monkeypatch)
+    with _tc(ung_dung) as c:
+        t1, t2 = _dk(c)["token"], _dk(c, ten="Anh Bình", dn="binh@gmail.com")["token"]
+        assert _doc(c, t1, "a").status_code == 200
+        r = _doc(c, t2, "b")
+        assert r.status_code == 429 and r.json()["error"] == "het_luot"
+
+
+def test_aive_200_nhung_hong_thi_van_tinh_luot(ung_dung, monkeypatch):
+    _bat(monkeypatch, GIONG_NOI_DOC_NGAY=1)
+    _gia_tts(monkeypatch, tra=b"RIFF....WAVE")
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        assert _doc(c, tok, "Xin chào").status_code == 502
+        assert _doc(c, tok, "Xin chào").status_code == 429

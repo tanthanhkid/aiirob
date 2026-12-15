@@ -393,13 +393,15 @@ async def _giong(req: Request, ai: dict, p: list[str]) -> JSONResponse:
     try:
         if p == ["giong", "doc"] and req.method == "POST":
             b = await _body(req)
-            r = await asyncio.to_thread(gn.doc, ai["hv"], _s(b, "chu"))
+            # conId bắt buộc: máy chủ tự bỏ tên thật của con khỏi câu trước khi gửi AIVE (con nhà khác = 404)
+            con = _con_cua(_s(b, "conId"))
+            r = await asyncio.to_thread(gn.doc, ai["hv"], _s(b, "chu"), con, oauth.ip_cua(req))
             return _json({"url": f"{oauth.goc()}/api/m/giong/am/{r['hash']}.mp3", "cache": r["cache"]})
         if p == ["giong", "nghe"] and req.method == "POST":
             gn._kiem_bat()                       # tắt thì khỏi đọc thân
             du_lieu = await _than_am(req, gn.TOI_DA_AM)
             return _json(await asyncio.to_thread(gn.nghe, ai["hv"], du_lieu, req.headers.get("content-type", ""),
-                                                 req.query_params.get("ngonNgu") or "vi"))
+                                                 req.query_params.get("ngonNgu") or "vi", oauth.ip_cua(req)))
     except gn.LoiGiong as e:
         raise Loi(e.ma, e.thong_diep, e.http) from None
     raise Loi("khong_co_duong", "Không có đường này", 404)

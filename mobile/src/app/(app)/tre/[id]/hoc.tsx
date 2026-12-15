@@ -141,8 +141,7 @@ export default function HocNgay() {
         {/* mascot + lời Rob */}
         <Canh key={lv} canh={kq ? undefined : "canh-hoc"} tuThe={lv}
           tieu={kq ? (kq.dung ? "Đúng rồi!" : "Gần được rồi!") : ke ? "Giỏi lắm!" : "Rob nè!"} loi={loiRob(d, buoc, kq, ke)}>
-          {/* không gửi tên thật của con sang nhà cung cấp giọng (như gia_su.py) — đọc «con» thay tên */}
-          {coGiong ? <NutNghe chu={boTen(loiRob(d, buoc, kq, ke), d.con.ten)} nhan="Nghe Rob nói" /> : null}
+          {coGiong ? <NutNghe chu={loiRob(d, buoc, kq, ke)} conId={d.con.id} nhan="Nghe Rob nói" /> : null}
         </Canh>
 
         <BaoLoi loi={loiGui} matMang={mmGui} />
@@ -151,8 +150,8 @@ export default function HocNgay() {
         {maGui === "het_han" ? <Nut loai="vien" chu="Xem gói học" bam={() => router.push("/goi")} /> : null}
         {kq ? <PhanHoi kq={kq} /> : null}
 
-        {!ke && buoc?.loai === "noi" ? <BaiNoi b={buoc} /> : null}
-        {!ke && buoc?.loai === "kien_thuc" ? <BaiKienThuc b={buoc} gui={(traLoi, ck) => gui({ checkpointId: ck, traLoi })} dangChay={dangChay} /> : null}
+        {!ke && buoc?.loai === "noi" ? <BaiNoi b={buoc} conId={d.con.id} /> : null}
+        {!ke && buoc?.loai === "kien_thuc" ? <BaiKienThuc b={buoc} conId={d.con.id} gui={(traLoi, ck) => gui({ checkpointId: ck, traLoi })} dangChay={dangChay} /> : null}
         {!ke && buoc?.loai === "goi" ? (
           <The style={{ paddingVertical: 16, gap: 12 }}>
             <Chu kieu="b" co={20}>{buoc.ten}</Chu>
@@ -181,8 +180,6 @@ export default function HocNgay() {
     </KeyboardAvoidingView>
   );
 }
-
-const boTen = (cau: string, ten: string) => (ten.trim() ? cau.split(ten.trim()).join("con") : cau);
 
 function loiRob(d: Hoc, b: Buoc | null, kq: KetQua | null, ke: KetQua | null): string {
   if (ke?.xongKhoa) return "Con học xong cả khoá rồi! Rob tự hào lắm.";
@@ -229,7 +226,7 @@ function PhanHoi({ kq }: { kq: KetQua }) {
   );
 }
 
-function BaiNoi({ b }: { b: BuocNoi }) {
+function BaiNoi({ b, conId }: { b: BuocNoi; conId: string }) {
   return (
     <The style={{ paddingVertical: 16, gap: 12 }}>
       {b.tenGiaiDoan ? <Nhan chu={b.tenGiaiDoan} loai="xam" /> : null}
@@ -238,7 +235,7 @@ function BaiNoi({ b }: { b: BuocNoi }) {
         <View style={{ backgroundColor: M.chinhSoft, borderRadius: 12, padding: 12, gap: 4 }}>
           <Chu co={12} mau={M.chinhDam}>Câu mẫu</Chu>
           <Chu kieu="b" co={20} mau={M.chu} style={{ lineHeight: 28 }}>{b.mauCau}</Chu>
-          <NutNghe chu={b.mauCau} nhan="Nghe câu mẫu" />
+          <NutNghe chu={b.mauCau} conId={conId} nhan="Nghe câu mẫu" />
         </View>
       ) : null}
       {b.tuMoi.length ? (
@@ -253,7 +250,7 @@ function BaiNoi({ b }: { b: BuocNoi }) {
   );
 }
 
-function BaiKienThuc({ b, gui, dangChay }: { b: BuocKienThuc; gui: (traLoi: unknown, ck: string) => void; dangChay: boolean }) {
+function BaiKienThuc({ b, conId, gui, dangChay }: { b: BuocKienThuc; conId: string; gui: (traLoi: unknown, ck: string) => void; dangChay: boolean }) {
   const can = b.diemKiem.filter((x) => !x.daDat);
   const dat = b.diemKiem.length - can.length;
   const [moKt, setMoKt] = useState(dat === 0);
@@ -276,7 +273,7 @@ function BaiKienThuc({ b, gui, dangChay }: { b: BuocKienThuc; gui: (traLoi: unkn
       <Chu kieu="sb" co={14} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>Bài tập · xong {dat}/{b.diemKiem.length}</Chu>
       {can.slice(0, 1).map((x) => (
         <The key={x.id} style={{ paddingVertical: 16, gap: 8 }}>
-          <NutNghe chu={x.de} nhan="Nghe đề" />
+          <NutNghe chu={x.de} conId={conId} nhan="Nghe đề" />
           <DiemKiemO dk={x} dangChay={dangChay} gui={(t) => gui(t, x.id)} />
         </The>
       ))}
