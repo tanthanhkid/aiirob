@@ -7,7 +7,7 @@ import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { goi, type Buoc, type BuocKienThuc, type BuocNoi, type Hoc, type KetQua } from "@/lib/api";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
-import { docNgay, NutNghe, NutNoi, ngonNguCua, useGiongBat } from "@/lib/giong";
+import { docNgay, huyDocNgay, NutNghe, NutNoi, ngonNguCua, useGiongBat } from "@/lib/giong";
 import { khiVui } from "@/lib/ho-tro";
 import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, The, useDemLen, useLam, LoiThuLai, useTai, type LinhVat, moc } from "@/lib/ui";
 
@@ -21,15 +21,21 @@ export default function HocNgay() {
   const [chu, setChu] = useState("");
   const { lam, loi: loiGui, matMang: mmGui, ma: maGui, dangChay, setLoi } = useLam();
   const coGiong = useGiongBat();
-  // #238: trả lời xong ở bước luyện nói ⇒ cuộn để ĐẦU thẻ câu mẫu nằm đầu màn: câu mẫu, lời Rob và phản hồi (ngay dưới)
-  // cùng trong tầm nhìn, không cuộn xuống đáy làm khuất câu mẫu khi con cần nói lại.
+  // #238: trả lời xong ở bước luyện nói ⇒ cuộn để thấy cả ĐẦU thẻ câu mẫu lẫn ĐÁY phản hồi; màn thấp không đủ chỗ
+  // cho cả hai thì ưu tiên phản hồi (lời Rob + «Nghe lại câu mẫu»). Không cuộn thẳng xuống đáy làm khuất câu mẫu.
   const cuon = useRef<ComponentRef<typeof ScrollView>>(null);
-  const yMau = useRef(0);
+  const yMau = useRef(0);       // đỉnh thẻ câu mẫu trong vùng cuộn
+  const yPhanHoi = useRef(0);   // đáy khối lời Rob + phản hồi
+  const caoCuon = useRef(0);
   useEffect(() => {
     if (!kq || d?.buoc?.loai !== "noi") return;
-    const h = setTimeout(() => cuon.current?.scrollTo({ y: Math.max(0, yMau.current - 8), animated: true }), 120);
+    const h = setTimeout(() => {
+      const y = Math.max(0, yMau.current - 8, yPhanHoi.current - caoCuon.current + 8);
+      cuon.current?.scrollTo({ y, animated: true });
+    }, 200);                     // chờ khối phản hồi dựng xong (onLayout) mới đo
     return () => clearTimeout(h);
   }, [kq]); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ chạy khi có kết quả mới
+  useEffect(() => huyDocNgay, []);   // rời màn ⇒ bỏ lượt Rob đọc lại câu mẫu đang chờ mạng
 
   const buoc = d?.buoc ?? null;
   const gui = (body: Record<string, unknown>) => lam(async () => {
@@ -138,7 +144,7 @@ export default function HocNgay() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}>
       <Stack.Screen options={{ title: tieu }} />
-      <Man tai={tai} dangTai={dangTai} day={day} cuonRef={cuon}>
+      <Man tai={tai} dangTai={dangTai} day={day} cuonRef={cuon} doCaoCuon={(h) => { caoCuon.current = h; }}>
         {/* đầu: khoá, tiến độ, điểm thưởng */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <View style={{ flex: 1, gap: 4 }}>
@@ -173,6 +179,7 @@ export default function HocNgay() {
         {maGui === "lech_buoc" ? <Nut loai="vien" chu="Mở lại bài" bam={() => { setLoi(null); setKq(null); setKe(null); tai(); }} /> : null}
         {maGui === "het_han" ? <Nut loai="vien" chu="Xem gói học" bam={() => router.push("/goi")} /> : null}
         {kq ? <PhanHoi kq={kq} /> : null}
+        {laNoi ? <View onLayout={(e) => { yPhanHoi.current = e.nativeEvent.layout.y; }} /> : null}
 
         {!ke && buoc?.loai === "kien_thuc" ? <BaiKienThuc b={buoc} conId={d.con.id} gui={(traLoi, ck) => gui({ checkpointId: ck, traLoi })} dangChay={dangChay} /> : null}
         {!ke && buoc?.loai === "goi" ? (

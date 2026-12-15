@@ -1089,3 +1089,10 @@ def test_cham_cjk_khong_khop_giua_chu():
     assert mcp_hoc.cham("はい。", {"muc_tieu": "はい"})["ket_qua"] == "dung"
     assert mcp_hoc.cham("こんにちは", {"muc_tieu": "こんにちは。"})["ket_qua"] == "dung"
     assert mcp_hoc.cham("oh a cat please", {"muc_tieu": "A cat."})["ket_qua"] == "dung"
+    assert mcp_hoc.cham("Well, ‘I’m fine’ thank you", {"muc_tieu": "I'm fine"})["ket_qua"] == "dung"
+
+
+def test_goi_y_sai_an_chu_so_cua_hoc_vien():
+    import loi_day
+    g = loi_day.goi_y_sai("I live at 12 Le Loi street", {"muc_tieu": "I live in Hanoi."}, XH_CO)["goi_y"]
+    assert "12" not in g and "…" in g

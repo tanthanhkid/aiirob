@@ -158,3 +158,10 @@ def test_chuan_giu_chu_unicode():
     assert ca_tinh.chuan("Học khác được không?") == "học khác được không"
     assert ca_tinh.chuan(unicodedata.normalize("NFD", "được")) == "được"
     assert ca_tinh.chuan("Grüße_こんにちは。") == "grüße こんにちは"
+
+
+def test_chuan_giu_dau_ket_hop_va_bo_nhay_mep():
+    """Review #239: Thái/Hindi giữ dấu kết hợp (không cắt từ); nháy ở mép từ (trích dẫn) bỏ, nháy giữa từ giữ."""
+    assert ca_tinh.chuan("สวัสดีครับ") == "สวัสดีครับ"
+    assert ca_tinh.chuan("नमस्ते") == "नमस्ते"
+    assert ca_tinh.chuan("Well, ‘I’m fine’ thanks") == "well   i'm fine  thanks"

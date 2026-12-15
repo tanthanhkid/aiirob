@@ -29,13 +29,17 @@ export function useGiongBat() {
 // Đang ghi âm ở đâu đó trên màn ⇒ khoá nút loa (đổi chế độ âm thanh giữa chừng làm hỏng bản ghi, micro thu luôn tiếng loa).
 let dangGhi = false;
 const ngheGhi = new Set<() => void>();
-const datDangGhi = (v: boolean) => { dangGhi = v; ngheGhi.forEach((f) => f()); };
+// Lượt đọc tự động (`docNgay`): bắt đầu ghi âm / rời màn ⇒ tăng số lượt, lượt đọc đang chờ mạng bị bỏ.
+let luotDoc = 0;
+export const huyDocNgay = () => { luotDoc += 1; };
+const datDangGhi = (v: boolean) => { if (v) luotDoc += 1; dangGhi = v; ngheGhi.forEach((f) => f()); };
 const useDangGhi = () => useSyncExternalStore((f) => { ngheGhi.add(f); return () => { ngheGhi.delete(f); }; }, () => dangGhi, () => dangGhi);
 
 let trinhPhat: AudioPlayer | null = null;
 const phat = async (url: string) => {
   if (dangGhi) return;
   await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
+  if (dangGhi) return;                 // micro vừa bật trong lúc chờ đổi chế độ âm thanh ⇒ không phát (micro thu tiếng loa)
   if (!trinhPhat) trinhPhat = createAudioPlayer(null);
   trinhPhat.replace({ uri: url });
   trinhPhat.play();
@@ -45,8 +49,10 @@ const phat = async (url: string) => {
  *  Lỗi mạng / máy chủ tắt giọng thì im lặng: đây là phần thêm, nút loa vẫn còn để con bấm nghe lại. */
 export const docNgay = async (conId: string, nguon: "rob" | "mau" | "de", checkpointId?: string) => {
   if (dangGhi) return;
+  const luot = ++luotDoc;
   try {
     const r = await goi<{ url: string; cache: boolean }>("giong/doc", { conId, nguon, checkpointId });
+    if (luot !== luotDoc) return;      // con đã bấm Nói / rời màn trong lúc chờ máy chủ
     await phat(r.url);
   } catch {
     /* im lặng */

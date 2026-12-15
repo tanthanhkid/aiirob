@@ -31,11 +31,19 @@ RUBRIC_MAC_DINH = {
 }
 
 
+def _giu(ch: str) -> bool:
+    """Ký tự giữ khi chuẩn hoá: chữ/số mọi bảng chữ + dấu kết hợp (Thái, Hindi: nhóm M*) + nháy đơn + dấu cách."""
+    return ch.isalnum() or ch in "' " or unicodedata.category(ch)[0] == "M"
+
+
 def chuan(s: str) -> str:
-    """Chuẩn hoá chữ để chấm khớp chuỗi bài nói: NFC, chữ thường, chỉ giữ chữ/số Unicode (Việt, Đức, Nhật…), ' và dấu cách.
+    """Chuẩn hoá chữ để chấm khớp chuỗi bài nói: chữ thường rồi NFC, chỉ giữ chữ/số Unicode (Việt, Đức, Nhật, Thái…),
+    nháy đơn GIỮA từ (I'm; nháy ở mép từ — trích dẫn ‘…’ — bỏ) và dấu cách.
 
     #237: trước đây lọc cứng a–z nên «học khác được không» thành «h c kh c c kh ng»; câu mẫu tiếng Nhật thành rỗng."""
-    return re.sub(r"[^\w' ]+|_", " ", unicodedata.normalize("NFC", s).lower().replace("’", "'")).strip()
+    t = unicodedata.normalize("NFC", (s or "").lower().replace("’", "'").replace("‘", "'"))
+    t = "".join(ch if _giu(ch) else " " for ch in t)
+    return re.sub(r"(?<!\S)'+|'+(?!\S)", " ", t).strip()
 
 
 def hoa(s: str) -> str:

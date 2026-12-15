@@ -96,7 +96,8 @@ def _tu_goc(s: str) -> list[str]:
     out = []
     for p in unicodedata.normalize("NFC", s).split():
         n = len(_tu(p))
-        manh = [m for m in re.split(r"[^\w']+|_", p.replace("’", "'")) if m.strip("'")]
+        q = p.replace("’", "'").replace("‘", "'")
+        manh = [m.strip("'") for m in "".join(ch if ca_tinh._giu(ch) and ch != " " else " " for ch in q).split() if m.strip("'")]
         if len(manh) == n:
             out += manh
         else:
@@ -118,6 +119,11 @@ def _hien(s: list[str], g: list[str], d: list[str], gop: bool = True) -> str:
             return " ".join(ra)
         i += 1
     return " ".join(d)
+
+
+def _an_so(s: str) -> str:
+    """Từ học viên có chữ số (số nhà, số điện thoại…) ⇒ «…» — không nhắc lại thông tin cá nhân (LUẬT AN TOÀN)."""
+    return " ".join("…" if any(c.isdigit() for c in w) else w for w in s.split())
 
 
 def khac_biet(noi: str, mau: str) -> list[tuple[str, list[str], list[str]]]:
@@ -165,7 +171,7 @@ def goi_y_sai(noi: str, nut: dict, xh: dict) -> dict:
     else:
         phan = []
         for loai, s, d in kb[:2]:
-            ss, dd = _hien(noi_s, noi_g, s, gop=False), _hien(mau_s, mau_g, d)
+            ss, dd = _an_so(_hien(noi_s, noi_g, s, gop=False)), _hien(mau_s, mau_g, d)
             if loai == "sai":
                 phan.append(f"{H} nói «{ss}», câu đúng là «{dd}»{_goi_y_tu(s, d)}")
             elif loai == "thieu":

@@ -194,7 +194,7 @@ export function Chu({ children, kieu = "r", co = 16, mau = M.chu, style }: { chi
 
 /** Khung một màn: tiêu đề + mascot, nội dung cuộn, kéo xuống để tải lại, nút chính dính đáy. */
 export function Man({
-  tieu, phu, lv, canh, children, day, tai, dangTai, khongCuon, tren, nenMem, noi, cuonRef,
+  tieu, phu, lv, canh, children, day, tai, dangTai, khongCuon, tren, nenMem, noi, cuonRef, doCaoCuon,
 }: {
   tieu?: string; phu?: string; lv?: LinhVat;
   /** Ảnh cảnh Gemini `canh-*` của màn (docs/ANH-GEMINI-CANH.md); chưa có ảnh thì dùng tư thế `lv`. */
@@ -205,6 +205,8 @@ export function Man({
   noi?: ReactNode;
   /** Ref của vùng cuộn — màn tự cuộn tới một khối (vd. câu mẫu + phản hồi sau khi trả lời, #238). */
   cuonRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
+  /** Chiều cao vùng cuộn đang thấy (đổi khi bàn phím mở/đóng) — để màn tính vị trí cuộn. */
+  doCaoCuon?: (h: number) => void;
 }) {
   const dau = tieu ? (lv || canh ? <Canh canh={canh} tuThe={lv} tieu={tieu} loi={phu} /> : (
     <View style={s.dau}>
@@ -220,7 +222,7 @@ export function Man({
       {khongCuon ? (
         <View style={[s.than, { flex: 1 }]}>{dau}{children}</View>
       ) : (
-        <ScrollView ref={cuonRef} contentContainerStyle={s.than} keyboardShouldPersistTaps="handled" refreshControl={tai ? <RefreshControl refreshing={!!dangTai} onRefresh={tai} tintColor={M.chinh} /> : undefined}>
+        <ScrollView ref={cuonRef} onLayout={doCaoCuon ? (e) => doCaoCuon(e.nativeEvent.layout.height) : undefined} contentContainerStyle={s.than} keyboardShouldPersistTaps="handled" refreshControl={tai ? <RefreshControl refreshing={!!dangTai} onRefresh={tai} tintColor={M.chinh} /> : undefined}>
           {dau}
           {children}
         </ScrollView>

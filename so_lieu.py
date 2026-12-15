@@ -35,9 +35,20 @@ TIN_THAP = 0.60         # Jev tự khai tin cậy dưới mức này
 NHAN = ("dung", "sai", "lac_de", "doi_cau", "nghe_lai", "khac")
 
 
+# cùng phép chuẩn hoá với `ca_tinh.chuan` (chép lại: so_lieu không cần kéo theo kho khối)
+def _giu(ch: str) -> bool:
+    """Ký tự giữ khi chuẩn hoá: chữ/số mọi bảng chữ + dấu kết hợp (Thái, Hindi: nhóm M*) + nháy đơn + dấu cách."""
+    return ch.isalnum() or ch in "' " or unicodedata.category(ch)[0] == "M"
+
+
 def chuan(s: str) -> str:
-    # cùng phép chuẩn hoá với `ca_tinh.chuan` (chép lại: so_lieu không cần kéo theo kho khối)
-    return re.sub(r"[^\w' ]+|_", " ", unicodedata.normalize("NFC", s or "").lower().replace("’", "'")).strip()
+    """Chuẩn hoá chữ để chấm khớp chuỗi bài nói: chữ thường rồi NFC, chỉ giữ chữ/số Unicode (Việt, Đức, Nhật, Thái…),
+    nháy đơn GIỮA từ (I'm; nháy ở mép từ — trích dẫn ‘…’ — bỏ) và dấu cách.
+
+    #237: trước đây lọc cứng a–z nên «học khác được không» thành «h c kh c c kh ng»; câu mẫu tiếng Nhật thành rỗng."""
+    t = unicodedata.normalize("NFC", (s or "").lower().replace("’", "'").replace("‘", "'"))
+    t = "".join(ch if _giu(ch) else " " for ch in t)
+    return re.sub(r"(?<!\S)'+|'+(?!\S)", " ", t).strip()
 
 
 def gan(noi: str, nut: dict) -> float:
