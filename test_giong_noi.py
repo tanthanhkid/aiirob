@@ -190,7 +190,7 @@ def test_nghe_tra_chu_va_chuyen_ngon_ngu(ung_dung, monkeypatch):
         tok = _dk(c)["token"]
         r = _am(c, tok, nn="en")
         assert r.status_code == 200 and r.json() == {"chu": "I'd like a window seat, please."}
-        assert _am(c, tok, loai="audio/webm;codecs=opus", nn="fr").status_code == 200
+        assert _am(c, tok, du_lieu=WEBM, loai="audio/webm;codecs=opus", nn="fr").status_code == 200
     assert [(x[1], x[2]) for x in stt] == [("m4a", "en"), ("webm", "vi")]
 
 
@@ -202,9 +202,51 @@ def test_nghe_chan_tep_rong_lon_va_sai_dinh_dang(ung_dung, monkeypatch):
         assert _am(c, tok, du_lieu=b"").json()["error"] == "thieu_am"
         r = _am(c, tok, du_lieu=b"\x00" * (gn.TOI_DA_AM + 1))
         assert r.status_code == 413 and r.json()["error"] == "am_qua_dai"
-        r = _am(c, tok, loai="text/plain")
-        assert r.status_code == 415
+        for loai in ("text/plain", "application/octet-stream", ""):
+            r = _am(c, tok, du_lieu=b"khong phai am thanh", loai=loai)
+            assert r.status_code == 415 and r.json()["error"] == "sai_dinh_dang", loai
     assert stt == []
+
+
+# byte đầu tệp thật: m4a do MediaRecorder Android (mpeg4/aac) và AVAudioRecorder iOS ghi, 3gp, wav, webm, ogg, mp3 (ID3 + khung), ADTS
+M4A = b"\x00\x00\x00\x1cftypisom\x00\x00\x02\x00isomiso2mp41"
+M4A_IOS = b"\x00\x00\x00\x1cftypM4A \x00\x00\x00\x00M4A mp42isom"
+GP3 = b"\x00\x00\x00\x18ftyp3gp4\x00\x00\x00\x00isom3gp4"
+WAV = b"RIFF\x24\x08\x00\x00WAVEfmt "
+WEBM = b"\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01"
+OGG = b"OggS\x00\x02" + b"\x00" * 20
+MP3_ID3 = b"ID3\x04\x00\x00\x00\x00\x00\x00"
+MP3_KHUNG = b"\xff\xfb\x90\x64\x00"
+ADTS = b"\xff\xf1\x50\x80\x02\x1f\xfc"
+
+
+@pytest.mark.parametrize("b, duoi", [(M4A, "m4a"), (M4A_IOS, "m4a"), (GP3, "m4a"), (WAV, "wav"), (WEBM, "webm"), (OGG, "ogg"),
+                                     (MP3_ID3, "mp3"), (MP3_KHUNG, "mp3"), (ADTS, "m4a"), (b"", None), (b"ftyp", None),
+                                     (b"hello world, khong phai am", None), (b"RIFF\x00\x00\x00\x00AVI ", None)])
+def test_nhan_dang_theo_byte(b, duoi):
+    assert gn.nhan_dang(b) == duoi
+
+
+@pytest.mark.parametrize("loai, duoi", [("audio/mp4", "m4a"), ("audio/x-m4a; charset=binary", "m4a"), ("AUDIO/WEBM;codecs=opus", "webm"),
+                                        ("audio/mpeg", "mp3"), ("audio/3gpp", "m4a"), ("audio/mp4a-latm", "m4a"),
+                                        ("application/octet-stream", None), ("", None), (None, None), ("text/plain", None),
+                                        ("video/mp4", None)])
+def test_duoi_cua_header(loai, duoi):
+    assert gn.duoi_cua(loai) == duoi
+
+
+def test_nghe_android_content_type_rong_hoac_octet_van_nhan(ung_dung, monkeypatch):
+    """Lỗi Khang 15/12 (APK 1.0.0-4): expo/fetch ghi đè Content-Type bằng `blob.type` RỖNG ⇒ 415. Byte thắng header: m4a gửi với
+    header rỗng / octet-stream / audio/mpeg (Android cũ gọi .m4a như vậy) đều tới AIVE dưới đuôi m4a."""
+    _bat(monkeypatch)
+    stt = _gia_stt(monkeypatch)
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        for loai in ("", "application/octet-stream", "audio/mpeg", "text/plain"):
+            r = _am(c, tok, du_lieu=M4A + b"\x00" * 64, loai=loai)
+            assert r.status_code == 200, (loai, r.text)
+        assert _am(c, tok, du_lieu=WAV + b"\x00" * 64, loai="").status_code == 200
+    assert [x[1] for x in stt] == ["m4a"] * 4 + ["wav"]
 
 
 def test_het_luot_nghe_ngay_va_tra_lai_khi_hong(ung_dung, monkeypatch):

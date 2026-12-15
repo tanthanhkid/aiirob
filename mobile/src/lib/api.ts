@@ -32,17 +32,25 @@ export async function goi<T = any>(duong: string, body?: unknown): Promise<T> {
   return goiTho<T>(duong, body === undefined ? undefined : JSON.stringify(body), "application/json");
 }
 
-/** POST thân thô (vd byte ghi âm cho `giong/nghe`) — cùng token, cùng cách báo lỗi như `goi`. `body` undefined ⇒ GET. */
-export async function goiTho<T = any>(duong: string, body: string | Blob | undefined, loai: string): Promise<T> {
+/** POST thân thô (vd byte ghi âm cho `giong/nghe`) — cùng token, cùng cách báo lỗi như `goi`. `body` undefined ⇒ GET.
+ *  Byte gửi dạng Uint8Array, KHÔNG dạng Blob: fetch toàn cục của Expo (expo/fetch) ghi đè Content-Type bằng `blob.type`, mà Blob đọc từ
+ *  file:// trên Android có type RỖNG ⇒ máy chủ nhận header rỗng (lỗi 415 APK 1.0.0-4). `han` (ms) ⇒ quá hạn thì huỷ, báo mạng chậm. */
+export async function goiTho<T = any>(duong: string, body: string | Uint8Array | undefined, loai: string, han?: number): Promise<T> {
   let r: Response;
+  const huy = han ? new AbortController() : null;
+  const hen = huy ? setTimeout(() => huy.abort(), han) : null;
   try {
     r = await fetch(`${GOC}/api/m/${duong}`, {
       method: body === undefined ? "GET" : "POST",
       headers: { "content-type": loai, ...(token ? { authorization: `Bearer ${token}` } : {}) },
-      body,
+      body: body as BodyInit | undefined,
+      signal: huy?.signal,
     });
   } catch {
+    if (huy?.signal.aborted) throw new LoiApi("qua_han", "Mạng chậm quá — chưa gửi được. Thử lại sau ít giây nhé.", 0);
     throw new LoiApi("mat_mang", "Mất kết nối mạng — kiểm tra Wi‑Fi hoặc 4G rồi thử lại.", 0);
+  } finally {
+    if (hen) clearTimeout(hen);
   }
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && token && !duong.startsWith("dang-")) {
