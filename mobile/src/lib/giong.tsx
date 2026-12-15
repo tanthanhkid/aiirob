@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Alert, Pressable, type ViewStyle } from "react-native";
 import {
-  createAudioPlayer, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, RecordingPresets, type AudioPlayer,
+  createAudioPlayer, getRecordingPermissionsAsync, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, RecordingPresets,
+  type AudioPlayer,
 } from "expo-audio";
 import { goi, goiTho, LoiApi } from "./api";
 import { usePhien } from "./phien";
@@ -11,6 +12,15 @@ import { NutTo } from "./bai-tap";
 import { Chu, Icon, M } from "./ui";
 
 const NOI_TOI_DA_MS = 15000;          // tự dừng ghi sau 15 giây — giữ tệp nhỏ (máy chủ nhận ≤ 2 MB)
+const CHUAN_BI_TOI_DA_MS = 8000;      // bật micro (chế độ âm thanh + chuẩn bị bộ ghi) quá hạn ⇒ báo lỗi, không để nút treo
+const GUI_TOI_DA_MS = 30000;          // gửi bản ghi + chờ máy nghe trả chữ
+
+/** Promise quá `ms` ⇒ ném LoiApi «qua_han» (promise gốc vẫn chạy tiếp — người gọi tự dọn). */
+const hanChot = <T,>(p: Promise<T>, ms: number, thongDiep: string): Promise<T> => {
+  let hen: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([p, new Promise<never>((_, loi) => { hen = setTimeout(() => loi(new LoiApi("qua_han", thongDiep, 0)), ms); })])
+    .finally(() => clearTimeout(hen));
+};
 
 export function useGiongBat() {
   return usePhien().cauHinh?.giongNoi?.bat === true;
@@ -65,10 +75,10 @@ export function NutNghe({ chu, conId, nguon, checkpointId, nhan = "Nghe đọc" 
   );
 }
 
-// Chỉ gửi MIME trong danh sách máy chủ nhận (giong_noi._DUOI): Android có thể báo audio/mp4a-latm, audio/3gpp… cho tệp .m4a.
-const loaiAm = (uri: string, kieu: string) => {
+// MIME theo đuôi tệp (máy chủ giong_noi nhận dạng theo byte đầu tệp là chính, header chỉ là dự phòng). Bộ ghi dùng HIGH_QUALITY ⇒ .m4a.
+const loaiAm = (uri: string) => {
   const duoi = uri.split("?")[0].split(".").pop()?.toLowerCase();
-  if (duoi === "webm" || kieu.startsWith("audio/webm")) return "audio/webm";
+  if (duoi === "webm") return "audio/webm";
   if (duoi === "wav") return "audio/wav";
   if (duoi === "mp3") return "audio/mpeg";
   return "audio/mp4";
@@ -81,63 +91,96 @@ export function NutNoi(p: PropNoi) {
   return useGiongBat() ? <NutNoiBat {...p} /> : null;
 }
 
+type Pha = "nghi" | "chuan_bi" | "ghi" | "gui";
+
 function NutNoiBat({ ngonNgu, xong, tat, style }: PropNoi) {
   const ghi = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const [pha, setPha] = useState<"nghi" | "ghi" | "gui">("nghi");
+  const [pha, setPha] = useState<Pha>("nghi");
   const hen = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const phaRef = useRef(pha);
-  phaRef.current = pha;
-  useEffect(() => () => {
-    if (hen.current) clearTimeout(hen.current);
-    // hook useAudioRecorder có thể đã giải phóng bộ ghi trước cleanup này ⇒ stop() có thể ném lỗi đồng bộ
-    if (phaRef.current === "ghi") { datDangGhi(false); try { ghi.stop()?.catch(() => {}); } catch { /* đã giải phóng */ } }
+  const phaRef = useRef<Pha>(pha);
+  const datPha = (p: Pha) => { phaRef.current = p; setPha(p); };
+  const conSong = useRef(true);
+  useEffect(() => {
+    conSong.current = true;
+    return () => {
+      conSong.current = false;
+      if (hen.current) clearTimeout(hen.current);
+      // hook useAudioRecorder có thể đã giải phóng bộ ghi trước cleanup này ⇒ stop() có thể ném lỗi đồng bộ
+      if (phaRef.current === "ghi" || phaRef.current === "chuan_bi") {
+        datDangGhi(false);
+        try { ghi.stop()?.catch(() => {}); } catch { /* đã giải phóng */ }
+      }
+    };
   }, [ghi]);
+
+  // Xin quyền micro NGAY khi bước luyện nói hiện ra (nút này chỉ dựng ở bước nói) — bấm «Nói» khỏi chờ hộp quyền.
+  useEffect(() => {
+    (async () => {
+      try {
+        const q = await getRecordingPermissionsAsync();
+        if (!q.granted && q.canAskAgain && conSong.current) await requestRecordingPermissionsAsync();
+      } catch { /* bấm Nói sẽ hỏi lại */ }
+    })();
+  }, []);
+
+  // Bộ ghi kẹt ở trạng thái đã chuẩn bị (chuẩn bị quá hạn rồi mới xong) ⇒ stop() để lần sau prepare được.
+  const donBoGhi = () => { try { ghi.stop()?.catch(() => {}); } catch { /* chưa chuẩn bị */ } };
 
   const dung = async () => {
     if (hen.current) { clearTimeout(hen.current); hen.current = null; }
     if (phaRef.current !== "ghi") return;
-    setPha("gui");
+    datPha("gui");
     try {
-      try { await ghi.stop(); } finally { datDangGhi(false); }
+      try { await hanChot(ghi.stop(), CHUAN_BI_TOI_DA_MS, "Micro không dừng được — thử lại nhé."); } finally { datDangGhi(false); }
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
       const uri = ghi.uri;
       if (!uri) throw new LoiApi("thieu_am", "Chưa nghe thấy gì — bấm micro rồi nói nhé.", 400);
-      const tep = await (await fetch(uri)).blob();
-      const r = await goiTho<{ chu: string }>(`giong/nghe?ngonNgu=${ngonNgu}`, tep, loaiAm(uri, tep.type || ""));
+      // Đọc byte (KHÔNG .blob()): Blob từ file:// trên Android có type rỗng và expo/fetch lấy type đó làm Content-Type ⇒ máy chủ báo 415.
+      const tep = new Uint8Array(await (await fetch(uri)).arrayBuffer());
+      if (!tep.length) throw new LoiApi("thieu_am", "Chưa nghe thấy gì — bấm micro rồi nói nhé.", 400);
+      const r = await goiTho<{ chu: string }>(`giong/nghe?ngonNgu=${ngonNgu}`, tep, loaiAm(uri), GUI_TOI_DA_MS);
+      if (!conSong.current) return;
       if (r.chu) xong(r.chu);
       else Alert.alert("Rob chưa nghe rõ", "Con nói to và chậm hơn một chút rồi thử lại nhé.");
     } catch (e) {
-      baoLoi(e);
+      if (conSong.current) baoLoi(e);
     } finally {
-      setPha("nghi");
+      if (conSong.current) datPha("nghi");
     }
   };
 
   const batDau = async () => {
+    if (phaRef.current !== "nghi") return;             // chặn bấm dồn khi đang chuẩn bị (bấm lần 2 ⇒ prepare lần 2 ném lỗi)
+    datPha("chuan_bi");
     try {
-      const q = await requestRecordingPermissionsAsync();
+      let q = await getRecordingPermissionsAsync();
+      if (!q.granted && q.canAskAgain) q = await requestRecordingPermissionsAsync();
       if (!q.granted) {
-        Alert.alert("Cần quyền micro", "Mở Cài đặt → AiiRob → bật Micro để con trả lời bằng giọng nói.");
+        datPha("nghi");
+        Alert.alert("Cần quyền micro", "Mở Cài đặt → Ứng dụng → AiiRob → Quyền → bật Micro để con trả lời bằng giọng nói.");
         return;
       }
       trinhPhat?.pause();
       datDangGhi(true);
-      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
-      await ghi.prepareToRecordAsync();
+      await hanChot((async () => {
+        await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+        await ghi.prepareToRecordAsync();
+      })(), CHUAN_BI_TOI_DA_MS, "Micro chưa sẵn sàng — đóng app đang dùng micro (gọi điện, ghi âm) rồi thử lại nhé.");
+      if (!conSong.current) { donBoGhi(); return; }
       ghi.record();
-      setPha("ghi");
+      datPha("ghi");
       hen.current = setTimeout(() => { dung(); }, NOI_TOI_DA_MS);
     } catch (e) {
       datDangGhi(false);
-      setPha("nghi");
-      baoLoi(e);
+      donBoGhi();
+      if (conSong.current) { datPha("nghi"); baoLoi(e); }
     }
   };
 
   return (
-    <NutTo loai={pha === "ghi" ? "sai" : "vien"} ic={pha === "ghi" ? "dung" : "mic"} chu={pha === "ghi" ? "Dừng" : "Nói"}
-      nhan={pha === "ghi" ? "Dừng ghi âm" : "Nói câu trả lời"} dangChay={pha === "gui"} tat={tat}
-      style={style} bam={() => { if (pha === "ghi") dung(); else if (pha === "nghi") batDau(); }} />
+    <NutTo loai={pha === "ghi" ? "sai" : "vien"} ic={pha === "ghi" ? "dung" : "mic"} chu={pha === "ghi" ? "Dừng" : pha === "chuan_bi" ? "Đang mở mic" : "Nói"}
+      nhan={pha === "ghi" ? "Dừng ghi âm" : pha === "chuan_bi" ? "Đang mở micro" : "Nói câu trả lời"} dangChay={pha === "gui" || pha === "chuan_bi"}
+      tat={tat} style={style} bam={() => { if (pha === "ghi") dung(); else if (pha === "nghi") batDau(); }} />
   );
 }
 

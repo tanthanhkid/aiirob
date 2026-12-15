@@ -47,7 +47,7 @@ NGON_NGU = {"vi", "en"}
 _HASH = re.compile(r"^[0-9a-f]{64}$")
 _DUOI = {"audio/mp4": "m4a", "audio/m4a": "m4a", "audio/x-m4a": "m4a", "audio/aac": "m4a", "audio/webm": "webm",
          "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav", "audio/mpeg": "mp3",
-         "audio/mp3": "mp3", "application/octet-stream": "m4a"}
+         "audio/mp3": "mp3"}
 log = logging.getLogger("giong_noi")
 
 
@@ -255,19 +255,44 @@ def am(h: str) -> bytes | None:
 # ---------------------------------------------------------------- nghe bé nói (STT)
 
 def duoi_cua(loai_noi_dung: str) -> str | None:
-    """MIME → đuôi tệp gửi AIVE. `audio/*` lạ (vd Android báo audio/mp4a-latm, audio/3gpp cho tệp .m4a) ⇒ m4a — AIVE tự nhận dạng nội dung."""
+    """MIME → đuôi tệp gửi AIVE. `audio/*` lạ (vd Android báo audio/mp4a-latm, audio/3gpp cho tệp .m4a) ⇒ m4a — AIVE tự nhận dạng nội dung.
+    `application/octet-stream` / rỗng / loại khác ⇒ None: khi đó chỉ tin byte (`nhan_dang`)."""
     m = (loai_noi_dung or "").split(";")[0].strip().lower()
     return _DUOI.get(m) or ("m4a" if m.startswith("audio/") else None)
+
+
+def nhan_dang(b: bytes) -> str | None:
+    """Đuôi theo byte đầu tệp (magic bytes) — THẮNG header: app Android (expo/fetch gửi Blob từ file://) đã gửi Content-Type RỖNG,
+    Android cũ còn gọi .m4a là audio/mpeg. ISO BMFF `ftyp` (m4a/mp4/3gp — cùng khung chứa) ⇒ m4a; RIFF…WAVE ⇒ wav; EBML ⇒ webm; OggS ⇒ ogg;
+    ID3 / khung MPEG audio ⇒ mp3; ADTS AAC thô ⇒ m4a (như audio/aac). Không nhận ra ⇒ None."""
+    b = b or b""
+    if len(b) >= 12 and b[4:8] == b"ftyp":
+        return "m4a"
+    if len(b) >= 12 and b[:4] == b"RIFF" and b[8:12] == b"WAVE":
+        return "wav"
+    if b[:4] == b"\x1a\x45\xdf\xa3":
+        return "webm"
+    if b[:4] == b"OggS":
+        return "ogg"
+    if b[:3] == b"ID3":
+        return "mp3"
+    if len(b) >= 2 and b[0] == 0xFF and (b[1] & 0xF0) == 0xF0 and (b[1] & 0x06) == 0:
+        return "m4a"                            # ADTS: đồng bộ 12 bit, layer = 00
+    if len(b) >= 2 and b[0] == 0xFF and (b[1] & 0xE0) == 0xE0 and (b[1] & 0x06) != 0:
+        return "mp3"                            # khung MPEG audio: đồng bộ 11 bit, layer ≠ 00
+    return None
 
 
 def nghe(chu_gd: str, du_lieu: bytes, loai_noi_dung: str, ngon_ngu: str = "vi", ip: str = "") -> dict:
     """byte ghi âm → {chu}. Chữ chỉ để điền ô trả lời; chấm vẫn ở `hoc_app`."""
     _kiem_bat()
-    duoi = duoi_cua(loai_noi_dung)
-    if not duoi:
-        raise LoiGiong("sai_dinh_dang", "Định dạng ghi âm không hỗ trợ (cần m4a, webm, wav hoặc mp3).", 415)
     if not du_lieu:
         raise LoiGiong("thieu_am", "Chưa nghe thấy gì — bấm micro rồi nói nhé.")
+    duoi = nhan_dang(du_lieu) or duoi_cua(loai_noi_dung)
+    if not duoi:
+        log.warning("nghe: không nhận ra định dạng (content-type %r, %d byte, đầu %s)", (loai_noi_dung or "")[:60], len(du_lieu),
+                    du_lieu[:12].hex())
+        raise LoiGiong("sai_dinh_dang", "Định dạng ghi âm không hỗ trợ (cần m4a, webm, wav hoặc mp3).", 415)
     if len(du_lieu) > TOI_DA_AM:
         raise LoiGiong("am_qua_dai", "Đoạn ghi âm dài quá — nói ngắn lại nhé.", 413)
     ngon_ngu = ngon_ngu if ngon_ngu in NGON_NGU else "vi"
