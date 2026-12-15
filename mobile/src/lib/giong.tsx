@@ -1,0 +1,126 @@
+// Giọng nói trong trang học (máy chủ giong_noi.py, issue #228): nút loa đọc to một câu (TTS), nút micro ghi câu bé nói rồi trả chữ (STT).
+// Khoá AIVE chỉ ở máy chủ — app gọi /api/m/giong/*. Máy chủ tắt giọng (cauHinh.giongNoi.bat ≠ true) ⇒ hai nút không hiện.
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Alert, Pressable, type ViewStyle } from "react-native";
+import {
+  createAudioPlayer, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, RecordingPresets, type AudioPlayer,
+} from "expo-audio";
+import { goi, goiTho, LoiApi } from "./api";
+import { usePhien } from "./phien";
+import { NutTo } from "./bai-tap";
+import { Chu, Icon, M } from "./ui";
+
+const NOI_TOI_DA_MS = 15000;          // tự dừng ghi sau 15 giây — giữ tệp nhỏ (máy chủ nhận ≤ 2 MB)
+
+export function useGiongBat() {
+  return usePhien().cauHinh?.giongNoi?.bat === true;
+}
+
+let trinhPhat: AudioPlayer | null = null;
+const phat = async (url: string) => {
+  await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
+  if (!trinhPhat) trinhPhat = createAudioPlayer(null);
+  trinhPhat.replace({ uri: url });
+  trinhPhat.play();
+};
+
+const baoLoi = (e: unknown) => Alert.alert("Chưa dùng được giọng nói", e instanceof LoiApi ? e.message : "Thử lại sau ít phút nhé.");
+
+/** Nút loa nhỏ: đọc to `chu`. */
+export function NutNghe({ chu, nhan = "Nghe đọc" }: { chu: string; nhan?: string }) {
+  const bat = useGiongBat();
+  const [dang, setDang] = useState(false);
+  if (!bat || !chu.trim()) return null;
+  const bam = async () => {
+    if (dang) return;
+    setDang(true);
+    try {
+      const r = await goi<{ url: string; cache: boolean }>("giong/doc", { chu });
+      await phat(r.url);
+    } catch (e) {
+      baoLoi(e);
+    } finally {
+      setDang(false);
+    }
+  };
+  return (
+    <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={nhan} hitSlop={8} disabled={dang}
+      style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, minWidth: 44, paddingHorizontal: 8,
+        borderRadius: 999, backgroundColor: M.chinhSoft, alignSelf: "flex-start", justifyContent: "center" }, pressed && { opacity: 0.7 }]}>
+      {dang ? <ActivityIndicator color={M.chinhDam} /> : <Icon ten="loa" mau={M.chinhDam} co={20} />}
+      <Chu kieu="sb" co={14} mau={M.chinhDam}>{nhan}</Chu>
+    </Pressable>
+  );
+}
+
+const loaiAm = (uri: string, kieu: string) => {
+  if (kieu.startsWith("audio/")) return kieu;
+  const duoi = uri.split("?")[0].split(".").pop()?.toLowerCase();
+  return duoi === "webm" ? "audio/webm" : duoi === "wav" ? "audio/wav" : duoi === "mp3" ? "audio/mpeg" : "audio/mp4";
+};
+
+type PropNoi = { ngonNgu: "vi" | "en"; xong: (chu: string) => void; tat?: boolean; style?: ViewStyle };
+
+/** Nút micro: bấm để nói, bấm lần nữa (hoặc sau 15 giây) để dừng → `xong(chữ máy nghe được)`. Giọng tắt ⇒ không dựng bộ ghi âm. */
+export function NutNoi(p: PropNoi) {
+  return useGiongBat() ? <NutNoiBat {...p} /> : null;
+}
+
+function NutNoiBat({ ngonNgu, xong, tat, style }: PropNoi) {
+  const ghi = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const [pha, setPha] = useState<"nghi" | "ghi" | "gui">("nghi");
+  const hen = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const phaRef = useRef(pha);
+  phaRef.current = pha;
+  useEffect(() => () => {
+    if (hen.current) clearTimeout(hen.current);
+    if (phaRef.current === "ghi") ghi.stop().catch(() => {});
+  }, [ghi]);
+
+  const dung = async () => {
+    if (hen.current) { clearTimeout(hen.current); hen.current = null; }
+    if (phaRef.current !== "ghi") return;
+    setPha("gui");
+    try {
+      await ghi.stop();
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
+      const uri = ghi.uri;
+      if (!uri) throw new LoiApi("thieu_am", "Chưa nghe thấy gì — bấm micro rồi nói nhé.", 400);
+      const tep = await (await fetch(uri)).blob();
+      const r = await goiTho<{ chu: string }>(`giong/nghe?ngonNgu=${ngonNgu}`, tep, loaiAm(uri, tep.type || ""));
+      if (r.chu) xong(r.chu);
+      else Alert.alert("Rob chưa nghe rõ", "Con nói to và chậm hơn một chút rồi thử lại nhé.");
+    } catch (e) {
+      baoLoi(e);
+    } finally {
+      setPha("nghi");
+    }
+  };
+
+  const batDau = async () => {
+    try {
+      const q = await requestRecordingPermissionsAsync();
+      if (!q.granted) {
+        Alert.alert("Cần quyền micro", "Mở Cài đặt → AiiRob → bật Micro để con trả lời bằng giọng nói.");
+        return;
+      }
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+      await ghi.prepareToRecordAsync();
+      ghi.record();
+      setPha("ghi");
+      hen.current = setTimeout(() => { dung(); }, NOI_TOI_DA_MS);
+    } catch (e) {
+      setPha("nghi");
+      baoLoi(e);
+    }
+  };
+
+  return (
+    <NutTo loai={pha === "ghi" ? "sai" : "vien"} ic={pha === "ghi" ? "dung" : "mic"} chu={pha === "ghi" ? "Dừng" : "Nói"}
+      nhan={pha === "ghi" ? "Dừng ghi âm" : "Nói câu trả lời"} dangChay={pha === "gui"} tat={tat}
+      style={style} bam={() => { if (pha === "ghi") dung(); else if (pha === "nghi") batDau(); }} />
+  );
+}
+
+/** Câu luyện nói là tiếng Việt (có dấu) hay tiếng Anh — để máy nghe đúng ngôn ngữ. */
+export const ngonNguCua = (cau: string): "vi" | "en" => (/[À-ỹđĐ]/.test(cau) ? "vi" : "en");

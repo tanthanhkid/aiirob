@@ -7,6 +7,7 @@ import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { goi, type Buoc, type BuocKienThuc, type BuocNoi, type Hoc, type KetQua } from "@/lib/api";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
+import { NutNghe, NutNoi, ngonNguCua, useGiongBat } from "@/lib/giong";
 import { khiVui } from "@/lib/ho-tro";
 import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, Rob, The, useDemLen, useLam, LoiThuLai, useTai, type LinhVat , dauThangSau, moc } from "@/lib/ui";
 
@@ -19,6 +20,7 @@ export default function HocNgay() {
   const [ke, setKe] = useState<KetQua | null>(null);   // đã đúng / xong phần: chờ trẻ bấm Tiếp tục mới sang bước sau
   const [chu, setChu] = useState("");
   const { lam, loi: loiGui, matMang: mmGui, ma: maGui, dangChay, setLoi } = useLam();
+  const coGiong = useGiongBat();
 
   const buoc = d?.buoc ?? null;
   const gui = (body: Record<string, unknown>) => lam(async () => {
@@ -102,6 +104,8 @@ export default function HocNgay() {
         <OGo value={chu} doi={setChu} goi="Gõ câu con nói ở đây" gui={nop} nhan="Câu trả lời của con" />
         <View style={{ flexDirection: "row", gap: 8 }}>
           {kq?.boQuaDuoc || buoc.daSai >= 2 ? <NutTo loai="vien" chu="Bỏ qua" style={{ flex: 1 }} tat={dangChay} bam={() => gui({ boQua: true })} /> : null}
+          {/* nói thay vì gõ: chữ máy nghe được điền vào ô, con xem lại rồi mới bấm Trả lời (máy chủ chấm như câu gõ) */}
+          <NutNoi ngonNgu={ngonNguCua(buoc.mauCau)} xong={(t) => setChu(t.slice(0, 300))} tat={dangChay} style={{ flex: 1 }} />
           <NutTo chu="Trả lời" ic="gui" style={{ flex: 2 }} tat={!chu.trim()} dangChay={dangChay} bam={nop} />
         </View>
         {/* Bỏ qua là thao tác không hoàn tác — nói rõ hệ quả trước khi bấm (câu không được điểm và sẽ gặp lại). */}
@@ -136,7 +140,9 @@ export default function HocNgay() {
 
         {/* mascot + lời Rob */}
         <Canh key={lv} canh={kq ? undefined : "canh-hoc"} tuThe={lv}
-          tieu={kq ? (kq.dung ? "Đúng rồi!" : "Gần được rồi!") : ke ? "Giỏi lắm!" : "Rob nè!"} loi={loiRob(d, buoc, kq, ke)} />
+          tieu={kq ? (kq.dung ? "Đúng rồi!" : "Gần được rồi!") : ke ? "Giỏi lắm!" : "Rob nè!"} loi={loiRob(d, buoc, kq, ke)}>
+          {coGiong ? <NutNghe chu={loiRob(d, buoc, kq, ke)} nhan="Nghe Rob nói" /> : null}
+        </Canh>
 
         <BaoLoi loi={loiGui} matMang={mmGui} />
         {/* Lỗi có bước tiếp rõ: bài đã sang bước khác (mở trên máy khác / ChatGPT) → mở lại bài; gói hết hạn → xem gói. */}
@@ -229,6 +235,7 @@ function BaiNoi({ b }: { b: BuocNoi }) {
         <View style={{ backgroundColor: M.chinhSoft, borderRadius: 12, padding: 12, gap: 4 }}>
           <Chu co={12} mau={M.chinhDam}>Câu mẫu</Chu>
           <Chu kieu="b" co={20} mau={M.chu} style={{ lineHeight: 28 }}>{b.mauCau}</Chu>
+          <NutNghe chu={b.mauCau} nhan="Nghe câu mẫu" />
         </View>
       ) : null}
       {b.tuMoi.length ? (
@@ -265,7 +272,8 @@ function BaiKienThuc({ b, gui, dangChay }: { b: BuocKienThuc; gui: (traLoi: unkn
       </The>
       <Chu kieu="sb" co={14} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>Bài tập · xong {dat}/{b.diemKiem.length}</Chu>
       {can.slice(0, 1).map((x) => (
-        <The key={x.id} style={{ paddingVertical: 16 }}>
+        <The key={x.id} style={{ paddingVertical: 16, gap: 8 }}>
+          <NutNghe chu={x.de} nhan="Nghe đề" />
           <DiemKiemO dk={x} dangChay={dangChay} gui={(t) => gui(t, x.id)} />
         </The>
       ))}

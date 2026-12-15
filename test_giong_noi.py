@@ -1,0 +1,232 @@
+"""Giọng nói AIVE (giong_noi.py, #228) qua `/api/m/giong/*` — KHÔNG gọi mạng (monkeypatch `_goi_tts` / `_goi_stt`).
+
+Bắt buộc: thiếu khoá hoặc cờ tắt ⇒ tắt (503, không gọi AIVE); chặn câu dài / tệp lớn; lượt/ngày theo gia đình (429) và trả lại lượt
+khi AIVE hỏng; cache theo hash câu (đọc lại không gọi AIVE, không trừ lượt); chưa đăng nhập ⇒ 401; khoá không lọt ra phản hồi."""
+import pytest
+
+import giong_noi as gn
+from test_api_m import _dk, _h, _tc
+from test_chatgpt import ung_dung  # noqa: F401  (fixture)
+
+KHOA = "khoa-aive-thu-bi-mat"
+MP3 = b"ID3\x04\x00" + b"\x00" * 200
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch):
+    for k in ("AIVE_API_KEY", "GIONG_NOI_BAT", "AIVE_BASE_URL", "GIONG_NOI_TOI_DA_CHU", "GIONG_NOI_DOC_NGAY", "GIONG_NOI_NGHE_NGAY"):
+        monkeypatch.delenv(k, raising=False)
+
+    def cam(*a, **k):
+        raise AssertionError("test không được gọi mạng thật")
+    monkeypatch.setattr(gn.httpx, "post", cam)
+
+
+def _bat(monkeypatch, **env):
+    monkeypatch.setenv("AIVE_API_KEY", KHOA)
+    monkeypatch.setenv("GIONG_NOI_BAT", "1")
+    for k, v in env.items():
+        monkeypatch.setenv(k, str(v))
+
+
+def _gia_tts(monkeypatch, tra=MP3):
+    goi = []
+
+    def f(chu):
+        goi.append(chu)
+        if isinstance(tra, Exception):
+            raise tra
+        return tra
+    monkeypatch.setattr(gn, "_goi_tts", f)
+    return goi
+
+
+def _gia_stt(monkeypatch, tra="I'd like a window seat, please."):
+    goi = []
+
+    def f(am, duoi, nn):
+        goi.append((am, duoi, nn))
+        if isinstance(tra, Exception):
+            raise tra
+        return tra
+    monkeypatch.setattr(gn, "_goi_stt", f)
+    return goi
+
+
+def _am(c, tok, du_lieu=b"\x00\x00\x00\x18ftypM4A ", loai="audio/mp4", nn=None):
+    q = f"?ngonNgu={nn}" if nn else ""
+    return c.post(f"/api/m/giong/nghe{q}", content=du_lieu, headers={**_h(tok), "content-type": loai})
+
+
+# ---------------------------------------------------------------- bật / tắt
+
+@pytest.mark.parametrize("env", [{}, {"AIVE_API_KEY": KHOA}, {"GIONG_NOI_BAT": "1"}, {"AIVE_API_KEY": KHOA, "GIONG_NOI_BAT": "0"}])
+def test_thieu_khoa_hoac_co_tat_thi_tat_va_khong_goi_aive(ung_dung, monkeypatch, env):
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    tts, stt = _gia_tts(monkeypatch), _gia_stt(monkeypatch)
+    with _tc(ung_dung) as c:
+        assert c.get("/api/m/cau-hinh").json()["giongNoi"] == {"bat": False}
+        tok = _dk(c)["token"]
+        r = c.post("/api/m/giong/doc", json={"chu": "Xin chào"}, headers=_h(tok))
+        assert r.status_code == 503 and r.json()["error"] == "giong_noi_tat"
+        r = _am(c, tok)
+        assert r.status_code == 503 and r.json()["error"] == "giong_noi_tat"
+    assert tts == [] and stt == []
+
+
+def test_bat_khi_co_ca_khoa_va_co(ung_dung, monkeypatch):
+    _bat(monkeypatch)
+    with _tc(ung_dung) as c:
+        r = c.get("/api/m/cau-hinh")
+        assert r.json()["giongNoi"] == {"bat": True}
+        assert KHOA not in r.text
+
+
+def test_chua_dang_nhap_thi_401(ung_dung, monkeypatch):
+    _bat(monkeypatch)
+    tts, stt = _gia_tts(monkeypatch), _gia_stt(monkeypatch)
+    with _tc(ung_dung) as c:
+        assert c.post("/api/m/giong/doc", json={"chu": "Xin chào"}).status_code == 401
+        assert c.post("/api/m/giong/nghe", content=b"abc", headers={"content-type": "audio/mp4"}).status_code == 401
+    assert tts == [] and stt == []
+
+
+# ---------------------------------------------------------------- đọc to + cache
+
+def test_doc_sinh_mot_lan_roi_lay_cache_va_phat_mp3(ung_dung, monkeypatch):
+    _bat(monkeypatch, GIONG_NOI_DOC_NGAY=1)
+    tts = _gia_tts(monkeypatch)
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        r = c.post("/api/m/giong/doc", json={"chu": "  I'd like a   window seat, please. "}, headers=_h(tok))
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["cache"] is False and d["url"].endswith(".mp3") and KHOA not in r.text
+        # cùng câu (khác khoảng trắng) ⇒ cache: không gọi AIVE, không trừ lượt (trần 1 lượt/ngày vẫn qua)
+        r2 = c.post("/api/m/giong/doc", json={"chu": "I'd like a window seat, please."}, headers=_h(tok))
+        assert r2.status_code == 200 and r2.json() == {**d, "cache": True}
+        # gia đình khác đọc cùng câu cũng lấy cache
+        tok2 = _dk(c, ten="Anh Bình", dn="binh@gmail.com")["token"]
+        assert c.post("/api/m/giong/doc", json={"chu": "I'd like a window seat, please."}, headers=_h(tok2)).json()["cache"] is True
+        duong = d["url"].split("hoc.example.test", 1)[-1] if "hoc.example.test" in d["url"] else d["url"][d["url"].index("/api/m/"):]
+        a = c.get(duong)
+        assert a.status_code == 200 and a.headers["content-type"] == "audio/mpeg" and a.content == MP3
+    assert tts == ["I'd like a window seat, please."]
+
+
+def test_am_khong_co_hoac_ten_sai_thi_404(ung_dung, monkeypatch):
+    _bat(monkeypatch)
+    with _tc(ung_dung) as c:
+        assert c.get("/api/m/giong/am/" + "a" * 64 + ".mp3").status_code == 404
+        assert c.get("/api/m/giong/am/..%2F..%2Fsecret.mp3").status_code == 404
+        assert c.get("/api/m/giong/am/khong-phai-hash.mp3").status_code == 404
+
+
+def test_chan_cau_rong_va_qua_dai(ung_dung, monkeypatch):
+    _bat(monkeypatch, GIONG_NOI_TOI_DA_CHU=20)
+    tts = _gia_tts(monkeypatch)
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        r = c.post("/api/m/giong/doc", json={"chu": "x" * 21}, headers=_h(tok))
+        assert r.status_code == 400 and r.json()["error"] == "chu_qua_dai"
+        r = c.post("/api/m/giong/doc", json={"chu": "   "}, headers=_h(tok))
+        assert r.status_code == 400 and r.json()["error"] == "thieu_chu"
+        assert c.post("/api/m/giong/doc", json={"chu": "x" * 20}, headers=_h(tok)).status_code == 200
+    assert tts == ["x" * 20]
+
+
+def test_het_luot_doc_ngay_thi_429_va_tach_theo_gia_dinh(ung_dung, monkeypatch):
+    _bat(monkeypatch, GIONG_NOI_DOC_NGAY=2)
+    tts = _gia_tts(monkeypatch)
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        for i in range(2):
+            assert c.post("/api/m/giong/doc", json={"chu": f"câu {i}"}, headers=_h(tok)).status_code == 200
+        r = c.post("/api/m/giong/doc", json={"chu": "câu 3"}, headers=_h(tok))
+        assert r.status_code == 429 and r.json()["error"] == "het_luot"
+        tok2 = _dk(c, ten="Anh Bình", dn="binh@gmail.com")["token"]
+        assert c.post("/api/m/giong/doc", json={"chu": "câu 3"}, headers=_h(tok2)).status_code == 200
+    assert len(tts) == 3
+
+
+def test_aive_hong_tra_lai_luot_va_khong_cache(ung_dung, monkeypatch):
+    _bat(monkeypatch, GIONG_NOI_DOC_NGAY=1)
+    _gia_tts(monkeypatch, tra=RuntimeError(f"https://aive/v1 Bearer {KHOA}"))
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        hv = c.get("/api/m/toi", headers=_h(tok)).json()["ph"]["id"]
+        r = c.post("/api/m/giong/doc", json={"chu": "Xin chào"}, headers=_h(tok))
+        assert r.status_code == 502 and r.json()["error"] == "aive_loi" and KHOA not in r.text
+        assert gn.da_dung("doc", hv) == 0
+        _gia_tts(monkeypatch, tra=b"<html>khong phai mp3</html>")
+        assert c.post("/api/m/giong/doc", json={"chu": "Xin chào"}, headers=_h(tok)).status_code == 502
+        assert gn.da_dung("doc", hv) == 0
+        tts = _gia_tts(monkeypatch)
+        r = c.post("/api/m/giong/doc", json={"chu": "Xin chào"}, headers=_h(tok))
+        assert r.status_code == 200 and r.json()["cache"] is False and tts == ["Xin chào"]
+
+
+# ---------------------------------------------------------------- nghe bé nói
+
+def test_nghe_tra_chu_va_chuyen_ngon_ngu(ung_dung, monkeypatch):
+    _bat(monkeypatch)
+    stt = _gia_stt(monkeypatch)
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        r = _am(c, tok, nn="en")
+        assert r.status_code == 200 and r.json() == {"chu": "I'd like a window seat, please."}
+        assert _am(c, tok, loai="audio/webm;codecs=opus", nn="fr").status_code == 200
+    assert [(x[1], x[2]) for x in stt] == [("m4a", "en"), ("webm", "vi")]
+
+
+def test_nghe_chan_tep_rong_lon_va_sai_dinh_dang(ung_dung, monkeypatch):
+    _bat(monkeypatch)
+    stt = _gia_stt(monkeypatch)
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        assert _am(c, tok, du_lieu=b"").json()["error"] == "thieu_am"
+        r = _am(c, tok, du_lieu=b"\x00" * (gn.TOI_DA_AM + 1))
+        assert r.status_code == 413 and r.json()["error"] == "am_qua_dai"
+        r = _am(c, tok, loai="text/plain")
+        assert r.status_code == 415
+    assert stt == []
+
+
+def test_het_luot_nghe_ngay_va_tra_lai_khi_hong(ung_dung, monkeypatch):
+    _bat(monkeypatch, GIONG_NOI_NGHE_NGAY=1)
+    _gia_stt(monkeypatch, tra=gn.LoiGiong("aive_loi", "hỏng", 502))
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        assert _am(c, tok).status_code == 502
+        stt = _gia_stt(monkeypatch)
+        assert _am(c, tok).status_code == 200
+        r = _am(c, tok)
+        assert r.status_code == 429 and r.json()["error"] == "het_luot"
+    assert len(stt) == 1
+
+
+def test_goi_aive_dung_header_va_dinh_dang(monkeypatch):
+    """Hình dạng lệnh gọi AIVE (mock httpx): mp3, model T1/S1, User-Agent node, Bearer từ env — không gọi mạng."""
+    _bat(monkeypatch)
+    goi = []
+
+    class R:
+        def __init__(self, st, content=b"", js=None):
+            self.status_code, self.content, self._js = st, content, js
+
+        def json(self):
+            return self._js
+
+    def post(url, **k):
+        goi.append((url, k))
+        return R(200, MP3) if url.endswith("/audio/speech") else R(200, js={"text": " bảy cộng năm "})
+    monkeypatch.setattr(gn.httpx, "post", post)
+    assert gn._goi_tts("Xin chào") == MP3
+    assert gn._goi_stt(b"abc", "m4a", "vi") == " bảy cộng năm "
+    (u1, k1), (u2, k2) = goi
+    assert u1 == "https://aive.s2speech.com/v1/audio/speech"
+    assert k1["json"] == {"model": "T1", "input": "Xin chào", "response_format": "mp3"}
+    assert k1["headers"] == {"Authorization": f"Bearer {KHOA}", "User-Agent": "node"}
+    assert u2.endswith("/audio/transcriptions") and k2["data"] == {"model": "S1", "language": "vi"}
+    assert k2["files"]["file"][0] == "q.m4a"

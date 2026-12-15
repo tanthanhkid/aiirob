@@ -42,6 +42,10 @@ qua AI của người sử dụng thôi"*. Kế hoạch: vault `AiiLab/AiiRob - 
 - Mọi mục bên dưới nói về `/hoc`, `/ws`, Gemini, TTS, Jev, `bench/`, `ADMIN_DUNG_LLM` là **tài liệu lịch
   sử** — giữ để hiểu quyết định cũ, không còn đúng với mã.
 
+**Ngoại lệ 3 — GIỌNG NÓI AIVE (Thanh 15/12/2026, #228):** đọc to (TTS `T1`) + nghe bé nói (STT `S1`) trong trang học của app,
+`giong_noi.py`. CHỈ giọng, KHÔNG LLM `L1`. Khoá `AIVE_API_KEY` chỉ ở máy chủ; cờ `GIONG_NOI_BAT` mặc định TẮT; trần lượt/gia đình/ngày +
+cache TTS theo hash câu. Chi tiết `docs/MOBILE.md` mục «Giọng nói AIVE». (Lệnh `git grep … _API_KEY` bên dưới giờ ra thêm `AIVE_API_KEY` — đúng.)
+
 ## Đây là super MVP chứng minh MỘT concept
 
 Concept: **suy đoán trước**. Bot cầm lái bài học, nên trong lúc bot đang đọc câu yêu cầu,
