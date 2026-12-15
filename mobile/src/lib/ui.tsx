@@ -1,6 +1,6 @@
 // Bộ giao diện của app — màu như web (tokens.css), dáng và chuyển động học Kree8 (docs/MOBILE.md mục "Phong cách").
 // Cùng khung với app AiiControl (aiicontrol/mobile/src/lib/ui.tsx): sửa một bên thì xem bên kia.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import {
   ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type ViewStyle,
 } from "react-native";
@@ -74,8 +74,10 @@ export function Rob({ ten, clip, co = 72 }: { ten?: LinhVat; clip?: ClipLinhVat;
  * `giua` = trạng thái trống/lỗi: cảnh lớn giữa màn, bong bóng ngay dưới, nút hành động (children) ngay dưới nữa.
  * Không vẽ nhân vật bằng code.
  */
-export function Canh({ canh, tuThe, tieu, loi, children, mau = MAU_CANH, giua }: {
+export function Canh({ canh, tuThe, tieu, loi, children, mau = MAU_CANH, giua, gon }: {
   canh?: string; tuThe?: LinhVat; tieu: string; loi?: string; children?: ReactNode; mau?: string; giua?: boolean;
+  /** Bản gọn (mascot nhỏ, khung thấp): màn cần chỗ cho nội dung chính — vd. câu mẫu luyện nói (#238). */
+  gon?: boolean;
 }) {
   const laCanh = !!(canh && ANH[canh]);
   const nguon = laCanh ? ANH[canh!] : anhLinhVat(tuThe);
@@ -86,6 +88,7 @@ export function Canh({ canh, tuThe, tieu, loi, children, mau = MAU_CANH, giua }:
   const anh = nguon !== undefined ? (
     <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[giua ? { width: "78%", maxWidth: 340, aspectRatio: 1, alignSelf: "center", marginBottom: -8 }
+        : gon ? { position: "absolute", zIndex: 2, bottom: -16, right: -4, width: "32%", aspectRatio: 1 }
         : { position: "absolute", zIndex: 2, bottom: -36, right: -8, width: laCanh ? "50%" : "46%", aspectRatio: 1 }, st]}>
       <Image source={nguon} style={{ width: "100%", height: "100%" }} contentFit="contain" />
     </Animated.View>
@@ -111,9 +114,10 @@ export function Canh({ canh, tuThe, tieu, loi, children, mau = MAU_CANH, giua }:
     );
   }
   return (
-    <View style={{ marginBottom: 28, zIndex: 5 }}>
+    <View style={{ marginBottom: gon ? 12 : 28, zIndex: 5 }}>
       <View style={{ zIndex: 2 }}>
-        <View style={{ backgroundColor: mau, borderRadius: 24, minHeight: 168, paddingVertical: 16, paddingLeft: 16, paddingRight: nguon !== undefined ? "48%" : 16, justifyContent: "center" }}>
+        <View style={{ backgroundColor: mau, borderRadius: 24, minHeight: gon ? 112 : 168, paddingVertical: gon ? 12 : 16, paddingLeft: gon ? 12 : 16,
+          paddingRight: nguon !== undefined ? (gon ? "32%" : "48%") : 16, justifyContent: "center" }}>
           {bong(false)}
         </View>
         {anh}
@@ -190,7 +194,7 @@ export function Chu({ children, kieu = "r", co = 16, mau = M.chu, style }: { chi
 
 /** Khung một màn: tiêu đề + mascot, nội dung cuộn, kéo xuống để tải lại, nút chính dính đáy. */
 export function Man({
-  tieu, phu, lv, canh, children, day, tai, dangTai, khongCuon, tren, nenMem, noi,
+  tieu, phu, lv, canh, children, day, tai, dangTai, khongCuon, tren, nenMem, noi, cuonRef, doCaoCuon,
 }: {
   tieu?: string; phu?: string; lv?: LinhVat;
   /** Ảnh cảnh Gemini `canh-*` của màn (docs/ANH-GEMINI-CANH.md); chưa có ảnh thì dùng tư thế `lv`. */
@@ -199,6 +203,10 @@ export function Man({
   nenMem?: boolean;
   /** Lớp nổi trên đáy màn (toast «Hoàn tác» — `useHoanTac().noi`). */
   noi?: ReactNode;
+  /** Ref của vùng cuộn — màn tự cuộn tới một khối (vd. câu mẫu + phản hồi sau khi trả lời, #238). */
+  cuonRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
+  /** Chiều cao vùng cuộn đang thấy (đổi khi bàn phím mở/đóng) — để màn tính vị trí cuộn. */
+  doCaoCuon?: (h: number) => void;
 }) {
   const dau = tieu ? (lv || canh ? <Canh canh={canh} tuThe={lv} tieu={tieu} loi={phu} /> : (
     <View style={s.dau}>
@@ -214,7 +222,7 @@ export function Man({
       {khongCuon ? (
         <View style={[s.than, { flex: 1 }]}>{dau}{children}</View>
       ) : (
-        <ScrollView contentContainerStyle={s.than} keyboardShouldPersistTaps="handled" refreshControl={tai ? <RefreshControl refreshing={!!dangTai} onRefresh={tai} tintColor={M.chinh} /> : undefined}>
+        <ScrollView ref={cuonRef} onLayout={doCaoCuon ? (e) => doCaoCuon(e.nativeEvent.layout.height) : undefined} contentContainerStyle={s.than} keyboardShouldPersistTaps="handled" refreshControl={tai ? <RefreshControl refreshing={!!dangTai} onRefresh={tai} tintColor={M.chinh} /> : undefined}>
           {dau}
           {children}
         </ScrollView>

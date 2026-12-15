@@ -150,3 +150,18 @@ def test_admin_html_khong_con_nut_goi_ai():
     assert 'id="fXhBot"' in h and 'id="fXhHv"' in h and "d.xung_ho = {" in h
     for nut in ('id="bSinh"', 'id="bThu"', 'id="bHamNong"', '"thu_mo"', '"ham_nong"', '"/hoc"'):
         assert nut not in h, nut
+
+
+def test_chuan_giu_chu_unicode():
+    """#237: giữ chữ Unicode (Việt NFC/NFD, Đức, Nhật), gạch dưới coi như dấu câu."""
+    import unicodedata
+    assert ca_tinh.chuan("Học khác được không?") == "học khác được không"
+    assert ca_tinh.chuan(unicodedata.normalize("NFD", "được")) == "được"
+    assert ca_tinh.chuan("Grüße_こんにちは。") == "grüße こんにちは"
+
+
+def test_chuan_giu_dau_ket_hop_va_bo_nhay_mep():
+    """Review #239: Thái/Hindi giữ dấu kết hợp (không cắt từ); nháy ở mép từ (trích dẫn) bỏ, nháy giữa từ giữ."""
+    assert ca_tinh.chuan("สวัสดีครับ") == "สวัสดีครับ"
+    assert ca_tinh.chuan("नमस्ते") == "नमस्ते"
+    assert ca_tinh.chuan("Well, ‘I’m fine’ thanks") == "well   i'm fine  thanks"
