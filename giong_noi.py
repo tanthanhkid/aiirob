@@ -43,7 +43,8 @@ DEM_TTL = 2 * 86400
 TOI_DA_AM = 2 * 1024 * 1024          # byte ghi âm tối đa (≈ 1–2 phút m4a) — dưới trần 4,5 MB thân request của Vercel
 TOI_DA_MP3 = 700 * 1024              # mp3 trả về lớn hơn ⇒ không cache (giữ giá trị Redis < 1 MB)
 TOI_DA_CHU_NGHE = 500
-NGON_NGU = {"vi", "en"}
+NGON_NGU = {"vi", "en"}              # S1 chỉ nhận hai mã này (đo 15/12: ja/de/zh/ko/fr… ⇒ 400 invalid_language)
+_MA_NGON_NGU = re.compile(r"^[a-z]{2}$")  # khoá ngoại ngữ khác (ja, de…): KHÔNG gửi `language` ⇒ S1 tự nhận, không ép sang en (#233)
 _HASH = re.compile(r"^[0-9a-f]{64}$")
 _DUOI = {"audio/mp4": "m4a", "audio/m4a": "m4a", "audio/x-m4a": "m4a", "audio/aac": "m4a", "audio/webm": "webm",
          "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav", "audio/mpeg": "mp3",
@@ -142,9 +143,11 @@ def _goi_tts(chu: str) -> bytes:
     return r.content
 
 
-def _goi_stt(am: bytes, duoi: str, ngon_ngu: str) -> str:
+def _goi_stt(am: bytes, duoi: str, ngon_ngu: str | None) -> str:
+    """`ngon_ngu` None ⇒ bỏ trường `language`, S1 tự nhận ngôn ngữ."""
+    data = {"model": MODEL_STT, **({"language": ngon_ngu} if ngon_ngu else {})}
     r = httpx.post(cau_hinh()["goc"] + "/audio/transcriptions", headers=_dau(), timeout=30,
-                   data={"model": MODEL_STT, "language": ngon_ngu}, files={"file": (f"q.{duoi}", am, f"audio/{duoi}")})
+                   data=data, files={"file": (f"q.{duoi}", am, f"audio/{duoi}")})
     if r.status_code != 200:
         log.warning("AIVE STT lỗi HTTP %s", r.status_code)
         raise LoiGiong("aive_loi", "Máy nghe đang trục trặc, thử lại sau nhé.", 502)
@@ -154,6 +157,52 @@ def _goi_stt(am: bytes, duoi: str, ngon_ngu: str) -> str:
         log.warning("AIVE STT trả 200 nhưng không phải JSON đúng dạng")
         raise LoiDaTinhTien("aive_loi", "Máy nghe đang trục trặc, thử lại sau nhé.", 502) from None
     return t if isinstance(t, str) else ""
+
+
+# ---------------------------------------------------------------- ngôn ngữ của câu luyện nói (#233)
+
+# Chữ chỉ có ở một ngôn ngữ ⇒ chắc chắn (thắng cả tên khoá). Chữ Việt riêng: ă đ ơ ư ĩ ũ + khối dấu thanh U+1EA0–1EF9.
+_CHU_RIENG = (("ja", re.compile(r"[\u3040-\u30ff]")), ("ko", re.compile(r"[\uac00-\ud7af\u1100-\u11ff]")),
+              ("th", re.compile(r"[\u0e00-\u0e7f]")), ("ru", re.compile(r"[\u0400-\u04ff]")))
+_VIET_RIENG = re.compile(r"[ăđơưĩũĂĐƠƯĨŨ\u1ea0-\u1ef9]")
+_DAU_LATIN = re.compile(r"[àáâãèéêìíòóôõùúýÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝ]")   # nguyên âm có dấu tiếng Việt dùng chung Latin-1
+_DAU_AU = re.compile(r"[äöüßñçœëïîûÄÖÜÑÇŒËÏÎÛ¿¡]")    # dấu chỉ có ở Đức/Tây Ban Nha/Pháp, tiếng Việt không có
+_TEN_KHOA = (("ja", "nhật", "japan"), ("ko", "hàn", "korea"), ("zh", "trung|hoa", "chinese|mandarin"), ("de", "đức", "german"),
+             ("fr", "pháp", "french"), ("es", "tây ban nha", "spanish"), ("it", "ý", "italian"), ("ru", "nga", "russian"),
+             ("th", "thái", "thai"), ("pt", "bồ đào nha", "portuguese"), ("id", "indonesia", "indonesia"), ("en", "anh", "english"),
+             ("vi", "việt", "vietnam"))
+_MA_KHOA = re.compile(r"^(vi|en|ja|ko|zh|de|fr|es|it|ru|th|pt|id)-", re.I)   # mã khoá «EN-KS», «JA-SC»… = tín hiệu mạnh nhất
+_TEN_RE = [(ma, re.compile(rf"(?:tiếng|ngôn ngữ)\s+(?:{viet})(?!\w)|\b(?:{anh})")) for ma, viet, anh in _TEN_KHOA]
+
+
+def ngon_ngu_cau(ten_khoa: str, cau: str, ma_khoa: str = "") -> str:
+    """Mã ngôn ngữ (vi, en, ja, de…) con NÓI ở bước luyện nói — để nút «Nói» nghe đúng tiếng của khoá.
+    Thứ tự: mã khoá có tiền tố ngôn ngữ («EN-KS» ⇒ en) → chữ riêng không phải Latin của câu mẫu (kana, hangul, Thái, Kirin) → tên khoá («Tiếng Nhật sơ cấp», «German A1»;
+    khoá «Tiếng Anh» có tên riêng «Đà Nẵng» trong câu vẫn là en) → chữ Việt riêng → Hán/dấu Đức/Tây Ban Nha → dấu Latin khác
+    (à é ê ô…, không kèm dấu châu Âu) ⇒ vi → en."""
+    import unicodedata
+    cau = unicodedata.normalize("NFC", cau or "")
+    ten = unicodedata.normalize("NFC", ten_khoa or "").lower()
+    m = _MA_KHOA.match(ma_khoa or "")
+    if m:
+        return m.group(1).lower()
+    for ma, r in _CHU_RIENG:
+        if r.search(cau):
+            return ma
+    for ma, r in _TEN_RE:
+        if r.search(ten):
+            return ma
+    if _VIET_RIENG.search(cau):
+        return "vi"
+    if re.search(r"[\u4e00-\u9fff]", cau):
+        return "zh"
+    if re.search(r"[äöüßÄÖÜ]", cau):
+        return "de"
+    if re.search(r"[ñ¿¡Ñ]", cau):
+        return "es"
+    if _DAU_LATIN.search(cau) and not _DAU_AU.search(cau):
+        return "vi"
+    return "en"
 
 
 # ---------------------------------------------------------------- đọc to (TTS)
@@ -283,7 +332,7 @@ def nhan_dang(b: bytes) -> str | None:
     return None
 
 
-def nghe(chu_gd: str, du_lieu: bytes, loai_noi_dung: str, ngon_ngu: str = "vi", ip: str = "") -> dict:
+def nghe(chu_gd: str, du_lieu: bytes, loai_noi_dung: str, ngon_ngu: str | None = "vi", ip: str = "") -> dict:
     """byte ghi âm → {chu}. Chữ chỉ để điền ô trả lời; chấm vẫn ở `hoc_app`."""
     _kiem_bat()
     if not du_lieu:
@@ -295,7 +344,7 @@ def nghe(chu_gd: str, du_lieu: bytes, loai_noi_dung: str, ngon_ngu: str = "vi", 
         raise LoiGiong("sai_dinh_dang", "Định dạng ghi âm không hỗ trợ (cần m4a, webm, wav hoặc mp3).", 415)
     if len(du_lieu) > TOI_DA_AM:
         raise LoiGiong("am_qua_dai", "Đoạn ghi âm dài quá — nói ngắn lại nhé.", 413)
-    ngon_ngu = ngon_ngu if ngon_ngu in NGON_NGU else "vi"
+    ngon_ngu = ngon_ngu if ngon_ngu in NGON_NGU else None if _MA_NGON_NGU.match(ngon_ngu or "") else "vi"
     k = _giu_luot("nghe", chu_gd, ip, cau_hinh())
     try:
         t = _goi_stt(du_lieu, duoi, ngon_ngu)

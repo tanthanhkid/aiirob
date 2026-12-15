@@ -92,7 +92,7 @@ export type DiemKiem = {
 };
 export type BuocNoi = {
   loai: "noi"; nodeId: string; viTri: number; tong: number; giaiDoan: string; tenGiaiDoan: string; vai: string;
-  tinhHuong: string; loiRob: string; mauCau: string; tuMoi: { noiDung: string; nghia: string }[];
+  tinhHuong: string; loiRob: string; mauCau: string; /** mã ngôn ngữ con nói (vi, en, ja, de…), #233 */ ngonNgu?: string; tuMoi: { noiDung: string; nghia: string }[];
   buoi: { so: number; tong: number }; daSai: number;
 };
 export type BuocKienThuc = {

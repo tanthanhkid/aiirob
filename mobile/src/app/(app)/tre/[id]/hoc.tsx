@@ -9,7 +9,7 @@ import { goi, type Buoc, type BuocKienThuc, type BuocNoi, type Hoc, type KetQua 
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { NutNghe, NutNoi, ngonNguCua, useGiongBat } from "@/lib/giong";
 import { khiVui } from "@/lib/ho-tro";
-import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, Rob, The, useDemLen, useLam, LoiThuLai, useTai, type LinhVat , dauThangSau, moc } from "@/lib/ui";
+import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, The, useDemLen, useLam, LoiThuLai, useTai, type LinhVat, moc } from "@/lib/ui";
 
 const cung = (a: Buoc | null, b: Buoc | null) => !!a && !!b && a.nodeId === b.nodeId && a.viTri === b.viTri;
 
@@ -103,14 +103,18 @@ export default function HocNgay() {
       <View style={{ gap: 8 }}>
         <OGo value={chu} doi={setChu} goi="Gõ câu con nói ở đây" gui={nop} nhan="Câu trả lời của con" />
         <View style={{ flexDirection: "row", gap: 8 }}>
-          {kq?.boQuaDuoc || buoc.daSai >= 2 ? <NutTo loai="vien" chu="Bỏ qua" style={{ flex: 1 }} tat={dangChay} bam={() => gui({ boQua: true })} /> : null}
-          {/* nói thay vì gõ: chữ máy nghe được điền vào ô, con xem lại rồi mới bấm Trả lời (máy chủ chấm như câu gõ) */}
-          <NutNoi ngonNgu={ngonNguCua(buoc.mauCau)} xong={(t) => setChu(t.slice(0, 300))} tat={dangChay} style={{ flex: 1 }} />
+          {/* nói thay vì gõ: chữ máy nghe được điền vào ô, con xem lại rồi mới bấm Trả lời (máy chủ chấm như câu gõ).
+              Ngôn ngữ nghe theo khoá (máy chủ tính ngonNgu: Nhật, Đức…), máy chủ cũ chưa có thì đoán theo chữ của câu mẫu. */}
+          <NutNoi ngonNgu={buoc.ngonNgu || ngonNguCua(buoc.mauCau)} xong={(t) => setChu(t.slice(0, 300))} tat={dangChay} style={{ flex: 1 }} />
           <NutTo chu="Trả lời" ic="gui" style={{ flex: 2 }} tat={!chu.trim()} dangChay={dangChay} bam={nop} />
         </View>
-        {/* Bỏ qua là thao tác không hoàn tác — nói rõ hệ quả trước khi bấm (câu không được điểm và sẽ gặp lại). */}
+        {/* «Bỏ qua» là lối phụ, dòng riêng dưới hàng nút chính (chung hàng thì bóp nút «Nói» xuống dòng «Nó / i», #234).
+            Thao tác không hoàn tác — nói rõ hệ quả ngay cạnh nút (câu không được điểm và sẽ gặp lại). */}
         {kq?.boQuaDuoc || buoc.daSai >= 2 ? (
-          <Chu co={12} mau={M.chu2}>Bỏ qua: câu này không được điểm, Rob sẽ cho con gặp lại câu này ở buổi sau.</Chu>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Chu co={12} mau={M.chu2} style={{ flex: 1 }}>Bỏ qua thì câu này không được điểm, Rob sẽ cho con gặp lại ở buổi sau.</Chu>
+            <Nut loai="vien" chu="Bỏ qua" tat={dangChay} bam={() => gui({ boQua: true })} />
+          </View>
         ) : null}
       </View>
     );
@@ -166,17 +170,6 @@ export default function HocNgay() {
           </Canh>
         ) : null}
 
-        {buoc?.loai !== "goi" && !d.xongKhoa ? (
-          <Pressable onPress={hoiRob} accessibilityRole="button" accessibilityLabel="Hỏi gia sư Rob"
-            style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, minHeight: 56, borderRadius: 16, backgroundColor: M.chinhSoft }, pressed && { opacity: 0.7 }]}>
-            <Rob ten="chi" co={40} />
-            <View style={{ flex: 1 }}>
-              <Chu kieu="sb" co={16} mau={M.chinhDam}>Chưa hiểu? Hỏi Rob</Chu>
-              <Chu co={12} mau={M.chu2} style={{ fontVariant: ["tabular-nums"] }}>{d.giaSu.luotCon > 0 ? `Còn ${d.giaSu.luotCon}/${d.giaSu.luotThang} lượt hỏi tháng này` : `0/${d.giaSu.luotThang} lượt · làm mới ${moc(d.giaSu.lamMoi ?? dauThangSau())}`}{d.giaSu.giaLap ? " · bản thử" : ""}</Chu>
-            </View>
-            <Icon ten="phai" mau={M.chinhDam} co={20} />
-          </Pressable>
-        ) : null}
       </Man>
     </KeyboardAvoidingView>
   );

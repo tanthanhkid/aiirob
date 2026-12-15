@@ -84,7 +84,8 @@ const loaiAm = (uri: string) => {
   return "audio/mp4";
 };
 
-type PropNoi = { ngonNgu: "vi" | "en"; xong: (chu: string) => void; tat?: boolean; style?: ViewStyle };
+/** `ngonNgu`: mã ngôn ngữ con nói (vi, en, ja, de…) — máy chủ gửi vi/en cho máy nghe, mã khác thì để máy nghe tự nhận (#233). */
+type PropNoi = { ngonNgu: string; xong: (chu: string) => void; tat?: boolean; style?: ViewStyle };
 
 /** Nút micro: bấm để nói, bấm lần nữa (hoặc sau 15 giây) để dừng → `xong(chữ máy nghe được)`. Giọng tắt ⇒ không dựng bộ ghi âm. */
 export function NutNoi(p: PropNoi) {
@@ -138,7 +139,7 @@ function NutNoiBat({ ngonNgu, xong, tat, style }: PropNoi) {
       // Đọc byte (KHÔNG .blob()): Blob từ file:// trên Android có type rỗng và expo/fetch lấy type đó làm Content-Type ⇒ máy chủ báo 415.
       const tep = new Uint8Array(await (await fetch(uri)).arrayBuffer());
       if (!tep.length) throw new LoiApi("thieu_am", "Chưa nghe thấy gì — bấm micro rồi nói nhé.", 400);
-      const r = await goiTho<{ chu: string }>(`giong/nghe?ngonNgu=${ngonNgu}`, tep, loaiAm(uri), GUI_TOI_DA_MS);
+      const r = await goiTho<{ chu: string }>(`giong/nghe?ngonNgu=${encodeURIComponent(ngonNgu)}`, tep, loaiAm(uri), GUI_TOI_DA_MS);
       if (!conSong.current) return;
       if (r.chu) xong(r.chu);
       else Alert.alert("Rob chưa nghe rõ", "Con nói to và chậm hơn một chút rồi thử lại nhé.");
@@ -184,5 +185,19 @@ function NutNoiBat({ ngonNgu, xong, tat, style }: PropNoi) {
   );
 }
 
-/** Câu luyện nói là tiếng Việt (có dấu) hay tiếng Anh — để máy nghe đúng ngôn ngữ. */
-export const ngonNguCua = (cau: string): "vi" | "en" => (/[À-ỹđĐ]/.test(cau) ? "vi" : "en");
+/** Dự phòng khi máy chủ chưa gửi `buoc.ngonNgu`: đoán theo chữ của câu mẫu (giống `giong_noi.ngon_ngu_cau`, không có tên khoá).
+ *  Chữ Việt chỉ tính chữ riêng (ă đ ơ ư ĩ ũ + dấu thanh) — ä ö ü của tiếng Đức không còn bị coi là tiếng Việt. */
+export const ngonNguCua = (cau: string): string => {
+  const c = (cau || "").normalize("NFC");
+  if (/[\u3040-\u30ff]/.test(c)) return "ja";
+  if (/[\uac00-\ud7af\u1100-\u11ff]/.test(c)) return "ko";
+  if (/[\u0e00-\u0e7f]/.test(c)) return "th";
+  if (/[\u0400-\u04ff]/.test(c)) return "ru";
+  if (/[ăđơưĩũĂĐƠƯĨŨ\u1ea0-\u1ef9]/.test(c)) return "vi";
+  if (/[\u4e00-\u9fff]/.test(c)) return "zh";
+  if (/[äöüßÄÖÜ]/.test(c)) return "de";
+  if (/[ñ¿¡Ñ]/.test(c)) return "es";
+  // dấu Latin khác (à é ê ô… — «Xin chào», «Tôi tên là An») mà không có dấu riêng của Đức/Tây Ban Nha/Pháp ⇒ tiếng Việt
+  if (/[àáâãèéêìíòóôõùúýÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝ]/.test(c) && !/[äöüßñçœëïîûÄÖÜÑÇŒËÏÎÛ¿¡]/.test(c)) return "vi";
+  return "en";
+};
