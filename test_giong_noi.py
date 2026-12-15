@@ -14,7 +14,8 @@ MP3 = b"ID3\x04\x00" + b"\x00" * 200
 
 @pytest.fixture(autouse=True)
 def _env(monkeypatch):
-    for k in ("AIVE_API_KEY", "GIONG_NOI_BAT", "AIVE_BASE_URL", "GIONG_NOI_TOI_DA_CHU", "GIONG_NOI_DOC_NGAY", "GIONG_NOI_NGHE_NGAY"):
+    for k in ("AIVE_API_KEY", "GIONG_NOI_BAT", "AIVE_BASE_URL", "GIONG_NOI_TOI_DA_CHU", "GIONG_NOI_DOC_NGAY", "GIONG_NOI_NGHE_NGAY",
+              "GIONG_NOI_DOC_TONG_NGAY", "GIONG_NOI_NGHE_TONG_NGAY"):
         monkeypatch.delenv(k, raising=False)
 
     def cam(*a, **k):
@@ -230,3 +231,57 @@ def test_goi_aive_dung_header_va_dinh_dang(monkeypatch):
     assert k1["headers"] == {"Authorization": f"Bearer {KHOA}", "User-Agent": "node"}
     assert u2.endswith("/audio/transcriptions") and k2["data"] == {"model": "S1", "language": "vi"}
     assert k2["files"]["file"][0] == "q.m4a"
+
+
+def test_tran_tong_he_thong_chan_nhieu_tai_khoan(ung_dung, monkeypatch):
+    _bat(monkeypatch, GIONG_NOI_DOC_TONG_NGAY=2, GIONG_NOI_NGHE_TONG_NGAY=1)
+    tts, stt = _gia_tts(monkeypatch), _gia_stt(monkeypatch)
+    with _tc(ung_dung) as c:
+        toks = [_dk(c, ten=f"PH {i}", dn=f"ph{i}@gmail.com")["token"] for i in range(3)]
+        assert c.post("/api/m/giong/doc", json={"chu": "a"}, headers=_h(toks[0])).status_code == 200
+        assert c.post("/api/m/giong/doc", json={"chu": "b"}, headers=_h(toks[1])).status_code == 200
+        r = c.post("/api/m/giong/doc", json={"chu": "c"}, headers=_h(toks[2]))
+        assert r.status_code == 429 and r.json()["error"] == "het_luot"
+        hv2 = c.get("/api/m/toi", headers=_h(toks[2])).json()["ph"]["id"]
+        assert gn.da_dung("doc", hv2) == 0                 # lượt gia đình được trả lại khi trần tổng chặn
+        assert _am(c, toks[0]).status_code == 200
+        assert _am(c, toks[1]).status_code == 429
+    assert len(tts) == 2 and len(stt) == 1
+
+
+def test_ten_tep_khong_tinh_duoc_tu_cau(ung_dung, monkeypatch):
+    import hashlib
+    _bat(monkeypatch)
+    _gia_tts(monkeypatch)
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        url = c.post("/api/m/giong/doc", json={"chu": "Chào An"}, headers=_h(tok)).json()["url"]
+    assert hashlib.sha256("T1|Chào An".encode()).hexdigest() not in url
+
+
+def test_am_ho_tro_range_va_head(ung_dung, monkeypatch):
+    _bat(monkeypatch)
+    _gia_tts(monkeypatch)
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        url = c.post("/api/m/giong/doc", json={"chu": "Xin chào"}, headers=_h(tok)).json()["url"]
+        duong = url[url.index("/api/m/"):]
+        r = c.get(duong, headers={"Range": "bytes=0-1"})
+        assert r.status_code == 206 and r.content == MP3[:2] and r.headers["content-range"] == f"bytes 0-1/{len(MP3)}"
+        r = c.get(duong, headers={"Range": "bytes=10-"})
+        assert r.status_code == 206 and r.content == MP3[10:]
+        r = c.get(duong, headers={"Range": "bytes=-5"})
+        assert r.status_code == 206 and r.content == MP3[-5:]
+        assert c.get(duong, headers={"Range": f"bytes={len(MP3)}-"}).status_code == 416
+        r = c.head(duong)
+        assert r.status_code == 200 and r.headers["accept-ranges"] == "bytes" and r.headers["content-length"] == str(len(MP3))
+        assert "public" not in r.headers["cache-control"]
+
+
+def test_nghe_mime_audio_la_van_nhan_thanh_m4a(ung_dung, monkeypatch):
+    _bat(monkeypatch)
+    stt = _gia_stt(monkeypatch)
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        assert _am(c, tok, loai="audio/mp4a-latm").status_code == 200
+    assert stt[0][1] == "m4a"

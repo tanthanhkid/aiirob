@@ -405,13 +405,34 @@ async def _giong(req: Request, ai: dict, p: list[str]) -> JSONResponse:
     raise Loi("khong_co_duong", "Không có đường này", 404)
 
 
-def _am_giong(ten: str) -> Response:
-    """GET /api/m/giong/am/<sha256>.mp3 — chỉ phát bản đã sinh (cache); không cần token để trình phát tải thẳng URL."""
+def _am_giong(req: Request, ten: str) -> Response:
+    """GET/HEAD /api/m/giong/am/<hmac>.mp3 — chỉ phát bản đã sinh (cache). Không cần token để trình phát tải thẳng URL; tên là HMAC(BI_MAT)
+    nên người ngoài không tự tính được từ câu. Hỗ trợ `Range` (AVPlayer trên iOS hỏi `bytes=0-1` trước khi phát)."""
     import giong_noi as gn
     b = gn.am(ten[:-4]) if ten.endswith(".mp3") else None
     if not b:
         raise Loi("khong_thay", "Không có bản đọc này", 404)
-    return Response(b, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=2592000, immutable"})
+    n = len(b)
+    h = {"Cache-Control": "private, max-age=86400", "Accept-Ranges": "bytes"}
+    st, dau, cuoi = 200, 0, n - 1
+    rg = req.headers.get("range", "")
+    if rg.startswith("bytes=") and "," not in rg:
+        a, _, z = rg[6:].strip().partition("-")
+        try:
+            if a:
+                dau, cuoi = int(a), (min(int(z), n - 1) if z else n - 1)
+            elif z:
+                dau, cuoi = max(0, n - int(z)), n - 1
+            ok = 0 <= dau <= cuoi < n
+        except ValueError:
+            ok = False
+        if not ok:
+            return Response(b"", 416, headers={**h, "Content-Range": f"bytes */{n}"})
+        st = 206
+        h["Content-Range"] = f"bytes {dau}-{cuoi}/{n}"
+    phan = b[dau:cuoi + 1]
+    h["Content-Length"] = str(len(phan))
+    return Response(b"" if req.method == "HEAD" else phan, st, media_type="audio/mpeg", headers=h)
 
 
 async def api(req: Request):
@@ -419,6 +440,8 @@ async def api(req: Request):
         duong = req.path_params.get("duong", "").strip("/")
         p = duong.split("/") if duong else []
         get, post = req.method == "GET", req.method == "POST"
+        if len(p) >= 3 and p[:2] == ["giong", "am"] and req.method in ("GET", "HEAD"):
+            return _am_giong(req, "/".join(p[2:]))
         if not (get or post):
             raise Loi("sai_phuong_thuc", "Phương thức không hỗ trợ", 405)
         # --- không cần đăng nhập
@@ -432,8 +455,6 @@ async def api(req: Request):
             return await _oauth_doi(await _body(req))
         if p == ["oauth", "apple"] and post:
             return await _oauth_apple(await _body(req))
-        if len(p) >= 3 and p[:2] == ["giong", "am"] and get:
-            return _am_giong("/".join(p[2:]))
         # --- cần đăng nhập
         ai = _xac_thuc(req)
         if p and p[0] == "giong":

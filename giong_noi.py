@@ -10,13 +10,16 @@ Env (đặt trên Vercel, KHÔNG ghi vào repo, không tự tạo khoá):
   GIONG_NOI_TOI_DA_CHU    ký tự tối đa một câu đọc (300)
   GIONG_NOI_DOC_NGAY      lượt SINH giọng mới / gia đình / ngày (200) — đọc lại câu đã cache không tính
   GIONG_NOI_NGHE_NGAY     lượt nghe (STT) / gia đình / ngày (100)
+  GIONG_NOI_DOC_TONG_NGAY / GIONG_NOI_NGHE_TONG_NGAY   trần CẢ HỆ THỐNG / ngày (3000 / 2000) — chặn tạo nhiều tài khoản để đốt tiền
 
 Cache TTS: `luu_tru.ghi_tam("giong-doc:<sha256>")` (Redis Upstash trên Vercel, tệp khi chạy máy), base64 mp3, hạn 30 ngày.
-Khoá theo sha256(model + câu đã chuẩn hoá) ⇒ câu mẫu giống nhau giữa các bé chỉ sinh MỘT lần. Không log header / khoá.
+Khoá theo HMAC(BI_MAT, model + câu đã chuẩn hoá) ⇒ câu mẫu giống nhau giữa các bé chỉ sinh MỘT lần, mà người ngoài không tự tính được
+tên tệp từ câu (lời Rob có thể chứa tên con — app cũng thay tên bằng «con» trước khi gửi). Không log header / khoá.
 """
 import base64
 import datetime as dt
 import hashlib
+import hmac
 import logging
 import os
 import re
@@ -68,7 +71,8 @@ def bat() -> bool:
 def cau_hinh() -> dict:
     return {"goc": (os.environ.get("AIVE_BASE_URL") or GOC_MAC_DINH).rstrip("/"),
             "toi_da_chu": _so("GIONG_NOI_TOI_DA_CHU", 300),
-            "doc_ngay": _so("GIONG_NOI_DOC_NGAY", 200), "nghe_ngay": _so("GIONG_NOI_NGHE_NGAY", 100)}
+            "doc_ngay": _so("GIONG_NOI_DOC_NGAY", 200), "nghe_ngay": _so("GIONG_NOI_NGHE_NGAY", 100),
+            "doc_tong": _so("GIONG_NOI_DOC_TONG_NGAY", 3000), "nghe_tong": _so("GIONG_NOI_NGHE_TONG_NGAY", 2000)}
 
 
 def _kiem_bat():
@@ -90,12 +94,25 @@ def _k_luot(loai: str, chu: str) -> str:
     return f"giong-{loai}:{kho.an_toan(chu)}:{_ngay()}"
 
 
-def _giu_luot(loai: str, chu: str, tran: int) -> str:
-    k = _k_luot(loai, chu)
+TONG = "__tong__"                    # bộ đếm chung cả hệ thống (tên không trùng được id gia đình sau an_toan)
+
+
+def _giu_luot(loai: str, chu: str, tran: int, tran_tong: int) -> list[str]:
+    """Giữ một lượt ở bộ đếm gia đình VÀ bộ đếm tổng; vượt một trong hai ⇒ trả cả hai, 429. → các khoá để trả lại khi hỏng."""
+    k, kt = _k_luot(loai, chu), _k_luot(loai, TONG)
     if luu_tru.dem(k, DEM_TTL) > tran:
         luu_tru.giam(k)
         raise LoiGiong("het_luot", "Hôm nay con đã dùng hết lượt giọng nói. Mai dùng tiếp nhé.", 429)
-    return k
+    if luu_tru.dem(kt, DEM_TTL) > tran_tong:
+        luu_tru.giam(kt)
+        luu_tru.giam(k)
+        raise LoiGiong("het_luot", "Giọng nói đang quá tải hôm nay. Mai dùng tiếp nhé.", 429)
+    return [k, kt]
+
+
+def _tra_luot(ks: list[str]):
+    for k in ks:
+        luu_tru.giam(k)
 
 
 def da_dung(loai: str, chu: str) -> int:
@@ -130,7 +147,8 @@ def chuan_chu(chu: str) -> str:
 
 
 def bam(chu: str) -> str:
-    return hashlib.sha256(f"{MODEL_TTS}|{chu}".encode()).hexdigest()
+    import oauth
+    return hmac.new(oauth.bi_mat().encode(), f"{MODEL_TTS}|{chu}".encode(), hashlib.sha256).hexdigest()
 
 
 def _k_cache(h: str) -> str:
@@ -153,7 +171,7 @@ def doc(chu_gd: str, chu: str) -> dict:
     h = bam(chu)
     if luu_tru.doc_tam(_k_cache(h)):
         return {"hash": h, "cache": True}
-    k = _giu_luot("doc", chu_gd, c["doc_ngay"])
+    k = _giu_luot("doc", chu_gd, c["doc_ngay"], c["doc_tong"])
     try:
         mp3 = _goi_tts(chu)
         if not mp3 or not _la_mp3(mp3):
@@ -162,10 +180,10 @@ def doc(chu_gd: str, chu: str) -> dict:
         if len(mp3) > TOI_DA_MP3:
             raise LoiGiong("chu_qua_dai", "Câu dài quá để đọc.")
     except LoiGiong:
-        luu_tru.giam(k)
+        _tra_luot(k)
         raise
     except Exception as e:                       # mạng/timeout — không đưa chi tiết (có thể chứa URL) ra ngoài
-        luu_tru.giam(k)
+        _tra_luot(k)
         log.warning("AIVE TTS hỏng: %s", type(e).__name__)
         raise LoiGiong("aive_loi", "Máy đọc đang trục trặc, thử lại sau nhé.", 502) from None
     luu_tru.ghi_tam(_k_cache(h), base64.b64encode(mp3).decode(), CACHE_TTL)
@@ -188,7 +206,9 @@ def am(h: str) -> bytes | None:
 # ---------------------------------------------------------------- nghe bé nói (STT)
 
 def duoi_cua(loai_noi_dung: str) -> str | None:
-    return _DUOI.get((loai_noi_dung or "").split(";")[0].strip().lower())
+    """MIME → đuôi tệp gửi AIVE. `audio/*` lạ (vd Android báo audio/mp4a-latm, audio/3gpp cho tệp .m4a) ⇒ m4a — AIVE tự nhận dạng nội dung."""
+    m = (loai_noi_dung or "").split(";")[0].strip().lower()
+    return _DUOI.get(m) or ("m4a" if m.startswith("audio/") else None)
 
 
 def nghe(chu_gd: str, du_lieu: bytes, loai_noi_dung: str, ngon_ngu: str = "vi") -> dict:
@@ -202,14 +222,15 @@ def nghe(chu_gd: str, du_lieu: bytes, loai_noi_dung: str, ngon_ngu: str = "vi") 
     if len(du_lieu) > TOI_DA_AM:
         raise LoiGiong("am_qua_dai", "Đoạn ghi âm dài quá — nói ngắn lại nhé.", 413)
     ngon_ngu = ngon_ngu if ngon_ngu in NGON_NGU else "vi"
-    k = _giu_luot("nghe", chu_gd, cau_hinh()["nghe_ngay"])
+    c = cau_hinh()
+    k = _giu_luot("nghe", chu_gd, c["nghe_ngay"], c["nghe_tong"])
     try:
         t = _goi_stt(du_lieu, duoi, ngon_ngu)
     except LoiGiong:
-        luu_tru.giam(k)
+        _tra_luot(k)
         raise
     except Exception as e:
-        luu_tru.giam(k)
+        _tra_luot(k)
         log.warning("AIVE STT hỏng: %s", type(e).__name__)
         raise LoiGiong("aive_loi", "Máy nghe đang trục trặc, thử lại sau nhé.", 502) from None
     return {"chu": chuan_chu(t)[:TOI_DA_CHU_NGHE]}

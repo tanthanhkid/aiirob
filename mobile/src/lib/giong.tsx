@@ -53,10 +53,13 @@ export function NutNghe({ chu, nhan = "Nghe đọc" }: { chu: string; nhan?: str
   );
 }
 
+// Chỉ gửi MIME trong danh sách máy chủ nhận (giong_noi._DUOI): Android có thể báo audio/mp4a-latm, audio/3gpp… cho tệp .m4a.
 const loaiAm = (uri: string, kieu: string) => {
-  if (kieu.startsWith("audio/")) return kieu;
   const duoi = uri.split("?")[0].split(".").pop()?.toLowerCase();
-  return duoi === "webm" ? "audio/webm" : duoi === "wav" ? "audio/wav" : duoi === "mp3" ? "audio/mpeg" : "audio/mp4";
+  if (duoi === "webm" || kieu.startsWith("audio/webm")) return "audio/webm";
+  if (duoi === "wav") return "audio/wav";
+  if (duoi === "mp3") return "audio/mpeg";
+  return "audio/mp4";
 };
 
 type PropNoi = { ngonNgu: "vi" | "en"; xong: (chu: string) => void; tat?: boolean; style?: ViewStyle };
@@ -74,7 +77,8 @@ function NutNoiBat({ ngonNgu, xong, tat, style }: PropNoi) {
   phaRef.current = pha;
   useEffect(() => () => {
     if (hen.current) clearTimeout(hen.current);
-    if (phaRef.current === "ghi") ghi.stop().catch(() => {});
+    // hook useAudioRecorder có thể đã giải phóng bộ ghi trước cleanup này ⇒ stop() có thể ném lỗi đồng bộ
+    if (phaRef.current === "ghi") { try { ghi.stop()?.catch(() => {}); } catch { /* đã giải phóng */ } }
   }, [ghi]);
 
   const dung = async () => {

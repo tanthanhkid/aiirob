@@ -141,7 +141,8 @@ export default function HocNgay() {
         {/* mascot + lời Rob */}
         <Canh key={lv} canh={kq ? undefined : "canh-hoc"} tuThe={lv}
           tieu={kq ? (kq.dung ? "Đúng rồi!" : "Gần được rồi!") : ke ? "Giỏi lắm!" : "Rob nè!"} loi={loiRob(d, buoc, kq, ke)}>
-          {coGiong ? <NutNghe chu={loiRob(d, buoc, kq, ke)} nhan="Nghe Rob nói" /> : null}
+          {/* không gửi tên thật của con sang nhà cung cấp giọng (như gia_su.py) — đọc «con» thay tên */}
+          {coGiong ? <NutNghe chu={boTen(loiRob(d, buoc, kq, ke), d.con.ten)} nhan="Nghe Rob nói" /> : null}
         </Canh>
 
         <BaoLoi loi={loiGui} matMang={mmGui} />
@@ -180,6 +181,8 @@ export default function HocNgay() {
     </KeyboardAvoidingView>
   );
 }
+
+const boTen = (cau: string, ten: string) => (ten.trim() ? cau.split(ten.trim()).join("con") : cau);
 
 function loiRob(d: Hoc, b: Buoc | null, kq: KetQua | null, ke: KetQua | null): string {
   if (ke?.xongKhoa) return "Con học xong cả khoá rồi! Rob tự hào lắm.";
