@@ -84,7 +84,7 @@ AI nhận xét tuần (`ai_danh_gia.py`) dùng bộ env RIÊNG `AI_API_KEY`/`AI_
 | Màn | Tệp | Ghi chú |
 |---|---|---|
 | Tab Học | `(app)/(tab)/hoc.tsx` | thay tab "Kết nối AI"; danh sách con, chạm → trang học (chưa có khoá → chọn khoá) |
-| Trang học | `(app)/tre/[id]/hoc.tsx` | đầu: khoá + vị trí + điểm; thanh tiến độ; Rob + bong bóng lời Rob; bài; thẻ phản hồi; "Chưa hiểu? Hỏi Rob"; nút đáy duy nhất |
+| Trang học | `(app)/tre/[id]/hoc.tsx` | đầu: khoá + vị trí + điểm; thanh tiến độ; Rob + bong bóng lời Rob; bài; thẻ phản hồi; nút đáy duy nhất (không còn thẻ "Chưa hiểu? Hỏi Rob" — một luồng học, #232) |
 | Ô làm bài | `lib/bai-tap.tsx` | `NutTo` (≥56, bo 16, spring 0.97), trắc nghiệm một/nhiều, gõ số/chữ, xếp thứ tự, ghép cặp |
 | Hỏi Rob | `(app)/tre/[id]/gia-su.tsx` | bong bóng như màn Hỗ trợ, gợi ý câu hỏi khi trống, lượt còn, hết lượt → Premium |
 | Học cùng ChatGPT/Claude | `(app)/ket-noi.tsx` | dời khỏi tab, mở từ Cài đặt và hồ sơ con |

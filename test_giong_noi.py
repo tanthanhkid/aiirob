@@ -191,7 +191,10 @@ def test_nghe_tra_chu_va_chuyen_ngon_ngu(ung_dung, monkeypatch):
         r = _am(c, tok, nn="en")
         assert r.status_code == 200 and r.json() == {"chu": "I'd like a window seat, please."}
         assert _am(c, tok, du_lieu=WEBM, loai="audio/webm;codecs=opus", nn="fr").status_code == 200
-    assert [(x[1], x[2]) for x in stt] == [("m4a", "en"), ("webm", "vi")]
+        assert _am(c, tok, nn="ja").status_code == 200
+        assert _am(c, tok, nn="bad lang").status_code == 200
+    # S1 chỉ nhận vi/en: mã ngôn ngữ khác (fr, ja…) ⇒ None = bỏ trường language, S1 tự nhận (#233); rác ⇒ vi như cũ
+    assert [(x[1], x[2]) for x in stt] == [("m4a", "en"), ("webm", None), ("m4a", None), ("m4a", "vi")]
 
 
 def test_nghe_chan_tep_rong_lon_va_sai_dinh_dang(ung_dung, monkeypatch):
@@ -286,6 +289,8 @@ def test_goi_aive_dung_header_va_dinh_dang(monkeypatch):
     assert k1["headers"] == {"Authorization": f"Bearer {KHOA}", "User-Agent": "node"}
     assert u2.endswith("/audio/transcriptions") and k2["data"] == {"model": "S1", "language": "vi"}
     assert k2["files"]["file"][0] == "q.m4a"
+    gn._goi_stt(b"abc", "m4a", None)
+    assert goi[-1][1]["data"] == {"model": "S1"}           # khoá ngoại ngữ khác: không gửi language (#233)
 
 
 def test_tran_tong_he_thong_chan_nhieu_tai_khoan(ung_dung, monkeypatch):
@@ -401,3 +406,22 @@ def test_stt_200_nhung_than_hong_van_tinh_luot(ung_dung, monkeypatch):
         tok = _dk(c)["token"]
         assert _am(c, tok).status_code == 502
         assert _am(c, tok).status_code == 429
+
+
+@pytest.mark.parametrize("ten,cau,ma", [
+    ("Tiếng Nhật sơ cấp", "私は着物を着て京都を散歩しました。", "ja"),
+    ("Tiếng Nhật sơ cấp", "Watashi wa gakusei desu", "ja"),       # romaji: theo tên khoá
+    ("Tiếng Đức A1", "Guten Morgen", "de"),
+    ("German A1", "Guten Morgen", "de"),
+    ("Khoá bất kỳ", "Ich möchte einen Kaffee", "de"),            # ö không còn bị coi là tiếng Việt
+    ("Tiếng Anh B1–B2", "I'm ready!", "en"),
+    ("Luyện nói tiếng Việt", "Con chào cô ạ", "vi"),
+    ("Kỹ năng giao tiếp", "Cảm ơn bạn", "vi"),
+    ("Tiếng Hàn", "안녕하세요", "ko"),
+    ("Tiếng Trung", "你好", "zh"),
+    ("Tiếng Pháp", "Bonjour, ça va ?", "fr"),
+    ("Du lịch Nhật Bản", "Thank you", "en"),                     # không phải «tiếng Nhật» ⇒ theo câu
+    ("", "", "en"),
+])
+def test_ngon_ngu_cau_theo_khoa_va_chu(ten, cau, ma):
+    assert gn.ngon_ngu_cau(ten, cau) == ma

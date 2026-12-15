@@ -123,13 +123,15 @@ def _buoi_noi(con: dict, sp: dict, gt: dict, ban: int, td: dict) -> dict:
     return b
 
 
-def _buoc_noi(b: dict) -> dict:
+def _buoc_noi(b: dict, ten_khoa: str = "") -> dict:
+    import giong_noi
     gb = b["gt"]
     x = gb["nut"][b["i"]]
     gd = x.get("giai_doan") or ""
     return {"loai": "noi", "nodeId": x["id"], "viTri": b["i"], "tong": len(gb["nut"]),
             "giaiDoan": gd, "tenGiaiDoan": khuon_buoi.TEN_GD.get(gd, ""), "vai": x.get("_vai") or "",
             "tinhHuong": x.get("tinh_huong") or "", "loiRob": x.get("bot") or "", "mauCau": x.get("muc_tieu") or "",
+            "ngonNgu": giong_noi.ngon_ngu_cau(ten_khoa, x.get("muc_tieu") or ""),   # nút «Nói» nghe đúng tiếng của khoá (#233)
             "tuMoi": [{"noiDung": m.get("noi_dung") or "", "nghia": m.get("nghia") or ""}
                       for m in (x.get("ngu_lieu") or []) if isinstance(m, dict) and m.get("noi_dung")][:6],
             "buoi": {"so": gb["buoi"]["so"], "tong": gb["buoi"]["tong"]}, "daSai": int((b.get("sai") or {}).get(str(b["i"]), 0))}
@@ -335,7 +337,7 @@ def buoc_hien_tai(con: dict, k=None) -> tuple[dict | None, dict | None, bool]:
     if loai == "noi":
         if td.get("xong") and (td.get("ban") or 0) == (ban or 0):
             return khoa, None, True
-        return khoa, _buoc_noi(_buoi_noi(con, sp, gt, ban, td)), False
+        return khoa, _buoc_noi(_buoi_noi(con, sp, gt, ban, td), khoa["ten"]), False
     if loai == "kien_thuc":
         b = _buoc_kt(con, sp, gt, ban, td)
         return khoa, b, b is None

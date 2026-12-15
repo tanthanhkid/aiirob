@@ -15,7 +15,7 @@ Gắn trong `server.py` cùng nhóm `/phu-huynh` (chỉ chạy khi có `BASE_URL
 | Tài khoản | `GET toi` · `POST dang-xuat` · `POST xoa-tai-khoan {dongY:true}` |
 | Gia đình, con | `GET gia-dinh` · `POST con {ten}` · `POST con/:id/khoa {ma}` · `POST con/:id/lop {maLop}` · `GET/POST con/:id/aiigrow {ma}` |
 | Gói | `GET goi` · `POST goi/iap` (chưa bật, 503 `chua_bat`) |
-| Giọng nói (AIVE, #228) | `POST giong/doc {conId, nguon: rob\|mau\|de, checkpointId?}` → `{url, cache}` (app không gửi câu: máy chủ lấy câu từ bước con đang học, lời Rob đã thay tên thật bằng «con») · `GET|HEAD giong/am/<hmac>.mp3` (không cần token, chỉ bản đã cache, tên = HMAC(BI_MAT) nên không tự tính được từ câu; có `Range`) · `POST giong/nghe?ngonNgu=vi\|en` thân = byte ghi âm (`content-type: audio/mp4\|webm\|wav\|mpeg`, ≤ 2 MB) → `{chu}` — xem mục «Giọng nói AIVE» |
+| Giọng nói (AIVE, #228) | `POST giong/doc {conId, nguon: rob\|mau\|de, checkpointId?}` → `{url, cache}` (app không gửi câu: máy chủ lấy câu từ bước con đang học, lời Rob đã thay tên thật bằng «con») · `GET|HEAD giong/am/<hmac>.mp3` (không cần token, chỉ bản đã cache, tên = HMAC(BI_MAT) nên không tự tính được từ câu; có `Range`) · `POST giong/nghe?ngonNgu=vi\|en\|ja\|de…` thân = byte ghi âm (`content-type: audio/mp4\|webm\|wav\|mpeg`, ≤ 2 MB) → `{chu}` — xem mục «Giọng nói AIVE» |
 | Học trong app | `GET con/:id/hoc` · `POST con/:id/hoc/tra-loi {nodeId, checkpointId?, traLoi \| boQua \| xongNgay \| hocLai}` · `POST con/:id/hoc/hoi {noiDung}` · `GET con/:id/hoc/hoi` — xem `docs/HOC-TRONG-APP.md` |
 
 Hình dạng trả về:
@@ -85,7 +85,7 @@ header `User-Agent: node`). KHÔNG dùng LLM `L1`. Chữ STT chỉ điền ô tr
   (100 lượt nghe/gia đình/ngày), trần mỗi IP `GIONG_NOI_DOC_IP_NGAY` (3000) / `GIONG_NOI_NGHE_IP_NGAY` (1000), trần cả hệ thống `GIONG_NOI_DOC_TONG_NGAY` (3000) / `GIONG_NOI_NGHE_TONG_NGAY` (2000); quá ⇒ 429 `het_luot`. Tên thật của con bị thay bằng «con» trong lời Rob ở máy chủ (`giong_noi.an_ten`). AIVE đã trả 200 mà hỏng (không phải mp3, quá lớn) vẫn tính lượt. Lượt giữ trước khi gọi, AIVE hỏng ⇒ trả lại (502 `aive_loi`).
 - Cache TTS: `luu_tru.ghi_tam("giong-doc:<HMAC(BI_MAT, T1|câu)>")` base64 mp3, 7 ngày; chỉ chữ của bài nên dung lượng tỉ lệ với giáo trình — đọc lại câu đã có không gọi AIVE, không trừ lượt.
 - App: `mobile/src/lib/giong.tsx` (`expo-audio`, thư viện native ⇒ cần bản build mới; quyền micro khai trong `app.json`).
-  Nút loa: lời Rob, câu mẫu, đề bài kiến thức. Nút «Nói»: bài luyện nói, tự dừng sau 15 s; ngôn ngữ theo câu mẫu (có dấu ⇒ vi, không ⇒ en).
+  Nút loa: lời Rob, câu mẫu, đề bài kiến thức. Nút «Nói»: bài luyện nói, tự dừng sau 15 s; ngôn ngữ theo khoá (#233): máy chủ gửi `buoc.ngonNgu` (`giong_noi.ngon_ngu_cau`: chữ riêng của câu mẫu — kana, hangul, chữ Việt — rồi tên khoá «Tiếng Nhật…», «German…»). S1 chỉ nhận `language` vi/en (ja/de/zh… ⇒ 400) nên mã khác thì bỏ trường `language`, S1 tự nhận — không ép sang en.
 - Số đo thật 15/12 (máy Mac, mạng nhà): TTS mp3 một câu ~3,0 s (không stream; lần sau lấy cache), STT câu ~3 s audio 0,6–0,9 s.
 
 ## App (`mobile/`, Expo SDK 55, expo-router)

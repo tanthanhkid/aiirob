@@ -63,7 +63,7 @@ def test_bai_noi_cham_dung_sai_ghi_tien_do_va_diem_thuong(ung_dung):
         j = c.get(u, headers=_h(tok)).json()
         assert j["khoa"]["ma"] == "EN-T" and j["khoa"]["loai"] == "noi" and j["xongKhoa"] is False
         b = j["buoc"]
-        assert b["loai"] == "noi" and b["viTri"] == 0 and b["nodeId"] == "chao" and b["mauCau"]
+        assert b["loai"] == "noi" and b["viTri"] == 0 and b["nodeId"] == "chao" and b["mauCau"] and b["ngonNgu"] in ("vi", "en")
         # sai trước: có gợi ý, không cộng điểm, không ghi lượt cho nút tổng hợp (chao)
         r = c.post(f"{u}/tra-loi", json={"nodeId": "chao", "traLoi": "bonjour"}, headers=_h(tok)).json()
         assert r["dung"] is False and r["goiY"] and r["diemThuong"] == {"cong": 0, "tong": 0} and r["nutKe"]["nodeId"] == "chao"
