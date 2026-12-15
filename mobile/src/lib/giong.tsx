@@ -41,6 +41,18 @@ const phat = async (url: string) => {
   trinhPhat.play();
 };
 
+/** Tự đọc một câu của bước đang học (không cần bấm) — vd. đọc lại câu mẫu ngay khi con trả lời chưa đúng (#238).
+ *  Lỗi mạng / máy chủ tắt giọng thì im lặng: đây là phần thêm, nút loa vẫn còn để con bấm nghe lại. */
+export const docNgay = async (conId: string, nguon: "rob" | "mau" | "de", checkpointId?: string) => {
+  if (dangGhi) return;
+  try {
+    const r = await goi<{ url: string; cache: boolean }>("giong/doc", { conId, nguon, checkpointId });
+    await phat(r.url);
+  } catch {
+    /* im lặng */
+  }
+};
+
 const baoLoi = (e: unknown) => Alert.alert("Chưa dùng được giọng nói", e instanceof LoiApi ? e.message : "Thử lại sau ít phút nhé.");
 
 /** Nút loa nhỏ: đọc to một câu của bài đang học. App KHÔNG gửi câu — chỉ `conId` + `nguon` (rob | mau | de + checkpointId), máy chủ

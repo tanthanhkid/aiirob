@@ -145,12 +145,19 @@ def goi_y_sai(noi: str, nut: dict, xh: dict) -> dict:
     mau = mau_gan_nhat(noi, nut)
     kb = khac_biet(noi, mau)
     mau_s, mau_g = _tu(mau), _tu_goc(mau)       # so từ trên bản chuẩn hoá, HIỆN lại nguyên văn câu mẫu
-    if not _tu(noi):
+    noi_s, noi_g = _tu(noi), _tu_goc(noi)       # #237: phần học viên nói cũng HIỆN nguyên văn (giữ dấu tiếng Việt…)
+    if not noi_s:
         goi_y = f"{ca_tinh.hoa(xh['bot'])} chưa nghe rõ {xh['hoc_vien']} nói."
+    elif len(noi_s) >= 3 and not set(noi_s) & set(mau_s):
+        # #237: cả câu không trùng từ nào với câu mẫu (vd. gõ tiếng Việt khi học tiếng Anh) → nhắc nguyên câu rồi mời
+        # nói theo câu mẫu, không so từng mảnh. Câu ngắn lệch hẳn («phai» ↔ «I'm fine») vẫn so từng từ như cũ.
+        cau = " ".join(noi.split())
+        cau = cau if len(cau) <= 80 else cau[:79].rstrip() + "…"
+        goi_y = f"{H} nói «{cau}», câu mẫu là «{_hien(mau_s, mau_g, mau_s)}» — {xh['hoc_vien']} nói theo nhé."
     else:
         phan = []
         for loai, s, d in kb[:2]:
-            ss, dd = " ".join(s), _hien(mau_s, mau_g, d)
+            ss, dd = _hien(noi_s, noi_g, s), _hien(mau_s, mau_g, d)
             if loai == "sai":
                 phan.append(f"{H} nói «{ss}», câu đúng là «{dd}»{_goi_y_tu(s, d)}")
             elif loai == "thieu":

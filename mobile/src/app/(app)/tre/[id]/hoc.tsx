@@ -7,7 +7,7 @@ import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { goi, type Buoc, type BuocKienThuc, type BuocNoi, type Hoc, type KetQua } from "@/lib/api";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
-import { NutNghe, NutNoi, ngonNguCua, useGiongBat } from "@/lib/giong";
+import { docNgay, NutNghe, NutNoi, ngonNguCua, useGiongBat } from "@/lib/giong";
 import { khiVui } from "@/lib/ho-tro";
 import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, The, useDemLen, useLam, LoiThuLai, useTai, type LinhVat, moc } from "@/lib/ui";
 
@@ -30,6 +30,8 @@ export default function HocNgay() {
     if (r.dung) khiVui();
     if (r.nutKe && cung(r.nutKe, buoc) && !r.xongBuoi) {
       setD((x) => (x ? { ...x, buoc: r.nutKe } : x));        // còn ở bước này (sai, hoặc còn điểm kiểm khác)
+      // #238 shadowing: nói/gõ chưa đúng ⇒ Rob đọc lại câu mẫu ngay để con nghe và nói theo (máy chủ đọc câu mẫu của bước đang học)
+      if (!r.dung && !body.boQua && buoc?.loai === "noi" && buoc.mauCau && coGiong && d) docNgay(d.con.id, "mau");
     } else {
       setKe(r);
     }
@@ -89,6 +91,7 @@ export default function HocNgay() {
   }
 
   const hoiRob = () => router.push(`/tre/${id}/gia-su`);
+  const laNoi = !ke && buoc?.loai === "noi";
   const pt = buoc ? Math.min(1, (buoc.viTri + (ke ? 1 : 0)) / Math.max(1, buoc.tong)) : 1;
 
   // ---------------------------------------------------------------- nút đáy: một hành động chính
@@ -110,9 +113,10 @@ export default function HocNgay() {
         </View>
         {/* «Bỏ qua» là lối phụ, dòng riêng dưới hàng nút chính (chung hàng thì bóp nút «Nói» xuống dòng «Nó / i», #234).
             Thao tác không hoàn tác — nói rõ hệ quả ngay cạnh nút (câu không được điểm và sẽ gặp lại). */}
+        {/* #238: dòng phụ gọn một dòng chữ nhỏ để thanh đáy không che câu mẫu */}
         {kq?.boQuaDuoc || buoc.daSai >= 2 ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Chu co={12} mau={M.chu2} style={{ flex: 1 }}>Bỏ qua thì câu này không được điểm, Rob sẽ cho con gặp lại ở buổi sau.</Chu>
+            <Chu co={12} mau={M.chu2} style={{ flex: 1 }}>Bỏ qua: câu này không tính điểm, gặp lại buổi sau.</Chu>
             <Nut loai="vien" chu="Bỏ qua" tat={dangChay} bam={() => gui({ boQua: true })} />
           </View>
         ) : null}
@@ -125,7 +129,8 @@ export default function HocNgay() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}>
       <Stack.Screen options={{ title: tieu }} />
-      <Man tai={tai} dangTai={dangTai} day={day}>
+      {/* luyện nói: phản hồi nằm cuối, sát thanh đáy ⇒ trả lời xong tự cuộn tới phản hồi (#238) */}
+      <Man tai={tai} dangTai={dangTai} day={day} cuonCuoi={laNoi ? kq : null}>
         {/* đầu: khoá, tiến độ, điểm thưởng */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <View style={{ flex: 1, gap: 4 }}>
@@ -142,11 +147,17 @@ export default function HocNgay() {
           <View style={{ width: `${pt * 100}%`, height: 8, borderRadius: 4, backgroundColor: M.chinh }} />
         </View>
 
+        {/* #238 luyện nói (shadowing): câu mẫu + «Nghe câu mẫu» lên ĐẦU, ngay dưới tiến độ — không bị thanh đáy che;
+            lời Rob (bản gọn) + phản hồi xuống dưới, sát vùng Nói / Trả lời */}
+        {laNoi ? <BaiNoi b={buoc} conId={d.con.id} /> : null}
+
         {/* mascot + lời Rob */}
-        <Canh key={lv} canh={kq ? undefined : "canh-hoc"} tuThe={lv}
+        <Canh key={lv} canh={kq ? undefined : "canh-hoc"} tuThe={lv} gon={laNoi}
           tieu={kq ? (kq.dung ? "Đúng rồi!" : "Gần được rồi!") : ke ? "Giỏi lắm!" : "Rob nè!"} loi={loiRob(d, buoc, kq, ke)}>
-          {/* chỉ lời dạy của bước (máy chủ đọc đúng câu này từ bài); lời khen/gợi ý sau khi trả lời không đọc */}
+          {/* lời dạy của bước (máy chủ đọc đúng câu này từ bài); lời khen/gợi ý sau khi trả lời không đọc */}
           {coGiong && buoc && !kq && !ke && !d.xongKhoa ? <NutNghe chu={loiRob(d, buoc, null, null)} conId={d.con.id} nguon="rob" nhan="Nghe Rob nói" /> : null}
+          {/* luyện nói chưa đúng: Rob đã tự đọc lại câu mẫu; nút loa ngay cạnh phản hồi để nghe lại bao nhiêu lần cũng được */}
+          {laNoi && kq && !kq.dung ? <NutNghe chu={buoc.mauCau} conId={d.con.id} nguon="mau" nhan="Nghe lại câu mẫu" /> : null}
         </Canh>
 
         <BaoLoi loi={loiGui} matMang={mmGui} />
@@ -155,7 +166,6 @@ export default function HocNgay() {
         {maGui === "het_han" ? <Nut loai="vien" chu="Xem gói học" bam={() => router.push("/goi")} /> : null}
         {kq ? <PhanHoi kq={kq} /> : null}
 
-        {!ke && buoc?.loai === "noi" ? <BaiNoi b={buoc} conId={d.con.id} /> : null}
         {!ke && buoc?.loai === "kien_thuc" ? <BaiKienThuc b={buoc} conId={d.con.id} gui={(traLoi, ck) => gui({ checkpointId: ck, traLoi })} dangChay={dangChay} /> : null}
         {!ke && buoc?.loai === "goi" ? (
           <The style={{ paddingVertical: 16, gap: 12 }}>

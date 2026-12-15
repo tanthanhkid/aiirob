@@ -7,6 +7,7 @@ còn lại ở đây là thứ MCP (`mcp_hoc`, `loi_day`, `goi_y`, `xep_loai`, `
 chấm buổi mặc định.
 """
 import re
+import unicodedata
 
 import khoi
 import kho
@@ -31,8 +32,10 @@ RUBRIC_MAC_DINH = {
 
 
 def chuan(s: str) -> str:
-    """Chuẩn hoá chữ để chấm khớp chuỗi bài nói: chữ thường, chỉ a–z 0–9 ' và dấu cách."""
-    return re.sub(r"[^a-z0-9' ]+", " ", s.lower().replace("’", "'")).strip()
+    """Chuẩn hoá chữ để chấm khớp chuỗi bài nói: NFC, chữ thường, chỉ giữ chữ/số Unicode (Việt, Đức, Nhật…), ' và dấu cách.
+
+    #237: trước đây lọc cứng a–z nên «học khác được không» thành «h c kh c c kh ng»; câu mẫu tiếng Nhật thành rỗng."""
+    return re.sub(r"[^\w' ]+|_", " ", unicodedata.normalize("NFC", s).lower().replace("’", "'")).strip()
 
 
 def hoa(s: str) -> str:

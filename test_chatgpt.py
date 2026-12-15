@@ -1061,3 +1061,16 @@ def test_landing_anh_video(ung_dung):
     # video đầu trang ~1 phút (#141) nặng 3,7 MB; ảnh vẫn nhỏ hơn nhiều
     lon = [t for t in tep if (goc / "lp" / t).stat().st_size > 5_000_000]
     assert not lon, f"tệp quá nặng cho landing: {lon}"
+
+
+def test_goi_y_sai_giu_chu_co_dau_cua_hoc_vien():
+    """#237: câu học viên có dấu tiếng Việt không bị cắt thành «h c kh c c kh ng»."""
+    import loi_day
+    nut = {"id": "b1", "muc_tieu": "I work for a logistics company.", "chap_nhan": []}
+    g = loi_day.goi_y_sai("học khác được không", nut, XH_CO)["goi_y"]
+    assert g == "Con nói «học khác được không», câu mẫu là «I work for a logistics company» — con nói theo nhé."
+    # có từ trùng → vẫn chỉ đúng chữ sai, chữ học viên giữ nguyên văn (dấu, hoa thường)
+    g = loi_day.goi_y_sai("I work for a logistics côngty", nut, XH_CO)["goi_y"]
+    assert "«côngty»" in g and "«company»" in g
+    g = loi_day.goi_y_sai("Ich arbeite für eine Firma", {"muc_tieu": "Ich arbeite für eine Spedition."}, XH_CO)["goi_y"]
+    assert g.startswith("Con nói «Firma», câu đúng là «Spedition»")

@@ -17,6 +17,7 @@ import json
 import re
 import statistics
 import time
+import unicodedata
 
 import kho
 
@@ -36,7 +37,7 @@ NHAN = ("dung", "sai", "lac_de", "doi_cau", "nghe_lai", "khac")
 
 def chuan(s: str) -> str:
     # cùng phép chuẩn hoá với `ca_tinh.chuan` (chép lại: so_lieu không cần kéo theo kho khối)
-    return re.sub(r"[^a-z0-9' ]+", " ", (s or "").lower().replace("’", "'")).strip()
+    return re.sub(r"[^\w' ]+|_", " ", unicodedata.normalize("NFC", s or "").lower().replace("’", "'")).strip()
 
 
 def gan(noi: str, nut: dict) -> float:
