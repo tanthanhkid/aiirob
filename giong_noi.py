@@ -10,10 +10,14 @@ Env (đặt trên Vercel, KHÔNG ghi vào repo, không tự tạo khoá):
   GIONG_NOI_TOI_DA_CHU    ký tự tối đa một câu đọc (300)
   GIONG_NOI_DOC_NGAY      lượt SINH giọng mới / gia đình / ngày (200) — đọc lại câu đã cache không tính
   GIONG_NOI_NGHE_NGAY     lượt nghe (STT) / gia đình / ngày (100)
-  GIONG_NOI_DOC_IP_NGAY / GIONG_NOI_NGHE_IP_NGAY       trần mỗi IP / ngày (400 / 200) — chặn một người tạo nhiều tài khoản
+  GIONG_NOI_DOC_IP_NGAY / GIONG_NOI_NGHE_IP_NGAY       trần mỗi IP / ngày (3000 / 1000) — rộng cho lớp học chung Wi‑Fi, chỉ chặn đốt hàng loạt
   GIONG_NOI_DOC_TONG_NGAY / GIONG_NOI_NGHE_TONG_NGAY   trần CẢ HỆ THỐNG / ngày (3000 / 2000) — chốt chặn cuối cho hoá đơn
 
-Cache TTS: `luu_tru.ghi_tam("giong-doc:<sha256>")` (Redis Upstash trên Vercel, tệp khi chạy máy), base64 mp3, hạn 30 ngày.
+CHỈ ĐỌC CHỮ CỦA BÀI: app không gửi câu, chỉ gửi `conId` + `nguon` (rob | mau | de + checkpointId); máy chủ lấy câu từ bước con đang học
+(`hoc_app.buoc_hien_tai`) ⇒ không ai biến máy chủ thành dịch vụ TTS chữ tuỳ ý / chỗ đăng audio, và số câu khác nhau bị chặn bởi nội dung
+giáo trình (cache dùng chung giữa các gia đình ⇒ dung lượng Redis tỉ lệ với giáo trình, không với số lượt).
+
+Cache TTS: `luu_tru.ghi_tam("giong-doc:<sha256>")` (Redis Upstash trên Vercel, tệp khi chạy máy), base64 mp3, hạn 7 ngày.
 Khoá theo HMAC(BI_MAT, model + câu đã chuẩn hoá) ⇒ câu mẫu giống nhau giữa các bé chỉ sinh MỘT lần, mà người ngoài không tự tính được
 tên tệp từ câu. Tên thật của con bị thay bằng cách gọi («con»…) NGAY Ở MÁY CHỦ trước khi gửi AIVE (`gia_su._an_ten`, như gia sư).
 Không log header / khoá.
@@ -34,7 +38,7 @@ import luu_tru
 GOC_MAC_DINH = "https://aive.s2speech.com/v1"
 MODEL_TTS, MODEL_STT = "T1", "S1"
 VN = dt.timezone(dt.timedelta(hours=7))
-CACHE_TTL = 30 * 86400
+CACHE_TTL = 7 * 86400
 DEM_TTL = 2 * 86400
 TOI_DA_AM = 2 * 1024 * 1024          # byte ghi âm tối đa (≈ 1–2 phút m4a) — dưới trần 4,5 MB thân request của Vercel
 TOI_DA_MP3 = 700 * 1024              # mp3 trả về lớn hơn ⇒ không cache (giữ giá trị Redis < 1 MB)
@@ -51,6 +55,10 @@ class LoiGiong(Exception):
     def __init__(self, ma: str, msg: str, http: int = 400):
         super().__init__(msg)
         self.ma, self.thong_diep, self.http = ma, msg, http
+
+
+class LoiDaTinhTien(LoiGiong):
+    """AIVE đã trả 200 (đã tính tiền) nhưng nội dung hỏng ⇒ GIỮ lượt, không thì gọi lại vô hạn mà trần không đếm."""
 
 
 # ---------------------------------------------------------------- cấu hình
@@ -74,7 +82,7 @@ def cau_hinh() -> dict:
     return {"goc": (os.environ.get("AIVE_BASE_URL") or GOC_MAC_DINH).rstrip("/"),
             "toi_da_chu": _so("GIONG_NOI_TOI_DA_CHU", 300),
             "doc_ngay": _so("GIONG_NOI_DOC_NGAY", 200), "nghe_ngay": _so("GIONG_NOI_NGHE_NGAY", 100),
-            "doc_ip": _so("GIONG_NOI_DOC_IP_NGAY", 400), "nghe_ip": _so("GIONG_NOI_NGHE_IP_NGAY", 200),
+            "doc_ip": _so("GIONG_NOI_DOC_IP_NGAY", 3000), "nghe_ip": _so("GIONG_NOI_NGHE_IP_NGAY", 1000),
             "doc_tong": _so("GIONG_NOI_DOC_TONG_NGAY", 3000), "nghe_tong": _so("GIONG_NOI_NGHE_TONG_NGAY", 2000)}
 
 
@@ -140,7 +148,11 @@ def _goi_stt(am: bytes, duoi: str, ngon_ngu: str) -> str:
     if r.status_code != 200:
         log.warning("AIVE STT lỗi HTTP %s", r.status_code)
         raise LoiGiong("aive_loi", "Máy nghe đang trục trặc, thử lại sau nhé.", 502)
-    t = r.json().get("text")
+    try:
+        t = r.json().get("text")
+    except Exception:
+        log.warning("AIVE STT trả 200 nhưng không phải JSON đúng dạng")
+        raise LoiDaTinhTien("aive_loi", "Máy nghe đang trục trặc, thử lại sau nhé.", 502) from None
     return t if isinstance(t, str) else ""
 
 
@@ -163,17 +175,41 @@ def _la_mp3(b: bytes) -> bool:
     return b[:3] == b"ID3" or (len(b) > 1 and b[0] == 0xFF and (b[1] & 0xE0) == 0xE0)
 
 
-def an_ten(chu: str, con: dict | None) -> str:
-    """Thay tên thật của con (tên đầy đủ + tên gọi, nguyên từ, không phân biệt hoa thường) bằng «con» trước khi gửi AIVE."""
-    import gia_su
-    return gia_su._an_ten(chu, (con or {}).get("ten") or "", "con") if con else chu
+def an_ten(chu: str, ten: str) -> str:
+    """Thay tên thật của con bằng «con» — CHỈ dùng cho lời Rob (câu mẫu / đề là chữ bài học, không đụng). Khớp nguyên từ, PHÂN BIỆT
+    hoa thường (tên viết hoa; «an toàn» không bị đổi), tên đầy đủ trước rồi tên gọi."""
+    import loi_day
+    for t in sorted({(ten or "").strip(), loi_day.ten_goi(ten or "").strip()}, key=len, reverse=True):
+        if len(t) >= 2:
+            chu = re.sub(rf"(?<!\w){re.escape(t)}(?!\w)", "con", chu)
+    return chu
 
 
-def doc(chu_gd: str, chu: str, con: dict | None = None, ip: str = "") -> dict:
-    """→ {hash, cache}. Câu đã có trong cache: không gọi AIVE, không trừ lượt."""
+def chu_cua_bai(con: dict, nguon: str, ck: str = "") -> str:
+    """Câu cần đọc lấy từ bước con đang học: rob = lời Rob (đã bỏ tên), mau = câu mẫu bài nói, de = đề điểm kiểm `ck`."""
+    import hoc_app
+    _, b, _ = hoc_app.buoc_hien_tai(con)
+    if not b:
+        raise LoiGiong("khong_co_bai", "Không có bài đang học để đọc.", 404)
+    if nguon == "rob":
+        t = ((f"Phần này mình học: {b['mucTieuHoc']}" if b.get("mucTieuHoc") else "") if b["loai"] == "kien_thuc"
+             else b.get("loiRob") or "")
+        return an_ten(t, con.get("ten") or "")
+    if nguon == "mau" and b["loai"] == "noi":
+        return b.get("mauCau") or ""
+    if nguon == "de" and b["loai"] == "kien_thuc":
+        for x in b.get("diemKiem") or []:
+            if x.get("id") == ck:
+                return x.get("de") or ""
+        raise LoiGiong("khong_co_bai", "Bài tập này không còn ở bước đang học.", 404)
+    raise LoiGiong("nguon_sai", "Không có câu này để đọc.")
+
+
+def doc(chu_gd: str, chu: str, ip: str = "") -> dict:
+    """`chu` = câu máy chủ đã lấy từ bài (`chu_cua_bai`) → {hash, cache}. Câu đã có trong cache: không gọi AIVE, không trừ lượt."""
     _kiem_bat()
     c = cau_hinh()
-    chu = chuan_chu(an_ten(chuan_chu(chu), con))
+    chu = chuan_chu(chu)
     if not chu:
         raise LoiGiong("thieu_chu", "Chưa có câu để đọc.")
     if len(chu) > c["toi_da_chu"]:
@@ -184,6 +220,8 @@ def doc(chu_gd: str, chu: str, con: dict | None = None, ip: str = "") -> dict:
     k = _giu_luot("doc", chu_gd, ip, c)
     try:
         mp3 = _goi_tts(chu)
+    except LoiDaTinhTien:
+        raise
     except LoiGiong:
         _tra_luot(k)
         raise
@@ -194,9 +232,9 @@ def doc(chu_gd: str, chu: str, con: dict | None = None, ip: str = "") -> dict:
     # AIVE đã trả 200 (đã tính tiền) ⇒ từ đây hỏng cũng GIỮ lượt, không thì gọi lại vô hạn mà không bị trần chặn
     if not mp3 or not _la_mp3(mp3):
         log.warning("AIVE TTS trả về không phải mp3 (%d byte)", len(mp3 or b""))
-        raise LoiGiong("aive_loi", "Máy đọc đang trục trặc, thử lại sau nhé.", 502)
+        raise LoiDaTinhTien("aive_loi", "Máy đọc đang trục trặc, thử lại sau nhé.", 502)
     if len(mp3) > TOI_DA_MP3:
-        raise LoiGiong("chu_qua_dai", "Câu dài quá để đọc.")
+        raise LoiDaTinhTien("chu_qua_dai", "Câu dài quá để đọc.")
     luu_tru.ghi_tam(_k_cache(h), base64.b64encode(mp3).decode(), CACHE_TTL)
     return {"hash": h, "cache": False}
 
@@ -236,6 +274,8 @@ def nghe(chu_gd: str, du_lieu: bytes, loai_noi_dung: str, ngon_ngu: str = "vi", 
     k = _giu_luot("nghe", chu_gd, ip, cau_hinh())
     try:
         t = _goi_stt(du_lieu, duoi, ngon_ngu)
+    except LoiDaTinhTien:
+        raise
     except LoiGiong:
         _tra_luot(k)
         raise

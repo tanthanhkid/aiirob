@@ -4,7 +4,7 @@ Phiên app = token `oauth.ky(ai, "app", 180 ngày)` gửi qua `Authorization: Be
 xuất là app xoá token; đổi mật khẩu thì token cũ tự hết (dấu `mm` = băm của băm mật khẩu, xem `oauth.dau_tk`).
 Mọi truy cập con đi qua cửa cách ly gia đình của tầng kho (`kho.con_cua` / `kho.ds_ho_so`): con nhà khác = 404.
 Lỗi: `{"error": <mã>, "message": <câu tiếng Việt>}` + mã HTTP đúng. Khoá JSON camelCase.
-Giọng nói AIVE (`giong_noi.py`, #228): đọc to / nghe bé nói — chỉ giọng, không LLM; cờ GIONG_NOI_BAT mặc định tắt.
+Giọng nói AIVE (`giong_noi.py`, #228): đọc to chữ của bài đang học / nghe bé nói — chỉ giọng, không LLM; cờ GIONG_NOI_BAT mặc định tắt.
 Máy chủ gọi AI ở HAI chỗ (đổi luật «chỉ MCP» — Thanh 20/10/2026): AI nhận xét tuần (`ai_danh_gia.py`, Premium) và gia sư trong trang
 học của app (`gia_su.py`, giới hạn lượt theo gói, thiếu khoá thì giả lập). Chấm điểm khi học trong app KHÔNG gọi AI (`hoc_app.py`).
 """
@@ -393,9 +393,11 @@ async def _giong(req: Request, ai: dict, p: list[str]) -> JSONResponse:
     try:
         if p == ["giong", "doc"] and req.method == "POST":
             b = await _body(req)
-            # conId bắt buộc: máy chủ tự bỏ tên thật của con khỏi câu trước khi gửi AIVE (con nhà khác = 404)
+            # app KHÔNG gửi câu: máy chủ lấy câu từ bước con đang học (con nhà khác = 404), lời Rob đã bỏ tên thật của con
+            gn._kiem_bat()
             con = _con_cua(_s(b, "conId"))
-            r = await asyncio.to_thread(gn.doc, ai["hv"], _s(b, "chu"), con, oauth.ip_cua(req))
+            chu = await asyncio.to_thread(gn.chu_cua_bai, con, _s(b, "nguon"), _s(b, "checkpointId"))
+            r = await asyncio.to_thread(gn.doc, ai["hv"], chu, oauth.ip_cua(req))
             return _json({"url": f"{oauth.goc()}/api/m/giong/am/{r['hash']}.mp3", "cache": r["cache"]})
         if p == ["giong", "nghe"] and req.method == "POST":
             gn._kiem_bat()                       # tắt thì khỏi đọc thân

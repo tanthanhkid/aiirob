@@ -33,8 +33,11 @@ const phat = async (url: string) => {
 
 const baoLoi = (e: unknown) => Alert.alert("Chưa dùng được giọng nói", e instanceof LoiApi ? e.message : "Thử lại sau ít phút nhé.");
 
-/** Nút loa nhỏ: đọc to `chu` (máy chủ tự bỏ tên thật của con `conId` khỏi câu trước khi gửi nhà cung cấp giọng). */
-export function NutNghe({ chu, conId, nhan = "Nghe đọc" }: { chu: string; conId: string; nhan?: string }) {
+/** Nút loa nhỏ: đọc to một câu của bài đang học. App KHÔNG gửi câu — chỉ `conId` + `nguon` (rob | mau | de + checkpointId), máy chủ
+ *  tự lấy câu từ bước đang học (và bỏ tên thật của con khỏi lời Rob). `chu` chỉ để ẩn nút khi câu rỗng. */
+export function NutNghe({ chu, conId, nguon, checkpointId, nhan = "Nghe đọc" }: {
+  chu: string; conId: string; nguon: "rob" | "mau" | "de"; checkpointId?: string; nhan?: string;
+}) {
   const bat = useGiongBat();
   const ghiDang = useDangGhi();
   const [dang, setDang] = useState(false);
@@ -43,7 +46,7 @@ export function NutNghe({ chu, conId, nhan = "Nghe đọc" }: { chu: string; con
     if (dang || dangGhi) return;
     setDang(true);
     try {
-      const r = await goi<{ url: string; cache: boolean }>("giong/doc", { chu, conId });
+      const r = await goi<{ url: string; cache: boolean }>("giong/doc", { conId, nguon, checkpointId });
       await phat(r.url);
     } catch (e) {
       baoLoi(e);

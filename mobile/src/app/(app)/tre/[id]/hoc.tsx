@@ -141,7 +141,8 @@ export default function HocNgay() {
         {/* mascot + lời Rob */}
         <Canh key={lv} canh={kq ? undefined : "canh-hoc"} tuThe={lv}
           tieu={kq ? (kq.dung ? "Đúng rồi!" : "Gần được rồi!") : ke ? "Giỏi lắm!" : "Rob nè!"} loi={loiRob(d, buoc, kq, ke)}>
-          {coGiong ? <NutNghe chu={loiRob(d, buoc, kq, ke)} conId={d.con.id} nhan="Nghe Rob nói" /> : null}
+          {/* chỉ lời dạy của bước (máy chủ đọc đúng câu này từ bài); lời khen/gợi ý sau khi trả lời không đọc */}
+          {coGiong && buoc && !kq && !ke && !d.xongKhoa ? <NutNghe chu={loiRob(d, buoc, null, null)} conId={d.con.id} nguon="rob" nhan="Nghe Rob nói" /> : null}
         </Canh>
 
         <BaoLoi loi={loiGui} matMang={mmGui} />
@@ -235,7 +236,7 @@ function BaiNoi({ b, conId }: { b: BuocNoi; conId: string }) {
         <View style={{ backgroundColor: M.chinhSoft, borderRadius: 12, padding: 12, gap: 4 }}>
           <Chu co={12} mau={M.chinhDam}>Câu mẫu</Chu>
           <Chu kieu="b" co={20} mau={M.chu} style={{ lineHeight: 28 }}>{b.mauCau}</Chu>
-          <NutNghe chu={b.mauCau} conId={conId} nhan="Nghe câu mẫu" />
+          <NutNghe chu={b.mauCau} conId={conId} nguon="mau" nhan="Nghe câu mẫu" />
         </View>
       ) : null}
       {b.tuMoi.length ? (
@@ -273,7 +274,7 @@ function BaiKienThuc({ b, conId, gui, dangChay }: { b: BuocKienThuc; conId: stri
       <Chu kieu="sb" co={14} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>Bài tập · xong {dat}/{b.diemKiem.length}</Chu>
       {can.slice(0, 1).map((x) => (
         <The key={x.id} style={{ paddingVertical: 16, gap: 8 }}>
-          <NutNghe chu={x.de} conId={conId} nhan="Nghe đề" />
+          <NutNghe chu={x.de} conId={conId} nguon="de" checkpointId={x.id} nhan="Nghe đề" />
           <DiemKiemO dk={x} dangChay={dangChay} gui={(t) => gui(t, x.id)} />
         </The>
       ))}

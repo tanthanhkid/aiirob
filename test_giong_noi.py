@@ -9,6 +9,7 @@ from test_api_m import _dk, _h, _tc
 from test_chatgpt import ung_dung  # noqa: F401  (fixture)
 
 KHOA = "khoa-aive-thu-bi-mat"
+CHU_THAT = gn.chu_cua_bai
 MP3 = b"ID3\x04\x00" + b"\x00" * 200
 
 
@@ -21,6 +22,8 @@ def _env(monkeypatch):
     def cam(*a, **k):
         raise AssertionError("test không được gọi mạng thật")
     monkeypatch.setattr(gn.httpx, "post", cam)
+    # phần lớn test kiểm proxy (trần, cache…) nên cho `nguon` đóng vai câu; lấy câu thật từ bài kiểm riêng ở cuối tệp (CHU_THAT)
+    monkeypatch.setattr(gn, "chu_cua_bai", lambda con, nguon, ck="": nguon)
     _CON.clear()                                   # token có thể trùng giữa các test (cùng BI_MAT, cùng giây) — hồ sơ con thì không
 
 
@@ -64,7 +67,7 @@ def _doc(c, tok, chu, con=None):
         if tok not in _CON:
             _CON[tok] = c.post("/api/m/con", json={"ten": "Na"}, headers=_h(tok)).json()["moi"][0]["id"]
         con = _CON[tok]
-    return c.post("/api/m/giong/doc", json={"chu": chu, "conId": con}, headers=_h(tok))
+    return c.post("/api/m/giong/doc", json={"nguon": chu, "conId": con}, headers=_h(tok))
 
 
 def _am(c, tok, du_lieu=b"\x00\x00\x00\x18ftypM4A ", loai="audio/mp4", nn=None):
@@ -297,17 +300,31 @@ def test_nghe_mime_audio_la_van_nhan_thanh_m4a(ung_dung, monkeypatch):
     assert stt[0][1] == "m4a"
 
 
-def test_bo_ten_that_cua_con_o_may_chu_va_chan_con_nha_khac(ung_dung, monkeypatch):
+def test_lay_cau_tu_bai_dang_hoc_bo_ten_trong_loi_rob(ung_dung, monkeypatch):
+    from test_hoc_app import _con
+    monkeypatch.setattr(gn, "chu_cua_bai", CHU_THAT)
     _bat(monkeypatch)
     tts = _gia_tts(monkeypatch)
     with _tc(ung_dung) as c:
         tok = _dk(c)["token"]
-        cid = c.post("/api/m/con", json={"ten": "Nguyễn Văn An"}, headers=_h(tok)).json()["moi"][0]["id"]
-        assert _doc(c, tok, "Giỏi lắm An! Nguyễn Văn An học tốt. Anh ơi.", cid).status_code == 200
+        cid = _con(c, tok, ten="Nguyễn Văn An", ma="EN-T")
+        b = c.get(f"/api/m/con/{cid}/hoc", headers=_h(tok)).json()["buoc"]
+        assert b["loai"] == "noi"
+        assert _doc(c, tok, "mau", cid).status_code == 200
+        assert _doc(c, tok, "rob", cid).status_code == 200
+        r = _doc(c, tok, "de", cid)
+        assert r.status_code == 400 and r.json()["error"] == "nguon_sai"            # bài nói không có đề điểm kiểm
+        assert _doc(c, tok, "chữ tuỳ ý", cid).json()["error"] == "nguon_sai"
         tok2 = _dk(c, ten="Anh Bình", dn="binh@gmail.com")["token"]
-        assert _doc(c, tok2, "Xin chào", cid).status_code == 404          # con nhà khác
-        assert c.post("/api/m/giong/doc", json={"chu": "Xin chào"}, headers=_h(tok2)).status_code == 404   # thiếu conId
-    assert tts == ["Giỏi lắm con! con học tốt. Anh ơi."]
+        assert _doc(c, tok2, "mau", cid).status_code == 404                           # con nhà khác
+        assert c.post("/api/m/giong/doc", json={"nguon": "mau"}, headers=_h(tok2)).status_code == 404   # thiếu conId
+    assert tts[0] == gn.chuan_chu(b["mauCau"])
+    assert tts[1] == gn.chuan_chu(gn.an_ten(b["loiRob"], "Nguyễn Văn An"))
+
+
+def test_an_ten_chi_doi_ten_viet_hoa_nguyen_tu():
+    assert gn.an_ten("Giỏi lắm An! Nguyễn Văn An đi xe an toàn. Anh ơi", "Nguyễn Văn An") == "Giỏi lắm con! con đi xe an toàn. Anh ơi"
+    assert gn.an_ten("May I help you, May?", "May") == "con I help you, con?"   # chỉ áp cho lời Rob, không cho câu mẫu
 
 
 def test_tran_ip_chan_nhieu_tai_khoan_cung_mang(ung_dung, monkeypatch):
@@ -322,8 +339,23 @@ def test_tran_ip_chan_nhieu_tai_khoan_cung_mang(ung_dung, monkeypatch):
 
 def test_aive_200_nhung_hong_thi_van_tinh_luot(ung_dung, monkeypatch):
     _bat(monkeypatch, GIONG_NOI_DOC_NGAY=1)
-    _gia_tts(monkeypatch, tra=b"RIFF....WAVE")
+    _gia_tts(monkeypatch, tra=b"RIFF....WAVE")              # AIVE trả 200 nhưng không phải mp3 ⇒ đã tính tiền, giữ lượt
     with _tc(ung_dung) as c:
         tok = _dk(c)["token"]
         assert _doc(c, tok, "Xin chào").status_code == 502
         assert _doc(c, tok, "Xin chào").status_code == 429
+
+
+def test_stt_200_nhung_than_hong_van_tinh_luot(ung_dung, monkeypatch):
+    _bat(monkeypatch, GIONG_NOI_NGHE_NGAY=1)
+
+    class R:
+        status_code = 200
+
+        def json(self):
+            raise ValueError("không phải JSON")
+    monkeypatch.setattr(gn.httpx, "post", lambda *a, **k: R())
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        assert _am(c, tok).status_code == 502
+        assert _am(c, tok).status_code == 429
