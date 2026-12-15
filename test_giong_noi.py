@@ -421,6 +421,10 @@ def test_stt_200_nhung_than_hong_van_tinh_luot(ung_dung, monkeypatch):
     ("Tiếng Trung", "你好", "zh"),
     ("Tiếng Pháp", "Bonjour, ça va ?", "fr"),
     ("Du lịch Nhật Bản", "Thank you", "en"),                     # không phải «tiếng Nhật» ⇒ theo câu
+    ("Kỹ năng giao tiếp", "Xin chào", "vi"),                     # chỉ dấu Latin-1 (à) vẫn là tiếng Việt
+    ("Kỹ năng giao tiếp", "Tôi tên là An", "vi"),
+    ("Tiếng Anh giao tiếp", "I live in Đà Nẵng", "en"),          # tên khoá thắng tên riêng tiếng Việt trong câu
+    ("Khoá bất kỳ", "Ça va très bien", "en"),                    # có ç (Pháp) ⇒ không đoán là tiếng Việt
     ("", "", "en"),
 ])
 def test_ngon_ngu_cau_theo_khoa_va_chu(ten, cau, ma):

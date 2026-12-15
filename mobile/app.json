@@ -9,7 +9,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "vn.aiilab.aiirob",
-      "buildNumber": "5",
+      "buildNumber": "6",
       "usesAppleSignIn": true,
       "config": {
         "usesNonExemptEncryption": false
@@ -24,7 +24,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "vn.aiilab.aiirob",
-      "versionCode": 5
+      "versionCode": 6
     },
     "web": {
       "favicon": "./assets/favicon.png"
