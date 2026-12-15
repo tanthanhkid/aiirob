@@ -198,6 +198,6 @@ export const ngonNguCua = (cau: string): string => {
   if (/[äöüßÄÖÜ]/.test(c)) return "de";
   if (/[ñ¿¡Ñ]/.test(c)) return "es";
   // dấu Latin khác (à é ê ô… — «Xin chào», «Tôi tên là An») mà không có dấu riêng của Đức/Tây Ban Nha/Pháp ⇒ tiếng Việt
-  if (/[À-ỹ]/.test(c) && !/[äöüßñçœëïîûÄÖÜÑÇŒËÏÎÛ¿¡]/.test(c)) return "vi";
+  if (/[àáâãèéêìíòóôõùúýÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝ]/.test(c) && !/[äöüßñçœëïîûÄÖÜÑÇŒËÏÎÛ¿¡]/.test(c)) return "vi";
   return "en";
 };

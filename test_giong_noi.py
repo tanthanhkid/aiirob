@@ -425,7 +425,16 @@ def test_stt_200_nhung_than_hong_van_tinh_luot(ung_dung, monkeypatch):
     ("Kỹ năng giao tiếp", "Tôi tên là An", "vi"),
     ("Tiếng Anh giao tiếp", "I live in Đà Nẵng", "en"),          # tên khoá thắng tên riêng tiếng Việt trong câu
     ("Khoá bất kỳ", "Ça va très bien", "en"),                    # có ç (Pháp) ⇒ không đoán là tiếng Việt
+    ("Khoá bất kỳ", "Γεια σου", "en"),                           # Hy Lạp không phải tiếng Việt
+    ("Khoá bất kỳ", "2 × 3", "en"),
     ("", "", "en"),
 ])
 def test_ngon_ngu_cau_theo_khoa_va_chu(ten, cau, ma):
     assert gn.ngon_ngu_cau(ten, cau) == ma
+
+
+def test_ngon_ngu_cau_ma_khoa_thang():
+    assert gn.ngon_ngu_cau("Khách sạn A1", "A café latte, please", "EN-KS") == "en"
+    assert gn.ngon_ngu_cau("Khách sạn A1", "Can I see the résumé?", "EN-KS") == "en"
+    assert gn.ngon_ngu_cau("Sơ cấp", "Ohayou", "JA-SC") == "ja"
+    assert gn.ngon_ngu_cau("Kỹ năng giao tiếp", "Xin chào", "KN-01") == "vi"

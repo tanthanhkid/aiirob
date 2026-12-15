@@ -165,23 +165,27 @@ def _goi_stt(am: bytes, duoi: str, ngon_ngu: str | None) -> str:
 _CHU_RIENG = (("ja", re.compile(r"[\u3040-\u30ff]")), ("ko", re.compile(r"[\uac00-\ud7af\u1100-\u11ff]")),
               ("th", re.compile(r"[\u0e00-\u0e7f]")), ("ru", re.compile(r"[\u0400-\u04ff]")))
 _VIET_RIENG = re.compile(r"[ăđơưĩũĂĐƠƯĨŨ\u1ea0-\u1ef9]")
-_DAU_LATIN = re.compile(r"[À-ỹ]")
+_DAU_LATIN = re.compile(r"[àáâãèéêìíòóôõùúýÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝ]")   # nguyên âm có dấu tiếng Việt dùng chung Latin-1
 _DAU_AU = re.compile(r"[äöüßñçœëïîûÄÖÜÑÇŒËÏÎÛ¿¡]")    # dấu chỉ có ở Đức/Tây Ban Nha/Pháp, tiếng Việt không có
 _TEN_KHOA = (("ja", "nhật", "japan"), ("ko", "hàn", "korea"), ("zh", "trung|hoa", "chinese|mandarin"), ("de", "đức", "german"),
              ("fr", "pháp", "french"), ("es", "tây ban nha", "spanish"), ("it", "ý", "italian"), ("ru", "nga", "russian"),
              ("th", "thái", "thai"), ("pt", "bồ đào nha", "portuguese"), ("id", "indonesia", "indonesia"), ("en", "anh", "english"),
              ("vi", "việt", "vietnam"))
+_MA_KHOA = re.compile(r"^(vi|en|ja|ko|zh|de|fr|es|it|ru|th|pt|id)-", re.I)   # mã khoá «EN-KS», «JA-SC»… = tín hiệu mạnh nhất
 _TEN_RE = [(ma, re.compile(rf"(?:tiếng|ngôn ngữ)\s+(?:{viet})(?!\w)|\b(?:{anh})")) for ma, viet, anh in _TEN_KHOA]
 
 
-def ngon_ngu_cau(ten_khoa: str, cau: str) -> str:
+def ngon_ngu_cau(ten_khoa: str, cau: str, ma_khoa: str = "") -> str:
     """Mã ngôn ngữ (vi, en, ja, de…) con NÓI ở bước luyện nói — để nút «Nói» nghe đúng tiếng của khoá.
-    Thứ tự: chữ riêng không phải Latin của câu mẫu (kana, hangul, Thái, Kirin) → tên khoá («Tiếng Nhật sơ cấp», «German A1»;
+    Thứ tự: mã khoá có tiền tố ngôn ngữ («EN-KS» ⇒ en) → chữ riêng không phải Latin của câu mẫu (kana, hangul, Thái, Kirin) → tên khoá («Tiếng Nhật sơ cấp», «German A1»;
     khoá «Tiếng Anh» có tên riêng «Đà Nẵng» trong câu vẫn là en) → chữ Việt riêng → Hán/dấu Đức/Tây Ban Nha → dấu Latin khác
     (à é ê ô…, không kèm dấu châu Âu) ⇒ vi → en."""
     import unicodedata
     cau = unicodedata.normalize("NFC", cau or "")
     ten = unicodedata.normalize("NFC", ten_khoa or "").lower()
+    m = _MA_KHOA.match(ma_khoa or "")
+    if m:
+        return m.group(1).lower()
     for ma, r in _CHU_RIENG:
         if r.search(cau):
             return ma
