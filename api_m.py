@@ -4,6 +4,7 @@ Phiên app = token `oauth.ky(ai, "app", 180 ngày)` gửi qua `Authorization: Be
 xuất là app xoá token; đổi mật khẩu thì token cũ tự hết (dấu `mm` = băm của băm mật khẩu, xem `oauth.dau_tk`).
 Mọi truy cập con đi qua cửa cách ly gia đình của tầng kho (`kho.con_cua` / `kho.ds_ho_so`): con nhà khác = 404.
 Lỗi: `{"error": <mã>, "message": <câu tiếng Việt>}` + mã HTTP đúng. Khoá JSON camelCase.
+Giọng nói AIVE (`giong_noi.py`, #228): đọc to chữ của bài đang học / nghe bé nói — chỉ giọng, không LLM; cờ GIONG_NOI_BAT mặc định tắt.
 Máy chủ gọi AI ở HAI chỗ (đổi luật «chỉ MCP» — Thanh 20/10/2026): AI nhận xét tuần (`ai_danh_gia.py`, Premium) và gia sư trong trang
 học của app (`gia_su.py`, giới hạn lượt theo gói, thiếu khoá thì giả lập). Chấm điểm khi học trong app KHÔNG gọi AI (`hoc_app.py`).
 """
@@ -11,7 +12,7 @@ import asyncio
 import json
 
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 import kho
 import luu_tru
@@ -120,8 +121,10 @@ def _cau_hinh() -> dict:
     import thu_tien as tt
     import ai_danh_gia
     import gia_su
+    import giong_noi
     return {"oauth": dang_nhap_mxh.ds_bat(), "apple": True, "thuTien": tt.dang_thu(), "web": oauth.goc(), "mcp": oauth.goc() + "/mcp",
-            "aiDanhGia": ai_danh_gia.bat(), "giaSu": {"bat": True, "giaLap": gia_su.gia_lap()}}
+            "aiDanhGia": ai_danh_gia.bat(), "giaSu": {"bat": True, "giaLap": gia_su.gia_lap()},
+            "giongNoi": {"bat": giong_noi.bat()}}
 
 
 async def _dang_nhap(req: Request, b: dict) -> JSONResponse:
@@ -368,11 +371,81 @@ def _xoa_tai_khoan(ai: dict, b: dict) -> dict:
     return {"ok": True, "daXoa": {"con": r["con"]}}
 
 
+# ---------------------------------------------------------------- giọng nói AIVE (giong_noi.py, #228)
+
+async def _than_am(req: Request, tran: int) -> bytes:
+    """Thân request dạng byte, dừng đọc khi vượt `tran` (không nạp cả tệp lớn vào RAM)."""
+    try:
+        if int(req.headers.get("content-length") or 0) > tran:
+            raise Loi("am_qua_dai", "Đoạn ghi âm dài quá — nói ngắn lại nhé.", 413)
+    except ValueError:
+        pass
+    buf = bytearray()
+    async for x in req.stream():
+        buf += x
+        if len(buf) > tran:
+            raise Loi("am_qua_dai", "Đoạn ghi âm dài quá — nói ngắn lại nhé.", 413)
+    return bytes(buf)
+
+
+async def _giong(req: Request, ai: dict, p: list[str]) -> JSONResponse:
+    import giong_noi as gn
+    try:
+        if p == ["giong", "doc"] and req.method == "POST":
+            b = await _body(req)
+            # app KHÔNG gửi câu: máy chủ lấy câu từ bước con đang học (con nhà khác = 404), lời Rob đã bỏ tên thật của con
+            gn._kiem_bat()
+            con = _con_cua(_s(b, "conId"))
+            chu = await asyncio.to_thread(gn.chu_cua_bai, con, _s(b, "nguon"), _s(b, "checkpointId"))
+            r = await asyncio.to_thread(gn.doc, ai["hv"], chu, oauth.ip_cua(req))
+            return _json({"url": f"{oauth.goc()}/api/m/giong/am/{r['hash']}.mp3", "cache": r["cache"]})
+        if p == ["giong", "nghe"] and req.method == "POST":
+            gn._kiem_bat()                       # tắt thì khỏi đọc thân
+            du_lieu = await _than_am(req, gn.TOI_DA_AM)
+            return _json(await asyncio.to_thread(gn.nghe, ai["hv"], du_lieu, req.headers.get("content-type", ""),
+                                                 req.query_params.get("ngonNgu") or "vi", oauth.ip_cua(req)))
+    except gn.LoiGiong as e:
+        raise Loi(e.ma, e.thong_diep, e.http) from None
+    raise Loi("khong_co_duong", "Không có đường này", 404)
+
+
+def _am_giong(req: Request, ten: str) -> Response:
+    """GET/HEAD /api/m/giong/am/<hmac>.mp3 — chỉ phát bản đã sinh (cache). Không cần token để trình phát tải thẳng URL; tên là HMAC(BI_MAT)
+    nên người ngoài không tự tính được từ câu. Hỗ trợ `Range` (AVPlayer trên iOS hỏi `bytes=0-1` trước khi phát)."""
+    import giong_noi as gn
+    b = gn.am(ten[:-4]) if ten.endswith(".mp3") else None
+    if not b:
+        raise Loi("khong_thay", "Không có bản đọc này", 404)
+    n = len(b)
+    h = {"Cache-Control": "private, max-age=86400", "Accept-Ranges": "bytes"}
+    st, dau, cuoi = 200, 0, n - 1
+    rg = req.headers.get("range", "")
+    if rg.startswith("bytes=") and "," not in rg:
+        a, _, z = rg[6:].strip().partition("-")
+        try:
+            if a:
+                dau, cuoi = int(a), (min(int(z), n - 1) if z else n - 1)
+            elif z:
+                dau, cuoi = max(0, n - int(z)), n - 1
+            ok = 0 <= dau <= cuoi < n
+        except ValueError:
+            ok = False
+        if not ok:
+            return Response(b"", 416, headers={**h, "Content-Range": f"bytes */{n}"})
+        st = 206
+        h["Content-Range"] = f"bytes {dau}-{cuoi}/{n}"
+    phan = b[dau:cuoi + 1]
+    h["Content-Length"] = str(len(phan))
+    return Response(b"" if req.method == "HEAD" else phan, st, media_type="audio/mpeg", headers=h)
+
+
 async def api(req: Request):
     try:
         duong = req.path_params.get("duong", "").strip("/")
         p = duong.split("/") if duong else []
         get, post = req.method == "GET", req.method == "POST"
+        if len(p) >= 3 and p[:2] == ["giong", "am"] and req.method in ("GET", "HEAD"):
+            return _am_giong(req, "/".join(p[2:]))
         if not (get or post):
             raise Loi("sai_phuong_thuc", "Phương thức không hỗ trợ", 405)
         # --- không cần đăng nhập
@@ -388,6 +461,8 @@ async def api(req: Request):
             return await _oauth_apple(await _body(req))
         # --- cần đăng nhập
         ai = _xac_thuc(req)
+        if p and p[0] == "giong":
+            return await _giong(req, ai, p)
         if p == ["toi"] and get:
             return _json(_toi(ai))
         if p == ["gia-dinh"] and get:

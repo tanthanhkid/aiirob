@@ -35,7 +35,14 @@
       "expo-apple-authentication",
       "expo-image",
       "expo-font",
-      "expo-iap"
+      "expo-iap",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "AiiRob dùng micro để con nói câu trả lời trong bài học thay vì gõ.",
+          "enableBackgroundPlayback": false
+        }
+      ]
     ],
     "scheme": "aiirob",
     "experiments": {

@@ -29,12 +29,17 @@ export class LoiApi extends Error {
 }
 
 export async function goi<T = any>(duong: string, body?: unknown): Promise<T> {
+  return goiTho<T>(duong, body === undefined ? undefined : JSON.stringify(body), "application/json");
+}
+
+/** POST thân thô (vd byte ghi âm cho `giong/nghe`) — cùng token, cùng cách báo lỗi như `goi`. `body` undefined ⇒ GET. */
+export async function goiTho<T = any>(duong: string, body: string | Blob | undefined, loai: string): Promise<T> {
   let r: Response;
   try {
     r = await fetch(`${GOC}/api/m/${duong}`, {
       method: body === undefined ? "GET" : "POST",
-      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { "content-type": loai, ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body,
     });
   } catch {
     throw new LoiApi("mat_mang", "Mất kết nối mạng — kiểm tra Wi‑Fi hoặc 4G rồi thử lại.", 0);
@@ -55,6 +60,8 @@ export type CauHinh = {
   oauth: ("google" | "facebook")[]; apple?: boolean; thuTien: boolean; web: string; mcp: string; aiDanhGia?: boolean;
   /** Gia sư AI trong trang học (gia_su.py). `giaLap` = máy chủ chưa có khoá AI, trả lời mẫu. */
   giaSu?: { bat: boolean; giaLap: boolean };
+  /** Giọng nói AIVE (giong_noi.py): nút loa + micro trong trang học. Tắt (hoặc máy chủ cũ không có khoá này) ⇒ ẩn nút. */
+  giongNoi?: { bat: boolean };
 };
 /** AI nhận xét tuần (chỉ Premium, máy chủ gọi AI — ai_danh_gia.py). */
 export type DanhGia = { tuan: string; vanBan: string; model: string; luc: string; luotCon: number; luotThang?: number; lamMoi?: string; moi: boolean };

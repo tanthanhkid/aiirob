@@ -130,6 +130,7 @@ còn dùng cho Redis REST và đọc CIMD của OAuth.
 | `DULICH_DEM` | thư mục bộ đếm nguyên tử khi chạy kho file (mặc định `du_lieu/_dem`) |
 | `AIIROB_WEBHOOK_SECRET` | bật webhook sang AiiGrow (app thưởng của Ba Mẹ, `aiigrow_webhook.py`). **Bắt buộc ở CẢ HAI bên** — AiiRob (dulich-mvp) và AiiGrow — **cùng một giá trị** (AiiGrow thiếu thì trả 503). Đặt bằng `printf %s "$KHOA" \| vercel env add AIIROB_WEBHOOK_SECRET production`, KHÔNG dùng `echo` (thêm `\n` cuối ⇒ AiiGrow so chữ ký sai, mọi webhook 401). Không đặt = không gửi gì |
 | `AIIGROW_WEBHOOK_URL` | tuỳ chọn, mặc định **prod** `https://aiigrow.aiilab.vn/api/aiirob` |
+| `AIVE_API_KEY` + `GIONG_NOI_BAT=1` | giọng nói AIVE trong trang học của app (`giong_noi.py`, #228): TTS `T1` + STT `S1`, không LLM. Thiếu một trong hai = TẮT (mặc định). Tuỳ chọn: `AIVE_BASE_URL`, `GIONG_NOI_TOI_DA_CHU` (300), `GIONG_NOI_DOC_NGAY` (200), `GIONG_NOI_NGHE_NGAY` (100), `GIONG_NOI_DOC_IP_NGAY` (3000), `GIONG_NOI_NGHE_IP_NGAY` (1000), `GIONG_NOI_DOC_TONG_NGAY` (3000), `GIONG_NOI_NGHE_TONG_NGAY` (2000) — xem `docs/MOBILE.md` |
 | `AIIGROW_WEBHOOK_TIMEOUT` | tuỳ chọn, giây mỗi lượt gửi (mặc định 2, kẹp 0,5–10; connect tối đa 1). Lỗi mạng / 5xx thử lại đúng 1 lần trong ngân sách timeout + 1 s |
 
 > ⚠️ Chỉ đặt `AIIROB_WEBHOOK_SECRET` ở môi trường **Production**. URL mặc định trỏ prod AiiGrow, nên Preview hay máy dev nào có khoá cũng sẽ cộng điểm thật cho con. Muốn thử thì đặt thêm `AIIGROW_WEBHOOK_URL` trỏ bản thử của AiiGrow.
