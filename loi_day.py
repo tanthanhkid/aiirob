@@ -7,6 +7,7 @@ Câu cho trẻ nhỏ ≤ `ca_tinh.GIOI_HAN_TRE_TU` từ tiếng Việt MỖI câ
 """
 import difflib
 import re
+import unicodedata
 
 import can_giup
 import ca_tinh
@@ -89,22 +90,30 @@ def mau_gan_nhat(noi: str, nut: dict) -> str:
 
 
 def _tu_goc(s: str) -> list[str]:
-    """Song song với `_tu(s)`: từ NGUYÊN VĂN (giữ hoa thường, I'm…) ứng với từng từ đã chuẩn hoá."""
+    """Song song với `_tu(s)`: từ NGUYÊN VĂN (giữ hoa thường, dấu tiếng Việt, I'm…) ứng với từng từ đã chuẩn hoá.
+
+    Tách cùng ranh giới với `ca_tinh.chuan` («fine,thank» → «fine», «thank»); lệch số từ thì dùng nguyên cụm."""
     out = []
-    for p in s.split():
-        goc = re.sub(r"^[^\w']+|[^\w']+$", "", p.replace("’", "'"))
-        out += [goc or p] * len(_tu(p))
+    for p in unicodedata.normalize("NFC", s).split():
+        n = len(_tu(p))
+        manh = [m for m in re.split(r"[^\w']+|_", p.replace("’", "'")) if m.strip("'")]
+        if len(manh) == n:
+            out += manh
+        else:
+            goc = re.sub(r"^[^\w']+|[^\w']+$", "", p.replace("’", "'"))
+            out += [goc or p] * n
     return out
 
 
-def _hien(s: list[str], g: list[str], d: list[str]) -> str:
-    """Các từ đã chuẩn hoá `d` → nguyên văn trong `g` (cùng vị trí với `s` trong câu mẫu)."""
+def _hien(s: list[str], g: list[str], d: list[str], gop: bool = True) -> str:
+    """Các từ đã chuẩn hoá `d` → nguyên văn trong `g` (cùng vị trí với `s`). `gop`: gộp từ nguyên văn lặp liền nhau
+    (một cụm lệch số từ bị nhân bản trong `_tu_goc`) — chỉ cho câu mẫu; câu học viên giữ đúng từ lặp («very very»)."""
     i = 0
     while i + len(d) <= len(s):
         if s[i:i + len(d)] == d:
             ra = []
             for w in g[i:i + len(d)]:
-                if not ra or ra[-1] != w:
+                if not gop or not ra or ra[-1] != w:
                     ra.append(w)
             return " ".join(ra)
         i += 1
@@ -149,15 +158,14 @@ def goi_y_sai(noi: str, nut: dict, xh: dict) -> dict:
     if not noi_s:
         goi_y = f"{ca_tinh.hoa(xh['bot'])} chưa nghe rõ {xh['hoc_vien']} nói."
     elif len(noi_s) >= 3 and not set(noi_s) & set(mau_s):
-        # #237: cả câu không trùng từ nào với câu mẫu (vd. gõ tiếng Việt khi học tiếng Anh) → nhắc nguyên câu rồi mời
-        # nói theo câu mẫu, không so từng mảnh. Câu ngắn lệch hẳn («phai» ↔ «I'm fine») vẫn so từng từ như cũ.
-        cau = " ".join(noi.split())
-        cau = cau if len(cau) <= 80 else cau[:79].rstrip() + "…"
-        goi_y = f"{H} nói «{cau}», câu mẫu là «{_hien(mau_s, mau_g, mau_s)}» — {xh['hoc_vien']} nói theo nhé."
+        # #237: cả câu không trùng từ nào với câu mẫu (vd. gõ tiếng Việt khi học tiếng Anh) → mời nói theo câu mẫu, không so
+        # từng mảnh. KHÔNG nhắc lại nguyên câu học viên (có thể chứa địa chỉ, số điện thoại — LUẬT AN TOÀN ở trên); câu vẫn
+        # còn trong ô trả lời của app. Câu ngắn lệch hẳn («phai» ↔ «I'm fine») vẫn so từng từ như cũ.
+        goi_y = f"{H} nói chưa giống câu mẫu «{_hien(mau_s, mau_g, mau_s)}» — nghe rồi nói theo nhé."
     else:
         phan = []
         for loai, s, d in kb[:2]:
-            ss, dd = _hien(noi_s, noi_g, s), _hien(mau_s, mau_g, d)
+            ss, dd = _hien(noi_s, noi_g, s, gop=False), _hien(mau_s, mau_g, d)
             if loai == "sai":
                 phan.append(f"{H} nói «{ss}», câu đúng là «{dd}»{_goi_y_tu(s, d)}")
             elif loai == "thieu":

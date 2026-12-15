@@ -1,8 +1,8 @@
 // Học ngay trong app: con học bài đang tới ngay trên máy của gia đình — luyện nói (gõ câu), bài kiến thức (chọn/gõ/xếp/ghép),
 // gói giáo trình (trò chuyện với Rob rồi bấm xong buổi). Máy chủ chấm (hoc_app.py, không gọi AI), đáp án không về máy.
 // Mascot đổi tư thế theo việc đang làm: dạy = hoc/chi, đúng = xong/sao, sai = trong-loi/nghi, chờ = cho, trống = ngu.
-import { useState, type ReactNode } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { goi, type Buoc, type BuocKienThuc, type BuocNoi, type Hoc, type KetQua } from "@/lib/api";
@@ -21,6 +21,15 @@ export default function HocNgay() {
   const [chu, setChu] = useState("");
   const { lam, loi: loiGui, matMang: mmGui, ma: maGui, dangChay, setLoi } = useLam();
   const coGiong = useGiongBat();
+  // #238: trả lời xong ở bước luyện nói ⇒ cuộn để ĐẦU thẻ câu mẫu nằm đầu màn: câu mẫu, lời Rob và phản hồi (ngay dưới)
+  // cùng trong tầm nhìn, không cuộn xuống đáy làm khuất câu mẫu khi con cần nói lại.
+  const cuon = useRef<ComponentRef<typeof ScrollView>>(null);
+  const yMau = useRef(0);
+  useEffect(() => {
+    if (!kq || d?.buoc?.loai !== "noi") return;
+    const h = setTimeout(() => cuon.current?.scrollTo({ y: Math.max(0, yMau.current - 8), animated: true }), 120);
+    return () => clearTimeout(h);
+  }, [kq]); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ chạy khi có kết quả mới
 
   const buoc = d?.buoc ?? null;
   const gui = (body: Record<string, unknown>) => lam(async () => {
@@ -129,8 +138,7 @@ export default function HocNgay() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}>
       <Stack.Screen options={{ title: tieu }} />
-      {/* luyện nói: phản hồi nằm cuối, sát thanh đáy ⇒ trả lời xong tự cuộn tới phản hồi (#238) */}
-      <Man tai={tai} dangTai={dangTai} day={day} cuonCuoi={laNoi ? kq : null}>
+      <Man tai={tai} dangTai={dangTai} day={day} cuonRef={cuon}>
         {/* đầu: khoá, tiến độ, điểm thưởng */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <View style={{ flex: 1, gap: 4 }}>
@@ -149,7 +157,7 @@ export default function HocNgay() {
 
         {/* #238 luyện nói (shadowing): câu mẫu + «Nghe câu mẫu» lên ĐẦU, ngay dưới tiến độ — không bị thanh đáy che;
             lời Rob (bản gọn) + phản hồi xuống dưới, sát vùng Nói / Trả lời */}
-        {laNoi ? <BaiNoi b={buoc} conId={d.con.id} /> : null}
+        {laNoi ? <View onLayout={(e) => { yMau.current = e.nativeEvent.layout.y; }}><BaiNoi b={buoc} conId={d.con.id} /></View> : null}
 
         {/* mascot + lời Rob */}
         <Canh key={lv} canh={kq ? undefined : "canh-hoc"} tuThe={lv} gon={laNoi}

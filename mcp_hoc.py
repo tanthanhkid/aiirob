@@ -162,7 +162,8 @@ def cham(noi: str, nut: dict) -> dict:
         if not m:
             continue
         ti_le = difflib.SequenceMatcher(None, c, m).ratio()
-        if m in c or ti_le >= NGUONG:
+        # chứa cả câu mẫu theo RANH GIỚI TỪ (#237: chữ Nhật/CJK không có dấu cách — «はい» không được khớp trong «はいしゃです»)
+        if f" {m} " in f" {c} " or ti_le >= NGUONG:
             return {"ket_qua": "dung", "diem": round(ti_le, 2), "gan_dung": False}
         diem = max(diem, ti_le)
     return {"ket_qua": "sai", "diem": round(diem, 2), "gan_dung": diem >= GAN_DUNG}

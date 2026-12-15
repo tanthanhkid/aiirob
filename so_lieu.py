@@ -146,6 +146,11 @@ def _khoa(nut_id: str, cau: str) -> str:
     return f"{nut_id}|{chuan(cau)}"
 
 
+def _khoa_cu(nut_id: str, cau: str) -> str:
+    """Khoá theo phép chuẩn hoá CŨ (chỉ a–z, trước #237) — mục admin đã bỏ qua lưu bằng khoá này vẫn được nhận."""
+    return f"{nut_id}|" + re.sub(r"[^a-z0-9' ]+", " ", (cau or "").lower().replace("’", "'")).strip()
+
+
 def cham_oan(ma: str) -> dict:
     """Gom theo (nút, câu đã chuẩn hoá). Chỉ đối chiếu với giáo trình SỐNG: câu đã được thêm
     vào `chap_nhan` rồi thì biến khỏi hàng chờ, kể cả khi lượt cũ vẫn nằm trong tiến độ."""
@@ -172,7 +177,7 @@ def cham_oan(ma: str) -> dict:
             if not vi_sao:
                 continue
             k = _khoa(nut["id"], l["nguoi"])
-            if k in bo:
+            if k in bo or _khoa_cu(nut["id"], l["nguoi"]) in bo:
                 continue
             m = gom.setdefault(k, {"khoa": k, "nut": nut["id"], "muc_tieu": nut.get("muc_tieu", ""),
                                    "cau": l["nguoi"].strip(), "nhan": l["nhan"], "gan": round(g, 3),

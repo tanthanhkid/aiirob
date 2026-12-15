@@ -1068,9 +1068,24 @@ def test_goi_y_sai_giu_chu_co_dau_cua_hoc_vien():
     import loi_day
     nut = {"id": "b1", "muc_tieu": "I work for a logistics company.", "chap_nhan": []}
     g = loi_day.goi_y_sai("học khác được không", nut, XH_CO)["goi_y"]
-    assert g == "Con nói «học khác được không», câu mẫu là «I work for a logistics company» — con nói theo nhé."
+    assert g == "Con nói chưa giống câu mẫu «I work for a logistics company» — nghe rồi nói theo nhé."
+    assert "học" not in g                                   # không nhắc lại câu tự do của học viên (an toàn thông tin)
+    fine = {"muc_tieu": "I'm fine, thanks."}
+    assert "«thank»" in loi_day.goi_y_sai("I am fine,thank", fine, XH_CO)["goi_y"]      # dính dấu phẩy: chỉ đúng từ sai
+    assert "«I am very very»" in loi_day.goi_y_sai("I am very very fine thanks", fine, XH_CO)["goi_y"]
+    import unicodedata
+    assert "«I là»" in loi_day.goi_y_sai(unicodedata.normalize("NFD", "I là fine thanks"), fine, XH_CO)["goi_y"]
     # có từ trùng → vẫn chỉ đúng chữ sai, chữ học viên giữ nguyên văn (dấu, hoa thường)
     g = loi_day.goi_y_sai("I work for a logistics côngty", nut, XH_CO)["goi_y"]
     assert "«côngty»" in g and "«company»" in g
     g = loi_day.goi_y_sai("Ich arbeite für eine Firma", {"muc_tieu": "Ich arbeite für eine Spedition."}, XH_CO)["goi_y"]
     assert g.startswith("Con nói «Firma», câu đúng là «Spedition»")
+
+
+def test_cham_cjk_khong_khop_giua_chu():
+    """#237: chuan giữ chữ Nhật — câu mẫu ngắn không được coi là đúng khi chỉ là một phần của từ khác."""
+    import mcp_hoc
+    assert mcp_hoc.cham("はいしゃです", {"muc_tieu": "はい"})["ket_qua"] == "sai"
+    assert mcp_hoc.cham("はい。", {"muc_tieu": "はい"})["ket_qua"] == "dung"
+    assert mcp_hoc.cham("こんにちは", {"muc_tieu": "こんにちは。"})["ket_qua"] == "dung"
+    assert mcp_hoc.cham("oh a cat please", {"muc_tieu": "A cat."})["ket_qua"] == "dung"

@@ -1,6 +1,6 @@
 // Bộ giao diện của app — màu như web (tokens.css), dáng và chuyển động học Kree8 (docs/MOBILE.md mục "Phong cách").
 // Cùng khung với app AiiControl (aiicontrol/mobile/src/lib/ui.tsx): sửa một bên thì xem bên kia.
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import {
   ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type ViewStyle,
 } from "react-native";
@@ -194,7 +194,7 @@ export function Chu({ children, kieu = "r", co = 16, mau = M.chu, style }: { chi
 
 /** Khung một màn: tiêu đề + mascot, nội dung cuộn, kéo xuống để tải lại, nút chính dính đáy. */
 export function Man({
-  tieu, phu, lv, canh, children, day, tai, dangTai, khongCuon, tren, nenMem, noi, cuonCuoi,
+  tieu, phu, lv, canh, children, day, tai, dangTai, khongCuon, tren, nenMem, noi, cuonRef,
 }: {
   tieu?: string; phu?: string; lv?: LinhVat;
   /** Ảnh cảnh Gemini `canh-*` của màn (docs/ANH-GEMINI-CANH.md); chưa có ảnh thì dùng tư thế `lv`. */
@@ -203,15 +203,9 @@ export function Man({
   nenMem?: boolean;
   /** Lớp nổi trên đáy màn (toast «Hoàn tác» — `useHoanTac().noi`). */
   noi?: ReactNode;
-  /** Đổi giá trị (khác null) ⇒ cuộn xuống cuối nội dung — vd. phản hồi vừa hiện sát thanh đáy (#238). */
-  cuonCuoi?: unknown;
+  /** Ref của vùng cuộn — màn tự cuộn tới một khối (vd. câu mẫu + phản hồi sau khi trả lời, #238). */
+  cuonRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 }) {
-  const cuon = useRef<ComponentRef<typeof ScrollView>>(null);
-  useEffect(() => {
-    if (cuonCuoi == null) return;
-    const h = setTimeout(() => cuon.current?.scrollToEnd({ animated: true }), 120);   // chờ khối mới dựng xong mới đo được đáy
-    return () => clearTimeout(h);
-  }, [cuonCuoi]);
   const dau = tieu ? (lv || canh ? <Canh canh={canh} tuThe={lv} tieu={tieu} loi={phu} /> : (
     <View style={s.dau}>
       <View style={{ flex: 1 }}>
@@ -226,7 +220,7 @@ export function Man({
       {khongCuon ? (
         <View style={[s.than, { flex: 1 }]}>{dau}{children}</View>
       ) : (
-        <ScrollView ref={cuon} contentContainerStyle={s.than} keyboardShouldPersistTaps="handled" refreshControl={tai ? <RefreshControl refreshing={!!dangTai} onRefresh={tai} tintColor={M.chinh} /> : undefined}>
+        <ScrollView ref={cuonRef} contentContainerStyle={s.than} keyboardShouldPersistTaps="handled" refreshControl={tai ? <RefreshControl refreshing={!!dangTai} onRefresh={tai} tintColor={M.chinh} /> : undefined}>
           {dau}
           {children}
         </ScrollView>
