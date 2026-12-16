@@ -79,12 +79,13 @@ dịch SePay** (sổ kế toán; chỉ còn ID mồ côi). Token cũ chết ngay
 ### Giọng nói AIVE (Thanh 15/12/2026, #228) — ngoại lệ thứ ba, chỉ giọng
 
 `giong_noi.py`: đọc to (TTS `T1`, mp3 24 kHz) và nghe bé nói (STT `S1`) qua AIVE `https://aive.s2speech.com/v1` (OpenAI-compatible,
-header `User-Agent: node`). KHÔNG dùng LLM `L1`. Chữ STT chỉ điền ô trả lời bài luyện nói; chấm vẫn ở `hoc_app` (khớp chuỗi).
+header `User-Agent: node`). LLM `L1` nằm ở `hoi_thoai.py` (ngoại lệ thứ tư, `docs/HOC-TRONG-APP.md`). Chữ STT điền ô trả lời bài luyện nói, chấm vẫn ở `hoc_app` (khớp chuỗi); riêng phần trò chuyện AI thì nghe xong gửi luôn.
 - Bật = `GIONG_NOI_BAT=1` **và** `AIVE_API_KEY` (chỉ đặt trên Vercel, không ghi repo). Mặc định TẮT ⇒ 503 `giong_noi_tat`, app ẩn nút.
 - Trần: `GIONG_NOI_TOI_DA_CHU` (300 ký tự/câu), `GIONG_NOI_DOC_NGAY` (200 lượt sinh giọng mới/gia đình/ngày), `GIONG_NOI_NGHE_NGAY`
   (100 lượt nghe/gia đình/ngày), trần mỗi IP `GIONG_NOI_DOC_IP_NGAY` (3000) / `GIONG_NOI_NGHE_IP_NGAY` (1000), trần cả hệ thống `GIONG_NOI_DOC_TONG_NGAY` (3000) / `GIONG_NOI_NGHE_TONG_NGAY` (2000); quá ⇒ 429 `het_luot`. Tên thật của con bị thay bằng «con» trong lời Rob ở máy chủ (`giong_noi.an_ten`). AIVE đã trả 200 mà hỏng (không phải mp3, quá lớn) vẫn tính lượt. Lượt giữ trước khi gọi, AIVE hỏng ⇒ trả lại (502 `aive_loi`).
 - Cache TTS: `luu_tru.ghi_tam("giong-doc:<HMAC(BI_MAT, T1|câu)>")` base64 mp3, 7 ngày; chỉ chữ của bài nên dung lượng tỉ lệ với giáo trình — đọc lại câu đã có không gọi AIVE, không trừ lượt.
 - App: `mobile/src/lib/giong.tsx` (`expo-audio`, thư viện native ⇒ cần bản build mới; quyền micro khai trong `app.json`).
+  **Rob tự đọc (#235), cho MỌI gia đình khi giọng bật:** lời mở đầu mỗi chặng, lời khen khi đúng (`nguon: "phan_hoi"`, chữ dựng sẵn), câu mẫu khi sai, và câu Rob trong trò chuyện AI (`nguon: "hoi_thoai"` + `tinId`, cache 6 giờ). Tính vào trần `GIONG_NOI_DOC_*` như bấm tay (câu bài học dùng chung cache nên hầu như không tốn lượt). Nút loa đầu màn tắt/bật, nhớ trên máy. Gợi ý khi sai KHÔNG đọc vì có nhắc lại chữ con gõ.
   Nút loa: lời Rob, câu mẫu, đề bài kiến thức. Nút «Nói»: bài luyện nói, tự dừng sau 15 s; ngôn ngữ theo khoá (#233): máy chủ gửi `buoc.ngonNgu` (`giong_noi.ngon_ngu_cau`: chữ riêng của câu mẫu — kana, hangul, chữ Việt — rồi tên khoá «Tiếng Nhật…», «German…»). S1 chỉ nhận `language` vi/en (ja/de/zh… ⇒ 400) nên mã khác thì bỏ trường `language`, S1 tự nhận — không ép sang en.
 - Số đo thật 15/12 (máy Mac, mạng nhà): TTS mp3 một câu ~3,0 s (không stream; lần sau lấy cache), STT câu ~3 s audio 0,6–0,9 s.
 

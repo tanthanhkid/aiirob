@@ -8,7 +8,7 @@ giới của dự án.
 
 Repo đã đẩy: `github.com/tanthanhkid/dulich-mvp` (private), nhánh `main`.
 
-## ⚠ Từ 08/10/2026 (#153): AiiRob CHỈ MCP — máy chủ KHÔNG gọi AI nào (trừ HAI ngoại lệ 20/10 dưới đây)
+## ⚠ Từ 08/10/2026 (#153): AiiRob CHỈ MCP — máy chủ KHÔNG gọi AI nào (trừ BỐN ngoại lệ ghi ở mục này)
 
 **Ngoại lệ duy nhất (Thanh 20/10/2026 17:2x):** tính năng *AI đánh giá/summary* cho phụ huynh — máy chủ gọi AI, CHỈ gói Premium,
 model rẻ (Gemini Flash-Lite/Haiku), giới hạn lượt/tháng, env `AI_PROVIDER`/`AI_API_KEY`; thiếu env thì ẩn. Chi tiết `docs/MOBILE.md`.
@@ -43,8 +43,18 @@ qua AI của người sử dụng thôi"*. Kế hoạch: vault `AiiLab/AiiRob - 
   sử** — giữ để hiểu quyết định cũ, không còn đúng với mã.
 
 **Ngoại lệ 3 — GIỌNG NÓI AIVE (Thanh 15/12/2026, #228):** đọc to (TTS `T1`) + nghe bé nói (STT `S1`) trong trang học của app,
-`giong_noi.py`. CHỈ giọng, KHÔNG LLM `L1`. Khoá `AIVE_API_KEY` chỉ ở máy chủ; cờ `GIONG_NOI_BAT` mặc định TẮT; trần lượt/gia đình/ngày +
+`giong_noi.py`. CHỈ giọng (LLM `L1` ở ngoại lệ 4). Khoá `AIVE_API_KEY` chỉ ở máy chủ; cờ `GIONG_NOI_BAT` mặc định TẮT; trần lượt/gia đình/ngày +
 cache TTS theo hash câu; chỉ đọc chữ của bài đang học (app gửi `nguon`, không gửi câu). Chi tiết `docs/MOBILE.md` mục «Giọng nói AIVE». (Lệnh `git grep … _API_KEY` bên dưới giờ ra thêm `AIVE_API_KEY` — đúng.)
+
+**Ngoại lệ 4 — TRÒ CHUYỆN AI Ở S6 VÀ KHOÁ GÓI (16/12/2026, #235):** `hoi_thoai.py` gọi LLM AIVE `L1`, CHỈ gia đình Premium (`ai_danh_gia.la_premium`,
+kiểm ở máy chủ mỗi lượt), chỉ trong app. Không Premium / cờ `HOI_THOAI_BAT` tắt (mặc định) ⇒ S6 và gói y như cũ. Dùng lại `AIVE_API_KEY`, không thêm
+nhà cung cấp. **S1–S5, S7–S8 vẫn khớp chuỗi + Leitner; đường MCP không đổi.** Đừng phá:
+- Xong S6 = máy chủ đếm đủ 3 lượt ĐẠT, có cổng tất định (`_loc`) đứng sau L1 — lời học viên không tự chấm đạt được. Ghi một lượt `dung` của câu gốc,
+  `cach: "app-hoi-thoai"`; bản sao S6 KHÔNG nâng hộp Leitner trừ khi có nói đúng câu mẫu.
+- Luôn có lối đi khi L1 hỏng: luyện câu mẫu qua `tra-loi`, hoặc Bỏ qua.
+- App gửi `khoa` mỗi câu; gọi L1 NGOÀI khoá kho (khoá tự hết sau 30 s), chỗ giữ `cho` hết sau 60 s > 2 × timeout L1. Nâng timeout thì nâng `HAN_CHO`.
+- Giọng đọc chỉ theo `tinId` đã lưu của đúng con — đừng thêm đường nhận chữ từ app.
+- Giữ `thinking` bật: tắt thì nhanh gần gấp đôi nhưng từng chen chữ Hán vào câu tiếng Việt. Chi tiết, số đo: `docs/HOC-TRONG-APP.md`.
 
 ## Đây là super MVP chứng minh MỘT concept
 

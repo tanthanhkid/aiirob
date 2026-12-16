@@ -12,6 +12,9 @@ Quyết định cho POC, về chỗ mà issue #12 nêu: **S6 vẫn có `muc_tieu
 đoạn "giao tiếp tự do" đúng nghĩa của FRD không có câu đúng biết trước, mà mất cái đó là mất
 luôn cơ chế suy đoán trước — tức đánh đổi cả concept cho một giai đoạn. Nên POC giữ S6 ở dạng
 "tình huống mở nhưng vẫn có câu mẫu", và ghi rõ đây là chỗ bản thật phải quyết lại.
+
+Đã quyết (#235, 16/12/2026): trong app, gia đình Premium học S6 bằng trò chuyện AI, hiểu theo nghĩa (`hoi_thoai.py`). `muc_tieu` của S6 VẪN giữ: là chủ đề
+và trình độ cho cuộc trò chuyện, là lối đi khi AI hỏng, và là cách học của gia đình không Premium cùng đường MCP.
 """
 
 # Thứ tự bắt buộc. S9 không có nút nội dung — nó là bước ghi nhận, `luot()` không đi qua.
