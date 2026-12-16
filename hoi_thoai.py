@@ -16,7 +16,7 @@ lại» (`tra-loi {xongHoiThoai:true}`) thì `hoc_app` mới ghi tiến độ v�
 `boQuaDuoc` (không tính điểm). Nói/gõ đúng câu mẫu qua `tra-loi` như cũ LUÔN được ⇒ L1 chết cũng không kẹt.
 Gói: đủ `DAT_GOI` lượt hợp lệ ⇒ «Xong buổi hôm nay».
 
-Lưu `hoi_thoai/<con>__<khoá>.json` — CHỈ cuộc đang diễn ra (sang bước / buổi khác là ghi đè):
+Lưu `hoi_thoai/<con>__<khoá>.json` — CHỈ cuộc đang diễn ra (xong phần / buổi là `hoc_app` xoá; bỏ dở thì cuộc sau ghi đè):
   {phien, tin: [{id, vai: con|rob, noi_dung, …}], luot, dat, loi, cho: {khoa, het}}
 `khoa` = mã một lần app gửi kèm mỗi câu: gửi lại cùng mã (bấm đúp, mất mạng) trả kết quả đã có, không gọi L1 và không tính lượt lần hai.
 
@@ -31,6 +31,7 @@ import os
 import re
 import secrets
 import time
+import unicodedata
 
 import httpx
 
@@ -52,6 +53,7 @@ TEN_TIENG = {"vi": "tiếng Việt", "en": "tiếng Anh", "ja": "tiếng Nhật"
              "es": "tiếng Tây Ban Nha", "it": "tiếng Ý", "ru": "tiếng Nga", "th": "tiếng Thái", "pt": "tiếng Bồ Đào Nha", "id": "tiếng Indonesia"}
 _KHOA = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
 _LIEN_HE = re.compile(r"https?://|www\.|[\w.+-]+@[\w-]+\.\w+|(?<!\d)(?:\+?\d[\s.-]?){8,}", re.I)
+_DIEN_THOAI = re.compile(r"(?<![\d.,])(?:\+|00|0|84)[\s.-]?\d(?:[\s.-]?\d){7,10}(?!\d)|(?<!\d)1[89]00(?:[\s.-]?\d){4,6}(?!\d)|(?<!\d)\d{9,}(?!\d)")
 _HAN = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 log = logging.getLogger("hoi_thoai")
 
@@ -64,6 +66,17 @@ class LoiHoiThoai(Exception):
 
 class _SaiDang(Exception):
     """L1 trả về không dùng được (không phải JSON đúng dạng, hoặc chứa liên hệ ngoài)."""
+
+
+def _la_dem(s: str) -> bool:
+    """«1 2 3 4 5 6 7 8», «0-1-2-…»: bài học đếm số, không phải số điện thoại."""
+    so = re.findall(r"\d+", s)
+    return len(so) >= 5 and "@" not in s and all(int(b) == int(a) + 1 for a, b in zip(so, so[1:]))
+
+
+def _co_lien_he(s: str) -> bool:
+    """Lời L1 có đường dẫn / email / số điện thoại. Chặt hơn `_LIEN_HE` (dùng khi CHE lời học viên): dãy đếm, «1945-1975», «10.000.000» là chữ bài học."""
+    return bool(re.search(r"https?://|www\.|[\w.+-]+@[\w-]+\.\w+", s, re.I)) or any(not _la_dem(m[0]) for m in _DIEN_THOAI.finditer(s))
 
 
 # ---------------------------------------------------------------- cấu hình
@@ -186,9 +199,10 @@ def trang_thai(con: dict, k, buoc: dict) -> dict | None:
     return cho_app(nc, _doc(con["id"], nc["ma"], nc["phien"])) if nc else None
 
 
-def ket_qua(con: dict, k) -> tuple[dict, dict] | None:
-    """(ngữ cảnh, cuộc đang diễn ra) để `hoc_app` quyết xong / bỏ qua; None khi bước này không có hội thoại hoặc không Premium."""
-    if not mo_cho(con["id"]):
+def ket_qua(con: dict, k, da_dat: bool = False) -> tuple[dict, dict] | None:
+    """(ngữ cảnh, cuộc đang diễn ra) để `hoc_app` quyết xong / bỏ qua; None khi bước này không có hội thoại hoặc không Premium.
+    `da_dat`: ghi nhận các lượt đã đạt TỪ TRƯỚC dù Premium vừa hết / cờ vừa tắt — không mất công con đã nói, không gọi L1."""
+    if not da_dat and not mo_cho(con["id"]):
         return None
     nc = ngu_canh(con, k)
     return (nc, _doc(con["id"], nc["ma"], nc["phien"])) if nc else None
@@ -215,22 +229,57 @@ def cau_rob(con: dict, tin_id: str) -> str:
 
 # ---------------------------------------------------------------- che thông tin cá nhân trước khi gửi
 
-_GIOI_THIEU = r"(?:name\s+is|name's|i\s+am|i'm|call\s+me|tên\s+(?:là|em là|con là|mình là)|heiße|heisse|bin|me\s+llamo|m'appelle)"
+_TU_XUNG = r"(?:em|con|mình|tôi|cháu)"
+_XUNG_TEN = rf"(?:name\s+is|name['’]s|call\s+me|tên\s+(?:{_TU_XUNG}\s+)?là|{_TU_XUNG}\s+tên|heiße|heisse|me\s+llamo|m['’]appelle)"
+# «I am …», «ich bin …» thường đi với nghề nghiệp («I am an engineer») ⇒ chỉ coi là tên khi sau đó hết ý.
+_LA = rf"(?:i\s+am|i['’]m|this\s+is|ich\s+bin|je\s+suis|soy|{_TU_XUNG}\s+là)"
+_HET_Y = r"(?=\s*(?:$|[.,!?;:]|(?:and|from|und|aus|et|y|và)(?!\w)))"
+# Tên gọi (bỏ dấu) trùng từ thường của tiếng Anh / Đức / Pháp / Tây Ban Nha: viết thường giữa câu thì để yên.
+_TU_THUONG = set("""an anh bach ban bat bin can chi dan dang das den do dong dung gang ha ham han hang hat he hen hi hin hung khan kim la lam lan lang le
+ lien long mai man may me men mi my nan no nun on pan phi pin quay que ram sang sin so son song sun tam tan tang ten the them then thin tin to ton tong
+ tram tray tu van vi vu yen""".split())
+_TU_DAU_CAU = set("can do he hi la le man may my no on so the them then to".split())   # hay đứng đầu câu: «My job is…» không phải bạn My
+
+
+def _bo_dau(s: str) -> str:
+    t = unicodedata.normalize("NFD", s.replace("đ", "d").replace("Đ", "D"))
+    return unicodedata.normalize("NFC", "".join(c for c in t if not unicodedata.combining(c)))
 
 
 def che(s: str, ten: str, thay: str) -> str:
     """Bỏ tên thật, số điện thoại, email, đường dẫn. `gia_su._an_ten` không phân biệt hoa thường nên chỉ dùng được cho chữ tiếng Việt: tên «An»,
-    «Long», «Nam» sẽ phá câu tiếng Anh («an office»). Ở đây: tên ĐẦY ĐỦ nhiều chữ — mọi kiểu hoa thường; tên gọi một chữ — khi viết hoa,
-    hoặc viết thường ngay sau lời giới thiệu («my name is an»)."""
-    import loi_day
-    s = _LIEN_HE.sub("[đã ẩn]", s)
-    day_du, goi = (ten or "").strip(), loi_day.ten_goi(ten or "").strip()
-    if " " in day_du:
-        s = re.sub(rf"(?<!\w){re.escape(day_du)}(?!\w)", thay, s, flags=re.I)
-    if len(goi) >= 2:
-        s = re.sub(rf"(?<!\w)(?:{re.escape(goi)}|{re.escape(ca_tinh.hoa(goi))}|{re.escape(goi.upper())})(?!\w)", thay, s)
-        s = re.sub(rf"({_GIOI_THIEU}\s+){re.escape(goi)}(?!\w)", lambda m: m.group(1) + thay, s, flags=re.I)
-    return s
+    «Long», «My» sẽ phá câu tiếng Anh («an office»). Ở đây khớp cả dạng KHÔNG DẤU (máy nghe tiếng Anh ghi «Đức» thành «Duc»):
+      · sau lời xưng tên («my name is an») — luôn che; sau «I am» — khi hết ý ngay sau đó;
+      · từ hai chữ của họ tên đứng liền nhau («Tran Van An», «An Tran»);
+      · tên gọi viết hoa — trừ từ hay đứng đầu câu; viết thường — khi câu không phải tiếng Việt và tên không trùng từ thường.
+    Còn lọt: tên trùng từ thường, viết thường giữa câu, không có lời xưng tên («yesterday an went home») — không phân biệt được bằng luật."""
+    s = _LIEN_HE.sub(lambda m: m[0] if _la_dem(m[0]) else "[đã ẩn]", unicodedata.normalize("NFC", s))
+    phan = re.sub(r"\([^)]*\)", " ", unicodedata.normalize("NFC", ten or "")).split()
+    if not phan:
+        return s
+    dang = lambda p: {p.lower(), _bo_dau(p).lower()}  # noqa: E731
+    mot = "(?:" + "|".join(re.escape(x) for x in sorted(set().union(*map(dang, phan)), key=len, reverse=True)) + ")"
+    day = rf"{mot}(?:[\s-]+{mot})*(?!\w)"
+    s = re.sub(rf"(?<!\w)({_XUNG_TEN}\s+){day}", lambda m: m[1] + thay, s, flags=re.I)
+    s = re.sub(rf"(?<!\w)({_LA}\s+){day}{_HET_Y}", lambda m: m[1] + thay, s, flags=re.I)
+
+    def ho_ten(m):
+        tu = re.split(r"[\s-]+", m[0])
+        hoa = sum(t[:1].isupper() for t in tu) >= 2
+        return thay if len({t.lower() for t in tu}) >= 2 and (hoa or len(tu) >= len(phan)) else m[0]
+    s = re.sub(rf"(?<!\w){day}", ho_ten, s, flags=re.I)
+    if len(phan[-1]) < 2:
+        return s
+    goi = "(?:" + "|".join(re.escape(x) for x in sorted(dang(phan[-1]), key=len, reverse=True)) + ")"
+    viet = bool(giong_noi._VIET_RIENG.search(re.sub(rf"(?<!\w){goi}(?!\w)", "", s, flags=re.I)))
+
+    def ten_goi(m):
+        t, truoc = _bo_dau(m[0]).lower(), m.string[:m.start()].rstrip()
+        if m[0][:1].isupper():
+            dau_cau = not truoc or truoc[-1] in ".!?:"
+            return m[0] if m[0].isascii() and t in _TU_DAU_CAU and dau_cau else thay
+        return thay if not viet and t not in _TU_THUONG and (len(t) >= 3 or t in ("vy", "ly", "ky")) else m[0]
+    return re.sub(rf"(?<!\w){goi}(?!\w)", ten_goi, s, flags=re.I)
 
 
 # ---------------------------------------------------------------- prompt
@@ -266,13 +315,12 @@ def _ten_an(nc: dict) -> str:
 
 
 def he_thong(nc: dict, ten: str) -> str:
-    import gia_su
     import goi_prompt
     import mcp_hoc
     tieng, b, sp = _tieng(nc), nc["buoc"], nc["sp"]
     ra = (RA_NOI if nc["loai"] == "noi" else RA_GOI).replace("{tieng}", tieng)
     dau = LUAT.format(tieng=tieng, bot=nc["xh"]["bot"], hv=nc["xh"]["hoc_vien"], an=_ten_an(nc), ra=ra)
-    an = lambda s: gia_su._an_ten(str(s or ""), ten, nc["xh"]["hoc_vien"])  # noqa: E731
+    an = lambda s: che(str(s or ""), ten, nc["xh"]["hoc_vien"])  # noqa: E731
     if nc["loai"] == "noi":
         bai = [f"Khoá «{sp.get('ten') or sp['ma']}».", f"Chủ đề / tình huống: {an(b.get('tinhHuong')) or 'theo câu mẫu'}",
                f"Câu mẫu người học vừa luyện (chỉ để biết chủ đề và trình độ): «{b.get('mauCau')}»"]
@@ -346,7 +394,7 @@ def _doc_kq(chu: str) -> dict:
     if kq["loai"] in ("hop_le", "lac_de"):
         if not kq["noi"]:
             raise _SaiDang("thiếu lời đáp")
-        if any(_LIEN_HE.search(kq[k]) for k in ("noi", "sua", "gop_y", "nghia", "bang")):
+        if any(_co_lien_he(kq[k]) for k in ("noi", "sua", "gop_y", "nghia", "bang")):
             raise _SaiDang("có liên hệ ngoài")
     return kq
 
@@ -375,7 +423,7 @@ def cau_kiem(nc: dict) -> list[str]:
     return [c for c in ds if c and c != mau and (len(c.split()) >= 3 or len(c) >= 8)]
 
 
-def _loc(nc: dict, kq: dict, loi: str, he: str) -> dict:
+def _loc(nc: dict, kq: dict, loi: str, he: str, ten: str = "") -> dict:
     """Áp luật tất định lên kết quả L1 → kq (thêm `dat`)."""
     if nc["loai"] == "noi" and nc["buoc"].get("ngonNgu") not in ("ja", "zh", "ko") and _HAN.search(kq["noi"] + kq["nghia"] + kq["gop_y"]):
         raise _SaiDang("lẫn chữ Hán")                      # L1 đôi khi chen chữ Hán vào câu tiếng Việt (đo 16/12, khi tắt suy nghĩ)
@@ -393,7 +441,7 @@ def _loc(nc: dict, kq: dict, loi: str, he: str) -> dict:
         kq = {**kq, "noi": f"Mình nói tiếp chủ đề này nhé. {ca_tinh.hoa(hv)} kể thêm một chút được không?", "nghia": "", "bang": "", "gop_y": ""}
     if co(kq["sua"]) or co(kq["gop_y"]):
         kq = {**kq, "sua": "", "gop_y": ""}
-    if ca_tinh.chuan(kq["sua"]) == ca_tinh.chuan(loi):     # «sửa» thành đúng câu cũ
+    if ca_tinh.chuan(kq["sua"]) in (ca_tinh.chuan(loi), ca_tinh.chuan(che(loi, ten, _ten_an(nc)))):   # «sửa» thành đúng câu cũ (kể cả bản đã che tên)
         kq = {**kq, "sua": ""}
     dat = kq["loai"] == "hop_le"
     if nc["loai"] == "noi":                                # cổng tất định: không để lời học viên dụ L1 chấm đạt
@@ -469,13 +517,15 @@ def noi(chu_gd: str, con: dict, body: dict) -> dict:
         st["cho"] = {"khoa": khoa, "het": _gio() + HAN_CHO}
         kho._ghi_json(_p(hv, ma), st)
 
-    kq = None
+    kq, tinh_tien = None, False
     try:
         he = he_thong(nc, ten)
         tin = _tin_gui(nc, st, ten, loi, bat_dau)
         for lan in (1, 2):
             try:
-                kq = _loc(nc, _doc_kq(_goi_l1(he, tin)), loi, he)
+                chu = _goi_l1(he, tin)
+                tinh_tien = True
+                kq = _loc(nc, _doc_kq(chu), loi, he, ten)
                 break
             except httpx.TimeoutException:
                 log.warning("L1 quá hạn (lần %d)", lan)
@@ -487,8 +537,9 @@ def noi(chu_gd: str, con: dict, body: dict) -> dict:
             except (httpx.HTTPError, _SaiDang) as e:
                 log.warning("L1 hỏng: %s (lần %d)", type(e).__name__, lan)
     finally:
-        if kq is None:                                     # hỏng (kể cả lỗi lạ): trả lượt, nhả chỗ; câu học viên vẫn ở ô nhập của app
-            _tra_luot(giu)
+        if kq is None:                                     # hỏng (kể cả lỗi lạ): nhả chỗ; câu học viên vẫn ở ô nhập của app
+            if not tinh_tien:                              # L1 đã trả chữ (đã tốn token) mà không dùng được ⇒ GIỮ lượt ngày, không thì trần chống lạm dụng vô tác dụng
+                _tra_luot(giu)
             _nha_cho(hv, ma, nc["phien"], khoa)
     if kq is None:
         raise LoiHoiThoai("ai_loi", "Rob chưa trả lời được. Thử gửi lại, hoặc luyện câu mẫu để đi tiếp nhé.", 502)
