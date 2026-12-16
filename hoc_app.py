@@ -174,7 +174,7 @@ def _tra_loi_noi(con, sp, gt, ban, b_td, node_id: str, tra_loi: str, bo_qua: boo
     ht = None
     if (xong_ht or (bo_qua and sai_truoc < 2)) and x.get("giai_doan") == "S6":
         import hoi_thoai
-        ht = hoi_thoai.ket_qua(con, (sp, gt, ban))
+        ht = hoi_thoai.ket_qua(con, (sp, gt, ban), da_dat=xong_ht)
     if xong_ht:
         if not ht or not hoi_thoai.xong_duoc(ht[1], "noi"):
             raise LoiHoc("chua_hoc", "Trò chuyện với Rob thêm vài câu nữa rồi mới sang phần tiếp nhé.", 409)
@@ -188,6 +188,8 @@ def _tra_loi_noi(con, sp, gt, ban, b_td, node_id: str, tra_loi: str, bo_qua: boo
     elif bo_qua:
         if sai_truoc < 2 and not (ht and hoi_thoai.bo_qua_duoc(ht[1], "noi")):
             raise LoiHoc("chua_bo_qua_duoc", "Thử thêm một lần nữa rồi mới bỏ qua được nhé.", 409)
+        if not sai_truoc:                        # bỏ qua trò chuyện AI khi chưa sai lần nào: không để AiiGrow tính là câu đúng ngay
+            b["sai"][str(i)] = 1
         c, dung = {"ket_qua": "bo_qua", "diem": 0.0, "gan_dung": False}, False
     else:
         if not tra_loi.strip():
@@ -212,6 +214,9 @@ def _tra_loi_noi(con, sp, gt, ban, b_td, node_id: str, tra_loi: str, bo_qua: boo
     nut_i = max(goc, khuon_buoi.vi_tri_goc(gb, set(b["da_qua"])) if b["da_qua"] else goc)
     xong = het_buoi and nut_i >= len(gt["nut"])
     _ghi_noi(hv, ma, ban, luot, min(nut_i, len(gt["nut"])), xong, None if het_buoi else b, leitner)
+    if x.get("giai_doan") == "S6" and (dung or bo_qua):
+        import hoi_thoai
+        hoi_thoai.xoa(hv, ma)                    # xong phần trò chuyện ⇒ không giữ lời con nói
     if het_buoi:
         diem += DIEM_XONG_BUOI
         _bao_aiigrow(hv, sp, f"buoi-{gb['buoi']['so']}", f"buổi {gb['buoi']['so']}", _ty_le_dung(b))
@@ -327,13 +332,14 @@ def _xong_goi(con: dict, sp: dict, td: dict, node_id: str) -> dict:
     if node_id and node_id != b["nodeId"]:
         raise LoiHoc("lech_buoc", "Buổi này đã qua rồi — mở lại bài nhé.", 409)
     import hoi_thoai
-    ht = hoi_thoai.ket_qua(con, None)
+    ht = hoi_thoai.ket_qua(con, None, da_dat=True)
     if not (ht and hoi_thoai.xong_duoc(ht[1], "goi")) and not gia_su.da_hoi(hv, sp["ma"], b["nodeId"]):
         raise LoiHoc("chua_hoc", "Trò chuyện với Rob ít nhất một lần rồi mới xong buổi nhé.", 409)
     so = int(b["nodeId"].split("-", 1)[1])
     truoc = goi_prompt.td_goi(td, sp)["ngay"]
     moi = goi_prompt.ghi_ket_qua(hv, sp, so, True, "APP",
                                   f"Học trong app: {b['ten']}"[:200] + (". " + hoi_thoai.tom_tat(ht[1]) if ht and ht[1]["tin"] else ""), "", extra=0)
+    hoi_thoai.xoa(hv, sp["ma"])
     tien = goi_prompt.td_goi(moi, sp)["ngay"] != truoc or bool(moi.get("xong"))
     diem = DIEM_XONG_BUOI if tien else 0
     if tien:
