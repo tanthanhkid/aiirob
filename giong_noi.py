@@ -1,6 +1,7 @@
 """Giọng nói AIVE trong trang học của app (Thanh 15/12/2026, issue #228) — đọc to (TTS `T1`) và nghe bé nói (STT `S1`).
 
-NGOẠI LỆ THỨ BA của luật «máy chủ không tốn token AI» (sau `ai_danh_gia.py`, `gia_su.py`): CHỈ giọng, KHÔNG dùng LLM `L1` của AIVE.
+NGOẠI LỆ THỨ BA của luật «máy chủ không tốn token AI» (sau `ai_danh_gia.py`, `gia_su.py`): tệp này CHỈ giọng. LLM `L1` của AIVE nằm ở
+`hoi_thoai.py` (ngoại lệ thứ tư, chỉ Premium), dùng chung khoá và địa chỉ.
 Chấm điểm không đi qua đây — chữ STT chỉ điền vào ô trả lời, bé vẫn bấm «Trả lời» và `hoc_app` chấm khớp chuỗi như cũ.
 
 Env (đặt trên Vercel, KHÔNG ghi vào repo, không tự tạo khoá):
@@ -13,7 +14,8 @@ Env (đặt trên Vercel, KHÔNG ghi vào repo, không tự tạo khoá):
   GIONG_NOI_DOC_IP_NGAY / GIONG_NOI_NGHE_IP_NGAY       trần mỗi IP / ngày (3000 / 1000) — rộng cho lớp học chung Wi‑Fi, chỉ chặn đốt hàng loạt
   GIONG_NOI_DOC_TONG_NGAY / GIONG_NOI_NGHE_TONG_NGAY   trần CẢ HỆ THỐNG / ngày (3000 / 2000) — chốt chặn cuối cho hoá đơn
 
-CHỈ ĐỌC CHỮ CỦA BÀI: app không gửi câu, chỉ gửi `conId` + `nguon` (rob | mau | de + checkpointId); máy chủ lấy câu từ bước con đang học
+CHỈ ĐỌC CHỮ CỦA BÀI: app không gửi câu, chỉ gửi `conId` + `nguon` (rob | mau | de + checkpointId | phan_hoi = lời khen dựng sẵn vừa trả |
+hoi_thoai + tinId = câu Rob máy chủ đã lưu trong cuộc trò chuyện của ĐÚNG con đó, cache ngắn `CACHE_TTL_HT`); máy chủ lấy câu từ bước con đang học
 (`hoc_app.buoc_hien_tai`) ⇒ không ai biến máy chủ thành dịch vụ TTS chữ tuỳ ý / chỗ đăng audio, và số câu khác nhau bị chặn bởi nội dung
 giáo trình (cache dùng chung giữa các gia đình ⇒ dung lượng Redis tỉ lệ với giáo trình, không với số lượt).
 
@@ -39,6 +41,7 @@ GOC_MAC_DINH = "https://aive.s2speech.com/v1"
 MODEL_TTS, MODEL_STT = "T1", "S1"
 VN = dt.timezone(dt.timedelta(hours=7))
 CACHE_TTL = 7 * 86400
+CACHE_TTL_HT = 6 * 3600              # câu hội thoại AI gần như không lặp lại ⇒ giữ ngắn cho khỏi đầy Redis
 DEM_TTL = 2 * 86400
 TOI_DA_AM = 2 * 1024 * 1024          # byte ghi âm tối đa (≈ 1–2 phút m4a) — dưới trần 4,5 MB thân request của Vercel
 TOI_DA_MP3 = 700 * 1024              # mp3 trả về lớn hơn ⇒ không cache (giữ giá trị Redis < 1 MB)
@@ -167,7 +170,7 @@ _CHU_RIENG = (("ja", re.compile(r"[\u3040-\u30ff]")), ("ko", re.compile(r"[\uac0
 _VIET_RIENG = re.compile(r"[ăđơưĩũĂĐƠƯĨŨ\u1ea0-\u1ef9]")
 _DAU_LATIN = re.compile(r"[àáâãèéêìíòóôõùúýÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝ]")   # nguyên âm có dấu tiếng Việt dùng chung Latin-1
 _DAU_AU = re.compile(r"[äöüßñçœëïîûÄÖÜÑÇŒËÏÎÛ¿¡]")    # dấu chỉ có ở Đức/Tây Ban Nha/Pháp, tiếng Việt không có
-_TEN_KHOA = (("ja", "nhật", "japan"), ("ko", "hàn", "korea"), ("zh", "trung|hoa", "chinese|mandarin"), ("de", "đức", "german"),
+_TEN_KHOA = (("ja", "nhật", "japan"), ("ko", "hàn", "korea"), ("zh", "trung|hoa", "chinese|mandarin"), ("de", "đức", "german|deutsch"),
              ("fr", "pháp", "french"), ("es", "tây ban nha", "spanish"), ("it", "ý", "italian"), ("ru", "nga", "russian"),
              ("th", "thái", "thai"), ("pt", "bồ đào nha", "portuguese"), ("id", "indonesia", "indonesia"), ("en", "anh", "english"),
              ("vi", "việt", "vietnam"))
@@ -234,9 +237,19 @@ def an_ten(chu: str, ten: str) -> str:
     return chu
 
 
+def k_phan_hoi(hv: str) -> str:
+    return "giong-phan-hoi:" + kho.an_toan(hv)
+
+
 def chu_cua_bai(con: dict, nguon: str, ck: str = "") -> str:
-    """Câu cần đọc lấy từ bước con đang học: rob = lời Rob (đã bỏ tên), mau = câu mẫu bài nói, de = đề điểm kiểm `ck`."""
+    """Câu cần đọc lấy từ bước con đang học: rob = lời Rob (đã bỏ tên), mau = câu mẫu bài nói, de = đề điểm kiểm `ck`,
+    phan_hoi = lời khen vừa trả, hoi_thoai = câu Rob có id lượt `ck`."""
     import hoc_app
+    if nguon == "hoi_thoai":
+        import hoi_thoai
+        return hoi_thoai.cau_rob(con, ck)
+    if nguon == "phan_hoi":
+        return luu_tru.doc_tam(k_phan_hoi(con["id"])) or ""
     _, b, _ = hoc_app.buoc_hien_tai(con)
     if not b:
         raise LoiGiong("khong_co_bai", "Không có bài đang học để đọc.", 404)
@@ -254,7 +267,7 @@ def chu_cua_bai(con: dict, nguon: str, ck: str = "") -> str:
     raise LoiGiong("nguon_sai", "Không có câu này để đọc.")
 
 
-def doc(chu_gd: str, chu: str, ip: str = "") -> dict:
+def doc(chu_gd: str, chu: str, ip: str = "", ttl: int = CACHE_TTL) -> dict:
     """`chu` = câu máy chủ đã lấy từ bài (`chu_cua_bai`) → {hash, cache}. Câu đã có trong cache: không gọi AIVE, không trừ lượt."""
     _kiem_bat()
     c = cau_hinh()
@@ -284,7 +297,7 @@ def doc(chu_gd: str, chu: str, ip: str = "") -> dict:
         raise LoiDaTinhTien("aive_loi", "Máy đọc đang trục trặc, thử lại sau nhé.", 502)
     if len(mp3) > TOI_DA_MP3:
         raise LoiDaTinhTien("chu_qua_dai", "Câu dài quá để đọc.")
-    luu_tru.ghi_tam(_k_cache(h), base64.b64encode(mp3).decode(), CACHE_TTL)
+    luu_tru.ghi_tam(_k_cache(h), base64.b64encode(mp3).decode(), ttl)
     return {"hash": h, "cache": False}
 
 

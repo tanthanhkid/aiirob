@@ -90,16 +90,24 @@ export type DiemKiem = {
   id: string; loai: "trac_nghiem" | "tinh_so" | "sap_xep" | "ghep_cap" | "dien_cho_trong"; de: string; daDat: boolean;
   nhieuDapAn?: boolean; luaChon?: LuaChon[]; donVi?: string; muc?: LuaChon[]; trai?: LuaChon[]; phai?: LuaChon[];
 };
+/** Một tin trong cuộc trò chuyện AI (hoi_thoai.py). `sua`/`gopY` chỉ có ở tin của con; `nghia`/`bang` chỉ ở tin của Rob. */
+export type TinHoiThoai = {
+  id: string; vai: "con" | "rob"; noiDung: string; dat?: boolean; sua?: string | null; gopY?: string | null; nghia?: string | null; bang?: string | null;
+};
+export type HoiThoaiAi = {
+  tin: TinHoiThoai[]; dat: number; canDat: number; conLuot: number; xongDuoc: boolean; boQuaDuoc: boolean; canBatDau: boolean; toiDaChu: number;
+};
 export type BuocNoi = {
   loai: "noi"; nodeId: string; viTri: number; tong: number; giaiDoan: string; tenGiaiDoan: string; vai: string;
   tinhHuong: string; loiRob: string; mauCau: string; /** mã ngôn ngữ con nói (vi, en, ja, de…), #233 */ ngonNgu?: string; tuMoi: { noiDung: string; nghia: string }[];
   buoi: { so: number; tong: number }; daSai: number;
+  /** Trò chuyện AI ở S6 — chỉ gia đình Premium; không có / null ⇒ luyện câu mẫu như cũ. */ hoiThoai?: HoiThoaiAi | null;
 };
 export type BuocKienThuc = {
   loai: "kien_thuc"; nodeId: string; viTri: number; tong: number; ten: string; mucTieuHoc: string; lang: string;
   kienThuc: LuaChon[]; thuatNgu: { goc: string; dich: string }[]; diemKiem: DiemKiem[]; daDat: string[];
 };
-export type BuocGoi = { loai: "goi"; nodeId: string; viTri: number; tong: number; ten: string; loiRob: string };
+export type BuocGoi = { loai: "goi"; nodeId: string; viTri: number; tong: number; ten: string; loiRob: string; ngonNgu?: string; hoiThoai?: HoiThoaiAi | null };
 export type Buoc = BuocNoi | BuocKienThuc | BuocGoi;
 export type KhoaHoc = { ma: string; ten: string; loai: Buoc["loai"]; ngay: number; soNgay: number };
 export type LuotGiaSu = { luotCon: number; luotThang: number; lamMoi?: string; premium: boolean; giaLap: boolean };

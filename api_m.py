@@ -4,12 +4,14 @@ Phiên app = token `oauth.ky(ai, "app", 180 ngày)` gửi qua `Authorization: Be
 xuất là app xoá token; đổi mật khẩu thì token cũ tự hết (dấu `mm` = băm của băm mật khẩu, xem `oauth.dau_tk`).
 Mọi truy cập con đi qua cửa cách ly gia đình của tầng kho (`kho.con_cua` / `kho.ds_ho_so`): con nhà khác = 404.
 Lỗi: `{"error": <mã>, "message": <câu tiếng Việt>}` + mã HTTP đúng. Khoá JSON camelCase.
-Giọng nói AIVE (`giong_noi.py`, #228): đọc to chữ của bài đang học / nghe bé nói — chỉ giọng, không LLM; cờ GIONG_NOI_BAT mặc định tắt.
+Giọng nói AIVE (`giong_noi.py`, #228): đọc to chữ của bài đang học / nghe bé nói — cờ GIONG_NOI_BAT mặc định tắt.
+Trò chuyện AI ở S6 và khoá gói (`hoi_thoai.py`, #235): LLM AIVE L1, chỉ Premium; cờ HOI_THOAI_BAT mặc định tắt.
 Máy chủ gọi AI ở HAI chỗ (đổi luật «chỉ MCP» — Thanh 20/10/2026): AI nhận xét tuần (`ai_danh_gia.py`, Premium) và gia sư trong trang
 học của app (`gia_su.py`, giới hạn lượt theo gói, thiếu khoá thì giả lập). Chấm điểm khi học trong app KHÔNG gọi AI (`hoc_app.py`).
 """
 import asyncio
 import json
+import logging
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
@@ -20,6 +22,7 @@ import oauth
 
 SONG_APP = 180 * 86400
 H = {"Cache-Control": "no-store"}
+log = logging.getLogger("api_m")
 
 
 class Loi(Exception):
@@ -250,7 +253,7 @@ def _hoc(ai: dict, id_: str) -> dict:
     con = _con_cua(id_)
     het_luc = _het_han_luc(id_)
     het = het_luc is not None or _het_han(id_)
-    khoa, buoc, xong = hoc_app.buoc_hien_tai(con) if not het else (None, None, False)
+    khoa, buoc, xong = hoc_app.buoc_cho_app(con) if not het else (None, None, False)
     return {"con": {"id": con["id"], "ten": con["ten"]}, "khoa": khoa, "buoc": buoc, "xongKhoa": xong, "hetHan": het, "hetHanLuc": het_luc,
             "diemThuong": hoc_app.diem_thuong(id_), "giaSu": gia_su.trang_thai(ai["hv"], id_)}
 
@@ -279,6 +282,23 @@ async def _hoc_hoi(ai: dict, id_: str, b: dict) -> dict:
         return await asyncio.to_thread(gia_su.hoi, ai["hv"], con, _s(b, "noiDung"))
     except gia_su.LoiGiaSu as e:
         raise Loi(e.ma, e.thong_diep, e.http) from None
+
+
+def _hoc_hoi_thoai(ai: dict, id_: str, b: dict) -> dict:
+    """Một lượt trò chuyện AI (hoi_thoai.py) — Premium kiểm ở máy chủ."""
+    import hoi_thoai
+    con = _con_cua(id_, ghi=True)
+    if _het_han(id_):
+        raise Loi("het_han", "Gói học đã hết hạn — tiến độ vẫn giữ nguyên. Xem gói ở mục Cài đặt.", 402)
+    try:
+        return hoi_thoai.noi(ai["hv"], con, b)
+    except hoi_thoai.LoiHoiThoai as e:
+        raise Loi(e.ma, e.thong_diep, e.http) from None
+    except luu_tru.LoiLuu:
+        raise
+    except RuntimeError as e:                      # luu_tru.khoa: lượt khác của con này đang ghi
+        log.warning("hội thoại bận: %s", type(e).__name__)
+        raise Loi("dang_ban", "Rob đang bận một chút, gửi lại sau vài giây nhé.", 503) from None
 
 
 def _hoc_lich_su(ai: dict, id_: str) -> dict:
@@ -396,8 +416,9 @@ async def _giong(req: Request, ai: dict, p: list[str]) -> JSONResponse:
             # app KHÔNG gửi câu: máy chủ lấy câu từ bước con đang học (con nhà khác = 404), lời Rob đã bỏ tên thật của con
             gn._kiem_bat()
             con = _con_cua(_s(b, "conId"))
-            chu = await asyncio.to_thread(gn.chu_cua_bai, con, _s(b, "nguon"), _s(b, "checkpointId"))
-            r = await asyncio.to_thread(gn.doc, ai["hv"], chu, oauth.ip_cua(req))
+            ht = _s(b, "nguon") == "hoi_thoai"
+            chu = await asyncio.to_thread(gn.chu_cua_bai, con, _s(b, "nguon"), _s(b, "tinId" if ht else "checkpointId"))
+            r = await asyncio.to_thread(gn.doc, ai["hv"], chu, oauth.ip_cua(req), gn.CACHE_TTL_HT if ht else gn.CACHE_TTL)
             return _json({"url": f"{oauth.goc()}/api/m/giong/am/{r['hash']}.mp3", "cache": r["cache"]})
         if p == ["giong", "nghe"] and req.method == "POST":
             gn._kiem_bat()                       # tắt thì khỏi đọc thân
@@ -481,6 +502,8 @@ async def api(req: Request):
             if p[3:] == ["tra-loi"] and post:
                 # sync (kho + webhook AiiGrow khi xong buổi/phần) ⇒ thread, không chặn event loop (PR #224)
                 return _json(await asyncio.to_thread(_hoc_tra_loi, ai, p[1], await _body(req)))
+            if p[3:] == ["hoi-thoai"] and post:
+                return _json(await asyncio.to_thread(_hoc_hoi_thoai, ai, p[1], await _body(req)))
             if p[3:] == ["hoi"] and post:
                 return _json(await _hoc_hoi(ai, p[1], await _body(req)))
             if p[3:] == ["hoi"] and get:

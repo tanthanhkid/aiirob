@@ -1,11 +1,12 @@
 // Giọng nói trong trang học (máy chủ giong_noi.py, issue #228): nút loa đọc to một câu (TTS), nút micro ghi câu bé nói rồi trả chữ (STT).
 // Khoá AIVE chỉ ở máy chủ — app gọi /api/m/giong/*. Máy chủ tắt giọng (cauHinh.giongNoi.bat ≠ true) ⇒ hai nút không hiện.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, Alert, Pressable, type ViewStyle } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, type ViewStyle } from "react-native";
 import {
   createAudioPlayer, getRecordingPermissionsAsync, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, RecordingPresets,
   type AudioPlayer,
 } from "expo-audio";
+import * as SecureStore from "expo-secure-store";
 import { goi, goiTho, LoiApi } from "./api";
 import { usePhien } from "./phien";
 import { NutTo } from "./bai-tap";
@@ -45,13 +46,51 @@ const phat = async (url: string) => {
   trinhPhat.play();
 };
 
+/** rob = lời Rob của bước · mau = câu mẫu · de = đề bài · phan_hoi = lời khen vừa nhận · hoi_thoai = câu Rob có id `tinId` trong cuộc trò chuyện */
+export type NguonDoc = "rob" | "mau" | "de" | "phan_hoi" | "hoi_thoai";
+
+// «Rob tự đọc» bật/tắt — nhớ trên máy. Tắt thì chỉ bỏ phần TỰ đọc; nút loa bấm tay vẫn dùng được.
+const KHOA_TU_DOC = "aiirob_rob_tu_doc";
+let tuDoc = true;
+const ngheTuDoc = new Set<() => void>();
+const napTuDoc = (async () => {
+  try {
+    const v = Platform.OS === "web" ? globalThis.localStorage?.getItem(KHOA_TU_DOC) : await SecureStore.getItemAsync(KHOA_TU_DOC);
+    if (v === "0") { tuDoc = false; ngheTuDoc.forEach((f) => f()); }
+  } catch { /* chưa lưu ⇒ bật */ }
+})();
+const datTuDoc = (v: boolean) => {
+  tuDoc = v;
+  if (!v) { huyDocNgay(); trinhPhat?.pause(); }
+  ngheTuDoc.forEach((f) => f());
+  try {
+    if (Platform.OS === "web") globalThis.localStorage?.setItem(KHOA_TU_DOC, v ? "1" : "0");
+    else SecureStore.setItemAsync(KHOA_TU_DOC, v ? "1" : "0").catch(() => {});
+  } catch { /* không lưu được thì chỉ có tác dụng lần này */ }
+};
+
+/** Nút bật/tắt tiếng Rob tự đọc. Máy chủ tắt giọng ⇒ không hiện. */
+export function NutTuDoc() {
+  const bat = useGiongBat();
+  const v = useSyncExternalStore((f) => { ngheTuDoc.add(f); return () => { ngheTuDoc.delete(f); }; }, () => tuDoc, () => tuDoc);
+  if (!bat) return null;
+  return (
+    <Pressable onPress={() => datTuDoc(!v)} accessibilityRole="switch" accessibilityLabel="Rob tự đọc" accessibilityState={{ checked: v }} hitSlop={4}
+      style={({ pressed }) => [{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: v ? M.chinhSoft : M.xamSoft }, pressed && { opacity: 0.7 }]}>
+      <Icon ten={v ? "loa" : "loa_tat"} mau={v ? M.chinhDam : M.chu3} co={20} />
+    </Pressable>
+  );
+}
+
 /** Tự đọc một câu của bước đang học (không cần bấm) — vd. đọc lại câu mẫu ngay khi con trả lời chưa đúng (#238).
  *  Lỗi mạng / máy chủ tắt giọng thì im lặng: đây là phần thêm, nút loa vẫn còn để con bấm nghe lại. */
-export const docNgay = async (conId: string, nguon: "rob" | "mau" | "de", checkpointId?: string) => {
+export const docNgay = async (conId: string, nguon: NguonDoc, them?: { checkpointId?: string; tinId?: string }) => {
   if (dangGhi) return;
   const luot = ++luotDoc;
+  await napTuDoc;
+  if (!tuDoc || luot !== luotDoc) return;
   try {
-    const r = await goi<{ url: string; cache: boolean }>("giong/doc", { conId, nguon, checkpointId });
+    const r = await goi<{ url: string; cache: boolean }>("giong/doc", { conId, nguon, ...them });
     if (luot !== luotDoc) return;      // con đã bấm Nói / rời màn trong lúc chờ máy chủ
     await phat(r.url);
   } catch {
@@ -61,10 +100,10 @@ export const docNgay = async (conId: string, nguon: "rob" | "mau" | "de", checkp
 
 const baoLoi = (e: unknown) => Alert.alert("Chưa dùng được giọng nói", e instanceof LoiApi ? e.message : "Thử lại sau ít phút nhé.");
 
-/** Nút loa nhỏ: đọc to một câu của bài đang học. App KHÔNG gửi câu — chỉ `conId` + `nguon` (rob | mau | de + checkpointId), máy chủ
+/** Nút loa nhỏ: đọc to một câu của bài đang học. App KHÔNG gửi câu — chỉ `conId` + `nguon` (+ checkpointId / tinId), máy chủ
  *  tự lấy câu từ bước đang học (và bỏ tên thật của con khỏi lời Rob). `chu` chỉ để ẩn nút khi câu rỗng. */
-export function NutNghe({ chu, conId, nguon, checkpointId, nhan = "Nghe đọc" }: {
-  chu: string; conId: string; nguon: "rob" | "mau" | "de"; checkpointId?: string; nhan?: string;
+export function NutNghe({ chu, conId, nguon, checkpointId, tinId, nhan = "Nghe đọc" }: {
+  chu: string; conId: string; nguon: NguonDoc; checkpointId?: string; tinId?: string; nhan?: string;
 }) {
   const bat = useGiongBat();
   const ghiDang = useDangGhi();
@@ -74,7 +113,7 @@ export function NutNghe({ chu, conId, nguon, checkpointId, nhan = "Nghe đọc" 
     if (dang || dangGhi) return;
     setDang(true);
     try {
-      const r = await goi<{ url: string; cache: boolean }>("giong/doc", { conId, nguon, checkpointId });
+      const r = await goi<{ url: string; cache: boolean }>("giong/doc", { conId, nguon, checkpointId, tinId });
       await phat(r.url);
     } catch (e) {
       baoLoi(e);

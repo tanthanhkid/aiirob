@@ -8,6 +8,7 @@
 > - Backend đóng vai trò **Bộ điều phối (Director), Kho dữ liệu & Công cụ thẩm định (Validation/Grading Engine)**.
 > - Toàn bộ tác vụ giảng dạy, hội thoại giọng nói/văn bản do **AI của chính người dùng** (ChatGPT, Claude, Cursor) đảm nhiệm thông qua giao thức MCP (`/mcp` cho học viên, `/mcp-soan` cho giáo viên).
 > - **Đổi 20/10/2026:** học CHÍNH là trang học ngay trong app phụ huynh (`hoc_app.py` chấm không AI + `gia_su.py` máy chủ gọi LLM, giả lập khi thiếu `LLM_API_KEY`); MCP thành đường phụ. Xem `docs/HOC-TRONG-APP.md`. Ngoại lệ thứ hai: `ai_danh_gia.py` (Premium).
+> - **Thứ ba (15/12/2026):** `giong_noi.py` — giọng đọc / nghe AIVE (TTS, STT). **Thứ tư (16/12/2026, #235):** `hoi_thoai.py` — trò chuyện AI ở S6 và khoá gói bằng LLM AIVE `L1`, CHỈ Premium, cờ `HOI_THOAI_BAT`. S1–S5, S7–S8 và MCP vẫn chấm khớp chuỗi.
 
 ---
 

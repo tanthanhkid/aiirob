@@ -33,6 +33,7 @@ học (đếm lên + "+N" bật ra), thẻ con, tab Học; API `gia-dinh` có `d
 | `POST con/:id/hoc/tra-loi` | `{nodeId, checkpointId?, traLoi}` · `{nodeId, boQua:true}` · `{nodeId, xongNgay:true}` · `{hocLai:true}` | `{dung, diem, ganDung, goiY, khen, giaiThich, xongBuoi, xongKhoa, boQuaDuoc, diemThuong:{cong,tong}, nutKe, khoa}` |
 | `POST con/:id/hoc/hoi` | `{noiDung}` (≤500 ký tự) | `{traLoi, luotCon, luotThang, giaLap, tin}` |
 | `GET con/:id/hoc/hoi` | — | `{tin:[{vai:"con"\|"rob", noiDung, luc, giaLap}], luotCon, luotThang, premium, giaLap}` |
+| `POST con/:id/hoc/hoi-thoai` (Premium) | `{nodeId, noiDung, khoa}` · gói: `{nodeId, batDau:true, khoa}` | `{tinMoi, hoiThoai}` (xem mục Trò chuyện AI) |
 | `GET cau-hinh` | — | thêm `giaSu:{bat:true, giaLap}` |
 
 Lỗi: `chua_chon_khoa` 409, `lech_buoc` 409 (app đang ở bước cũ), `chua_bo_qua_duoc` 409, `chua_hoc` 409 (gói: chưa hỏi Rob),
@@ -40,6 +41,36 @@ Lỗi: `chua_chon_khoa` 409, `lech_buoc` 409 (app đang ở bước cũ), `chua_
 
 Định dạng `traLoi` kiến thức (theo `cham_kt.cham`): trắc nghiệm = id hoặc `[id]`; tính số/điền chữ = chuỗi; xếp thứ tự = `[id…]`;
 ghép cặp = `{idTrái: idPhải}`.
+
+## Trò chuyện AI ở «Giao tiếp tự do» (S6) và khoá gói — `hoi_thoai.py` (#235, chỉ Premium)
+
+`buoc.hoiThoai` = `{tin:[{id, vai, noiDung, nghia?, bang?, dat?, sua?, gopY?}], dat, canDat, conLuot, xongDuoc, boQuaDuoc, canBatDau, toiDaChu}`; `null` khi
+không Premium, cờ tắt hoặc thiếu khoá ⇒ app (và bản app cũ) học như trước. App cũ của gia đình Premium cũng học như trước vì câu mẫu vẫn gửi kèm.
+
+| | S6 bài luyện nói | Khoá gói |
+|---|---|---|
+| Prompt | luật an toàn + master prompt của khoá + tình huống, câu mẫu, từ mới của buổi | luật an toàn + Master Prompt + prompt của ngày (đúng bản ghim) + 2 thẻ tổng kết gần nhất |
+| Lượt đạt | hiểu được, đúng chủ đề, bằng tiếng của khoá, ≥ 2 từ | hợp lệ (được hỏi bằng tiếng Việt) |
+| Xong | 3 lượt đạt → nút «Sang phần ôn lại» (`tra-loi {xongHoiThoai:true}`) → S7 | 5 lượt đạt → «Xong buổi hôm nay» (`xongNgay`), thẻ ghi số lượt + câu đã sửa |
+| Trần một cuộc | 12 lượt | 60 lượt |
+| Chưa đạt | «Luyện câu mẫu» lúc nào cũng được; «Bỏ qua» khi L1 lỗi hoặc đã nói 6 lượt (không điểm, không ghi lượt) | «Hỏi Rob» (gia sư) như cũ |
+
+**Tiến độ:** S6 xong ghi một lượt `{nut: id câu gốc, nhan:"dung", cach:"app-hoi-thoai"}`, cùng dạng lượt cũ nên MCP, /admin và số liệu đọc được. Bản sao S6
+không nâng hộp Leitner (câu mẫu còn được kiểm ở S7) trừ khi con có nói đúng câu mẫu; S6 soạn sẵn thì tính đã đạt. Cuộc trò chuyện ở
+`hoi_thoai/<con>__<khoá>.json`, chỉ giữ cuộc đang diễn ra, xoá/chuyển cùng hồ sơ con.
+
+**Khi L1 hỏng:** tối đa 2 lần gọi × 20 s (quá hạn thì không gọi lại), trả lượt, 502 `ai_loi`, câu vẫn ở ô nhập. Gửi lại cùng `khoa` không tính hai lượt.
+Lỗi khác: `can_premium` 402, `hoi_thoai_tat` 503, `dang_tra_loi` 409, `du_luot` 409, `lech_buoc` 409, `het_luot` 429, `dang_ban` 503.
+
+| Env | Mặc định | |
+|---|---|---|
+| `HOI_THOAI_BAT` | tắt | `1` để bật; cần `AIVE_API_KEY` (đã có cho giọng nói) |
+| `HOI_THOAI_NGAY`, `HOI_THOAI_TONG_NGAY` | 1000, 50000 | lượt / gia đình / ngày, cả hệ thống / ngày — chỉ chống lạm dụng |
+| `HOI_THOAI_TIMEOUT` | 20 | giây một lần gọi, kẹp 5–25 |
+| `HOI_THOAI_SUY_NGHI` | 1 | `0` tắt thinking |
+
+**Số đo L1 thật 16/12 (máy Mac, dữ liệu bịa):** S6 28 lượt Anh/Nhật/Đức, hai đợt: trung vị 4,3 s và 3,1 s, lâu nhất 8,3 s; gói 6 lượt: 5,5 s / 7,6 s; tắt thinking 5 lượt: 2,8 s / 3,0 s.
+Đọc câu Rob thêm 2,2–5,8 s (T1), nghe 0,7–1,0 s (S1). Tiếng Nhật: cho S1 nghe lại chính giọng T1 thì ra chữ vô nghĩa ⇒ cần nghe thử trên máy.
 
 ## Gia sư Rob (`gia_su.py`) — máy chủ gọi LLM
 
