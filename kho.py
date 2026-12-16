@@ -1188,7 +1188,7 @@ KIEM_CHU = True
 _AI: contextvars.ContextVar = contextvars.ContextVar("kho_ai", default=None)
 
 # Thư mục mà tên tệp bắt đầu bằng ID người học (`<hv>.json` hoặc `<hv>__<khoá>.json`).
-THU_MUC_NGUOI_HOC = ("tien_do", "con_tro", "khoa_chon", "xep_loai", "quyen", "tt_goi")
+THU_MUC_NGUOI_HOC = ("tien_do", "con_tro", "khoa_chon", "xep_loai", "quyen", "tt_goi", "hoi_thoai")
 
 
 class KhongThay(ValueError):
