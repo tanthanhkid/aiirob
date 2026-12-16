@@ -32,15 +32,16 @@ let dangGhi = false;
 const ngheGhi = new Set<() => void>();
 // Lượt đọc tự động (`docNgay`): bắt đầu ghi âm / rời màn ⇒ tăng số lượt, lượt đọc đang chờ mạng bị bỏ.
 let luotDoc = 0;
-export const huyDocNgay = () => { luotDoc += 1; };
+/** Im hẳn: bỏ lượt đang chờ mạng VÀ dừng câu đang phát (rời màn, sang câu khác, tắt tiếng). */
+export const dungDoc = () => { luotDoc += 1; try { trinhPhat?.pause(); } catch { /* trình phát đã giải phóng */ } };
 const datDangGhi = (v: boolean) => { if (v) luotDoc += 1; dangGhi = v; ngheGhi.forEach((f) => f()); };
 const useDangGhi = () => useSyncExternalStore((f) => { ngheGhi.add(f); return () => { ngheGhi.delete(f); }; }, () => dangGhi, () => dangGhi);
 
 let trinhPhat: AudioPlayer | null = null;
-const phat = async (url: string) => {
-  if (dangGhi) return;
+const phat = async (url: string, luot: number) => {
+  if (dangGhi || luot !== luotDoc) return;
   await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
-  if (dangGhi) return;                 // micro vừa bật trong lúc chờ đổi chế độ âm thanh ⇒ không phát (micro thu tiếng loa)
+  if (dangGhi || luot !== luotDoc) return;   // đã rời màn / có câu mới hơn, hoặc micro vừa bật trong lúc chờ đổi chế độ âm thanh ⇒ không phát (micro thu tiếng loa)
   if (!trinhPhat) trinhPhat = createAudioPlayer(null);
   trinhPhat.replace({ uri: url });
   trinhPhat.play();
@@ -61,7 +62,7 @@ const napTuDoc = (async () => {
 })();
 const datTuDoc = (v: boolean) => {
   tuDoc = v;
-  if (!v) { huyDocNgay(); trinhPhat?.pause(); }
+  if (!v) dungDoc();
   ngheTuDoc.forEach((f) => f());
   try {
     if (Platform.OS === "web") globalThis.localStorage?.setItem(KHOA_TU_DOC, v ? "1" : "0");
@@ -91,8 +92,7 @@ export const docNgay = async (conId: string, nguon: NguonDoc, them?: { checkpoin
   if (!tuDoc || luot !== luotDoc) return;
   try {
     const r = await goi<{ url: string; cache: boolean }>("giong/doc", { conId, nguon, ...them });
-    if (luot !== luotDoc) return;      // con đã bấm Nói / rời màn trong lúc chờ máy chủ
-    await phat(r.url);
+    await phat(r.url, luot);           // con đã bấm Nói / rời màn / bấm nghe câu khác trong lúc chờ máy chủ ⇒ không phát
   } catch {
     /* im lặng */
   }
@@ -112,9 +112,10 @@ export function NutNghe({ chu, conId, nguon, checkpointId, tinId, nhan = "Nghe �
   const bam = async () => {
     if (dang || dangGhi) return;
     setDang(true);
+    const luot = ++luotDoc;              // bấm tay thắng lượt tự đọc đang chờ: không để câu cũ chen ngang
     try {
       const r = await goi<{ url: string; cache: boolean }>("giong/doc", { conId, nguon, checkpointId, tinId });
-      await phat(r.url);
+      await phat(r.url, luot);
     } catch (e) {
       baoLoi(e);
     } finally {
