@@ -57,9 +57,10 @@ không Premium, cờ tắt hoặc thiếu khoá ⇒ app (và bản app cũ) họ
 
 **Tiến độ:** S6 xong ghi một lượt `{nut: id câu gốc, nhan:"dung", cach:"app-hoi-thoai"}`, cùng dạng lượt cũ nên MCP, /admin và số liệu đọc được. Bản sao S6
 không nâng hộp Leitner (câu mẫu còn được kiểm ở S7) trừ khi con có nói đúng câu mẫu; S6 soạn sẵn thì tính đã đạt. Cuộc trò chuyện ở
-`hoi_thoai/<con>__<khoá>.json`, chỉ giữ cuộc đang diễn ra, xoá/chuyển cùng hồ sơ con.
+`hoi_thoai/<con>__<khoá>.json`, chỉ giữ cuộc đang diễn ra (xong phần / buổi là xoá; bỏ dở thì nằm lại tới cuộc sau), xoá/chuyển cùng hồ sơ con.
+Premium hết hoặc cờ tắt giữa chừng: đủ lượt đạt từ trước thì vẫn bấm xong được; chưa đủ thì học tiếp bằng câu mẫu.
 
-**Khi L1 hỏng:** tối đa 2 lần gọi × 20 s (quá hạn thì không gọi lại), trả lượt, 502 `ai_loi`, câu vẫn ở ô nhập. Gửi lại cùng `khoa` không tính hai lượt.
+**Khi L1 hỏng:** tối đa 2 lần gọi × 20 s (quá hạn thì không gọi lại), không tính vào 12 lượt của con, 502 `ai_loi`, câu vẫn ở ô nhập. Gửi lại cùng `khoa` không tính hai lượt.
 Lỗi khác: `can_premium` 402, `hoi_thoai_tat` 503, `dang_tra_loi` 409, `du_luot` 409, `lech_buoc` 409, `het_luot` 429, `dang_ban` 503.
 
 | Env | Mặc định | |
