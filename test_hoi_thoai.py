@@ -225,8 +225,8 @@ def test_l1_hong_thi_bao_ro_khong_mat_gi_va_di_tiep_duoc(ung_dung, monkeypatch, 
         assert r.status_code == 502 and r.json()["error"] == "ai_loi" and len(goi) == so_goi and "khoa-thu" not in r.text
         ht = a.hoc()["buoc"]["hoiThoai"]
         assert len(ht["tin"]) == 1 and ht["conLuot"] == H.TOI_DA_S6 and ht["boQuaDuoc"] is True
-        ngay = [k for k in (f"hoi-thoai:{kho.doc_tk('an@gmail.com')['hv']}:{gn._ngay()}",)]
-        assert luu_tru.doc_so(ngay[0]) == 0                                             # trả lại lượt
+        # L1 không trả gì ⇒ trả lại lượt ngày; đã trả chữ (tốn token) mà không dùng được ⇒ giữ, cho trần chống lạm dụng còn tác dụng
+        assert luu_tru.doc_so(f"hoi-thoai:{kho.doc_tk('an@gmail.com')['hv']}:{gn._ngay()}") == (0 if isinstance(loi, Exception) else 1)
         _l1(monkeypatch)
         assert a.noi(KHAC, "ma-thu-lai-1").json()["hoiThoai"]["dat"] == 1             # gửi lại cùng mã sau lỗi: chạy thật
         assert a.tra(nodeId=b["nodeId"], traLoi=MAU).json()["nutKe"]["giaiDoan"] == "S7"   # luyện câu mẫu luôn là lối đi
@@ -244,6 +244,22 @@ def test_bo_qua_sau_khi_l1_loi_va_lan_hai_dung(ung_dung, monkeypatch):
         r = a.tra(nodeId=b["nodeId"], boQua=True).json()
         assert r["dung"] is False and r["diemThuong"]["cong"] == 0 and r["nutKe"]["giaiDoan"] == "S7"
         assert len(kho.doc_td(a.id, "EN-DL")["luot"]) == n
+        assert not kho._co(H._p(a.id, "EN-DL"))                                        # xong phần thì không giữ lời con nói
+        assert sum(kho.doc_td(a.id, "EN-DL")["buoi_dang"]["sai"].values()) == 1         # bỏ qua không được tính là câu đúng ngay (AiiGrow)
+
+
+def test_het_premium_giua_chung_van_ghi_nhan_luot_da_dat(ung_dung, monkeypatch):
+    goi = _l1(monkeypatch)
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        b = a.toi_s6()
+        for s in (KHAC, "I check packages.", "I like it."):
+            a.noi(s)
+        monkeypatch.setattr(ai_danh_gia, "la_premium", lambda hv: False)
+        assert a.noi("One more sentence.").json()["error"] == "can_premium" and len(goi) == 3
+        assert a.tra(nodeId=b["nodeId"], boQua=True).json()["error"] == "chua_bo_qua_duoc"
+        r = a.tra(nodeId=b["nodeId"], xongHoiThoai=True).json()
+        assert r["dung"] is True and r["nutKe"]["giaiDoan"] == "S7" and not kho._co(H._p(a.id, "EN-DL"))
 
 
 def test_sang_buoc_khac_trong_luc_cho_thi_bo_ket_qua(ung_dung, monkeypatch):
@@ -275,6 +291,47 @@ def test_tran_luot_ngay_va_tran_mot_cuoc(ung_dung, monkeypatch):
 
 
 # ---------------------------------------------------------------- an toàn
+
+@pytest.mark.parametrize("ten,cau,ra", [
+    # máy nghe tiếng Anh ghi tên không dấu
+    ("Trần Minh Đức", "My name is Duc.", "My name is X."), ("Trần Minh Đức", "my name is tran minh duc", "my name is X"),
+    ("Trần Minh Đức", "Hello, Duc Tran here.", "Hello, X here."), ("Trần Minh Đức", "yesterday duc played football", "yesterday X played football"),
+    ("Nguyễn Văn An", "I'm An Nguyen and I like tea", "I'm X and I like tea"), ("Nguyễn Văn An", "I am an, I am 13", "I am X, I am 13"),
+    ("Nguyễn Văn An", "Con tên an ạ", "Con tên X ạ"), ("Nguyễn Văn An", "call me an", "call me X"), ("Bé Vy", "vy likes cats", "X likes cats"),
+    ("Lê Trà My", "My name is My.", "My name is X."), ("Trần Minh Đức", "Ich heiße Duc und ich bin Duc.", "Ich heiße X und ich bin X."),
+    ("Trần Minh Đức", "Tên con là đức", "Tên con là X"),
+    # câu thường không được hỏng
+    ("Nguyễn Văn An", "I am an engineer in an office.", None), ("Nguyễn Văn An", "Ich bin an der Schule.", None), ("Nguyễn Văn An", "I drive a van an hour a day", None),
+    ("Lê Trà My", "My job is fun and I love my team.", None), ("Đỗ Hoàng Long", "It is a long road.", None), ("Trần Thị Hoa", "con thích hoa đỏ", None),
+    ("Phạm Nhật Thế", "The office is near the park.", None), ("Trần Minh Đức", "I work at a logistics firm.", None), ("", "I am an engineer.", None),
+    ("An", "one two 1 2 3 4 5 6 7 8 9 10", None), ("An", "call 0912 345 678", "call [đã ẩn]")])
+def test_che_ten_khong_lot_va_khong_hong_cau_thuong(ten, cau, ra):
+    import unicodedata
+    for t in (ten, unicodedata.normalize("NFD", ten)):
+        assert H.che(cau, t, "X") == (cau if ra is None else ra)
+
+
+@pytest.mark.parametrize("cau,co", [("1 2 3 4 5 6 7 8 9 10", False), ("eins 1, zwei 2. 1945-1975", False), ("It costs 10.000.000 dong", False),
+                                    ("Call 0912 345 678", True), ("Call +84 912 345 678", True), ("gọi 1900 1234", True), ("see www.abc.com", True),
+                                    ("a@b.vn", True), ("09.12.34.56.78", True)])
+def test_loc_lien_he_trong_loi_l1_khong_chan_bai_hoc_so(cau, co):
+    assert H._co_lien_he(cau) is co
+
+
+def test_luoi_cach_ly_chan_tep_tro_chuyen_cua_nha_khac(ung_dung, monkeypatch):
+    """Tầng lưu tự chặn, kể cả khi một route nào đó quên kiểm con của ai."""
+    _l1(monkeypatch)
+    with _tc(ung_dung) as c:
+        a, b = _App(c), _App(c, ten="Tí", dn="bao@gmail.com")
+        a.toi_s6()
+        a.noi(KHAC)
+    tk = kho._AI.set(kho.phu_huynh(kho.doc_tk("bao@gmail.com")["hv"]))
+    try:
+        with pytest.raises(kho.KhongThay):
+            kho._doc(H._p(a.id, "EN-DL"))
+    finally:
+        kho._AI.reset(tk)
+
 
 def test_khong_gui_ten_that_so_dien_thoai_va_loi_hoc_vien_la_du_lieu(ung_dung, monkeypatch):
     goi = _l1(monkeypatch)
