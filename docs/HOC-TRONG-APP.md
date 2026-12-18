@@ -110,6 +110,16 @@ Mọi nhánh không phải `dung` vẫn học tiếp được bằng câu mẫu.
 - **Màn** (#250, `mobile/src/app/(app)/tre/[id]/noi-chuyen.tsx`, thiết kế bàn aiirob-figma «Con học hằng ngày»): Vào buổi (danh sách mục tiêu) → 2–4 ô mục tiêu
   (máy < 360 hoặc nhãn dài ⇒ 2 cột, chữ xuống dòng không cắt) + bong bóng chat + đúng 3 nút Gợi ý · Mic · Kết thúc (mic tím = Rob nói, xanh = nghe, xám = tạm dừng).
   «Gõ câu trả lời» gửi cùng `POST noi-chuyen` như khi nói (`datGo`: Rob đọc xong không mở micro). Không đồng hồ, không emoji, chữ 12/14/16/20/24. Thử: `test_man_noi_chuyen.py`.
+- **Trạng thái lỗi** (#248, bàn «Con học hằng ngày»: 7 màn lỗi). App giữ `tamDung` trong `lib/noi-chuyen.tsx`:
+  - *Không nghe rõ*: máy chủ trả `chua_ro` khi không ra chữ nào hoặc < 2 từ với câu ≥ 3 từ ⇒ thẻ vàng «Rob chưa nghe rõ» + mẹo, Rob «Sorry, can you say it again?».
+  - *Máy đã từ chối micro* (`mic_chan`): màn chỉ đường, «Mở Cài đặt» = `Linking.openSettings()` (trang quyền của app); quay lại app có quyền ⇒ Rob tự nghe lại; «Gõ câu trả lời thay».
+  - *Im lặng 30 giây* (`im_lang`): tạm dừng, bảng «Con ơi, con còn đó không?»; micro còn nghe «Rob ơi» tối đa 60 s / 3 lần gửi nghe (S1 tiếng Việt, `laGoiRob`).
+  - *Cuộc gọi tới / app chạy nền* (`nen`): AppState rời «active» ⇒ dừng ngay (Rob im, micro tắt); Học tiếp = Rob nhắc lại câu vừa hỏi.
+  - *Rob lỗi* (`rob_loi`): thẻ đỏ + câu mẫu; «Nghe mẫu» đọc `giong/doc` `tinId: "mau:<mục tiêu>"` rồi mở micro (nói theo vẫn chấm, +10);
+    «Bỏ qua câu này» = `POST noi-chuyen {boQua:true}` — máy chủ chỉ nhận khi Rob đã lỗi ở câu đó; không điểm, không lượt Leitner, `mucTieu[].boQua`
+    (không tính `xong`, ô xám), tính là chưa đúng ngay khi báo AiiGrow.
+  - *Kết thúc / nút lùi / vuốt lùi giữa buổi* (`usePreventRemove`): «Dừng buổi học nha?» + «Con đã xong x/y mục tiêu».
+  - *Mất mạng* (`mat_mang`): lượt treo giữ nguyên `khoa`; «Thử kết nối lại» + tự thử mỗi 5 s (GET nhẹ) ⇒ gửi lại cùng `khoa` (máy chủ không chấm hai lần).
 - **Env**: `NOI_CHUYEN_HOI_NGAY` lượt hỏi Rob (L1) / con / ngày — mặc định 20 trên production, 999 ở preview / máy dev. L1 bật theo `HOI_THOAI_BAT` + `AIVE_API_KEY`
   (không kiểm Premium ở đây). Thử: `.venv/bin/python -m pytest test_noi_chuyen.py`.
 

@@ -268,7 +268,8 @@ def _rn(t: dict) -> dict:
 
 
 def _dang(st: dict) -> dict | None:
-    return next((m for m in st["muc"] if m["id"] not in st["xong"]), None)
+    bo = st.get("bo_qua") or []                       # #248: câu bỏ qua khi Rob lỗi — qua câu kế, KHÔNG tính là xong (không điểm, không tick)
+    return next((m for m in st["muc"] if m["id"] not in st["xong"] and m["id"] not in bo), None)
 
 
 def _st(con: dict, sp: dict, gt: dict, ban: int, td: dict) -> dict | None:
@@ -338,7 +339,8 @@ def cho_app(con: dict, st: dict | None, sp: dict, gt: dict, xh: dict | None = No
     rob = next((t for t in reversed(st["tin"]) if t["vai"] == "rob"), None)
     return {"xongKhoa": False, "buoi": {"so": st["buoi"], "tong": tong},
             "mucTieu": [{"id": m["id"], "cau": dien(m["muc_tieu"], ten), "goiY": dien(m["goi_y_trong"], ten) or None,
-                         "tinhHuong": m["tinh_huong"], "on": m["on"], "xong": m["id"] in st["xong"]} for m in st["muc"]],
+                         "tinhHuong": m["tinh_huong"], "on": m["on"], "xong": m["id"] in st["xong"],
+                         "boQua": m["id"] in (st.get("bo_qua") or [])} for m in st["muc"]],
             "dang": d["id"] if d else None,
             "robNoi": _rn(rob) if rob else None,
             "diemBuoi": DIEM_MUC_TIEU * sum(1 for m in st["muc"] if m["id"] in st["xong"]),
@@ -356,10 +358,16 @@ def trang_thai(con: dict) -> dict:
 
 
 def cau_rob(con: dict, tin_id: str) -> str:
-    """Câu Rob có id `tin_id` của buổi đang dở (đọc to — `giong_noi.chu_cua_bai` nguon «noi_chuyen»). Tên thật đã đổi thành «con»."""
+    """Câu Rob có id `tin_id` của buổi đang dở (đọc to — `giong_noi.chu_cua_bai` nguon «noi_chuyen»). Tên thật đã đổi thành «con».
+    `mau:<id mục tiêu>` (#248, «Nghe mẫu» khi Rob lỗi) = câu mẫu của mục tiêu đó trong buổi, ô biến điền ví dụ trung tính như lời Rob."""
     import hoc_app
     k = hoc_app.khoa_cua(con["id"])
     st = kho.doc_td(con["id"], k[0]["ma"]).get("noi_chuyen") if k else None
+    if tin_id.startswith("mau:"):
+        for m in (st or {}).get("muc") or []:
+            if m["id"] == tin_id[4:]:
+                return giong_noi.an_ten(_doc_to(m["muc_tieu"]), con.get("ten") or "")
+        raise giong_noi.LoiGiong("khong_co_bai", "Câu mẫu này không còn trong buổi nói chuyện.", 404)
     for t in (st or {}).get("tin") or []:
         if t["vai"] == "rob" and t["id"] == tin_id:
             return giong_noi.an_ten(t.get("doc") or t["noi_dung"], con.get("ten") or "")
@@ -483,6 +491,10 @@ def noi(con: dict, body: dict, chu_gd: str = "") -> dict:
             raise LoiNoiChuyen("lech_buoc", "Mục tiêu này đã qua rồi — mở lại để học tiếp nhé.", 409)
         if st.get("cho") and st["cho"].get("het", 0) > time.time():
             raise LoiNoiChuyen("dang_tra_loi", "Rob đang nghĩ câu trả lời, chờ một chút nhé.", 409)
+        if body.get("boQua") is True:                  # #248: Rob lỗi ⇒ bé được bỏ qua câu này (không điểm), chỉ khi Rob đã lỗi ở câu này
+            if not any(t["vai"] == "con" and t.get("muc") == m["id"] and t.get("ket") == "rob_loi" for t in st["tin"]):
+                raise LoiNoiChuyen("chua_bo_qua_duoc", "Câu này chưa bỏ qua được — con thử nói theo câu mẫu nhé.", 409)
+            return _ghi_luot(con, sp, gt, st, m, "", "bo_qua", {"ket_qua": "bo_qua", "diem": 0.0, "gan_dung": False}, khoa, xh, ten)
         loai, c = _phan_loai(loi, m)
         if loai == "lech" and vi and _co_dau_viet(vi):
             loi = vi                                   # nghe lại bằng tiếng Việt ra câu tiếng Việt ⇒ bé hỏi Rob bằng tiếng Việt
@@ -615,24 +627,28 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
     if loi:
         st["tin"].append({"id": secrets.token_hex(6), "vai": "con", "noi_dung": loi[:TOI_DA_VAO], "muc": m["id"], "ket": ket})
     luot, cong, nut_i, xong_buoi, xong_khoa, diem = None, None, None, False, False, 0
-    if ket == "dung":
-        st["xong"].append(m["id"])
-        luot = {"luc": kho.bay_gio(), "nut": m["id_goc"], "nguoi": loi[:300], "nhan": "dung", "ban": st["ban"], "cach": "app-noi-chuyen",
-                "giong": c["diem"], **({"on_tap": True} if m["on"] else {})}
-        ma_cong = f"{ma}:{st['ban'] or 0}:b{st['buoi']}:{m['id']}"
-        if ma_cong not in (kho.doc_td(hv, ma).get("noi_chuyen_cong") or []):
-            cong, diem = ma_cong, DIEM_MUC_TIEU
+    if ket == "bo_qua":                                # #248: không điểm, không lượt Leitner; tính là chưa đúng ngay (báo AiiGrow)
+        st.setdefault("bo_qua", []).append(m["id"])
+        st["sai"][m["id"]] = int(st["sai"].get(m["id"], 0)) + 1
+    if ket in ("dung", "bo_qua"):
+        if ket == "dung":
+            st["xong"].append(m["id"])
+            luot = {"luc": kho.bay_gio(), "nut": m["id_goc"], "nguoi": loi[:300], "nhan": "dung", "ban": st["ban"], "cach": "app-noi-chuyen",
+                    "giong": c["diem"], **({"on_tap": True} if m["on"] else {})}
+            ma_cong = f"{ma}:{st['ban'] or 0}:b{st['buoi']}:{m['id']}"
+            if ma_cong not in (kho.doc_td(hv, ma).get("noi_chuyen_cong") or []):
+                cong, diem = ma_cong, DIEM_MUC_TIEU
         ke = _dang(st)
-        khen = _khen(m, ten, len(st["xong"]), xh, st)
+        khen = _khen(m, ten, len(st["xong"]), xh, st) if ket == "dung" else ""
         if ke:
             chu, nghia = _mo(ke, ten)
-            _rob(st, f"{khen} {chu}", nghia, ten, muc=ke["id"])
+            _rob(st, f"{khen} {chu}".strip(), nghia, ten, muc=ke["id"])
         else:
             xong_buoi = True
             ds = khuon_buoi.chia_buoi(gt)
             nut_i = ds[st["buoi"] - 1][1] if st["buoi"] - 1 < len(ds) else len(gt["nut"])
             xong_khoa = nut_i >= len(gt["nut"])
-            _rob(st, f"{khen} {gt.get('ket') or 'Great job today!'}" if xong_khoa else f"{khen} Great job today!", "", ten)
+            _rob(st, (f"{khen} {gt.get('ket') or 'Great job today!'}" if xong_khoa else f"{khen} Great job today!").strip(), "", ten)
     else:
         if ket in ("gan_dung", "lech"):              # hỏi Rob, Rob lỗi, hết lượt hỏi không phải lỗi của bé
             st["sai"][m["id"]] = int(st["sai"].get(m["id"], 0)) + 1
