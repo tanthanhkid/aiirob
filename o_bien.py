@@ -3,8 +3,9 @@
 Ví dụ `muc_tieu` «I'm {ten}. I'm {so} years old.» khớp «I'm Na. I'm eight years old.» và «I'm Bin. I'm 6 years old.».
 Chấm vẫn là khớp chuỗi (`mcp_hoc.cham` gọi `khop`), không gọi AI. Hàm THUẦN.
 
-- `{ten}` khớp 1–3 từ chữ cái bất kỳ (tên Việt có dấu, tên nước ngoài).
+- `{ten}` khớp 1–3 từ chữ cái (tên Việt có dấu, tên nước ngoài) — trừ từ thông dụng («I'm hungry», «my name is what» không đạt).
 - `{so}` khớp 1–20 bằng chữ số hoặc chữ tiếng Anh (one … twenty).
+- STT hay rơi nháy đơn («Im Na»): so thêm một lượt đã bỏ nháy ở cả hai phía.
 - Ô lạ (`{abc}`) không phải ô biến: `soan.kiem` chặn khi lưu.
 """
 import re
@@ -13,10 +14,21 @@ import ca_tinh
 
 BIEN = ("ten", "so")
 _O = re.compile(r"\{(\w+)\}")
+_GIU_CHO = {"ten": "zqxbienten", "so": "zqxbienso"}          # chữ cái thường: sống qua `ca_tinh.chuan`
 _SO_CHU = ("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
            "seventeen eighteen nineteen twenty").split()
+# Từ thông dụng KHÔNG phải tên (để «I'm {ten}» không nhận «I'm hungry»). Danh sách ngắn có chủ đích: tên lạ vẫn khớp.
+_KHONG_TEN = set("""
+a an the i i'm im me my mine you your he she it we they his her its our their this that these those here there
+is am are was were be been not no yes ok okay so very too and or but of to in on at for from with what who where when why how
+fine good great happy sad hungry thirsty tired sleepy sure ready sorry well bad hot cold big small little old young new
+name years year boy girl kid child student teacher mom dad mother father brother sister friend baby
+hello hi bye goodbye thanks thank please one two three four five six seven eight nine ten eleven twelve
+thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty
+""".split())
+_TU = r"[^\W\d_]+"
 _MAU_BIEN = {
-    "ten": r"[^\W\d_]+(?: [^\W\d_]+){0,2}",
+    "ten": rf"(?P<ten>{_TU}(?: {_TU}){{0,2}}?)",      # lười: «my name is na and i…» thử «na» trước
     "so": r"(?:20|1[0-9]|[1-9]|" + "|".join(sorted(_SO_CHU, key=len, reverse=True)) + ")",
 }
 
@@ -30,32 +42,57 @@ def o_la(s: str) -> list[str]:
     return [m.group(1) for m in _O.finditer(s or "") if m.group(1) not in BIEN]
 
 
-def _regex(mau: str) -> re.Pattern | None:
-    phan, cuoi = [], 0
-    for m in _O.finditer(mau):
-        if m.group(1) not in BIEN:
-            continue
-        phan.append(("chu", mau[cuoi:m.start()]))
-        phan.append(("bien", m.group(1)))
-        cuoi = m.end()
-    phan.append(("chu", mau[cuoi:]))
-    rx = []
-    for loai, v in phan:
-        if loai == "bien":
-            rx.append(_MAU_BIEN[v])
-        else:
-            w = " ".join(ca_tinh.chuan(v).split())
-            if w:
-                rx.append(re.escape(w))
-    if not any(loai == "bien" for loai, _ in phan):
+def _gon(s: str) -> str:
+    return " ".join(s.split())
+
+
+def _regex(mau: str, bo_nhay: bool = False) -> re.Pattern | None:
+    """Chuẩn hoá CẢ câu mẫu một lần (giữ chỗ ô biến bằng từ gác) — `{ten}'s` vẫn dính «'s» như lời nói «na's»."""
+    if not co_bien(mau):
         return None
-    return re.compile(r"(?:^| )" + " ".join(rx) + r"(?: |$)")
+    t = _O.sub(lambda m: f" {_GIU_CHO[m.group(1)]}" if m.group(1) in BIEN else m.group(0), mau)
+    t = _gon(ca_tinh.chuan(t))
+    if bo_nhay:
+        t = t.replace("'", "")
+    rx, da_ten = re.escape(t), False
+    for k, g in _GIU_CHO.items():
+        while g in rx:
+            p = _MAU_BIEN[k]
+            if k == "ten":
+                p = p if not da_ten else rf"(?:{_TU}(?: {_TU}){{0,2}}?)"
+                da_ten = True
+            rx = rx.replace(g, p, 1)
+    # «{ten}'s»: từ gác đứng trước nháy — bỏ dấu cách chen do giữ chỗ (đã thêm « » trước từ gác, không thêm sau)
+    return re.compile(r"(?:^| )" + rx + r"(?: |$)")
+
+
+def _ten_hop_le(m: re.Match) -> bool:
+    ten = m.groupdict().get("ten")
+    return not ten or not any(w in _KHONG_TEN for w in ten.split())
 
 
 def khop(noi_chuan: str, mau: str) -> bool:
     """Câu bé nói (đã `ca_tinh.chuan`) chứa câu mẫu có ô biến, theo ranh giới từ."""
-    rx = _regex(mau)
-    return bool(rx and rx.search(" ".join((noi_chuan or "").split())))
+    noi = _gon(noi_chuan or "")
+    for bo_nhay in (False, True):
+        rx = _regex(mau, bo_nhay)
+        if not rx:
+            return False
+        c = noi.replace("'", "") if bo_nhay else noi
+        if any(_ten_hop_le(m) for m in _tim_het(rx, c)):
+            return True
+    return False
+
+
+def _tim_het(rx: re.Pattern, c: str):
+    """Mọi chỗ khớp, kể cả chồng nhau (tên ứng viên đầu có thể là từ thông dụng, chỗ sau mới là tên)."""
+    i = 0
+    while i <= len(c):
+        m = rx.search(c, i)
+        if not m:
+            return
+        yield m
+        i = m.start() + 1
 
 
 def bo_bien(mau: str) -> str:
@@ -63,7 +100,19 @@ def bo_bien(mau: str) -> str:
     return _O.sub(lambda m: "" if m.group(1) in BIEN else m.group(0), mau or "")
 
 
+def doan_co_dinh(mau: str) -> str:
+    """Đoạn chữ cố định dài nhất (đã chuẩn hoá) giữa các ô biến — để chặn L1 nói trước câu kiểm (`hoi_thoai.cau_kiem`)."""
+    doan = [_gon(ca_tinh.chuan(x)) for x in _O.split(mau or "")[::2]]
+    return max(doan, key=len, default="")
+
+
 def dien(s: str, ten: str = "", so: str = "") -> str:
     """Thay ô biến để HIỆN câu mẫu: `{ten}` → tên gọi của bé, `{so}` → tuổi; thiếu giá trị thì «___»."""
     gia_tri = {"ten": (ten or "").strip(), "so": str(so or "").strip()}
     return _O.sub(lambda m: (gia_tri[m.group(1)] or "___") if m.group(1) in BIEN else m.group(0), s or "")
+
+
+def doc_to(s: str) -> str:
+    """Câu mẫu để ĐỌC TO (TTS bên ngoài): bỏ ô biến, không gửi tên thật của con ra ngoài."""
+    t = _O.sub(lambda m: "" if m.group(1) in BIEN else m.group(0), s or "")
+    return _gon(re.sub(r"\s+([.,!?])", r"\1", t))

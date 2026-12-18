@@ -258,7 +258,9 @@ def chu_cua_bai(con: dict, nguon: str, ck: str = "") -> str:
              else b.get("loiRob") or "")
         return an_ten(t, con.get("ten") or "")
     if nguon == "mau" and b["loai"] == "noi":
-        return b.get("mauCau") or ""
+        import o_bien
+        goc = b.get("mauCauGoc") or ""
+        return o_bien.doc_to(goc) if o_bien.co_bien(goc) else (b.get("mauCau") or "")   # #245: không gửi tên con ra TTS
     if nguon == "de" and b["loai"] == "kien_thuc":
         for x in b.get("diemKiem") or []:
             if x.get("id") == ck:

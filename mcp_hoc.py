@@ -1525,6 +1525,9 @@ def start_lesson(
     buoc0 = loi_day.chi_dan_mo_buoi(kieu, tre_em)
     cach = (f"0. {buoc0}\n0b. {loi_day.quy_tac_uu_tien(ca['xung_ho'], tre_em)}\n"
             f"0c. {loi_day.chi_dan_buoi(info, tre_em)}\n{CACH_DAY}")
+    if any(o_bien.co_bien(x.get("muc_tieu") or "") for x in gb["nut"]):     # #245: ô biến trong câu mẫu
+        cach += ("\nÔ BIẾN: câu mẫu có {ten} = tên học viên (gọi bằng tên học viên tự nói), {so} = một số 1–20 (tuổi). Khi đọc câu mẫu "
+                 "thì thay bằng tên/tuổi thật hoặc ví dụ, KHÔNG đọc chữ «{ten}»/«{so}». check_answer gửi nguyên văn lời học viên.")
     ds_nut = gb["nut"]
     kq = BaiHoc(san_pham=SanPham(ma=sp["ma"], ten=sp.get("ten") or sp["ma"]), ban=ban,
                 ten_bai=gt.get("ten", ""), master_prompt=khoi_van(sp), cach_day=cach,

@@ -323,7 +323,7 @@ def he_thong(nc: dict, ten: str) -> str:
     an = lambda s: che(str(s or ""), ten, nc["xh"]["hoc_vien"])  # noqa: E731
     if nc["loai"] == "noi":
         bai = [f"Khoá «{sp.get('ten') or sp['ma']}».", f"Chủ đề / tình huống: {an(b.get('tinhHuong')) or 'theo câu mẫu'}",
-               f"Câu mẫu người học vừa luyện (chỉ để biết chủ đề và trình độ): «{b.get('mauCau')}»"]
+               f"Câu mẫu người học vừa luyện (chỉ để biết chủ đề và trình độ): «{b.get('mauCauGoc') or b.get('mauCau')}»"]
         if b.get("tuMoi"):
             bai.append("Từ mới của bài: " + "; ".join(f"{t['noiDung']} = {t['nghia']}" if t["nghia"] else t["noiDung"] for t in b["tuMoi"]))
         master = mcp_hoc.khoi_van(sp)[:5000]
@@ -418,8 +418,12 @@ def cau_kiem(nc: dict) -> list[str]:
     """Câu của S7 trong buổi này (trừ chính câu mẫu đang mở ở S6) — L1 không được nói trước."""
     if nc["loai"] != "noi":
         return []
-    mau = ca_tinh.chuan(nc["buoc"].get("mauCau") or "")
-    ds = {ca_tinh.chuan(x.get("muc_tieu") or "") for x in nc["gb"]["nut"] if x.get("giai_doan") == "S7"}
+    import o_bien
+
+    def chu(m):                                  # #245: câu có ô biến {ten}/{so} ⇒ so đoạn chữ cố định dài nhất
+        return o_bien.doan_co_dinh(m) if o_bien.co_bien(m) else ca_tinh.chuan(m)
+    mau = chu(nc["buoc"].get("mauCauGoc") or nc["buoc"].get("mauCau") or "")
+    ds = {chu(x.get("muc_tieu") or "") for x in nc["gb"]["nut"] if x.get("giai_doan") == "S7"}
     return [c for c in ds if c and c != mau and (len(c.split()) >= 3 or len(c) >= 8)]
 
 

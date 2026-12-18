@@ -290,12 +290,13 @@ def chon_on(gt: dict, k: int, den_han: list[str] | None = None) -> int | None:
     return pa
 
 
-def muc_tieu_buoi(gt: dict, nut_i: int, den_han: list[str] | None = None) -> dict:
+def muc_tieu_buoi(gt: dict, nut_i: int, den_han: list[str] | None = None, i_on: int | None = None) -> dict:
     """Giáo trình gốc + vị trí đang học → {buoi, muc_tieu}: danh sách mục tiêu của buổi cho chế độ nói chuyện.
 
     Buổi ≥ 2: câu ôn (`chon_on`) đứng ĐẦU, id `<id gốc>~on`, `_vai` «on», `_on_buoi` = số buổi (1-based) của câu gốc; rồi các
     câu mới của buổi (`chia_buoi`, id gốc, `_vai` «moi»). Ghi lượt/Leitner theo `id_ghi` như khuôn 8 giai đoạn — cùng schema nút,
-    nên `mcp_hoc.cham` chấm được thẳng. KHÔNG thay `dung_buoi` (đường MCP/ChatGPT và trang học cũ vẫn dùng nó)."""
+    nên `mcp_hoc.cham` chấm được thẳng. KHÔNG thay `dung_buoi` (đường MCP/ChatGPT và trang học cũ vẫn dùng nó).
+    `i_on`: chỉ số câu ôn đã ghim khi dựng buổi (-1 = không có câu ôn); None = chọn theo `chon_on`."""
     nut = gt.get("nut") or []
     ds = chia_buoi(gt)
     if not ds:
@@ -304,7 +305,10 @@ def muc_tieu_buoi(gt: dict, nut_i: int, den_han: list[str] | None = None) -> dic
     a, b = ds[k]
     info = {"so": k + 1, "tong": len(ds), "tu": a, "den": b, "het_khoa": b >= len(nut)}
     out = []
-    i_on = chon_on(gt, k, den_han)
+    if i_on is None:
+        i_on = chon_on(gt, k, den_han)
+    elif not 0 <= i_on < a:                      # ghim lệch (giáo trình đổi, -1) ⇒ không câu ôn
+        i_on = None
     if i_on is not None:
         p = nut[i_on]
         x = _ban_sao(p, i_on, "on", "S3", p.get("bot") or "")

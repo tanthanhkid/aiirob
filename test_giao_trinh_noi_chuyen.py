@@ -33,7 +33,15 @@ def test_o_bien_khop_moi_ten_va_so_1_20():
     for noi in ("I'm Na. I'm eight years old.", "I'm Bin. I'm 6 years old.", "i am... I'm Ngọc Anh. I'm twenty years old",
                 "My name is Bin. I'm 7."):
         assert mcp_hoc.cham(noi, TEN_SO)["ket_qua"] == "dung", noi
-    for noi in ("I'm Na. I'm 21 years old.", "I'm Na.", "I'm 8 years old.", "years old", ""):
+    for noi in ("Im Na. Im eight years old", "Hi! My name is Na. I'm 7 and I like cats."):           # STT rơi nháy; tên rồi nói tiếp
+        assert mcp_hoc.cham(noi, TEN_SO)["ket_qua"] == "dung", noi
+    for noi in ("I'm Na. I'm 21 years old.", "I'm Na.", "I'm 8 years old.", "years old", "",
+                "I'm hungry. I'm 8 years old.", "My name is what. I'm 8."):         # từ thông dụng không phải tên
+        assert mcp_hoc.cham(noi, TEN_SO)["ket_qua"] == "sai", noi
+    so_huu = {"muc_tieu": "This is {ten}'s mom."}
+    assert mcp_hoc.cham("This is Na's mom.", so_huu)["ket_qua"] == "dung"
+    assert mcp_hoc.cham("This is my mom.", so_huu)["ket_qua"] == "sai"
+    for noi in ():
         assert mcp_hoc.cham(noi, TEN_SO)["ket_qua"] == "sai", noi
     assert mcp_hoc.cham("I'm Na. I'm years old.", TEN_SO)["gan_dung"] is True      # thiếu tuổi: gần đúng, không đúng
 
@@ -49,6 +57,7 @@ def test_dien_o_bien_de_hien():
     assert o_bien.dien("I'm {ten}. I'm {so} years old.", "Na", "8") == "I'm Na. I'm 8 years old."
     assert o_bien.dien("Great job, {ten}!", "") == "Great job, ___!"
     assert o_bien.dien("Giữ {la} nguyên") == "Giữ {la} nguyên"
+    assert "{" not in o_bien.doc_to("I'm {ten}. I'm {so} years old.") and o_bien.doan_co_dinh("I'm {ten}. I'm {so} years old.") == "years old"
 
 
 # ---------------------------------------------------------------- soan.kiem: giữ cũ, kiểm trường mới
@@ -129,7 +138,8 @@ def test_api_tra_du_truong_moi(ung_dung):
         m = j["mucTieuBuoi"]
         assert m["buoi"] == {"so": 1, "tong": 24} and len(m["mucTieu"]) == 3
         x = m["mucTieu"][0]
-        assert x["laOn"] is False and x["mauCau"] == "I'm {ten}. I'm {so} years old." and x["coBien"] is True
+        assert x["laOn"] is False and x["mauCauGoc"] == "I'm {ten}. I'm {so} years old." and x["coBien"] is True
+        assert x["mauCau"] == "I'm Na. I'm ___ years old."
         assert x["mauCauHien"] == "I'm Na. I'm ___ years old." and x["khenMau"] == ["Great job, Na!"]
         assert x["robMo"] == "What's your name, Na?" and x["baMeThu"] and x["goiYTrong"] == "" and x["ganDungMau"] == ""
         for k in ("robMo", "robMoVi", "goiYTrong", "khenMau", "ganDungMau", "baMeThu", "mauCauHien"):
@@ -142,3 +152,20 @@ def test_api_tra_du_truong_moi(ung_dung):
         m = c.get(f"/api/m/con/{id_}/hoc", headers=_h(tok)).json()["mucTieuBuoi"]
         assert m["buoi"]["so"] == 2 and [x["laOn"] for x in m["mucTieu"]] == [True, False, False, False]
         assert m["mucTieu"][0]["onBuoi"] == 1 and m["mucTieu"][0]["idGoc"] == "b000"
+
+
+def test_cau_on_ghim_theo_buoi_dang_khong_doi_khi_leitner_doi(ung_dung, monkeypatch):
+    kho.ghi_sp({"ma": "EN-BE24", "ten": "Tiếng Anh cho bé", "doi_tuong": "Bé 6 tuổi", "giaotrinh": _khoa_24()})
+    kho.xuat_ban("EN-BE24")
+    sp = kho.doc_sp("EN-BE24")
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        id_ = c.post("/api/m/con", json={"ten": "Na"}, headers=_h(tok)).json()["moi"][0]["id"]
+        assert c.post(f"/api/m/con/{id_}/khoa", json={"ma": "EN-BE24"}, headers=_h(tok)).status_code == 200
+        kho._ghi_json(kho._p_td(id_, "EN-BE24"), {**kho.doc_td(id_, "EN-BE24"), "ban": sp["ban"], "nut_i": 3})
+        monkeypatch.setattr(kho, "den_han_on", lambda hv, ma: ["b001"])
+        m = c.get(f"/api/m/con/{id_}/hoc", headers=_h(tok)).json()["mucTieuBuoi"]
+        assert m["mucTieu"][0]["idGoc"] == "b001"
+        monkeypatch.setattr(kho, "den_han_on", lambda hv, ma: ["b002"])          # Leitner đổi giữa buổi
+        m = c.get(f"/api/m/con/{id_}/hoc", headers=_h(tok)).json()["mucTieuBuoi"]
+        assert m["mucTieu"][0]["idGoc"] == "b001"
