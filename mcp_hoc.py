@@ -49,6 +49,7 @@ import dao_dien
 import ca_tinh
 import goi_prompt
 import ngay_hoc
+import o_bien
 import kho
 import khuon_buoi
 import kien_thuc
@@ -168,6 +169,16 @@ def cham(noi: str, nut: dict) -> dict:
     c = ca_tinh.chuan(noi or "")
     diem = 0.0
     for mau in [nut.get("muc_tieu", ""), *(nut.get("chap_nhan") or [])]:
+        if o_bien.co_bien(mau):                  # #245: «I'm {ten}. I'm {so} years old.» — ô biến khớp mọi tên / số 1–20
+            if o_bien.khop(c, mau):
+                return {"ket_qua": "dung", "diem": 1.0, "gan_dung": False}
+            # STT trượt nhẹ («eight year old»): điền ô biến bằng chính tên/số bé nói rồi đo như câu thường (≥ NGUONG là đúng)
+            m = " ".join(ca_tinh.chuan(o_bien.dien_theo_loi(mau, noi)).split())
+            ti_le = difflib.SequenceMatcher(None, " ".join(c.split()), m).ratio() if m else 0.0
+            if ti_le >= NGUONG and "___" not in o_bien.dien_theo_loi(mau, noi):
+                return {"ket_qua": "dung", "diem": round(ti_le, 2), "gan_dung": False}
+            diem = max(diem, ti_le)
+            continue
         m = ca_tinh.chuan(mau)
         if not m:
             continue
@@ -1517,6 +1528,9 @@ def start_lesson(
     buoc0 = loi_day.chi_dan_mo_buoi(kieu, tre_em)
     cach = (f"0. {buoc0}\n0b. {loi_day.quy_tac_uu_tien(ca['xung_ho'], tre_em)}\n"
             f"0c. {loi_day.chi_dan_buoi(info, tre_em)}\n{CACH_DAY}")
+    if any(o_bien.co_bien(x.get("muc_tieu") or "") for x in gb["nut"]):     # #245: ô biến trong câu mẫu
+        cach += ("\nÔ BIẾN: câu mẫu có {ten} = tên học viên (gọi bằng tên học viên tự nói), {so} = một số 1–20 (tuổi). Khi đọc câu mẫu "
+                 "thì thay bằng tên/tuổi thật hoặc ví dụ, KHÔNG đọc chữ «{ten}»/«{so}». check_answer gửi nguyên văn lời học viên.")
     ds_nut = gb["nut"]
     kq = BaiHoc(san_pham=SanPham(ma=sp["ma"], ten=sp.get("ten") or sp["ma"]), ban=ban,
                 ten_bai=gt.get("ten", ""), master_prompt=khoi_van(sp), cach_day=cach,

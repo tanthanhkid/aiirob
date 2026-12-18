@@ -117,20 +117,72 @@ def _buoi_noi(con: dict, sp: dict, gt: dict, ban: int, td: dict) -> dict:
         return b
     i0, _ = mcp_hoc._vi_tri(td, ban, len(gt["nut"]))
     xh, tre = _xh(sp)
-    gb = khuon_buoi.dung_buoi(gt, i0, kho.den_han_on(con["id"], sp["ma"]), xh, tre, loi_day.ten_goi(con.get("ten") or ""))
-    b = {"app": True, "gt": gb, "i": 0, "ban": ban, "da_qua": [], "nut_i": td.get("nut_i", 0), "sai": {}, "luc": kho.bay_gio()}
+    han = kho.den_han_on(con["id"], sp["ma"])
+    gb = khuon_buoi.dung_buoi(gt, i0, han, xh, tre, loi_day.ten_goi(con.get("ten") or ""))
+    i_on = khuon_buoi.chon_on(gt, khuon_buoi.buoi_cua(gt, max(0, i0)), han)       # #245: mục tiêu ôn của buổi, chọn MỘT lần
+    b = {"app": True, "gt": gb, "i": 0, "ban": ban, "da_qua": [], "nut_i": td.get("nut_i", 0), "sai": {}, "luc": kho.bay_gio(),
+         "on_noi": gt["nut"][i_on]["id"] if i_on is not None else None}
     kho.ghi_buoi(con["id"], sp["ma"], b)
     return b
 
 
-def _buoc_noi(b: dict, ten_khoa: str = "", ma_khoa: str = "") -> dict:
+def _dien(s, ten: str = "") -> str:
+    import o_bien
+    return o_bien.dien(s if isinstance(s, str) else "", ten) if o_bien.co_bien(s or "") else (s or "")
+
+
+def truong_noi_chuyen(x: dict, ten: str = "") -> dict:
+    """#245: trường giáo trình cho chế độ nói chuyện với Rob, đã thay ô biến `{ten}` bằng tên gọi của con (`{so}` chưa có tuổi
+    trong hồ sơ ⇒ «___»). Trường không khai ⇒ chuỗi rỗng / danh sách rỗng — app tự dùng lời mặc định."""
+    import o_bien
+
+    def d(s):
+        return o_bien.dien(s if isinstance(s, str) else "", ten)
+    return {"robMo": d(x.get("rob_mo")), "robMoVi": d(x.get("rob_mo_vi")), "goiYTrong": d(x.get("goi_y_trong")),
+            "khenMau": [d(k) for k in (x.get("khen") or []) if isinstance(k, str) and k.strip()],
+            "ganDungMau": d(x.get("gan_dung")), "baMeThu": d(x.get("ba_me_thu")),
+            "mauCauHien": d(x.get("muc_tieu")), "coBien": o_bien.co_bien(x.get("muc_tieu") or "")}
+
+
+def muc_tieu_cho_app(con: dict, k=None) -> dict | None:
+    """#245: mục tiêu của buổi hiện tại (bài nói) — câu ôn đầu buổi (buổi ≥ 2) + câu mới, đủ trường mới. None khi không phải bài nói
+    / chưa chọn khoá / xong khoá. Câu ôn lấy từ `buoi_dang.on_noi` (ghim khi dựng buổi, như `dung_buoi`)."""
+    import mcp_hoc
+    k = k if k is not None else khoa_cua(con["id"])
+    if not k:
+        return None
+    sp, gt, ban = k
+    if loai_cua(sp) != "noi":
+        return None
+    td = kho.doc_td(con["id"], sp["ma"])
+    if td.get("xong") and (td.get("ban") or 0) == (ban or 0):
+        return None
+    b = _buoi_noi(con, sp, gt, ban, td)          # câu ôn GHIM theo buổi đang dở: Leitner đổi giữa buổi không đổi danh sách mục tiêu
+    # buổi theo buổi ĐANG DỞ (đã ghim), không theo `td.nut_i`: qua hết câu mới thì nut_i đã sang buổi sau trong lúc con còn ở S6–S8
+    i0 = int(((b.get("gt") or {}).get("buoi") or {}).get("tu") or 0)
+    ghim = None
+    if "on_noi" in b:                            # buổi dựng trước #245 không có khoá này ⇒ chọn theo Leitner hiện tại
+        ghim = next((j for j, x in enumerate(gt["nut"]) if x["id"] == b["on_noi"]), -1)
+    mt = khuon_buoi.muc_tieu_buoi(gt, i0, kho.den_han_on(con["id"], sp["ma"]) if ghim is None else None, i_on=ghim)
+    ten = loi_day.ten_goi(con.get("ten") or "")
+    return {"buoi": {"so": mt["buoi"]["so"], "tong": mt["buoi"]["tong"]},
+            "mucTieu": [{"id": x["id"], "idGoc": x["_id_goc"], "laOn": x["_vai"] == "on", "onBuoi": x.get("_on_buoi"),
+                         "tinhHuong": x.get("tinh_huong") or "", "mauCau": _dien(x.get("muc_tieu"), ten),
+                         "mauCauGoc": x.get("muc_tieu") or "", **truong_noi_chuyen(x, ten)} for x in mt["muc_tieu"]]}
+
+
+def _buoc_noi(b: dict, ten_khoa: str = "", ma_khoa: str = "", ten: str = "") -> dict:
+    """`loiRob`/`mauCau` điền tên gọi để HIỆN; `loiRobGoc`/`mauCauGoc` nguyên mẫu — TTS và L1 đọc bản gốc qua `o_bien.doc_to`
+    (ví dụ trung tính, không tên thật của con)."""
     import giong_noi
     gb = b["gt"]
     x = gb["nut"][b["i"]]
     gd = x.get("giai_doan") or ""
-    return {"loai": "noi", "nodeId": x["id"], "viTri": b["i"], "tong": len(gb["nut"]),
+    return {**truong_noi_chuyen(x, ten), "loai": "noi", "nodeId": x["id"], "viTri": b["i"], "tong": len(gb["nut"]),
             "giaiDoan": gd, "tenGiaiDoan": khuon_buoi.TEN_GD.get(gd, ""), "vai": x.get("_vai") or "",
-            "tinhHuong": x.get("tinh_huong") or "", "loiRob": x.get("bot") or "", "mauCau": x.get("muc_tieu") or "",
+            "tinhHuong": x.get("tinh_huong") or "", "loiRob": _dien(x.get("bot"), ten), "loiRobGoc": x.get("bot") or "",
+            "mauCau": _dien(x.get("muc_tieu"), ten),
+            "mauCauGoc": x.get("muc_tieu") or "",
             "ngonNgu": giong_noi.ngon_ngu_cau(ten_khoa, x.get("muc_tieu") or "", ma_khoa),   # nút «Nói» nghe đúng tiếng của khoá (#233)
             "tuMoi": [{"noiDung": m.get("noi_dung") or "", "nghia": m.get("nghia") or ""}
                       for m in (x.get("ngu_lieu") or []) if isinstance(m, dict) and m.get("noi_dung")][:6],
@@ -386,7 +438,7 @@ def buoc_hien_tai(con: dict, k=None) -> tuple[dict | None, dict | None, bool]:
     if loai == "noi":
         if td.get("xong") and (td.get("ban") or 0) == (ban or 0):
             return khoa, None, True
-        return khoa, _buoc_noi(_buoi_noi(con, sp, gt, ban, td), khoa["ten"], sp["ma"]), False
+        return khoa, _buoc_noi(_buoi_noi(con, sp, gt, ban, td), khoa["ten"], sp["ma"], loi_day.ten_goi(con.get("ten") or "")), False
     if loai == "kien_thuc":
         b = _buoc_kt(con, sp, gt, ban, td)
         return khoa, b, b is None

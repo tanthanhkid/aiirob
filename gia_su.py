@@ -29,6 +29,7 @@ import re
 import httpx
 
 import kho
+import o_bien
 
 MODEL_MAC_DINH = {"gemini": "gemini-2.5-flash-lite", "anthropic": "claude-haiku-4-5", "openai": "gpt-4o-mini"}
 # USD / 1 triệu token (vào, ra) — giá niêm yết theo hiểu biết đến 06/2026; sai thì đặt LLM_GIA_VAO/LLM_GIA_RA.
@@ -208,11 +209,15 @@ def ngu_canh(con: dict) -> dict | None:
         bai.append("Khoá LUYỆN NÓI tiếng Anh (trong app người học GÕ câu trả lời).")
         if buoc["tinhHuong"]:
             bai.append(f"Tình huống: {an(buoc['tinhHuong'])}")
-        bai.append(f"Câu đang luyện (người học cần nói/gõ đúng câu này, được phép nhắc): «{buoc['mauCau']}».")
+        goc = buoc.get("mauCauGoc") or buoc["mauCau"]
+        bai.append(f"Câu đang luyện (người học cần nói/gõ đúng câu này, được phép nhắc): «{goc}».")
+        if o_bien.co_bien(goc):                  # #245
+            bai.append("Trong câu mẫu, {ten} là tên người học, {so} là một số 1–20 (tuổi): khi nhắc thì thay bằng tên/tuổi người học tự nói "
+                       "hoặc một ví dụ, KHÔNG bảo người học gõ dấu ngoặc {}.")
         if buoc["tuMoi"]:
             bai.append("Từ mới: " + "; ".join(f"{t['noiDung']} = {t['nghia']}" if t["nghia"] else t["noiDung"] for t in buoc["tuMoi"]))
         bai.append("Giúp người học hiểu nghĩa, cách phát âm, sửa lỗi; nhắc gõ câu vào ô luyện phía trên để được chấm.")
-        mau = {"kieu": "noi", "cau": buoc["mauCau"], "tinh_huong": an(buoc["tinhHuong"])}
+        mau = {"kieu": "noi", "cau": o_bien.dien(goc), "tinh_huong": an(buoc["tinhHuong"])}
     elif buoc["loai"] == "kien_thuc":
         bai.append(f"Phần {buoc['viTri'] + 1}/{buoc['tong']}: «{buoc['ten']}». Mục tiêu: {buoc['mucTieuHoc']}")
         bai += [f"Kiến thức {x['id']}: {x['noiDung']}" for x in buoc["kienThuc"]]

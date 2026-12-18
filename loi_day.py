@@ -11,6 +11,7 @@ import unicodedata
 
 import can_giup
 import ca_tinh
+import o_bien
 
 TEN_BOT = "AiiRob"
 _VAI = {"cô", "thầy", "anh", "chị", "chú", "bác"}      # xưng hô theo vai: «cô AiiRob»; «mình» thì chỉ «AiiRob»
@@ -159,6 +160,10 @@ def goi_y_sai(noi: str, nut: dict, xh: dict) -> dict:
 
     `loi_khop`: các mục `loi_thuong_gap` nhắc đúng từ đang sai / thiếu (so từ, không so nghĩa)."""
     H = ca_tinh.hoa(xh["hoc_vien"])
+    if any(o_bien.co_bien(m) for m in [nut.get("muc_tieu") or "", *(nut.get("chap_nhan") or [])]):
+        # #245: ô biến {ten}/{so} ⇒ so với câu mẫu đã điền chính tên/số bé nói, để không «câu đúng là {ten}»
+        nut = {**nut, "muc_tieu": o_bien.dien_theo_loi(nut.get("muc_tieu") or "", noi),
+               "chap_nhan": [o_bien.dien_theo_loi(m, noi) for m in nut.get("chap_nhan") or [] if isinstance(m, str)]}
     mau = mau_gan_nhat(noi, nut)
     kb = khac_biet(noi, mau)
     mau_s, mau_g = _tu(mau), _tu_goc(mau)       # so từ trên bản chuẩn hoá, HIỆN lại nguyên văn câu mẫu
@@ -203,7 +208,7 @@ _KHEN = (
 def khen(nut: dict, i: int, xh: dict) -> str:
     """Lời khen gợi ý, xoay vòng theo chỉ số nút `i`: hai nút liền nhau không trùng lời.
     `{w}` = từ cuối của câu mẫu (khen đúng chữ vừa nói)."""
-    tu = _tu(nut.get("muc_tieu", ""))
+    tu = _tu(o_bien.bo_bien(nut.get("muc_tieu", "")))           # #245: không khen «chữ ten» của ô biến {ten}
     w = re.sub(r"[^\w']", "", tu[-1]) if tu else "câu này"
     return _KHEN[i % len(_KHEN)].format(H=ca_tinh.hoa(xh["hoc_vien"]), B=ca_tinh.hoa(xh["bot"]),
                                         hv=xh["hoc_vien"], bot=xh["bot"], w=w)

@@ -11,6 +11,7 @@ hỏng theo kiểu im lặng, chỉ thấy chậm chứ không thấy lỗi. Nê
 
 import giai_doan
 import khoi
+import o_bien
 
 
 def huong_dan_soan(master, so_nut, xung_ho: dict | None = None) -> str:
@@ -125,6 +126,7 @@ def kiem(gt) -> list[str]:
                     if not isinstance(m_, dict) or not (m_.get("noi_dung") or "").strip():
                         loi.append(f"{v}: mỗi mục `ngu_lieu` phải là object có `noi_dung` không rỗng")
                         break
+        loi += _kiem_noi_chuyen(n, v, nut, ids)
         gd = (n.get("giai_doan") or "").strip().upper()
         if gd and gd not in giai_doan.THU_TU:
             loi.append(f"{v}: `giai_doan` «{gd}» không thuộc {'/'.join(giai_doan.THU_TU)}")
@@ -137,4 +139,37 @@ def kiem(gt) -> list[str]:
             loi.append("`giai_doan` không theo thứ tự S1→S8; bộ điều phối đi tuần tự nên đảo là kẹt")
         if "S7" not in gds:
             loi.append("thiếu nút giai đoạn S7 (Kiểm tra nắm bài) — BR-12: buổi không qua S7 là không hợp lệ")
+    return loi
+
+
+# #245 — trường cho chế độ NÓI CHUYỆN VỚI ROB. Tất cả TUỲ CHỌN: giáo trình cũ không có vẫn hợp lệ, đường MCP/ChatGPT không đọc chúng.
+TRUONG_NOI_CHUYEN_CHU = ("rob_mo", "rob_mo_vi", "goi_y_trong", "gan_dung", "ba_me_thu", "on_tu")
+TRUONG_NOI_CHUYEN = (*TRUONG_NOI_CHUYEN_CHU, "khen")
+
+
+def _kiem_noi_chuyen(n: dict, v: str, nut: list, ids_truoc: set) -> list[str]:
+    """Kiểu của các trường mới + ô biến `{ten}`/`{so}`. `ids_truoc` = id các nút ĐỨNG TRƯỚC nút này (kể cả nó)."""
+    loi = []
+    for k in TRUONG_NOI_CHUYEN_CHU:
+        if k in n and n[k] is not None and not isinstance(n[k], str):
+            loi.append(f"{v}: `{k}` phải là chuỗi")
+    kh = n.get("khen")
+    if kh is not None and (not isinstance(kh, list) or not all(isinstance(x, str) for x in kh)):
+        loi.append(f"{v}: `khen` phải là danh sách chuỗi")
+    for k in ("muc_tieu", "bot", "rob_mo", "gan_dung", "goi_y_trong"):
+        la = o_bien.o_la(n.get(k) if isinstance(n.get(k), str) else "")
+        if la:
+            loi.append(f"{v}: `{k}` có ô lạ {{{la[0]}}} — chỉ dùng {{ten}} hoặc {{so}}")
+    cn = n.get("chap_nhan")
+    for x in (cn if isinstance(cn, list) else []) + (kh if isinstance(kh, list) else []):
+        la = o_bien.o_la(x) if isinstance(x, str) else []
+        if la:
+            loi.append(f"{v}: «{x[:30]}» có ô lạ {{{la[0]}}} — chỉ dùng {{ten}} hoặc {{so}}")
+            break
+    on = n.get("on_tu")
+    if isinstance(on, str) and on.strip():
+        if on == n.get("id"):
+            loi.append(f"{v}: `on_tu` không được trỏ vào chính nó")
+        elif on not in ids_truoc:
+            loi.append(f"{v}: `on_tu` «{on}» phải là id một câu đứng TRƯỚC (buổi trước)")
     return loi

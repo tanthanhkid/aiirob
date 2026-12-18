@@ -237,6 +237,13 @@ def an_ten(chu: str, ten: str) -> str:
     return chu
 
 
+def _rob_doc(b: dict) -> str:
+    """Lời Rob để đọc to: câu có ô biến {ten}/{so} đọc bản gốc với ví dụ trung tính (#245) — không gửi tên thật ra TTS."""
+    import o_bien
+    goc = b.get("loiRobGoc") or ""
+    return o_bien.doc_to(goc) if o_bien.co_bien(goc) else (b.get("loiRob") or "")
+
+
 def k_phan_hoi(hv: str) -> str:
     return "giong-phan-hoi:" + kho.an_toan(hv)
 
@@ -255,10 +262,12 @@ def chu_cua_bai(con: dict, nguon: str, ck: str = "") -> str:
         raise LoiGiong("khong_co_bai", "Không có bài đang học để đọc.", 404)
     if nguon == "rob":
         t = ((f"Phần này mình học: {b['mucTieuHoc']}" if b.get("mucTieuHoc") else "") if b["loai"] == "kien_thuc"
-             else b.get("loiRob") or "")
+             else _rob_doc(b))
         return an_ten(t, con.get("ten") or "")
     if nguon == "mau" and b["loai"] == "noi":
-        return b.get("mauCau") or ""
+        import o_bien
+        goc = b.get("mauCauGoc") or ""
+        return o_bien.doc_to(goc) if o_bien.co_bien(goc) else (b.get("mauCau") or "")   # #245: không gửi tên con ra TTS
     if nguon == "de" and b["loai"] == "kien_thuc":
         for x in b.get("diemKiem") or []:
             if x.get("id") == ck:
