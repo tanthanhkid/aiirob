@@ -3,24 +3,29 @@
 //   LƯU TIẾN ĐỘ NGAY rồi trả câu Rob kế → Rob nói … Bé chạm vào Rob khi Rob đang nói ⇒ Rob im ngay, chuyển sang nghe.
 // Không ghi âm lại: tệp ghi tạm của máy chỉ dùng để gửi nghe một lần (máy chủ chỉ giữ chữ). Nói chen bằng giọng để bản sau.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Text } from "react-native";
 import {
   createAudioPlayer, getRecordingPermissionsAsync, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, RecordingPresets,
   type AudioPlayer, type RecordingOptions,
 } from "expo-audio";
 import { goi, goiTho, LoiApi } from "./api";
 import { dungDoc } from "./giong";
+import { Chu, M } from "./ui";
 
 export type MucTieu = { id: string; cau: string; goiY: string | null; tinhHuong: string; on: boolean; xong: boolean };
-export type RobNoi = { id: string; chu: string; nghia: string };
+/** `doan` (#247): lời Rob cắt đoạn; `thieu` = chữ bé nói thiếu / nói khác so với câu mẫu ⇒ tô vàng + gạch chân (`CauRob`). */
+export type DoanRob = { chu: string; thieu: boolean };
+export type RobNoi = { id: string; chu: string; nghia: string; doan?: DoanRob[] };
 export type NoiChuyen = {
   xongKhoa: boolean; buoi: { so: number; tong: number }; mucTieu: MucTieu[]; dang: string | null; robNoi: RobNoi | null;
   diemBuoi: number; luotHoi: { con: number; tran: number }; hoiRob: boolean; ngonNgu?: string;
 };
-export type KetLuot = "dung" | "gan_dung" | "chua_ro" | "hoi_rob" | "het_luot_hoi" | "rob_loi" | "lech";
+export type KetLuot = "dung" | "gan_dung" | "chua_ro" | "hoi_rob" | "het_luot_hoi" | "rob_loi" | "lech" | "nghe_lai_vi";
 export type LuotNoi = {
   ket: KetLuot; robNoi: RobNoi; mucXong: string | null; diemCong: number; xongBuoi: boolean; xongKhoa: boolean; ganDung: boolean;
   diemThuong: { cong: number; tong: number }; noiChuyen: NoiChuyen;
+  /** chữ lời bé máy chủ đã dùng (#247: có thể là bản nghe lại bằng tiếng Việt) */
+  beNoi?: string;
 };
 /** nghi = chưa chạy / tạm dừng · rob = Rob đang nói · nghe = micro mở · gui = đang gửi, chờ Rob · xong = hết buổi */
 export type Pha = "nghi" | "rob" | "nghe" | "gui" | "xong";
@@ -145,26 +150,41 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
       const uri = ghi.uri;
       const tep = uri ? new Uint8Array(await (await fetch(uri)).arrayBuffer()) : new Uint8Array();
       const ng = stRef.current?.ngonNgu ?? "en";
-      const chu = tep.length ? (await goiTho<{ chu: string }>(`giong/nghe?ngonNgu=${encodeURIComponent(ng)}`, tep, "audio/mp4", 30000)).chu : "";
+      const chu = tep.length ? await ngheTep(tep, ng) : "";
       if (t !== the.current) return;
-      await guiChu(chu, t);
+      await guiChu(chu, t, tep.length ? tep : undefined);
     } catch (e) {
       await baoLoiLuot(e, t);
     }
   };
 
-  /** Gửi một câu (từ giọng nói, hoặc ô gõ của #250). Mất mạng giữa chừng ⇒ gửi lại cùng `khoa`, máy chủ không chấm hai lần. */
-  const guiChu = async (chu: string, t = the.current) => {
+  const ngheTep = async (tep: Uint8Array, ng: string) =>
+    (await goiTho<{ chu: string }>(`giong/nghe?ngonNgu=${encodeURIComponent(ng)}`, tep, "audio/mp4", 30000)).chu;
+
+  /** Gửi một câu (từ giọng nói, hoặc ô gõ của #250). Mất mạng giữa chừng ⇒ gửi lại cùng `khoa`, máy chủ không chấm hai lần.
+   *  `tep` = tệp vừa ghi (chỉ giữ trong bộ nhớ cho lượt này): máy chủ thấy câu lệch kịch bản mà khoá là ngoại ngữ ⇒ trả `nghe_lai_vi`,
+   *  app cho máy nghe lại CHÍNH tệp đó bằng tiếng Việt rồi gửi lại cùng `khoa` (#247: bé hỏi Rob bằng tiếng Việt). */
+  const guiChu = async (chu: string, t = the.current, tep?: Uint8Array) => {
     datPha("gui");
     setBeNoi(chu);
     const khoa = khoaMoi();
-    const body = { noiDung: chu, khoa, mucTieu: stRef.current?.dang ?? undefined };
-    let r: LuotNoi | null = null;
-    for (let lan = 0; lan < 2 && !r; lan++) {
-      try { r = await goi<LuotNoi>(`con/${conId}/hoc/noi-chuyen`, body); }
-      catch (e) { if (lan || !(e instanceof LoiApi && e.ma === "mat_mang")) throw e; }
+    const gui = async (body: object) => {
+      for (let lan = 0; ; lan++) {
+        try { return await goi<LuotNoi>(`con/${conId}/hoc/noi-chuyen`, body); }
+        catch (e) { if (lan || !(e instanceof LoiApi && e.ma === "mat_mang")) throw e; }
+      }
+    };
+    const body = { noiDung: chu, khoa, mucTieu: stRef.current?.dang ?? undefined, ...(tep ? { coAm: true } : {}) };
+    let r: LuotNoi | null = await gui(body);
+    if (r?.ket === "nghe_lai_vi") {
+      if (!tep || t !== the.current) return;
+      // nghe lại hỏng (hết lượt nghe, mạng, AIVE) ⇒ gửi chữ rỗng: máy chủ đi tiếp bằng chữ đã nghe theo tiếng của khoá, không mất lượt
+      const vi = await ngheTep(tep, "vi").catch(() => "");
+      if (t !== the.current) return;
+      r = await gui({ ...body, noiDungVi: vi });
     }
     if (!r || !song.current) return;
+    if (typeof r.beNoi === "string") setBeNoi(r.beNoi);
     setLuot(r);                                       // máy chủ đã lưu lượt này ⇒ luôn cập nhật, kể cả khi bé vừa bấm tạm dừng
     setSt(r.noiChuyen);
     stRef.current = r.noiChuyen;
@@ -246,3 +266,16 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
 
   return { st, pha, luot, loi, beNoi, batDau, chamRob, dung, datGo, guiChu: (chu: string) => { const t = the.current; return guiChu(chu, t).catch((e) => baoLoiLuot(e, t)); }, tai };
 }
+
+/** Lời Rob (#247): chữ bé nói thiếu / nói khác tô VÀNG + GẠCH CHÂN (không chỉ dùng màu — người khó phân biệt màu vẫn thấy). */
+export function CauRob({ rn, co = 16, kieu = "sb" }: { rn: RobNoi; co?: number; kieu?: "r" | "sb" }) {
+  if (!rn.doan?.length) return <Chu kieu={kieu} co={co}>{rn.chu}</Chu>;
+  return (
+    <Chu kieu={kieu} co={co}>
+      {rn.doan.map((d, i) => d.thieu
+        ? <Text key={i} style={{ backgroundColor: VANG_NHAT, textDecorationLine: "underline", textDecorationColor: M.canh }}>{d.chu}</Text>
+        : <Text key={i}>{d.chu}</Text>)}
+    </Chu>
+  );
+}
+const VANG_NHAT = "#FDE68A";                          // nền vàng nhạt dưới chữ đậm #0B1F3B: tương phản ≥ 12:1

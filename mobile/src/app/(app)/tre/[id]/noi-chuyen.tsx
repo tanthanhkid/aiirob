@@ -11,7 +11,7 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
 import { NutTo } from "@/lib/bai-tap";
 import { useGiongBat } from "@/lib/giong";
-import { useNoiChuyen, type MucTieu, type Pha, type RobNoi } from "@/lib/noi-chuyen";
+import { CauRob, useNoiChuyen, type DoanRob, type MucTieu, type Pha, type RobNoi } from "@/lib/noi-chuyen";
 import { BaoLoi, Chu, DangTai, F, Icon, M, Man, Nhom, Nut, Rob, The, type TenIcon } from "@/lib/ui";
 
 const NHAC: Record<Pha, string> = {
@@ -26,7 +26,7 @@ const NHAN_MIC: Record<Pha, string> = { nghi: "Tạm dừng", rob: "Rob đang n�
 /** Màu mic theo trạng thái — icon trắng trên cả ba màu ≥ 3:1 (UI-FOUNDATIONS #9). */
 const MAU_MIC: Record<Pha, string> = { nghi: M.chu3, rob: M.chinh, nghe: M.ok, gui: M.chu3, xong: M.chu3 };
 
-type Tin = { id: string; ai: "rob" | "be"; chu: string; nghia?: string };
+type Tin = { id: string; ai: "rob" | "be"; chu: string; nghia?: string; doan?: DoanRob[] };
 
 /** Nhãn ngắn của ô mục tiêu: câu ôn ⇒ «Ôn bài»; còn lại là tình huống của câu (giáo trình soạn sẵn). */
 const nhanMuc = (m: MucTieu, i: number) => (m.on ? "Ôn bài" : m.tinhHuong.trim() || `Câu ${i + 1}`);
@@ -58,12 +58,12 @@ export default function NoiChuyenRob() {
     setChu((c) => (c.trim() === beNoi.trim() ? "" : c));
     setTin((ds) => ds.some((x) => x.id === luot.robNoi.id) ? ds : [
       ...ds, ...(beNoi.trim() ? [{ id: `be-${luot.robNoi.id}`, ai: "be" as const, chu: beNoi.trim() }] : []),
-      { id: luot.robNoi.id, ai: "rob" as const, chu: luot.robNoi.chu, nghia: luot.robNoi.nghia },
+      { id: luot.robNoi.id, ai: "rob" as const, chu: luot.robNoi.chu, nghia: luot.robNoi.nghia, doan: luot.robNoi.doan },
     ]);
   }, [luot]); // eslint-disable-line react-hooks/exhaustive-deps -- beNoi đã đặt trước khi lượt về
   const rn: RobNoi | null | undefined = st?.robNoi;
   useEffect(() => {
-    if (rn) setTin((ds) => ds.some((x) => x.id === rn.id) ? ds : [...ds, { id: rn.id, ai: "rob" as const, chu: rn.chu, nghia: rn.nghia }]);
+    if (rn) setTin((ds) => ds.some((x) => x.id === rn.id) ? ds : [...ds, { id: rn.id, ai: "rob" as const, chu: rn.chu, nghia: rn.nghia, doan: rn.doan }]);
   }, [rn?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (vao) setTimeout(() => cuon.current?.scrollToEnd({ animated: true }), 50); }, [tin.length, goiY, vao]);
 
@@ -285,7 +285,8 @@ function BongBong({ t }: { t: Tin }) {
     <View style={{ alignSelf: be ? "flex-end" : "flex-start", maxWidth: "88%", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16,
       backgroundColor: be ? M.chinh : M.the, borderWidth: be ? 0 : 1, borderColor: M.vien }}
       accessible accessibilityLabel={`${be ? "Con" : "Rob"}: ${t.chu}${t.nghia ? `. ${t.nghia}` : ""}`}>
-      <Chu kieu={be ? "sb" : "r"} mau={be ? M.tren : M.chu}>{t.chu}</Chu>
+      {!be && t.doan?.length ? <CauRob rn={{ id: t.id, chu: t.chu, nghia: "", doan: t.doan }} kieu="r" />   /* #247: chữ thiếu tô vàng + gạch chân */
+        : <Chu kieu={be ? "sb" : "r"} mau={be ? M.tren : M.chu}>{t.chu}</Chu>}
       {t.nghia ? <Chu co={14} mau={be ? M.tren : M.chu3}>{t.nghia}</Chu> : null}
     </View>
   );

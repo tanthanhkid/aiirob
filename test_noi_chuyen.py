@@ -174,7 +174,8 @@ def test_hoi_tieng_viet_goi_l1_an_ten_luat_tre_em_va_tran_ngay(ung_dung, monkeyp
         assert "dưới 13 tuổi" in he and "Na" not in json.dumps(tin, ensure_ascii=False) and "This is my mom." in he
         a.noi("Rob ơi ba tiếng Anh nói sao?")
         r = a.noi("Rob ơi chị tiếng Anh nói sao?").json()
-        assert r["ket"] == "het_luot_hoi" and r["robNoi"]["chu"] == "Almost! Say: This is my mom." and len(goi) == 2
+        assert r["ket"] == "het_luot_hoi" and "hết lượt" in r["robNoi"]["chu"] and r["robNoi"]["chu"].endswith("Now you try: This is my mom.")
+        assert len(goi) == 2 and r["noiChuyen"]["luotHoi"]["con"] == 0
         assert a.noi(MOM).json()["ket"] == "dung"                              # hết lượt hỏi vẫn học, vẫn chấm
 
 
@@ -304,3 +305,133 @@ def test_o_bien_man_hinh_ten_that_giong_doc_vi_du(ung_dung, monkeypatch):
         assert doc == ["Hi! I'm Rob. Say: I'm con."] or doc == ["Hi! I'm Rob. Say: I'm Na."]
         r = a.noi("I'm Na. I'm 8 years old.").json()
         assert r["ket"] == "dung" and r["robNoi"]["chu"].startswith("Great, Na!")
+
+
+# ---------------------------------------------------------------- #247: tô chữ thiếu, câu soạn sẵn ngẫu nhiên, hỏi tiếng Việt khi khoá tiếng Anh
+
+def _thieu(doan):
+    return [d["chu"] for d in doan if d["thieu"]]
+
+
+def test_danh_dau_chu_thieu():
+    d = NC.danh_dau("Almost! Say: This is my mom.", MOM, "This is mom.")
+    assert "".join(x["chu"] for x in d) == "Almost! Say: This is my mom." and _thieu(d) == ["my"]
+    assert _thieu(NC.danh_dau("Almost! Say: This is my mom.", MOM, "This is my dad")) == ["mom"]      # nói khác cũng tô, không tô dấu chấm
+    assert NC.danh_dau("Almost! Say: This is my mom.", MOM, "Con không biết") == []                 # khác hẳn: không tô cả câu
+    assert NC.danh_dau("Almost! Say: This is my mom.", MOM, MOM) == []
+    assert NC.danh_dau("Almost!", MOM, "This is mom.") == []                                          # lời Rob không nhắc chữ nào
+    assert _thieu(NC.danh_dau("Almost! You forgot «my».", MOM, "This is mom")) == ["my"]              # không chứa nguyên câu: tô chữ thiếu
+    assert _thieu(NC.danh_dau("Say: I'm Na. I'm eight.", "I'm Na. I'm eight.", "I'm Bin. eight", "Na")) == ["I'm"]   # tên con không tô
+
+
+def test_gan_dung_tra_doan_to_vang(ung_dung, monkeypatch):
+    _l1(monkeypatch)
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        a.noi("Hello Rob")
+        r = a.noi("This is mom.").json()
+        assert r["ket"] == "gan_dung" and _thieu(r["robNoi"]["doan"]) == ["my"]
+        assert _thieu(a.st()["robNoi"]["doan"]) == ["my"]                                             # mở lại vẫn thấy chữ tô
+        assert "doan" not in a.noi(MOM).json()["robNoi"]
+
+
+def test_chon_ngau_nhien_khen_gan_dung_khong_lap(monkeypatch):
+    assert {NC._chon(["A one", "B two"], "A one") for _ in range(30)} == {"B two"}
+    assert NC._chon(["A one"], "A one") == "A one"
+    m = NC.muc_tieu({"ten": "x", "nut": [{**_nut("b1-1", "Hello, Rob!", []), "gan_dung": ["Almost! Say: Hello, Rob!", "So close! Hello, Rob!"],
+                                          "khen": ["Great, {ten}!", "Super!", "Yay!"]}]}, 0, [])[0]
+    assert {NC._gan_dung(m, "Na") for _ in range(60)} == set(m["gan_dung"])
+    assert {NC._khen(m, "Na", 0, {"bot": "Rob", "hoc_vien": "con"}) for _ in range(60)} == set(m["khen"])   # giữ ô biến, _rob tự điền
+    st = {"tin": [{"vai": "rob", "noi_dung": "Great, Na! Now tell me"}, {"vai": "con", "noi_dung": "hi"}]}
+    assert "Great, {ten}!" not in {NC._khen(m, "Na", 0, {}, st) for _ in range(40)}
+    m["gan_dung"] = "Almost! Hello, Rob!"                                                                  # buổi chốt trước #247: chuỗi
+    assert NC._gan_dung(m, "Na") == "Almost! Hello, Rob!"
+
+
+def test_soan_gan_dung_chuoi_hoac_danh_sach():
+    import soan
+    assert soan._kiem_noi_chuyen({"id": "a", "gan_dung": ["Almost!", "So close!"]}, "a", [], {"a"}) == []
+    assert soan._kiem_noi_chuyen({"id": "a", "gan_dung": "Almost!"}, "a", [], {"a"}) == []
+    assert soan._kiem_noi_chuyen({"id": "a", "gan_dung": [1]}, "a", [], {"a"})
+    assert soan._kiem_noi_chuyen({"id": "a", "gan_dung": ["Hi {abc}"]}, "a", [], {"a"})
+
+
+def test_hoi_tieng_viet_khi_khoa_tieng_anh_nghe_lai_bang_tieng_viet(ung_dung, monkeypatch):
+    """STT theo tiếng Anh nghe câu hỏi tiếng Việt ra chữ lệch ⇒ máy chủ bảo app nghe lại CHÍNH tệp đó bằng tiếng Việt (không ghi gì),
+    lần gửi lại cùng khoa kèm chữ Việt ⇒ L1 trả lời bằng chữ Việt; câu nói đúng / gần đúng không bao giờ phải nghe lại."""
+    monkeypatch.setenv("GIONG_NOI_BAT", "1")
+    goi = _l1(monkeypatch)
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        a.noi("Hello Rob", coAm=True)
+        r = a.noi("This is mom.", coAm=True).json()
+        assert r["ket"] == "gan_dung"                                                    # gần đúng: không nghe lại
+        assert a.noi("mom", coAm=True).json()["ket"] == "chua_ro"                        # chưa rõ: không nghe lại (không có trần riêng)
+        truoc = kho.doc_td(a.id, "EN-BE")["noi_chuyen"]
+        r = a.noi("Rob oi ba tiny and noisy sow", khoa="khoa-hoi-viet-1", coAm=True)
+        assert r.status_code == 200 and r.json() == {"ket": "nghe_lai_vi", "ngheLai": "vi"} and not goi
+        assert kho.doc_td(a.id, "EN-BE")["noi_chuyen"]["tin"] == truoc["tin"]            # chưa ghi gì
+        r = a.noi("Rob oi ba tiny and noisy sow", khoa="khoa-hoi-viet-1", coAm=True, noiDungVi="Rob ơi ba tiếng Anh nói sao?").json()
+        assert r["ket"] == "hoi_rob" and len(goi) == 1 and goi[0][1]["loi_be"] == "Rob ơi ba tiếng Anh nói sao?"
+        assert r["beNoi"] == "Rob ơi ba tiếng Anh nói sao?"
+        assert r["noiChuyen"]["luotHoi"]["con"] == 998
+        assert kho.doc_td(a.id, "EN-BE")["noi_chuyen"]["tin"][-2]["noi_dung"] == "Rob ơi ba tiếng Anh nói sao?"
+        # nghe lại bằng tiếng Việt mà không ra chữ Việt (bé nói tiếng Anh lạc đề) ⇒ dùng chữ tiếng Anh như cũ
+        r = a.noi("I like cats very much", khoa="khoa-hoi-viet-2", coAm=True, noiDungVi="ai lai két vơ ri mát").json()
+        assert r["ket"] == "hoi_rob" and goi[-1][1]["loi_be"] == "I like cats very much" and r["beNoi"] == "I like cats very much"
+        r = a.noi("Rob oi long", khoa="khoa-hoi-viet-4", coAm=True, noiDungVi="Rob ơi là " + "gì " * 200)        # chữ Việt dài: cắt, không 400
+        assert r.status_code == 200 and r.json()["ket"] == "hoi_rob"
+        r = a.noi("Rob oi dog la ghee", khoa="khoa-hoi-viet-3", coAm=True, noiDungVi="Rob ơi dog là gì").json()
+        assert r["ket"] == "hoi_rob" and goi[-1][1]["loi_be"] == "Rob ơi dog là gì"
+        # gõ chữ (không có coAm) ⇒ đi thẳng như #246
+        assert a.noi("Rob ơi chị tiếng Anh nói sao?").json()["ket"] == "hoi_rob"
+
+
+def test_khong_nghe_lai_khi_het_luot_hoac_l1_tat(ung_dung, monkeypatch):
+    monkeypatch.setenv("GIONG_NOI_BAT", "1")
+    monkeypatch.setenv("NOI_CHUYEN_HOI_NGAY", "0")
+    goi = _l1(monkeypatch)
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        r = a.noi("Con oi ba tiny and noisy sow", coAm=True).json()
+        assert r["ket"] == "het_luot_hoi" and "hết lượt" in r["robNoi"]["chu"] and not goi            # hết lượt: không tốn thêm lượt nghe
+        r = a.noi("Hello there my good old friend", coAm=True).json()                                       # nói câu đang học chưa đúng, hết lượt hỏi
+        assert r["ket"] == "het_luot_hoi" and r["robNoi"]["chu"].startswith("Almost!") and _thieu(r["robNoi"]["doan"]) == ["Rob"]
+        monkeypatch.setenv("NOI_CHUYEN_HOI_NGAY", "5")
+        monkeypatch.delenv("HOI_THOAI_BAT")
+        assert a.noi("Rob oi ba tiny and noisy sow", coAm=True).json()["ket"] == "lech"
+        monkeypatch.setenv("HOI_THOAI_BAT", "1")
+        monkeypatch.delenv("GIONG_NOI_BAT")
+        assert a.noi("Rob oi ba tiny and noisy sow", coAm=True).json()["ket"] == "hoi_rob"
+
+
+def test_nhan_cau_tieng_viet_chat():
+    assert NC._co_dau_viet("Rob ơi ba tiếng Anh nói sao?") and NC._co_dau_viet("mẹ là gì") and NC._co_dau_viet("Rob ơi dog là gì")
+    assert not NC._co_dau_viet("Măm")                                  # một từ: «mom» nghe bằng tiếng Việt
+    assert not NC._co_dau_viet("quát ít dua nêm rốp")                   # tiếng Anh nghe bằng tiếng Việt: có dấu nhưng không có từ Việt thông dụng
+    assert not NC._co_dau_viet("What is your name Rob")
+
+
+def test_het_luot_nghe_thi_khong_nghe_lai(ung_dung, monkeypatch):
+    monkeypatch.setenv("GIONG_NOI_BAT", "1")
+    monkeypatch.setenv("GIONG_NOI_NGHE_NGAY", "0")
+    goi = _l1(monkeypatch)
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        r = a.noi("Rob oi ba tiny and noisy sow", coAm=True).json()
+        assert r["ket"] == "hoi_rob" and len(goi) == 1
+        r = a.noi("Rob oi ba tiny and noisy sow", coAm=True, noiDungVi="").json()         # app nghe lại hỏng ⇒ gửi rỗng, đi tiếp bằng chữ cũ
+        assert r["ket"] == "hoi_rob" and goi[-1][1]["loi_be"] == "Rob oi ba tiny and noisy sow"
+
+
+def test_gan_cau_va_tran_nghe_lai(ung_dung, monkeypatch):
+    assert NC._gan_cau(MOM, "This is mom") and not NC._gan_cau(MOM, "What is that?") and not NC._gan_cau(MOM, "Rob ơi mom là gì")
+    monkeypatch.setenv("GIONG_NOI_BAT", "1")
+    monkeypatch.setenv("NOI_CHUYEN_HOI_NGAY", "1")
+    _l1(monkeypatch, httpx.ConnectError("x"))                                              # L1 hỏng: lượt hỏi được trả lại
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        assert a.noi("What a nice cat", coAm=True).json()["ket"] == "nghe_lai_vi"
+        assert a.noi("What a nice cat", coAm=True, noiDungVi="").json()["ket"] == "rob_loi"
+        r = a.noi("What a nice cat", coAm=True).json()
+        assert r["ket"] == "rob_loi"                                                        # hết trần nghe lại riêng ⇒ không nghe lại nữa
