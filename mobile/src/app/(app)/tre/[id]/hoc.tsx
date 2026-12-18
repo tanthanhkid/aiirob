@@ -24,11 +24,13 @@ export default function HocNgay() {
   const { lam, loi: loiGui, matMang: mmGui, ma: maGui, dangChay, setLoi } = useLam();
   const coGiong = useGiongBat();
   // #249: vừa xong buổi nói chuyện mà chưa xem tổng kết ⇒ mở màn Xong buổi MỘT lần (màn đó đánh dấu đã xem)
-  const daMoXong = useRef<number | null>(null);
+  const daMoXong = useRef<string | null>(null);           // khoá theo mã tổng kết (khoá + mốc), không theo số buổi: đổi khoá / học lại vẫn mở
   const xbm = d?.xongBuoiMoi ?? null;
   useEffect(() => {
-    if (!xbm || daMoXong.current === xbm.buoi) return;
-    daMoXong.current = xbm.buoi;
+    if (!xbm) return;
+    const ma = xbm.ma ?? `${xbm.buoi}`;
+    if (daMoXong.current === ma) return;
+    daMoXong.current = ma;
     router.push(`/tre/${id}/xong-buoi`);
   }, [xbm, id]);
   const [cachCu, setCachCu] = useState(false);              // #249: lối phụ «Luyện từng câu mẫu» (trang học cũ, từng câu một)

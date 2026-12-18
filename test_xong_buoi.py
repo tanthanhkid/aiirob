@@ -38,7 +38,8 @@ def test_xong_buoi_dung_so_lieu_cau_hay_hoi_rob_va_chi_mo_mot_lan(ung_dung, monk
         assert a.noi("This is my father.").json()["ket"] == "dung"                     # biến thể chap_nhan: không phải câu tự nói thêm
         r = a.noi("I love my family.").json()
         assert r["xongBuoi"] and not r["xongKhoa"]
-        assert _hoc(a)["xongBuoiMoi"] == {"buoi": 1, "xongKhoa": False}
+        xbm = _hoc(a)["xongBuoiMoi"]
+        assert (xbm["buoi"], xbm["xongKhoa"]) == (1, False) and xbm["ma"].startswith("EN-BE|")
         x = _xb(a)
         tk = x["tongKet"]
         assert (tk["buoi"], tk["soMuc"], tk["soXong"], tk["diem"], tk["hoiRob"]) == (1, 4, 4, 40, 1) and a.diem() == 40
@@ -72,12 +73,46 @@ def test_xong_buoi_cuoi_co_xong_ca_khoa(ung_dung, monkeypatch, aiigrow):
             r = a.noi(m["cau"]).json()
             assert r["ket"] == "dung", r
         assert r["xongKhoa"]
-        assert _hoc(a)["xongBuoiMoi"] == {"buoi": 2, "xongKhoa": True} and _hoc(a)["noiChuyenBuoi"] is None
+        xbm = _hoc(a)["xongBuoiMoi"]
+        assert (xbm["buoi"], xbm["xongKhoa"]) == (2, True) and _hoc(a)["noiChuyenBuoi"] is None
         x = _xb(a)
         assert x["tongKet"]["xongKhoa"] and x["tongKet"]["buoiSau"] is None and x["tongKet"]["soXong"] == 5
         k = x["khoa"]
         assert (k["ten"], k["buoi"], k["mucTieu"], k["diem"]) == ("Tiếng Anh cho bé", 2, 9, 90) and a.diem() == 90
         assert "đủ 2 buổi" in k["nhanXet"]
+
+
+def test_hoc_lai_khoa_diem_that_va_chi_dem_luot_hoc_nay(ung_dung, monkeypatch, aiigrow):
+    _l1(monkeypatch)
+    with _tc(ung_dung) as c:
+        a = _App(c)
+
+        def ca_khoa():
+            for cau in ("Hello Rob and my friends", "This is my mom.", "This is my dad.", "I love my family."):
+                assert a.noi(cau).json()["ket"] == "dung"
+            for m in a.st()["mucTieu"]:
+                r = a.noi(m["cau"]).json()
+            assert r["xongKhoa"]
+        ca_khoa()
+        ma1 = _hoc(a)["xongBuoiMoi"]["ma"]
+        assert _xb(a)["khoa"]["nhanXet"].count("Có 1 buổi") == 1 and a.diem() == 90
+        assert a.c.post(f"/api/m/con/{a.id}/hoc/tra-loi", json={"hocLai": True}, headers=_h(a.tok)).status_code == 200
+        ca_khoa()
+        assert a.diem() == 90                                                          # học lại: mục đã cộng không cộng lần hai
+        x = _xb(a)
+        assert x["tongKet"]["diem"] == 0 and "Có 1 buổi" in x["khoa"]["nhanXet"]        # chỉ đếm lượt học khoá này
+        assert _hoc(a)["xongBuoiMoi"]["ma"] != ma1                                     # cùng số buổi nhưng mã khác ⇒ app vẫn tự mở
+
+
+def test_dem_tong_ket_khong_mat_khi_ban_chu_bi_cat(monkeypatch):
+    monkeypatch.setattr(NC, "TOI_DA_TIN", 4)
+    st = {"hoi": 0, "hay": {"chu": "", "n": 0}}
+    m = {"muc_tieu": "This is my mom.", "chap_nhan": []}
+    NC._dem_tong_ket(st, m, "this is my mom and she is kind", "dung", "")
+    for _ in range(10):
+        NC._dem_tong_ket(st, m, "mẹ là gì", "hoi_rob", "")
+    NC._dem_tong_ket(st, m, "this is my mom", "dung", "")
+    assert st["hoi"] == 10 and st["hay"]["chu"] == "this is my mom and she is kind"
 
 
 def test_thoi_gian_noi_khong_cong_khoang_nghi_dai(ung_dung, monkeypatch):

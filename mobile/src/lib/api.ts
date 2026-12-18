@@ -119,7 +119,7 @@ export type Hoc = {
   /** #249: buổi nói chuyện hiện tại cho trang học (chỉ đọc; mục đã xong có `xong`). null khi xong khoá. */
   noiChuyenBuoi?: NoiChuyenBuoi | null;
   /** #249: vừa xong buổi mà chưa xem tổng kết ⇒ trang học tự mở màn Xong buổi một lần. */
-  xongBuoiMoi?: { buoi: number; xongKhoa: boolean } | null;
+  xongBuoiMoi?: { buoi: number; xongKhoa: boolean; ma: string } | null;
 };
 export type BuoiSau = { so: number; chuDe: string };
 export type NoiChuyenBuoi = {

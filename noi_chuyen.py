@@ -294,7 +294,8 @@ def _st(con: dict, sp: dict, gt: dict, ban: int, td: dict) -> dict | None:
     if isinstance(bd, dict) and "on_noi" in bd and int(((bd.get("gt") or {}).get("buoi") or {}).get("so") or 0) == so:
         i_on = next((j for j, x in enumerate(gt["nut"]) if x["id"] == bd["on_noi"]), -1)
     st = {"buoi": so, "ban": ban, "nut_i": nut_i, "muc": muc_tieu(gt, nut_i, kho.den_han_on(con["id"], sp["ma"]), i_on),
-          "xong": [], "sai": {}, "tin": [], "kq": {}, "luc": kho.bay_gio(), "giay": 0, "cuoi": time.time()}
+          "xong": [], "sai": {}, "tin": [], "kq": {}, "luc": kho.bay_gio(), "giay": 0, "cuoi": time.time(),
+          "diem": 0, "hoi": 0, "hay": {"chu": "", "n": 0}}
     if st["muc"]:
         chu, nghia = _mo(st["muc"][0], ten)
         _rob(st, chu, nghia, ten, muc=st["muc"][0]["id"])
@@ -623,6 +624,7 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
     st["cuoi"] = bay
     if loi:
         st["tin"].append({"id": secrets.token_hex(6), "vai": "con", "noi_dung": loi[:TOI_DA_VAO], "muc": m["id"], "ket": ket})
+        _dem_tong_ket(st, m, loi[:TOI_DA_VAO], ket, ten)   # #249: đếm ngay (bản chữ bị cắt còn TOI_DA_TIN mục)
     luot, cong, nut_i, xong_buoi, xong_khoa, diem, tk = None, None, None, False, False, 0, None
     if ket == "dung":
         st["xong"].append(m["id"])
@@ -631,6 +633,7 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
         ma_cong = f"{ma}:{st['ban'] or 0}:b{st['buoi']}:{m['id']}"
         if ma_cong not in (kho.doc_td(hv, ma).get("noi_chuyen_cong") or []):
             cong, diem = ma_cong, DIEM_MUC_TIEU
+        st["diem"] = int(st.get("diem") or 0) + diem      # #249: điểm THẬT của buổi (học lại khoá: mục đã cộng không cộng lần hai)
         ke = _dang(st)
         khen = _khen(m, ten, len(st["xong"]), xh, st)
         if ke:
@@ -723,6 +726,24 @@ def cau_hay_nhat(st: dict, ten: str = "") -> str:
     return ca_tinh.hoa(tot)
 
 
+def _dem_tong_ket(st: dict, m: dict, loi: str, ket: str, ten: str) -> None:
+    """Bộ đếm tổng kết của buổi, cập nhật MỖI lượt (không đếm lại từ `tin` — bản chữ chỉ giữ TOI_DA_TIN mục cuối)."""
+    if ket == "hoi_rob":
+        st["hoi"] = int(st.get("hoi") or 0) + 1
+    else:
+        st.setdefault("hoi", 0)
+    hay = st.setdefault("hay", {"chu": "", "n": 0})
+    if ket == "dung":
+        n = len(ca_tinh.chuan(loi).split())
+        if n > hay["n"] and _tu_them(loi, m, ten) >= TU_THEM_TOI_THIEU:
+            st["hay"] = {"chu": loi.strip(), "n": n}
+
+
+def _diem_buoi(st: dict) -> int:
+    """Điểm thật của buổi (`st["diem"]` cộng theo lượt); buổi mở trước #249 chưa có thì 10 × mục tiêu đã xong."""
+    return int(st["diem"]) if "diem" in st else DIEM_MUC_TIEU * len(st["xong"])
+
+
 def _nhan_xet(st: dict, ten: str, cau_hay: str, sau: dict | None) -> str:
     """Rob nhận xét 1–2 câu cho CON ở màn Xong buổi — dựng từ số liệu buổi (không gọi AI; nhận xét bằng AI cho Ba Mẹ là #251):
     câu 1 = điểm mạnh, câu 2 = câu còn khó nhất (sai nhiều lần nhất) hoặc hẹn buổi sau."""
@@ -748,13 +769,13 @@ def _nhan_xet(st: dict, ten: str, cau_hay: str, sau: dict | None) -> str:
 def tong_ket(st: dict, gt: dict, ten: str, xong_khoa: bool) -> dict:
     """Tổng kết buổi vừa xong — lưu vào `td["noi_chuyen_xong"]` lúc xong (bản chữ buổi bị thay khi mở buổi kế)."""
     sau = None if xong_khoa else _buoi_sau(gt, st["buoi"])
-    cau = cau_hay_nhat(st, ten)
+    cau = ca_tinh.hoa(st["hay"]["chu"]) if "hay" in st else cau_hay_nhat(st, ten)   # buổi mở trước #249: đếm lại từ bản chữ
     return {"buoi": st["buoi"], "ban": st["ban"] or 0, "tong": len(khuon_buoi.chia_buoi(gt)), "chuDe": _chu_de(gt, st["buoi"] - 1),
-            "soMuc": len(st["muc"]), "soXong": len(st["xong"]), "diem": DIEM_MUC_TIEU * len(st["xong"]),
+            "soMuc": len(st["muc"]), "soXong": len(st["xong"]), "diem": _diem_buoi(st),
             "giay": int(st.get("giay") or 0),
-            "hoiRob": sum(1 for t in st["tin"] if t.get("vai") == "con" and t.get("ket") == "hoi_rob"),
+            "hoiRob": int(st["hoi"]) if "hoi" in st else sum(1 for t in st["tin"] if t.get("vai") == "con" and t.get("ket") == "hoi_rob"),
             "cauHay": cau, "nhanXet": _nhan_xet(st, ten, cau, sau), "buoiSau": sau, "xongKhoa": xong_khoa,
-            "luc": kho.bay_gio(), "daXem": False}
+            "luc": kho.bay_gio(), "daXem": False, "id": secrets.token_hex(6)}
 
 
 def _tong_khoa(con: dict, sp: dict, td: dict, tk: dict) -> dict:
@@ -763,6 +784,8 @@ def _tong_khoa(con: dict, sp: dict, td: dict, tk: dict) -> dict:
     muc = len({x for x in td.get("noi_chuyen_cong") or [] if isinstance(x, str) and x.startswith(tien_to)})
     ai = loi_day.ten_goi(con.get("ten") or "") or "Con"
     ds = [x for x in td.get("noi_chuyen_xong") or [] if (x.get("ban") or 0) == (tk.get("ban") or 0)]
+    dau = max((i for i, x in enumerate(ds) if x.get("buoi") == 1), default=0)   # chỉ lượt học khoá này (học lại ⇒ bắt đầu lại từ buổi 1)
+    ds = ds[dau:]
     hay = sum(1 for x in ds if x.get("cauHay"))
     them = f" Có {hay} buổi con tự nói thêm câu mới." if hay else ""
     return {"ten": sp.get("ten") or "", "buoi": tk["tong"], "mucTieu": muc, "diem": DIEM_MUC_TIEU * muc,
@@ -807,7 +830,8 @@ def cho_trang_hoc(con: dict, k) -> dict:
     td = kho.doc_td(con["id"], sp["ma"])
     ds = td.get("noi_chuyen_xong") or []
     moi = ds[-1] if ds and not ds[-1].get("daXem") else None
-    out = {"xongBuoiMoi": {"buoi": moi["buoi"], "xongKhoa": bool(moi.get("xongKhoa"))} if moi else None, "noiChuyenBuoi": None}
+    out = {"xongBuoiMoi": {"buoi": moi["buoi"], "xongKhoa": bool(moi.get("xongKhoa")), "ma": f"{sp['ma']}|{moi.get('id') or moi.get('luc') or ''}"}
+           if moi else None, "noiChuyenBuoi": None}
     st = _st(con, sp, gt, ban, td)                     # không ghi: buổi chỉ chốt khi mở màn nói chuyện
     if st is None:
         return out
@@ -817,5 +841,5 @@ def cho_trang_hoc(con: dict, k) -> dict:
         "buoiSau": _buoi_sau(gt, st["buoi"]),
         "mucTieu": [{"id": m["id"], "cau": dien(m["muc_tieu"], ten), "tinhHuong": m["tinh_huong"], "on": m["on"],
                      "onBuoi": m.get("on_buoi"), "xong": m["id"] in st["xong"]} for m in st["muc"]],
-        "diemBuoi": DIEM_MUC_TIEU * len(st["xong"])}
+        "diemBuoi": _diem_buoi(st)}
     return out
