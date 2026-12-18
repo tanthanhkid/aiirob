@@ -87,7 +87,8 @@ Nói theo lượt, rảnh tay như app AIVE: Rob đọc câu soạn sẵn (TTS c
 
 `ket`: `dung` (+10, mỗi mục tiêu một lần — mã đã cộng ở `td.noi_chuyen_cong`, không mất khi dựng lại buổi) · `gan_dung` (câu `gan_dung` soạn sẵn) · `chua_ro`
 (không chữ / < 2 từ với câu ≥ 3 từ ⇒ «Sorry, can you say it again?») · `hoi_rob` (lệch kịch bản / hỏi tiếng Việt ⇒ L1, trả lời ngắn tiếng Việt rồi kéo về câu đang học)
-· `het_luot_hoi` («hôm nay hết lượt trả lời câu hỏi rồi» + mời nói câu đang học; app hiện màn Hết lượt hỏi) · `rob_loi` (L1 hỏng, không trừ lượt) · `lech` (L1 tắt).
+· `het_luot_hoi` (lời bé không chung chữ nào với câu đang học ⇒ «hôm nay hết lượt trả lời câu hỏi rồi» + mời nói câu đang học; có chung chữ ⇒ câu
+«gần đúng» + tô chữ thiếu; app hiện màn Hết lượt hỏi; `beNoi` = chữ lời bé máy chủ đã dùng) · `rob_loi` (L1 hỏng, không trừ lượt) · `lech` (L1 tắt).
 Mọi nhánh không phải `dung` vẫn học tiếp được bằng câu mẫu.
 
 **Luật chấm #247** (không chấm phát âm — chỉ khớp chữ máy nghe với câu mẫu + `chap_nhan`):
@@ -96,7 +97,7 @@ Mọi nhánh không phải `dung` vẫn học tiếp được bằng câu mẫu.
 - **Chữ thiếu tô vàng + gạch chân**: lời «gần đúng» trả `robNoi.doan:[{chu, thieu}]` (`noi_chuyen.danh_dau`: so theo TỪ câu mẫu với lời bé bằng `difflib`;
   chữ thiếu hoặc nói khác ⇒ `thieu`; tên con không tô; bé nói khác hẳn ⇒ không tô). App vẽ bằng `CauRob` (`lib/noi-chuyen.tsx`), không chỉ dùng màu.
 - **Bé hỏi bằng tiếng Việt khi khoá là tiếng Anh**: app nghe S1 theo tiếng của khoá nên câu tiếng Việt ra chữ lệch. Cách chọn: **nghe lại có điều kiện**
-  — lượt có `coAm` (chữ từ giọng nói) mà lệch kịch bản / chưa rõ, khoá không phải tiếng Việt, L1 + giọng nói bật và con CÒN lượt hỏi ⇒ máy chủ trả
+  — lượt có `coAm` (chữ từ giọng nói) mà LỆCH kịch bản (không tính «chưa rõ»), khoá ép được tiếng cho S1 (en; ja/de… S1 tự nhận nên khỏi nghe lại), chữ chưa có dấu Việt, L1 + giọng nói bật và con CÒN lượt hỏi ⇒ máy chủ trả
   `nghe_lai_vi`, không ghi gì; app cho S1 nghe lại CHÍNH tệp vừa ghi (giữ trong bộ nhớ, không lưu) bằng `vi` rồi gửi lại cùng `khoa` + `noiDungVi`.
   Chữ nghe lại là câu tiếng Việt thật (`_co_dau_viet`: ≥ 2 từ, ≥ 1/3 từ có dấu, có từ Việt thông dụng như ơi/là/gì/sao/tiếng — S1 `vi` nghe tiếng Anh
   cũng ra chữ có dấu) ⇒ dùng chữ đó hỏi L1; không ⇒ dùng chữ tiếng Anh như cũ. Gia đình hết lượt nghe ⇒ không hỏi lại; app nghe lại hỏng ⇒ gửi `noiDungVi:""`. Lý do: lượt nói đúng / gần đúng (đa số) không tốn gì thêm, không thêm độ trễ;

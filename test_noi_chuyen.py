@@ -366,17 +366,21 @@ def test_hoi_tieng_viet_khi_khoa_tieng_anh_nghe_lai_bang_tieng_viet(ung_dung, mo
         a.noi("Hello Rob", coAm=True)
         r = a.noi("This is mom.", coAm=True).json()
         assert r["ket"] == "gan_dung"                                                    # gần đúng: không nghe lại
+        assert a.noi("mom", coAm=True).json()["ket"] == "chua_ro"                        # chưa rõ: không nghe lại (không có trần riêng)
         truoc = kho.doc_td(a.id, "EN-BE")["noi_chuyen"]
         r = a.noi("Rob oi ba tiny and noisy sow", khoa="khoa-hoi-viet-1", coAm=True)
         assert r.status_code == 200 and r.json() == {"ket": "nghe_lai_vi", "ngheLai": "vi"} and not goi
         assert kho.doc_td(a.id, "EN-BE")["noi_chuyen"]["tin"] == truoc["tin"]            # chưa ghi gì
         r = a.noi("Rob oi ba tiny and noisy sow", khoa="khoa-hoi-viet-1", coAm=True, noiDungVi="Rob ơi ba tiếng Anh nói sao?").json()
         assert r["ket"] == "hoi_rob" and len(goi) == 1 and goi[0][1]["loi_be"] == "Rob ơi ba tiếng Anh nói sao?"
+        assert r["beNoi"] == "Rob ơi ba tiếng Anh nói sao?"
         assert r["noiChuyen"]["luotHoi"]["con"] == 998
         assert kho.doc_td(a.id, "EN-BE")["noi_chuyen"]["tin"][-2]["noi_dung"] == "Rob ơi ba tiếng Anh nói sao?"
         # nghe lại bằng tiếng Việt mà không ra chữ Việt (bé nói tiếng Anh lạc đề) ⇒ dùng chữ tiếng Anh như cũ
         r = a.noi("I like cats very much", khoa="khoa-hoi-viet-2", coAm=True, noiDungVi="ai lai két vơ ri mát").json()
-        assert r["ket"] == "hoi_rob" and goi[-1][1]["loi_be"] == "I like cats very much"
+        assert r["ket"] == "hoi_rob" and goi[-1][1]["loi_be"] == "I like cats very much" and r["beNoi"] == "I like cats very much"
+        r = a.noi("Rob oi long", khoa="khoa-hoi-viet-4", coAm=True, noiDungVi="Rob ơi là " + "gì " * 200)        # chữ Việt dài: cắt, không 400
+        assert r.status_code == 200 and r.json()["ket"] == "hoi_rob"
         r = a.noi("Rob oi dog la ghee", khoa="khoa-hoi-viet-3", coAm=True, noiDungVi="Rob ơi dog là gì").json()
         assert r["ket"] == "hoi_rob" and goi[-1][1]["loi_be"] == "Rob ơi dog là gì"
         # gõ chữ (không có coAm) ⇒ đi thẳng như #246
@@ -389,8 +393,10 @@ def test_khong_nghe_lai_khi_het_luot_hoac_l1_tat(ung_dung, monkeypatch):
     goi = _l1(monkeypatch)
     with _tc(ung_dung) as c:
         a = _App(c)
-        r = a.noi("Rob oi ba tiny and noisy sow", coAm=True).json()
+        r = a.noi("Con oi ba tiny and noisy sow", coAm=True).json()
         assert r["ket"] == "het_luot_hoi" and "hết lượt" in r["robNoi"]["chu"] and not goi            # hết lượt: không tốn thêm lượt nghe
+        r = a.noi("Hello there my good old friend", coAm=True).json()                                       # nói câu đang học chưa đúng, hết lượt hỏi
+        assert r["ket"] == "het_luot_hoi" and r["robNoi"]["chu"].startswith("Almost!") and _thieu(r["robNoi"]["doan"]) == ["Rob"]
         monkeypatch.setenv("NOI_CHUYEN_HOI_NGAY", "5")
         monkeypatch.delenv("HOI_THOAI_BAT")
         assert a.noi("Rob oi ba tiny and noisy sow", coAm=True).json()["ket"] == "lech"

@@ -24,6 +24,8 @@ export type KetLuot = "dung" | "gan_dung" | "chua_ro" | "hoi_rob" | "het_luot_ho
 export type LuotNoi = {
   ket: KetLuot; robNoi: RobNoi; mucXong: string | null; diemCong: number; xongBuoi: boolean; xongKhoa: boolean; ganDung: boolean;
   diemThuong: { cong: number; tong: number }; noiChuyen: NoiChuyen;
+  /** chữ lời bé máy chủ đã dùng (#247: có thể là bản nghe lại bằng tiếng Việt) */
+  beNoi?: string;
 };
 /** nghi = chưa chạy / tạm dừng · rob = Rob đang nói · nghe = micro mở · gui = đang gửi, chờ Rob · xong = hết buổi */
 export type Pha = "nghi" | "rob" | "nghe" | "gui" | "xong";
@@ -178,10 +180,10 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
       // nghe lại hỏng (hết lượt nghe, mạng, AIVE) ⇒ gửi chữ rỗng: máy chủ đi tiếp bằng chữ đã nghe theo tiếng của khoá, không mất lượt
       const vi = await ngheTep(tep, "vi").catch(() => "");
       if (t !== the.current) return;
-      if (vi) setBeNoi(vi);
       r = await gui({ ...body, noiDungVi: vi });
     }
     if (!r || !song.current) return;
+    if (typeof r.beNoi === "string") setBeNoi(r.beNoi);
     setLuot(r);                                       // máy chủ đã lưu lượt này ⇒ luôn cập nhật, kể cả khi bé vừa bấm tạm dừng
     setSt(r.noiChuyen);
     stRef.current = r.noiChuyen;
