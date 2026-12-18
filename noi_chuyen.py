@@ -486,7 +486,7 @@ def noi(con: dict, body: dict, chu_gd: str = "") -> dict:
         loai, c = _phan_loai(loi, m)
         if loai in ("lech", "chua_ro") and vi and _co_dau_viet(vi):
             loai, loi = "lech", vi                     # nghe lại bằng tiếng Việt ra chữ Việt ⇒ bé hỏi Rob bằng tiếng Việt
-        elif loai in ("lech", "chua_ro") and loi and vi is None and body.get("coAm") is True and _nghe_lai_vi(sp, m, hv):
+        elif loai in ("lech", "chua_ro") and loi and vi is None and body.get("coAm") is True and _nghe_lai_vi(sp, m, hv, chu_gd):
             return {"ket": "nghe_lai_vi", "ngheLai": "vi"}
         if loai != "lech":
             return _ghi_luot(con, sp, gt, st, m, loi, loai, c, khoa, xh, ten)
@@ -509,14 +509,26 @@ def noi(con: dict, body: dict, chu_gd: str = "") -> dict:
         raise
 
 
+_TU_VIET = set("""ơi à ạ ừ hả nhỉ nhé nha vậy thế sao gì nào đâu không chưa có là của cái con này kia đó nghĩa tiếng nói hỏi gọi
+bao nhiêu mấy mình bạn tớ em anh chị mẹ ba bố ông bà làm muốn biết thích""".split())
+
+
 def _co_dau_viet(s: str) -> bool:
-    """Chữ S1 nghe bằng tiếng Việt có dấu tiếng Việt («là gì» chỉ có dấu Latin-1 nên xét cả hai nhóm) ⇒ bé nói tiếng Việt."""
-    return bool(giong_noi._VIET_RIENG.search(s) or giong_noi._DAU_LATIN.search(s))
+    """Chữ S1 nghe lại bằng tiếng Việt có thật là câu tiếng Việt (bé hỏi Rob) không. S1 `vi` nghe tiếng Anh cũng ra chữ có dấu
+    («quát ít dua nêm», «măm») ⇒ có dấu thôi chưa đủ: cần ≥ 2 từ, ≥ 1/3 số từ có dấu Việt, VÀ có ít nhất một từ tiếng Việt thông dụng
+    (ơi, là, gì, sao, tiếng, nói…) đúng nguyên dấu."""
+    tu = ca_tinh.chuan(s).split()
+    if len(tu) < 2:
+        return False
+    dau = sum(1 for w in tu if giong_noi._VIET_RIENG.search(w) or giong_noi._DAU_LATIN.search(w))
+    return 3 * dau >= len(tu) and any(w in _TU_VIET for w in tu)
 
 
-def _nghe_lai_vi(sp: dict, m: dict, hv: str) -> bool:
-    """Có đáng cho S1 nghe lại bằng tiếng Việt không: khoá không phải tiếng Việt, L1 bật, giọng nói bật, con còn lượt hỏi Rob hôm nay."""
-    return _ngon_ngu(sp, m) != "vi" and l1_bat() and giong_noi.bat() and luot_hoi(hv)["con"] > 0
+def _nghe_lai_vi(sp: dict, m: dict, hv: str, chu_gd: str = "") -> bool:
+    """Có đáng cho S1 nghe lại bằng tiếng Việt không: khoá không phải tiếng Việt, L1 bật, giọng nói bật, con còn lượt hỏi Rob hôm nay
+    và gia đình còn lượt nghe (lần nghe lại cũng trừ lượt `giong/nghe`; app nghe lại hỏng thì gửi `noiDungVi: ""`, đi tiếp bằng chữ cũ)."""
+    return (_ngon_ngu(sp, m) != "vi" and l1_bat() and giong_noi.bat() and luot_hoi(hv)["con"] > 0
+            and giong_noi.da_dung("nghe", chu_gd or hv) < giong_noi.cau_hinh()["nghe_ngay"])
 
 
 def _nha_cho(hv: str, ma: str, khoa: str):

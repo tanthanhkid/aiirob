@@ -175,7 +175,8 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     let r: LuotNoi | null = await gui(body);
     if (r?.ket === "nghe_lai_vi") {
       if (!tep || t !== the.current) return;
-      const vi = await ngheTep(tep, "vi");
+      // nghe lại hỏng (hết lượt nghe, mạng, AIVE) ⇒ gửi chữ rỗng: máy chủ đi tiếp bằng chữ đã nghe theo tiếng của khoá, không mất lượt
+      const vi = await ngheTep(tep, "vi").catch(() => "");
       if (t !== the.current) return;
       if (vi) setBeNoi(vi);
       r = await gui({ ...body, noiDungVi: vi });

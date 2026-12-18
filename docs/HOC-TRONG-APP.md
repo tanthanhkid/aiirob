@@ -98,7 +98,8 @@ Mọi nhánh không phải `dung` vẫn học tiếp được bằng câu mẫu.
 - **Bé hỏi bằng tiếng Việt khi khoá là tiếng Anh**: app nghe S1 theo tiếng của khoá nên câu tiếng Việt ra chữ lệch. Cách chọn: **nghe lại có điều kiện**
   — lượt có `coAm` (chữ từ giọng nói) mà lệch kịch bản / chưa rõ, khoá không phải tiếng Việt, L1 + giọng nói bật và con CÒN lượt hỏi ⇒ máy chủ trả
   `nghe_lai_vi`, không ghi gì; app cho S1 nghe lại CHÍNH tệp vừa ghi (giữ trong bộ nhớ, không lưu) bằng `vi` rồi gửi lại cùng `khoa` + `noiDungVi`.
-  Chữ Việt có dấu ⇒ dùng chữ đó hỏi L1; không ⇒ dùng chữ tiếng Anh như cũ. Lý do: lượt nói đúng / gần đúng (đa số) không tốn gì thêm, không thêm độ trễ;
+  Chữ nghe lại là câu tiếng Việt thật (`_co_dau_viet`: ≥ 2 từ, ≥ 1/3 từ có dấu, có từ Việt thông dụng như ơi/là/gì/sao/tiếng — S1 `vi` nghe tiếng Anh
+  cũng ra chữ có dấu) ⇒ dùng chữ đó hỏi L1; không ⇒ dùng chữ tiếng Anh như cũ. Gia đình hết lượt nghe ⇒ không hỏi lại; app nghe lại hỏng ⇒ gửi `noiDungVi:""`. Lý do: lượt nói đúng / gần đúng (đa số) không tốn gì thêm, không thêm độ trễ;
   số lần nghe thêm ≤ số lượt hỏi Rob/ngày (20 trên production) + lượt chưa rõ có chữ, mỗi lần ~0,7–1,0 s S1. Không chọn: S1 tự nhận ngôn ngữ (rủi ro
   nhận nhầm tiếng Anh của bé thành tiếng Việt ⇒ hỏng đường chấm chính), STT kép mọi lượt (gấp đôi S1), nút «Hỏi Rob» riêng (thêm thao tác cho bé, #250 có thể thêm sau).
 

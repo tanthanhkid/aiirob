@@ -1712,7 +1712,9 @@
       + '<div class="o2"><div><label for="' + id + 'khen">Câu khen (mỗi dòng một câu, Rob chọn ngẫu nhiên)</label>'
       + '<textarea id="' + id + 'khen" data-i="' + i + '" data-k="khen" rows="2" placeholder="Wonderful!&#10;Great job, {ten}!">'
       + esc((n.khen || []).join("\n")) + "</textarea></div>"
-      + o("gan_dung", "Câu «gần đúng»", "Almost! Say: This is my mom.") + "</div>"
+      + '<div><label for="' + id + 'gan_dung">Câu «gần đúng» (mỗi dòng một câu, Rob chọn ngẫu nhiên)</label>'
+      + '<textarea id="' + id + 'gan_dung" data-i="' + i + '" data-k="gan_dung" rows="2" placeholder="Almost! Say: This is my mom.">'
+      + esc([].concat(n.gan_dung || []).join("\n")) + "</textarea></div></div>"
       + '<div class="o2">' + o("on_tu", "Mục tiêu ôn của buổi: lấy từ câu (mã câu buổi trước; trống = tự chọn theo ôn tập)", "n01")
       + '<p class="mo">Ô biến trong câu mục tiêu / cách nói khác: <code>{ten}</code> = tên bé (khớp mọi tên), '
       + "<code>{so}</code> = số 1–20 viết số hoặc chữ (8 / eight).</p></div></fieldset>";
@@ -1733,6 +1735,9 @@
       if (TRUONG_NOI_CHUYEN.indexOf(k) >= 0 && !e.value.trim() && !(k in goc)) return;
       if (k === "chap_nhan" || k === "loi_thuong_gap" || k === "khen") {
         n[k] = e.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+      } else if (k === "gan_dung") {           // #247: một dòng ⇒ chuỗi (như cũ), nhiều dòng ⇒ danh sách
+        var ds = e.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+        n[k] = ds.length > 1 ? ds : (ds[0] || "");
       } else if (k === "ngu_lieu") {
         n[k] = e.value.split("\n").map(function (d) {
           var c = d.split("|").map(function (x) { return x.trim(); });

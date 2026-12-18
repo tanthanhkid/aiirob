@@ -375,7 +375,7 @@ def test_hoi_tieng_viet_khi_khoa_tieng_anh_nghe_lai_bang_tieng_viet(ung_dung, mo
         assert r["noiChuyen"]["luotHoi"]["con"] == 998
         assert kho.doc_td(a.id, "EN-BE")["noi_chuyen"]["tin"][-2]["noi_dung"] == "Rob ơi ba tiếng Anh nói sao?"
         # nghe lại bằng tiếng Việt mà không ra chữ Việt (bé nói tiếng Anh lạc đề) ⇒ dùng chữ tiếng Anh như cũ
-        r = a.noi("I like cats very much", khoa="khoa-hoi-viet-2", coAm=True, noiDungVi="ai lai cat").json()
+        r = a.noi("I like cats very much", khoa="khoa-hoi-viet-2", coAm=True, noiDungVi="ai lai két vơ ri mát").json()
         assert r["ket"] == "hoi_rob" and goi[-1][1]["loi_be"] == "I like cats very much"
         r = a.noi("Rob oi dog la ghee", khoa="khoa-hoi-viet-3", coAm=True, noiDungVi="Rob ơi dog là gì").json()
         assert r["ket"] == "hoi_rob" and goi[-1][1]["loi_be"] == "Rob ơi dog là gì"
@@ -397,3 +397,22 @@ def test_khong_nghe_lai_khi_het_luot_hoac_l1_tat(ung_dung, monkeypatch):
         monkeypatch.setenv("HOI_THOAI_BAT", "1")
         monkeypatch.delenv("GIONG_NOI_BAT")
         assert a.noi("Rob oi ba tiny and noisy sow", coAm=True).json()["ket"] == "hoi_rob"
+
+
+def test_nhan_cau_tieng_viet_chat():
+    assert NC._co_dau_viet("Rob ơi ba tiếng Anh nói sao?") and NC._co_dau_viet("mẹ là gì") and NC._co_dau_viet("Rob ơi dog là gì")
+    assert not NC._co_dau_viet("Măm")                                  # một từ: «mom» nghe bằng tiếng Việt
+    assert not NC._co_dau_viet("quát ít dua nêm rốp")                   # tiếng Anh nghe bằng tiếng Việt: có dấu nhưng không có từ Việt thông dụng
+    assert not NC._co_dau_viet("What is your name Rob")
+
+
+def test_het_luot_nghe_thi_khong_nghe_lai(ung_dung, monkeypatch):
+    monkeypatch.setenv("GIONG_NOI_BAT", "1")
+    monkeypatch.setenv("GIONG_NOI_NGHE_NGAY", "0")
+    goi = _l1(monkeypatch)
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        r = a.noi("Rob oi ba tiny and noisy sow", coAm=True).json()
+        assert r["ket"] == "hoi_rob" and len(goi) == 1
+        r = a.noi("Rob oi ba tiny and noisy sow", coAm=True, noiDungVi="").json()         # app nghe lại hỏng ⇒ gửi rỗng, đi tiếp bằng chữ cũ
+        assert r["ket"] == "hoi_rob" and goi[-1][1]["loi_be"] == "Rob oi ba tiny and noisy sow"
