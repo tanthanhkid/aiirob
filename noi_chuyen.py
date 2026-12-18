@@ -487,7 +487,9 @@ def noi(con: dict, body: dict, chu_gd: str = "") -> dict:
         if loai == "lech" and vi and _co_dau_viet(vi):
             loi = vi                                   # nghe lại bằng tiếng Việt ra câu tiếng Việt ⇒ bé hỏi Rob bằng tiếng Việt
         elif loai == "lech" and vi is None and body.get("coAm") is True and _nghe_lai_vi(sp, m, hv, loi, chu_gd):
-            return {"ket": "nghe_lai_vi", "ngheLai": "vi"}
+            if luu_tru.dem(_k_nghe_lai(hv), giong_noi.DEM_TTL) <= tran_hoi():   # trần RIÊNG cho lần nghe lại (L1 hỏng thì lượt hỏi được trả)
+                return {"ket": "nghe_lai_vi", "ngheLai": "vi"}
+            luu_tru.giam(_k_nghe_lai(hv))
         if loai != "lech":
             return _ghi_luot(con, sp, gt, st, m, loi, loai, c, khoa, xh, ten)
         lich_su = list(st["tin"])
@@ -522,6 +524,21 @@ def _co_dau_viet(s: str) -> bool:
         return False
     dau = sum(1 for w in tu if giong_noi._VIET_RIENG.search(w) or giong_noi._DAU_LATIN.search(w))
     return 3 * dau >= len(tu) and any(w in _TU_VIET for w in tu)
+
+
+def _k_nghe_lai(con_id: str) -> str:
+    return _k_hoi(con_id).replace("noi-chuyen-hoi:", "noi-chuyen-nghe-lai:", 1)
+
+
+def _gan_cau(cau: str, loi: str, ten: str = "") -> bool:
+    """Lời bé có GẦN câu đang học không: ≥ một nửa số từ của câu mẫu có trong lời bé, theo thứ tự (không tính tên con). Dùng để chọn giữa
+    «gần đúng» và «hết lượt hỏi» — không phụ thuộc câu Rob soạn sẵn nào được chọn."""
+    bo = set(ca_tinh.chuan(ten).split())
+    tu = [w for w in ca_tinh.chuan(cau).split() if w not in bo]
+    if not tu:
+        return False
+    sm = difflib.SequenceMatcher(None, tu, ca_tinh.chuan(loi).split(), autojunk=False)
+    return 2 * sum(n for _, _, n in sm.get_matching_blocks()) >= len(tu)
 
 
 def _nghe_lai_vi(sp: dict, m: dict, hv: str, loi: str, chu_gd: str = "") -> bool:
@@ -627,7 +644,7 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
         else:                                          # gan_dung, lech (L1 tắt), rob_loi, het_luot_hoi ⇒ câu «gần đúng» soạn sẵn, tô chữ thiếu
             gd = _gan_dung(m, ten, _ngon_ngu(sp, m), st)
             doan = danh_dau(dien(gd, ten), dien(m["muc_tieu"], ten), loi, ten)
-            if ket == "het_luot_hoi" and not doan:     # #247: không giống câu đang học (thường là câu hỏi) ⇒ nói rõ hết lượt hỏi hôm nay
+            if ket == "het_luot_hoi" and not _gan_cau(dien(m["muc_tieu"], ten), loi, ten):   # #247: không gần câu đang học ⇒ nói rõ hết lượt hỏi
                 _rob(st, _het_luot(m, xh, _ngon_ngu(sp, m)), "", ten, muc=m["id"])
             else:                                      # bé nói câu đang học chưa đúng ⇒ «gần đúng» + tô chữ, kể cả khi hết lượt hỏi
                 t = _rob(st, gd, "", ten, muc=m["id"])

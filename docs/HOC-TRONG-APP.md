@@ -101,7 +101,7 @@ Mọi nhánh không phải `dung` vẫn học tiếp được bằng câu mẫu.
   `nghe_lai_vi`, không ghi gì; app cho S1 nghe lại CHÍNH tệp vừa ghi (giữ trong bộ nhớ, không lưu) bằng `vi` rồi gửi lại cùng `khoa` + `noiDungVi`.
   Chữ nghe lại là câu tiếng Việt thật (`_co_dau_viet`: ≥ 2 từ, ≥ 1/3 từ có dấu, có từ Việt thông dụng như ơi/là/gì/sao/tiếng — S1 `vi` nghe tiếng Anh
   cũng ra chữ có dấu) ⇒ dùng chữ đó hỏi L1; không ⇒ dùng chữ tiếng Anh như cũ. Gia đình hết lượt nghe ⇒ không hỏi lại; app nghe lại hỏng ⇒ gửi `noiDungVi:""`. Lý do: lượt nói đúng / gần đúng (đa số) không tốn gì thêm, không thêm độ trễ;
-  số lần nghe thêm ≤ số lượt hỏi Rob/ngày (20 trên production) + lượt chưa rõ có chữ, mỗi lần ~0,7–1,0 s S1. Không chọn: S1 tự nhận ngôn ngữ (rủi ro
+  số lần nghe thêm ≤ trần riêng `noi-chuyen-nghe-lai` = `NOI_CHUYEN_HOI_NGAY` (20 trên production; L1 hỏng thì lượt hỏi được trả nhưng lần nghe lại vẫn tính), mỗi lần ~0,7–1,0 s S1. Không chọn: S1 tự nhận ngôn ngữ (rủi ro
   nhận nhầm tiếng Anh của bé thành tiếng Việt ⇒ hỏng đường chấm chính), STT kép mọi lượt (gấp đôi S1), nút «Hỏi Rob» riêng (thêm thao tác cho bé, #250 có thể thêm sau).
 
 - **Mục tiêu buổi**: `khuon_buoi.muc_tieu_buoi` (#245, mục ôn đứng đầu); chưa có thì `noi_chuyen._muc_tam`. Danh sách CHỐT lúc mở buổi, lưu `td.noi_chuyen`.

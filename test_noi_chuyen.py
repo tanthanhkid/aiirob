@@ -422,3 +422,16 @@ def test_het_luot_nghe_thi_khong_nghe_lai(ung_dung, monkeypatch):
         assert r["ket"] == "hoi_rob" and len(goi) == 1
         r = a.noi("Rob oi ba tiny and noisy sow", coAm=True, noiDungVi="").json()         # app nghe lại hỏng ⇒ gửi rỗng, đi tiếp bằng chữ cũ
         assert r["ket"] == "hoi_rob" and goi[-1][1]["loi_be"] == "Rob oi ba tiny and noisy sow"
+
+
+def test_gan_cau_va_tran_nghe_lai(ung_dung, monkeypatch):
+    assert NC._gan_cau(MOM, "This is mom") and not NC._gan_cau(MOM, "What is that?") and not NC._gan_cau(MOM, "Rob ơi mom là gì")
+    monkeypatch.setenv("GIONG_NOI_BAT", "1")
+    monkeypatch.setenv("NOI_CHUYEN_HOI_NGAY", "1")
+    _l1(monkeypatch, httpx.ConnectError("x"))                                              # L1 hỏng: lượt hỏi được trả lại
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        assert a.noi("What a nice cat", coAm=True).json()["ket"] == "nghe_lai_vi"
+        assert a.noi("What a nice cat", coAm=True, noiDungVi="").json()["ket"] == "rob_loi"
+        r = a.noi("What a nice cat", coAm=True).json()
+        assert r["ket"] == "rob_loi"                                                        # hết trần nghe lại riêng ⇒ không nghe lại nữa
