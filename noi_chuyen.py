@@ -124,9 +124,9 @@ def _muc_tam(gt: dict, nut_i: int, den_han: list[str]) -> list[dict]:
     return [khuon_buoi._ban_sao(nut[j], j, "on", "", nut[j].get("bot") or "")] + moi
 
 
-def muc_tieu(gt: dict, nut_i: int, den_han: list[str]) -> list[dict]:
+def muc_tieu(gt: dict, nut_i: int, den_han: list[str], i_on: int | None = None) -> list[dict]:
     f = getattr(khuon_buoi, "muc_tieu_buoi", None)
-    r = f(gt, nut_i, den_han) if f else _muc_tam(gt, nut_i, den_han)
+    r = f(gt, nut_i, den_han, i_on=i_on) if f else _muc_tam(gt, nut_i, den_han)
     ds = r.get("muc_tieu") or [] if isinstance(r, dict) else r      # #245 trả {buoi, muc_tieu}
     out = []
     for x in ds:
@@ -143,20 +143,20 @@ def muc_tieu(gt: dict, nut_i: int, den_han: list[str]) -> list[dict]:
 def _mo(m: dict, ten: str) -> tuple[str, str]:
     """Câu Rob mở một mục tiêu → (chữ, nghĩa). Chưa có `rob_mo` (giáo trình chưa mở rộng) thì dùng lời `bot` cũ."""
     if m["rob_mo"]:
-        return dien(m["rob_mo"], ten), dien(m["rob_mo_vi"], ten)
-    return dien(m["bot"] or m["muc_tieu"], ten), ""
+        return m["rob_mo"], m["rob_mo_vi"]
+    return m["bot"] or m["muc_tieu"], ""
 
 
 def _khen(m: dict, ten: str, i: int, xh: dict) -> str:
     if m["khen"]:
-        return dien(random.choice(m["khen"]), ten)
+        return random.choice(m["khen"])
     return loi_day.khen({"muc_tieu": m["muc_tieu"]}, i, xh)
 
 
 def _gan_dung(m: dict, ten: str, ng: str = "en") -> str:
     if m["gan_dung"]:
-        return dien(m["gan_dung"], ten)
-    return f"{'Almost! Say:' if ng == 'en' else 'Gần đúng rồi! Con nói:'} {dien(m['muc_tieu'], ten)}"
+        return m["gan_dung"]
+    return f"{'Almost! Say:' if ng == 'en' else 'Gần đúng rồi! Con nói:'} {m['muc_tieu']}"
 
 
 # ---------------------------------------------------------------- trạng thái
@@ -178,8 +178,19 @@ def ho_tro(k) -> bool:
     return bool(k) and hoc_app.loai_cua(k[0]) == "noi" and not khuon_buoi.co_khuon_san(k[1])
 
 
-def _rob(st: dict, chu: str, nghia: str = "", **them) -> dict:
-    t = {"id": secrets.token_hex(6), "vai": "rob", "noi_dung": chu, **({"nghia": nghia} if nghia else {}), **them}
+def _doc_to(s: str) -> str:
+    try:
+        import o_bien
+        return o_bien.doc_to(s)
+    except (ImportError, AttributeError):
+        return s.replace("{ten}", "Na").replace("{so}", "eight")
+
+
+def _rob(st: dict, chu: str, nghia: str = "", ten: str = "", **them) -> dict:
+    """`chu`/`nghia` là câu MẪU còn ô biến: hiện trên màn thì điền tên con (`noi_dung`), đọc to thì điền ví dụ trung tính (`doc`, #245 —
+    không gửi tên thật ra TTS, câu đọc vẫn đúng ngữ pháp)."""
+    t = {"id": secrets.token_hex(6), "vai": "rob", "noi_dung": dien(chu, ten), "doc": _doc_to(chu),
+         **({"nghia": dien(nghia, ten)} if nghia else {}), **them}
     st["tin"].append(t)
     return t
 
@@ -202,11 +213,15 @@ def _st(con: dict, sp: dict, gt: dict, ban: int, td: dict) -> dict | None:
             and _dang(st) is not None):                # buổi đã xong mà vẫn ở buổi đó (Học lại từ đầu) ⇒ dựng buổi mới
         return st
     ten = loi_day.ten_goi(con.get("ten") or "")
-    st = {"buoi": so, "ban": ban, "nut_i": nut_i, "muc": muc_tieu(gt, nut_i, kho.den_han_on(con["id"], sp["ma"])),
+    # câu ôn: cùng câu trang học đã ghim cho buổi này (`buoi_dang.on_noi`, #245) để hai màn không lệch nhau; chưa ghim thì theo Leitner
+    bd, i_on = td.get("buoi_dang"), None
+    if isinstance(bd, dict) and "on_noi" in bd and int(((bd.get("gt") or {}).get("buoi") or {}).get("so") or 0) == so:
+        i_on = next((j for j, x in enumerate(gt["nut"]) if x["id"] == bd["on_noi"]), -1)
+    st = {"buoi": so, "ban": ban, "nut_i": nut_i, "muc": muc_tieu(gt, nut_i, kho.den_han_on(con["id"], sp["ma"]), i_on),
           "xong": [], "sai": {}, "tin": [], "kq": {}, "luc": kho.bay_gio()}
     if st["muc"]:
         chu, nghia = _mo(st["muc"][0], ten)
-        _rob(st, chu, nghia, muc=st["muc"][0]["id"])
+        _rob(st, chu, nghia, ten, muc=st["muc"][0]["id"])
     return st
 
 
@@ -214,7 +229,7 @@ def _ghi_st(hv: str, ma: str, st: dict | None, them_luot: dict | None = None, nu
             xong: bool = False):
     """MỘT lần đọc–ghi tiến độ: buổi nói chuyện + (lượt + Leitner) + vị trí + mã đã cộng điểm."""
     d = kho.doc_td(hv, ma)
-    if st is not None and d.get("ban") != st["ban"]:
+    if st is not None and d.get("ban") != st["ban"] and (not d.get("ban") or d.get("xong")):   # luật `kho.ghi_loat`: chỉ sang bản khi chưa ghim / đã xong bản cũ
         kho._sang_ban(d, st["ban"])                   # cất năng lực / Leitner của bản cũ như `kho.ghi_loat` (Codex P1 #25)
         d["ban"], d["xong"], d["nut_i"] = st["ban"], False, 0
     if them_luot:
@@ -243,6 +258,11 @@ def cho_app(con: dict, st: dict | None, sp: dict, gt: dict, xh: dict | None = No
         return {"xongKhoa": True, "buoi": {"so": tong, "tong": tong}, "mucTieu": [], "dang": None, "robNoi": None, "diemBuoi": 0,
                 "luotHoi": luot_hoi(con["id"]), "hoiRob": l1_bat()}
     d = _dang(st)
+    if d is None and st["buoi"] >= tong:               # vừa xong buổi cuối: màn chuyển sang Xong khoá, không mở micro nữa
+        rob = next((t for t in reversed(st["tin"]) if t["vai"] == "rob"), None)
+        return {"xongKhoa": True, "buoi": {"so": st["buoi"], "tong": tong}, "mucTieu": [], "dang": None,
+                "robNoi": {"id": rob["id"], "chu": rob["noi_dung"], "nghia": rob.get("nghia") or ""} if rob else None,
+                "diemBuoi": DIEM_MUC_TIEU * len(st["xong"]), "luotHoi": luot_hoi(con["id"]), "hoiRob": l1_bat()}
     rob = next((t for t in reversed(st["tin"]) if t["vai"] == "rob"), None)
     return {"xongKhoa": False, "buoi": {"so": st["buoi"], "tong": tong},
             "mucTieu": [{"id": m["id"], "cau": dien(m["muc_tieu"], ten), "goiY": dien(m["goi_y_trong"], ten) or None,
@@ -270,7 +290,7 @@ def cau_rob(con: dict, tin_id: str) -> str:
     st = kho.doc_td(con["id"], k[0]["ma"]).get("noi_chuyen") if k else None
     for t in (st or {}).get("tin") or []:
         if t["vai"] == "rob" and t["id"] == tin_id:
-            return giong_noi.an_ten(t["noi_dung"], con.get("ten") or "")
+            return giong_noi.an_ten(t.get("doc") or t["noi_dung"], con.get("ten") or "")
     raise giong_noi.LoiGiong("khong_co_bai", "Câu này không còn trong buổi nói chuyện.", 404)
 
 
@@ -300,7 +320,7 @@ def _ngon_ngu(sp: dict, m: dict) -> str:
 
 def he_thong(m: dict, xh: dict, ten: str, ng: str = "en") -> str:
     import hoi_thoai
-    cau = dien(m["muc_tieu"], "Friend")
+    cau = _doc_to(m["muc_tieu"])
     nghia = f" (nghĩa: {m['rob_mo_vi']})" if m["rob_mo_vi"] else ""
     return LUAT.format(bot=xh["bot"], hv=xh["hoc_vien"], cau=cau, nghia=nghia, tieng=hoi_thoai.TEN_TIENG.get(ng, "ngoại ngữ"))
 
@@ -321,11 +341,14 @@ def _hoi_l1(con: dict, m: dict, xh: dict, loi: str, lich_su: list[dict], ng: str
     if kq["loai"] == "can_nguoi_lon":
         return {"loai": kq["loai"], "noi": f"{ca_tinh.hoa(bot)} nghe {hv} rồi. {ca_tinh.hoa(hv)} nói ngay với bố mẹ hoặc thầy cô nhé. Đang nguy hiểm thì gọi 111."}
     noi = kq["noi"]
-    if (ng not in ("ja", "zh", "ko") and hoi_thoai._HAN.search(noi)) or hoi_thoai._lo_luat({**kq, "noi": noi}, he):
+    luat = he.split("\nBé đang học nói câu")[0]          # câu đang học nằm trong prompt và L1 được dặn nhắc lại ⇒ không tính là lộ luật
+    if (ng not in ("ja", "zh", "ko") and hoi_thoai._HAN.search(noi)) or hoi_thoai._lo_luat({**kq, "noi": noi}, luat):
         raise hoi_thoai._SaiDang("lời L1 không dùng được")
-    cau = dien(m["muc_tieu"], "")
+    cau = _doc_to(m["muc_tieu"])
     if ca_tinh.chuan(cau) and ca_tinh.chuan(cau) not in ca_tinh.chuan(noi):
-        noi = f"{noi} {'Now you try:' if ng == 'en' else 'Con nói thử nhé:'} {cau}"
+        moi = f"{'Now you try:' if ng == 'en' else 'Con nói thử nhé:'} {cau}"
+        noi = f"{hoi_thoai._cat(noi, max(40, giong_noi.cau_hinh()['toi_da_chu'] - len(moi) - 1))} {moi}"   # vừa trần đọc to
+    noi = hoi_thoai._cat(noi, giong_noi.cau_hinh()["toi_da_chu"])
     return {"loai": kq["loai"], "noi": noi}
 
 
@@ -395,7 +418,13 @@ def noi(con: dict, body: dict, chu_gd: str = "") -> dict:
     except BaseException:
         _nha_cho(hv, ma, khoa)
         raise
-    return _sau_l1(con, sp, gt, ban, hv, ma, m, loi, c, khoa, xh, ten, ket, noi_rob)
+    try:
+        return _sau_l1(con, sp, gt, ban, hv, ma, m, loi, c, khoa, xh, ten, ket, noi_rob)
+    except BaseException:
+        _nha_cho(hv, ma, khoa)
+        if ket == "hoi_rob":                           # câu trả lời của Rob không tới được bé ⇒ trả lượt hỏi
+            luu_tru.giam(_k_hoi(hv))
+        raise
 
 
 def _nha_cho(hv: str, ma: str, khoa: str):
@@ -473,15 +502,15 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
         khen = _khen(m, ten, len(st["xong"]), xh)
         if ke:
             chu, nghia = _mo(ke, ten)
-            _rob(st, f"{khen} {chu}", nghia, muc=ke["id"])
+            _rob(st, f"{khen} {chu}", nghia, ten, muc=ke["id"])
         else:
             xong_buoi = True
             ds = khuon_buoi.chia_buoi(gt)
             nut_i = ds[st["buoi"] - 1][1] if st["buoi"] - 1 < len(ds) else len(gt["nut"])
             xong_khoa = nut_i >= len(gt["nut"])
-            _rob(st, f"{khen} {dien(gt.get('ket') or '', ten) or 'Great job today!'}" if xong_khoa else f"{khen} Great job today!", "")
+            _rob(st, f"{khen} {gt.get('ket') or 'Great job today!'}" if xong_khoa else f"{khen} Great job today!", "", ten)
     else:
-        if ket != "chua_ro":
+        if ket in ("gan_dung", "lech"):              # hỏi Rob, Rob lỗi, hết lượt hỏi không phải lỗi của bé
             st["sai"][m["id"]] = int(st["sai"].get(m["id"], 0)) + 1
         if ket == "chua_ro":
             vi = "Rob chưa nghe rõ, con nói lại nhé."
@@ -489,7 +518,7 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
         elif ket == "hoi_rob":
             _rob(st, noi_rob, "", muc=m["id"], ai=True)
         else:                                          # gan_dung, lech (L1 tắt), het_luot_hoi, rob_loi ⇒ câu soạn sẵn
-            _rob(st, _gan_dung(m, ten, _ngon_ngu(sp, m)), "", muc=m["id"])
+            _rob(st, _gan_dung(m, ten, _ngon_ngu(sp, m)), "", ten, muc=m["id"])
     rob = st["tin"][-1]
     kq = {"ket": ket, "robNoi": {"id": rob["id"], "chu": rob["noi_dung"], "nghia": rob.get("nghia") or ""},
           "mucXong": m["id"] if ket == "dung" else None, "diemCong": diem, "xongBuoi": xong_buoi, "xongKhoa": xong_khoa,

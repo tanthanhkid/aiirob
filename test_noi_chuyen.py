@@ -236,7 +236,7 @@ def test_doc_duoc_muc_tieu_buoi_dang_dict_cua_245(monkeypatch):
     """#245 (`khuon_buoi.muc_tieu_buoi`) trả {buoi, muc_tieu}; bản dự phòng trả list — cả hai đều đọc được."""
     import khuon_buoi
     ds = NC._muc_tam(GT, 4, [])
-    monkeypatch.setattr(khuon_buoi, "muc_tieu_buoi", lambda gt, nut_i, den_han: {"buoi": {"so": 2}, "muc_tieu": ds}, raising=False)
+    monkeypatch.setattr(khuon_buoi, "muc_tieu_buoi", lambda gt, nut_i, den_han, i_on=None: {"buoi": {"so": 2}, "muc_tieu": ds}, raising=False)
     m = NC.muc_tieu(GT, 4, [])
     assert [x["id"] for x in m] == ["b1-1~on", "b2-1", "b2-2", "b2-3", "b2-4"] and m[0]["on"] and m[0]["id_goc"] == "b1-1"
 
@@ -283,3 +283,24 @@ def test_loi_la_khi_cho_l1_nha_cho_ngay(ung_dung, monkeypatch):
         with pytest.raises(TypeError):
             a.noi("Rob ơi con hỏi cái này")
         assert kho.doc_td(a.id, "EN-BE")["noi_chuyen"]["cho"] is None
+
+
+def test_o_bien_man_hinh_ten_that_giong_doc_vi_du(ung_dung, monkeypatch):
+    """#245: tên thật chỉ hiện trên màn; câu đọc to (TTS) dùng ví dụ trung tính; chấm khớp ô biến."""
+    monkeypatch.setenv("GIONG_NOI_BAT", "1")
+    doc = []
+    monkeypatch.setattr(gn, "_goi_tts", lambda chu: doc.append(chu) or b"ID3" + b"\0" * 99)
+    gt = {"ten": "Bé", "nut": [{"id": "t1", "bot": "Nói tên", "muc_tieu": "I'm {ten}. I'm {so} years old.", "chap_nhan": [],
+                                "rob_mo": "Hi! I'm Rob. Say: I'm {ten}.", "rob_mo_vi": "Con nói tên nha", "khen": ["Great, {ten}!"]},
+                               {"id": "t2", "bot": "Nói mẹ", "muc_tieu": MOM, "chap_nhan": []}]}
+    kho.ghi_sp({"ma": "EN-OB", "ten": "Tiếng Anh cho bé", "master_prompt": "Bé.", "giaotrinh": gt})
+    kho.xuat_ban("EN-OB")
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        assert c.post(f"/api/m/con/{a.id}/khoa", json={"ma": "EN-OB"}, headers=_h(a.tok)).status_code == 200
+        s = a.st()
+        assert s["robNoi"]["chu"] == "Hi! I'm Rob. Say: I'm Na."
+        c.post("/api/m/giong/doc", json={"conId": a.id, "nguon": "noi_chuyen", "tinId": s["robNoi"]["id"]}, headers=_h(a.tok))
+        assert doc == ["Hi! I'm Rob. Say: I'm con."] or doc == ["Hi! I'm Rob. Say: I'm Na."]
+        r = a.noi("I'm Na. I'm 8 years old.").json()
+        assert r["ket"] == "dung" and r["robNoi"]["chu"].startswith("Great, Na!")

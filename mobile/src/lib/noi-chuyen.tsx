@@ -53,10 +53,11 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
   const nhip = useRef<ReturnType<typeof setInterval> | null>(null);
   const the = useRef(0);                              // tăng mỗi lần dừng/chạm ⇒ việc bất đồng bộ cũ tự bỏ
   const stRef = useRef<NoiChuyen | null>(null);
-  const khongDo = useRef(false);
+  const khongDo = useRef(false);                     // máy không báo mức âm ⇒ không tự mở micro lại sau lượt không nghe rõ (khỏi lặp tốn lượt)
   const xinQuyen = useRef(false);                    // hộp xin quyền micro đang mở (iOS chuyển app sang «inactive» ⇒ không coi là chạy nền)
   const khongRo = useRef(0);                         // số lượt «chưa nghe rõ» liền nhau — 3 lượt (TV, quạt ồn) ⇒ tạm dừng, khỏi đốt lượt nghe
-  const henPhat = useRef<ReturnType<typeof setTimeout>[]>([]);                     // máy không báo mức âm ⇒ không tự mở micro lại sau lượt không nghe rõ (khỏi lặp tốn lượt)
+  const sauRob = useRef<"nghe" | "nghi" | "xong">("nghe");   // Rob nói xong câu này thì làm gì — chạm Rob / tạm dừng giữa lời kết không mở micro
+  const henPhat = useRef<ReturnType<typeof setTimeout>[]>([]);   // hẹn giờ dự phòng khi tiếng Rob không phát được
   stRef.current = st;
 
   const tai = useCallback(async () => {
@@ -80,7 +81,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     tatNhip();
     imRob();
     if (phaRef.current === "nghe") await dungGhi();
-    if (phaRef.current !== "xong") datPha("nghi");
+    if (phaRef.current !== "xong") datPha(sauRob.current === "xong" ? "xong" : "nghi");
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -116,7 +117,8 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
       if (typeof m !== "number") khongDo.current = true;
       if (typeof m === "number") {
         if (bay - dau < 300) mauNen.push(m);
-        else if (nen === null) nen = mauNen.length ? Math.min(...mauNen) : -60;
+        // bé nói ngay khi micro mở thì 300 ms đầu là tiếng nói, không phải nền ⇒ kẹp nền ≤ -40 dB (ngưỡng tối đa -28 dB)
+        else if (nen === null) nen = Math.min(mauNen.length ? Math.min(...mauNen) : -60, -40);
         const nguong = nen === null ? NGUONG_TUYET_DOI : Math.max(NGUONG_TUYET_DOI, nen + TREN_NEN);   // phòng ồn ⇒ ngưỡng lên theo nền
         if (m > nguong) {
           imTu = 0;
@@ -161,10 +163,13 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
       try { r = await goi<LuotNoi>(`con/${conId}/hoc/noi-chuyen`, body); }
       catch (e) { if (lan || !(e instanceof LoiApi && e.ma === "mat_mang")) throw e; }
     }
-    if (!r || t !== the.current || !song.current) return;
-    setLuot(r);
+    if (!r || !song.current) return;
+    setLuot(r);                                       // máy chủ đã lưu lượt này ⇒ luôn cập nhật, kể cả khi bé vừa bấm tạm dừng
     setSt(r.noiChuyen);
+    stRef.current = r.noiChuyen;
     setLoi(null);
+    if (r.xongBuoi || r.xongKhoa) sauRob.current = "xong";
+    if (t !== the.current) { if (sauRob.current === "xong") datPha("xong"); return; }
     khongRo.current = r.ket === "chua_ro" ? khongRo.current + 1 : 0;
     const dungLai = r.ket === "chua_ro" && (khongDo.current || khongRo.current >= 3);
     if (dungLai) khongRo.current = 0;
@@ -184,6 +189,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
 
   // ---------------------------------------------------------------- Rob nói: TTS cache, đọc xong tự mở micro
   const robNoi = async (rn: RobNoi | null, t: number, sau: "nghe" | "nghi" | "xong" = "nghe") => {
+    sauRob.current = sau;
     const tiep = () => {
       if (t !== the.current) return;
       if (sau !== "nghe") datPha(sau);
@@ -216,6 +222,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     await dung();
     dungDoc();
     const t = the.current;
+    if (sauRob.current === "xong") { datPha("xong"); return; }
     const s = stRef.current ?? (await tai());
     if (!s || s.xongKhoa || t !== the.current) return;
     await robNoi(s.robNoi, t);
@@ -226,6 +233,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     if (phaRef.current !== "rob") return;
     the.current += 1;
     imRob();
+    if (sauRob.current !== "nghe") { datPha(sauRob.current); return; }   // lời kết buổi / lượt cuối: chạm Rob chỉ để Rob im
     const t = the.current;
     nghe(t).catch(() => { if (t === the.current) datPha("nghi"); });
   };
