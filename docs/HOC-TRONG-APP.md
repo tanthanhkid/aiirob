@@ -92,6 +92,9 @@ Nói theo lượt, rảnh tay như app AIVE: Rob đọc câu soạn sẵn (TTS c
 - **Mục tiêu buổi**: `khuon_buoi.muc_tieu_buoi` (#245, mục ôn đứng đầu); chưa có thì `noi_chuyen._muc_tam`. Danh sách CHỐT lúc mở buổi, lưu `td.noi_chuyen`.
 - **Lưu ngay** mỗi lượt trong `td.noi_chuyen` (+ lượt `cach:"app-noi-chuyen"` + Leitner khi đúng) trước khi trả app; gửi lại cùng `khoa` trả kết quả cũ.
 - **Xong buổi**: không +50; `nut_i` sang buổi sau, báo AiiGrow `<khoá>:buoi-<số>` như đường cũ. Bản chữ buổi vừa xong nằm lại tới khi mở buổi kế.
+- **Màn** (#250, `mobile/src/app/(app)/tre/[id]/noi-chuyen.tsx`, thiết kế bàn aiirob-figma «Con học hằng ngày»): Vào buổi (danh sách mục tiêu) → 2–4 ô mục tiêu
+  (máy < 360 hoặc nhãn dài ⇒ 2 cột, chữ xuống dòng không cắt) + bong bóng chat + đúng 3 nút Gợi ý · Mic · Kết thúc (mic tím = Rob nói, xanh = nghe, xám = tạm dừng).
+  «Gõ câu trả lời» gửi cùng `POST noi-chuyen` như khi nói (`datGo`: Rob đọc xong không mở micro). Không đồng hồ, không emoji, chữ 12/14/16/20/24. Thử: `test_man_noi_chuyen.py`.
 - **Env**: `NOI_CHUYEN_HOI_NGAY` lượt hỏi Rob (L1) / con / ngày — mặc định 20 trên production, 999 ở preview / máy dev. L1 bật theo `HOI_THOAI_BAT` + `AIVE_API_KEY`
   (không kiểm Premium ở đây). Thử: `.venv/bin/python -m pytest test_noi_chuyen.py`.
 

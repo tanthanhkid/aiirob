@@ -1,4 +1,4 @@
-// Nói chuyện với Rob — PHẦN CHẠY (#246, máy chủ noi_chuyen.py). Màn hình đẹp làm ở #250; đây là vòng lượt rảnh tay giống app AIVE:
+// Nói chuyện với Rob — PHẦN CHẠY (#246, máy chủ noi_chuyen.py). Màn hình ở tre/[id]/noi-chuyen.tsx (#250); đây là vòng lượt rảnh tay giống app AIVE:
 //   Rob nói (TTS câu soạn sẵn, lấy cache) → app tự mở micro nghe → bé ngừng nói ~1 giây thì tự dừng, gửi chữ máy nghe (STT) → máy chủ chấm,
 //   LƯU TIẾN ĐỘ NGAY rồi trả câu Rob kế → Rob nói … Bé chạm vào Rob khi Rob đang nói ⇒ Rob im ngay, chuyển sang nghe.
 // Không ghi âm lại: tệp ghi tạm của máy chỉ dùng để gửi nghe một lần (máy chủ chỉ giữ chữ). Nói chen bằng giọng để bản sau.
@@ -58,6 +58,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
   const khongRo = useRef(0);                         // số lượt «chưa nghe rõ» liền nhau — 3 lượt (TV, quạt ồn) ⇒ tạm dừng, khỏi đốt lượt nghe
   const sauRob = useRef<"nghe" | "nghi" | "xong">("nghe");   // Rob nói xong câu này thì làm gì — chạm Rob / tạm dừng giữa lời kết không mở micro
   const henPhat = useRef<ReturnType<typeof setTimeout>[]>([]);   // hẹn giờ dự phòng khi tiếng Rob không phát được
+  const go = useRef(false);                          // chế độ gõ câu trả lời (#250, máy không có micro): Rob nói xong không mở micro
   stRef.current = st;
 
   const tai = useCallback(async () => {
@@ -193,6 +194,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     const tiep = () => {
       if (t !== the.current) return;
       if (sau !== "nghe") datPha(sau);
+      else if (go.current) datPha("nghi");
       else nghe(t).catch(() => { if (t === the.current) datPha("nghi"); });
     };
     if (!rn || !coGiong) { tiep(); return; }
@@ -233,10 +235,13 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     if (phaRef.current !== "rob") return;
     the.current += 1;
     imRob();
-    if (sauRob.current !== "nghe") { datPha(sauRob.current); return; }   // lời kết buổi / lượt cuối: chạm Rob chỉ để Rob im
+    if (sauRob.current !== "nghe" || go.current) { datPha(sauRob.current === "xong" ? "xong" : "nghi"); return; }   // lời kết / chế độ gõ: chạm Rob chỉ để Rob im
     const t = the.current;
     nghe(t).catch(() => { if (t === the.current) datPha("nghi"); });
   };
 
-  return { st, pha, luot, loi, beNoi, batDau, chamRob, dung, guiChu: (chu: string) => { const t = the.current; return guiChu(chu, t).catch((e) => baoLoiLuot(e, t)); }, tai };
+  /** Bật/tắt chế độ gõ (#250). Bật ⇒ tắt micro đang nghe; Rob vẫn đọc câu trả lời nhưng đọc xong chờ bé gõ. */
+  const datGo = useCallback(async (v: boolean) => { go.current = v; if (v && phaRef.current === "nghe") await dung(); }, [dung]);
+
+  return { st, pha, luot, loi, beNoi, batDau, chamRob, dung, datGo, guiChu: (chu: string) => { const t = the.current; return guiChu(chu, t).catch((e) => baoLoiLuot(e, t)); }, tai };
 }
