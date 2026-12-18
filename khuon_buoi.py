@@ -259,3 +259,59 @@ def vi_tri_goc(gt_buoi: dict, da_qua: set[int]) -> int:
 def id_ghi(nut: dict) -> str:
     """Id ghi vào lượt / Leitner: id gốc với bản sao, id riêng với nút tổng hợp."""
     return nut.get("_id_goc") or nut["id"]
+
+
+# ---------------------------------------------------------------- #245: mục tiêu của buổi cho chế độ NÓI CHUYỆN VỚI ROB
+
+def chon_on(gt: dict, k: int, den_han: list[str] | None = None) -> int | None:
+    """Chỉ số GỐC của câu ôn cho buổi `k` (0-based); buổi đầu (k = 0) hoặc giáo trình soạn sẵn khuôn → None.
+
+    Thứ tự: (1) `on_tu` khai ở một câu mới của buổi (người soạn chọn ở /admin) và trỏ vào câu của buổi TRƯỚC đó;
+    (2) câu đến hạn ôn theo Leitner (`kho.den_han_on`) trong buổi liền trước; (3) đến hạn trong các buổi trước nữa;
+    (4) câu đầu của buổi liền trước. Luôn đúng MỘT câu cho mọi buổi ≥ 2."""
+    ds = chia_buoi(gt)
+    if k <= 0 or k >= len(ds) or co_khuon_san(gt):
+        return None
+    nut = gt.get("nut") or []
+    a, b = ds[k]
+    chi_so = {x["id"]: i for i, x in enumerate(nut)}
+    for x in nut[a:b]:
+        i = chi_so.get((x.get("on_tu") or "").strip()) if isinstance(x.get("on_tu"), str) else None
+        if i is not None and i < a:
+            return i
+    pa, pb = ds[k - 1]
+    han = [chi_so[h] for h in den_han or [] if h in chi_so]
+    for i in han:
+        if pa <= i < pb:
+            return i
+    for i in han:
+        if i < pa:
+            return i
+    return pa
+
+
+def muc_tieu_buoi(gt: dict, nut_i: int, den_han: list[str] | None = None) -> dict:
+    """Giáo trình gốc + vị trí đang học → {buoi, muc_tieu}: danh sách mục tiêu của buổi cho chế độ nói chuyện.
+
+    Buổi ≥ 2: câu ôn (`chon_on`) đứng ĐẦU, id `<id gốc>~on`, `_vai` «on», `_on_buoi` = số buổi (1-based) của câu gốc; rồi các
+    câu mới của buổi (`chia_buoi`, id gốc, `_vai` «moi»). Ghi lượt/Leitner theo `id_ghi` như khuôn 8 giai đoạn — cùng schema nút,
+    nên `mcp_hoc.cham` chấm được thẳng. KHÔNG thay `dung_buoi` (đường MCP/ChatGPT và trang học cũ vẫn dùng nó)."""
+    nut = gt.get("nut") or []
+    ds = chia_buoi(gt)
+    if not ds:
+        return {"buoi": {"so": 0, "tong": 0, "tu": 0, "den": 0, "het_khoa": True}, "muc_tieu": []}
+    k = buoi_cua(gt, max(0, nut_i))
+    a, b = ds[k]
+    info = {"so": k + 1, "tong": len(ds), "tu": a, "den": b, "het_khoa": b >= len(nut)}
+    out = []
+    i_on = chon_on(gt, k, den_han)
+    if i_on is not None:
+        p = nut[i_on]
+        x = _ban_sao(p, i_on, "on", "S3", p.get("bot") or "")
+        x["_on_buoi"] = buoi_cua(gt, i_on) + 1
+        out.append(x)
+    for j, p in enumerate(nut[a:b]):
+        x = copy.deepcopy(p)
+        x.update({"_vai": "moi", "_goc": a + j, "_id_goc": p["id"]})
+        out.append(x)
+    return {"buoi": info, "muc_tieu": out}

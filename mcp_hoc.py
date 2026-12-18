@@ -49,6 +49,7 @@ import dao_dien
 import ca_tinh
 import goi_prompt
 import ngay_hoc
+import o_bien
 import kho
 import khuon_buoi
 import kien_thuc
@@ -168,6 +169,13 @@ def cham(noi: str, nut: dict) -> dict:
     c = ca_tinh.chuan(noi or "")
     diem = 0.0
     for mau in [nut.get("muc_tieu", ""), *(nut.get("chap_nhan") or [])]:
+        if o_bien.co_bien(mau):                  # #245: «I'm {ten}. I'm {so} years old.» — ô biến khớp mọi tên / số 1–20
+            if o_bien.khop(c, mau):
+                return {"ket_qua": "dung", "diem": 1.0, "gan_dung": False}
+            m = " ".join(ca_tinh.chuan(o_bien.bo_bien(mau)).split())
+            if m:
+                diem = max(diem, difflib.SequenceMatcher(None, " ".join(c.split()), m).ratio())
+            continue
         m = ca_tinh.chuan(mau)
         if not m:
             continue

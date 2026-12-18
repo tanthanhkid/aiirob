@@ -90,3 +90,26 @@ khuon_buoi.TEN_GD                                          # tên hiển thị S
 
 - Không viết chữ «ChatGPT» vào chữ người dùng nhìn thấy trên web (luật chủ sản phẩm). Code/comment/tên tool giữ nguyên.
 - Chạy `.venv/bin/python -m pytest -q` phải xanh trước khi báo xong. Không commit, không deploy (người điều phối làm).
+
+## Chế độ nói chuyện với Rob — trường giáo trình mới (#245, 18/12/2026)
+
+Mở rộng giáo trình hiện có, KHÔNG làm cấu trúc song song: buổi vẫn do `khuon_buoi.chia_buoi` cắt (soạn 3 câu mới/buổi bằng
+`chu_de` thì buổi ≥ 2 có đúng 4 mục tiêu: 1 ôn + 3 mới). Mọi trường mới TUỲ CHỌN; đường MCP/ChatGPT, `dung_buoi` và Leitner không đọc chúng.
+
+| Trường nút | Kiểu | Dùng cho |
+|---|---|---|
+| `rob_mo` / `rob_mo_vi` | chuỗi | câu Rob hỏi để mở mục tiêu + dịch tiếng Việt (phụ đề) |
+| `goi_y_trong` | chuỗi | gợi ý có chỗ trống `This is my ___.` |
+| `khen` | danh sách chuỗi | câu khen, Rob chọn ngẫu nhiên (được dùng `{ten}`) |
+| `gan_dung` | chuỗi | câu «gần đúng» soạn sẵn |
+| `ba_me_thu` | chuỗi | gợi ý «Ba Mẹ ở nhà thử» |
+| `on_tu` | id câu | mục tiêu ôn của buổi chứa câu này (phải là câu buổi trước); trống = tự chọn |
+
+- **Ô biến** trong `muc_tieu`/`chap_nhan`: `{ten}` khớp 1–3 từ chữ cái bất kỳ, `{so}` khớp 1–20 bằng số hoặc chữ (8 / eight).
+  Chấm ở `mcp_hoc.cham` (qua `o_bien.khop`) — cả đường app lẫn ChatGPT. Ô lạ `{abc}` bị `soan.kiem` chặn. App hiện câu mẫu
+  đã thay tên (`o_bien.dien`); hồ sơ con chưa có tuổi nên `{so}` hiện «___».
+- **1 mục tiêu ôn mỗi buổi ≥ 2** (`khuon_buoi.chon_on`): `on_tu` của người soạn → câu đến hạn Leitner trong buổi liền trước →
+  đến hạn ở buổi xa hơn → câu đầu buổi liền trước. `khuon_buoi.muc_tieu_buoi` đặt câu ôn ĐẦU buổi, id `<id>~on` (ghi lượt theo `id_ghi`).
+- **API**: `GET /api/m/con/:id/hoc` thêm `mucTieuBuoi {buoi, mucTieu[]}` (mỗi mục: `id`, `idGoc`, `laOn`, `onBuoi`, `mauCau`,
+  `mauCauHien`, `robMo`, `robMoVi`, `goiYTrong`, `khenMau`, `ganDungMau`, `baMeThu`, `coBien`); `buoc` (bài nói) có cùng các trường.
+- /admin: khung viền tím «Mới · cho chế độ nói chuyện với Rob» trong từng câu; để trống trường mới thì không thêm khoá rỗng.
