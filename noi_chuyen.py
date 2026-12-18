@@ -29,6 +29,7 @@ import os
 import random
 import re
 import secrets
+import time
 
 import httpx
 
@@ -44,6 +45,7 @@ TOI_DA_VAO = 300
 TOI_DA_TIN = 200                 # bản chữ một buổi (~10 phút) — đủ cho nhận xét #251
 TOI_DA_KQ = 8                    # số kết quả gần nhất giữ theo `khoa` (gửi lại cùng mã không chấm hai lần)
 TOI_DA_CONG = 2000
+HAN_CHO = 60                     # giây giữ chỗ một lượt đang chờ L1 (> 2 × timeout); quá thì coi như hàm đã chết
 _KHOA = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
 KHONG_RO = "Sorry, can you say it again?"
 log = logging.getLogger("noi_chuyen")
@@ -94,7 +96,7 @@ def dien(s: str, ten: str) -> str:
     """Thay ô biến của giáo trình (#245) để HIỆN / ĐỌC: `{ten}` → tên gọi của con (đọc thì `giong_noi.an_ten` đổi tiếp thành «con»)."""
     try:
         import o_bien
-        return o_bien.dien(s, ten, None)
+        return o_bien.dien(s, ten, "")
     except (ImportError, AttributeError, TypeError):
         return s.replace("{ten}", ten or "friend").replace("{so}", "…")
 
@@ -124,10 +126,11 @@ def _muc_tam(gt: dict, nut_i: int, den_han: list[str]) -> list[dict]:
 
 def muc_tieu(gt: dict, nut_i: int, den_han: list[str]) -> list[dict]:
     f = getattr(khuon_buoi, "muc_tieu_buoi", None)
-    ds = f(gt, nut_i, den_han) if f else _muc_tam(gt, nut_i, den_han)
+    r = f(gt, nut_i, den_han) if f else _muc_tam(gt, nut_i, den_han)
+    ds = r.get("muc_tieu") or [] if isinstance(r, dict) else r      # #245 trả {buoi, muc_tieu}
     out = []
     for x in ds:
-        out.append({"id": x["id"], "id_goc": _id(x), "on": x.get("_vai") == "on", "goc": x.get("_goc"),
+        out.append({"id": x["id"], "id_goc": _id(x), "on": x.get("_vai") == "on", "goc": x.get("_goc"), "on_buoi": x.get("_on_buoi"),
                     "muc_tieu": x.get("muc_tieu") or "", "chap_nhan": list(x.get("chap_nhan") or []), "bot": x.get("bot") or "",
                     "tinh_huong": x.get("tinh_huong") or "", "rob_mo": _chu(x, "rob_mo"), "rob_mo_vi": _chu(x, "rob_mo_vi"),
                     "goi_y_trong": _chu(x, "goi_y_trong"), "khen": _ds(x, "khen"), "gan_dung": _chu(x, "gan_dung"),
@@ -362,10 +365,14 @@ def noi(con: dict, body: dict, chu_gd: str = "") -> dict:
             raise LoiNoiChuyen("xong_buoi", "Buổi này xong rồi.", 409)
         if isinstance(body.get("mucTieu"), str) and body["mucTieu"] and body["mucTieu"] != m["id"]:
             raise LoiNoiChuyen("lech_buoc", "Mục tiêu này đã qua rồi — mở lại để học tiếp nhé.", 409)
+        if st.get("cho") and st["cho"].get("het", 0) > time.time():
+            raise LoiNoiChuyen("dang_tra_loi", "Rob đang nghĩ câu trả lời, chờ một chút nhé.", 409)
         loai, c = _phan_loai(loi, m)
         if loai != "lech":
             return _ghi_luot(con, sp, gt, st, m, loi, loai, c, khoa, xh, ten)
         lich_su = list(st["tin"])
+        st["cho"] = {"khoa": khoa, "het": time.time() + HAN_CHO}     # giữ chỗ trong lúc chờ L1 (gửi lại / lượt khác ⇒ 409, không gọi L1 hai lần)
+        _ghi_st(hv, ma, st)
 
     # lệch kịch bản / hỏi tiếng Việt ⇒ L1 (ngoài khoá tệp: L1 có thể mất vài giây)
     ket, noi_rob, giu = "het_luot_hoi", "", []
@@ -397,8 +404,9 @@ def noi(con: dict, body: dict, chu_gd: str = "") -> dict:
         if isinstance(cu, dict) and khoa in (cu.get("kq") or {}):
             return _lai(con, cu, sp, gt, khoa)
         st = _st(con, sp, gt, ban, td)
-        if st is None or _dang(st) is None or _dang(st)["id"] != m["id"]:
+        if st is None or _dang(st) is None or _dang(st)["id"] != m["id"] or (st.get("cho") or {}).get("khoa") != khoa:
             raise LoiNoiChuyen("lech_buoc", "Mục tiêu này đã qua rồi — mở lại để học tiếp nhé.", 409)
+        st["cho"] = None
         return _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob)
 
 

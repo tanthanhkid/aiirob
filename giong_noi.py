@@ -86,8 +86,8 @@ def cau_hinh() -> dict:
     return {"goc": (os.environ.get("AIVE_BASE_URL") or GOC_MAC_DINH).rstrip("/"),
             "toi_da_chu": _so("GIONG_NOI_TOI_DA_CHU", 300),
             "doc_ngay": _so("GIONG_NOI_DOC_NGAY", 200), "nghe_ngay": _so("GIONG_NOI_NGHE_NGAY", 400),
-            "doc_ip": _so("GIONG_NOI_DOC_IP_NGAY", 3000), "nghe_ip": _so("GIONG_NOI_NGHE_IP_NGAY", 1000),
-            "doc_tong": _so("GIONG_NOI_DOC_TONG_NGAY", 3000), "nghe_tong": _so("GIONG_NOI_NGHE_TONG_NGAY", 2000)}
+            "doc_ip": _so("GIONG_NOI_DOC_IP_NGAY", 3000), "nghe_ip": _so("GIONG_NOI_NGHE_IP_NGAY", 3000),
+            "doc_tong": _so("GIONG_NOI_DOC_TONG_NGAY", 3000), "nghe_tong": _so("GIONG_NOI_NGHE_TONG_NGAY", 20000)}
 
 
 def _kiem_bat():

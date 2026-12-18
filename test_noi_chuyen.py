@@ -230,3 +230,28 @@ def test_chi_luu_chu_khong_luu_am(ung_dung, monkeypatch):
 def test_gong_nghe_nang_tran_cho_buoi_10_phut(monkeypatch):
     monkeypatch.delenv("GIONG_NOI_NGHE_NGAY", raising=False)
     assert gn.cau_hinh()["nghe_ngay"] >= 400
+
+
+def test_doc_duoc_muc_tieu_buoi_dang_dict_cua_245(monkeypatch):
+    """#245 (`khuon_buoi.muc_tieu_buoi`) trả {buoi, muc_tieu}; bản dự phòng trả list — cả hai đều đọc được."""
+    import khuon_buoi
+    ds = NC._muc_tam(GT, 4, [])
+    monkeypatch.setattr(khuon_buoi, "muc_tieu_buoi", lambda gt, nut_i, den_han: {"buoi": {"so": 2}, "muc_tieu": ds}, raising=False)
+    m = NC.muc_tieu(GT, 4, [])
+    assert [x["id"] for x in m] == ["b1-1~on", "b2-1", "b2-2", "b2-3", "b2-4"] and m[0]["on"] and m[0]["id_goc"] == "b1-1"
+
+
+def test_luot_dang_cho_l1_thi_luot_khac_409_khong_goi_l1_hai_lan(ung_dung, monkeypatch):
+    goi = _l1(monkeypatch)
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        a.st()
+        d = kho.doc_td(a.id, "EN-BE")
+        d["noi_chuyen"]["cho"] = {"khoa": "khoa-khac-123", "het": 9e12}       # lượt khác đang chờ L1
+        kho._ghi_json(kho._p_td(a.id, "EN-BE"), d)
+        r = a.noi("Rob ơi con hỏi cái này")
+        assert (r.status_code, r.json()["error"]) == (409, "dang_tra_loi") and not goi
+        d["noi_chuyen"]["cho"]["het"] = 0                                        # chỗ giữ đã hết hạn (hàm chết) ⇒ đi tiếp
+        kho._ghi_json(kho._p_td(a.id, "EN-BE"), d)
+        r = a.noi("Rob ơi con hỏi cái này").json()
+        assert r["ket"] == "hoi_rob" and len(goi) == 1 and kho.doc_td(a.id, "EN-BE")["noi_chuyen"]["cho"] is None

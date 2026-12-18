@@ -306,7 +306,7 @@ def _hoc_hoi_thoai(ai: dict, id_: str, b: dict) -> dict:
 def _hoc_noi_chuyen(ai: dict, id_: str, b: dict | None) -> dict:
     """Nói chuyện với Rob (noi_chuyen.py, #246): GET trạng thái buổi / POST một lượt nói. Mọi gói dùng được; hết hạn gói thì chặn như trang học."""
     import noi_chuyen
-    con = _con_cua(id_, ghi=b is not None)
+    con = _con_cua(id_, ghi=True)                  # GET cũng ghi (chốt danh sách mục tiêu lúc mở buổi)
     if _het_han(id_):
         raise Loi("het_han", "Gói học đã hết hạn — tiến độ vẫn giữ nguyên. Xem gói ở mục Cài đặt.", 402)
     try:

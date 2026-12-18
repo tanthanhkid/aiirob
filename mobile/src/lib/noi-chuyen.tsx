@@ -53,6 +53,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
   const nhip = useRef<ReturnType<typeof setInterval> | null>(null);
   const the = useRef(0);                              // tăng mỗi lần dừng/chạm ⇒ việc bất đồng bộ cũ tự bỏ
   const stRef = useRef<NoiChuyen | null>(null);
+  const khongDo = useRef(false);                     // máy không báo mức âm ⇒ không tự mở micro lại sau lượt không nghe rõ (khỏi lặp tốn lượt)
   stRef.current = st;
 
   const tai = useCallback(async () => {
@@ -103,10 +104,11 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
       if (t !== the.current) { tatNhip(); return; }
       const bay = Date.now();
       const m = ghi.getStatus().metering;
+      if (typeof m !== "number") khongDo.current = true;
       if (typeof m === "number") {
         if (bay - dau < 300) mauNen.push(m);
         else if (nen === null) nen = mauNen.length ? Math.min(...mauNen) : -60;
-        const nguong = nen === null ? NGUONG_TUYET_DOI : Math.min(NGUONG_TUYET_DOI, nen + TREN_NEN);
+        const nguong = nen === null ? NGUONG_TUYET_DOI : Math.max(NGUONG_TUYET_DOI, nen + TREN_NEN);   // phòng ồn ⇒ ngưỡng lên theo nền
         if (m > nguong) {
           imTu = 0;
           if (!toTu) toTu = bay;
@@ -135,7 +137,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
       if (t !== the.current) return;
       await guiChu(chu, t);
     } catch (e) {
-      if (t === the.current) { datPha("nghi"); setLoi(e instanceof LoiApi ? e.message : "Rob chưa nghe được, thử lại nhé."); }
+      await baoLoiLuot(e, t);
     }
   };
 
@@ -154,12 +156,27 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     setLuot(r);
     setSt(r.noiChuyen);
     setLoi(null);
-    await robNoi(r.robNoi, t, r.xongBuoi || r.xongKhoa);
+    await robNoi(r.robNoi, t, r.xongBuoi || r.xongKhoa ? "xong" : khongDo.current && r.ket === "chua_ro" ? "nghi" : "nghe");
+  };
+
+  /** Lỗi lượt: bước đã đổi (máy khác, trang học thường, buổi vừa xong) ⇒ tải lại trạng thái, lần bấm sau không gửi mục tiêu cũ. */
+  const baoLoiLuot = async (e: unknown, t: number) => {
+    if (t !== the.current) return;
+    datPha("nghi");
+    setLoi(e instanceof LoiApi ? e.message : "Rob chưa nghe được, thử lại nhé.");
+    if (e instanceof LoiApi && ["lech_buoc", "xong_buoi", "xong_khoa", "dang_tra_loi"].includes(e.ma)) {
+      const s = await tai();
+      if (s) setLoi(null);
+    }
   };
 
   // ---------------------------------------------------------------- Rob nói: TTS cache, đọc xong tự mở micro
-  const robNoi = async (rn: RobNoi | null, t: number, cuoi = false) => {
-    const tiep = () => { if (t !== the.current) return; if (cuoi) datPha("xong"); else nghe(t).catch(() => { if (t === the.current) datPha("nghi"); }); };
+  const robNoi = async (rn: RobNoi | null, t: number, sau: "nghe" | "nghi" | "xong" = "nghe") => {
+    const tiep = () => {
+      if (t !== the.current) return;
+      if (sau !== "nghe") datPha(sau);
+      else nghe(t).catch(() => { if (t === the.current) datPha("nghi"); });
+    };
     if (!rn || !coGiong) { tiep(); return; }
     datPha("rob");
     try {
@@ -197,5 +214,5 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     nghe(t).catch(() => { if (t === the.current) datPha("nghi"); });
   };
 
-  return { st, pha, luot, loi, beNoi, batDau, chamRob, dung, guiChu: (chu: string) => guiChu(chu).catch((e) => setLoi(e instanceof LoiApi ? e.message : "Chưa gửi được.")), tai };
+  return { st, pha, luot, loi, beNoi, batDau, chamRob, dung, guiChu: (chu: string) => { const t = the.current; return guiChu(chu, t).catch((e) => baoLoiLuot(e, t)); }, tai };
 }
