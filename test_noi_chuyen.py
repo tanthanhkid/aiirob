@@ -255,3 +255,31 @@ def test_luot_dang_cho_l1_thi_luot_khac_409_khong_goi_l1_hai_lan(ung_dung, monke
         kho._ghi_json(kho._p_td(a.id, "EN-BE"), d)
         r = a.noi("Rob ơi con hỏi cái này").json()
         assert r["ket"] == "hoi_rob" and len(goi) == 1 and kho.doc_td(a.id, "EN-BE")["noi_chuyen"]["cho"] is None
+
+
+def test_hoc_lai_sau_khi_xong_buoi_khong_ket(ung_dung, monkeypatch, aiigrow):
+    _l1(monkeypatch)
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        for cau in ("Hi Rob!", "This is my mother.", "This is my dad.", "I love my family."):
+            a.noi(cau)
+        assert c.post(f"/api/m/con/{a.id}/hoc/tra-loi", json={"hocLai": True}, headers=_h(a.tok)).status_code == 200
+        s = a.st()
+        assert s["buoi"]["so"] == 1 and s["dang"] == "b1-1" and not any(m["xong"] for m in s["mucTieu"])
+        assert a.noi("Hello Rob").json()["ket"] == "dung"
+
+
+def test_trang_hoc_bao_co_noi_chuyen(ung_dung):
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        assert c.get(f"/api/m/con/{a.id}/hoc", headers=_h(a.tok)).json()["noiChuyen"] is True
+
+
+def test_loi_la_khi_cho_l1_nha_cho_ngay(ung_dung, monkeypatch):
+    _l1(monkeypatch, TypeError("lạ"))
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        a.st()
+        with pytest.raises(TypeError):
+            a.noi("Rob ơi con hỏi cái này")
+        assert kho.doc_td(a.id, "EN-BE")["noi_chuyen"]["cho"] is None

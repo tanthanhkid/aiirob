@@ -53,7 +53,10 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
   const nhip = useRef<ReturnType<typeof setInterval> | null>(null);
   const the = useRef(0);                              // tăng mỗi lần dừng/chạm ⇒ việc bất đồng bộ cũ tự bỏ
   const stRef = useRef<NoiChuyen | null>(null);
-  const khongDo = useRef(false);                     // máy không báo mức âm ⇒ không tự mở micro lại sau lượt không nghe rõ (khỏi lặp tốn lượt)
+  const khongDo = useRef(false);
+  const xinQuyen = useRef(false);                    // hộp xin quyền micro đang mở (iOS chuyển app sang «inactive» ⇒ không coi là chạy nền)
+  const khongRo = useRef(0);                         // số lượt «chưa nghe rõ» liền nhau — 3 lượt (TV, quạt ồn) ⇒ tạm dừng, khỏi đốt lượt nghe
+  const henPhat = useRef<ReturnType<typeof setTimeout>[]>([]);                     // máy không báo mức âm ⇒ không tự mở micro lại sau lượt không nghe rõ (khỏi lặp tốn lượt)
   stRef.current = st;
 
   const tai = useCallback(async () => {
@@ -63,6 +66,8 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
 
   const tatNhip = () => { if (nhip.current) { clearInterval(nhip.current); nhip.current = null; } };
   const imRob = () => {
+    henPhat.current.forEach(clearTimeout);
+    henPhat.current = [];
     nghePhat.current?.remove();
     nghePhat.current = null;
     try { phat.current?.pause(); } catch { /* đã giải phóng */ }
@@ -81,7 +86,8 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
   useEffect(() => {
     song.current = true;
     tai();
-    const sub = AppState.addEventListener("change", (s) => { if (s !== "active") dung(); });   // cuộc gọi tới / chạy nền ⇒ tạm dừng ngay
+    // cuộc gọi tới / chạy nền ⇒ tạm dừng ngay; trừ lúc hộp xin quyền micro của hệ thống đang mở
+    const sub = AppState.addEventListener("change", (s) => { if (s === "background" || (s !== "active" && !xinQuyen.current)) dung(); });
     return () => { song.current = false; sub.remove(); dung(); try { phat.current?.remove(); } catch { /* */ } phat.current = null; };
   }, [tai, dung]);
 
@@ -89,7 +95,10 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
   const nghe = async (t: number) => {
     if (!coGiong) { datPha("nghi"); return; }
     let q = await getRecordingPermissionsAsync();
-    if (!q.granted && q.canAskAgain) q = await requestRecordingPermissionsAsync();
+    if (!q.granted && q.canAskAgain) {
+      xinQuyen.current = true;
+      try { q = await requestRecordingPermissionsAsync(); } finally { xinQuyen.current = false; }
+    }
     if (t !== the.current) return;
     if (!q.granted) { datPha("nghi"); setLoi("Cần quyền micro để nói chuyện với Rob."); return; }
     await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
@@ -156,7 +165,10 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     setLuot(r);
     setSt(r.noiChuyen);
     setLoi(null);
-    await robNoi(r.robNoi, t, r.xongBuoi || r.xongKhoa ? "xong" : khongDo.current && r.ket === "chua_ro" ? "nghi" : "nghe");
+    khongRo.current = r.ket === "chua_ro" ? khongRo.current + 1 : 0;
+    const dungLai = r.ket === "chua_ro" && (khongDo.current || khongRo.current >= 3);
+    if (dungLai) khongRo.current = 0;
+    await robNoi(r.robNoi, t, r.xongBuoi || r.xongKhoa ? "xong" : dungLai ? "nghi" : "nghe");
   };
 
   /** Lỗi lượt: bước đã đổi (máy khác, trang học thường, buổi vừa xong) ⇒ tải lại trạng thái, lần bấm sau không gửi mục tiêu cũ. */
@@ -186,8 +198,12 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
       if (!phat.current) phat.current = createAudioPlayer(null);
       const p = phat.current;
       nghePhat.current?.remove();
-      const sub = p.addListener("playbackStatusUpdate", (s) => { if (s.didJustFinish) { sub.remove(); nghePhat.current = null; tiep(); } });
+      let daPhat = false, xong = false;
+      const het = () => { if (xong) return; xong = true; sub.remove(); nghePhat.current = null; henPhat.current.forEach(clearTimeout); henPhat.current = []; tiep(); };
+      const sub = p.addListener("playbackStatusUpdate", (s) => { if (s.playing) daPhat = true; if (s.didJustFinish) het(); });
       nghePhat.current = sub;
+      // tải tiếng hỏng / mạng rớt thì không có didJustFinish ⇒ 5 s chưa phát được, hoặc 30 s chưa xong, thì đi tiếp (chữ Rob đã trên màn)
+      henPhat.current = [setTimeout(() => { if (!daPhat) { imRob(); het(); } }, 5000), setTimeout(() => { imRob(); het(); }, 30000)];
       p.replace({ uri: url });
       p.play();
     } catch {
