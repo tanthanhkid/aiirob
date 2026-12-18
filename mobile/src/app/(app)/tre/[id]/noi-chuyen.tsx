@@ -5,7 +5,7 @@ import { Pressable, View } from "react-native";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { NutTo } from "@/lib/bai-tap";
 import { useGiongBat } from "@/lib/giong";
-import { useNoiChuyen, type Pha } from "@/lib/noi-chuyen";
+import { CauRob, useNoiChuyen, type Pha } from "@/lib/noi-chuyen";
 import { BaoLoi, Chu, DangTai, Icon, M, Man, Rob, The } from "@/lib/ui";
 
 const NHAC: Record<Pha, string> = {
@@ -59,7 +59,7 @@ export default function NoiChuyenRob() {
       </Pressable>
       {st.robNoi || luot ? (
         <The style={{ gap: 4 }}>
-          <Chu kieu="sb" co={16}>{(luot?.robNoi ?? st.robNoi)?.chu}</Chu>
+          {(luot?.robNoi ?? st.robNoi) ? <CauRob rn={(luot?.robNoi ?? st.robNoi)!} /> : null}
           {(luot?.robNoi ?? st.robNoi)?.nghia ? <Chu co={14} mau={M.chu2}>{(luot?.robNoi ?? st.robNoi)?.nghia}</Chu> : null}
         </The>
       ) : null}

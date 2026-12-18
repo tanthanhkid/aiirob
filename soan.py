@@ -143,8 +143,8 @@ def kiem(gt) -> list[str]:
 
 
 # #245 — trường cho chế độ NÓI CHUYỆN VỚI ROB. Tất cả TUỲ CHỌN: giáo trình cũ không có vẫn hợp lệ, đường MCP/ChatGPT không đọc chúng.
-TRUONG_NOI_CHUYEN_CHU = ("rob_mo", "rob_mo_vi", "goi_y_trong", "gan_dung", "ba_me_thu", "on_tu")
-TRUONG_NOI_CHUYEN = (*TRUONG_NOI_CHUYEN_CHU, "khen")
+TRUONG_NOI_CHUYEN_CHU = ("rob_mo", "rob_mo_vi", "goi_y_trong", "ba_me_thu", "on_tu")
+TRUONG_NOI_CHUYEN = (*TRUONG_NOI_CHUYEN_CHU, "khen", "gan_dung")     # #247: `gan_dung` chuỗi HOẶC danh sách chuỗi (Rob chọn ngẫu nhiên)
 
 
 def _kiem_noi_chuyen(n: dict, v: str, nut: list, ids_truoc: set) -> list[str]:
@@ -156,12 +156,16 @@ def _kiem_noi_chuyen(n: dict, v: str, nut: list, ids_truoc: set) -> list[str]:
     kh = n.get("khen")
     if kh is not None and (not isinstance(kh, list) or not all(isinstance(x, str) for x in kh)):
         loi.append(f"{v}: `khen` phải là danh sách chuỗi")
-    for k in ("muc_tieu", "bot", "rob_mo", "gan_dung", "goi_y_trong"):
+    gd = n.get("gan_dung")
+    if gd is not None and not isinstance(gd, str) and (not isinstance(gd, list) or not all(isinstance(x, str) for x in gd)):
+        loi.append(f"{v}: `gan_dung` phải là chuỗi hoặc danh sách chuỗi")
+    for k in ("muc_tieu", "bot", "rob_mo", "goi_y_trong"):
         la = o_bien.o_la(n.get(k) if isinstance(n.get(k), str) else "")
         if la:
             loi.append(f"{v}: `{k}` có ô lạ {{{la[0]}}} — chỉ dùng {{ten}} hoặc {{so}}")
     cn = n.get("chap_nhan")
-    for x in (cn if isinstance(cn, list) else []) + (kh if isinstance(kh, list) else []):
+    gds = [gd] if isinstance(gd, str) else gd if isinstance(gd, list) else []
+    for x in (cn if isinstance(cn, list) else []) + (kh if isinstance(kh, list) else []) + gds:
         la = o_bien.o_la(x) if isinstance(x, str) else []
         if la:
             loi.append(f"{v}: «{x[:30]}» có ô lạ {{{la[0]}}} — chỉ dùng {{ten}} hoặc {{so}}")

@@ -131,6 +131,14 @@ def _dien(s, ten: str = "") -> str:
     return o_bien.dien(s if isinstance(s, str) else "", ten) if o_bien.co_bien(s or "") else (s or "")
 
 
+def _mot(v) -> str:
+    """#247: trường soạn sẵn là chuỗi HOẶC danh sách chuỗi (`gan_dung`, `khen`) ⇒ chọn ngẫu nhiên một câu. Rỗng ⇒ ""."""
+    import random
+    ds = [v] if isinstance(v, str) else [s for s in v if isinstance(s, str)] if isinstance(v, list) else []
+    ds = [s for s in ds if s.strip()]
+    return random.choice(ds) if ds else ""
+
+
 def truong_noi_chuyen(x: dict, ten: str = "") -> dict:
     """#245: trường giáo trình cho chế độ nói chuyện với Rob, đã thay ô biến `{ten}` bằng tên gọi của con (`{so}` chưa có tuổi
     trong hồ sơ ⇒ «___»). Trường không khai ⇒ chuỗi rỗng / danh sách rỗng — app tự dùng lời mặc định."""
@@ -140,7 +148,7 @@ def truong_noi_chuyen(x: dict, ten: str = "") -> dict:
         return o_bien.dien(s if isinstance(s, str) else "", ten)
     return {"robMo": d(x.get("rob_mo")), "robMoVi": d(x.get("rob_mo_vi")), "goiYTrong": d(x.get("goi_y_trong")),
             "khenMau": [d(k) for k in (x.get("khen") or []) if isinstance(k, str) and k.strip()],
-            "ganDungMau": d(x.get("gan_dung")), "baMeThu": d(x.get("ba_me_thu")),
+            "ganDungMau": d(_mot(x.get("gan_dung"))), "baMeThu": d(x.get("ba_me_thu")),
             "mauCauHien": d(x.get("muc_tieu")), "coBien": o_bien.co_bien(x.get("muc_tieu") or "")}
 
 
@@ -276,7 +284,8 @@ def _tra_loi_noi(con, sp, gt, ban, b_td, node_id: str, tra_loi: str, bo_qua: boo
     goi = {} if dung or bo_qua else loi_day.goi_y_sai(tra_loi, x, xh)
     return {"dung": dung, "diem": c["diem"], "ganDung": bool(c.get("gan_dung")),
             "goiY": goi.get("goi_y") or None, "moiNoiLai": goi.get("moi_noi_lai") or None,
-            "khen": loi_day.khen(x, i, xh) if dung else None, "giaiThich": None,
+            "khen": (_dien(_mot(x.get("khen")), loi_day.ten_goi(con.get("ten") or "")) or loi_day.khen(x, i, xh)) if dung else None,
+            "giaiThich": None,
             "xongBuoi": het_buoi, "xongKhoa": xong, "ket": (gb.get("ket") or "") if het_buoi else None,
             "diemThuong": {"cong": diem, "tong": tong}, "boQuaDuoc": (not dung) and sai_truoc + 1 >= 2}
 
@@ -414,14 +423,15 @@ def buoc_cho_app(con: dict, k=None) -> tuple[dict | None, dict | None, bool]:
     return khoa, buoc, xong
 
 
-def _nho_phan_hoi(hv: str, kq: dict):
+def _nho_phan_hoi(con: dict, kq: dict):
     """Lời khen / lời kết vừa trả cho app, để Rob đọc to (`giong_noi`, nguon «phan_hoi»). CHỈ chữ dựng sẵn — gợi ý sai có nhắc lại chữ học viên
     gõ nên không đưa vào đây."""
     import giong_noi
     import luu_tru
     chu = (kq.get("ket") or kq.get("khen") or "") if kq.get("dung") else ""
+    chu = giong_noi.an_ten(chu, con.get("ten") or "")   # câu khen soạn sẵn có {ten} (#245/#247) ⇒ không gửi tên thật ra TTS
     if chu and giong_noi.bat():
-        luu_tru.ghi_tam(giong_noi.k_phan_hoi(hv), chu, 3600)
+        luu_tru.ghi_tam(giong_noi.k_phan_hoi(con["id"]), chu, 3600)
 
 
 def buoc_hien_tai(con: dict, k=None) -> tuple[dict | None, dict | None, bool]:
@@ -473,7 +483,7 @@ def tra_loi(con: dict, body: dict) -> dict:
         if body.get("xongNgay") is not True:
             raise LoiHoc("yeu_cau_sai", "Gói giáo trình học bằng trò chuyện: bấm «Xong buổi hôm nay» khi học xong.")
         kq = _xong_goi(con, sp, td, node_id)
-    _nho_phan_hoi(con["id"], kq)
+    _nho_phan_hoi(con, kq)
     khoa, buoc, xong = buoc_cho_app(con, (sp, *kho.giao_trinh_cho(con["id"], sp["ma"])[:2]))
     kq["nutKe"] = buoc
     kq["xongKhoa"] = kq["xongKhoa"] or xong
