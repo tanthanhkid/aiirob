@@ -101,7 +101,26 @@ def test_hoc_lai_khoa_diem_that_va_chi_dem_luot_hoc_nay(ung_dung, monkeypatch, a
         assert a.diem() == 90                                                          # học lại: mục đã cộng không cộng lần hai
         x = _xb(a)
         assert x["tongKet"]["diem"] == 0 and "Có 1 buổi" in x["khoa"]["nhanXet"]        # chỉ đếm lượt học khoá này
+        assert (x["khoa"]["mucTieu"], x["khoa"]["diem"]) == (9, 0)                      # điểm lượt học lại = 0, không lấy điểm lượt trước
         assert _hoc(a)["xongBuoiMoi"]["ma"] != ma1                                     # cùng số buổi nhưng mã khác ⇒ app vẫn tự mở
+
+
+def test_buoi_mo_truoc_249_gieo_dem_tu_ban_chu(ung_dung, monkeypatch):
+    _l1(monkeypatch)
+    import kho
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        assert a.noi("Hello Rob and my best friends").json()["ket"] == "dung"
+        assert a.noi("mẹ tiếng anh nói sao vậy").json()["ket"] == "hoi_rob"
+        for cau in ("This is my mom.", "This is my dad."):
+            assert a.noi(cau).json()["ket"] == "dung"
+        d = kho.doc_td(a.id, "EN-BE")                                                   # giả buổi mở trước bản này: chưa có bộ đếm
+        for k in ("diem", "hoi", "hay"):
+            d["noi_chuyen"].pop(k)
+        kho._ghi_json(kho._p_td(a.id, "EN-BE"), d)
+        a.noi("I love my family.")
+        tk = _xb(a)["tongKet"]
+    assert (tk["diem"], tk["hoiRob"], tk["cauHay"]) == (40, 1, "Hello Rob and my best friends")
 
 
 def test_dem_tong_ket_khong_mat_khi_ban_chu_bi_cat(monkeypatch):

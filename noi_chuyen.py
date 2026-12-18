@@ -619,6 +619,7 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
     """Ghi lượt vào tiến độ NGAY (trong khoá tệp) rồi mới trả lời app."""
     import hoc_app
     hv, ma = con["id"], sp["ma"]
+    _gieo_dem(st, ten)                                 # buổi mở trước #249: dựng bộ đếm từ bản chữ TRƯỚC khi cộng lượt này
     bay = time.time()                                  # #249 thời gian nói: cộng khoảng từ lượt trước (tối đa NGHI_TOI_DA giây)
     st["giay"] = int(st.get("giay") or 0) + int(min(max(0.0, bay - float(st.get("cuoi") or bay)), NGHI_TOI_DA))
     st["cuoi"] = bay
@@ -726,6 +727,18 @@ def cau_hay_nhat(st: dict, ten: str = "") -> str:
     return ca_tinh.hoa(tot)
 
 
+def _gieo_dem(st: dict, ten: str) -> None:
+    """Buổi mở trước #249 chưa có bộ đếm: dựng một lần từ những gì buổi đã có (điểm = 10 × mục đã xong, hỏi Rob và câu hay từ bản chữ),
+    để lượt sau khi cập nhật không chỉ đếm các lượt mới."""
+    if "diem" not in st:
+        st["diem"] = DIEM_MUC_TIEU * len(st.get("xong") or [])
+    if "hoi" not in st:
+        st["hoi"] = sum(1 for t in st.get("tin") or [] if t.get("vai") == "con" and t.get("ket") == "hoi_rob")
+    if "hay" not in st:
+        c = cau_hay_nhat(st, ten)
+        st["hay"] = {"chu": c, "n": len(ca_tinh.chuan(c).split())}
+
+
 def _dem_tong_ket(st: dict, m: dict, loi: str, ket: str, ten: str) -> None:
     """Bộ đếm tổng kết của buổi, cập nhật MỖI lượt (không đếm lại từ `tin` — bản chữ chỉ giữ TOI_DA_TIN mục cuối)."""
     if ket == "hoi_rob":
@@ -780,16 +793,16 @@ def tong_ket(st: dict, gt: dict, ten: str, xong_khoa: bool) -> dict:
 
 def _tong_khoa(con: dict, sp: dict, td: dict, tk: dict) -> dict:
     """Xong cả khoá: tổng buổi / mục tiêu / điểm (mục tiêu = mã đã cộng điểm của bản đang học, mỗi mục một lần) + Rob nhận xét cả khoá."""
-    tien_to = f"{sp['ma']}:{tk.get('ban') or 0}:"
-    muc = len({x for x in td.get("noi_chuyen_cong") or [] if isinstance(x, str) and x.startswith(tien_to)})
     ai = loi_day.ten_goi(con.get("ten") or "") or "Con"
     ds = [x for x in td.get("noi_chuyen_xong") or [] if (x.get("ban") or 0) == (tk.get("ban") or 0)]
     dau = max((i for i, x in enumerate(ds) if x.get("buoi") == 1), default=0)   # chỉ lượt học khoá này (học lại ⇒ bắt đầu lại từ buổi 1)
     ds = ds[dau:]
+    muc = sum(int(x.get("soXong") or 0) for x in ds)                            # cộng từ tổng kết của lượt này (mục ôn tính là một mục tiêu)
+    diem = sum(int(x.get("diem") or 0) for x in ds)
     hay = sum(1 for x in ds if x.get("cauHay"))
     them = f" Có {hay} buổi con tự nói thêm câu mới." if hay else ""
-    return {"ten": sp.get("ten") or "", "buoi": tk["tong"], "mucTieu": muc, "diem": DIEM_MUC_TIEU * muc,
-            "nhanXet": f"{ai} đã nói chuyện với Rob đủ {tk['tong']} buổi, nói được {muc} câu.{them} "
+    return {"ten": sp.get("ten") or "", "buoi": tk["tong"], "mucTieu": muc, "diem": diem,
+            "nhanXet": f"{ai} đã nói chuyện với Rob đủ {tk['tong']} buổi, xong {muc} mục tiêu.{them} "
                        "Ba Mẹ hỏi con nói lại vài câu đã học để con nhớ lâu nha."}
 
 
