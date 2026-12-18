@@ -240,8 +240,9 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     nghe(t).catch(() => { if (t === the.current) datPha("nghi"); });
   };
 
-  /** Bật/tắt chế độ gõ (#250). Bật ⇒ tắt micro đang nghe; Rob vẫn đọc câu trả lời nhưng đọc xong chờ bé gõ. */
-  const datGo = useCallback(async (v: boolean) => { go.current = v; if (v && phaRef.current === "nghe") await dung(); }, [dung]);
+  /** Bật/tắt chế độ gõ (#250). Bật ⇒ tắt micro / Rob đang nói; các câu Rob sau vẫn đọc nhưng đọc xong chờ bé gõ. */
+  // bật khi micro đang mở HOẶC nghe() còn chờ hộp quyền / prepare (pha vẫn «rob»/«nghi») ⇒ dung() tăng `the`, nghe() cũ tự bỏ, không mở micro
+  const datGo = useCallback(async (v: boolean) => { go.current = v; if (v && phaRef.current !== "gui" && phaRef.current !== "xong") await dung(); }, [dung]);
 
   return { st, pha, luot, loi, beNoi, batDau, chamRob, dung, datGo, guiChu: (chu: string) => { const t = the.current; return guiChu(chu, t).catch((e) => baoLoiLuot(e, t)); }, tai };
 }

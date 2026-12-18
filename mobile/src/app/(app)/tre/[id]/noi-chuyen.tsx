@@ -44,6 +44,7 @@ export default function NoiChuyenRob() {
   const [chu, setChu] = useState("");
   const [tin, setTin] = useState<Tin[]>([]);
   const cuon = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  const dangGui = useRef(false);
   useFocusEffect(useCallback(() => () => { nc.dung(); }, [])); // eslint-disable-line react-hooks/exhaustive-deps -- rời màn ⇒ Rob im, micro tắt
 
   const { st, pha, luot, loi, beNoi } = nc;
@@ -88,10 +89,10 @@ export default function NoiChuyenRob() {
   };
   const gui = async () => {
     const c = chu.trim();
-    if (!c || pha === "gui") return;
+    if (!c || pha === "gui" || dangGui.current) return;    // ref: hai lần chạm trong cùng một khung hình không gửi hai lượt
+    dangGui.current = true;
     setChu("");
-    await nc.dung();
-    nc.guiChu(c);
+    try { await nc.dung(); await nc.guiChu(c); } finally { dangGui.current = false; }
   };
 
   const dau = (
@@ -164,7 +165,12 @@ export default function NoiChuyenRob() {
     <NutTo chu="Về trang học" ic="phai" bam={() => router.back()} />
   ) : go ? (
     <View style={{ gap: 8 }}>
-      <Chu co={14} mau={M.chu3}>Con gõ câu trả lời nhé. Rob vẫn chấm như khi nói.</Chu>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Chu co={14} mau={M.chu2} style={{ flex: 1 }}>Con gõ câu trả lời nhé. Rob vẫn chấm như khi nói.</Chu>
+        {/* chế độ gõ vẫn giữ Gợi ý + Kết thúc (giọng tắt thì đây là đường duy nhất) */}
+        <NutTron ic="lap_lanh" nhan="Gợi ý" nen={goiY ? M.chinh : M.chinhSoft} mauIc={goiY ? M.tren : M.chinhDam} co={44} tat={!dang} bam={() => setGoiY((v) => !v)} />
+        <NutTron ic="dung" nhan="Kết thúc" nen={M.loiSoft} mauIc={M.loi} co={44} bam={ketThuc} />
+      </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <TextInput value={chu} onChangeText={setChu} placeholder="Gõ câu trả lời…" placeholderTextColor={M.chu3} onSubmitEditing={gui}
           returnKeyType="send" autoCorrect={false} autoCapitalize="sentences" maxLength={300} accessibilityLabel="Câu trả lời của con"
