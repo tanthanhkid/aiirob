@@ -158,7 +158,8 @@ def muc_tieu_cho_app(con: dict, k=None) -> dict | None:
     if td.get("xong") and (td.get("ban") or 0) == (ban or 0):
         return None
     b = _buoi_noi(con, sp, gt, ban, td)          # câu ôn GHIM theo buổi đang dở: Leitner đổi giữa buổi không đổi danh sách mục tiêu
-    i0, _ = mcp_hoc._vi_tri(td, ban, len(gt["nut"]))
+    # buổi theo buổi ĐANG DỞ (đã ghim), không theo `td.nut_i`: qua hết câu mới thì nut_i đã sang buổi sau trong lúc con còn ở S6–S8
+    i0 = int(((b.get("gt") or {}).get("buoi") or {}).get("tu") or 0)
     ghim = None
     if "on_noi" in b:                            # buổi dựng trước #245 không có khoá này ⇒ chọn theo Leitner hiện tại
         ghim = next((j for j, x in enumerate(gt["nut"]) if x["id"] == b["on_noi"]), -1)
@@ -171,14 +172,16 @@ def muc_tieu_cho_app(con: dict, k=None) -> dict | None:
 
 
 def _buoc_noi(b: dict, ten_khoa: str = "", ma_khoa: str = "", ten: str = "") -> dict:
-    """`loiRob` không điền tên thật (lời Rob đi cả L1 / TTS qua `hoi_thoai.mo_dau`): ô biến thành «___». `mauCau` điền tên gọi để hiện."""
+    """`loiRob`/`mauCau` điền tên gọi để HIỆN; `loiRobGoc`/`mauCauGoc` nguyên mẫu — TTS và L1 đọc bản gốc qua `o_bien.doc_to`
+    (ví dụ trung tính, không tên thật của con)."""
     import giong_noi
     gb = b["gt"]
     x = gb["nut"][b["i"]]
     gd = x.get("giai_doan") or ""
     return {**truong_noi_chuyen(x, ten), "loai": "noi", "nodeId": x["id"], "viTri": b["i"], "tong": len(gb["nut"]),
             "giaiDoan": gd, "tenGiaiDoan": khuon_buoi.TEN_GD.get(gd, ""), "vai": x.get("_vai") or "",
-            "tinhHuong": x.get("tinh_huong") or "", "loiRob": _dien(x.get("bot")), "mauCau": _dien(x.get("muc_tieu"), ten),
+            "tinhHuong": x.get("tinh_huong") or "", "loiRob": _dien(x.get("bot"), ten), "loiRobGoc": x.get("bot") or "",
+            "mauCau": _dien(x.get("muc_tieu"), ten),
             "mauCauGoc": x.get("muc_tieu") or "",
             "ngonNgu": giong_noi.ngon_ngu_cau(ten_khoa, x.get("muc_tieu") or "", ma_khoa),   # nút «Nói» nghe đúng tiếng của khoá (#233)
             "tuMoi": [{"noiDung": m.get("noi_dung") or "", "nghia": m.get("nghia") or ""}

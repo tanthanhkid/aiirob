@@ -3,7 +3,7 @@
 Ví dụ `muc_tieu` «I'm {ten}. I'm {so} years old.» khớp «I'm Na. I'm eight years old.» và «I'm Bin. I'm 6 years old.».
 Chấm vẫn là khớp chuỗi (`mcp_hoc.cham` gọi `khop`), không gọi AI. Hàm THUẦN.
 
-- `{ten}` khớp 1–3 từ chữ cái (tên Việt có dấu, tên nước ngoài) — trừ từ thông dụng («I'm hungry», «my name is what» không đạt).
+- `{ten}` khớp 1–5 từ chữ cái (họ tên Việt đủ 4 chữ) (tên Việt có dấu, tên nước ngoài) — trừ từ thông dụng («I'm hungry», «my name is what» không đạt).
 - `{so}` khớp 1–20 bằng chữ số hoặc chữ tiếng Anh (one … twenty).
 - STT hay rơi nháy đơn («Im Na»): so thêm một lượt đã bỏ nháy ở cả hai phía.
 - Ô lạ (`{abc}`) không phải ô biến: `soan.kiem` chặn khi lưu.
@@ -28,7 +28,7 @@ thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty
 """.split())
 _TU = r"[^\W\d_]+"
 _MAU_BIEN = {
-    "ten": rf"(?P<ten>{_TU}(?: {_TU}){{0,2}}?)",      # lười: «my name is na and i…» thử «na» trước
+    "ten": rf"(?P<ten>{_TU}(?: {_TU}){{0,4}}?)",      # lười: «my name is na and i…» thử «na» trước
     "so": r"(?:20|1[0-9]|[1-9]|" + "|".join(sorted(_SO_CHU, key=len, reverse=True)) + ")",
 }
 
@@ -59,7 +59,7 @@ def _regex(mau: str, bo_nhay: bool = False) -> re.Pattern | None:
         while g in rx:
             p = _MAU_BIEN[k]
             if k == "ten":
-                p = p if not da_ten else rf"(?:{_TU}(?: {_TU}){{0,2}}?)"
+                p = p if not da_ten else rf"(?:{_TU}(?: {_TU}){{0,4}}?)"
                 da_ten = True
             rx = rx.replace(g, p, 1)
     # «{ten}'s»: từ gác đứng trước nháy — bỏ dấu cách chen do giữ chỗ (đã thêm « » trước từ gác, không thêm sau)
@@ -106,8 +106,15 @@ def dien_theo_loi(mau: str, noi: str, ten: str = "") -> str:
     co_dinh = _tu_mau(mau)
     so_re = re.compile(_MAU_BIEN["so"] + "$")
     # đoán tên ở đây chặt hơn `khop`: «an», «my» là tên Việt nhưng cũng là từ tiếng Anh («This is my mom» ≠ «This is {ten}'s mom»)
-    ten_noi = next((w for w in noi_t if w not in co_dinh and w not in _KHONG_TEN and w not in ("an", "my") and not so_re.match(w)
-                    and not any(ch.isdigit() for ch in w)), "")
+    la_ten = [w not in co_dinh and w not in _KHONG_TEN and w not in ("an", "my") and not so_re.match(w)
+              and not any(ch.isdigit() for ch in w) for w in noi_t]
+    ten_noi = ""
+    if True in la_ten:                           # cả cụm tên liền nhau («nguyễn thị ngọc anh»), tối đa 5 từ
+        i = la_ten.index(True)
+        j = i
+        while j < len(noi_t) and j - i < 5 and (la_ten[j] or noi_t[j] in ("an", "my")):
+            j += 1
+        ten_noi = " ".join(noi_t[i:j])
     so_noi = next((w for w in noi_t if so_re.match(w)), "")
     return dien(mau, ten_noi or ten, so_noi)
 
@@ -129,7 +136,10 @@ def dien(s: str, ten: str = "", so: str = "") -> str:
     return _O.sub(lambda m: (gia_tri[m.group(1)] or "___") if m.group(1) in BIEN else m.group(0), s or "")
 
 
+VI_DU = {"ten": "Na", "so": "eight"}
+
+
 def doc_to(s: str) -> str:
-    """Câu mẫu để ĐỌC TO (TTS bên ngoài): bỏ ô biến, không gửi tên thật của con ra ngoài."""
-    t = _O.sub(lambda m: "" if m.group(1) in BIEN else m.group(0), s or "")
-    return _gon(re.sub(r"\s+([.,!?])", r"\1", t))
+    """Câu để ĐỌC TO / gửi L1 (dịch vụ bên ngoài): ô biến thành ví dụ trung tính («I'm Na. I'm eight years old.») — câu đọc lên
+    vẫn đúng ngữ pháp để bé nói theo, và không gửi tên thật của con ra ngoài."""
+    return _O.sub(lambda m: VI_DU[m.group(1)] if m.group(1) in BIEN else m.group(0), s or "")

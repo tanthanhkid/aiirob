@@ -38,7 +38,7 @@ def test_o_bien_khop_moi_ten_va_so_1_20():
     for noi in ("I'm Na. I'm 21 years old.", "I'm Na.", "I'm 8 years old.", "years old", "",
                 "I'm hungry. I'm 8 years old.", "My name is what. I'm 8."):         # từ thông dụng không phải tên
         assert mcp_hoc.cham(noi, TEN_SO)["ket_qua"] == "sai", noi
-    for noi in ("I'm An. I'm 7 years old.", "I'm Trà My. I'm seven years old.", "I'm Na. I'm eight year old"):   # tên Việt; STT trượt
+    for noi in ("I'm Nguyễn Thị Ngọc Anh. I'm 8 years old.", "I'm An. I'm 7 years old.", "I'm Trà My. I'm seven years old.", "I'm Na. I'm eight year old"):   # tên Việt; STT trượt
         assert mcp_hoc.cham(noi, TEN_SO)["ket_qua"] == "dung", noi
     so_huu = {"muc_tieu": "This is {ten}'s mom."}
     assert mcp_hoc.cham("This is Na's mom.", so_huu)["ket_qua"] == "dung"
@@ -59,6 +59,7 @@ def test_dien_o_bien_de_hien():
     assert o_bien.dien("I'm {ten}. I'm {so} years old.", "Na", "8") == "I'm Na. I'm 8 years old."
     assert o_bien.dien("Great job, {ten}!", "") == "Great job, ___!"
     assert o_bien.dien("Giữ {la} nguyên") == "Giữ {la} nguyên"
+    assert o_bien.doc_to("I'm {ten}. I'm {so} years old.") == "I'm Na. I'm eight years old."
     assert "{" not in o_bien.doc_to("I'm {ten}. I'm {so} years old.") and o_bien.doan_co_dinh("I'm {ten}. I'm {so} years old.") == "years old"
 
 
@@ -179,3 +180,20 @@ def test_goi_y_va_khen_khong_lo_o_bien():
     g = loi_day.goi_y_sai("I'm Na. I'm 21 years old.", TEN_SO, xh)
     assert "{" not in g["goi_y"] and "{" not in g["moi_noi_lai"]
     assert all("ten" not in loi_day.khen({"muc_tieu": "My name is {ten}."}, i, xh) for i in range(8))
+
+
+def test_muc_tieu_buoi_theo_buoi_dang_do_khi_nut_i_da_sang_buoi_sau(ung_dung):
+    kho.ghi_sp({"ma": "EN-BE24", "ten": "Tiếng Anh cho bé", "doi_tuong": "Bé 6 tuổi", "giaotrinh": _khoa_24()})
+    kho.xuat_ban("EN-BE24")
+    sp = kho.doc_sp("EN-BE24")
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        id_ = c.post("/api/m/con", json={"ten": "Na"}, headers=_h(tok)).json()["moi"][0]["id"]
+        assert c.post(f"/api/m/con/{id_}/khoa", json={"ma": "EN-BE24"}, headers=_h(tok)).status_code == 200
+        kho._ghi_json(kho._p_td(id_, "EN-BE24"), {**kho.doc_td(id_, "EN-BE24"), "ban": sp["ban"], "nut_i": 3})
+        assert c.get(f"/api/m/con/{id_}/hoc", headers=_h(tok)).json()["mucTieuBuoi"]["buoi"]["so"] == 2
+        td = kho.doc_td(id_, "EN-BE24")
+        td["nut_i"] = td["buoi_dang"]["nut_i"] = 6                 # qua hết câu mới, còn ở S7/S8 của buổi 2
+        kho._ghi_json(kho._p_td(id_, "EN-BE24"), td)
+        m = c.get(f"/api/m/con/{id_}/hoc", headers=_h(tok)).json()["mucTieuBuoi"]
+        assert m["buoi"]["so"] == 2 and [x["idGoc"] for x in m["mucTieu"]][1:] == ["b003", "b004", "b005"]

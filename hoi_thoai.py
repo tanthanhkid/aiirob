@@ -166,7 +166,8 @@ def mo_dau(nc: dict) -> str:
     if nc["loai"] == "goi":
         return f"Hôm nay {bot} với {hv} học «{b['ten']}». {ca_tinh.hoa(hv)} sẵn sàng thì mình bắt đầu nhé."
     if nc["nut"].get("_vai") != "mo":                      # S6 soạn sẵn: giữ lời của người soạn
-        return b["loiRob"]
+        import o_bien                                     # #245: ô biến ⇒ ví dụ trung tính, không tên thật (đi L1 + TTS)
+        return o_bien.doc_to(b["loiRobGoc"]) if o_bien.co_bien(b.get("loiRobGoc") or "") else b["loiRob"]
     import khuon_buoi
     th = khuon_buoi._cau(b.get("tinhHuong"))
     return f"Giờ mình trò chuyện tự do nhé! {th} {ca_tinh.hoa(hv)} mở lời bằng {_tieng(nc)}, nói theo ý mình, không cần giống câu mẫu.".replace("  ", " ")
