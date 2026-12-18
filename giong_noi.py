@@ -85,9 +85,9 @@ def bat() -> bool:
 def cau_hinh() -> dict:
     return {"goc": (os.environ.get("AIVE_BASE_URL") or GOC_MAC_DINH).rstrip("/"),
             "toi_da_chu": _so("GIONG_NOI_TOI_DA_CHU", 300),
-            "doc_ngay": _so("GIONG_NOI_DOC_NGAY", 200), "nghe_ngay": _so("GIONG_NOI_NGHE_NGAY", 100),
-            "doc_ip": _so("GIONG_NOI_DOC_IP_NGAY", 3000), "nghe_ip": _so("GIONG_NOI_NGHE_IP_NGAY", 1000),
-            "doc_tong": _so("GIONG_NOI_DOC_TONG_NGAY", 3000), "nghe_tong": _so("GIONG_NOI_NGHE_TONG_NGAY", 2000)}
+            "doc_ngay": _so("GIONG_NOI_DOC_NGAY", 200), "nghe_ngay": _so("GIONG_NOI_NGHE_NGAY", 400),
+            "doc_ip": _so("GIONG_NOI_DOC_IP_NGAY", 3000), "nghe_ip": _so("GIONG_NOI_NGHE_IP_NGAY", 3000),
+            "doc_tong": _so("GIONG_NOI_DOC_TONG_NGAY", 3000), "nghe_tong": _so("GIONG_NOI_NGHE_TONG_NGAY", 20000)}
 
 
 def _kiem_bat():
@@ -250,11 +250,14 @@ def k_phan_hoi(hv: str) -> str:
 
 def chu_cua_bai(con: dict, nguon: str, ck: str = "") -> str:
     """Câu cần đọc lấy từ bước con đang học: rob = lời Rob (đã bỏ tên), mau = câu mẫu bài nói, de = đề điểm kiểm `ck`,
-    phan_hoi = lời khen vừa trả, hoi_thoai = câu Rob có id lượt `ck`."""
+    phan_hoi = lời khen vừa trả, hoi_thoai / noi_chuyen = câu Rob có id lượt `ck`."""
     import hoc_app
     if nguon == "hoi_thoai":
         import hoi_thoai
         return hoi_thoai.cau_rob(con, ck)
+    if nguon == "noi_chuyen":                     # nói chuyện với Rob (#246): câu Rob có id `ck` của buổi đang dở
+        import noi_chuyen
+        return noi_chuyen.cau_rob(con, ck)
     if nguon == "phan_hoi":
         return luu_tru.doc_tam(k_phan_hoi(con["id"])) or ""
     _, b, _ = hoc_app.buoc_hien_tai(con)

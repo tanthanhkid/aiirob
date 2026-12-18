@@ -114,6 +114,8 @@ export type LuotGiaSu = { luotCon: number; luotThang: number; lamMoi?: string; p
 export type Hoc = {
   con: { id: string; ten: string }; khoa: KhoaHoc | null; buoc: Buoc | null; xongKhoa: boolean; hetHan: boolean; hetHanLuc?: string | null;
   diemThuong: number; giaSu: LuotGiaSu;
+  /** Khoá có phần nói chuyện với Rob (#246) — máy chủ cũ không gửi ⇒ không hiện nút. */
+  noiChuyen?: boolean;
 };
 export type KetQua = {
   dung: boolean; diem: number; ganDung: boolean; goiY: string | null; moiNoiLai: string | null; khen: string | null;

@@ -250,6 +250,7 @@ def _hoc(ai: dict, id_: str) -> dict:
     """Trang học của một con: khoá, bước đang học (đã bỏ đáp án), điểm thưởng, lượt gia sư."""
     import gia_su
     import hoc_app
+    import noi_chuyen
     con = _con_cua(id_)
     het_luc = _het_han_luc(id_)
     het = het_luc is not None or _het_han(id_)
@@ -257,7 +258,8 @@ def _hoc(ai: dict, id_: str) -> dict:
     khoa, buoc, xong = hoc_app.buoc_cho_app(con, k) if k else (None, None, False)
     return {"con": {"id": con["id"], "ten": con["ten"]}, "khoa": khoa, "buoc": buoc, "xongKhoa": xong, "hetHan": het, "hetHanLuc": het_luc,
             "diemThuong": hoc_app.diem_thuong(id_), "giaSu": gia_su.trang_thai(ai["hv"], id_),
-            "mucTieuBuoi": hoc_app.muc_tieu_cho_app(con, k) if k else None}   # #245: chế độ nói chuyện với Rob
+            "mucTieuBuoi": hoc_app.muc_tieu_cho_app(con, k) if k else None,   # #245: chế độ nói chuyện với Rob
+            "noiChuyen": bool(k) and noi_chuyen.ho_tro(k)}                      # #246: khoá có phần nói chuyện rảnh tay
 
 
 def _hoc_tra_loi(ai: dict, id_: str, b: dict) -> dict:
@@ -301,6 +303,23 @@ def _hoc_hoi_thoai(ai: dict, id_: str, b: dict) -> dict:
     except RuntimeError as e:                      # luu_tru.khoa: lượt khác của con này đang ghi
         log.warning("hội thoại bận: %s", type(e).__name__)
         raise Loi("dang_ban", "Rob đang bận một chút, gửi lại sau vài giây nhé.", 503) from None
+
+
+def _hoc_noi_chuyen(ai: dict, id_: str, b: dict | None) -> dict:
+    """Nói chuyện với Rob (noi_chuyen.py, #246): GET trạng thái buổi / POST một lượt nói. Mọi gói dùng được; hết hạn gói thì chặn như trang học."""
+    import noi_chuyen
+    con = _con_cua(id_, ghi=True)                  # GET cũng ghi (chốt danh sách mục tiêu lúc mở buổi)
+    if _het_han(id_):
+        raise Loi("het_han", "Gói học đã hết hạn — tiến độ vẫn giữ nguyên. Xem gói ở mục Cài đặt.", 402)
+    try:
+        return noi_chuyen.trang_thai(con) if b is None else noi_chuyen.noi(con, b, ai["hv"])
+    except noi_chuyen.LoiNoiChuyen as e:
+        raise Loi(e.ma, e.thong_diep, e.http) from None
+    except luu_tru.LoiLuu:
+        raise
+    except RuntimeError as e:                      # luu_tru.khoa: lượt khác của con này đang ghi
+        log.warning("nói chuyện bận: %s", type(e).__name__)
+        raise Loi("dang_ban", "Rob đang bận một chút, nói lại sau vài giây nhé.", 503) from None
 
 
 def _hoc_lich_su(ai: dict, id_: str) -> dict:
@@ -419,7 +438,8 @@ async def _giong(req: Request, ai: dict, p: list[str]) -> JSONResponse:
             gn._kiem_bat()
             con = _con_cua(_s(b, "conId"))
             ht = _s(b, "nguon") == "hoi_thoai"
-            chu = await asyncio.to_thread(gn.chu_cua_bai, con, _s(b, "nguon"), _s(b, "tinId" if ht else "checkpointId"))
+            chu = await asyncio.to_thread(gn.chu_cua_bai, con, _s(b, "nguon"),
+                                          _s(b, "tinId" if ht or _s(b, "nguon") == "noi_chuyen" else "checkpointId"))
             r = await asyncio.to_thread(gn.doc, ai["hv"], chu, oauth.ip_cua(req), gn.CACHE_TTL_HT if ht else gn.CACHE_TTL)
             return _json({"url": f"{oauth.goc()}/api/m/giong/am/{r['hash']}.mp3", "cache": r["cache"]})
         if p == ["giong", "nghe"] and req.method == "POST":
@@ -506,6 +526,8 @@ async def api(req: Request):
                 return _json(await asyncio.to_thread(_hoc_tra_loi, ai, p[1], await _body(req)))
             if p[3:] == ["hoi-thoai"] and post:
                 return _json(await asyncio.to_thread(_hoc_hoi_thoai, ai, p[1], await _body(req)))
+            if p[3:] == ["noi-chuyen"] and (get or post):
+                return _json(await asyncio.to_thread(_hoc_noi_chuyen, ai, p[1], (await _body(req)) if post else None))
             if p[3:] == ["hoi"] and post:
                 return _json(await _hoc_hoi(ai, p[1], await _body(req)))
             if p[3:] == ["hoi"] and get:

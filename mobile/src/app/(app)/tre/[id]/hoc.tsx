@@ -248,6 +248,8 @@ export default function HocNgay() {
           accessibilityValue={{ min: 0, max: 100, now: Math.round(pt * 100) }}>
           <View style={{ width: `${pt * 100}%`, height: 8, borderRadius: 4, backgroundColor: M.chinh }} />
         </View>
+        {/* #246: nói chuyện rảnh tay với Rob theo mục tiêu của buổi (mọi gói). Trang học theo buổi đầy đủ làm ở #249. */}
+        {buoc?.loai === "noi" && coGiong && d.noiChuyen ? <Nut loai="vien" chu="Nói chuyện với Rob" bam={() => router.push(`/tre/${id}/noi-chuyen`)} /> : null}
 
         {/* #238 luyện nói (shadowing): câu mẫu + «Nghe câu mẫu» lên ĐẦU, ngay dưới tiến độ — không bị thanh đáy che;
             lời Rob (bản gọn) + phản hồi xuống dưới, sát vùng Nói / Trả lời */}
