@@ -171,13 +171,14 @@ def muc_tieu_cho_app(con: dict, k=None) -> dict | None:
 
 
 def _buoc_noi(b: dict, ten_khoa: str = "", ma_khoa: str = "", ten: str = "") -> dict:
+    """`loiRob` không điền tên thật (lời Rob đi cả L1 / TTS qua `hoi_thoai.mo_dau`): ô biến thành «___». `mauCau` điền tên gọi để hiện."""
     import giong_noi
     gb = b["gt"]
     x = gb["nut"][b["i"]]
     gd = x.get("giai_doan") or ""
     return {**truong_noi_chuyen(x, ten), "loai": "noi", "nodeId": x["id"], "viTri": b["i"], "tong": len(gb["nut"]),
             "giaiDoan": gd, "tenGiaiDoan": khuon_buoi.TEN_GD.get(gd, ""), "vai": x.get("_vai") or "",
-            "tinhHuong": x.get("tinh_huong") or "", "loiRob": _dien(x.get("bot"), ten), "mauCau": _dien(x.get("muc_tieu"), ten),
+            "tinhHuong": x.get("tinh_huong") or "", "loiRob": _dien(x.get("bot")), "mauCau": _dien(x.get("muc_tieu"), ten),
             "mauCauGoc": x.get("muc_tieu") or "",
             "ngonNgu": giong_noi.ngon_ngu_cau(ten_khoa, x.get("muc_tieu") or "", ma_khoa),   # nút «Nói» nghe đúng tiếng của khoá (#233)
             "tuMoi": [{"noiDung": m.get("noi_dung") or "", "nghia": m.get("nghia") or ""}

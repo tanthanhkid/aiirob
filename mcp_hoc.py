@@ -172,9 +172,12 @@ def cham(noi: str, nut: dict) -> dict:
         if o_bien.co_bien(mau):                  # #245: «I'm {ten}. I'm {so} years old.» — ô biến khớp mọi tên / số 1–20
             if o_bien.khop(c, mau):
                 return {"ket_qua": "dung", "diem": 1.0, "gan_dung": False}
-            m = " ".join(ca_tinh.chuan(o_bien.bo_bien(mau)).split())
-            if m:
-                diem = max(diem, difflib.SequenceMatcher(None, " ".join(c.split()), m).ratio())
+            # STT trượt nhẹ («eight year old»): điền ô biến bằng chính tên/số bé nói rồi đo như câu thường (≥ NGUONG là đúng)
+            m = " ".join(ca_tinh.chuan(o_bien.dien_theo_loi(mau, noi)).split())
+            ti_le = difflib.SequenceMatcher(None, " ".join(c.split()), m).ratio() if m else 0.0
+            if ti_le >= NGUONG and "___" not in o_bien.dien_theo_loi(mau, noi):
+                return {"ket_qua": "dung", "diem": round(ti_le, 2), "gan_dung": False}
+            diem = max(diem, ti_le)
             continue
         m = ca_tinh.chuan(mau)
         if not m:

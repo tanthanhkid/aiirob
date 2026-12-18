@@ -154,6 +154,12 @@ def _tieng(nc: dict) -> str:
     return TEN_TIENG.get(nc["buoc"].get("ngonNgu") or "", "ngoại ngữ của khoá")
 
 
+def _mau_l1(b: dict) -> str:
+    """Câu mẫu gửi L1: ô biến {ten}/{so} thành «___» — không tên thật, không dấu ngoặc (#245)."""
+    import o_bien
+    return o_bien.dien(b.get("mauCauGoc") or b.get("mauCau") or "")
+
+
 def mo_dau(nc: dict) -> str:
     """Lời Rob mở cuộc trò chuyện — tất định, không gọi L1."""
     bot, hv, b = nc["xh"]["bot"], nc["xh"]["hoc_vien"], nc["buoc"]
@@ -323,7 +329,7 @@ def he_thong(nc: dict, ten: str) -> str:
     an = lambda s: che(str(s or ""), ten, nc["xh"]["hoc_vien"])  # noqa: E731
     if nc["loai"] == "noi":
         bai = [f"Khoá «{sp.get('ten') or sp['ma']}».", f"Chủ đề / tình huống: {an(b.get('tinhHuong')) or 'theo câu mẫu'}",
-               f"Câu mẫu người học vừa luyện (chỉ để biết chủ đề và trình độ): «{b.get('mauCauGoc') or b.get('mauCau')}»"]
+               f"Câu mẫu người học vừa luyện (chỉ để biết chủ đề và trình độ): «{_mau_l1(b)}»"]
         if b.get("tuMoi"):
             bai.append("Từ mới của bài: " + "; ".join(f"{t['noiDung']} = {t['nghia']}" if t["nghia"] else t["noiDung"] for t in b["tuMoi"]))
         master = mcp_hoc.khoi_van(sp)[:5000]
@@ -420,8 +426,11 @@ def cau_kiem(nc: dict) -> list[str]:
         return []
     import o_bien
 
-    def chu(m):                                  # #245: câu có ô biến {ten}/{so} ⇒ so đoạn chữ cố định dài nhất
-        return o_bien.doan_co_dinh(m) if o_bien.co_bien(m) else ca_tinh.chuan(m)
+    def chu(m):                                  # #245: câu có ô biến {ten}/{so} ⇒ so đoạn chữ cố định dài nhất, chỉ khi đủ cụ thể (≥ 3 từ)
+        if not o_bien.co_bien(m):
+            return ca_tinh.chuan(m)
+        d = o_bien.doan_co_dinh(m)
+        return d if len(d.split()) >= 3 else ""
     mau = chu(nc["buoc"].get("mauCauGoc") or nc["buoc"].get("mauCau") or "")
     ds = {chu(x.get("muc_tieu") or "") for x in nc["gb"]["nut"] if x.get("giai_doan") == "S7"}
     return [c for c in ds if c and c != mau and (len(c.split()) >= 3 or len(c) >= 8)]

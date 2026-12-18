@@ -38,6 +38,8 @@ def test_o_bien_khop_moi_ten_va_so_1_20():
     for noi in ("I'm Na. I'm 21 years old.", "I'm Na.", "I'm 8 years old.", "years old", "",
                 "I'm hungry. I'm 8 years old.", "My name is what. I'm 8."):         # từ thông dụng không phải tên
         assert mcp_hoc.cham(noi, TEN_SO)["ket_qua"] == "sai", noi
+    for noi in ("I'm An. I'm 7 years old.", "I'm Trà My. I'm seven years old.", "I'm Na. I'm eight year old"):   # tên Việt; STT trượt
+        assert mcp_hoc.cham(noi, TEN_SO)["ket_qua"] == "dung", noi
     so_huu = {"muc_tieu": "This is {ten}'s mom."}
     assert mcp_hoc.cham("This is Na's mom.", so_huu)["ket_qua"] == "dung"
     assert mcp_hoc.cham("This is my mom.", so_huu)["ket_qua"] == "sai"
@@ -169,3 +171,11 @@ def test_cau_on_ghim_theo_buoi_dang_khong_doi_khi_leitner_doi(ung_dung, monkeypa
         monkeypatch.setattr(kho, "den_han_on", lambda hv, ma: ["b002"])          # Leitner đổi giữa buổi
         m = c.get(f"/api/m/con/{id_}/hoc", headers=_h(tok)).json()["mucTieuBuoi"]
         assert m["mucTieu"][0]["idGoc"] == "b001"
+
+
+def test_goi_y_va_khen_khong_lo_o_bien():
+    import loi_day
+    xh = {"bot": "Rob", "hoc_vien": "con"}
+    g = loi_day.goi_y_sai("I'm Na. I'm 21 years old.", TEN_SO, xh)
+    assert "{" not in g["goi_y"] and "{" not in g["moi_noi_lai"]
+    assert all("ten" not in loi_day.khen({"muc_tieu": "My name is {ten}."}, i, xh) for i in range(8))

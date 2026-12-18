@@ -19,7 +19,7 @@ _SO_CHU = ("one two three four five six seven eight nine ten eleven twelve thirt
            "seventeen eighteen nineteen twenty").split()
 # Từ thông dụng KHÔNG phải tên (để «I'm {ten}» không nhận «I'm hungry»). Danh sách ngắn có chủ đích: tên lạ vẫn khớp.
 _KHONG_TEN = set("""
-a an the i i'm im me my mine you your he she it we they his her its our their this that these those here there
+a the i i'm im me mine you your he she it we they his her its our their this that these those here there
 is am are was were be been not no yes ok okay so very too and or but of to in on at for from with what who where when why how
 fine good great happy sad hungry thirsty tired sleepy sure ready sorry well bad hot cold big small little old young new
 name years year boy girl kid child student teacher mom dad mother father brother sister friend baby
@@ -93,6 +93,23 @@ def _tim_het(rx: re.Pattern, c: str):
             return
         yield m
         i = m.start() + 1
+
+
+def _tu_mau(mau: str) -> set[str]:
+    return set(_gon(ca_tinh.chuan(bo_bien(mau))).split())
+
+
+def dien_theo_loi(mau: str, noi: str, ten: str = "") -> str:
+    """Thay ô biến bằng chính chữ bé vừa nói (để so từng từ / đo độ gần): `{ten}` → từ đầu tiên bé nói không có trong câu mẫu, không
+    phải từ thông dụng / số (không có thì `ten`, rồi «___»); `{so}` → số 1–20 đầu tiên bé nói (không có thì «___»)."""
+    noi_t = _gon(ca_tinh.chuan(noi or "")).split()
+    co_dinh = _tu_mau(mau)
+    so_re = re.compile(_MAU_BIEN["so"] + "$")
+    # đoán tên ở đây chặt hơn `khop`: «an», «my» là tên Việt nhưng cũng là từ tiếng Anh («This is my mom» ≠ «This is {ten}'s mom»)
+    ten_noi = next((w for w in noi_t if w not in co_dinh and w not in _KHONG_TEN and w not in ("an", "my") and not so_re.match(w)
+                    and not any(ch.isdigit() for ch in w)), "")
+    so_noi = next((w for w in noi_t if so_re.match(w)), "")
+    return dien(mau, ten_noi or ten, so_noi)
 
 
 def bo_bien(mau: str) -> str:
