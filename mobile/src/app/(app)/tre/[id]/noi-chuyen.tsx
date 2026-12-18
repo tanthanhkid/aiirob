@@ -55,6 +55,7 @@ export default function NoiChuyenRob() {
   useEffect(() => {
     if (!luot) return;
     setGoiY(false);
+    setChu((c) => (c.trim() === beNoi.trim() ? "" : c));
     setTin((ds) => ds.some((x) => x.id === luot.robNoi.id) ? ds : [
       ...ds, ...(beNoi.trim() ? [{ id: `be-${luot.robNoi.id}`, ai: "be" as const, chu: beNoi.trim() }] : []),
       { id: luot.robNoi.id, ai: "rob" as const, chu: luot.robNoi.chu, nghia: luot.robNoi.nghia },
@@ -87,8 +88,9 @@ export default function NoiChuyenRob() {
   /** «Tiếp tục» trên bảng giải thích: hộp quyền của hệ thống hiện NGAY (không đợi Rob đọc xong câu mở). */
   const tiepMic = async () => {
     setXinMic(false);
-    await requestRecordingPermissionsAsync().catch(() => null);
-    nc.batDau();                                            // từ chối ⇒ nghe() báo «Cần quyền micro…» như cũ
+    const q = await requestRecordingPermissionsAsync().catch(() => null);
+    if (!q?.granted) { setGo(true); await nc.datGo(true); }   // từ chối ⇒ sang đường gõ, nghe() không hỏi quyền lần hai (Android)
+    nc.batDau();
   };
   const moGo = async () => {
     setVao(true);
@@ -99,8 +101,7 @@ export default function NoiChuyenRob() {
   const gui = async () => {
     const c = chu.trim();
     if (!c || pha === "gui" || hetBuoi || dangGui.current) return;    // ref: hai lần chạm trong cùng một khung hình không gửi hai lượt
-    dangGui.current = true;
-    setChu("");
+    dangGui.current = true;                                 // ô chỉ xoá khi lượt về (hiệu ứng `luot`): gửi hỏng thì chữ con gõ vẫn còn
     try { await nc.dung(); await nc.guiChu(c); } finally { dangGui.current = false; }
   };
 
