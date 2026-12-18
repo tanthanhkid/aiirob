@@ -73,6 +73,28 @@ Lỗi khác: `can_premium` 402, `hoi_thoai_tat` 503, `dang_tra_loi` 409, `du_luo
 **Số đo L1 thật 16/12 (máy Mac, dữ liệu bịa):** S6 28 lượt Anh/Nhật/Đức, hai đợt: trung vị 4,3 s và 3,1 s, lâu nhất 8,3 s; gói 6 lượt: 5,5 s / 7,6 s; tắt thinking 5 lượt: 2,8 s / 3,0 s.
 Đọc câu Rob thêm 2,2–5,8 s (T1), nghe 0,7–1,0 s (S1). Tiếng Nhật: cho S1 nghe lại chính giọng T1 thì ra chữ vô nghĩa ⇒ cần nghe thử trên máy.
 
+## Nói chuyện với Rob — `noi_chuyen.py` (#246 phần chạy; màn #250, luật chấm #247, lỗi #248, xong buổi #249, nhận xét #251)
+
+Quyết định 18/12: MỌI gói dùng được; trẻ dưới 13 tuổi dùng L1 (luật an toàn trẻ em trong prompt `noi_chuyen.LUAT`); KHÔNG lưu ghi âm (máy chủ chỉ nhận chữ).
+Nói theo lượt, rảnh tay như app AIVE: Rob đọc câu soạn sẵn (TTS cache theo câu) → app mở micro, bé ngừng ~1 s thì tự gửi (VAD theo `metering`,
+`mobile/src/lib/noi-chuyen.tsx`) → `giong/nghe` (S1) → `POST con/:id/hoc/noi-chuyen` chấm khớp chuỗi `mcp_hoc.cham` → Rob nói câu kế. Chạm Rob ⇒ Rob im, chuyển sang nghe.
+
+| Đường | Vào | Ra |
+|---|---|---|
+| `GET con/:id/hoc/noi-chuyen` | — | `{buoi:{so,tong}, mucTieu:[{id,cau,goiY,tinhHuong,on,xong}], dang, robNoi:{id,chu,nghia}, diemBuoi, luotHoi:{con,tran}, hoiRob, ngonNgu, xongKhoa}` |
+| `POST con/:id/hoc/noi-chuyen` | `{noiDung, khoa, mucTieu?}` | `{ket, robNoi, mucXong, diemCong, ganDung, xongBuoi, xongKhoa, diemThuong:{cong,tong}, noiChuyen}` |
+| `POST giong/doc` | `{conId, nguon:"noi_chuyen", tinId}` | đọc câu Rob đã lưu của đúng con (tên thật → «con») |
+
+`ket`: `dung` (+10, mỗi mục tiêu một lần — mã đã cộng ở `td.noi_chuyen_cong`, không mất khi dựng lại buổi) · `gan_dung` (câu `gan_dung` soạn sẵn) · `chua_ro`
+(không chữ / < 2 từ với câu ≥ 3 từ ⇒ «Sorry, can you say it again?») · `hoi_rob` (lệch kịch bản / hỏi tiếng Việt ⇒ L1, trả lời ngắn tiếng Việt rồi kéo về câu đang học)
+· `het_luot_hoi` · `rob_loi` (L1 hỏng, không trừ lượt) · `lech` (L1 tắt). Mọi nhánh không phải `dung` vẫn học tiếp được bằng câu mẫu.
+
+- **Mục tiêu buổi**: `khuon_buoi.muc_tieu_buoi` (#245, mục ôn đứng đầu); chưa có thì `noi_chuyen._muc_tam`. Danh sách CHỐT lúc mở buổi, lưu `td.noi_chuyen`.
+- **Lưu ngay** mỗi lượt trong `td.noi_chuyen` (+ lượt `cach:"app-noi-chuyen"` + Leitner khi đúng) trước khi trả app; gửi lại cùng `khoa` trả kết quả cũ.
+- **Xong buổi**: không +50; `nut_i` sang buổi sau, báo AiiGrow `<khoá>:buoi-<số>` như đường cũ. Bản chữ buổi vừa xong nằm lại tới khi mở buổi kế.
+- **Env**: `NOI_CHUYEN_HOI_NGAY` lượt hỏi Rob (L1) / con / ngày — mặc định 20 trên production, 999 ở preview / máy dev. L1 bật theo `HOI_THOAI_BAT` + `AIVE_API_KEY`
+  (không kiểm Premium ở đây). Thử: `.venv/bin/python -m pytest test_noi_chuyen.py`.
+
 ## Gia sư Rob (`gia_su.py`) — máy chủ gọi LLM
 
 - **System prompt** dựng từ bài hiện tại (tình huống, câu mẫu, từ mới / ý chính, đề điểm kiểm — không đáp án / bài của ngày), xưng
