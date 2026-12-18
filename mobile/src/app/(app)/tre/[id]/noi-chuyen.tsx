@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { getRecordingPermissionsAsync } from "expo-audio";
+import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
 import { NutTo } from "@/lib/bai-tap";
 import { useGiongBat } from "@/lib/giong";
 import { useNoiChuyen, type MucTieu, type Pha, type RobNoi } from "@/lib/noi-chuyen";
@@ -69,17 +69,26 @@ export default function NoiChuyenRob() {
   if (!st) return <Man><Stack.Screen options={{ title: "Nói chuyện với Rob" }} />{loi ? <BaoLoi loi={loi} /> : <DangTai />}</Man>;
 
   const xong = pha === "xong" || st.xongKhoa;
+  // hết mục tiêu (dang = null) ⇒ Rob đang đọc lời kết buổi: không cho gõ / nói thêm (lượt lạc sẽ mở luôn buổi sau ở máy chủ)
+  const hetBuoi = xong || !st.dang;
   const dang = st.mucTieu.find((m) => m.id === st.dang) ?? null;
   const daXong = st.mucTieu.filter((m) => m.xong).length;
   const ketThuc = () => { nc.dung(); router.back(); };
 
   /** Bắt đầu nói: lần đầu (chưa có quyền, còn hỏi được) ⇒ giải thích trước rồi mới để hệ thống hỏi. */
   const noi = async () => {
+    if (pha === "gui") return;                              // đang chờ Rob trả lời lượt vừa gửi — bấm lúc này làm mất câu Rob kế
     setVao(true);
     if (go) { setGo(false); await nc.datGo(false); }
     const q = await getRecordingPermissionsAsync().catch(() => null);
     if (q && !q.granted && q.canAskAgain) { setXinMic(true); return; }
     nc.batDau();
+  };
+  /** «Tiếp tục» trên bảng giải thích: hộp quyền của hệ thống hiện NGAY (không đợi Rob đọc xong câu mở). */
+  const tiepMic = async () => {
+    setXinMic(false);
+    await requestRecordingPermissionsAsync().catch(() => null);
+    nc.batDau();                                            // từ chối ⇒ nghe() báo «Cần quyền micro…» như cũ
   };
   const moGo = async () => {
     setVao(true);
@@ -89,7 +98,7 @@ export default function NoiChuyenRob() {
   };
   const gui = async () => {
     const c = chu.trim();
-    if (!c || pha === "gui" || dangGui.current) return;    // ref: hai lần chạm trong cùng một khung hình không gửi hai lượt
+    if (!c || pha === "gui" || hetBuoi || dangGui.current) return;    // ref: hai lần chạm trong cùng một khung hình không gửi hai lượt
     dangGui.current = true;
     setChu("");
     try { await nc.dung(); await nc.guiChu(c); } finally { dangGui.current = false; }
@@ -149,19 +158,20 @@ export default function NoiChuyenRob() {
           ))}
         </The>
         {loi ? <BaoLoi loi={loi} /> : null}
-        <XinMic mo={xinMic} dong={() => setXinMic(false)} tiep={() => { setXinMic(false); nc.batDau(); }} />
+        <XinMic mo={xinMic} dong={() => setXinMic(false)} tiep={tiepMic} />
       </Man>
     );
   }
 
   // ---------------------------------------------------------------- đang nói chuyện
-  const cot = nho || st.mucTieu.some((m, i) => nhanMuc(m, i).length > 12) ? 2 : Math.max(1, st.mucTieu.length);
+  const n = st.mucTieu.length;                              // thiết kế 2–4 ô: 3 hoặc > 4 ô (buổi có câu ôn + 4 câu mới) ⇒ 2 cột
+  const cot = nho || n === 3 || n > 4 || st.mucTieu.some((m, i) => nhanMuc(m, i).length > 12) ? 2 : Math.max(1, n);
   const hang: MucTieu[][] = [];
   st.mucTieu.forEach((m, i) => { if (i % cot === 0) hang.push([]); hang[hang.length - 1].push(m); });
   const mucCong = luot && luot.diemCong > 0 && luot.mucXong ? st.mucTieu.find((m) => m.id === luot.mucXong) ?? null : null;
   const coRob = nho ? 72 : 104;
 
-  const day = xong ? (
+  const day = hetBuoi ? (
     <NutTo chu="Về trang học" ic="phai" bam={() => router.back()} />
   ) : go ? (
     <View style={{ gap: 8 }}>
@@ -179,7 +189,7 @@ export default function NoiChuyenRob() {
             paddingHorizontal: 12, paddingVertical: 8, fontFamily: F.r, fontSize: 16, color: M.chu }} />
         <NutTron ic="gui" nhan="Gửi câu trả lời" nen={M.chinh} mauIc={M.tren} co={48} tat={!chu.trim() || pha === "gui"} bam={gui} />
       </View>
-      {coGiong ? <LinkNho ic="mic" chu="Dùng micro" bam={noi} /> : null}
+      {coGiong ? <LinkNho ic="mic" chu="Dùng micro" bam={noi} tat={pha === "gui"} /> : null}
     </View>
   ) : (
     <View style={{ gap: 8, alignItems: "center" }}>
@@ -234,7 +244,7 @@ export default function NoiChuyenRob() {
         <View style={{ gap: 8 }}>
           {tin.map((x) => <BongBong key={x.id} t={x} />)}
         </View>
-        {goiY && dang && !xong ? (
+        {goiY && dang && !hetBuoi ? (
           <The style={{ gap: 8, borderWidth: 1.5, borderColor: M.chinhSang }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Icon ten="lap_lanh" mau={M.chinhDam} co={16} />
@@ -243,13 +253,13 @@ export default function NoiChuyenRob() {
             <Chu kieu="b" co={20}>{dang.cau}</Chu>
             {dang.goiY ? <Chu co={14} mau={M.chu2}>{dang.goiY}</Chu> : null}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {coGiong ? <NutVien ic="loa" chu="Rob nói lại" bam={() => { setGoiY(false); nc.batDau(); }} /> : null}
+              {coGiong && pha !== "gui" ? <NutVien ic="loa" chu="Rob nói lại" bam={() => { setGoiY(false); nc.batDau(); }} /> : null}
               <NutVien chu="Ẩn gợi ý" bam={() => setGoiY(false)} />
             </View>
           </The>
         ) : null}
         {loi ? <BaoLoi loi={loi} /> : null}
-        <XinMic mo={xinMic} dong={() => setXinMic(false)} tiep={() => { setXinMic(false); nc.batDau(); }} />
+        <XinMic mo={xinMic} dong={() => setXinMic(false)} tiep={tiepMic} />
       </Man>
     </KeyboardAvoidingView>
   );
@@ -319,10 +329,10 @@ function NutVien({ ic, chu, bam }: { ic?: TenIcon; chu: string; bam: () => void 
   );
 }
 
-function LinkNho({ ic, chu, bam }: { ic: TenIcon; chu: string; bam: () => void }) {
+function LinkNho({ ic, chu, bam, tat }: { ic: TenIcon; chu: string; bam: () => void; tat?: boolean }) {
   return (
-    <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={chu} hitSlop={4}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, minHeight: 44, opacity: pressed ? 0.6 : 1 })}>
+    <Pressable onPress={bam} disabled={tat} accessibilityRole="button" accessibilityLabel={chu} accessibilityState={{ disabled: !!tat }} hitSlop={4}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, minHeight: 44, opacity: tat ? 0.5 : pressed ? 0.6 : 1 })}>
       <Icon ten={ic} mau={M.chinhDam} co={16} />
       <Chu kieu="sb" co={14} mau={M.chinhDam} style={{ textDecorationLine: "underline" }}>{chu}</Chu>
     </Pressable>
