@@ -50,7 +50,7 @@ export function taoUngDung(O = {}) {
   // tệp chưa có ⇒ kho rỗng; tệp hỏng ⇒ ném lỗi (không bao giờ ghi đè bằng kho rỗng)
   function docMt() { let tho; try { tho = fs.readFileSync(TEP_MT(), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return MT.KHO_RONG(); throw e; } return MT.chuanKho(JSON.parse(tho)); }
   // bản nhớ theo dấu tệp (mtime + cỡ): đường nóng (keyMan, laThem, MCP) không đọc + parse lại tệp mỗi lần. Chính máy chủ ghi ⇒ ghiMt xoá dấu.
-  const MT_NHO = { ky: null, tho: null, kho: MT.KHO_RONG(), hong: false, ver: 0, luc: 0 };
+  const MT_NHO = { ky: '', tho: '', kho: MT.KHO_RONG(), hong: false, ver: 0, luc: 0 };
   function mtNho() {
     let ky = 'khong'; try { const s = fs.statSync(TEP_MT()); ky = `${s.mtimeMs}:${s.size}:${s.ino ?? ''}`; } catch { /* chưa có tệp */ }
     if (ky !== MT_NHO.ky || Date.now() - MT_NHO.luc > 30000) { // + đọc lại mỗi 30 giây (sửa ngoài giữ nguyên mtime/cỡ) — chỉ coi là đổi khi NỘI DUNG khác
@@ -63,7 +63,7 @@ export function taoUngDung(O = {}) {
     }
     return MT_NHO;
   }
-  const ghiMt = (mt) => { ghiAtomic(TEP_MT(), JSON.stringify(mt, null, 1)); MT_NHO.ky = null; };
+  const ghiMt = (mt) => { ghiAtomic(TEP_MT(), JSON.stringify(mt, null, 1)); MT_NHO.ky = ''; };
   // tệp hỏng ⇒ coi mọi key dạng them-… là màn thêm (không lặng lẽ thành «màn trong mã»: vẫn chặn v0, quyền xoá như màn thêm)
   const laThem = (key) => MT.KEY_THEM.test(String(key)) && (mtNho().hong || !!mtNho().kho.man[key]);
   // Danh sách key màn có thật: lấy từ chính các tệp hành trình (cùng nguồn với trình duyệt) — key lạ bị từ chối, không bao giờ thành đường dẫn.
@@ -95,8 +95,14 @@ export function taoUngDung(O = {}) {
   }
   // Khoá liên tiến trình theo màn (nhiều máy chủ từ nhiều worktree dùng chung kho): mkdir là thao tác nguyên tử.
   const ngu = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Mọi đường trong kho phiên bản đi qua đây: tên trơn (không '/', không '..') và nằm hẳn trong PHIEN_BAN — chặn path traversal kể cả khi key lọt kiểm tra phía trên.
+  function trongPb(ten) {
+    const goc = path.resolve(PHIEN_BAN); const p = path.resolve(goc, String(ten));
+    if (!/^[\w.-]{1,120}$/.test(String(ten)) || !p.startsWith(goc + path.sep)) throw Object.assign(new Error('Tên trong kho phiên bản không hợp lệ'), { ma: 400 });
+    return p;
+  }
   async function khoaPb(key, han = 10000) { // han: khoá cũ hơn chừng này coi như kẹt (tiến trình chết) — khoá «dung-chung» giữ lâu (lan tới 20 màn) nên dài hơn
-    const k = path.join(PHIEN_BAN, `.khoa-${key}`);
+    const k = trongPb(`.khoa-${key}`);
     fs.mkdirSync(PHIEN_BAN, { recursive: true });
     const het = Date.now() + Math.min(han / 2, 60000); // chờ tối đa nửa ngưỡng kẹt (khoá màn: 5 s; khoá nhóm: 60 s)
     while (Date.now() < het) {
@@ -108,7 +114,7 @@ export function taoUngDung(O = {}) {
     }
     throw Object.assign(new Error('bận'), { ma: 503 });
   }
-  const thuMucPb = (key) => path.join(PHIEN_BAN, key);
+  const thuMucPb = (key) => trongPb(key);
   // Chưa có tệp ⇒ manifest rỗng; tệp có mà hỏng ⇒ báo lỗi (không bao giờ ghi đè lịch sử bằng manifest rỗng).
   function docManifest(key) {
     let tho;
@@ -306,12 +312,14 @@ export function taoUngDung(O = {}) {
       for (const k of ds) if (keys.has(k)) { try { const m = docManifest(k); if (m.ds.length) ra[k] = kemDc(k, m, dc); } catch { /* manifest hỏng: bỏ qua màn này */ } }
       return json(res, 200, ra);
     }
-    if (du.length || !(await keyMan(key)).has(key)) return json(res, 404, { loi: 'Không có màn này' });
+    if (du.length || !(await keyMan()).has(key)) return json(res, 404, { loi: 'Không có màn này' });
     if (req.method === 'GET') {
       const v = Number(vChu); let m; try { m = docManifest(key); } catch { return json(res, 500, { loi: 'Manifest phiên bản hỏng' }); }
       const muc = Number.isInteger(v) && v >= 1 ? m.ds.find((x) => x.v === v) : null;
       if (!muc || !muc.tep) return json(res, 404, { loi: 'Không có bản này' });
-      try { return json(res, 200, { html: fs.readFileSync(path.join(thuMucPb(key), `v${muc.tep}.html`), 'utf8') }); } catch { return json(res, 404, { loi: 'Mất tệp bản này' }); }
+      const tep = trongThuMuc(thuMucPb(key), `v${muc.tep}.html`);
+      if (!tep) return json(res, 404, { loi: 'Không có bản này' });
+      try { return json(res, 200, { html: fs.readFileSync(tep, 'utf8') }); } catch { return json(res, 404, { loi: 'Mất tệp bản này' }); }
     }
     if (req.method !== 'POST' || vChu) return json(res, 405, { loi: 'Không hỗ trợ' });
     if (!hopLeNguon(req) || !(req.headers['content-type'] || '').startsWith('application/json')) return json(res, 403, { loi: 'Nguồn không hợp lệ' });

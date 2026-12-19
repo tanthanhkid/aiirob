@@ -30,7 +30,7 @@ const CSP_ANH = ["default-src 'self'", "script-src 'none'", "style-src 'self' 'u
   "img-src 'self' data: blob:", "media-src 'none'", "connect-src 'none'", "frame-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'"].join('; ');
 const CSP_DOM = "default-src 'none'; script-src 'self'";
 const KEY = /^[a-z0-9][a-z0-9-]{0,79}$/;
-const sha1 = (...x) => crypto.createHash('sha1').update(x.join('\0')).digest('hex');
+const bamKhoa = (...x) => crypto.createHash('sha256').update(x.join('\0')).digest('hex');
 const dataToi = (html) => [...new Set([...String(html || '').matchAll(/data-toi="([^"]*)"/g)].map((m) => m[1]))];
 const LOI = (msg) => Object.assign(new Error(msg), { mcp: true });
 
@@ -235,7 +235,7 @@ export function taoMcp(C) {
   // trang chạy NGUYÊN mã web (lamSach của web/claude.js, ganToi của web/gan-toi.js)
   const domCache = new Map(); let domByte = 0; // kết quả lamSach/ganToi theo băm đầu vào (đọc lặp không chạy lại Chrome)
   async function domGoi(ten, ...a) {
-    const k = sha1(ten, ...a);
+    const k = bamKhoa(ten, ...a);
     if (domCache.has(k)) return domCache.get(k);
     const ra = await domChay(ten, ...a);
     if (!domCache.has(k)) { domCache.set(k, ra); domByte += ra.length; while (domByte > (C.domByte || 40e6) && domCache.size > 1) { const [k0, v0] = domCache.entries().next().value; domCache.delete(k0); domByte -= v0.length; } }
@@ -259,7 +259,7 @@ export function taoMcp(C) {
   async function chup(html, w, h, tiLe = 1) {
     w = Math.round(w); h = Math.round(h);
     if (!(w > 0 && w <= 5000 && h > 0 && h <= 20000)) throw LOI(`Khung lạ ${w}×${h}`);
-    const k = sha1(html, w, h, tiLe);
+    const k = bamKhoa(html, w, h, tiLe);
     if (anhCache.has(k)) { const v = anhCache.get(k); anhCache.delete(k); anhCache.set(k, v); return v; } // LRU
     let du = true;
     const sach = await domGoi('lamSach', html); // MỌI HTML đưa Chrome đều qua lamSach (bỏ meta refresh, script, base…) — kể cả HTML thô trong kho

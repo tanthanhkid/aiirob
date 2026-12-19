@@ -89,7 +89,7 @@ export function batSua(id) {
 
 function choIframe(lan, phien) {
   if (!S.id || phien !== S.phien) return;
-  const d = S.d;
+  const d = S.d; if (!d) return;
   if (d.iframe && d.el.classList.contains('song') && d.iframe.contentDocument?.body) { ganIframe(d.iframe); return; }
   if (lan > 300) { C.toast('Iframe của khung chưa sẵn sàng — thử bấm E lại.', true); thoat(); return; }
   requestAnimationFrame(() => choIframe(lan + 1, phien));
@@ -97,7 +97,7 @@ function choIframe(lan, phien) {
 
 function ganIframe(ifr) {
   S.ifr = ifr; S.tl = ifr.contentDocument;
-  const tl = S.tl;
+  const tl = S.tl; if (!tl) return;
   const st = tl.createElement('style'); st.setAttribute('data-bs-sua', '');
   st.textContent = 'html,body,body *{-webkit-user-select:none!important;user-select:none!important;cursor:default!important}[contenteditable]{-webkit-user-select:text!important;user-select:text!important;cursor:text!important;outline:2px solid #2f80ed!important;outline-offset:2px}';
   tl.head.appendChild(st);
@@ -361,7 +361,7 @@ function dichCu(el) {
   return [a || 0, b || 0];
 }
 function keoDi(e) {
-  const k = S.keo; const dx = e.clientX - k.sx, dy = e.clientY - k.sy;
+  const k = S.keo; if (!k) return; const dx = e.clientX - k.sx, dy = e.clientY - k.sy;
   if (k.loai === 'cho') {
     if (Math.abs(dx) + Math.abs(dy) < 5 || k.el === S.tl.body) return;
     const nut = k.el.parentElement?.closest('button,a,[role=button],[data-toi]'); // kéo chữ/icon trong nút = kéo cả nút
@@ -693,7 +693,7 @@ function khungMoi(f, them) {
 function luuBienThe() {
   if (!S.tl) return;
   const ds = nhatKy(); if (!ds.length) { C.toast('Chưa sửa gì.'); return; }
-  const f = S.f; const html = htmlDaSua();
+  const f = S.f; if (!f) return; const html = htmlDaSua();
   const moi = khungMoi(f, { yTuong: `✎ Sửa tay: ${tomTat(ds)}`, html, tt: 'xong', nhan: 'Sửa tay', model: 'sửa tay', suaTay: ds });
   C.st.khung.push(moi);
   thoat({ im: true }); LICH.delete(f.id); // thoát trước để iframe gốc được trả về HTML đã lưu
@@ -705,7 +705,7 @@ function luuBienThe() {
 async function thayManSua() {
   if (!S.tl) return;
   const ds = nhatKy(); if (!ds.length) { C.toast('Chưa sửa gì.'); return; }
-  const f = S.f; const html = htmlDaSua(); const key = C.keyCua(f); const { w, h } = C.kichThuoc(f);
+  const f = S.f; if (!f) return; const html = htmlDaSua(); const key = C.keyCua(f); const { w, h } = C.kichThuoc(f);
   S.ban = true; document.body.classList.add('sua-ban'); // khoá sửa khi đang gửi: sửa thêm lúc này sẽ mất
   try {
     await C.thayMan(key, html, { w, h, nhan: 'Sửa tay', yTuong: `✎ Sửa tay: ${tomTat(ds)}`, nguon: 'sua', model: 'sửa tay', bt: f.loai === 'bien' ? f.id : '',
@@ -716,7 +716,7 @@ async function thayManSua() {
   } finally { S.ban = false; document.body.classList.remove('sua-ban'); }
 }
 function apVaoKhung() {
-  const f = S.f; if (!S.tl || f.loai !== 'bien') return;
+  const f = S.f; if (!S.tl || !f || f.loai !== 'bien') return;
   const ds = nhatKy(); if (!ds.length) { C.toast('Chưa sửa gì.'); return; }
   const html = htmlDaSua();
   f.html = html; f.suaTay = [...(f.suaTay || []), ...ds];
@@ -749,7 +749,7 @@ async function lamMuot() {
   if (!S.tl) return;
   const ds = nhatKy(); if (!ds.length) { C.toast('Chưa sửa gì để làm mượt.'); return; }
   if (C.canKey()) return;
-  const f = S.f; const sua = htmlDaSua();
+  const f = S.f; if (!f) return; const sua = htmlDaSua();
   const moi = khungMoi(f, { yTuong: `✨ Làm mượt bản sửa tay: ${tomTat(ds)}`, html: sua, htmlSua: sua, suaTay: ds, tt: 'dang', tienDo: 'Đang gọi Claude…', nhan: 'Làm mượt', model: C.laMock() ? 'mock' : C.modelDung(), htmlGocSua: C.htmlCua(f), tenGocSua: C.tenCua(f) });
   C.st.khung.push(moi);
   thoat({ im: true }); LICH.delete(f.id); // thoát trước để iframe gốc được trả về HTML đã lưu

@@ -50,7 +50,7 @@ export function PhienProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     onHetPhien(() => setPh(null));
-    (async () => {
+    void (async () => {
       await napPhien();
       setSan(true);
     })();

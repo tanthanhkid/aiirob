@@ -21,9 +21,9 @@ export default function ChonKhoa() {
     setDangGhi(ma);
     const ok = await lam(async () => { await goi(`con/${id}/khoa`, { ma }); }, { hangDoi: true });
     if (!ok) return;
-    if (!truoc) { khiVui(); if (router.canGoBack()) router.back(); else router.replace(`/tre/${id}`); return; }
+    if (!truoc) { void khiVui(); if (router.canGoBack()) router.back(); else router.replace(`/tre/${id}`); return; }
     await tai();
-    if (!hoanTac && truoc !== ma) bao(`Đã đổi khoá của ${c.ten} sang «${ten}». Tiến độ khoá cũ vẫn giữ.`, () => { chon(truoc, tenTruoc, true); });
+    if (!hoanTac && truoc !== ma) bao(`Đã đổi khoá của ${c.ten} sang «${ten}». Tiến độ khoá cũ vẫn giữ.`, () => { void chon(truoc, tenTruoc, true); });
   };
   return (
     <Man noi={noi} tieu={`Khoá cho ${c.ten}`} phu="Mỗi con một khoá đang học. Đổi khoá không mất tiến độ khoá cũ." lv="hoc">

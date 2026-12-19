@@ -155,7 +155,7 @@ export function taoAudit({ THIET_KE }) {
 
   // ---- đọc (chỉ chủ quản — server kiểm quyền trước khi gọi)
   // loc: { tu, den: 'YYYY-MM-DD', loai (tiền tố), nguoi (chuỗi con của tên), key, ht (+ keysHt), id, gioi, sauI }
-  const docTep = async (t) => { try { return await fs.promises.readFile(path.join(DIR, t), 'utf8'); } catch { return null; } };
+  const docTep = async (t) => { const goc = path.resolve(DIR), p = path.resolve(goc, String(t)); if (!p.startsWith(goc + path.sep)) return null; try { return await fs.promises.readFile(p, 'utf8'); } catch { return null; } };
   async function doc(loc = {}) {
     const ngay = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? String(s) : '');
     const tu = ngay(loc.tu), den = ngay(loc.den);

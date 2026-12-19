@@ -139,7 +139,7 @@ export default function HoSoCon() {
         <BaoLoi loi={loiLop} />
         {daVao ? <Nhan chu="Đã vào lớp — giáo viên lớp sẽ thấy tiến độ" /> : null}
         <Nut loai="vien" chu="Vào lớp" tat={maLop.trim().length < 4} dangChay={dangChay}
-          bam={() => lam(async () => { await goi(`con/${id}/lop`, { maLop: maLop.trim() }); setMaLop(""); setDaVao(true); tai(); khiVui(); })} />
+          bam={() => lam(async () => { await goi(`con/${id}/lop`, { maLop: maLop.trim() }); setMaLop(""); setDaVao(true); void tai(); void khiVui(); })} />
       </The>
       <LienKetAiiGrow id={c.id} ten={c.ten} />
     </Man>

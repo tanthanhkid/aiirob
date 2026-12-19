@@ -113,7 +113,7 @@ export class Ban extends DurableObject {
     const coMk = this.app.daVao(req) || review.kiemMaMcp(req);
     if (!coMk || !review.laChuQuan(req)) return json(403, { loi: 'Cần mật khẩu + mã chủ quản' });
     const GOC_KHO = `${THIET_KE}/brainstorm-ui/`;
-    const hopLe = (p) => typeof p === 'string' && p.startsWith(GOC_KHO) && !p.includes('..') && /^(bien-the|phien-ban|review|audit)\//.test(p.slice(GOC_KHO.length)) && !/\/\.khoa|\.tam$/.test(p);
+    const hopLe = (p) => typeof p === 'string' && p.startsWith(GOC_KHO) && !p.includes('..') && /^(bien-the|phien-ban|review|audit)\//.test(p.slice(GOC_KHO.length)) && !/(?:\/\.khoa)|(?:\.tam$)/.test(p);
     const sql = this.ctx.storage.sql;
     if (req.method === 'GET' && url.pathname === '/__kho/ds') {
       return json(200, sql.exec("SELECT p, co, m FROM tep WHERE thu = 0 AND p LIKE '/kho/brainstorm-ui/%' ORDER BY p").toArray().filter((r) => hopLe(r.p)));

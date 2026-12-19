@@ -174,7 +174,7 @@ function NutNoiBat({ ngonNgu, xong, tat, style }: PropNoi) {
 
   // Xin quyền micro NGAY khi bước luyện nói hiện ra (nút này chỉ dựng ở bước nói) — bấm «Nói» khỏi chờ hộp quyền.
   useEffect(() => {
-    (async () => {
+    void (async () => {
       try {
         const q = await getRecordingPermissionsAsync();
         if (!q.granted && q.canAskAgain && conSong.current) await requestRecordingPermissionsAsync();
@@ -228,7 +228,7 @@ function NutNoiBat({ ngonNgu, xong, tat, style }: PropNoi) {
       if (!conSong.current) { donBoGhi(); return; }
       ghi.record();
       datPha("ghi");
-      hen.current = setTimeout(() => { dung(); }, NOI_TOI_DA_MS);
+      hen.current = setTimeout(() => { void dung(); }, NOI_TOI_DA_MS);
     } catch (e) {
       datDangGhi(false);
       donBoGhi();
@@ -239,7 +239,7 @@ function NutNoiBat({ ngonNgu, xong, tat, style }: PropNoi) {
   return (
     <NutTo loai={pha === "ghi" ? "sai" : "vien"} ic={pha === "ghi" ? "dung" : "mic"} chu={pha === "ghi" ? "Dừng" : pha === "chuan_bi" ? "Đang mở mic" : "Nói"}
       nhan={pha === "ghi" ? "Dừng ghi âm" : pha === "chuan_bi" ? "Đang mở micro" : "Nói câu trả lời"} dangChay={pha === "gui" || pha === "chuan_bi"}
-      tat={tat} style={style} bam={() => { if (pha === "ghi") dung(); else if (pha === "nghi") batDau(); }} />
+      tat={tat} style={style} bam={() => { if (pha === "ghi") void dung(); else if (pha === "nghi") void batDau(); }} />
   );
 }
 

@@ -55,7 +55,7 @@ export function ganGopY(A) {
   function mo(tab = D.tab, ht = '') {
     D.tab = tab; if (ht) D.loc.ht = ht;
     $('#pn-gy').hidden = false; document.body.classList.add('co-pn-gy');
-    if (!D.du && !D.canMa) tai(); else ve();
+    if (!D.du && !D.canMa) void tai(); else ve();
   }
   function dong() { $('#pn-gy').hidden = true; document.body.classList.remove('co-pn-gy'); }
   $('#nut-gop-y').onclick = () => ($('#pn-gy').hidden ? mo() : dong());
@@ -84,7 +84,7 @@ export function ganGopY(A) {
     const i = tao('input'); i.type = 'password'; i.placeholder = 'Mã chủ quản'; i.autocomplete = 'off'; i.value = maChuQuan();
     const b = tao('button', 'nut-chinh', 'Mở khoá'); b.type = 'submit';
     f.append(i, b); than.append(f);
-    f.onsubmit = (e) => { e.preventDefault(); ghiMa(i.value.trim()); D.canMa = false; tai(); A.daMoKhoa?.(); };
+    f.onsubmit = (e) => { e.preventDefault(); ghiMa(i.value.trim()); D.canMa = false; void tai(); A.daMoKhoa?.(); };
   }
 
   // ---------- tab Góp ý ----------
@@ -149,7 +149,7 @@ export function ganGopY(A) {
     const sMuc = tao('select', 'pn-muc'); sMuc.title = 'Đổi mức góp ý'; sMuc.setAttribute('aria-label', 'Mức góp ý');
     for (const [v, t] of Object.entries(MUC_TEN)) sMuc.append(new Option(t, v));
     sMuc.value = g.muc; sMuc.onchange = () => doiGopY(g, 'muc', { muc: sMuc.value }); hang.append(sMuc);
-    nut('Xoá', () => { if (confirm(`Xoá góp ý của ${g.ten}? (vẫn khôi phục được từ «🕘 Lịch sử»)`)) doiGopY(g, 'xoa', {}); }, 'nut-nhe nguy');
+    nut('Xoá', () => { if (confirm(`Xoá góp ý của ${g.ten}? (vẫn khôi phục được từ «🕘 Lịch sử»)`)) void doiGopY(g, 'xoa', {}); }, 'nut-nhe nguy');
     if (A.moLichSuAudit) nut('🕘 Lịch sử', () => A.moLichSuAudit({ id: g.id, ht: g.ht, ten: `góp ý của ${g.ten}` }));
     the.append(hang);
     return the;
@@ -178,7 +178,7 @@ export function ganGopY(A) {
     ve(); A.veBen();
     if (tt === 'xong') A.toast(`Đã xử lý góp ý của ${g.ten}${an ? ' — đã ẩn khỏi danh sách' : ''}.`, false, { chu: 'Hoàn tác', lam: () => doiTt(g, 'mo') });
     else A.toast(`Đã mở lại góp ý của ${g.ten}.`);
-    tai();
+    void tai();
   }
   function traLoi(the, g, focus = true) {
     if (the.querySelector('form:not(.pn-sua)')) return;
@@ -282,7 +282,7 @@ export function ganGopY(A) {
     truocVe?.(); // vd. thoát Chế độ Sửa trước khi vẽ lại bàn (như Thay màn)
     await A.apManifest(dx.key, j.manifest);
     A.toast(`Đã áp dụng đề xuất của ${dx.ten} — «${A.MAN[dx.key].ten}» đang dùng v${j.manifest.hien}; góp ý gắn kèm chuyển «Đã xử lý».`);
-    tai();
+    void tai();
     return j;
   }
   $('#dx-chap').onclick = async () => {
@@ -294,7 +294,7 @@ export function ganGopY(A) {
     const ly = $('#dx-ly');
     if (ly.hidden) { ly.hidden = false; ly.focus(); A.toast('Ghi lý do (người review sẽ thấy) rồi bấm «Từ chối» lần nữa.'); return; }
     $('#dx-tu').disabled = true;
-    try { await goi(`/api/review/de-xuat/${dx.ht}/${dx.id}/tu`, { lyDo: ly.value.trim() }); $('#lop-dx').hidden = true; A.toast('Đã từ chối đề xuất — thiết kế không đổi.'); tai(); }
+    try { await goi(`/api/review/de-xuat/${dx.ht}/${dx.id}/tu`, { lyDo: ly.value.trim() }); $('#lop-dx').hidden = true; A.toast('Đã từ chối đề xuất — thiết kế không đổi.'); void tai(); }
     catch (e) { A.toast(`Không từ chối được: ${e.message}`, true); } finally { $('#dx-tu').disabled = false; }
   };
   $('#dx-sua').onclick = () => { const dx = dxMo; if (!dx) return; $('#lop-dx').hidden = true; A.moDeXuatTrenBan(dx, dx.html); };
@@ -351,6 +351,6 @@ export function ganGopY(A) {
     du: () => D.du,
     // Play: góp ý của một màn trong hành trình (bút khoanh ở bàn chính) + gửi góp ý mới (POST /api/review/gop-y/<ht>)
     cuaMan: (ht, key) => gopYCua(ht).filter((g) => g.key === key),
-    async guiGopY(ht, than) { const j = await goi(`/api/review/gop-y/${encodeURIComponent(ht)}`, than); tai(); return j; },
+    async guiGopY(ht, than) { const j = await goi(`/api/review/gop-y/${encodeURIComponent(ht)}`, than); void tai(); return j; },
   };
 }

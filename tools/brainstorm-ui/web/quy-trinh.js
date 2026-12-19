@@ -251,7 +251,7 @@ export function taoQuyTrinh(api) {
   function xepChup() {
     cho.length = 0; // bỏ việc của lần vẽ trước
     for (const P of ds) for (const x of P.nut.values()) { if (x.loai !== 'man') continue; const k = bam(MAN[x.man].html); if (!anhNho.has(k) && (loiChup.get(k) || 0) < 2) cho.push({ P, x }); }
-    if (!dangChup) chupTiep();
+    if (!dangChup) void chupTiep();
   }
   async function chupTiep() {
     dangChup = true;
