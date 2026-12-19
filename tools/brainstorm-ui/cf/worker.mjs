@@ -16,6 +16,8 @@ const THIET_KE = '/kho';
 const TEP_CQ = `${THIET_KE}/brainstorm-ui/chu-quan.json`;
 const CHOT = `${THIET_KE}/.di-tru-da-chot`; // có tệp này thì /__kho/nap đóng
 const cqTuEnv = (env) => ({ ma: env.MA_CHU_QUAN || '', maMcp: env.MA_MCP || '', matKhau: env.MAT_KHAU || '', biMatPhien: env.BI_MAT_PHIEN || '', khoaBang: env.KHOA_BANG === 'true' });
+// bỏ «/» cuối bằng vòng lặp, không dùng /\/+$/ (backtracking bậc hai, Sonar S8786)
+const boGachCuoi = (s) => { let i = s.length; while (i > 0 && s[i - 1] === '/') i--; return s.slice(0, i); };
 const hostThem = (env) => String(env.HOST_THEM || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 // đường do Durable Object xử lý; còn lại là tệp tĩnh
 const laDong = (p) => p === '/mcp' || p === '/ws' || p.startsWith('/__') || ((p === '/api' || p.startsWith('/api/')) && p !== '/api/assets');
@@ -86,7 +88,7 @@ export class Ban extends DurableObject {
     // gốc cho trang chụp ảnh MCP: bản deploy (tên miền chính hoặc *.workers.dev) luôn dùng GOC cố định để yêu cầu từ host khác không chen ngang; wrangler dev dùng chính nó
     let hostGoc = ''; try { hostGoc = new URL(this.env.GOC).host; } catch { /* GOC hỏng/thiếu ⇒ dùng origin của yêu cầu */ }
     const chinh = hostGoc && (url.host === hostGoc || url.hostname.startsWith('aiirob-figma.') && url.hostname.endsWith('.workers.dev'));
-    this.goc = chinh ? this.env.GOC.replace(/\/+$/, '') : url.origin;
+    this.goc = chinh ? boGachCuoi(this.env.GOC) : url.origin;
     this.app ||= this.dung();
     if (url.pathname === '/ws') {
       if ((request.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return new Response('Not Found', { status: 404 });
@@ -113,7 +115,7 @@ export class Ban extends DurableObject {
     const coMk = this.app.daVao(req) || review.kiemMaMcp(req);
     if (!coMk || !review.laChuQuan(req)) return json(403, { loi: 'Cần mật khẩu + mã chủ quản' });
     const GOC_KHO = `${THIET_KE}/brainstorm-ui/`;
-    const hopLe = (p) => typeof p === 'string' && p.startsWith(GOC_KHO) && !p.includes('..') && /^(bien-the|phien-ban|review|audit)\//.test(p.slice(GOC_KHO.length)) && !/\/\.khoa|\.tam$/.test(p);
+    const hopLe = (p) => typeof p === 'string' && p.startsWith(GOC_KHO) && !p.includes('..') && /^(bien-the|phien-ban|review|audit)\//.test(p.slice(GOC_KHO.length)) && !/(?:\/\.khoa)|(?:\.tam$)/.test(p);
     const sql = this.ctx.storage.sql;
     if (req.method === 'GET' && url.pathname === '/__kho/ds') {
       return json(200, sql.exec("SELECT p, co, m FROM tep WHERE thu = 0 AND p LIKE '/kho/brainstorm-ui/%' ORDER BY p").toArray().filter((r) => hopLe(r.p)));

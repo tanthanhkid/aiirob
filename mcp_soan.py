@@ -664,7 +664,7 @@ def start_preview(
         return _loi("Khoá chưa có kịch bản để học thử.")
     hv = kho.hv_thu_cua_gv(gv)
     if reset:
-        kho._ghi_json(kho._p_td(hv["id"], sp["ma"]), {**kho._td_rong(), "hoc_vien": hv["id"], "san_pham": sp["ma"]})
+        kho._ghi_td(hv["id"], sp["ma"], {**kho._td_rong(), "hoc_vien": hv["id"], "san_pham": sp["ma"]})
         kho.xoa_con_tro(hv["id"], sp["ma"])      # #114: đặt lại thì con trỏ phiên (#85) cũng về đầu
     kieu = "kien_thuc" if kien_thuc.la_kien_thuc(sp) else "luyen_noi"
     buoc = ("start_lesson(lesson) rồi get_step(lesson, lang) và render_page" if kieu == "kien_thuc"

@@ -62,7 +62,7 @@
           <button type="button" data-muc="de-xuat">Đề xuất</button>
           <button type="button" data-muc="cau-hoi">Câu hỏi</button>
         </div>
-        <textarea id="but-noi" rows="3" maxlength="2000" placeholder="Chỗ này sai gì? Sửa thế nào?"></textarea>
+        <textarea id="but-noi" aria-label="Chỗ này sai gì? Sửa thế nào?" rows="3" maxlength="2000" placeholder="Chỗ này sai gì? Sửa thế nào?"></textarea>
         <div class="nut-hang"><button type="button" id="but-huy" class="nut-nhe">Huỷ</button><button type="button" id="but-luu" class="nut-chinh">Lưu góp ý</button></div>
       </div>
       <img id="qt-anh" class="qt-anh" alt="Sơ đồ quy trình của hành trình" hidden>
@@ -76,7 +76,7 @@
         <label>Loại <select id="gy-muc"><option value="loi">Lỗi</option><option value="de-xuat" selected>Đề xuất</option><option value="cau-hoi">Câu hỏi</option></select></label>
         <span id="gy-ghim" class="chip" hidden></span>
       </div>
-      <textarea id="gy-noi" rows="3" maxlength="2000" placeholder="Góp ý của bạn cho màn này…" required></textarea>
+      <textarea id="gy-noi" aria-label="Góp ý cho màn này" rows="3" maxlength="2000" placeholder="Góp ý của bạn cho màn này…" required></textarea>
       <div class="dong-gy"><span id="gy-cho" class="phu"></span><button type="submit" class="nut-chinh">Gửi góp ý</button></div>
     </form>
     <div id="ds-gy" class="ds-gy"></div>
@@ -90,7 +90,7 @@
   <form id="hop-ten" class="hop nho">
     <h2>Bạn tên gì?</h2>
     <p class="phu">Tên hiện trên con trỏ và góp ý của bạn để mọi người cùng xem biết ai đang nói.</p>
-    <input id="ten-nhap" maxlength="40" autocomplete="nickname" placeholder="Ví dụ: Lan Anh" required>
+    <input id="ten-nhap" aria-label="Tên của bạn" maxlength="40" autocomplete="nickname" placeholder="Ví dụ: Lan Anh" required>
     <div class="nut-hang"><button type="button" id="ten-dong" class="nut-nhe">Để sau</button><button type="submit" class="nut-chinh">Xong</button></div>
   </form>
 </div>
@@ -111,7 +111,7 @@
   <form id="hop-key" class="hop nho">
     <h2>Key Claude của bạn</h2>
     <p class="phu">Key chỉ lưu trong trình duyệt này và chỉ gửi thẳng tới api.anthropic.com — không qua máy chủ của bàn. Không có key? Bấm «Gửi yêu cầu» để người phụ trách sinh biến thể giúp.</p>
-    <input id="key-nhap" type="password" autocomplete="off" placeholder="sk-ant-…">
+    <input id="key-nhap" aria-label="Key Claude" type="password" autocomplete="off" placeholder="sk-ant-…">
     <div class="nut-hang"><button type="button" id="key-xoa" class="nut-nhe">Xoá key</button><button type="button" id="key-yc" class="nut-nhe" hidden>Gửi yêu cầu biến thể</button><button type="submit" class="nut-chinh">Lưu</button></div>
   </form>
 </div>
@@ -128,7 +128,7 @@
 <!-- xem một đề xuất -->
 <div id="lop-xem" class="lop" hidden>
   <div class="hop lon" role="dialog" aria-labelledby="xem-tieu">
-    <div class="dau-hop"><h2 id="xem-tieu"></h2><button type="button" id="xem-dong" class="nut-nhe">Đóng</button></div>
+    <div class="dau-hop"><h2 id="xem-tieu">Đề xuất</h2><button type="button" id="xem-dong" class="nut-nhe">Đóng</button></div>
     <div id="xem-luoi" class="luoi"></div>
   </div>
 </div>

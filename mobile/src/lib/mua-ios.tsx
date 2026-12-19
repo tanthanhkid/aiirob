@@ -96,7 +96,7 @@ export function MuaIos({ ky, web, xong }: { ky: KyIos[]; web: string; xong: () =
   useEffect(() => {
     if (!khoiPhuc.current) return;
     khoiPhuc.current = false;
-    (async () => {
+    void (async () => {
       let n = 0;
       for (const p of iap.availablePurchases) {
         if (!laCuaMinh(p.productId)) continue;

@@ -10,7 +10,7 @@ export function NutHoTro({ duoi }: { duoi: number }) {
   const [n, setN] = useState(0);
   useFocusEffect(useCallback(() => {
     const doc = () => soChuaDoc().then(setN, () => {});
-    doc();
+    void doc();
     const h = setInterval(doc, 30000);
     return () => clearInterval(h);
   }, []));

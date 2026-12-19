@@ -8,7 +8,7 @@
 // Kết quả: từng kịch bản «đạt/SAI» + mã thoát 1 nếu có SAI. Ghi chỗ lệch vào docs/TRANG-THAI.md.
 import http from "node:http";
 import { readFileSync, existsSync, statSync, mkdtempSync, rmSync } from "node:fs";
-import { join, extname } from "node:path";
+import { join, resolve, sep, extname } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
 
@@ -20,12 +20,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ---------------------------------------------------------------- web tĩnh (SPA: đường lạ → index.html)
 const LOAI = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json", ".ttf": "font/ttf", ".webp": "image/webp" };
 const may = http.createServer((req, res) => {
-  const p = decodeURIComponent((req.url ?? "/").split("?")[0]);
-  let f = join(DIR, p);
-  if (!existsSync(f) || statSync(f).isDirectory()) f = join(DIR, "index.html");
+  let p; try { p = decodeURIComponent((req.url ?? "/").split("?")[0]); } catch { res.writeHead(400); res.end(); return; } // %-mã hỏng: không để sập cả lượt pha
+  const goc = resolve(DIR);
+  let f = resolve(goc, `.${p}`); // chỉ phục vụ tệp NẰM TRONG DIR (chặn /../)
+  if (!f.startsWith(goc + sep) || !existsSync(f) || statSync(f).isDirectory()) f = join(goc, "index.html");
   res.writeHead(200, { "content-type": LOAI[extname(f)] ?? "application/octet-stream" });
   res.end(readFileSync(f));
-}).listen(CONG);
+}).listen(CONG, "localhost"); // chỉ loopback, khớp GOC
 
 // ---------------------------------------------------------------- dữ liệu giả
 const khoa = (ma, ten) => ({ ma, ten, ngay: 3, soNgay: 20, daHoc: true, xong: false, lanCuoi: new Date(Date.now() - 86400000).toISOString() });
@@ -77,7 +78,7 @@ ws.onmessage = async (e) => {
   const { status, data } = tl === undefined ? { status: 404, data: { error: "khong_co_duong", message: `pha.mjs chưa giả ${khoa}` } }
     : tl && typeof tl === "object" && "status" in tl ? { status: tl.status, data: tl.body } : { status: 200, data: tl };
   if (tl === undefined) console.log("   (chưa giả)", khoa);
-  goi("Fetch.fulfillRequest", { requestId, responseCode: status, responseHeaders: [{ name: "content-type", value: "application/json" }],
+  void goi("Fetch.fulfillRequest", { requestId, responseCode: status, responseHeaders: [{ name: "content-type", value: "application/json" }],
     body: Buffer.from(JSON.stringify(data)).toString("base64") });
 };
 const goi = (method, params = {}) => new Promise((r) => { cho[++so] = r; ws.send(JSON.stringify({ id: so, method, params })); });

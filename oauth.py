@@ -677,7 +677,7 @@ def cap_khoa_api(gv: dict, nhan: str = "Claude Code") -> str:
     """Khoá API cho agent (Claude Code chạy không mở trình duyệt). JWT mang id giáo viên + dấu mã;
     `jti` ghi vào bản ghi giáo viên để thu hồi được. Trả về MỘT lần, không lưu khoá."""
     t = ky({"gv": gv["id"], "mm": dau_ma(gv["ma"])}, "gv_api", SONG_KHOA_API, aud=resource_soan())
-    kho.them_khoa_api(gv["ma"], jwt.decode(t, options={"verify_signature": False})["jti"], nhan)
+    kho.them_khoa_api(gv["ma"], doc(t, "gv_api", aud=resource_soan())["jti"], nhan)
     return t
 
 

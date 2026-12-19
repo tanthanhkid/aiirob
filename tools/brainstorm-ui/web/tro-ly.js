@@ -38,7 +38,7 @@ $('#pn-tl-dong').onclick = () => mo(false);
 $('#tl-moi').onclick = () => { if (dangChay) return; chat = []; ghi(KHOA_CHAT, chat); ve(); nhap.focus(); };
 $('#tl-dung').onclick = () => dangChay?.abort();
 nhap.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#tl-form').requestSubmit(); } });
-$('#tl-form').addEventListener('submit', (e) => { e.preventDefault(); const t = nhap.value.trim(); if (t && !dangChay) { nhap.value = ''; guiLenh(t); } });
+$('#tl-form').addEventListener('submit', (e) => { e.preventDefault(); const t = nhap.value.trim(); if (t && !dangChay) { nhap.value = ''; void guiLenh(t); } });
 addEventListener('keydown', (e) => { // «/» mở Trợ lý (khi không gõ trong ô nhập)
   if (e.key === '/' && !e.metaKey && !e.ctrlKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) { e.preventDefault(); mo(true); }
 });

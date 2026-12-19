@@ -255,12 +255,17 @@ def _hoc(ai: dict, id_: str) -> dict:
     het_luc = _het_han_luc(id_)
     het = het_luc is not None or _het_han(id_)
     k = hoc_app.khoa_cua(con["id"]) if not het else None
-    khoa, buoc, xong = hoc_app.buoc_cho_app(con, k) if k else (None, None, False)
-    return {"con": {"id": con["id"], "ten": con["ten"]}, "khoa": khoa, "buoc": buoc, "xongKhoa": xong, "hetHan": het, "hetHanLuc": het_luc,
-            "diemThuong": hoc_app.diem_thuong(id_), "giaSu": gia_su.trang_thai(ai["hv"], id_),
-            "mucTieuBuoi": hoc_app.muc_tieu_cho_app(con, k) if k else None,   # #245: chế độ nói chuyện với Rob
-            "noiChuyen": bool(k) and noi_chuyen.ho_tro(k),                      # #246: khoá có phần nói chuyện rảnh tay
-            **(noi_chuyen.cho_trang_hoc(con, k) if k else {})}                 # #249: buổi hiện tại cho trang học + Xong buổi chưa xem
+    try:
+        with kho.khoa_td(con["id"]):               # #254: đọc buổi đang dở, dựng buổi mới và ghi trong CÙNG khoá với tra_loi
+            khoa, buoc, xong = hoc_app.buoc_cho_app(con, k) if k else (None, None, False)
+            muc_tieu = hoc_app.muc_tieu_cho_app(con, k) if k else None
+        return {"con": {"id": con["id"], "ten": con["ten"]}, "khoa": khoa, "buoc": buoc, "xongKhoa": xong, "hetHan": het, "hetHanLuc": het_luc,
+                "diemThuong": hoc_app.diem_thuong(id_), "giaSu": gia_su.trang_thai(ai["hv"], id_),
+                "mucTieuBuoi": muc_tieu,                                          # #245: chế độ nói chuyện với Rob
+                "noiChuyen": bool(k) and noi_chuyen.ho_tro(k),                      # #246: khoá có phần nói chuyện rảnh tay
+                **(noi_chuyen.cho_trang_hoc(con, k) if k else {})}                 # #249: buổi hiện tại cho trang học + Xong buổi chưa xem
+    except RuntimeError:                           # kho.khoa_td (#254): buổi đang dở được ghi bởi lượt khác của con này
+        raise Loi("dang_ban", "Rob đang bận một chút, mở lại sau vài giây nhé.", 503) from None
 
 
 def _hoc_tra_loi(ai: dict, id_: str, b: dict) -> dict:
@@ -275,6 +280,8 @@ def _hoc_tra_loi(ai: dict, id_: str, b: dict) -> dict:
         return hoc_app.tra_loi(con, b)
     except hoc_app.LoiHoc as e:
         raise Loi(e.ma, e.thong_diep, e.http) from None
+    except RuntimeError:                           # kho.khoa_td (#254): lượt khác của con này đang ghi tiến độ
+        raise Loi("dang_ban", "Rob đang bận một chút, gửi lại sau vài giây nhé.", 503) from None
 
 
 async def _hoc_hoi(ai: dict, id_: str, b: dict) -> dict:
@@ -557,7 +564,7 @@ async def api(req: Request):
             return _json(_vao_lop(req, ai, p[1], await _body(req)))
         if len(p) >= 3 and p[0] == "con" and p[2] == "hoc":
             if len(p) == 3 and get:
-                return _json(_hoc(ai, p[1]))
+                return _json(await asyncio.to_thread(_hoc, ai, p[1]))     # có thể chờ khoá tiến độ (#254) ⇒ không chặn event loop
             if p[3:] == ["tra-loi"] and post:
                 # sync (kho + webhook AiiGrow khi xong buổi/phần) ⇒ thread, không chặn event loop (PR #224)
                 return _json(await asyncio.to_thread(_hoc_tra_loi, ai, p[1], await _body(req)))

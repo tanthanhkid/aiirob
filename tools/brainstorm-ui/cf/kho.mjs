@@ -11,7 +11,8 @@ import path from 'node:path';
 const CO = new Set(process.argv.slice(2).filter((a) => a.startsWith('--')));
 const [lenh, URL_GOC, THU] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (!['nap', 'keo'].includes(lenh) || !URL_GOC || !THU) { console.error('Dùng: node cf/kho.mjs nap <url> <thư mục> | keo <url> <thư mục> [--cho-xoa]'); process.exit(2); }
-const goc = URL_GOC.replace(/\/+$/, '');
+let cuoi = URL_GOC.length; while (cuoi > 0 && URL_GOC[cuoi - 1] === '/') cuoi--; // bỏ «/» cuối, không dùng regex /\/+$/ (S8786)
+const goc = URL_GOC.slice(0, cuoi);
 let cq = {}; try { cq = JSON.parse(fs.readFileSync(path.join(THU, 'chu-quan.json'), 'utf8')); } catch { /* dùng biến môi trường */ }
 const MK = process.env.BS_MAT_KHAU || cq.matKhau; const MA = process.env.BS_MA_CHU_QUAN || cq.ma;
 if (!MK || !MA) { console.error('Thiếu mật khẩu chung / mã chủ quản'); process.exit(2); }

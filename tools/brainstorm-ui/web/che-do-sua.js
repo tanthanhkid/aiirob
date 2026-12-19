@@ -36,7 +36,7 @@ function sangHex(c) {
   if (/^#[0-9a-f]{3}$/.test(c)) return '#' + [...c.slice(1)].map((x) => x + x).join('');
   const m = c.match(/^rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?\)$/);
   if (!m) return '';
-  if (m[4] != null && parseFloat(m[4]) === 0) return 'transparent';
+  if (m[4] != null && Number.parseFloat(m[4]) === 0) return 'transparent';
   return '#' + hex2(m[1]) + hex2(m[2]) + hex2(m[3]);
 }
 const s4 = (v, b = 4) => Math.round(v / b) * b;
@@ -89,7 +89,7 @@ export function batSua(id) {
 
 function choIframe(lan, phien) {
   if (!S.id || phien !== S.phien) return;
-  const d = S.d;
+  const d = S.d; if (!d) return;
   if (d.iframe && d.el.classList.contains('song') && d.iframe.contentDocument?.body) { ganIframe(d.iframe); return; }
   if (lan > 300) { C.toast('Iframe của khung chưa sẵn sàng — thử bấm E lại.', true); thoat(); return; }
   requestAnimationFrame(() => choIframe(lan + 1, phien));
@@ -97,7 +97,7 @@ function choIframe(lan, phien) {
 
 function ganIframe(ifr) {
   S.ifr = ifr; S.tl = ifr.contentDocument;
-  const tl = S.tl;
+  const tl = S.tl; if (!tl) return;
   const st = tl.createElement('style'); st.setAttribute('data-bs-sua', '');
   st.textContent = 'html,body,body *{-webkit-user-select:none!important;user-select:none!important;cursor:default!important}[contenteditable]{-webkit-user-select:text!important;user-select:text!important;cursor:text!important;outline:2px solid #2f80ed!important;outline-offset:2px}';
   tl.head.appendChild(st);
@@ -357,11 +357,11 @@ function dichCu(el) {
   const v = (el.style.translate || getComputedStyle(el).translate || '').trim();
   if (!v || v === 'none') return [0, 0];
   const r = el.getBoundingClientRect(); // % của translate tính theo cỡ chính phần tử
-  const [a, b] = v.split(/\s+/).map((x, i) => (x.endsWith('%') ? (parseFloat(x) / 100) * (i ? r.height : r.width) : parseFloat(x)) || 0);
+  const [a, b] = v.split(/\s+/).map((x, i) => (x.endsWith('%') ? (Number.parseFloat(x) / 100) * (i ? r.height : r.width) : Number.parseFloat(x)) || 0);
   return [a || 0, b || 0];
 }
 function keoDi(e) {
-  const k = S.keo; const dx = e.clientX - k.sx, dy = e.clientY - k.sy;
+  const k = S.keo; if (!k) return; const dx = e.clientX - k.sx, dy = e.clientY - k.sy;
   if (k.loai === 'cho') {
     if (Math.abs(dx) + Math.abs(dy) < 5 || k.el === S.tl.body) return;
     const nut = k.el.parentElement?.closest('button,a,[role=button],[data-toi]'); // kéo chữ/icon trong nút = kéo cả nút
@@ -575,7 +575,7 @@ function taoBang() {
   a.querySelectorAll('.keo-so').forEach((n) => n.addEventListener('pointerdown', (e) => {
     const i = n.parentElement.querySelector('input'); if (!S.sel || i.disabled) return;
     e.preventDefault(); n.setPointerCapture(e.pointerId);
-    const v0 = parseFloat(i.value) || 0, x0 = e.clientX; let doi = false;
+    const v0 = Number.parseFloat(i.value) || 0, x0 = e.clientX; let doi = false;
     const di = (ev) => { const b = ev.shiftKey ? 4 : 1; const v = Math.max(n.dataset.p.startsWith('margin') ? -999 : 0, Math.round((v0 + (ev.clientX - x0) / 2) / b) * b); if (String(v) !== i.value) { i.value = v; datSo(n.dataset.p, v); doi = true; } };
     const xong = () => { n.removeEventListener('pointermove', di); n.removeEventListener('pointerup', xong); n.removeEventListener('pointercancel', xong); if (doi) ghiSo(n.dataset.p); };
     n.addEventListener('pointermove', di); n.addEventListener('pointerup', xong); n.addEventListener('pointercancel', xong);
@@ -600,7 +600,7 @@ function taoBang() {
 const AM_DUOC = /^margin/;
 function datSo(p, v) {
   if (!S.sel) return;
-  const n = parseFloat(v); if (!Number.isFinite(n) || (n < 0 && !AM_DUOC.test(p))) return;
+  const n = Number.parseFloat(v); if (!Number.isFinite(n) || (n < 0 && !AM_DUOC.test(p))) return;
   if (S.soTruoc?.p !== p || S.soTruoc.el !== S.sel) S.soTruoc = { el: S.sel, p, v: S.sel.style[p] };
   S.sel.style[p] = `${n}px`; ve();
 }
@@ -653,13 +653,13 @@ function veBang() {
   for (const i of document.querySelectorAll('#bs-tt input[data-p]')) {
     const p = i.dataset.p;
     const v = p === 'gap' ? cs.columnGap : p === 'borderRadius' ? cs.borderTopLeftRadius : cs[p];
-    if (document.activeElement !== i) i.value = Math.round(parseFloat(v) || 0);
+    if (document.activeElement !== i) i.value = Math.round(Number.parseFloat(v) || 0);
   }
   const laFlex = /flex/.test(cs.display), laLuoi = /grid/.test(cs.display);
   $('#bs-flex').hidden = !laFlex;
   document.querySelector('#bs-tt input[data-p="gap"]').disabled = !(laFlex || laLuoi);
   for (const s of document.querySelectorAll('#bs-tt select[data-p]')) s.value = cs[s.dataset.p];
-  const fw = $('#bs-tt select[data-p="fontWeight"]'); fw.value = String(Math.round((parseInt(cs.fontWeight, 10) || 400) / 100) * 100);
+  const fw = $('#bs-tt select[data-p="fontWeight"]'); fw.value = String(Math.round((Number.parseInt(cs.fontWeight, 10) || 400) / 100) * 100);
   const b = $('#bs-bong'); const bh = el.style.boxShadow; b.value = bh === 'none' ? 'none' : String(BONG.findIndex(([k, , gt]) => bh === chuanBong(gt) || (k && bh === `var(--${k})`)));
   if (b.value === '-1' || !b.value) b.value = '';
   const mc = sangHex(cs.color), mn = sangHex(cs.backgroundColor);
@@ -693,7 +693,7 @@ function khungMoi(f, them) {
 function luuBienThe() {
   if (!S.tl) return;
   const ds = nhatKy(); if (!ds.length) { C.toast('Chưa sửa gì.'); return; }
-  const f = S.f; const html = htmlDaSua();
+  const f = S.f; if (!f) return; const html = htmlDaSua();
   const moi = khungMoi(f, { yTuong: `✎ Sửa tay: ${tomTat(ds)}`, html, tt: 'xong', nhan: 'Sửa tay', model: 'sửa tay', suaTay: ds });
   C.st.khung.push(moi);
   thoat({ im: true }); LICH.delete(f.id); // thoát trước để iframe gốc được trả về HTML đã lưu
@@ -705,7 +705,7 @@ function luuBienThe() {
 async function thayManSua() {
   if (!S.tl) return;
   const ds = nhatKy(); if (!ds.length) { C.toast('Chưa sửa gì.'); return; }
-  const f = S.f; const html = htmlDaSua(); const key = C.keyCua(f); const { w, h } = C.kichThuoc(f);
+  const f = S.f; if (!f) return; const html = htmlDaSua(); const key = C.keyCua(f); const { w, h } = C.kichThuoc(f);
   S.ban = true; document.body.classList.add('sua-ban'); // khoá sửa khi đang gửi: sửa thêm lúc này sẽ mất
   try {
     await C.thayMan(key, html, { w, h, nhan: 'Sửa tay', yTuong: `✎ Sửa tay: ${tomTat(ds)}`, nguon: 'sua', model: 'sửa tay', bt: f.loai === 'bien' ? f.id : '',
@@ -716,7 +716,7 @@ async function thayManSua() {
   } finally { S.ban = false; document.body.classList.remove('sua-ban'); }
 }
 function apVaoKhung() {
-  const f = S.f; if (!S.tl || f.loai !== 'bien') return;
+  const f = S.f; if (!S.tl || !f || f.loai !== 'bien') return;
   const ds = nhatKy(); if (!ds.length) { C.toast('Chưa sửa gì.'); return; }
   const html = htmlDaSua();
   f.html = html; f.suaTay = [...(f.suaTay || []), ...ds];
@@ -749,7 +749,7 @@ async function lamMuot() {
   if (!S.tl) return;
   const ds = nhatKy(); if (!ds.length) { C.toast('Chưa sửa gì để làm mượt.'); return; }
   if (C.canKey()) return;
-  const f = S.f; const sua = htmlDaSua();
+  const f = S.f; if (!f) return; const sua = htmlDaSua();
   const moi = khungMoi(f, { yTuong: `✨ Làm mượt bản sửa tay: ${tomTat(ds)}`, html: sua, htmlSua: sua, suaTay: ds, tt: 'dang', tienDo: 'Đang gọi Claude…', nhan: 'Làm mượt', model: C.laMock() ? 'mock' : C.modelDung(), htmlGocSua: C.htmlCua(f), tenGocSua: C.tenCua(f) });
   C.st.khung.push(moi);
   thoat({ im: true }); LICH.delete(f.id); // thoát trước để iframe gốc được trả về HTML đã lưu

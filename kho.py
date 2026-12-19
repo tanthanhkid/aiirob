@@ -1,13 +1,16 @@
 """Kho dữ liệu POC: sản phẩm (master prompt + giáo trình đã sinh) và tiến độ học viên.
 
 File JSON phẳng trong `du_lieu/` — soi và sửa tay được bằng mắt, không thêm dependency.
-Quy mô POC nên không cần khoá ghi: một máy, vài sản phẩm, vài học viên.
+Tiến độ mỗi con ghi dưới khoá theo id con (`khoa_td`, #254) — nhiều đường cùng ghi một tệp.
 """
+import contextlib
+import functools
 import hashlib
 import json
 import os
 import pathlib
 import re
+import threading
 import time
 
 import khoi
@@ -309,6 +312,56 @@ def giao_trinh_cho(hv: str, ma: str) -> tuple[dict | None, int, bool]:
     return anh["giaotrinh"], ghim, True
 
 
+# #254: tệp tiến độ một con được nhiều đường ghi (trang học, nói chuyện, MCP/ChatGPT, gói giáo trình) — mỗi đường ĐỌC–SỬA–GHI cả tệp,
+# hai đường sát nhau thì bên ghi sau đè mất phần bên kia vừa ghi. Mọi đường ghi tiến độ đi qua `khoa_td(<id con>)`: khoá loại trừ
+# `luu_tru.khoa` (Redis `SET NX` trên Vercel — nhiều instance; chế độ tệp: tệp khoá tạo nguyên tử, chặn cả tiến trình khác lẫn luồng).
+# Khoá theo ID CON (không theo bài): một con hiếm khi học hai bài cùng lúc, và đường xoá/gộp người học đụng mọi tệp của con đó.
+# Gọi lồng được trong CÙNG luồng (khối ngoài đọc–tính rồi gọi hàm ghi): lần lồng không lấy khoá lần hai — lấy lại sẽ tự chờ chính
+# mình tới hết hạn. Lồng chỉ đúng khi khối ngoài KHÔNG tự ghi bản `d` nó đã đọc trước lời gọi trong (vd. `ham` của `sua_td` không được
+# gọi hàm ghi tiến độ của cùng con: `sua_td` ghi `d` sau `ham`, đè mất phần lời gọi trong vừa ghi).
+_TD_GIU = threading.local()
+
+
+@contextlib.contextmanager
+def khoa_td(hv: str):
+    """Giữ khoá tiến độ của con `hv` quanh một đoạn ĐỌC–SỬA–GHI (`doc_td` … `_ghi_td`). Đoạn được khoá phải ngắn (không gọi AI/mạng
+    chậm bên trong) — quá `luu_tru.KHOA_HET_S` thì khoá tự hết hạn."""
+    giu = _TD_GIU.__dict__.setdefault("ds", set())
+    k = an_toan(hv or "")
+    if k in giu:
+        yield
+        return
+    cm = luu_tru.khoa(k, tien_to="khoa-td:")
+    try:
+        cm.__enter__()
+    except RuntimeError:                  # quá KHOA_CHO_S: vẫn RuntimeError (route trả 503 «đang bận») nhưng không lộ id con
+        raise RuntimeError("Tiến độ của con đang được ghi — thử lại sau vài giây") from None
+    giu.add(k)
+    try:
+        yield
+    finally:
+        giu.discard(k)
+        cm.__exit__(None, None, None)     # nhả khoá (so-và-xoá theo token) — lỗi trong khối vẫn lan ra như thường
+
+
+def _ghi_td(hv: str, ma: str, d: dict):
+    """Ghi CẢ bản ghi tiến độ (đã đọc–sửa trong `khoa_td(hv)`, hoặc ghi đè toàn bộ như đặt lại học thử) — luôn dưới khoá của con."""
+    with khoa_td(hv):
+        _ghi_json(_p_td(hv, ma), d)
+
+
+def khoa_theo_con(f):
+    """Bọc một hàm ghi tiến độ `f(hv, ma, …)` trong `khoa_td(hv)` — đọc–sửa–ghi của nó thành một khối (#254)."""
+    @functools.wraps(f)
+    def boc(hv, *a, **kw):
+        if not hv:
+            return f(hv, *a, **kw)        # thiếu id: hàm tự từ chối/ghi log, không có tệp nào để khoá
+        with khoa_td(hv):
+            return f(hv, *a, **kw)
+    return boc
+
+
+@khoa_theo_con
 def ghim_ban(hv: str, ma: str, n: int):
     """Ghi số bản vào tiến độ. Chỉ ghi khi CHƯA ghim, hoặc khi học viên đã học xong bản cũ."""
     if not hv or not ma or not n:
@@ -320,7 +373,7 @@ def ghim_ban(hv: str, ma: str, n: int):
     d["ban"], d["sua_luc"] = n, bay_gio()
     if d.get("xong"):                 # sang bản mới là học lại từ đầu, không giữ cờ xong cũ
         d["xong"], d["nut_i"] = False, 0
-    _ghi_json(_p_td(hv, ma), d)
+    _ghi_td(hv, ma, d)
 
 
 THEO_BAN = {"nang_luc": dict, "on_tap": list, "loi_hay_mac": dict}
@@ -515,18 +568,20 @@ def _ap_hoc(d: dict, nut_id: str, nhan: str, loi_mac=None) -> dict | None:
     return muc
 
 
+@khoa_theo_con
 def cap_nhat_hoc(hv: str, ma: str, nut_id: str, nhan: str, loi_mac=None, log=None):
     """Cập nhật Student State sau một lượt: năng lực, lỗi hay mắc, hàng đợi ôn tập."""
     if not hv or not ma:
         return
     d = doc_td(hv, ma)
     muc = _ap_hoc(d, nut_id, nhan, loi_mac)
-    _ghi_json(_p_td(hv, ma), d)
+    _ghi_td(hv, ma, d)
     if log:
         log("HOC", nut_id, f"năng lực={d['nang_luc'].get(nut_id)}",
             f"hộp Leitner={muc['hop'] if muc else '-'}", f"ôn lại {muc['den_ngay'] if muc else '-'}")
 
 
+@khoa_theo_con
 def ghi_loat(hv: str, ma: str, ban: int, luot_ds: list[dict], nut_i: int, xong: bool,
              khoa: str | None = None) -> tuple[dict, bool]:
     """Ghi cả loạt lượt (kênh ChatGPT) trong MỘT lần đọc-ghi → (tiến độ, trùng?).
@@ -549,10 +604,11 @@ def ghi_loat(hv: str, ma: str, ban: int, luot_ds: list[dict], nut_i: int, xong: 
     d["nut_i"], d["xong"], d["sua_luc"] = nut_i, xong, bay_gio()
     if khoa:
         d["khoa_da_ghi"] = (d.get("khoa_da_ghi", []) + [khoa])[-50:]
-    _ghi_json(_p_td(hv, ma), d)
+    _ghi_td(hv, ma, d)
     return d, False
 
 
+@khoa_theo_con
 def sua_td(hv: str, ma: str, ban: int, ham, khoa: str | None = None):
     """Đọc–sửa–ghi tiến độ trong MỘT lượt → (kết quả của `ham(d)`, trùng?).
 
@@ -575,10 +631,11 @@ def sua_td(hv: str, ma: str, ban: int, ham, khoa: str | None = None):
         da_co[khoa] = kq
         d["ket_qua_khoa"] = dict(list(da_co.items())[-30:])
     d["sua_luc"] = bay_gio()
-    _ghi_json(_p_td(hv, ma), d)
+    _ghi_td(hv, ma, d)
     return kq, False
 
 
+@khoa_theo_con
 def hoc_lai_tu_dau(hv: str, ma: str) -> dict:
     """«Học lại từ đầu» (góp ý Khang 10/10) cho bài nói / khoá kiến thức: về câu đầu, bỏ buổi đang dở và con trỏ phiên.
     GIỮ lượt đã học, Leitner và điểm (lịch sử thật của học viên); kết quả từng nút khoá kiến thức cất sang `kt_cu`."""
@@ -588,7 +645,7 @@ def hoc_lai_tu_dau(hv: str, ma: str) -> dict:
     d.pop("buoi_dang", None)
     if d.get("kt"):
         d["kt_cu"], d["kt"] = d["kt"], {}
-    _ghi_json(_p_td(hv, ma), d)
+    _ghi_td(hv, ma, d)
     xoa_con_tro(hv, ma)
     return d
 
@@ -602,6 +659,7 @@ def den_han_on(hv: str, ma: str) -> list[str]:
             if x.get("den_ngay") and x["den_ngay"] <= hom_nay]
 
 
+@khoa_theo_con
 def ghi_diem(hv: str, ma: str, diem: dict, khoa: str | None = None) -> bool:
     """Nối một lần chấm cuối buổi → False nếu `khoa` đã ghi rồi (gửi lại = không ghi đôi)."""
     if not hv or not ma:
@@ -611,10 +669,11 @@ def ghi_diem(hv: str, ma: str, diem: dict, khoa: str | None = None) -> bool:
         return False
     d["diem"].append({**diem, "luc": bay_gio(), **({"khoa": khoa} if khoa else {})})
     d["diem"] = d["diem"][-50:]
-    _ghi_json(_p_td(hv, ma), d)
+    _ghi_td(hv, ma, d)
     return True
 
 
+@khoa_theo_con
 def ghi_on(hv: str, ma: str, luot_ds: list[dict], khoa: str | None = None) -> tuple[dict, bool]:
     """Lưu lượt ÔN (`start_review`) → (tiến độ, trùng?). Chỉ nối lượt + cập nhật Leitner/năng lực:
     KHÔNG đụng `nut_i`, `xong`, `ban` — ôn khoá đã xong không được kéo khoá về đầu như `ghi_loat`."""
@@ -627,10 +686,11 @@ def ghi_on(hv: str, ma: str, luot_ds: list[dict], khoa: str | None = None) -> tu
     d["sua_luc"] = bay_gio()
     if khoa:
         d["khoa_da_ghi"] = (d.get("khoa_da_ghi", []) + [khoa])[-50:]
-    _ghi_json(_p_td(hv, ma), d)
+    _ghi_td(hv, ma, d)
     return d, False
 
 
+@khoa_theo_con
 def ghi_td(hv: str, ma: str, nut_i: int, xong: bool, luot: dict | None = None, log=None,
            buoi: dict | None = None, het_buoi: bool = False):
     """Cập nhật vị trí đang học; `luot` có thì nối thêm vào lịch sử.
@@ -656,9 +716,10 @@ def ghi_td(hv: str, ma: str, nut_i: int, xong: bool, luot: dict | None = None, l
         d.pop("buoi_dang", None)
     elif buoi and isinstance(d.get("buoi_dang"), dict):
         d["buoi_dang"].update({k: buoi[k] for k in ("i", "da_qua", "nut_i") if k in buoi})
-    _ghi_json(_p_td(hv, ma), d)
+    _ghi_td(hv, ma, d)
 
 
+@khoa_theo_con
 def ghi_buoi(hv: str, ma: str, d: dict | None):
     """Lưu / xoá BUỔI đang dở (khuôn buổi): `d` = {"gt": gt_buoi, "i", "ban", "da_qua": [_goc…], "nut_i"}
     (`nut_i` = tiến độ lần cuối WEB ghi; khác tiến độ hiện tại ⇒ chat đã ghi đè ⇒ buổi lưu đã cũ).
@@ -672,7 +733,7 @@ def ghi_buoi(hv: str, ma: str, d: dict | None):
         td.pop("buoi_dang")
     else:
         td["buoi_dang"] = d
-    _ghi_json(_p_td(hv, ma), td)
+    _ghi_td(hv, ma, td)
 
 
 def doc_buoi(hv: str, ma: str, ban: int | None = None) -> dict | None:
@@ -687,6 +748,7 @@ def doc_buoi(hv: str, ma: str, ban: int | None = None) -> dict | None:
     return d
 
 
+@khoa_theo_con
 def mo_buoi(hv: str, ma: str):
     """Đánh dấu một BUỔI học mới (#103): `bat_dau` không `tiep`, không phải buổi ôn.
 
@@ -697,7 +759,7 @@ def mo_buoi(hv: str, ma: str):
         return
     d = doc_td(hv, ma)
     d["buoi_tu"], d["buoi_luc"] = len(d.get("luot") or []), bay_gio()
-    _ghi_json(_p_td(hv, ma), d)
+    _ghi_td(hv, ma, d)
 
 
 def lich_su_buoi(hv: str, ma: str, ban: int) -> list[dict]:
@@ -716,6 +778,7 @@ def lich_su_buoi(hv: str, ma: str, ban: int) -> list[dict]:
             if l.get("ban", 0) == (ban or 0) and not l.get("on_tap")]
 
 
+@khoa_theo_con
 def them_luot(hv: str, ma: str, luot: dict):
     """Nối một lượt vào lịch sử mà KHÔNG đụng vị trí đang học — cho buổi ôn."""
     if not hv or not ma:
@@ -723,7 +786,7 @@ def them_luot(hv: str, ma: str, luot: dict):
     d = doc_td(hv, ma)
     d["luot"].append(luot)
     d["sua_luc"] = bay_gio()
-    _ghi_json(_p_td(hv, ma), d)
+    _ghi_td(hv, ma, d)
 
 
 def ds_td(ma: str | None = None) -> list[dict]:
@@ -1720,7 +1783,7 @@ NGUONG_KHOANG = {
 
 def _so_hop_le(k: str, v) -> bool:
     lo, hi, nguyen = NGUONG_KHOANG[k]
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v in (float("inf"), float("-inf")):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:  # NaN/±inf rơi ở đây
         return False
     if nguyen and v != int(v):
         return False

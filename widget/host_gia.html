@@ -186,7 +186,12 @@
     return c;
   }
 
-  function chuanHoa(s) { return String(s == null ? "" : s).normalize("NFC").toLowerCase().trim().replace(/\s+/g, " ").replace(/[.!?]+$/, ""); }
+  // bỏ «.!?» cuối bằng vòng lặp, không dùng /[.!?]+$/ (backtracking bậc hai, Sonar S8786)
+  function chuanHoa(s) {
+    var t = String(s == null ? "" : s).normalize("NFC").toLowerCase().trim().replace(/\s+/g, " "), i = t.length;
+    while (i > 0 && ".!?".indexOf(t.charAt(i - 1)) >= 0) i--;
+    return t.slice(0, i);
+  }
   function cham(args) {
     var khoa = args.lesson + "/" + args.node_id + "/" + args.checkpoint_id;
     var d = DAP_AN[khoa];

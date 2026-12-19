@@ -1757,26 +1757,27 @@ def save_progress(
         return _luu_kt(n, sp, gt, ban, idempotency_key, attempts, evidence or [], lang)
     if attempts and all(a.node_id.endswith("~on") for a in attempts):
         return _luu_on(n, sp, gt, ban, attempts, idempotency_key)
-    td = kho.doc_td(n["hv"], sp["ma"])
-    vi_tri, _ = _vi_tri(td, ban, len(gt["nut"]))
-    luot, xa_nhat = [], -1
-    for a in attempts:
-        # id của buổi → id gốc (`n04~kiem` → `n04`): bản sao ôn ghi lượt / Leitner về câu gốc nhưng KHÔNG làm nhích tiến độ.
-        # Nút tổng hợp (chao, tu-moi, tong-ket) không có nút gốc: bỏ, không vào lượt / Leitner / tiến độ.
-        goc = a.node_id.split("~", 1)[0]
-        i, nut = _nut(gt, goc)
-        if not nut:
-            continue
-        c = cham(a.learner_said, nut)          # chấm lại, không tin nhãn model tự ghi
-        luot.append({"luc": kho.bay_gio(), "nut": goc, "nguoi": a.learner_said, "nhan": c["ket_qua"],
-                     "ban": ban, "cach": "chatgpt", "giong": c["diem"]})
-        if c["ket_qua"] == "dung" and "~" not in a.node_id:
-            xa_nhat = max(xa_nhat, i)
-    # Con trỏ chỉ tiến, không lùi: model gửi lượt lộn thứ tự hay ôn lại câu cũ thì học viên
-    # vẫn giữ chỗ xa nhất đã tới — cùng nghĩa với `nut_i` của bản web
-    nut_i = max(vi_tri, xa_nhat + 1)
-    xong = nut_i >= len(gt["nut"])
-    td, trung = kho.ghi_loat(n["hv"], sp["ma"], ban, luot, nut_i, xong, khoa=idempotency_key)
+    with kho.khoa_td(n["hv"]):               # #254: vị trí đọc trong khoá — đọc ngoài thì đường khác vừa tiến xa hơn sẽ bị kéo lùi
+        td = kho.doc_td(n["hv"], sp["ma"])
+        vi_tri, _ = _vi_tri(td, ban, len(gt["nut"]))
+        luot, xa_nhat = [], -1
+        for a in attempts:
+            # id của buổi → id gốc (`n04~kiem` → `n04`): bản sao ôn ghi lượt / Leitner về câu gốc nhưng KHÔNG làm nhích tiến độ.
+            # Nút tổng hợp (chao, tu-moi, tong-ket) không có nút gốc: bỏ, không vào lượt / Leitner / tiến độ.
+            goc = a.node_id.split("~", 1)[0]
+            i, nut = _nut(gt, goc)
+            if not nut:
+                continue
+            c = cham(a.learner_said, nut)          # chấm lại, không tin nhãn model tự ghi
+            luot.append({"luc": kho.bay_gio(), "nut": goc, "nguoi": a.learner_said, "nhan": c["ket_qua"],
+                         "ban": ban, "cach": "chatgpt", "giong": c["diem"]})
+            if c["ket_qua"] == "dung" and "~" not in a.node_id:
+                xa_nhat = max(xa_nhat, i)
+        # Con trỏ chỉ tiến, không lùi: model gửi lượt lộn thứ tự hay ôn lại câu cũ thì học viên
+        # vẫn giữ chỗ xa nhất đã tới — cùng nghĩa với `nut_i` của bản web
+        nut_i = max(vi_tri, xa_nhat + 1)
+        xong = nut_i >= len(gt["nut"])
+        td, trung = kho.ghi_loat(n["hv"], sp["ma"], ban, luot, nut_i, xong, khoa=idempotency_key)
     tiep, xong = _vi_tri(td, ban, len(gt["nut"]))
     # #85: con trỏ phiên nhất quán với bản lưu: hết bài thì về 0 (học lại), không thì không thấp hơn nut_i.
     kho.ghi_con_tro(n["hv"], sp["ma"], ban, 0 if xong else max(td.get("nut_i", 0), kho.doc_con_tro(n["hv"], sp["ma"], ban)))
@@ -2254,8 +2255,10 @@ def _mo_goi(n, sp, gt, ban, mode, day, extra, khac, ten_hv):
         ten_ngay, chu = d["ten"], d["text"]
     # #157: start_lesson(extra) trả goi.ngay = NGÀY ĐANG HỌC, nên finish_day(day=goi.ngay, passed) của buổi Review Day từng đẩy sang
     # ngày kế. Ghi dấu «đang ôn tập phụ» (buổi thường thì bỏ dấu) để finish_day nhận ra cả khi AI không gửi extra (schema cũ).
-    if goi_prompt.dat_phu(td, sp, extra):
-        kho._ghi_json(kho._p_td(n["hv"], sp["ma"]), td)
+    with kho.khoa_td(n["hv"]):                     # #254: đọc lại trong khoá — `td` trên đã cũ nếu đường khác vừa ghi
+        td = kho.doc_td(n["hv"], sp["ma"])
+        if goi_prompt.dat_phu(td, sp, extra):
+            kho._ghi_td(n["hv"], sp["ma"], td)
     the = [TheTruoc(ngay=t["ngay"], qua=t.get("qua", False), quyet_dinh=t.get("quyet_dinh", ""),
                     the=(t.get("the") or "")[:1500]) for t in g["the"][-goi_prompt.THE_TRA:]]
     goi = GoiNgay(ngay=so, tong_ngay=len(so_ds), ten_ngay=ten_ngay, prompt_ngay=chu, on_lai=on_lai,

@@ -73,9 +73,9 @@ export function ganLichSu(A) {
   fMan.append(new Option('Mọi màn', '')); for (const [k, m] of Object.entries(A.MAN)) fMan.append(new Option(`${m.ten} (${k})`, k));
   const docLoc = () => { D.loc = { nguoi: fNguoi.value.trim(), loai: fLoai.value, key: fMan.value, ht: fHt.value, id: fId.value.trim(), tu: fTu.value, den: fDen.value }; };
   const datLoc = () => { fNguoi.value = D.loc.nguoi; fLoai.value = D.loc.loai; fMan.value = D.loc.key; fHt.value = D.loc.ht; fId.value = D.loc.id; fTu.value = D.loc.tu; fDen.value = D.loc.den; };
-  for (const f of [fLoai, fMan, fHt, fTu, fDen]) f.onchange = () => { docLoc(); tai(); };
-  for (const f of [fNguoi, fId]) { f.onchange = () => { docLoc(); tai(); }; f.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); docLoc(); tai(); } }; }
-  $('#au-bo-loc').onclick = () => { D.loc = { nguoi: '', loai: '', key: '', ht: '', id: '', tu: '', den: '' }; datLoc(); tai(); };
+  for (const f of [fLoai, fMan, fHt, fTu, fDen]) f.onchange = () => { docLoc(); void tai(); };
+  for (const f of [fNguoi, fId]) { f.onchange = () => { docLoc(); void tai(); }; f.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); docLoc(); void tai(); } }; }
+  $('#au-bo-loc').onclick = () => { D.loc = { nguoi: '', loai: '', key: '', ht: '', id: '', tu: '', den: '' }; datLoc(); void tai(); };
   $('#au-dong').onclick = () => { lop.hidden = true; $('#au-chi-tiet').innerHTML = ''; };
   for (const dang of ['csv', 'jsonl']) {
     $(`#au-xuat-${dang}`).onclick = async () => {
