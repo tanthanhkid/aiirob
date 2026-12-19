@@ -11,7 +11,7 @@
 //   - Rob lỗi (`rob_loi`) ⇒ thẻ đỏ + câu mẫu: Nghe mẫu rồi nói theo (vẫn chấm, +10) hoặc Bỏ qua câu này (không điểm).
 //   - Kết thúc / nút lùi / vuốt lùi giữa buổi ⇒ hỏi «Dừng buổi học nha?» kèm số mục tiêu đã xong.
 // Màn Xong buổi ở #249.
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { router, Stack, useFocusEffect, useLocalSearchParams, usePreventRemove } from "expo-router";
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
@@ -99,6 +99,8 @@ export default function NoiChuyenRob() {
   const hocTiep = () => { setHoiDung(false); lapLai.current = null; if (!tamDung && !go) nc.batDau(); };   // đang có bảng tạm dừng thì bảng đó hiện lại
   const banMuc = robBan && robBan === st.dang ? dang : null;
   const khongRo = luot?.ket === "chua_ro" && pha !== "gui";
+  const bangDung = tamDung === "im_lang" || tamDung === "nen" || tamDung === "mat_mang" ? tamDung : null;
+  const hoiDungNd = <NdHoiDung daXong={daXong} tong={st.mucTieu.length} tiepTu={dang ? nhanMuc(dang, st.mucTieu.indexOf(dang)) : null} tiep={hocTiep} dung={dungHan} />;
 
   /** Bắt đầu nói: lần đầu (chưa có quyền, còn hỏi được) ⇒ giải thích trước rồi mới để hệ thống hỏi. */
   const noi = async () => {
@@ -226,7 +228,7 @@ export default function NoiChuyenRob() {
             </View>
           ))}
         </The>
-        <HoiDung mo={hoiDung} daXong={daXong} tong={st.mucTieu.length} tiepTu={dang ? nhanMuc(dang, st.mucTieu.indexOf(dang)) : null} tiep={hocTiep} dung={dungHan} />
+        <HoiDung mo={hoiDung} dong={hocTiep}>{hoiDungNd}</HoiDung>
       </Man>
     );
   }
@@ -353,17 +355,11 @@ export default function NoiChuyenRob() {
         ) : null}
         {loi ? <BaoLoi loi={loi} /> : null}
         <XinMic mo={xinMic} dong={() => setXinMic(false)} tiep={tiepMic} />
-        {/* #248: bảng tạm dừng — Học tiếp = Rob nhắc lại câu vừa hỏi rồi nghe tiếp (chế độ gõ: đọc xong chờ gõ) */}
-        <BangDuoi mo={!hetBuoi && !hoiDung && tamDung === "im_lang"} ic="trang_ngu" nenIc={M.chinhSoft} mauIc={M.chinhDam}
-          tieu="Con ơi, con còn đó không?" chu="Rob tạm dừng vì 30 giây không nghe thấy gì. Rob chờ con nè."
-          nut={{ chu: "Học tiếp", ic: "mic", bam: nc.batDau }} cuoi={coGiong && !go ? "Hoặc nói «Rob ơi» để học tiếp" : undefined} dong={ketThuc} />
-        <BangDuoi mo={!hetBuoi && !hoiDung && tamDung === "nen"} ic="dt" nenIc={M.chinhSoft} mauIc={M.chinhDam}
-          tieu="Rob dừng lại chờ con" chu="Lúc nãy có cuộc gọi tới (hoặc con ra màn hình chính) nên Rob tạm dừng. Phần con đã nói, Rob lưu rồi."
-          nut={{ chu: "Học tiếp", ic: "mic", bam: nc.batDau }} cuoi="Rob nhắc lại câu vừa hỏi rồi mới nghe tiếp" dong={ketThuc} />
-        <BangDuoi mo={!hetBuoi && !hoiDung && tamDung === "mat_mang"} ic="wifi" nenIc={M.canhSoft} mauIc={M.canh}
-          tieu="Mất kết nối mạng" chu="Phần con đã nói, Rob lưu rồi. Có mạng lại là mình nói tiếp ngay."
-          nut={{ chu: "Thử kết nối lại", ic: "lap", bam: nc.thuLai, dangChay: nc.dangThu }} cuoi="Không mất điểm, không mất tiến độ" dong={ketThuc} />
-        <HoiDung mo={hoiDung} daXong={daXong} tong={st.mucTieu.length} tiepTu={dang ? nhanMuc(dang, st.mucTieu.indexOf(dang)) : null} tiep={hocTiep} dung={dungHan} />
+        {/* #248: MỘT Modal cho bảng tạm dừng; «Dừng buổi học» đổi nội dung NGAY trong Modal đó (iOS không mở được Modal mới khi Modal cũ đang đóng) */}
+        <BangDuoi mo={!hetBuoi && !!bangDung} hoi={hoiDung} hoiDung={hoiDungNd} dong={hoiDung ? hocTiep : ketThuc} {...(bangDung ? BANG[bangDung] : BANG.nen)}
+          nut={{ ...(bangDung ? BANG[bangDung] : BANG.nen).nut, bam: bangDung === "mat_mang" ? nc.thuLai : nc.batDau, dangChay: bangDung === "mat_mang" && nc.dangThu }}
+          cuoi={bangDung === "im_lang" ? (coGiong && !go ? "Hoặc nói «Rob ơi» để học tiếp" : undefined) : (bangDung ? BANG[bangDung] : BANG.nen).cuoi} />
+        <HoiDung mo={hoiDung && !bangDung} dong={hocTiep}>{hoiDungNd}</HoiDung>
       </Man>
     </KeyboardAvoidingView>
   );
@@ -498,50 +494,68 @@ function TheBao({ loai, tieu, chu }: { loai: "canh" | "loi"; tieu: string; chu: 
   );
 }
 
-/** Bảng dưới khi tạm dừng (#248: im lặng / cuộc gọi / mất mạng). «Dừng buổi học» và nút lùi Android (onRequestClose) ⇒ hỏi «Dừng buổi học nha?». */
-function BangDuoi({ mo, ic, nenIc, mauIc, tieu, chu, nut, cuoi, dong }: {
-  mo: boolean; ic: TenIcon; nenIc: string; mauIc: string; tieu: string; chu: string;
-  nut: { chu: string; ic: TenIcon; bam: () => void; dangChay?: boolean }; cuoi?: string; dong: () => void;
+type ND = { ic: TenIcon; nenIc: string; mauIc: string; tieu: string; chu: string; nut: { chu: string; ic: TenIcon }; cuoi?: string };
+/** Nội dung ba bảng tạm dừng (#248). */
+const BANG: Record<"im_lang" | "nen" | "mat_mang", ND> = {
+  im_lang: { ic: "trang_ngu", nenIc: M.chinhSoft, mauIc: M.chinhDam, tieu: "Con ơi, con còn đó không?",
+    chu: "Rob tạm dừng vì 30 giây không nghe thấy gì. Rob chờ con nè.", nut: { chu: "Học tiếp", ic: "mic" } },
+  nen: { ic: "dt", nenIc: M.chinhSoft, mauIc: M.chinhDam, tieu: "Rob dừng lại chờ con",
+    chu: "Lúc nãy có cuộc gọi tới (hoặc con ra màn hình chính) nên Rob tạm dừng. Phần con đã nói, Rob lưu rồi.",
+    nut: { chu: "Học tiếp", ic: "mic" }, cuoi: "Rob nhắc lại câu vừa hỏi rồi mới nghe tiếp" },
+  mat_mang: { ic: "wifi", nenIc: M.canhSoft, mauIc: M.canh, tieu: "Mất kết nối mạng",
+    chu: "Phần con đã nói, Rob lưu rồi. Có mạng lại là mình nói tiếp ngay.", nut: { chu: "Thử kết nối lại", ic: "lap" }, cuoi: "Không mất điểm, không mất tiến độ" },
+};
+
+const KHUNG_BANG = { backgroundColor: M.the, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 32, gap: 16 } as const;
+
+/** Bảng dưới khi tạm dừng (#248: im lặng / cuộc gọi / mất mạng). «Dừng buổi học» / nút lùi Android ⇒ `hoi`: cùng Modal đổi sang «Dừng buổi học nha?». */
+function BangDuoi({ mo, hoi, hoiDung, ic, nenIc, mauIc, tieu, chu, nut, cuoi, dong }: ND & {
+  mo: boolean; hoi: boolean; hoiDung: ReactNode; nut: { chu: string; ic: TenIcon; bam: () => void; dangChay?: boolean }; dong: () => void;
 }) {
   return (
     <Modal visible={mo} transparent animationType="slide" onRequestClose={dong}>
       <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(11,31,59,0.45)" }}>
-        <View accessibilityViewIsModal style={{ backgroundColor: M.the, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 32,
-          gap: 16, alignItems: "center" }}>
-          <View style={{ width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: nenIc }}>
-            <Icon ten={ic} mau={mauIc} co={28} />
+        {hoi ? <View accessibilityViewIsModal style={KHUNG_BANG}>{hoiDung}</View> : (
+          <View accessibilityViewIsModal style={[KHUNG_BANG, { alignItems: "center" }]}>
+            <View style={{ width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: nenIc }}>
+              <Icon ten={ic} mau={mauIc} co={28} />
+            </View>
+            <Chu kieu="b" co={24} style={{ textAlign: "center" }}>{tieu}</Chu>
+            <Chu mau={M.chu2} style={{ textAlign: "center" }}>{chu}</Chu>
+            <View style={{ alignSelf: "stretch", gap: 8, alignItems: "center" }}>
+              <View style={{ alignSelf: "stretch" }}><NutTo chu={nut.chu} ic={nut.ic} bam={nut.bam} dangChay={nut.dangChay} /></View>
+              {cuoi ? <Chu co={14} mau={M.chu2} style={{ textAlign: "center" }}>{cuoi}</Chu> : null}
+              {/* Modal che nút Kết thúc và vuốt lùi (iOS) ⇒ luôn có đường dừng buổi ngay trên bảng */}
+              <View style={{ alignSelf: "stretch" }}><Nut loai="nhat" chu="Dừng buổi học" bam={dong} /></View>
+            </View>
           </View>
-          <Chu kieu="b" co={24} style={{ textAlign: "center" }}>{tieu}</Chu>
-          <Chu mau={M.chu2} style={{ textAlign: "center" }}>{chu}</Chu>
-          <View style={{ alignSelf: "stretch", gap: 8, alignItems: "center" }}>
-            <View style={{ alignSelf: "stretch" }}><NutTo chu={nut.chu} ic={nut.ic} bam={nut.bam} dangChay={nut.dangChay} /></View>
-            {cuoi ? <Chu co={14} mau={M.chu2} style={{ textAlign: "center" }}>{cuoi}</Chu> : null}
-            {/* Modal che nút Kết thúc và vuốt lùi (iOS) ⇒ luôn có đường dừng buổi ngay trên bảng */}
-            <View style={{ alignSelf: "stretch" }}><Nut loai="nhat" chu="Dừng buổi học" bam={dong} /></View>
-          </View>
-        </View>
+        )}
       </View>
     </Modal>
   );
 }
 
 /** «Dừng buổi học nha?» (#248) — bấm Kết thúc / nút lùi giữa buổi. Tiến độ đã lưu từng lượt nên dừng không mất gì. */
-function HoiDung({ mo, daXong, tong, tiepTu, tiep, dung }: {
-  mo: boolean; daXong: number; tong: number; tiepTu: string | null; tiep: () => void; dung: () => void;
-}) {
+function NdHoiDung({ daXong, tong, tiepTu, tiep, dung }: { daXong: number; tong: number; tiepTu: string | null; tiep: () => void; dung: () => void }) {
   return (
-    <Modal visible={mo} transparent animationType="slide" onRequestClose={tiep}>
+    <>
+      <Chu kieu="b" co={24} style={{ textAlign: "center" }}>Dừng buổi học nha?</Chu>
+      <Chu mau={M.chu2} style={{ textAlign: "center" }}>
+        Con đã xong {daXong}/{tong} mục tiêu. Rob lưu lại hết{tiepTu ? `, lần sau mình học tiếp từ «${tiepTu}».` : "."}
+      </Chu>
+      <View style={{ gap: 8 }}>
+        <NutTo chu="Học tiếp với Rob" bam={tiep} />
+        <Nut loai="vien" chu="Dừng, lần sau học tiếp" bam={dung} />
+      </View>
+    </>
+  );
+}
+
+function HoiDung({ mo, dong, children }: { mo: boolean; dong: () => void; children: ReactNode }) {
+  return (
+    <Modal visible={mo} transparent animationType="slide" onRequestClose={dong}>
       <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(11,31,59,0.45)" }}>
-        <View accessibilityViewIsModal style={{ backgroundColor: M.the, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 32, gap: 16 }}>
-          <Chu kieu="b" co={24} style={{ textAlign: "center" }}>Dừng buổi học nha?</Chu>
-          <Chu mau={M.chu2} style={{ textAlign: "center" }}>
-            Con đã xong {daXong}/{tong} mục tiêu. Rob lưu lại hết{tiepTu ? `, lần sau mình học tiếp từ «${tiepTu}».` : "."}
-          </Chu>
-          <View style={{ gap: 8 }}>
-            <NutTo chu="Học tiếp với Rob" bam={tiep} />
-            <Nut loai="vien" chu="Dừng, lần sau học tiếp" bam={dung} />
-          </View>
-        </View>
+        <View accessibilityViewIsModal style={KHUNG_BANG}>{children}</View>
       </View>
     </Modal>
   );
