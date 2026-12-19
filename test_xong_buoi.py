@@ -79,7 +79,7 @@ def test_xong_buoi_cuoi_co_xong_ca_khoa(ung_dung, monkeypatch, aiigrow):
         assert x["tongKet"]["xongKhoa"] and x["tongKet"]["buoiSau"] is None and x["tongKet"]["soXong"] == 5
         k = x["khoa"]
         assert (k["ten"], k["buoi"], k["mucTieu"], k["diem"]) == ("Tiếng Anh cho bé", 2, 9, 90) and a.diem() == 90
-        assert "đủ 2 buổi" in k["nhanXet"]
+        assert "nói chuyện với Rob 2 buổi, xong 9 mục tiêu" in k["nhanXet"]
 
 
 def test_hoc_lai_khoa_diem_that_va_chi_dem_luot_hoc_nay(ung_dung, monkeypatch, aiigrow):

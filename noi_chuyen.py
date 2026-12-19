@@ -320,6 +320,7 @@ def _ghi_st(hv: str, ma: str, st: dict | None, them_luot: dict | None = None, nu
     if xong:
         d["xong"] = True
     if tong_ket:
+        tong_ket["lan"] = int(d.get("lan_hoc") or 0)  # lượt học khoá (tăng khi «Học lại từ đầu»)
         d["noi_chuyen_xong"] = ((d.get("noi_chuyen_xong") or []) + [tong_ket])[-TOI_DA_TONG_KET:]
     if st is not None:
         st["tin"] = st["tin"][-TOI_DA_TIN:]
@@ -792,17 +793,17 @@ def tong_ket(st: dict, gt: dict, ten: str, xong_khoa: bool) -> dict:
 
 
 def _tong_khoa(con: dict, sp: dict, td: dict, tk: dict) -> dict:
-    """Xong cả khoá: tổng buổi / mục tiêu / điểm (mục tiêu = mã đã cộng điểm của bản đang học, mỗi mục một lần) + Rob nhận xét cả khoá."""
+    """Xong cả khoá: số buổi của khoá + mục tiêu / điểm cộng từ tổng kết các buổi NÓI CHUYỆN của lượt học này (buổi học theo cách cũ
+    không có tổng kết nên không cộng; lời nhận xét nói đúng số buổi nói chuyện) + Rob nhận xét cả khoá."""
     ai = loi_day.ten_goi(con.get("ten") or "") or "Con"
-    ds = [x for x in td.get("noi_chuyen_xong") or [] if (x.get("ban") or 0) == (tk.get("ban") or 0)]
-    dau = max((i for i, x in enumerate(ds) if x.get("buoi") == 1), default=0)   # chỉ lượt học khoá này (học lại ⇒ bắt đầu lại từ buổi 1)
-    ds = ds[dau:]
+    ds = [x for x in td.get("noi_chuyen_xong") or []                            # chỉ lượt học khoá này: cùng bản + cùng `lan`
+          if (x.get("ban") or 0) == (tk.get("ban") or 0) and int(x.get("lan") or 0) == int(tk.get("lan") or 0)]
     muc = sum(int(x.get("soXong") or 0) for x in ds)                            # cộng từ tổng kết của lượt này (mục ôn tính là một mục tiêu)
     diem = sum(int(x.get("diem") or 0) for x in ds)
     hay = sum(1 for x in ds if x.get("cauHay"))
     them = f" Có {hay} buổi con tự nói thêm câu mới." if hay else ""
     return {"ten": sp.get("ten") or "", "buoi": tk["tong"], "mucTieu": muc, "diem": diem,
-            "nhanXet": f"{ai} đã nói chuyện với Rob đủ {tk['tong']} buổi, xong {muc} mục tiêu.{them} "
+            "nhanXet": f"{ai} đã nói chuyện với Rob {len(ds)} buổi, xong {muc} mục tiêu.{them} "
                        "Ba Mẹ hỏi con nói lại vài câu đã học để con nhớ lâu nha."}
 
 
