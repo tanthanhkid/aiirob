@@ -556,7 +556,9 @@ def test_goi_y_sai_chi_dung_chu_sai():
     assert "chưa nghe rõ" in loi_day.goi_y_sai("", MENU, XH_CO)["goi_y"]
     # xưng hô mặc định mình/bạn; tất định: gọi hai lần ra cùng chữ
     import ca_tinh
-    assert loi_day.goi_y_sai("a ken", CAT, ca_tinh.XUNG_HO_MAC_DINH) == loi_day.goi_y_sai("a ken", CAT, ca_tinh.XUNG_HO_MAC_DINH)
+    lan_1 = loi_day.goi_y_sai("a ken", CAT, ca_tinh.XUNG_HO_MAC_DINH)
+    lan_2 = loi_day.goi_y_sai("a ken", CAT, ca_tinh.XUNG_HO_MAC_DINH)
+    assert lan_1 == lan_2
     assert loi_day.goi_y_sai("a ken", CAT, ca_tinh.XUNG_HO_MAC_DINH)["goi_y"].startswith("Bạn nói «ken»")
 
 

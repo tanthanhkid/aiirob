@@ -1720,7 +1720,7 @@ NGUONG_KHOANG = {
 
 def _so_hop_le(k: str, v) -> bool:
     lo, hi, nguyen = NGUONG_KHOANG[k]
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v in (float("inf"), float("-inf")):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:  # NaN/±inf rơi ở đây
         return False
     if nguyen and v != int(v):
         return False

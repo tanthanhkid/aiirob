@@ -102,7 +102,7 @@ def _tu_goc(s: str) -> list[str]:
         if len(manh) == n:
             out += manh
         else:
-            goc = re.sub(r"^[^\w']+|[^\w']+$", "", p.replace("’", "'"))
+            goc = re.sub(r"(?:^[^\w']+)|(?:[^\w']+$)", "", p.replace("’", "'"))
             out += [goc or p] * n
     return out
 
