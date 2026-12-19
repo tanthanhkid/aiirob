@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ---------------------------------------------------------------- web tĩnh (SPA: đường lạ → index.html)
 const LOAI = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json", ".ttf": "font/ttf", ".webp": "image/webp" };
 const may = http.createServer((req, res) => {
-  const p = decodeURIComponent((req.url ?? "/").split("?")[0]);
+  let p; try { p = decodeURIComponent((req.url ?? "/").split("?")[0]); } catch { res.writeHead(400); res.end(); return; } // %-mã hỏng: không để sập cả lượt pha
   const goc = resolve(DIR);
   let f = resolve(goc, `.${p}`); // chỉ phục vụ tệp NẰM TRONG DIR (chặn /../ — máy chủ nghe mọi giao diện mạng)
   if (!f.startsWith(goc + sep) || !existsSync(f) || statSync(f).isDirectory()) f = join(goc, "index.html");

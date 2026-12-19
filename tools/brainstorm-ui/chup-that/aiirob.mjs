@@ -41,7 +41,7 @@ try { await api(`con/${na}/hoc/hoi`, { noiDung: "Rob ơi, «check-in» nghĩa l�
 // ---- máy chủ tĩnh cho bản web (SPA: đường lạ → index.html) ----
 const KIEU = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".ttf": "font/ttf", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".json": "application/json" };
 const sv = http.createServer((q, s) => {
-  let p = decodeURIComponent(new URL(q.url, "http://x").pathname);
+  let p; try { p = decodeURIComponent(new URL(q.url, "http://x").pathname); } catch { s.writeHead(400); s.end(); return; }
   let f = resolve(DIST, `.${p}`);
   if (!f.startsWith(DIST + sep) || !existsSync(f) || statSync(f).isDirectory()) f = join(DIST, "index.html");
   s.writeHead(200, { "content-type": KIEU[extname(f)] || "application/octet-stream" }); s.end(readFileSync(f));
