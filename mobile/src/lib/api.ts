@@ -116,6 +116,23 @@ export type Hoc = {
   diemThuong: number; giaSu: LuotGiaSu;
   /** Khoá có phần nói chuyện với Rob (#246) — máy chủ cũ không gửi ⇒ không hiện nút. */
   noiChuyen?: boolean;
+  /** #249: buổi nói chuyện hiện tại cho trang học (chỉ đọc; mục đã xong có `xong`). null khi xong khoá. */
+  noiChuyenBuoi?: NoiChuyenBuoi | null;
+  /** #249: vừa xong buổi mà chưa xem tổng kết ⇒ trang học tự mở màn Xong buổi một lần. */
+  xongBuoiMoi?: { buoi: number; xongKhoa: boolean; ma: string } | null;
+};
+export type BuoiSau = { so: number; chuDe: string };
+export type NoiChuyenBuoi = {
+  buoi: { so: number; tong: number; chuDe: string }; buoiSau: BuoiSau | null; diemBuoi: number;
+  mucTieu: { id: string; cau: string; tinhHuong: string; on: boolean; onBuoi: number | null; xong: boolean }[];
+};
+/** #249 GET …/hoc/xong-buoi: tổng kết buổi nói chuyện gần nhất; `khoa` chỉ có khi đó là buổi cuối. */
+export type XongBuoi = {
+  tongKet: {
+    buoi: number; tong: number; chuDe: string; soMuc: number; soXong: number; diem: number; phut: number; hoiRob: number;
+    nhanXet: string; cauHay: string | null; buoiSau: BuoiSau | null; xongKhoa: boolean; daXem: boolean;
+  } | null;
+  khoa?: { ten: string; buoi: number; mucTieu: number; diem: number; nhanXet: string } | null;
 };
 export type KetQua = {
   dung: boolean; diem: number; ganDung: boolean; goiY: string | null; moiNoiLai: string | null; khen: string | null;

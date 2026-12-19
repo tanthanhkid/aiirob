@@ -107,6 +107,13 @@ Mọi nhánh không phải `dung` vẫn học tiếp được bằng câu mẫu.
 - **Mục tiêu buổi**: `khuon_buoi.muc_tieu_buoi` (#245, mục ôn đứng đầu); chưa có thì `noi_chuyen._muc_tam`. Danh sách CHỐT lúc mở buổi, lưu `td.noi_chuyen`.
 - **Lưu ngay** mỗi lượt trong `td.noi_chuyen` (+ lượt `cach:"app-noi-chuyen"` + Leitner khi đúng) trước khi trả app; gửi lại cùng `khoa` trả kết quả cũ.
 - **Xong buổi**: không +50; `nut_i` sang buổi sau, báo AiiGrow `<khoá>:buoi-<số>` như đường cũ. Bản chữ buổi vừa xong nằm lại tới khi mở buổi kế.
+- **Trang học + Xong buổi / Xong cả khoá (#249)**: GET `…/hoc` thêm `noiChuyenBuoi` (CHỈ ĐỌC — cùng `_st` nên đúng danh sách mục tiêu màn nói
+  chuyện sẽ chốt; mục ôn có `onBuoi`; tên buổi = `chu_de` câu đầu buổi) và `xongBuoiMoi`. Lúc xong buổi `tong_ket` lưu vào `td["noi_chuyen_xong"]`
+  (60 bản gần nhất): điểm = 10 × mục tiêu, `giay` = cộng khoảng giữa các lượt (mỗi khoảng ≤ `NGHI_TOI_DA` 90 s), số lần hỏi Rob (`ket=hoi_rob`),
+  «câu hay nhất» = câu ĐÚNG dài nhất con tự nói thêm ≥ 2 từ ngoài câu mẫu/`chap_nhan` (ô biến điền theo lời con, bỏ tiếng đệm) — không có thì
+  `cauHay: null`, app ẩn thẻ; Rob nhận xét 1–2 câu dựng từ số liệu (KHÔNG gọi AI; nhận xét AI cho Ba Mẹ là #251). `GET …/hoc/xong-buoi` trả tổng
+  kết gần nhất (+ `khoa` tổng buổi/mục tiêu/điểm khi là buổi cuối), `POST {buoi}` đánh dấu đã xem. App: trang học (`hoc.tsx` `TrangBuoi`) tự mở
+  `tre/[id]/xong-buoi` một lần khi có `xongBuoiMoi`; thời lượng chỉ hiện ở màn Xong buổi; lối phụ «Luyện từng câu mẫu» về trang học cũ.
 - **Màn** (#250, `mobile/src/app/(app)/tre/[id]/noi-chuyen.tsx`, thiết kế bàn aiirob-figma «Con học hằng ngày»): Vào buổi (danh sách mục tiêu) → 2–4 ô mục tiêu
   (máy < 360 hoặc nhãn dài ⇒ 2 cột, chữ xuống dòng không cắt) + bong bóng chat + đúng 3 nút Gợi ý · Mic · Kết thúc (mic tím = Rob nói, xanh = nghe, xám = tạm dừng).
   «Gõ câu trả lời» gửi cùng `POST noi-chuyen` như khi nói (`datGo`: Rob đọc xong không mở micro). Không đồng hồ, không emoji, chữ 12/14/16/20/24. Thử: `test_man_noi_chuyen.py`.
