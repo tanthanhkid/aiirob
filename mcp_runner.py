@@ -23,9 +23,12 @@ import kho
 # Ensure kho seed
 kho.seed()
 
-# Override default ContextVar with valid testing identity
-mcp_hoc.NGUOI = contextvars.ContextVar("nguoi", default={"hv": "hv-antigravity", "mm": "", "thu": None})
-mcp_soan.GV = contextvars.ContextVar("gv", default={"gv": "gv-antigravity", "mm": "GV-TEST", "kenh": "stdio"})
+# Set a valid testing identity in the main context (tasks of the stdio server inherit it).
+# Not a ContextVar default: a mutable default dict would be shared state (Sonar python:S8508).
+mcp_hoc.NGUOI = contextvars.ContextVar("nguoi")
+mcp_hoc.NGUOI.set({"hv": "hv-antigravity", "mm": "", "thu": None})
+mcp_soan.GV = contextvars.ContextVar("gv")
+mcp_soan.GV.set({"gv": "gv-antigravity", "mm": "GV-TEST", "kenh": "stdio"})
 
 # Bypass token checks for local testing
 import oauth

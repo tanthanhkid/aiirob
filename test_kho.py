@@ -45,7 +45,8 @@ def test_ten_rong_van_ra_ten_file():
 
 
 def test_ten_on_dinh_qua_nhieu_lan_goi():
-    assert kho.an_toan("Bé An") == kho.an_toan("Bé An")
+    lan_1, lan_2 = kho.an_toan("Bé An"), kho.an_toan("Bé An")
+    assert lan_1 == lan_2
 
 
 # ---------------------------------------------------------------- sản phẩm
