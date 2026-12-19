@@ -22,11 +22,11 @@ const LOAI = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
 const may = http.createServer((req, res) => {
   let p; try { p = decodeURIComponent((req.url ?? "/").split("?")[0]); } catch { res.writeHead(400); res.end(); return; } // %-mã hỏng: không để sập cả lượt pha
   const goc = resolve(DIR);
-  let f = resolve(goc, `.${p}`); // chỉ phục vụ tệp NẰM TRONG DIR (chặn /../ — máy chủ nghe mọi giao diện mạng)
+  let f = resolve(goc, `.${p}`); // chỉ phục vụ tệp NẰM TRONG DIR (chặn /../)
   if (!f.startsWith(goc + sep) || !existsSync(f) || statSync(f).isDirectory()) f = join(goc, "index.html");
   res.writeHead(200, { "content-type": LOAI[extname(f)] ?? "application/octet-stream" });
   res.end(readFileSync(f));
-}).listen(CONG);
+}).listen(CONG, "localhost"); // chỉ loopback, khớp GOC
 
 // ---------------------------------------------------------------- dữ liệu giả
 const khoa = (ma, ten) => ({ ma, ten, ngay: 3, soNgay: 20, daHoc: true, xong: false, lanCuoi: new Date(Date.now() - 86400000).toISOString() });
