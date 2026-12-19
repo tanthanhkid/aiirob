@@ -131,8 +131,19 @@ export type XongBuoi = {
   tongKet: {
     buoi: number; tong: number; chuDe: string; soMuc: number; soXong: number; diem: number; phut: number; hoiRob: number;
     nhanXet: string; cauHay: string | null; buoiSau: BuoiSau | null; xongKhoa: boolean; daXem: boolean;
+    /** #251 mã tổng kết — trang buổi cho Ba Mẹ (`con/:id/buoi-noi/<ma>`). */
+    ma?: string | null;
   } | null;
   khoa?: { ten: string; buoi: number; mucTieu: number; diem: number; nhanXet: string } | null;
+};
+/** #251 Hồ sơ con: một buổi nói chuyện với Rob đã xong (GET con/:id/buoi-noi). */
+export type BuoiNoiTom = { ma: string; buoi: number; tong: number; chuDe: string; luc: string; phut: number; diem: number; soXong: number; soMuc: number };
+/** #251 GET con/:id/buoi-noi/<ma>: trang buổi cho Ba Mẹ — câu con nói, Rob nhận xét (L1 đọc bản chữ, không ghi âm), Ba Mẹ ở nhà thử. */
+export type BuoiNoi = BuoiNoiTom & {
+  ten: string;
+  cauCon: { id: string; tieu: string; cau: string; noi: string; on: boolean; onBuoi: number | null; xong: boolean; boQua: boolean; noiLai: number; goiY: boolean }[];
+  nhanXet: { chu: string; ai: boolean; dangViet: boolean };
+  baMeThu: string; khongGhiAm: string;
 };
 export type KetQua = {
   dung: boolean; diem: number; ganDung: boolean; goiY: string | null; moiNoiLai: string | null; khen: string | null;

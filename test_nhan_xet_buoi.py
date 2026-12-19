@@ -1,0 +1,131 @@
+"""#251 Rob nhận xét buổi học cho Ba Mẹ (noi_chuyen.chi_tiet_buoi, GET /api/m/con/:id/buoi-noi[/<mã>]). KHÔNG gọi mạng (giả lập `_goi_l1`).
+
+Bắt buộc: nhận xét trích đúng ít nhất 1 câu con thật sự nói trong buổi (L1 không trích đúng ⇒ bỏ, dùng nhận xét dựng sẵn cũng trích câu thật);
+không lưu tệp âm thanh nào; L1 chỉ được gọi một lần cho một buổi (có rồi thì trả bản đã lưu); tên thật của con không gửi cho L1;
+«Ba Mẹ ở nhà thử nhé» lấy từ giáo trình; có dòng «không ghi âm»."""
+import json
+
+import kho
+import hoi_thoai as H
+import noi_chuyen as NC
+from test_api_m import _dk, _h, _tc
+from test_chatgpt import ung_dung  # noqa: F401  (fixture)
+from test_noi_chuyen import _App, _env, _l1, aiigrow  # noqa: F401  (fixture)
+
+
+def _nx_l1(monkeypatch, *tra):
+    """Giả lập L1: lượt nói (schema mặc định) trả lời «hỏi Rob»; nhận xét (schema nhan_xet) trả lần lượt `tra`."""
+    goi, ds = [], list(tra)
+    hoi = json.dumps({"loai": "hop_le", "dung_ngon_ngu": False, "sua": "", "gop_y": "", "noi": "«Mẹ» là «mom» đó.", "nghia": "", "bang": ""},
+                     ensure_ascii=False)
+
+    def f(he, tin, schema=None, ten_schema="luot"):
+        if ten_schema != "nhan_xet":
+            return hoi
+        goi.append((he, json.loads(tin)))
+        x = ds.pop(0) if len(ds) > 1 else ds[0]
+        if isinstance(x, Exception):
+            raise x
+        return x
+    monkeypatch.setattr(H, "_goi_l1", f)
+    return goi
+
+
+def _nx(chu, trich):
+    return json.dumps({"nhan_xet": chu, "trich": trich}, ensure_ascii=False)
+
+
+def _buoi_1(a):
+    assert a.noi("Hello Rob").json()["ket"] == "dung"
+    assert a.noi("mẹ tiếng anh nói sao vậy").json()["ket"] == "hoi_rob"
+    assert a.noi("this is my").json()["ket"] == "gan_dung"                          # nói lại 1 lần
+    assert a.noi("this is my mom and she is very kind").json()["ket"] == "dung"
+    assert a.noi("This is my father.").json()["ket"] == "dung"
+    assert a.noi("I love my family.").json()["xongBuoi"]
+
+
+def _get(a, duoi=""):
+    return a.c.get(f"/api/m/con/{a.id}/buoi-noi{duoi}", headers=_h(a.tok))
+
+
+def test_nhan_xet_l1_trich_cau_con_noi_mot_lan_khong_ten_that(ung_dung, monkeypatch, aiigrow):
+    goi = _nx_l1(monkeypatch, _nx("{ten} mạnh dạn tự nói thêm «this is my mom and she is very kind». Con còn hay quên chữ «mom».",
+                                  "this is my mom and she is very kind"))
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        assert _get(a).json() == {"khoa": "Tiếng Anh cho bé", "buoi": []}
+        _buoi_1(a)
+        ds = _get(a).json()["buoi"]
+        assert len(ds) == 1 and (ds[0]["buoi"], ds[0]["soXong"], ds[0]["soMuc"], ds[0]["diem"]) == (1, 4, 4, 40)
+        r = _get(a, f"/{ds[0]['ma']}")
+        assert r.status_code == 200, r.text
+        x = r.json()
+        assert x["nhanXet"]["ai"] and x["nhanXet"]["chu"].startswith("Na mạnh dạn") and "{ten}" not in x["nhanXet"]["chu"]
+        assert x["baMeThu"] == "Hỏi con «Who is this?»" and "không ghi âm" in x["khongGhiAm"]
+        cc = {m["id"]: m for m in x["cauCon"]}
+        assert cc["b1-2"]["noi"] == "this is my mom and she is very kind" and cc["b1-2"]["noiLai"] == 1 and cc["b1-2"]["goiY"]
+        assert cc["b1-1"]["noiLai"] == 0 and not cc["b1-1"]["goiY"] and all(m["xong"] for m in x["cauCon"])
+        assert _get(a, f"/{ds[0]['ma']}").json()["nhanXet"] == x["nhanXet"]       # lần hai: bản đã lưu, không gọi L1 nữa
+        tk = kho.doc_td(a.id, "EN-BE")["noi_chuyen_xong"][-1]
+        assert "banChu" not in tk and tk["nxBaMe"]["chu"].startswith("{ten}")   # có nhận xét rồi thì bỏ bản chữ
+    assert len(goi) == 1
+    he, tin = goi[0]
+    gui = json.dumps(tin, ensure_ascii=False) + he
+    assert "Nguyễn" not in gui and "this is my mom and she is very kind" in gui and "AN TOÀN" not in he
+    assert [b["be_noi"] for b in tin["ban_chu"]][0] == "Hello Rob"
+
+
+def test_l1_khong_trich_dung_thi_dung_nhan_xet_dung_san(ung_dung, monkeypatch, aiigrow):
+    goi = _nx_l1(monkeypatch, _nx("Con học rất ngoan và chăm chỉ.", "con rất ngoan"))         # không trích câu nào con nói
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        _buoi_1(a)
+        ma = _get(a).json()["buoi"][0]["ma"]
+        for _ in range(NC.NX_THU + 2):
+            x = _get(a, f"/{ma}").json()
+            assert not x["nhanXet"]["ai"]
+            assert "«This is my mom and she is very kind»" in x["nhanXet"]["chu"] and x["nhanXet"]["chu"].startswith("Na ")
+    assert len(goi) == NC.NX_THU                                                  # hỏng thì thử lại có trần
+
+
+def test_l1_tat_khong_goi_l1_van_co_nhan_xet_trich_cau_that(ung_dung, monkeypatch, aiigrow):
+    goi = _nx_l1(monkeypatch, _nx("x", "x"))
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        for cau in ("Hi Rob!", "This is my mother.", "this is my dad", "I love my family."):
+            assert a.noi(cau).json()["ket"] == "dung"
+        monkeypatch.delenv("HOI_THOAI_BAT")
+        x = _get(a, f"/{_get(a).json()['buoi'][0]['ma']}").json()
+    assert not goi and not x["nhanXet"]["ai"] and "«" in x["nhanXet"]["chu"] and "đúng ngay lần đầu" in x["nhanXet"]["chu"]
+    assert any(m["noi"] and m["noi"].lower().rstrip(".!") in x["nhanXet"]["chu"].lower() for m in x["cauCon"])
+
+
+def test_khong_luu_tep_am_thanh(ung_dung, monkeypatch, aiigrow):
+    _nx_l1(monkeypatch, _nx("{ten} nói được «I love my family».", "I love my family"))
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        _buoi_1(a)
+        _get(a, f"/{_get(a).json()['buoi'][0]['ma']}")
+    am = [p for p in kho.DU_LIEU.rglob("*") if p.suffix.lower() in (".m4a", ".wav", ".mp3", ".webm", ".aac", ".ogg", ".caf")]
+    assert am == []
+
+
+def test_ma_la_va_con_nha_khac_404(ung_dung, monkeypatch, aiigrow):
+    _nx_l1(monkeypatch, _nx("x", "x"))
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        _buoi_1(a)
+        ma = _get(a).json()["buoi"][0]["ma"]
+        assert _get(a, "/khongco123").status_code == 404
+        tok2 = _dk(c, dn="khac@gmail.com")["token"]
+        assert c.get(f"/api/m/con/{a.id}/buoi-noi/{ma}", headers=_h(tok2)).status_code == 404
+        assert c.get(f"/api/m/con/{a.id}/buoi-noi", headers=_h(tok2)).status_code == 404
+
+
+def test_co_trich_chi_nhan_doan_con_that_noi():
+    loi = ["This is my mom and she is very kind", "Hi"]
+    assert NC._co_trich("Na nói «my mom and she».", "", loi)
+    assert not NC._co_trich("Na nói «my dad».", "my dad", loi)
+    assert not NC._co_trich("Na nói «mom».", "mom", loi)                            # một chữ lẻ không tính
+    assert NC._co_trich("Na chào «Hi» rất to.", "Hi", loi)                           # nguyên câu một chữ thì tính
+    assert not NC._co_trich("Na giỏi lắm.", "this is my mom", loi)                   # trích nhưng không có trong nhận xét
