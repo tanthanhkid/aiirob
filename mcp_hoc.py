@@ -2254,8 +2254,10 @@ def _mo_goi(n, sp, gt, ban, mode, day, extra, khac, ten_hv):
         ten_ngay, chu = d["ten"], d["text"]
     # #157: start_lesson(extra) trả goi.ngay = NGÀY ĐANG HỌC, nên finish_day(day=goi.ngay, passed) của buổi Review Day từng đẩy sang
     # ngày kế. Ghi dấu «đang ôn tập phụ» (buổi thường thì bỏ dấu) để finish_day nhận ra cả khi AI không gửi extra (schema cũ).
-    if goi_prompt.dat_phu(td, sp, extra):
-        kho._ghi_json(kho._p_td(n["hv"], sp["ma"]), td)
+    with kho.khoa_td(n["hv"]):                     # #254: đọc lại trong khoá — `td` trên đã cũ nếu đường khác vừa ghi
+        td = kho.doc_td(n["hv"], sp["ma"])
+        if goi_prompt.dat_phu(td, sp, extra):
+            kho._ghi_td(n["hv"], sp["ma"], td)
     the = [TheTruoc(ngay=t["ngay"], qua=t.get("qua", False), quyet_dinh=t.get("quyet_dinh", ""),
                     the=(t.get("the") or "")[:1500]) for t in g["the"][-goi_prompt.THE_TRA:]]
     goi = GoiNgay(ngay=so, tong_ngay=len(so_ds), ten_ngay=ten_ngay, prompt_ngay=chu, on_lai=on_lai,

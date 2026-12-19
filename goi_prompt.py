@@ -254,6 +254,7 @@ def phu_dang(g: dict, so: int) -> int | None:
     return None
 
 
+@kho.khoa_theo_con
 def ghi_ket_qua(hv: str, sp: dict, so: int, qua: bool, quyet_dinh: str, the: str, dut_ket: str,
                 extra: int | None = None) -> dict:
     """Nộp kết quả một buổi → tiến độ gói mới. CHỈ buổi của ngày đang học + qua mới đẩy sang ngày kế; học lại
@@ -289,15 +290,16 @@ def ghi_ket_qua(hv: str, sp: dict, so: int, qua: bool, quyet_dinh: str, the: str
                                           "nguoi": f"[{muc['quyet_dinh'] or ('PASSED' if qua else 'REPEAT')}]",
                                           "luc": muc["luc"], "cach": "chatgpt-goi"})
     td["sua_luc"] = kho.bay_gio()
-    kho._ghi_json(kho._p_td(hv, sp["ma"]), td)
+    kho._ghi_td(hv, sp["ma"], td)
     return td
 
 
+@kho.khoa_theo_con
 def hoc_lai_tu_dau(hv: str, sp: dict) -> dict:
     """«Học lại từ đầu»: về ngày đầu, GIỮ lịch sử thẻ (xem lại được), bỏ cờ xong."""
     td = kho.doc_td(hv, sp["ma"])
     g = td_goi(td, sp)
     g["ngay"] = ds_so_ngay(sp)[0]
     td["goi"], td["xong"], td["nut_i"], td["sua_luc"] = g, False, 0, kho.bay_gio()
-    kho._ghi_json(kho._p_td(hv, sp["ma"]), td)
+    kho._ghi_td(hv, sp["ma"], td)
     return td

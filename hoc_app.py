@@ -197,6 +197,7 @@ def _buoc_noi(b: dict, ten_khoa: str = "", ma_khoa: str = "", ten: str = "") -> 
             "buoi": {"so": gb["buoi"]["so"], "tong": gb["buoi"]["tong"]}, "daSai": int((b.get("sai") or {}).get(str(b["i"]), 0))}
 
 
+@kho.khoa_theo_con
 def _ghi_noi(hv: str, ma: str, ban: int, luot: dict | None, nut_i: int, xong: bool, b: dict | None, leitner: bool = True):
     """MỘT lần đọc–ghi: nối lượt (+ Leitner như `ghi_loat`, trừ `leitner=False`), vị trí, buổi đang dở (None = bỏ)."""
     d = kho.doc_td(hv, ma)
@@ -212,7 +213,7 @@ def _ghi_noi(hv: str, ma: str, ban: int, luot: dict | None, nut_i: int, xong: bo
     else:
         b["nut_i"] = nut_i
         d["buoi_dang"] = b
-    kho._ghi_json(kho._p_td(hv, ma), d)
+    kho._ghi_td(hv, ma, d)
     if xong:
         kho.xoa_con_tro(hv, ma)
 
