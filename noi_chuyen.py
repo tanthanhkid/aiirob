@@ -784,6 +784,8 @@ def _nhan_xet(st: dict, ten: str, cau_hay: str, sau: dict | None) -> str:
         mot = f"{ai} mạnh dạn tự nói thêm câu mới, Rob thích lắm."
     elif not any(sai.values()):
         mot = f"{ai} nói đúng cả {n} câu ngay lần đầu, giỏi quá!"
+    elif st.get("bo_qua"):                             # #248: câu bỏ qua khi Rob lỗi không tính là đã nói được
+        mot = f"{ai} nói được {sum(1 for m in st['muc'] if m['id'] in st['xong'])}/{n} câu của buổi hôm nay."
     else:
         mot = f"{ai} nói được cả {n} câu của buổi hôm nay."
     kho_nhat = max(st["muc"], key=lambda m: sai[m["id"]]) if n else None

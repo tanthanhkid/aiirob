@@ -52,7 +52,7 @@ const khoaMoi = () => `nc-${Date.now().toString(36)}-${Math.random().toString(36
  *  (ơi / à / nè) ngay sau tên: «lớp học», «lốp xe» từ TV không đánh thức Rob. */
 export const laGoiRob = (chu: string) =>
   /(^|[\s,.!?])([rl][oóòỏõọôốồổỗộơớờởỡợ]{1,2}[bp]|robot|rô bốt)[\s,.!?]*(ơi|ới|à|nè)(?=$|[\s,.!?])/i.test(chu.normalize("NFC"));
-type Treo = { body: { noiDung: string; khoa: string; mucTieu?: string; coAm?: boolean; boQua?: boolean }; tep?: Uint8Array } | { tep: Uint8Array; body?: undefined };
+type Treo = { body: { noiDung: string; khoa: string; mucTieu?: string; coAm?: boolean; boQua?: boolean; noiDungVi?: string }; tep?: Uint8Array } | { tep: Uint8Array; body?: undefined };
 
 /** Vòng lượt nói chuyện với Rob cho một con. `batDau()` khi bé bấm nút lớn; `chamRob()` khi bé chạm Rob; `dung()` khi rời màn / Kết thúc. */
 export function useNoiChuyen(conId: string, coGiong: boolean) {
@@ -66,6 +66,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
   const [dangThu, setDangThu] = useState(false);     // đang thử kết nối lại (nút «Thử kết nối lại» quay)
   const dangThuRef = useRef(false);
   const ngungThu = useRef(false);
+  const dangBatDau = useRef(false);
   const dangGuiP = useRef<Promise<unknown> | null>(null);   // POST lượt đang bay (kể cả khi bé vừa tạm dừng giữa chừng)                    // màn đang hỏi «Dừng buổi học nha?» ⇒ không tự thử lại (Rob không được nói sau bảng hỏi)
   const tamDungRef = useRef<TamDung | null>(null);
   const datTamDung = (v: TamDung | null) => { tamDungRef.current = v; setTamDungS(v); };
@@ -121,7 +122,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "active") {
         if (tamDungRef.current === "mic_chan")       // vừa mở Cài đặt bật micro rồi quay lại ⇒ Rob tự nghe lại, không cần mở lại buổi
-          getRecordingPermissionsAsync().then((q) => { if (q.granted && tamDungRef.current === "mic_chan" && song.current) batDauRef.current(); }).catch(() => {});
+          getRecordingPermissionsAsync().then((q) => { if (q.granted && tamDungRef.current === "mic_chan" && song.current && !ngungThu.current) batDauRef.current(); }).catch(() => {});
         return;
       }
       if (s !== "background" && xinQuyen.current) return;
@@ -243,11 +244,13 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     treo.current = { body, tep };
     let r: LuotNoi | null = await gui(body);
     if (r?.ket === "nghe_lai_vi") {
-      if (!tep || t !== the.current) return;
+      if (!tep || t !== the.current) { treo.current = null; return; }   // bé đã bỏ lượt này: Học tiếp = Rob hỏi lại, không gửi lại
       // nghe lại hỏng (hết lượt nghe, mạng, AIVE) ⇒ gửi chữ rỗng: máy chủ đi tiếp bằng chữ đã nghe theo tiếng của khoá, không mất lượt
       const vi = await ngheTep(tep, "vi").catch(() => "");
-      if (t !== the.current) return;
-      r = await gui({ ...body, noiDungVi: vi });
+      if (t !== the.current) { treo.current = null; return; }
+      const body2 = { ...body, noiDungVi: vi };
+      treo.current = { body: body2, tep };            // mất mạng ở lần gửi này ⇒ gửi lại KÈM chữ tiếng Việt, không nghe lại lần nữa
+      r = await gui(body2);
     }
     treo.current = null;
     if (!r || !song.current) return;
@@ -266,9 +269,13 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
 
   /** Lỗi lượt: bước đã đổi (máy khác, trang học thường, buổi vừa xong) ⇒ tải lại trạng thái, lần bấm sau không gửi mục tiêu cũ. */
   const baoLoiLuot = async (e: unknown, t: number) => {
-    if (t !== the.current) return;
+    const matMang = e instanceof LoiApi && e.ma === "mat_mang";
+    if (t !== the.current) {                          // lượt đã bị tạm dừng: mất mạng thì giữ lượt treo (Học tiếp gửi lại), lỗi khác thì bỏ
+      if (!matMang) treo.current = null;
+      return;
+    }
     datPha("nghi");
-    if (e instanceof LoiApi && e.ma === "mat_mang") { datTamDung("mat_mang"); return; }   // #248: giữ lượt treo, thử lại cùng `khoa`
+    if (matMang) { datTamDung("mat_mang"); return; }   // #248: giữ lượt treo, thử lại cùng `khoa`
     treo.current = null;
     setLoi(e instanceof LoiApi ? e.message : "Rob chưa nghe được, thử lại nhé.");
     if (e instanceof LoiApi && ["lech_buoc", "xong_buoi", "xong_khoa", "dang_tra_loi"].includes(e.ma)) {
@@ -313,15 +320,24 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
 
   /** Bé bấm nút lớn: bắt đầu / học tiếp. Rob nói câu đang chờ rồi tự nghe. */
   const batDau = async () => {
+    if (dangBatDau.current) return;                  // bấm Học tiếp hai lần lúc lượt cũ còn đang bay ⇒ chỉ một lần chạy
+    dangBatDau.current = true;
+    try { await batDau1(); } finally { dangBatDau.current = false; }
+  };
+  const batDau1 = async () => {
     const cho = dangGuiP.current;
     await dung();
     dungDoc();
-    if (cho) {                                        // tạm dừng lúc đang gửi: chờ lượt đó về (st mới) — hỏng mạng thì gửi lại CÙNG khoa
+    if (cho) {                                        // tạm dừng lúc đang gửi: chờ lượt đó về (st mới) rồi Rob mới nói
+      setDangThu(true);
       await cho.catch(() => {});
-      if (treo.current?.body) { await thuLai(); return; }
+      await new Promise((r) => setTimeout(r, 0));    // để guiChu / baoLoiLuot của lượt đó chạy xong (xoá hay giữ lượt treo) trước khi xét
+      if (song.current) setDangThu(false);
+      await dung();
     }
-    datTamDung(null);
-    treo.current = null;                              // Học tiếp = bắt đầu lại từ câu Rob đang chờ, không gửi lượt cũ đã bỏ dở
+    // lượt con đã nói mà chưa tới máy chủ (mất mạng lúc gọi điện / chạy nền) ⇒ gửi lại cùng `khoa`, không bỏ câu trả lời của con
+    if (treo.current) { await thuLai(); return; }
+    datTamDung(null);                              // Học tiếp = bắt đầu lại từ câu Rob đang chờ, không gửi lượt cũ đã bỏ dở
     const t = the.current;
     if (sauRob.current === "xong") { datPha("xong"); return; }
     const s = stRef.current ?? (await tai());
@@ -341,16 +357,22 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
       await dung();
       const t = the.current;
       if (sauRob.current === "xong") { datTamDung(null); datPha("xong"); return; }   // buổi đã xong: không GET (máy chủ sẽ mở buổi kế)
+      // có lượt treo ⇒ gửi lại NGAY cùng `khoa` (máy chủ xét khoa trước khi dựng buổi: lượt vừa xong buổi vẫn ra kết quả cũ, không nhảy buổi);
+      // GET chỉ khi không còn gì treo (GET mở buổi kế nếu buổi này đã hết mục tiêu)
+      const tr = treo.current;
+      if (tr) {
+        datTamDung(null);
+        if (tr.body) await guiChu(tr.body.noiDung, t, tr.tep, tr.body).catch((e) => baoLoiLuot(e, t));
+        else await guiGhi(t, tr.tep);
+        return;
+      }
       const s = await goi<NoiChuyen>(`con/${conId}/hoc/noi-chuyen`).catch(() => null);
       if (!song.current || t !== the.current) return;
-      if (!s) { datTamDung("mat_mang"); return; }    // vẫn chưa có mạng: giữ / bật bảng mất mạng, lượt treo còn nguyên
+      if (!s) { datTamDung("mat_mang"); return; }    // vẫn chưa có mạng: giữ bảng mất mạng
       setSt(s);
       stRef.current = s;
       datTamDung(null);
-      const tr = treo.current;
-      if (tr?.body) await guiChu(tr.body.noiDung, t, tr.tep, tr.body).catch((e) => baoLoiLuot(e, t));
-      else if (tr?.tep) await guiGhi(t, tr.tep);
-      else if (!s.xongKhoa) await robNoi(s.robNoi, t);
+      if (!s.xongKhoa) await robNoi(s.robNoi, t);
     } finally { dangThuRef.current = false; if (song.current) setDangThu(false); }
   };
   useEffect(() => {

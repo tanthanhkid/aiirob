@@ -357,7 +357,7 @@ export default function NoiChuyenRob() {
         <XinMic mo={xinMic} dong={() => setXinMic(false)} tiep={tiepMic} />
         {/* #248: MỘT Modal cho bảng tạm dừng; «Dừng buổi học» đổi nội dung NGAY trong Modal đó (iOS không mở được Modal mới khi Modal cũ đang đóng) */}
         <BangDuoi mo={!hetBuoi && !!bangDung} hoi={hoiDung} hoiDung={hoiDungNd} dong={hoiDung ? hocTiep : ketThuc} {...(bangDung ? BANG[bangDung] : BANG.nen)}
-          nut={{ ...(bangDung ? BANG[bangDung] : BANG.nen).nut, bam: bangDung === "mat_mang" ? nc.thuLai : nc.batDau, dangChay: bangDung === "mat_mang" && nc.dangThu }}
+          nut={{ ...(bangDung ? BANG[bangDung] : BANG.nen).nut, bam: bangDung === "mat_mang" ? nc.thuLai : nc.batDau, dangChay: nc.dangThu }}
           cuoi={bangDung === "im_lang" ? (coGiong && !go ? "Hoặc nói «Rob ơi» để học tiếp" : undefined) : (bangDung ? BANG[bangDung] : BANG.nen).cuoi} />
         <HoiDung mo={hoiDung && !bangDung} dong={hocTiep}>{hoiDungNd}</HoiDung>
       </Man>
@@ -500,7 +500,7 @@ const BANG: Record<"im_lang" | "nen" | "mat_mang", ND> = {
   im_lang: { ic: "trang_ngu", nenIc: M.chinhSoft, mauIc: M.chinhDam, tieu: "Con ơi, con còn đó không?",
     chu: "Rob tạm dừng vì 30 giây không nghe thấy gì. Rob chờ con nè.", nut: { chu: "Học tiếp", ic: "mic" } },
   nen: { ic: "dt", nenIc: M.chinhSoft, mauIc: M.chinhDam, tieu: "Rob dừng lại chờ con",
-    chu: "Lúc nãy có cuộc gọi tới (hoặc con ra màn hình chính) nên Rob tạm dừng. Phần con đã nói, Rob lưu rồi.",
+    chu: "Lúc nãy có cuộc gọi tới (hoặc con ra màn hình chính) nên Rob tạm dừng. Những câu con đã nói xong, Rob lưu rồi.",
     nut: { chu: "Học tiếp", ic: "mic" }, cuoi: "Rob nhắc lại câu vừa hỏi rồi mới nghe tiếp" },
   mat_mang: { ic: "wifi", nenIc: M.canhSoft, mauIc: M.canh, tieu: "Mất kết nối mạng",
     chu: "Phần con đã nói, Rob lưu rồi. Có mạng lại là mình nói tiếp ngay.", nut: { chu: "Thử kết nối lại", ic: "lap" }, cuoi: "Không mất điểm, không mất tiến độ" },

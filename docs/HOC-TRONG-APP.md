@@ -126,7 +126,7 @@ Mọi nhánh không phải `dung` vẫn học tiếp được bằng câu mẫu.
     «Bỏ qua câu này» = `POST noi-chuyen {boQua:true}` — máy chủ chỉ nhận khi Rob đã lỗi ở câu đó; không điểm, không lượt Leitner, `mucTieu[].boQua`
     (không tính `xong`, ô xám), tính là chưa đúng ngay khi báo AiiGrow.
   - *Kết thúc / nút lùi / vuốt lùi giữa buổi* (`usePreventRemove`): «Dừng buổi học nha?» + «Con đã xong x/y mục tiêu».
-  - *Mất mạng* (`mat_mang`): lượt treo giữ nguyên `khoa`; «Thử kết nối lại» + tự thử mỗi 5 s (GET nhẹ) ⇒ gửi lại cùng `khoa` (máy chủ không chấm hai lần).
+  - *Mất mạng* (`mat_mang`): lượt treo giữ nguyên `khoa`; «Thử kết nối lại» + tự thử mỗi 5 s (chỉ khi app đang mở, không có bảng hỏi dừng) ⇒ gửi lại cùng `khoa` TRƯỚC (máy chủ không chấm hai lần, lượt vừa xong buổi không nhảy buổi), không còn gì treo mới GET. Học tiếp sau cuộc gọi cũng gửi lại lượt treo.
 - **Env**: `NOI_CHUYEN_HOI_NGAY` lượt hỏi Rob (L1) / con / ngày — mặc định 20 trên production, 999 ở preview / máy dev. L1 bật theo `HOI_THOAI_BAT` + `AIVE_API_KEY`
   (không kiểm Premium ở đây). Thử: `.venv/bin/python -m pytest test_noi_chuyen.py`.
 

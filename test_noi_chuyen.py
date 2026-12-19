@@ -458,6 +458,8 @@ def test_rob_loi_moi_bo_qua_duoc_khong_diem_qua_cau_ke(ung_dung, monkeypatch, ai
             r = a.noi(cau).json()
         assert r["xongBuoi"] and a.diem() == 30 and aiigrow == [("buoi-1", 75)]   # câu bỏ qua không tính «đúng ngay»
         assert [x["nut"] for x in kho.doc_td(a.id, "EN-BE")["luot"]] == ["b1-2", "b1-3", "b1-4"]
+        tk = c.get(f"/api/m/con/{a.id}/hoc/xong-buoi", headers=_h(a.tok)).json()["tongKet"]
+        assert "3/4 câu" in tk["nhanXet"] and "cả 4" not in tk["nhanXet"]                # nhận xét không tính câu bỏ qua
 
 
 def test_nghe_mau_doc_cau_muc_tieu_cua_buoi(ung_dung, monkeypatch):
