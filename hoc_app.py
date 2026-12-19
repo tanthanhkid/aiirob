@@ -534,8 +534,8 @@ def _hoan_webhook():
         yield
     finally:
         ds, _HOAN.ds = _HOAN.ds, None
-    for goi in ds:                                 # chỉ khi khối thành công (lỗi thì `finally` trên đã bỏ hàng và lỗi lan ra)
-        goi()
+        for goi in ds:                             # gửi cả khi bước SAU lỗi: webhook chỉ vào hàng sau khi tiến độ đã ghi
+            goi()                                  # (`_bao_aiigrow_ngay` tự nuốt lỗi — không che lỗi gốc)
 
 
 def _bao_aiigrow(hv: str, sp: dict, duoi: str, ten: str, diem_so) -> None:

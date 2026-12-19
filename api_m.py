@@ -256,10 +256,12 @@ def _hoc(ai: dict, id_: str) -> dict:
     het = het_luc is not None or _het_han(id_)
     k = hoc_app.khoa_cua(con["id"]) if not het else None
     try:
-        khoa, buoc, xong = hoc_app.buoc_cho_app(con, k) if k else (None, None, False)
+        with kho.khoa_td(con["id"]):               # #254: đọc buổi đang dở, dựng buổi mới và ghi trong CÙNG khoá với tra_loi
+            khoa, buoc, xong = hoc_app.buoc_cho_app(con, k) if k else (None, None, False)
+            muc_tieu = hoc_app.muc_tieu_cho_app(con, k) if k else None
         return {"con": {"id": con["id"], "ten": con["ten"]}, "khoa": khoa, "buoc": buoc, "xongKhoa": xong, "hetHan": het, "hetHanLuc": het_luc,
                 "diemThuong": hoc_app.diem_thuong(id_), "giaSu": gia_su.trang_thai(ai["hv"], id_),
-                "mucTieuBuoi": hoc_app.muc_tieu_cho_app(con, k) if k else None,   # #245: chế độ nói chuyện với Rob
+                "mucTieuBuoi": muc_tieu,                                          # #245: chế độ nói chuyện với Rob
                 "noiChuyen": bool(k) and noi_chuyen.ho_tro(k),                      # #246: khoá có phần nói chuyện rảnh tay
                 **(noi_chuyen.cho_trang_hoc(con, k) if k else {})}                 # #249: buổi hiện tại cho trang học + Xong buổi chưa xem
     except RuntimeError:                           # kho.khoa_td (#254): buổi đang dở được ghi bởi lượt khác của con này
