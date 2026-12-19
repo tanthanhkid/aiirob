@@ -649,6 +649,7 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
     if loi:
         st["tin"].append({"id": secrets.token_hex(6), "vai": "con", "noi_dung": loi[:TOI_DA_VAO], "muc": m["id"], "ket": ket})
         _dem_tong_ket(st, m, loi[:TOI_DA_VAO], ket, ten)   # #249: đếm ngay (bản chữ bị cắt còn TOI_DA_TIN mục)
+        _dem_muc(st, m["id"], loi[:TOI_DA_VAO], ket)        # #251: câu con nói / nói lại / hỏi Rob theo mục tiêu — cũng đếm ngay
     luot, cong, nut_i, xong_buoi, xong_khoa, diem, tk = None, None, None, False, False, 0, None
     if ket == "bo_qua":                                # #248: không điểm, không lượt Leitner; tính là chưa đúng ngay (báo AiiGrow)
         st.setdefault("bo_qua", []).append(m["id"])
@@ -893,17 +894,35 @@ def cho_trang_hoc(con: dict, k) -> dict:
 _NOI_LAI = ("gan_dung", "lech", "het_luot_hoi")    # lượt bé nói câu đang học chưa đạt ⇒ «nói lại n lần»
 
 
+def _dem_muc(st: dict, mid: str, loi: str, ket: str) -> None:
+    """Bộ đếm theo mục tiêu, cập nhật MỖI lượt (bản chữ `tin` chỉ giữ TOI_DA_TIN mục cuối — buổi dài thì mất câu đầu buổi)."""
+    x = st.setdefault("theo_muc", {}).setdefault(mid, {"noi": "", "dung": False, "noiLai": 0, "goiY": False})
+    if ket == "dung" or (ket != "chua_ro" and not x["dung"]):
+        x["noi"], x["dung"] = loi, x["dung"] or ket == "dung"
+    if ket in _NOI_LAI:
+        x["noiLai"] += 1
+    if ket == "hoi_rob":
+        x["goiY"] = True
+
+
+def _muc_tu_tin(st: dict, mid: str) -> dict:
+    """Buổi mở trước #251 chưa có `theo_muc`: đếm từ bản chữ còn giữ."""
+    loi = [t for t in st.get("tin") or [] if t.get("vai") == "con" and t.get("muc") == mid]
+    dung = next((t["noi_dung"] for t in reversed(loi) if t.get("ket") == "dung"), "")
+    return {"noi": dung or next((t["noi_dung"] for t in reversed(loi) if t.get("ket") != "chua_ro"), ""),
+            "noiLai": sum(1 for t in loi if t.get("ket") in _NOI_LAI), "goiY": any(t.get("ket") == "hoi_rob" for t in loi)}
+
+
 def cau_con(st: dict) -> list[dict]:
     """Mỗi mục tiêu của buổi: câu con nói (câu ĐẠT, chưa đạt thì câu cuối máy nghe được), số lần nói lại, có hỏi Rob không."""
     out = []
+    tm = st.get("theo_muc")
     for m in st.get("muc") or []:
-        loi = [t for t in st.get("tin") or [] if t.get("vai") == "con" and t.get("muc") == m["id"]]
-        dung = next((t["noi_dung"] for t in reversed(loi) if t.get("ket") == "dung"), "")
-        noi_ = dung or next((t["noi_dung"] for t in reversed(loi) if t.get("ket") != "chua_ro"), "")
+        x = (tm.get(m["id"]) or {"noi": "", "noiLai": 0, "goiY": False}) if isinstance(tm, dict) else _muc_tu_tin(st, m["id"])
+        noi_ = x.get("noi") or ""
         out.append({"id": m["id"], "cau": m.get("muc_tieu") or "", "tinhHuong": m.get("tinh_huong") or "", "on": bool(m.get("on")),
                     "onBuoi": m.get("on_buoi"), "xong": m["id"] in (st.get("xong") or []), "boQua": m["id"] in (st.get("bo_qua") or []),
-                    "noi": noi_[:TOI_DA_VAO], "noiLai": sum(1 for t in loi if t.get("ket") in _NOI_LAI),
-                    "goiY": any(t.get("ket") == "hoi_rob" for t in loi)})
+                    "noi": noi_[:TOI_DA_VAO], "noiLai": int(x.get("noiLai") or 0), "goiY": bool(x.get("goiY"))})
     return out
 
 
@@ -1027,33 +1046,42 @@ def _viet_nx(con: dict, sp: dict, ma_tk: str, chu_gd: str = "") -> str | None:
         if (not tk.get("banChu") or not l1_bat() or int(tk.get("nxThu") or 0) >= NX_THU
                 or float(tk.get("nxCho") or 0) > time.time()):
             return None
-        tk["nxCho"], tk["nxThu"] = time.time() + HAN_CHO, int(tk.get("nxThu") or 0) + 1
+        tk["nxCho"] = time.time() + HAN_CHO           # giữ chỗ; lần thử chỉ tính khi L1 thật sự được gọi
         kho._ghi_json(kho._p_td(hv, ma), d)
         tk = json.loads(json.dumps(tk))
-    ng = giong_noi.ngon_ngu_cau(sp.get("ten") or "", next((c["cau"] for c in tk.get("cauCon") or []), ""), ma) or "en"
-    nx = None
+    nx, da_goi, giu = None, False, []
     try:
-        giu = hoi_thoai._giu_luot(chu_gd or hv)
+        ng = giong_noi.ngon_ngu_cau(sp.get("ten") or "", next((c["cau"] for c in tk.get("cauCon") or []), ""), ma) or "en"
+        giu = hoi_thoai._giu_luot(chu_gd or hv)        # hết lượt hôm nay ⇒ LoiHoiThoai, KHÔNG tính vào NX_THU (mai viết tiếp)
+        da_goi = True
         try:
             nx = _hoi_nx(con, tk, ng)
         except BaseException:
             hoi_thoai._tra_luot(giu)
+            giu = []
             raise
-    except (hoi_thoai.LoiHoiThoai, httpx.HTTPError, hoi_thoai._SaiDang, ValueError, KeyError, TypeError) as e:
+    except Exception as e:                             # mọi lỗi ⇒ nhận xét dựng sẵn, trang vẫn mở được
         log.warning("L1 nhận xét buổi hỏng: %s", type(e).__name__)
     finally:
-        try:
-            with _khoa_tep(hv, ma):
-                d = kho.doc_td(hv, ma)
-                x = _tim_tk(d, ma_tk)
-                if x is not None:
-                    x["nxCho"] = 0
-                    if nx:
-                        x["nxBaMe"] = {"chu": nx, "luc": kho.bay_gio()}
-                        x.pop("banChu", None)  # có nhận xét rồi thì không giữ bản chữ nữa
-                    kho._ghi_json(kho._p_td(hv, ma), d)
-        except Exception as e:                         # chỗ giữ tự hết hạn sau HAN_CHO; nhận xét viết lại lần sau
-            log.warning("ghi nhận xét buổi hỏng: %s", type(e).__name__)
+        for lan in range(3):                           # ghi lại: nhận xét đã tốn lượt thì cố lưu (không gọi L1 lần hai cho cùng buổi)
+            try:
+                with _khoa_tep(hv, ma):
+                    d = kho.doc_td(hv, ma)
+                    x = _tim_tk(d, ma_tk)
+                    if x is not None:
+                        x["nxCho"] = 0
+                        if da_goi:
+                            x["nxThu"] = int(x.get("nxThu") or 0) + 1
+                        if nx:
+                            x["nxBaMe"] = {"chu": nx, "luc": kho.bay_gio()}
+                            x.pop("banChu", None)  # có nhận xét rồi thì không giữ bản chữ nữa
+                        kho._ghi_json(kho._p_td(hv, ma), d)
+                break
+            except Exception as e:                     # chỗ giữ tự hết hạn sau HAN_CHO
+                log.warning("ghi nhận xét buổi hỏng (lần %d): %s", lan + 1, type(e).__name__)
+        else:
+            if nx and giu:                             # không lưu được ⇒ trả lượt, lần sau viết lại
+                hoi_thoai._tra_luot(giu)
     return nx
 
 
@@ -1093,4 +1121,4 @@ def chi_tiet_buoi(con: dict, ma_tk: str, chu_gd: str = "") -> dict:
                         "noiLai": int(c.get("noiLai") or 0), "goiY": bool(c.get("goiY"))} for c in cc],
             "nhanXet": {"chu": (nx.replace("{ten}", ten or "con") if nx else _nx_mau(tk, ten)), "ai": bool(nx),
                         "dangViet": not nx and bool(tk.get("banChu")) and l1_bat() and float(tk.get("nxCho") or 0) > time.time()},
-            "baMeThu": tk.get("baMeThu") or "", "khongGhiAm": KHONG_GHI_AM}
+            "baMeThu": dien(tk.get("baMeThu") or "", ten), "khongGhiAm": KHONG_GHI_AM}

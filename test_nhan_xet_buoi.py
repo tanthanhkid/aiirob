@@ -129,3 +129,42 @@ def test_co_trich_chi_nhan_doan_con_that_noi():
     assert not NC._co_trich("Na nói «mom».", "mom", loi)                            # một chữ lẻ không tính
     assert NC._co_trich("Na chào «Hi» rất to.", "Hi", loi)                           # nguyên câu một chữ thì tính
     assert not NC._co_trich("Na giỏi lắm.", "this is my mom", loi)                   # trích nhưng không có trong nhận xét
+
+
+def test_het_luot_hoi_thoai_khong_tinh_lan_thu_va_ba_me_thu_dien_ten(ung_dung, monkeypatch, aiigrow):
+    goi = _nx_l1(monkeypatch, _nx("{ten} nói «I love my family» rõ lắm.", "I love my family"))
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        _buoi_1(a)
+        d = kho.doc_td(a.id, "EN-BE")
+        d["noi_chuyen_xong"][-1]["baMeThu"] = "Hỏi {ten} «Who is this?»"
+        kho._ghi_json(kho._p_td(a.id, "EN-BE"), d)
+        ma = _get(a).json()["buoi"][0]["ma"]
+        monkeypatch.setenv("HOI_THOAI_NGAY", "0")                                      # gia đình hết lượt hội thoại hôm nay
+        for _ in range(NC.NX_THU + 1):
+            x = _get(a, f"/{ma}").json()
+            assert not x["nhanXet"]["ai"] and x["baMeThu"] == "Hỏi Na «Who is this?»"
+        assert not goi and int(kho.doc_td(a.id, "EN-BE")["noi_chuyen_xong"][-1].get("nxThu") or 0) == 0
+        monkeypatch.delenv("HOI_THOAI_NGAY")                                           # hôm sau: vẫn viết được
+        assert _get(a, f"/{ma}").json()["nhanXet"]["ai"] and len(goi) == 1
+
+
+def test_loi_la_van_mo_duoc_trang(ung_dung, monkeypatch, aiigrow):
+    _nx_l1(monkeypatch, RuntimeError("lạ"))
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        _buoi_1(a)
+        r = _get(a, f"/{_get(a).json()['buoi'][0]['ma']}")
+    assert r.status_code == 200 and not r.json()["nhanXet"]["ai"]
+
+
+def test_buoi_dai_van_giu_cau_dau_buoi(ung_dung, monkeypatch, aiigrow):
+    _nx_l1(monkeypatch, _nx("x", "x"))
+    monkeypatch.setattr(NC, "TOI_DA_TIN", 6)                                            # bản chữ cắt ngắn: mục đầu buổi rơi khỏi `tin`
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        _buoi_1(a)
+        monkeypatch.delenv("HOI_THOAI_BAT")
+        x = _get(a, f"/{_get(a).json()['buoi'][0]['ma']}").json()
+    cc = {m["id"]: m for m in x["cauCon"]}
+    assert cc["b1-1"]["noi"] == "Hello Rob" and cc["b1-2"]["noiLai"] == 1 and cc["b1-2"]["goiY"]
