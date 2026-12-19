@@ -324,7 +324,7 @@ export function ganGopY(A) {
         cp.onclick = async () => { try { await navigator.clipboard.writeText(url); A.toast('Đã chép link góp ý.'); } catch { prompt('Chép link này:', url); } };
         const mo2 = tao('a', 'nut-nhe nut-a', 'Mở'); mo2.href = url; mo2.target = '_blank'; mo2.rel = 'noopener';
         const th = tao('button', 'nut-nhe nguy', 'Thu hồi'); th.type = 'button';
-        th.onclick = async () => { if (!confirm(`Thu hồi link v${x.v} của «${tenHt(x.ht)}»? Người đang mở sẽ không xem/góp ý tiếp được (góp ý đã có vẫn giữ).`)) return; try { await goi(`/api/review/chia-se/${x.ma}/thu-hoi`, {}); tai(); } catch (e) { A.toast(`Không thu hồi được: ${e.message}`, true); } };
+        th.onclick = async () => { if (!confirm(`Thu hồi link v${x.v} của «${tenHt(x.ht)}»? Người đang mở sẽ không xem/góp ý tiếp được (góp ý đã có vẫn giữ).`)) return; try { await goi(`/api/review/chia-se/${x.ma}/thu-hoi`, {}); void tai(); } catch (e) { A.toast(`Không thu hồi được: ${e.message}`, true); } };
         hang.append(cp, mo2, th); the.append(hang);
       }
       than.append(the);
