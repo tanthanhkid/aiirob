@@ -649,7 +649,7 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
     if loi:
         st["tin"].append({"id": secrets.token_hex(6), "vai": "con", "noi_dung": loi[:TOI_DA_VAO], "muc": m["id"], "ket": ket})
         _dem_tong_ket(st, m, loi[:TOI_DA_VAO], ket, ten)   # #249: đếm ngay (bản chữ bị cắt còn TOI_DA_TIN mục)
-        _dem_muc(st, m["id"], loi[:TOI_DA_VAO], ket)        # #251: câu con nói / nói lại / hỏi Rob theo mục tiêu — cũng đếm ngay
+        _dem_muc(st, m, loi[:TOI_DA_VAO], ket, ten)        # #251: câu con nói / nói lại / hỏi Rob theo mục tiêu — cũng đếm ngay
     luot, cong, nut_i, xong_buoi, xong_khoa, diem, tk = None, None, None, False, False, 0, None
     if ket == "bo_qua":                                # #248: không điểm, không lượt Leitner; tính là chưa đúng ngay (báo AiiGrow)
         st.setdefault("bo_qua", []).append(m["id"])
@@ -762,6 +762,8 @@ def _gieo_dem(st: dict, ten: str) -> None:
         st["diem"] = DIEM_MUC_TIEU * len(st.get("xong") or [])
     if "hoi" not in st:
         st["hoi"] = sum(1 for t in st.get("tin") or [] if t.get("vai") == "con" and t.get("ket") == "hoi_rob")
+    if "theo_muc" not in st:                          # #251 buổi mở trước bản này: dựng bộ đếm theo mục tiêu từ bản chữ còn giữ
+        st["theo_muc"] = {m["id"]: _muc_tu_tin(st, m, ten) for m in st.get("muc") or []}
     if "hay" not in st:
         c = cau_hay_nhat(st, ten)
         st["hay"] = {"chu": c, "n": len(ca_tinh.chuan(c).split())}
@@ -891,26 +893,35 @@ def cho_trang_hoc(con: dict, k) -> dict:
 
 # ---------------------------------------------------------------- #251: Rob nhận xét buổi học cho Ba Mẹ (Hồ sơ con)
 
-_NOI_LAI = ("gan_dung", "lech", "het_luot_hoi")    # lượt bé nói câu đang học chưa đạt ⇒ «nói lại n lần»
+_NOI_LAI_L1 = ("lech", "het_luot_hoi", "hoi_rob", "rob_loi")   # lượt lệch kịch bản: tính «nói lại» khi lời con gần câu mẫu
 
 
-def _dem_muc(st: dict, mid: str, loi: str, ket: str) -> None:
+def _la_noi_lai(m: dict, loi: str, ket: str, ten: str = "") -> bool:
+    """Lượt con THỬ nói câu đang học mà chưa đạt ⇒ «nói lại». «Gần đúng» luôn tính; lượt lệch đi qua L1 (hỏi Rob / Rob lỗi / hết lượt hỏi / L1 tắt)
+    chỉ tính khi lời con gần câu mẫu — để số lần không đổi theo việc còn lượt hỏi Rob hay không, và câu hỏi tiếng Việt không bị tính."""
+    if ket == "gan_dung":
+        return True
+    return ket in _NOI_LAI_L1 and _gan_cau(dien(m.get("muc_tieu") or "", ten), loi, ten)
+
+
+def _dem_muc(st: dict, m: dict, loi: str, ket: str, ten: str = "") -> None:
     """Bộ đếm theo mục tiêu, cập nhật MỖI lượt (bản chữ `tin` chỉ giữ TOI_DA_TIN mục cuối — buổi dài thì mất câu đầu buổi)."""
-    x = st.setdefault("theo_muc", {}).setdefault(mid, {"noi": "", "dung": False, "noiLai": 0, "goiY": False})
+    x = st.setdefault("theo_muc", {}).setdefault(m["id"], {"noi": "", "dung": False, "noiLai": 0, "goiY": False})
     if ket == "dung" or (ket != "chua_ro" and not x["dung"]):
         x["noi"], x["dung"] = loi, x["dung"] or ket == "dung"
-    if ket in _NOI_LAI:
+    if _la_noi_lai(m, loi, ket, ten):
         x["noiLai"] += 1
     if ket == "hoi_rob":
         x["goiY"] = True
 
 
-def _muc_tu_tin(st: dict, mid: str) -> dict:
+def _muc_tu_tin(st: dict, m: dict, ten: str = "") -> dict:
     """Buổi mở trước #251 chưa có `theo_muc`: đếm từ bản chữ còn giữ."""
-    loi = [t for t in st.get("tin") or [] if t.get("vai") == "con" and t.get("muc") == mid]
+    loi = [t for t in st.get("tin") or [] if t.get("vai") == "con" and t.get("muc") == m["id"]]
     dung = next((t["noi_dung"] for t in reversed(loi) if t.get("ket") == "dung"), "")
-    return {"noi": dung or next((t["noi_dung"] for t in reversed(loi) if t.get("ket") != "chua_ro"), ""),
-            "noiLai": sum(1 for t in loi if t.get("ket") in _NOI_LAI), "goiY": any(t.get("ket") == "hoi_rob" for t in loi)}
+    return {"noi": dung or next((t["noi_dung"] for t in reversed(loi) if t.get("ket") != "chua_ro"), ""), "dung": bool(dung),
+            "noiLai": sum(1 for t in loi if _la_noi_lai(m, t.get("noi_dung") or "", t.get("ket") or "", ten)),
+            "goiY": any(t.get("ket") == "hoi_rob" for t in loi)}
 
 
 def cau_con(st: dict) -> list[dict]:
@@ -918,7 +929,7 @@ def cau_con(st: dict) -> list[dict]:
     out = []
     tm = st.get("theo_muc")
     for m in st.get("muc") or []:
-        x = (tm.get(m["id"]) or {"noi": "", "noiLai": 0, "goiY": False}) if isinstance(tm, dict) else _muc_tu_tin(st, m["id"])
+        x = (tm.get(m["id"]) or {"noi": "", "noiLai": 0, "goiY": False}) if isinstance(tm, dict) else _muc_tu_tin(st, m)
         noi_ = x.get("noi") or ""
         out.append({"id": m["id"], "cau": m.get("muc_tieu") or "", "tinhHuong": m.get("tinh_huong") or "", "on": bool(m.get("on")),
                     "onBuoi": m.get("on_buoi"), "xong": m["id"] in (st.get("xong") or []), "boQua": m["id"] in (st.get("bo_qua") or []),
@@ -952,6 +963,9 @@ LUẬT:
 TRẢ VỀ DUY NHẤT một JSON: {"nhan_xet": "<1–2 câu>", "trich": "<đoạn bé nói đã trích, đúng nguyên văn>"}"""
 
 
+_CJK = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]")
+
+
 def _gon(s: str) -> str:
     return " ".join(ca_tinh.chuan(s).split())
 
@@ -964,9 +978,10 @@ def _co_trich(nx: str, trich, ds_loi: list[str]) -> bool:
 
     def khop(c) -> bool:
         g = _gon(c) if isinstance(c, str) else ""
-        if not g or f" {g} " not in gon_nx:
+        if not g or (f" {g} " not in gon_nx and not (_CJK.search(g) and g in gon_nx)):
             return False
-        return any(f" {g} " in x and (len(g.split()) >= 2 or x.strip() == g) for x in loi)
+        du = len(g.split()) >= 2 or (len(g) >= 3 and _CJK.search(g) is not None)   # tiếng Nhật/Trung/Hàn không có dấu cách
+        return any((f" {g} " in x or (_CJK.search(g) and g in x)) and (du or x.strip() == g) for x in loi)
     return khop(trich) or any(khop(c) for c in re.findall(r"«([^«»]+)»", nx))
 
 

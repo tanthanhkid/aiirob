@@ -168,3 +168,41 @@ def test_buoi_dai_van_giu_cau_dau_buoi(ung_dung, monkeypatch, aiigrow):
         x = _get(a, f"/{_get(a).json()['buoi'][0]['ma']}").json()
     cc = {m["id"]: m for m in x["cauCon"]}
     assert cc["b1-1"]["noi"] == "Hello Rob" and cc["b1-2"]["noiLai"] == 1 and cc["b1-2"]["goiY"]
+
+
+def test_co_trich_tieng_nhat_khong_dau_cach():
+    loi = ["これはわたしのははです"]
+    assert NC._co_trich("{ten}は「わたしのはは」と言えました。«わたしのはは»", "わたしのはは", loi)
+    assert not NC._co_trich("«はは»", "はは", loi)                                    # quá ngắn
+
+
+def test_noi_lai_khong_doi_theo_luot_hoi_rob(ung_dung, monkeypatch, aiigrow):
+    _nx_l1(monkeypatch, _nx("x", "x"))
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        assert a.noi("Hello Rob").json()["ket"] == "dung"
+        assert a.noi("this is my mom and she is very kind").json()["ket"] == "dung"
+        r = a.noi("this is my dog").json()["ket"]                                     # gần câu «This is my dad.» nhưng lệch
+        assert a.noi("mẹ tiếng anh nói sao vậy").json()["ket"] == "hoi_rob"          # câu hỏi: không tính nói lại
+        a.noi("This is my dad.")
+        a.noi("I love my family.")
+        monkeypatch.delenv("HOI_THOAI_BAT")
+        x = _get(a, f"/{_get(a).json()['buoi'][0]['ma']}").json()
+    assert r in ("gan_dung", "hoi_rob") and {m["id"]: m["noiLai"] for m in x["cauCon"]}["b1-3"] == 1
+
+
+def test_buoi_mo_truoc_ban_nay_dung_bo_dem_tu_ban_chu(ung_dung, monkeypatch, aiigrow):
+    _nx_l1(monkeypatch, _nx("x", "x"))
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        assert a.noi("Hello Rob").json()["ket"] == "dung"
+        assert a.noi("this is my").json()["ket"] == "gan_dung"
+        d = kho.doc_td(a.id, "EN-BE")
+        d["noi_chuyen"].pop("theo_muc")                                               # như buổi mở trước khi triển khai
+        kho._ghi_json(kho._p_td(a.id, "EN-BE"), d)
+        for cau in ("This is my mom.", "This is my dad.", "I love my family."):
+            a.noi(cau)
+        monkeypatch.delenv("HOI_THOAI_BAT")
+        x = _get(a, f"/{_get(a).json()['buoi'][0]['ma']}").json()
+    cc = {m["id"]: m for m in x["cauCon"]}
+    assert cc["b1-1"]["noi"] == "Hello Rob" and cc["b1-2"]["noiLai"] == 1 and cc["b1-2"]["noi"] == "This is my mom."
