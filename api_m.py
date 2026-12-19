@@ -349,6 +349,23 @@ def _hoc_xong_buoi(ai: dict, id_: str, b: dict | None) -> dict:
         raise Loi("dang_ban", "Rob đang bận một chút, thử lại sau vài giây nhé.", 503) from None
 
 
+def _buoi_noi(ai: dict, id_: str, ma: str | None) -> dict:
+    """#251 Hồ sơ con: danh sách buổi nói chuyện với Rob đã xong / trang một buổi (Rob nhận xét cho Ba Mẹ — L1 đọc bản chữ lời con,
+    không ghi âm). Xem được cả khi gói hết hạn (chỉ đọc lại buổi đã học, không gọi L1)."""
+    import noi_chuyen
+    con = _con_cua(id_, ghi=ma is not None)        # trang một buổi ghi nhận xét vừa viết (tệp nx_buoi riêng)
+    try:
+        # gói hết hạn: vẫn đọc được buổi cũ, nhưng không gọi L1 viết nhận xét mới (chỉ bản đã lưu / dựng sẵn)
+        return noi_chuyen.ds_buoi(con) if ma is None else noi_chuyen.chi_tiet_buoi(con, ma, ai["hv"], goi_l1=not _het_han(id_))
+    except noi_chuyen.LoiNoiChuyen as e:
+        raise Loi(e.ma, e.thong_diep, e.http) from None
+    except luu_tru.LoiLuu:
+        raise
+    except RuntimeError as e:                      # luu_tru.khoa: lượt khác của con này đang ghi
+        log.warning("buổi nói chuyện bận: %s", type(e).__name__)
+        raise Loi("dang_ban", "Rob đang bận một chút, thử lại sau vài giây nhé.", 503) from None
+
+
 def _hoc_lich_su(ai: dict, id_: str) -> dict:
     import gia_su
     import hoc_app
@@ -561,6 +578,8 @@ async def api(req: Request):
                 return _json(await _hoc_hoi(ai, p[1], await _body(req)))
             if p[3:] == ["hoi"] and get:
                 return _json(_hoc_lich_su(ai, p[1]))
+        if len(p) in (3, 4) and p[0] == "con" and p[2] == "buoi-noi" and get:   # #251 Rob nhận xét buổi cho Ba Mẹ
+            return _json(await asyncio.to_thread(_buoi_noi, ai, p[1], p[3] if len(p) == 4 else None))
         if len(p) == 3 and p[0] == "con" and p[2] == "danh-gia":
             return _json(await _danh_gia(ai, p[1], post and bool((await _body(req)).get("lamMoi"))))
         if len(p) == 3 and p[0] == "con" and p[2] == "aiigrow":      # liên kết AiiGrow (aiigrow_webhook.py)

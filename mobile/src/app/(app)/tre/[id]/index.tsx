@@ -1,9 +1,9 @@
-// Hồ sơ một con: vòng ngày x/y của khoá đang học, nút «Học ngay» (trang học trong app), AI nhận xét tuần (Premium), các khoá đã học,
+// Hồ sơ một con: vòng ngày x/y của khoá đang học, nút «Học ngay» (trang học trong app), các buổi nói chuyện với Rob (#251), AI nhận xét tuần (Premium), các khoá đã học,
 // lớp + nhập mã lớp. Câu học để dán vào ChatGPT/Claude là tuỳ chọn phụ, gập dưới «Học cùng ChatGPT/Claude».
 import { useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { goi, LoiApi, tienDo, truoc, type Con, type DanhGia } from "@/lib/api";
+import { goi, LoiApi, tienDo, truoc, type BuoiNoiTom, type Con, type DanhGia } from "@/lib/api";
 import { khiVui } from "@/lib/ho-tro";
 import { usePhien } from "@/lib/phien";
 import { NutChep } from "@/lib/chep";
@@ -34,6 +34,24 @@ function LienKetAiiGrow({ id, ten }: { id: string; ten: string }) {
         <BaoLoi loi={loi} />
         <Nut loai="vien" chu={d.ma ? "Lưu mã mới" : "Liên kết"} tat={!/^[^.\s]+\.[^.\s]+$/.test(ma.trim())} dangChay={dangChay} bam={() => luu(ma.trim())} />
         {d.ma ? <Nut loai="nhat" chu="Bỏ liên kết" bam={() => luu("")} /> : null}
+      </The>
+    </>
+  );
+}
+
+/** #251 Các buổi con nói chuyện với Rob — bấm một buổi xem câu con nói + Rob nhận xét. Không có buổi nào / lỗi tải thì ẩn cả mục. */
+function BuoiNoiChuyen({ id }: { id: string }) {
+  const { d } = useTai(() => goi<{ khoa: string | null; buoi: BuoiNoiTom[] }>(`con/${id}/buoi-noi`));
+  if (!d?.buoi.length) return null;
+  const ds = d.buoi.slice(0, 10);
+  return (
+    <>
+      <Nhom tieu="Con nói chuyện với Rob" />
+      <The thu={1}>
+        {ds.map((b, i) => (
+          <Dong key={b.ma} ic="chat" tieu={`Buổi ${b.buoi}${b.chuDe ? ` · ${b.chuDe}` : ""}`}
+            phu={`${truoc(b.luc)} · ${b.phut} phút · nói được ${b.soXong}/${b.soMuc}`} bam={() => router.push(`/tre/${id}/buoi/${b.ma}`)} cuoi={i === ds.length - 1} />
+        ))}
       </The>
     </>
   );
@@ -107,6 +125,7 @@ export default function HoSoCon() {
         </The>
       )}
       {c.khoa.length ? <Nut loai={h ? "vien" : "chinh"} chu={h ? "Đổi khoá" : `Chọn khoá cho ${c.ten}`} bam={() => router.push(`/tre/${id}/khoa`)} /> : null}
+      <BuoiNoiChuyen id={c.id} />
       {cauHinh?.aiDanhGia ? <AiNhanXet id={c.id} ten={c.ten} /> : null}
       {khac.length ? (
         <>

@@ -356,8 +356,8 @@ def _tin_gui(nc: dict, st: dict, ten: str, loi: str, bat_dau: bool) -> str:
 
 # ---------------------------------------------------------------- gọi L1 (test monkeypatch hàm này — không gọi mạng)
 
-def _goi_l1(he: str, tin: str) -> str:
-    """→ chữ L1 trả về. Ném httpx.HTTPError / _SaiDang."""
+def _goi_l1(he: str, tin: str, schema: dict | None = None, ten_schema: str = "luot") -> str:
+    """→ chữ L1 trả về. Ném httpx.HTTPError / _SaiDang. `schema` khác dạng lượt nói (#251 nhận xét buổi cho Ba Mẹ dùng dạng riêng)."""
     try:
         han = min(25.0, max(5.0, float(os.environ.get("HOI_THOAI_TIMEOUT") or 20)))
     except ValueError:
@@ -365,7 +365,7 @@ def _goi_l1(he: str, tin: str) -> str:
     r = httpx.post(giong_noi.cau_hinh()["goc"] + "/chat/completions", headers=giong_noi._dau(), timeout=han, json={
         "model": MODEL, "max_tokens": 2000, "thinking": (os.environ.get("HOI_THOAI_SUY_NGHI") or "1").strip() != "0",
         "messages": [{"role": "system", "content": he}, {"role": "user", "content": tin}],
-        "response_format": {"type": "json_schema", "json_schema": {"name": "luot", "schema": SCHEMA}}})
+        "response_format": {"type": "json_schema", "json_schema": {"name": ten_schema, "schema": schema or SCHEMA}}})
     r.raise_for_status()
     try:
         chu = r.json()["choices"][0]["message"]["content"]

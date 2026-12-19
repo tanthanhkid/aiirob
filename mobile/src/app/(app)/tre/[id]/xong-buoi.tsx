@@ -2,7 +2,7 @@
 //   - Xong buổi: điểm buổi (= 10 × mục tiêu), x/y mục tiêu, thời gian nói (CHỈ hiện ở màn này), số lần hỏi Rob, Rob nhận xét 1–2 câu,
 //     «Câu hay nhất của con» (câu đúng dài nhất con tự nói thêm; không có thì ẨN thẻ), tên buổi sau.
 //   - Xong cả khoá (sau buổi cuối): tổng buổi / mục tiêu / điểm, Rob nhận xét cả khoá, «Chọn khoá tiếp theo».
-// Trang học tự mở màn này MỘT lần khi có tổng kết chưa xem (`xongBuoiMoi`); mở là đánh dấu đã xem. Nhận xét cho Ba Mẹ (AI) ở #251.
+// Trang học tự mở màn này MỘT lần khi có tổng kết chưa xem (`xongBuoiMoi`); mở là đánh dấu đã xem. Nhận xét cho Ba Mẹ (AI) ở #251: màn này nhờ máy chủ viết sẵn, Ba Mẹ xem ở Hồ sơ con → buổi.
 import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -20,6 +20,12 @@ export default function ManXongBuoi() {
     if (!tk || tk.daXem || daDanh.current) return;
     daDanh.current = true;
     goi(`con/${id}/hoc/xong-buoi`, { buoi: tk.buoi }).catch(() => { daDanh.current = false; });
+  }, [tk, id]);
+  const daViet = useRef("");
+  useEffect(() => {                 // #251: nhờ máy chủ viết sẵn «Rob nhận xét» cho Ba Mẹ ngay khi xong buổi (không chờ, lỗi thì Ba Mẹ mở sẽ viết)
+    if (!tk?.ma || daViet.current === tk.ma) return;
+    daViet.current = tk.ma;
+    goi(`con/${id}/buoi-noi/${tk.ma}`).catch(() => {});
   }, [tk, id]);
 
   const ve = () => (router.canGoBack() ? router.back() : router.replace(`/tre/${id}/hoc`));
