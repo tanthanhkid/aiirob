@@ -48,9 +48,10 @@ const TREN_NEN = 12;                   // dB trên mức nền đo ở 300 ms đ
 const GHI: RecordingOptions = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
 
 const khoaMoi = () => `nc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-/** Chữ máy nghe (tiếng Việt) có phải bé gọi «Rob ơi» không — S1 hay ra «Rốp ơi», «Róp», «Lốp ơi», «robot». */
+/** Chữ máy nghe (tiếng Việt) có phải bé gọi «Rob ơi» không — S1 hay ra «Rốp ơi», «Róp à», «Lốp ơi», «robot ơi». Bắt buộc có tiếng gọi
+ *  (ơi / à / nè) ngay sau tên: «lớp học», «lốp xe» từ TV không đánh thức Rob. */
 export const laGoiRob = (chu: string) =>
-  /(^|[\s,.!?])([rl][oóòỏõọôốồổỗộơớờởỡợ]{1,2}[bp]|robot|rô bốt)(?=$|[\s,.!?])/i.test(chu.normalize("NFC"));
+  /(^|[\s,.!?])([rl][oóòỏõọôốồổỗộơớờởỡợ]{1,2}[bp]|robot|rô bốt)[\s,.!?]*(ơi|ới|à|nè)(?=$|[\s,.!?])/i.test(chu.normalize("NFC"));
 type Treo = { body: { noiDung: string; khoa: string; mucTieu?: string; coAm?: boolean; boQua?: boolean }; tep?: Uint8Array } | { tep: Uint8Array; body?: undefined };
 
 /** Vòng lượt nói chuyện với Rob cho một con. `batDau()` khi bé bấm nút lớn; `chamRob()` khi bé chạm Rob; `dung()` khi rời màn / Kết thúc. */
@@ -64,6 +65,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
   const [tamDung, setTamDungS] = useState<TamDung | null>(null);
   const [dangThu, setDangThu] = useState(false);     // đang thử kết nối lại (nút «Thử kết nối lại» quay)
   const dangThuRef = useRef(false);
+  const ngungThu = useRef(false);                    // màn đang hỏi «Dừng buổi học nha?» ⇒ không tự thử lại (Rob không được nói sau bảng hỏi)
   const tamDungRef = useRef<TamDung | null>(null);
   const datTamDung = (v: TamDung | null) => { tamDungRef.current = v; setTamDungS(v); };
   const dangGhi = useRef(false);                     // micro đang mở (kể cả lúc nghe «Rob ơi» khi tạm dừng — pha vẫn «nghi»)
@@ -298,7 +300,8 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
       p.play();
     } catch (e) {
       if (t !== the.current) return;
-      if (e instanceof LoiApi && e.ma === "mat_mang") { datPha("nghi"); datTamDung("mat_mang"); return; }   // #248: mở micro lúc này cũng không gửi được
+      if (sau !== "nghe") { datPha(sau); return; }   // lời kết / tạm dừng: không đọc được thì thôi, không bật bảng mất mạng
+      if (e instanceof LoiApi && e.ma === "mat_mang") { treo.current = null; datPha("nghi"); datTamDung("mat_mang"); return; }   // không có lượt treo: thử lại = Rob nói lại   // #248: mở micro lúc này cũng không gửi được
       tiep();                                         // không đọc được thì vẫn nghe tiếp — chữ Rob đã hiện trên màn
     }
   };
@@ -308,6 +311,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     await dung();
     dungDoc();
     datTamDung(null);
+    treo.current = null;                              // Học tiếp = bắt đầu lại từ câu Rob đang chờ, không gửi lượt cũ đã bỏ dở
     const t = the.current;
     if (sauRob.current === "xong") { datPha("xong"); return; }
     const s = stRef.current ?? (await tai());
@@ -326,6 +330,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     try {
       await dung();
       const t = the.current;
+      if (sauRob.current === "xong") { datTamDung(null); datPha("xong"); return; }   // buổi đã xong: không GET (máy chủ sẽ mở buổi kế)
       const s = await goi<NoiChuyen>(`con/${conId}/hoc/noi-chuyen`).catch(() => null);
       if (!s || t !== the.current || !song.current) return;
       setSt(s);
@@ -340,7 +345,11 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
   useEffect(() => {
     if (tamDung !== "mat_mang") return;
     let lan = 0;
-    const h = setInterval(() => { if (++lan > THU_MANG_TOI_DA) clearInterval(h); else thuLai(); }, THU_MANG_MS);
+    // chỉ tự thử khi app đang mở và không có bảng «Dừng buổi học nha?» — không để Rob nói / micro mở sau bảng hỏi hay khi chạy nền
+    const h = setInterval(() => {
+      if (++lan > THU_MANG_TOI_DA) clearInterval(h);
+      else if (!ngungThu.current && AppState.currentState === "active") thuLai();
+    }, THU_MANG_MS);
     return () => clearInterval(h);
   }, [tamDung]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -375,7 +384,8 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
 
   const boTamDung = () => datTamDung(null);
   const baoMicChan = () => datTamDung("mic_chan");
-  return { st, pha, luot, loi, beNoi, tamDung, dangThu, thuLai, ngheMau, boQua, boTamDung, baoMicChan, batDau, chamRob, dung, datGo, guiChu: (chu: string) => { const t = the.current; return guiChu(chu, t).catch((e) => baoLoiLuot(e, t)); }, tai };
+  const datNgungThu = (v: boolean) => { ngungThu.current = v; };
+  return { st, pha, luot, loi, beNoi, tamDung, dangThu, thuLai, datNgungThu, ngheMau, boQua, boTamDung, baoMicChan, batDau, chamRob, dung, datGo, guiChu: (chu: string) => { const t = the.current; return guiChu(chu, t).catch((e) => baoLoiLuot(e, t)); }, tai };
 }
 
 /** Lời Rob (#247): chữ bé nói thiếu / nói khác tô VÀNG + GẠCH CHÂN (không chỉ dùng màu — người khó phân biệt màu vẫn thấy). */

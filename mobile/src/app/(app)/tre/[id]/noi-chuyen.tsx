@@ -61,6 +61,7 @@ export default function NoiChuyenRob() {
   // giữa buổi (đã vào, chưa hết buổi) mà rời màn ⇒ hỏi trước; Rob im, micro tắt ngay lúc hỏi
   const chan = !!st && vao && !roi && !(pha === "xong" || st.xongKhoa || !st.dang);
   usePreventRemove(chan, ({ repeat }) => { lapLai.current = repeat; nc.dung(); setHoiDung(true); });
+  useEffect(() => { nc.datNgungThu(hoiDung); }, [hoiDung]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (roi) { if (lapLai.current) lapLai.current(); else router.back(); } }, [roi]);
   useEffect(() => {
     if (!luot) return;
@@ -497,7 +498,7 @@ function TheBao({ loai, tieu, chu }: { loai: "canh" | "loi"; tieu: string; chu: 
   );
 }
 
-/** Bảng dưới khi tạm dừng (#248: im lặng / cuộc gọi / mất mạng). Nút lùi Android (onRequestClose) = muốn rời ⇒ hỏi «Dừng buổi học nha?». */
+/** Bảng dưới khi tạm dừng (#248: im lặng / cuộc gọi / mất mạng). «Dừng buổi học» và nút lùi Android (onRequestClose) ⇒ hỏi «Dừng buổi học nha?». */
 function BangDuoi({ mo, ic, nenIc, mauIc, tieu, chu, nut, cuoi, dong }: {
   mo: boolean; ic: TenIcon; nenIc: string; mauIc: string; tieu: string; chu: string;
   nut: { chu: string; ic: TenIcon; bam: () => void; dangChay?: boolean }; cuoi?: string; dong: () => void;
@@ -515,6 +516,8 @@ function BangDuoi({ mo, ic, nenIc, mauIc, tieu, chu, nut, cuoi, dong }: {
           <View style={{ alignSelf: "stretch", gap: 8, alignItems: "center" }}>
             <View style={{ alignSelf: "stretch" }}><NutTo chu={nut.chu} ic={nut.ic} bam={nut.bam} dangChay={nut.dangChay} /></View>
             {cuoi ? <Chu co={14} mau={M.chu2} style={{ textAlign: "center" }}>{cuoi}</Chu> : null}
+            {/* Modal che nút Kết thúc và vuốt lùi (iOS) ⇒ luôn có đường dừng buổi ngay trên bảng */}
+            <View style={{ alignSelf: "stretch" }}><Nut loai="nhat" chu="Dừng buổi học" bam={dong} /></View>
           </View>
         </View>
       </View>
