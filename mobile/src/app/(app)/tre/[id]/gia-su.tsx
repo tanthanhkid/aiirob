@@ -69,7 +69,7 @@ export default function GiaSu() {
               <Animated.View key={`${x.luc}-${i}`} entering={FadeInDown.duration(200)}
                 style={{ flexDirection: "row", justifyContent: con ? "flex-end" : "flex-start", alignItems: "flex-end", gap: 8 }}>
                 {!con ? <Rob ten={i === ds.length - 1 ? "chi" : "hoc"} co={44} /> : null}
-                <Pressable disabled={!x.loi} onPress={() => { setThem((y) => y.filter((z) => z !== x)); gui(x.noiDung); }}
+                <Pressable disabled={!x.loi} onPress={() => { setThem((y) => y.filter((z) => z !== x)); void gui(x.noiDung); }}
                   accessibilityRole={x.loi ? "button" : "text"} accessibilityHint={x.loi ? "Gửi lại" : undefined}
                   style={[{ maxWidth: "80%", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 24 },
                     con ? { backgroundColor: x.loi ? M.loiSoft : M.chinh, borderBottomRightRadius: 4, opacity: x.tam ? 0.7 : 1 }

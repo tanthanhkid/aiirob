@@ -23,7 +23,7 @@ export function resMoi() {
     setHeader(k, v) { this.hd[k.toLowerCase()] = v; return this; },
     getHeader(k) { return this.hd[k.toLowerCase()]; },
     removeHeader(k) { delete this.hd[k.toLowerCase()]; },
-    write(b) { if (b != null) this.phan.push(Buffer.isBuffer(b) ? b : typeof b === 'string' ? Buffer.from(b) : Buffer.from(b)); this.headersSent = true; return true; },
+    write(b) { if (b != null) this.phan.push(Buffer.isBuffer(b) ? b : Buffer.from(b)); this.headersSent = true; return true; },
     end(b) { if (typeof b !== 'function') this.write(b); this.writable = false; xong(); return this; },
     on() { return this; }, once() { return this; }, flushHeaders() {},
   };

@@ -7,7 +7,7 @@
 // Dữ liệu mẫu (tài khoản thử, hai con Na + Bin, Na chọn khoá EN-DL) tạo qua API của máy chủ local — không đụng máy chủ thật.
 import http from "node:http";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, mkdtempSync, statSync } from "node:fs";
-import { join, resolve, extname, dirname } from "node:path";
+import { join, resolve, sep, extname, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -42,8 +42,8 @@ try { await api(`con/${na}/hoc/hoi`, { noiDung: "Rob ơi, «check-in» nghĩa l�
 const KIEU = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".ttf": "font/ttf", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".json": "application/json" };
 const sv = http.createServer((q, s) => {
   let p = decodeURIComponent(new URL(q.url, "http://x").pathname);
-  let f = join(DIST, p);
-  if (!f.startsWith(DIST) || !existsSync(f) || statSync(f).isDirectory()) f = join(DIST, "index.html");
+  let f = resolve(DIST, `.${p}`);
+  if (!f.startsWith(DIST + sep) || !existsSync(f) || statSync(f).isDirectory()) f = join(DIST, "index.html");
   s.writeHead(200, { "content-type": KIEU[extname(f)] || "application/octet-stream" }); s.end(readFileSync(f));
 });
 await new Promise((r) => sv.listen(0, "127.0.0.1", r));

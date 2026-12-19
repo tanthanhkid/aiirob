@@ -71,7 +71,7 @@ function banTrongMa() {
 }
 // chiKey: chỉ nạp lại một màn (tin realtime «thay»). Trả Set các key vừa đổi bản hiển thị.
 const DC_GIONG = new Map(); // màn dùng chung → dấu (phiên bản|nhóm) đã đối chiếu: vẫn như bản chia sẻ
-const toiCua = (h) => [...new DOMParser().parseFromString(String(h), 'text/html').querySelectorAll('[data-toi]')].map((el) => `${(el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60)}→${el.getAttribute('data-toi')}`).sort().join('|'); // nút nào → đâu
+const toiCua = (h) => [...new DOMParser().parseFromString(String(h), 'text/html').querySelectorAll('[data-toi]')].map((el) => `${(el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60)}→${el.getAttribute('data-toi')}`).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join('|'); // nút nào → đâu
 async function napHienHanh(chiKey = '') {
   const doi = new Set();
   let ds; try { const r = await fetch('/api/phien-ban', { cache: 'no-store' }); if (!r.ok) return doi; ds = await r.json(); } catch { return doi; }
@@ -533,7 +533,7 @@ $('#hoi-khong').onclick = () => { $('#lop-hoi').hidden = true; hoiCho = null; to
 $('#hoi-co').onclick = () => {
   $('#lop-hoi').hidden = true; const g = hoiCho; hoiCho = null; if (!g) return;
   if (!laMock() && !docKey()) { moKey(g); return; }
-  sinhBienThe(g, Number($('#hoi-so').value) || 2);
+  void sinhBienThe(g, Number($('#hoi-so').value) || 2);
 };
 let keyCho = null;
 function moKey(g = null) {
@@ -549,7 +549,7 @@ $('#key-yc').onclick = async () => {
 $('#hop-key').addEventListener('submit', (e) => {
   e.preventDefault(); const v = $('#key-nhap').value.trim(); ghiKey(v); $('#lop-key').hidden = true;
   const g = keyCho; keyCho = null;
-  if (g && (v || laMock())) sinhBienThe(g, Number($('#hoi-so').value) || 2); else toast(v ? 'Đã lưu key.' : 'Chưa có key.');
+  if (g && (v || laMock())) void sinhBienThe(g, Number($('#hoi-so').value) || 2); else toast(v ? 'Đã lưu key.' : 'Chưa có key.');
 });
 
 function yCua(g) {
@@ -651,13 +651,13 @@ if (R.goi) {
   rt = taoRealtime({ st, vung: $('#vung'), dom: new Map(), phong: `r-${MA}`, toast, nhanBt: () => {}, nhanSu: () => {},
     nhanRv: (m) => {
       if (m.loai === 'thu-hoi') { het('Link góp ý này đã bị thu hồi.'); return; }
-      if (m.loai === 'thay' && m.key) { dongBoBan(m.key).then((doi) => { const x = manChup(m.key); if (doi.has(m.key) && x && HIEN.get(m.key)?.xoa) { /* dongBoBan0 đã báo nếu đang mở màn đó */ if (!R.banChup && !daMoKhiXoa.delete(m.key)) toast(`Màn «${x.ten}» vừa bị xoá khỏi hành trình.`); } else if (doi.has(m.key) && x && HIEN.has(m.key) && !HIEN.get(m.key).xoa && !R.banChup) toast(`${m.ten ? `${m.ten} vừa thay` : 'Vừa có bản mới của'} màn «${x.ten}» — đang hiện bản mới.`); }); return; }
+      if (m.loai === 'thay' && m.key) { void dongBoBan(m.key).then((doi) => { const x = manChup(m.key); if (doi.has(m.key) && x && HIEN.get(m.key)?.xoa) { /* dongBoBan0 đã báo nếu đang mở màn đó */ if (!R.banChup && !daMoKhiXoa.delete(m.key)) toast(`Màn «${x.ten}» vừa bị xoá khỏi hành trình.`); } else if (doi.has(m.key) && x && HIEN.has(m.key) && !HIEN.get(m.key).xoa && !R.banChup) toast(`${m.ten ? `${m.ten} vừa thay` : 'Vừa có bản mới của'} màn «${x.ten}» — đang hiện bản mới.`); }); return; }
       clearTimeout(henTai); henTai = setTimeout(tai, 300);
     },
-    khiChao: () => { dongBoBan(); }, // mỗi lần (nối lại) realtime: tin «thay» lúc chưa nối/rớt mạng có thể đã lỡ
+    khiChao: () => { void dongBoBan(); }, // mỗi lần (nối lại) realtime: tin «thay» lúc chưa nối/rớt mạng có thể đã lỡ
 
     sec: () => R.mo, cheDo: () => 'canvas', suaId: () => null, doiSec: (sec) => { if (sec !== R.mo) mo(sec); }, datView: () => {} });
   vuaKhung();
 }
-addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && R.goi) dongBoBan(); });
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && R.goi) void dongBoBan(); });
 window.__rv = { R, mo, st, sinhBienThe, HIEN, dongBoBan, get rt() { return rt; } }; // để nghiệm thu tự động

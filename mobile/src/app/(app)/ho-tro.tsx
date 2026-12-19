@@ -84,8 +84,8 @@ export default function HoTro() {
 
   const traLoiNhanh = (tot: boolean) => {
     setDaTraLoi(true);
-    daTraLoiYKien();
-    gui(tot ? T.on : T.chuaOn, tot ? T.camOn : T.tiepChuaOn);
+    void daTraLoiYKien();
+    void gui(tot ? T.on : T.chuaOn, tot ? T.camOn : T.tiepChuaOn);
   };
 
   const ds = chao ? [...tin.filter((x) => x.luc < chao.luc), chao, ...tin.filter((x) => x.luc >= chao.luc)] : tin;

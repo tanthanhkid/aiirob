@@ -42,7 +42,7 @@ export default function GoiMan() {
   // Rời màn gói mà chưa mua (đang thu tiền, nhà chưa có gói) → mở chat hỏi "Chưa sẵn sàng?" (lib/ho-tro.ts, tối đa 1 lần/3 ngày).
   const boNgang = useRef(false);
   useEffect(() => { boNgang.current = !!d?.thuTien && !(d.gd && (d.gd.mien || ["hieu_luc", "dung_thu", "mien"].includes(d.gd.trangThai))); }, [d]);
-  useEffect(() => () => { if (boNgang.current) khiBoNgangGoi(); }, []);
+  useEffect(() => () => { if (boNgang.current) void khiBoNgangGoi(); }, []);
   if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} matMang={matMang} /> : <DangTai />}</Man>;
   const ky = [{ soThang: 1, ten: "1 tháng", gia: d.giaApp.thang }, { soThang: 12, ten: "1 năm", gia: d.giaApp.nam }];
   const tt = d.gd ? trangThai(d.gd) : null;

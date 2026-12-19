@@ -116,7 +116,7 @@
     <div class="dau-bang"><b id="dx-tieu"></b><button type="button" id="dx-dong" class="nut-x" aria-label="Đóng">×</button></div>
     <p id="dx-gy" class="phu"></p>
     <div id="dx-luoi" class="dx-luoi"></div>
-    <textarea id="dx-ly" rows="2" maxlength="600" placeholder="Lý do từ chối (người review sẽ thấy)" hidden></textarea>
+    <textarea id="dx-ly" aria-label="Lý do từ chối" rows="2" maxlength="600" placeholder="Lý do từ chối (người review sẽ thấy)" hidden></textarea>
     <div class="dx-nut">
       <button type="button" id="dx-sua" title="Mở bản đề xuất trong Chế độ Sửa trên bàn; Thay màn từ đó = chấp nhận">✎ Sửa tiếp</button>
       <button type="button" id="dx-tu" class="nguy">Từ chối</button>
@@ -228,7 +228,7 @@
     <p class="phu">Key chỉ lưu trong trình duyệt này (localStorage) và chỉ gửi tới <code>api.anthropic.com</code>. Không ghi ra tệp, không đi qua máy chủ cục bộ. Gõ key bắt đầu bằng <code>mock</code> để thử mà không gọi API.</p>
     <label for="cd-model">Model mặc định</label>
     <select id="cd-model"></select>
-    <input id="cd-model-khac" placeholder="Mã model khác (tuỳ chọn)" spellcheck="false">
+    <input id="cd-model-khac" aria-label="Mã model khác" placeholder="Mã model khác (tuỳ chọn)" spellcheck="false">
     <div class="hang">
       <div style="flex:1"><label for="cd-max">max_tokens mỗi biến thể</label><input id="cd-max" type="number" min="2000" max="64000" step="1000"></div>
     </div>

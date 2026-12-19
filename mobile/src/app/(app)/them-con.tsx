@@ -15,10 +15,10 @@ export default function ThemCon() {
     // Thêm được một phần: nói rõ ai đã thêm, ai chưa và vì sao — để ô chỉ còn tên chưa thêm được.
     if (r.loi.length) {
       setLoi((r.moi.length ? `Đã thêm ${r.moi.map((x) => x.ten).join(", ")}. ` : "") + `Chưa thêm được: ${r.loi.join("; ")}`);
-      if (r.moi.length) { khiVui(); setTen(""); }
+      if (r.moi.length) { void khiVui(); setTen(""); }
       return;
     }
-    khiVui();
+    void khiVui();
     // Không chặn thêm con (master 21/10); vượt bậc gói App Store thì ở lại báo rõ trước khi về.
     if (r.canNangBac) { setNangBac({ ten: r.moi.map((x) => x.ten).join(", "), bac: r.bacApple ?? null }); setTen(""); return; }
     ve();

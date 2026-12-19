@@ -51,7 +51,7 @@ export default function HocNgay() {
   // Rời màn (kể cả mở màn khác chồng lên) ⇒ Rob im; câu trả lời về sau đó cũng không tự đọc.
   const oMan = useRef(false);
   useFocusEffect(useCallback(() => { oMan.current = true; return () => { oMan.current = false; dungDoc(); }; }, []));
-  const tuDoc = (...a: Parameters<typeof docNgay>) => { if (oMan.current) docNgay(...a); };
+  const tuDoc = (...a: Parameters<typeof docNgay>) => { if (oMan.current) void docNgay(...a); };
 
   const buoc = d?.buoc ?? null;
   const ht = buoc && buoc.loai !== "kien_thuc" ? buoc.hoiThoai ?? null : null;
@@ -104,7 +104,7 @@ export default function HocNgay() {
     const r = await goi<KetQua>(`con/${id}/hoc/tra-loi`, { nodeId: buoc?.nodeId, ...body });
     setKq(r);
     setD((x) => (x ? { ...x, diemThuong: r.diemThuong.tong } : x));
-    if (r.dung) khiVui();
+    if (r.dung) void khiVui();
     if (r.dung && coGiong && d) tuDoc(d.con.id, "phan_hoi");     // Rob đọc lời khen (máy chủ nhớ câu vừa trả)
     if (r.nutKe && cung(r.nutKe, buoc) && !r.xongBuoi) {
       setD((x) => (x ? { ...x, buoc: r.nutKe } : x));        // còn ở bước này (sai, hoặc còn điểm kiểm khác)
