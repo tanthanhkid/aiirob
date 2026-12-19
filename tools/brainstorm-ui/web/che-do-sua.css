@@ -1,6 +1,6 @@
 /* Chế độ Sửa (che-do-sua.js) — lớp phủ trên khung + bảng thuộc tính bên phải */
 #nut-sua.bat{background:#2f80ed;color:#fff}
-#nut-sua kbd{font:600 11px Inter;opacity:.7;margin-left:4px}
+#nut-sua kbd{font:600 11px Inter, sans-serif;opacity:.7;margin-left:4px}
 body.dang-sua #bang{display:none!important}
 .khung.dang-sua .than iframe{pointer-events:auto}
 .khung.dang-sua .phu-chuot,.khung.dang-sua .anh-that,.khung.dang-sua .anh-nho{display:none}
@@ -10,7 +10,7 @@ body.dang-sua #bang{display:none!important}
 .ls-hv{outline:calc(1px / var(--z)) solid #2f80ed}
 .ls-chon{outline:calc(2px / var(--z)) solid #2f80ed}
 .ls-chon.than-body{outline-style:dashed}
-.ls-nhan{position:absolute;left:0;bottom:100%;margin-bottom:calc(4px / var(--z));background:#2f80ed;color:#fff;font:600 calc(11px / var(--z))/1.5 Inter;padding:0 calc(6px / var(--z));border-radius:calc(4px / var(--z));white-space:nowrap}
+.ls-nhan{position:absolute;left:0;bottom:100%;margin-bottom:calc(4px / var(--z));background:#2f80ed;color:#fff;font:600 calc(11px / var(--z))/1.5 Inter, sans-serif;padding:0 calc(6px / var(--z));border-radius:calc(4px / var(--z));white-space:nowrap}
 .tay{position:absolute;width:calc(10px / var(--z));height:calc(10px / var(--z));background:#fff;border:calc(1.5px / var(--z)) solid #2f80ed;border-radius:calc(2px / var(--z));transform:translate(-50%,-50%);pointer-events:auto}
 .tay[data-h="nw"]{left:0;top:0;cursor:nwse-resize}.tay[data-h="n"]{left:50%;top:0;cursor:ns-resize}.tay[data-h="ne"]{left:100%;top:0;cursor:nesw-resize}
 .tay[data-h="e"]{left:100%;top:50%;cursor:ew-resize}.tay[data-h="se"]{left:100%;top:100%;cursor:nwse-resize}.tay[data-h="s"]{left:50%;top:100%;cursor:ns-resize}
@@ -19,7 +19,7 @@ body.dang-sua #bang{display:none!important}
 .ls-vach{background:#2f80ed;min-width:calc(3px / var(--z));min-height:calc(3px / var(--z));border-radius:99px;box-shadow:0 0 0 calc(1px / var(--z)) #fff}
 .ls-vach:not(.ngang){transform:translateX(-50%)}
 .ls-vach.ngang{transform:translateY(-50%)}
-.ls-so,.ls-nhan-do{transform:translateX(-50%);background:#0f1312;color:#fff;font:600 calc(11px / var(--z))/1.6 Inter;padding:0 calc(6px / var(--z));border-radius:calc(4px / var(--z));white-space:nowrap;font-variant-numeric:tabular-nums}
+.ls-so,.ls-nhan-do{transform:translateX(-50%);background:#0f1312;color:#fff;font:600 calc(11px / var(--z))/1.6 Inter, sans-serif;padding:0 calc(6px / var(--z));border-radius:calc(4px / var(--z));white-space:nowrap;font-variant-numeric:tabular-nums}
 .lop-sua .ls-nhan-do{display:block;background:#e5484d;transform:translate(-50%,-50%)}
 .ls-do{position:absolute;left:0;top:0}
 .ls-do line{stroke:#e5484d;stroke-width:1.5}
@@ -27,9 +27,9 @@ body.dang-sua #bang{display:none!important}
 #bang-sua{position:fixed;right:16px;top:72px;width:340px;max-height:calc(100% - 88px);overflow:auto;background:var(--the);border-radius:22px;box-shadow:0 30px 60px -24px rgba(28,32,30,.45),0 2px 8px -2px rgba(28,32,30,.2);padding:16px;display:flex;flex-direction:column;gap:10px;z-index:16}
 #bang-sua[hidden]{display:none}
 #bang-sua b{font-weight:700}
-#bang-sua .dau-bang b{font:800 16px/22px Inter}
+#bang-sua .dau-bang b{font:800 16px/22px Inter, sans-serif}
 .bs-vet{display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center;color:var(--chu3);font-size:12px}
-.bs-vet button{min-height:26px;padding:0 8px;border-radius:8px;font:600 12px Inter;box-shadow:none;background:#ecebe7}
+.bs-vet button{min-height:26px;padding:0 8px;border-radius:8px;font:600 12px Inter, sans-serif;box-shadow:none;background:#ecebe7}
 .bs-vet button.bat{background:#2f80ed;color:#fff}
 #bang-sua .hang button{flex:1}
 #bs-tt{display:flex;flex-direction:column;gap:10px}
@@ -56,7 +56,7 @@ body.dang-sua #bang{display:none!important}
 .bs-ket button{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .bs-vet .rut{padding:0 2px}
 .bs-ket button[hidden]{display:none}
-.bs-ket kbd{font:600 11px Inter;opacity:.6}
+.bs-ket kbd{font:600 11px Inter, sans-serif;opacity:.6}
 .bs-goi-y{font-size:12px;line-height:1.5;margin:0}
 @media (max-width:760px){#bang-sua{left:16px;width:auto;top:auto;bottom:16px;max-height:60%}}
 body.che-do-qt #nut-sua{display:none}
