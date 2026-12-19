@@ -255,7 +255,10 @@ def _hoc(ai: dict, id_: str) -> dict:
     het_luc = _het_han_luc(id_)
     het = het_luc is not None or _het_han(id_)
     k = hoc_app.khoa_cua(con["id"]) if not het else None
-    khoa, buoc, xong = hoc_app.buoc_cho_app(con, k) if k else (None, None, False)
+    try:
+        khoa, buoc, xong = hoc_app.buoc_cho_app(con, k) if k else (None, None, False)
+    except RuntimeError:                           # kho.khoa_td (#254): buổi đang dở được ghi bởi lượt khác của con này
+        raise Loi("dang_ban", "Rob đang bận một chút, mở lại sau vài giây nhé.", 503) from None
     return {"con": {"id": con["id"], "ten": con["ten"]}, "khoa": khoa, "buoc": buoc, "xongKhoa": xong, "hetHan": het, "hetHanLuc": het_luc,
             "diemThuong": hoc_app.diem_thuong(id_), "giaSu": gia_su.trang_thai(ai["hv"], id_),
             "mucTieuBuoi": hoc_app.muc_tieu_cho_app(con, k) if k else None,   # #245: chế độ nói chuyện với Rob
@@ -275,6 +278,8 @@ def _hoc_tra_loi(ai: dict, id_: str, b: dict) -> dict:
         return hoc_app.tra_loi(con, b)
     except hoc_app.LoiHoc as e:
         raise Loi(e.ma, e.thong_diep, e.http) from None
+    except RuntimeError:                           # kho.khoa_td (#254): lượt khác của con này đang ghi tiến độ
+        raise Loi("dang_ban", "Rob đang bận một chút, gửi lại sau vài giây nhé.", 503) from None
 
 
 async def _hoc_hoi(ai: dict, id_: str, b: dict) -> dict:

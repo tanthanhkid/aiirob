@@ -463,27 +463,28 @@ def tra_loi(con: dict, body: dict) -> dict:
     if not k:
         raise LoiHoc("chua_chon_khoa", "Chưa chọn khoá cho con — chọn khoá trước nhé.", 409)
     sp, gt, ban = k
-    td = kho.doc_td(con["id"], sp["ma"])
-    loai = loai_cua(sp)
-    node_id = body.get("nodeId") if isinstance(body.get("nodeId"), str) else ""
-    tl = body.get("traLoi")
-    if loai == "noi":
-        if td.get("xong") and (td.get("ban") or 0) == (ban or 0):
-            raise LoiHoc("xong_khoa", "Khoá này đã xong rồi — học lại từ đầu nếu muốn ôn nhé.", 409)
-        kq = _tra_loi_noi(con, sp, gt, ban, td, node_id, tl if isinstance(tl, str) else "", body.get("boQua") is True,
-                          body.get("xongHoiThoai") is True)
-    elif loai == "kien_thuc":
-        if isinstance(tl, str):
-            tl = tl[:300]
-        elif isinstance(tl, (list, dict)) and len(tl) > 40:
-            raise LoiHoc("yeu_cau_sai", "Câu trả lời quá dài.")
-        khoa = body.get("khoa") if isinstance(body.get("khoa"), str) and 8 <= len(body["khoa"]) <= 80 else None
-        kq = _tra_loi_kt(con, sp, gt, ban, td, node_id, body.get("checkpointId") if isinstance(body.get("checkpointId"), str) else "",
-                         tl, khoa)
-    else:
-        if body.get("xongNgay") is not True:
-            raise LoiHoc("yeu_cau_sai", "Gói giáo trình học bằng trò chuyện: bấm «Xong buổi hôm nay» khi học xong.")
-        kq = _xong_goi(con, sp, td, node_id)
+    with kho.khoa_td(con["id"]):             # #254: đọc vị trí/buổi và ghi trong CÙNG một khoá — không thì hai lượt sát nhau ghi lùi
+        td = kho.doc_td(con["id"], sp["ma"])
+        loai = loai_cua(sp)
+        node_id = body.get("nodeId") if isinstance(body.get("nodeId"), str) else ""
+        tl = body.get("traLoi")
+        if loai == "noi":
+            if td.get("xong") and (td.get("ban") or 0) == (ban or 0):
+                raise LoiHoc("xong_khoa", "Khoá này đã xong rồi — học lại từ đầu nếu muốn ôn nhé.", 409)
+            kq = _tra_loi_noi(con, sp, gt, ban, td, node_id, tl if isinstance(tl, str) else "", body.get("boQua") is True,
+                              body.get("xongHoiThoai") is True)
+        elif loai == "kien_thuc":
+            if isinstance(tl, str):
+                tl = tl[:300]
+            elif isinstance(tl, (list, dict)) and len(tl) > 40:
+                raise LoiHoc("yeu_cau_sai", "Câu trả lời quá dài.")
+            khoa = body.get("khoa") if isinstance(body.get("khoa"), str) and 8 <= len(body["khoa"]) <= 80 else None
+            kq = _tra_loi_kt(con, sp, gt, ban, td, node_id, body.get("checkpointId") if isinstance(body.get("checkpointId"), str) else "",
+                             tl, khoa)
+        else:
+            if body.get("xongNgay") is not True:
+                raise LoiHoc("yeu_cau_sai", "Gói giáo trình học bằng trò chuyện: bấm «Xong buổi hôm nay» khi học xong.")
+            kq = _xong_goi(con, sp, td, node_id)
     _nho_phan_hoi(con, kq)
     khoa, buoc, xong = buoc_cho_app(con, (sp, *kho.giao_trinh_cho(con["id"], sp["ma"])[:2]))
     kq["nutKe"] = buoc

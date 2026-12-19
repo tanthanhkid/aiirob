@@ -101,15 +101,26 @@ def test_goi_giao_trinh_ghi_cung_luc_voi_trang_hoc(kho_tam):
 
 
 def test_goi_long_trong_cung_luong_khong_tu_khoa_minh(kho_tam):
-    """sua_td giữ khoá rồi `ham` gọi tiếp một hàm ghi tiến độ của cùng con: không chờ chính mình tới hết hạn."""
+    """Khối ngoài giữ khoá (đọc–tính như hoc_app.tra_loi / save_progress) rồi gọi các hàm ghi của cùng con: không chờ chính mình
+    tới hết hạn, mọi lần ghi lồng đều còn, và khoá được nhả sau khối ngoài."""
     bat_dau = time.monotonic()
-
-    def ham(d):
-        kho.ghi_diem(HV, MA, {"diem": 9})     # lồng: cùng luồng, cùng con
-        return "ok"
-    assert kho.sua_td(HV, MA, 1, ham) == ("ok", False)
+    with kho.khoa_td(HV):
+        kho.doc_td(HV, MA)
+        kho.ghi_diem(HV, MA, {"diem": 9})
+        kho.ghi_td(HV, MA, 2, False, luot={"nut": "n02", "nhan": "dung"})
     assert time.monotonic() - bat_dau < 2
+    d = kho.doc_td(HV, MA)
+    assert [x["diem"] for x in d["diem"]] == [9] and [l["nut"] for l in d["luot"]] == ["n02"] and d["nut_i"] == 2
     assert luu_tru.lay_khoa("khoa-td:" + kho.an_toan(HV))    # đã nhả khoá sau khối ngoài
+
+
+def test_khoa_ban_qua_han_cho_thi_bao_dang_ban(kho_tam, monkeypatch):
+    """Khoá bị giữ quá KHOA_CHO_S ⇒ RuntimeError (route trả 503 «đang bận»), thông điệp không mang id con."""
+    monkeypatch.setattr(luu_tru, "KHOA_CHO_S", 0.1)
+    assert luu_tru.lay_khoa("khoa-td:" + kho.an_toan(HV))   # tiến trình khác đang giữ
+    with pytest.raises(RuntimeError) as e:
+        kho.them_luot(HV, MA, {"nut": "n01", "nhan": "dung"})
+    assert HV not in str(e.value)
 
 
 def test_khoa_theo_con_khac_nhau_khong_chan_nhau(kho_tam):

@@ -316,7 +316,9 @@ def giao_trinh_cho(hv: str, ma: str) -> tuple[dict | None, int, bool]:
 # hai đường sát nhau thì bên ghi sau đè mất phần bên kia vừa ghi. Mọi đường ghi tiến độ đi qua `khoa_td(<id con>)`: khoá loại trừ
 # `luu_tru.khoa` (Redis `SET NX` trên Vercel — nhiều instance; chế độ tệp: tệp khoá tạo nguyên tử, chặn cả tiến trình khác lẫn luồng).
 # Khoá theo ID CON (không theo bài): một con hiếm khi học hai bài cùng lúc, và đường xoá/gộp người học đụng mọi tệp của con đó.
-# Gọi lồng được trong CÙNG luồng (sua_td → ham → ghi_diem…): lần lồng không lấy khoá lần hai — lấy lại sẽ tự chờ chính mình tới hết hạn.
+# Gọi lồng được trong CÙNG luồng (khối ngoài đọc–tính rồi gọi hàm ghi): lần lồng không lấy khoá lần hai — lấy lại sẽ tự chờ chính
+# mình tới hết hạn. Lồng chỉ đúng khi khối ngoài KHÔNG tự ghi bản `d` nó đã đọc trước lời gọi trong (vd. `ham` của `sua_td` không được
+# gọi hàm ghi tiến độ của cùng con: `sua_td` ghi `d` sau `ham`, đè mất phần lời gọi trong vừa ghi).
 _TD_GIU = threading.local()
 
 
@@ -329,12 +331,17 @@ def khoa_td(hv: str):
     if k in giu:
         yield
         return
-    with luu_tru.khoa(k, tien_to="khoa-td:"):
-        giu.add(k)
-        try:
-            yield
-        finally:
-            giu.discard(k)
+    cm = luu_tru.khoa(k, tien_to="khoa-td:")
+    try:
+        cm.__enter__()
+    except RuntimeError:                  # quá KHOA_CHO_S: vẫn RuntimeError (route trả 503 «đang bận») nhưng không lộ id con
+        raise RuntimeError("Tiến độ của con đang được ghi — thử lại sau vài giây") from None
+    giu.add(k)
+    try:
+        yield
+    finally:
+        giu.discard(k)
+        cm.__exit__(None, None, None)     # nhả khoá (so-và-xoá theo token) — lỗi trong khối vẫn lan ra như thường
 
 
 def _ghi_td(hv: str, ma: str, d: dict):
