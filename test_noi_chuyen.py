@@ -435,3 +435,42 @@ def test_gan_cau_va_tran_nghe_lai(ung_dung, monkeypatch):
         assert a.noi("What a nice cat", coAm=True, noiDungVi="").json()["ket"] == "rob_loi"
         r = a.noi("What a nice cat", coAm=True).json()
         assert r["ket"] == "rob_loi"                                                        # hết trần nghe lại riêng ⇒ không nghe lại nữa
+
+
+def test_rob_loi_moi_bo_qua_duoc_khong_diem_qua_cau_ke(ung_dung, monkeypatch, aiigrow):
+    """#248: chỉ bỏ qua được câu mà Rob vừa lỗi; bỏ qua không +10, không tick xong, sang câu kế; gửi lại cùng mã không bỏ qua hai lần."""
+    _l1(monkeypatch, httpx.ConnectError("x"))
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        r = a.noi("", boQua=True)
+        assert r.status_code == 409 and r.json()["error"] == "chua_bo_qua_duoc"         # Rob chưa lỗi ⇒ không cho bỏ qua
+        assert a.noi("Con không biết nói sao hết").json()["ket"] == "rob_loi"
+        r = a.noi("", boQua=True).json()
+        assert (r["ket"], r["mucXong"], r["diemThuong"]["cong"]) == ("bo_qua", None, 0)
+        assert r["robNoi"]["chu"] == "Now tell me: This is my mom!"                  # Rob mở câu kế, không khen
+        s = r["noiChuyen"]
+        assert s["dang"] == "b1-2" and s["diemBuoi"] == 0
+        assert (s["mucTieu"][0]["xong"], s["mucTieu"][0]["boQua"]) == (False, True) and not s["mucTieu"][1]["boQua"]
+        r2 = a.noi("", khoa=f"khoa-thu-{a.n}", boQua=True).json()                  # gửi lại cùng mã (mất mạng): kết quả cũ
+        assert r2["ket"] == "bo_qua" and r2["noiChuyen"]["dang"] == "b1-2"
+        assert a.noi("", boQua=True).status_code == 409                               # câu mới chưa lỗi ⇒ không bỏ qua tiếp được
+        for cau in ("This is my mom.", "This is my dad.", "I love my family."):
+            r = a.noi(cau).json()
+        assert r["xongBuoi"] and a.diem() == 30 and aiigrow == [("buoi-1", 75)]   # câu bỏ qua không tính «đúng ngay»
+        assert [x["nut"] for x in kho.doc_td(a.id, "EN-BE")["luot"]] == ["b1-2", "b1-3", "b1-4"]
+        tk = c.get(f"/api/m/con/{a.id}/hoc/xong-buoi", headers=_h(a.tok)).json()["tongKet"]
+        assert "3/4 câu" in tk["nhanXet"] and "cả 4" not in tk["nhanXet"]                # nhận xét không tính câu bỏ qua
+
+
+def test_nghe_mau_doc_cau_muc_tieu_cua_buoi(ung_dung, monkeypatch):
+    """#248 «Nghe mẫu»: tinId `mau:<mục tiêu>` đọc câu mẫu của mục tiêu trong buổi đang dở; mục tiêu lạ ⇒ 404."""
+    monkeypatch.setenv("GIONG_NOI_BAT", "1")
+    doc = []
+    monkeypatch.setattr(gn, "_goi_tts", lambda chu: doc.append(chu) or b"ID3" + b"\0" * 99)
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        a.st()
+        r = c.post("/api/m/giong/doc", json={"conId": a.id, "nguon": "noi_chuyen", "tinId": "mau:b1-2"}, headers=_h(a.tok))
+        assert r.status_code == 200 and doc == [MOM]
+        r = c.post("/api/m/giong/doc", json={"conId": a.id, "nguon": "noi_chuyen", "tinId": "mau:khong-co"}, headers=_h(a.tok))
+        assert r.status_code == 404

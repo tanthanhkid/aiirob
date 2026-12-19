@@ -42,3 +42,45 @@ def test_khong_dong_ho():
 def test_o_muc_tieu_2_cot_tren_may_hep():
     assert "width < 360" in MAN and "? 2 :" in MAN
     assert "numberOfLines" not in MAN                       # chữ ô mục tiêu xuống dòng, không cắt
+
+
+# ---------------------------------------------------------------- #248: trạng thái lỗi / mất mạng
+def test_248_khong_nghe_ro_the_vang_va_meo():
+    assert 'luot?.ket === "chua_ro"' in MAN and "Rob chưa nghe rõ" in MAN and "Mẹo: tắt TV, cầm máy gần miệng hơn" in MAN
+
+
+def test_248_micro_bi_chan_mo_cai_dat_va_go_thay():
+    assert "Linking.openSettings()" in MAN and "Gõ câu trả lời thay" in MAN and "Rob chưa nghe được con" in MAN
+    assert 'datTamDung("mic_chan")' in LIB and "Cần quyền micro" not in LIB
+    # quay lại từ Cài đặt có quyền ⇒ Rob tự nghe lại (không cần mở lại buổi)
+    assert 'q.granted && tamDungRef.current === "mic_chan"' in LIB and "batDauRef.current()" in LIB
+
+
+def test_248_im_lang_30_giay_va_goi_rob_oi():
+    assert re.search(r"const CHO_NOI_MS = 30000;", LIB)
+    assert 'datTamDung("im_lang")' in LIB and "laGoiRob(chu)" in LIB and "GOI_TOI_DA" in LIB
+    assert "Con ơi, con còn đó không?" in MAN and "Hoặc nói «Rob ơi» để học tiếp" in MAN
+    # 15 giây tối đa tính từ lúc bé bắt đầu nói, không phải từ lúc mở micro (không thì 30 giây chờ không bao giờ tới)
+    assert "bay - noiTu >= NOI_TOI_DA_MS" in LIB and "bay - dau >= NOI_TOI_DA_MS" not in LIB
+
+
+def test_248_cuoc_goi_app_chay_nen_tam_dung_ngay():
+    assert 'datTamDung("nen")' in LIB and 'AppState.addEventListener("change"' in LIB
+    assert "Rob dừng lại chờ con" in MAN and "Rob nhắc lại câu vừa hỏi rồi mới nghe tiếp" in MAN
+
+
+def test_248_rob_loi_luyen_cau_mau_hoac_bo_qua():
+    assert 'luot.ket === "rob_loi"' in MAN and "Rob đang bận một chút" in MAN
+    assert "Nghe mẫu" in MAN and "Bỏ qua câu này" in MAN and "Nói theo mẫu" in MAN
+    assert "`mau:${mucId}`" in LIB and "boQua: true" in LIB
+
+
+def test_248_ket_thuc_hoi_truoc_khi_dung():
+    assert "usePreventRemove(chan" in MAN and "Dừng buổi học nha?" in MAN
+    assert "Học tiếp với Rob" in MAN and "Dừng, lần sau học tiếp" in MAN
+    assert "const ketThuc = () => { nc.dung(); router.back(); }" not in MAN
+
+
+def test_248_mat_mang_thu_lai_cung_khoa():
+    assert 'datTamDung("mat_mang")' in LIB and "treo.current" in LIB and "THU_MANG_MS" in LIB
+    assert "Mất kết nối mạng" in MAN and "Thử kết nối lại" in MAN and "Không mất điểm, không mất tiến độ" in MAN
