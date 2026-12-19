@@ -24,7 +24,7 @@ type Phien = {
 const Ctx = createContext<Phien | null>(null);
 export const usePhien = () => useContext(Ctx)!;
 
-const b64url = (s: string) => s.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64url = (s: string) => s.replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "") // «=» chỉ là đệm ở cuối base64;
 function ngauNhien(n = 32) {
   const b = Crypto.getRandomBytes(n);
   return b64url(btoa(String.fromCharCode(...b)));

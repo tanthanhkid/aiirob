@@ -1176,6 +1176,8 @@
   /** Địa chỉ máy chủ: ?server=… (nhớ lại vào localStorage) > localStorage > chính host này.
    *  Trang còn được phát như site tĩnh (Vercel) — ở đó không có WebSocket, phải trỏ đi nơi khác. */
   /** Chỉ nhận http/https/ws/wss có máy chủ. `javascript:`, `not a url`, ô gõ dở đều bị loại. */
+  // bỏ «/» cuối bằng vòng lặp, không dùng /\/+$/ (backtracking bậc hai, Sonar S8786)
+  function boGachCuoi(s) { var i = s.length; while (i > 0 && s.charAt(i - 1) === "/") i--; return s.slice(0, i); }
   function urlMayChuHopLe(u) {
     try { var x = new URL(u); return /^(https?|wss?):$/.test(x.protocol) && !!x.hostname; } catch (e) { return false; }
   }
@@ -1185,7 +1187,7 @@
     if (q) { try { localStorage.setItem("aiilab_server", q); } catch (e) {} }
     if (!s) { try { s = localStorage.getItem("aiilab_server"); } catch (e) {} }
     if (s && !urlMayChuHopLe(s)) s = null;       // bản đã lưu hỏng từ trước: bỏ qua, về địa chỉ mặc định
-    if (s) return s.replace(/\/+$/, "").replace(/^http/, "ws");
+    if (s) return boGachCuoi(s).replace(/^http/, "ws");
     return (location.protocol === "https:" ? "wss://" : "ws://") + (location.host || "127.0.0.1:8877");
   }
 
@@ -1233,7 +1235,7 @@
   /** Địa chỉ máy chủ đang nối, dạng http(s) — điền sẵn vào ô Cài đặt. */
   function urlHienTai() { return wsGoc().replace(/^ws/, "http"); }
   function datMayChu(url) {
-    url = (url || "").trim().replace(/\/+$/, "");
+    url = boGachCuoi((url || "").trim());
     if (url && !urlMayChuHopLe(url)) {
       bao("Địa chỉ máy chủ không hợp lệ. Nhập dạng http://máy-chủ:cổng hoặc https://máy-chủ (cũng nhận ws:// và wss://).", "loi");
       return false;
@@ -1808,7 +1810,7 @@
     var x = docNgay(t);
     if (!x) return t == null || t === "" ? "" : String(t);
     var d = x.d || x, co = x.ngay ? x.gio : true;
-    if (isNaN(d.getTime())) return String(t);
+    if (Number.isNaN(d.getTime())) return String(t);
     var s = p2(d.getDate()) + "/" + p2(d.getMonth() + 1) + "/" + d.getFullYear();
     if (co && kieu !== "ngay") s += " " + p2(d.getHours()) + ":" + p2(d.getMinutes());
     var td = co ? tuongDoi(d) : "";
@@ -2013,7 +2015,7 @@
     var cach = c.cach === "chatgpt" ? "từ ChatGPT" : c.trung ? "sinh sẵn" : typeof c.tong_ms === "number" ? "đường đầy đủ" : "";
     var ph = [esc(TEN_NHAN[c.nhan] || c.nhan || "—")];
     if (cach) ph.push(cach);
-    if (typeof c.tong_ms === "number" && isFinite(c.tong_ms)) ph.push(c.tong_ms + " ms");
+    if (typeof c.tong_ms === "number" && Number.isFinite(c.tong_ms)) ph.push(c.tong_ms + " ms");
     return (c.nut ? chipNutH(c.nut) + " " : "") + ph.join(" · ")
       + (c.nguoi ? "<br>" + ctCat("«" + c.nguoi + "»") : "");
   }
@@ -2321,7 +2323,7 @@
       var o = NGUONG_O[i], t = $(o[0]).value.trim();
       if (t === "") { g[o[1]] = null; continue; }
       var n = Number(t);
-      if (!isFinite(n) || n < o[2] || n > o[3] || (o[4] && n % 1 !== 0)) {
+      if (!Number.isFinite(n) || n < o[2] || n > o[3] || (o[4] && n % 1 !== 0)) {
         bao(o[5] + ": nhập " + (o[4] ? "số nguyên" : "số") + " từ " + o[2] + " đến " + o[3] + " (hoặc để trống để dùng mặc định).", "loi");
         $(o[0]).focus(); return;
       }
@@ -2806,7 +2808,7 @@
     if (!d.ten) { $("fTen").focus(); return "Tên sản phẩm không được để trống."; }
     if (!$("fSoNut").disabled) {
       var n = Number($("fSoNut").value);
-      if ($("fSoNut").value === "" || !isFinite(n) || n % 1 !== 0 || n < 2 || n > 20) { $("fSoNut").focus(); return "Số câu / ngày dự kiến: số nguyên từ 2 đến 20."; }
+      if ($("fSoNut").value === "" || !Number.isFinite(n) || n % 1 !== 0 || n < 2 || n > 20) { $("fSoNut").focus(); return "Số câu / ngày dự kiến: số nguyên từ 2 đến 20."; }
     }
     return "";
   }
@@ -2990,7 +2992,7 @@
     e.oninput = function () {
       var v = e.value.trim();
       if (v === "") { if (o.tuyChon) delete obj[key]; else obj[key] = null; }
-      else { var n = Number(v); obj[key] = isFinite(n) ? n : v; }
+      else { var n = Number(v); obj[key] = Number.isFinite(n) ? n : v; }
       ktDoi();
     };
     return truong(nhanChu, e, o.goiY, o.lop);
@@ -3997,10 +3999,10 @@
   function soDon(s) {
     s = String(s).trim().replace(/\s/g, "");
     if (!s) return null;
-    if (/^-?\d{1,3}([.,]\d{3})+$/.test(s)) return parseFloat(s.replace(/[.,]/g, ""));
-    if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s)) return parseFloat(s.replace(/\./g, "").replace(",", "."));
-    if (/^-?\d{1,3}(,\d{3})+\.\d+$/.test(s)) return parseFloat(s.replace(/,/g, ""));
-    if (/^-?\d+([.,]\d+)?$/.test(s)) return parseFloat(s.replace(",", "."));
+    if (/^-?\d{1,3}([.,]\d{3})+$/.test(s)) return Number.parseFloat(s.replace(/[.,]/g, ""));
+    if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s)) return Number.parseFloat(s.replace(/\./g, "").replace(",", "."));
+    if (/^-?\d{1,3}(,\d{3})+\.\d+$/.test(s)) return Number.parseFloat(s.replace(/,/g, ""));
+    if (/^-?\d+([.,]\d+)?$/.test(s)) return Number.parseFloat(s.replace(",", "."));
     return null;
   }
   function chamJs(dk, tl, lang, nguon) {
@@ -4018,7 +4020,7 @@
     }
     if (loai === "tinh_so") {
       var v = typeof tl === "number" ? tl : (typeof tl === "string" ? soDon(tl) : null);
-      if (v == null || !isFinite(v)) return { dung: false, diem: 0, ly_do: "không đọc được số" };
+      if (v == null || !Number.isFinite(v)) return { dung: false, diem: 0, ly_do: "không đọc được số" };
       var ss = Number(dk.sai_so || 0);
       if (dk.sai_so_phan_tram) ss = Math.max(ss, Math.abs(Number(da)) * Number(dk.sai_so_phan_tram) / 100);
       var ok2 = Math.abs(v - Number(da)) <= ss + 1e-9;
@@ -4612,12 +4614,12 @@
     k.appendChild(bg.khung);
   }
   $("bTaoLop").onclick = function () {
-    var ten = $("lopTen").value.trim(), cho = parseInt($("lopCho").value, 10), han = $("lopHan").value;
+    var ten = $("lopTen").value.trim(), cho = Number.parseInt($("lopCho").value, 10), han = $("lopHan").value;
     var bai = lopUi.tatCa ? "tat_ca" : lopUi.sp.map(function (x) { return x.ma; }).filter(function (ma) { return lopUi.bai[ma]; });
     if (!ten) { bao("Nhập tên lớp.", "loi"); $("lopTen").focus(); return; }
     if (bai !== "tat_ca" && !bai.length) { bao("Chọn ít nhất một khoá cho lớp, hoặc «Tất cả khoá».", "loi"); return; }
     lopUi.maTruoc = lopUi.ds.map(function (l) { return l.ma; });
-    guiWs({ type: "lop_tao", ten: ten, bai: bai, so_cho: isFinite(cho) ? cho : 0, han: han,
+    guiWs({ type: "lop_tao", ten: ten, bai: bai, so_cho: Number.isFinite(cho) ? cho : 0, han: han,
             giao_vien: lopUi.gv.map(function (g) { return g.ma; }).filter(function (ma) { return lopUi.gvChon[ma]; }) });
   };
   $("bTaoGv").onclick = function () {
@@ -4972,7 +4974,7 @@
   function ngayTk(t) {
     if (!t) return "—";
     var d = new Date(typeof t === "number" && t < 1e12 ? t * 1000 : t);
-    return isNaN(d.getTime()) ? String(t).slice(0, 10) : elNgay(t);
+    return Number.isNaN(d.getTime()) ? String(t).slice(0, 10) : elNgay(t);
   }
   function veTk() {
     var kq = $("tkQuyenTao");
@@ -5266,7 +5268,7 @@
             xacNhan({ tieu: "Gia hạn tay gói gia đình «" + x.ten + "»", noi: ["Nhập số tháng (1–36) để cộng nối vào hạn hiện tại, hoặc một ngày dạng 2026-12-31 để đặt hạn đúng ngày đó."],
               nhap: { nhan: "Số tháng hoặc ngày hết hạn", goiY: "1 hoặc 2026-12-31", batBuoc: true }, ok: "Gia hạn" }, function (v) {
                 var d = { type: "tt_gia_han", hv: x.hv, ghi_chu: "gia hạn tay" };
-                if (/^\d{4}-\d{2}-\d{2}$/.test(v)) d.den_ngay = v; else d.so_thang = parseInt(v, 10) || 0;
+                if (/^\d{4}-\d{2}-\d{2}$/.test(v)) d.den_ngay = v; else d.so_thang = Number.parseInt(v, 10) || 0;
                 guiWs(d);
               });
           }));

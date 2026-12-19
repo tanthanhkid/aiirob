@@ -171,8 +171,8 @@
     <input id="them-ten" maxlength="80" placeholder="Ví dụ: Xác nhận gỡ thiết bị" spellcheck="false">
     <label for="them-vi-tri">Vị trí</label>
     <select id="them-vi-tri"></select>
-    <label>Nội dung</label>
-    <div class="them-cach" role="radiogroup" aria-label="Nội dung màn mới">
+    <span id="them-cach-nhan" class="nhan-nhom">Nội dung</span>
+    <div class="them-cach" role="radiogroup" aria-labelledby="them-cach-nhan">
       <label><input type="radio" name="them-cach" value="trong" checked> Khung trống (chỉ có tiêu đề)</label>
       <label><input type="radio" name="them-cach" value="nhan-ban"> Nhân bản một màn có sẵn</label>
       <label><input type="radio" name="them-cach" value="html"> Dán HTML</label>

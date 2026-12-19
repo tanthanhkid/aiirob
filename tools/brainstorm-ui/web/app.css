@@ -106,7 +106,7 @@ details pre{white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;max
 .lop[hidden]{display:none}
 .hop,.hop-xem{background:var(--the);border-radius:24px;box-shadow:0 40px 80px -30px rgba(0,0,0,.5);padding:20px}
 .hop{width:min(480px,100%);display:flex;flex-direction:column;gap:10px}
-.hop label{font-weight:700;margin-top:4px}
+.hop label,.hop .nhan-nhom{font-weight:700;margin-top:4px}
 .hop code{font-size:12.5px;background:#ecebe7;border-radius:6px;padding:1px 5px}
 .hop .ket{margin-top:8px}
 .hop-xem{width:100%;height:100%;display:flex;flex-direction:column;gap:12px}

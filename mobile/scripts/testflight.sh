@@ -48,7 +48,7 @@ IPA=$(ls "$RA"/export/*.ipa | head -1)
 
 buoc "validate $IPA"
 xcrun altool --validate-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tail -8
-[ "${1:-}" = "--khong-up" ] && exit 0
+[[ "${1:-}" = "--khong-up" ]] && exit 0
 buoc "upload TestFlight"
 xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tail -8
 echo "Xong. Theo dõi: python3 ~/.claude/skills/app-store-connect/scripts/asc.py GET /v1/builds --params 'sort=-uploadedDate' 'limit=3'"
