@@ -259,7 +259,8 @@ def _hoc(ai: dict, id_: str) -> dict:
     return {"con": {"id": con["id"], "ten": con["ten"]}, "khoa": khoa, "buoc": buoc, "xongKhoa": xong, "hetHan": het, "hetHanLuc": het_luc,
             "diemThuong": hoc_app.diem_thuong(id_), "giaSu": gia_su.trang_thai(ai["hv"], id_),
             "mucTieuBuoi": hoc_app.muc_tieu_cho_app(con, k) if k else None,   # #245: chế độ nói chuyện với Rob
-            "noiChuyen": bool(k) and noi_chuyen.ho_tro(k)}                      # #246: khoá có phần nói chuyện rảnh tay
+            "noiChuyen": bool(k) and noi_chuyen.ho_tro(k),                      # #246: khoá có phần nói chuyện rảnh tay
+            **(noi_chuyen.cho_trang_hoc(con, k) if k else {})}                 # #249: buổi hiện tại cho trang học + Xong buổi chưa xem
 
 
 def _hoc_tra_loi(ai: dict, id_: str, b: dict) -> dict:
@@ -320,6 +321,25 @@ def _hoc_noi_chuyen(ai: dict, id_: str, b: dict | None) -> dict:
     except RuntimeError as e:                      # luu_tru.khoa: lượt khác của con này đang ghi
         log.warning("nói chuyện bận: %s", type(e).__name__)
         raise Loi("dang_ban", "Rob đang bận một chút, nói lại sau vài giây nhé.", 503) from None
+
+
+def _hoc_xong_buoi(ai: dict, id_: str, b: dict | None) -> dict:
+    """#249 màn Xong buổi / Xong cả khoá: GET tổng kết buổi nói chuyện gần nhất; POST {buoi} đánh dấu đã xem."""
+    import noi_chuyen
+    con = _con_cua(id_, ghi=b is not None)
+    try:
+        if b is None:
+            return noi_chuyen.xong_buoi(con)
+        if not isinstance(b.get("buoi"), int) or isinstance(b.get("buoi"), bool):
+            raise Loi("yeu_cau_sai", "Thiếu số buổi.", 400)
+        return noi_chuyen.da_xem(con, b["buoi"])
+    except noi_chuyen.LoiNoiChuyen as e:
+        raise Loi(e.ma, e.thong_diep, e.http) from None
+    except luu_tru.LoiLuu:
+        raise
+    except RuntimeError as e:                      # luu_tru.khoa: lượt khác của con này đang ghi
+        log.warning("xong buổi bận: %s", type(e).__name__)
+        raise Loi("dang_ban", "Rob đang bận một chút, thử lại sau vài giây nhé.", 503) from None
 
 
 def _hoc_lich_su(ai: dict, id_: str) -> dict:
@@ -528,6 +548,8 @@ async def api(req: Request):
                 return _json(await asyncio.to_thread(_hoc_hoi_thoai, ai, p[1], await _body(req)))
             if p[3:] == ["noi-chuyen"] and (get or post):
                 return _json(await asyncio.to_thread(_hoc_noi_chuyen, ai, p[1], (await _body(req)) if post else None))
+            if p[3:] == ["xong-buoi"] and (get or post):
+                return _json(await asyncio.to_thread(_hoc_xong_buoi, ai, p[1], (await _body(req)) if post else None))
             if p[3:] == ["hoi"] and post:
                 return _json(await _hoc_hoi(ai, p[1], await _body(req)))
             if p[3:] == ["hoi"] and get:

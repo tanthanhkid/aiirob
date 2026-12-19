@@ -6,12 +6,12 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef, type React
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { goi, goiTho, LoiApi, type Buoc, type BuocKienThuc, type BuocNoi, type Hoc, type HoiThoaiAi, type KetQua } from "@/lib/api";
+import { goi, goiTho, LoiApi, type Buoc, type BuocKienThuc, type BuocNoi, type Hoc, type HoiThoaiAi, type KetQua, type NoiChuyenBuoi } from "@/lib/api";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { docNgay, dungDoc, NutNghe, NutNoi, NutTuDoc, ngonNguCua, useGiongBat } from "@/lib/giong";
 import { TroChuyen } from "@/lib/tro-chuyen";
 import { khiVui } from "@/lib/ho-tro";
-import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nut, The, useDemLen, useLam, LoiThuLai, useTai, type LinhVat, moc } from "@/lib/ui";
+import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nhom, Nut, The, useDemLen, useLam, LoiThuLai, useTai, type LinhVat, moc } from "@/lib/ui";
 
 const cung = (a: Buoc | null, b: Buoc | null) => !!a && !!b && a.nodeId === b.nodeId && a.viTri === b.viTri;
 
@@ -23,6 +23,17 @@ export default function HocNgay() {
   const [chu, setChu] = useState("");
   const { lam, loi: loiGui, matMang: mmGui, ma: maGui, dangChay, setLoi } = useLam();
   const coGiong = useGiongBat();
+  // #249: vừa xong buổi nói chuyện mà chưa xem tổng kết ⇒ mở màn Xong buổi MỘT lần (màn đó đánh dấu đã xem)
+  const daMoXong = useRef<string | null>(null);           // khoá theo mã tổng kết (khoá + mốc), không theo số buổi: đổi khoá / học lại vẫn mở
+  const xbm = d?.xongBuoiMoi ?? null;
+  useEffect(() => {
+    if (!xbm) return;
+    const ma = xbm.ma ?? `${xbm.buoi}`;
+    if (daMoXong.current === ma) return;
+    daMoXong.current = ma;
+    router.push(`/tre/${id}/xong-buoi`);
+  }, [xbm, id]);
+  const [cachCu, setCachCu] = useState(false);              // #249: lối phụ «Luyện từng câu mẫu» (trang học cũ, từng câu một)
   // #238: trả lời xong ở bước luyện nói ⇒ cuộn để thấy cả ĐẦU thẻ câu mẫu lẫn ĐÁY phản hồi; màn thấp không đủ chỗ
   // cho cả hai thì ưu tiên phản hồi (lời Rob + «Nghe lại câu mẫu»). Không cuộn thẳng xuống đáy làm khuất câu mẫu.
   const cuon = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -159,6 +170,12 @@ export default function HocNgay() {
     );
   }
 
+  // ---------------------------------------------------------------- #249 trang học theo buổi (nói chuyện với Rob)
+  if (d.noiChuyen && d.noiChuyenBuoi && buoc?.loai === "noi" && !cachCu && !kq && !ke && !d.xongKhoa) {
+    return <TrangBuoi id={id} ten={d.khoa.ten} diem={d.diemThuong} nb={d.noiChuyenBuoi} tai={tai} dangTai={dangTai} tieu={tieu}
+      cachCu={() => { dungDoc(); setCachCu(true); }} />;
+  }
+
   const hoiRob = () => router.push(`/tre/${id}/gia-su`);
   const laAi = !ke && !!ht && !luyenMau && !d.xongKhoa;
   const laNoi = !ke && buoc?.loai === "noi" && !laAi;
@@ -249,7 +266,7 @@ export default function HocNgay() {
           <View style={{ width: `${pt * 100}%`, height: 8, borderRadius: 4, backgroundColor: M.chinh }} />
         </View>
         {/* #246: nói chuyện rảnh tay với Rob theo mục tiêu của buổi (mọi gói); giọng tắt vẫn vào được để gõ câu trả lời (#250). */}
-        {buoc?.loai === "noi" && d.noiChuyen ? <Nut loai="vien" chu="Nói chuyện với Rob" bam={() => router.push(`/tre/${id}/noi-chuyen`)} /> : null}
+        {buoc?.loai === "noi" && d.noiChuyen ? <Nut loai="vien" chu="Nói chuyện với Rob" bam={() => { setCachCu(false); router.push(`/tre/${id}/noi-chuyen`); }} /> : null}
 
         {/* #238 luyện nói (shadowing): câu mẫu + «Nghe câu mẫu» lên ĐẦU, ngay dưới tiến độ — không bị thanh đáy che;
             lời Rob (bản gọn) + phản hồi xuống dưới, sát vùng Nói / Trả lời */}
@@ -296,6 +313,71 @@ export default function HocNgay() {
 
       </Man>
     </KeyboardAvoidingView>
+  );
+}
+
+/** #249 Trang học: thẻ khoá (Buổi x/y · chủ đề, điểm), mục tiêu hôm nay (mục ôn có nhãn «Ôn buổi n», mục xong có tick), nút lớn
+ *  «Nói chuyện với Rob», tên buổi sau. Không đồng hồ (thời gian chỉ ở màn Xong buổi). Đường gõ câu trả lời nằm trong màn nói chuyện. */
+function TrangBuoi({ id, ten, diem, nb, tai, dangTai, tieu, cachCu }: {
+  id: string; ten: string; diem: number; nb: NoiChuyenBuoi; tai: () => void; dangTai: boolean; tieu: string; cachCu: () => void;
+}) {
+  const daXong = nb.mucTieu.filter((m) => m.xong).length;
+  const sau = nb.buoiSau;
+  return (
+    <Man tai={tai} dangTai={dangTai} day={
+      <View style={{ gap: 8 }}>
+        <NutTo chu={daXong > 0 ? "Nói tiếp với Rob" : "Nói chuyện với Rob"} ic="mic" bam={() => router.push(`/tre/${id}/noi-chuyen`)} />
+        {sau ? <Chu co={14} mau={M.chu3} style={{ textAlign: "center" }}>Buổi sau: {sau.chuDe || `Buổi ${sau.so}`}</Chu> : null}
+      </View>
+    }>
+      <Stack.Screen options={{ title: tieu }} />
+      <The style={{ gap: 4 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View style={{ flex: 1 }}><Nhom tieu="Khoá đang học" /></View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, minHeight: 32, borderRadius: 16,
+            borderWidth: 1, borderColor: M.vien2 }} accessible accessibilityLabel={`${diem} điểm thưởng`}>
+            <Icon ten="sao" mau={M.canh} co={16} />
+            <Chu kieu="sb" co={14} style={{ fontVariant: ["tabular-nums"] }}>{diem} điểm</Chu>
+          </View>
+        </View>
+        <Chu kieu="b" co={20} style={{ lineHeight: 28 }}>{ten}</Chu>
+        <Chu co={14} mau={M.chu2} style={{ fontVariant: ["tabular-nums"] }}>
+          Buổi {nb.buoi.so}/{nb.buoi.tong}{nb.buoi.chuDe ? ` · ${nb.buoi.chuDe}` : ""}
+        </Chu>
+        <Pressable onPress={() => router.push(`/tre/${id}/khoa`)} accessibilityRole="button" hitSlop={4}
+          style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, alignSelf: "flex-start" }}>
+          <Chu kieu="sb" co={14} mau={M.chinhDam}>Đổi khoá học</Chu>
+          <Icon ten="phai" mau={M.chinhDam} co={16} />
+        </Pressable>
+      </The>
+      <The style={{ gap: 4 }}>
+        <Nhom tieu={`Buổi ${nb.buoi.so} · con sẽ nói được`} />
+        {nb.mucTieu.map((m, i) => (
+          <View key={m.id} style={{ flexDirection: "row", gap: 12, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: M.vien }}
+            accessible accessibilityLabel={`${m.tinhHuong || `Câu ${i + 1}`}${m.on ? `, ôn buổi ${m.onBuoi ?? ""}` : ""}: ${m.cau}${m.xong ? ", đã xong" : ""}`}>
+            <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center",
+              backgroundColor: m.xong ? M.ok : M.chinhSoft }}>
+              {m.xong ? <Icon ten="tick" mau={M.tren} co={16} /> : <Chu kieu="sb" co={14} mau={M.chinhDam}>{i + 1}</Chu>}
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                <Chu kieu="sb">{m.tinhHuong || `Câu ${i + 1}`}</Chu>
+                {m.on ? (
+                  <View style={{ paddingHorizontal: 8, borderRadius: 8, backgroundColor: M.canhSoft }}>
+                    <Chu kieu="sb" co={12} mau={M.chu}>{m.onBuoi ? `Ôn buổi ${m.onBuoi}` : "Ôn bài cũ"}</Chu>
+                  </View>
+                ) : null}
+              </View>
+              <Chu co={14} mau={M.chu2}>{m.cau}</Chu>
+            </View>
+          </View>
+        ))}
+      </The>
+      <Pressable onPress={cachCu} accessibilityRole="button" hitSlop={4}
+        style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+        <Chu kieu="sb" co={14} mau={M.chinhDam}>Luyện từng câu mẫu</Chu>
+      </Pressable>
+    </Man>
   );
 }
 

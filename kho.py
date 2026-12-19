@@ -584,6 +584,7 @@ def hoc_lai_tu_dau(hv: str, ma: str) -> dict:
     GIỮ lượt đã học, Leitner và điểm (lịch sử thật của học viên); kết quả từng nút khoá kiến thức cất sang `kt_cu`."""
     d = doc_td(hv, ma)
     d["nut_i"], d["xong"], d["sua_luc"] = 0, False, bay_gio()
+    d["lan_hoc"] = int(d.get("lan_hoc") or 0) + 1      # #249: mốc lượt học khoá (tổng kết «Xong cả khoá» chỉ cộng lượt này)
     d.pop("buoi_dang", None)
     if d.get("kt"):
         d["kt_cu"], d["kt"] = d["kt"], {}
