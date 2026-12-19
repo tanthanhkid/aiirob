@@ -497,7 +497,7 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
       if (an("^")) {
         var mu = dau();
         var r = Math.pow(v, mu);
-        if (!isFinite(r)) throw new Error("luỹ thừa không tính được");
+        if (!Number.isFinite(r)) throw new Error("luỹ thừa không tính được");
         return r;
       }
       return v;
@@ -505,14 +505,14 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
     // goc := so | ten_bien | '(' bieu_thuc ')'
     function goc() {
       var x = t[p];
-      if (x && x.k === "so") { p++; return parseFloat(x.v); }
+      if (x && x.k === "so") { p++; return Number.parseFloat(x.v); }
       if (x && x.k === "ten") {
         p++;
         if (!bien || typeof bien !== "object" || !Object.prototype.hasOwnProperty.call(bien, x.v)) {
           throw new Error("biến lạ «" + x.v + "»");
         }
         var g = Number(bien[x.v]);
-        if (!isFinite(g)) throw new Error("biến «" + x.v + "» không phải số");
+        if (!Number.isFinite(g)) throw new Error("biến «" + x.v + "» không phải số");
         return g;
       }
       if (an("(")) {
@@ -525,7 +525,7 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
 
     var ket = bieuThuc();
     if (p !== t.length) throw new Error("thừa «" + t[p].v + "» ở cuối");
-    if (typeof ket !== "number" || !isFinite(ket)) throw new Error("kết quả không phải số thực");
+    if (typeof ket !== "number" || !Number.isFinite(ket)) throw new Error("kết quả không phải số thực");
     return ket;
   }
   // BIEU_THUC_HET
@@ -722,15 +722,17 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
     for (var i = 1; i < g.length; i++) if (!/^\d{3}$/.test(g[i])) return false;
     return true;
   }
+  // Cắt các ký tự cuối thoả «ky» (regex một ký tự) bằng vòng lặp — thay /X+$/ vốn backtracking bậc hai (Sonar S8786).
+  function catCuoi(s, ky) { var i = s.length; while (i > 0 && ky.test(s.charAt(i - 1))) i--; return s.slice(0, i); }
   function docSo(v) {
-    if (typeof v === "number") return isFinite(v) ? v : NaN;
+    if (typeof v === "number") return Number.isFinite(v) ? v : Number.NaN;
     var t = chu(v).normalize("NFKC").replace(/[−–]/g, "-").trim();
     t = t.replace(/[\s  ']/g, "");
-    t = t.replace(/^[^\d+\-.,]+/, "").replace(/[^\d.,]+$/, "");
-    if (!t) return NaN;
+    t = catCuoi(t.replace(/^[^\d+\-.,]+/, ""), /[^\d.,]/);
+    if (!t) return Number.NaN;
     var dau = 1;
     if (t.charAt(0) === "-" || t.charAt(0) === "+") { if (t.charAt(0) === "-") dau = -1; t = t.slice(1); }
-    if (!/^[\d.,]+$/.test(t)) return NaN;
+    if (!/^[\d.,]+$/.test(t)) return Number.NaN;
     var nCham = t.split(".").length - 1;
     var nPhay = t.split(",").length - 1;
     var nguyen = t, thap = "";
@@ -740,13 +742,13 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
       var kyNhom = kyThap === "." ? "," : ".";
       var vt = t.lastIndexOf(kyThap);
       nguyen = t.slice(0, vt); thap = t.slice(vt + 1);
-      if (nguyen.indexOf(kyThap) >= 0 || thap.indexOf(kyNhom) >= 0) return NaN;
-      if (!nhomHopLe(nguyen, kyNhom)) return NaN;
+      if (nguyen.indexOf(kyThap) >= 0 || thap.indexOf(kyNhom) >= 0) return Number.NaN;
+      if (!nhomHopLe(nguyen, kyNhom)) return Number.NaN;
       nguyen = nguyen.split(kyNhom).join("");
     } else if (nCham || nPhay) {
       var ky = nCham ? "." : ",";
       if ((nCham || nPhay) > 1) {
-        if (!nhomHopLe(t, ky)) return NaN;
+        if (!nhomHopLe(t, ky)) return Number.NaN;
         nguyen = t.split(ky).join("");
       } else {
         // một dấu duy nhất: là nhóm nghìn khi đúng 3 chữ số theo sau VÀ dấu đó không phải
@@ -758,10 +760,10 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
         if (laNhom) { nguyen = hai[0] + hai[1]; } else { nguyen = hai[0]; thap = hai[1]; }
       }
     }
-    if (nguyen === "" && thap === "") return NaN;
-    if (!/^\d*$/.test(nguyen) || !/^\d*$/.test(thap)) return NaN;
+    if (nguyen === "" && thap === "") return Number.NaN;
+    if (!/^\d*$/.test(nguyen) || !/^\d*$/.test(thap)) return Number.NaN;
     var so = Number((nguyen || "0") + (thap ? "." + thap : ""));
-    return isFinite(so) ? dau * so : NaN;
+    return Number.isFinite(so) ? dau * so : Number.NaN;
   }
   function hienSo(x, soLe) {
     var n = typeof soLe === "number" && soLe >= 0 && soLe <= 10 ? Math.floor(soLe) : 0;
@@ -1479,13 +1481,13 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
   };
 
   function chuanHoaChu(s) {
-    return chu(s).normalize("NFC").toLocaleLowerCase(locale).trim()
-      .replace(/^["'“”‘’«»]+|["'“”‘’«»]+$/g, "")
-      .replace(/\s+/g, " ").replace(/[.!?。,;:]+$/, "").trim();
+    return catCuoi(catCuoi(chu(s).normalize("NFC").toLocaleLowerCase(locale).trim()
+      .replace(/^["'“”‘’«»]+/, ""), /["'“”‘’«»]/)
+      .replace(/\s+/g, " "), /[.!?。,;:]/).trim();
   }
   function laDapAnSo(da) {
-    if (typeof da === "number") return isFinite(da);
-    return typeof da === "string" && /^[\s\d.,+\-]+$/.test(da) && isFinite(docSo(da));
+    if (typeof da === "number") return Number.isFinite(da);
+    return typeof da === "string" && /^[\s\d.,+\-]+$/.test(da) && Number.isFinite(docSo(da));
   }
 
   VE.dien_khuyet = function (b, i) {
@@ -1521,7 +1523,7 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
       var dung;
       if (laSo) {
         var x = docSo(v);
-        if (!isFinite(x)) { hienKq(kq, "canh", T.khong_doc_so); o.setAttribute("aria-invalid", "true"); return; }
+        if (!Number.isFinite(x)) { hienKq(kq, "canh", T.khong_doc_so); o.setAttribute("aria-invalid", "true"); return; }
         var da = docSo(b.dap_an);
         var ss = Math.abs(Number(b.sai_so)) || 0;
         dung = Math.abs(x - da) <= ss + 1e-9 * Math.max(1, Math.abs(da));
@@ -1542,7 +1544,7 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
 
   function soLeCuaBuoc(buoc) {
     var s = String(buoc);
-    if (/e-/i.test(s)) return Math.min(10, parseInt(s.split(/e-/i)[1], 10) || 0);
+    if (/e-/i.test(s)) return Math.min(10, Number.parseInt(s.split(/e-/i)[1], 10) || 0);
     var p = s.split(".")[1];
     return p ? Math.min(10, p.length) : 0;
   }
@@ -1562,11 +1564,11 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
     var vungBien = el("div", "mp-bien");
     bien.forEach(function (bv) {
       var mn = Number(bv.min), mx = Number(bv.max), bc = Number(bv.buoc);
-      if (!isFinite(mn)) mn = 0;
-      if (!isFinite(mx) || mx <= mn) mx = mn + 100;
-      if (!isFinite(bc) || bc <= 0) bc = (mx - mn) / 100;
+      if (!Number.isFinite(mn)) mn = 0;
+      if (!Number.isFinite(mx) || mx <= mn) mx = mn + 100;
+      if (!Number.isFinite(bc) || bc <= 0) bc = (mx - mn) / 100;
       var gt = Number(bv.gia_tri);
-      if (!isFinite(gt)) gt = mn;
+      if (!Number.isFinite(gt)) gt = mn;
       gt = Math.min(mx, Math.max(mn, gt));
       giaTri[bv.ten] = gt;
       var soLe = soLeCuaBuoc(bc);
@@ -1617,7 +1619,7 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
         d.appendChild(thanh);
       }
       vungKq.appendChild(d);
-      o.push({ k: k, so: so, thanh: thanh, v: NaN });
+      o.push({ k: k, so: so, thanh: thanh, v: Number.NaN });
     });
     c.appendChild(vungKq);
 
@@ -1633,7 +1635,7 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
           if (dv) x.so.appendChild(el("small", "", dv === "%" ? "%" : " " + dv));
           if (Math.abs(x.v) > lon) lon = Math.abs(x.v);
         } catch (e) {
-          x.v = NaN;
+          x.v = Number.NaN;
           // câu lỗi của parser là tiếng Việt (giống bieu_thuc.py): trang tiếng khác chỉ hiện câu đã dịch,
           // chi tiết để ở title cho người soạn bài soi
           var ct = e && e.message ? e.message : "";
@@ -1644,7 +1646,7 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
       });
       o.forEach(function (x) {
         if (!x.thanh) return;
-        var w = isFinite(x.v) && lon > 0 ? Math.abs(x.v) / lon * 100 : 0;
+        var w = Number.isFinite(x.v) && lon > 0 ? Math.abs(x.v) / lon * 100 : 0;
         x.thanh.firstChild.style.width = w.toFixed(2) + "%";
       });
     }
@@ -1653,7 +1655,7 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
       if (henGhi) clearTimeout(henGhi);
       henGhi = setTimeout(function () {
         var kq = {};
-        o.forEach(function (x) { kq[x.k.id || x.k.nhan || "?"] = isFinite(x.v) ? x.v : null; });
+        o.forEach(function (x) { kq[x.k.id || x.k.nhan || "?"] = Number.isFinite(x.v) ? x.v : null; });
         var bs = {};
         Object.keys(giaTri).forEach(function (k) { bs[k] = giaTri[k]; });
         ghiSuKien({ loai: "mo_phong", khoi: i, ref: b.ref != null ? b.ref : null, bien: bs, ket_qua: kq }, "mo_phong:" + i);
@@ -1910,7 +1912,7 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
       o.removeAttribute("aria-invalid");
       if (!v) return;
       var x = docSo(v);
-      if (!isFinite(x)) { xem.className = "xem-truoc loi"; xem.textContent = T.khong_doc_so; return; }
+      if (!Number.isFinite(x)) { xem.className = "xem-truoc loi"; xem.textContent = T.khong_doc_so; return; }
       xem.appendChild(document.createTextNode(T.se_nop + " "));
       xem.appendChild(el("b", "", kemDonVi(hienSoTuNhien(x), b.don_vi)));
     }
@@ -1921,7 +1923,7 @@ input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--
         var v = o.value.trim();
         if (!v) return { loi: T.nhap_tra_loi, o: o };
         var x = docSo(v);
-        if (!isFinite(x)) { o.setAttribute("aria-invalid", "true"); return { loi: T.khong_doc_so, o: o }; }
+        if (!Number.isFinite(x)) { o.setAttribute("aria-invalid", "true"); return { loi: T.khong_doc_so, o: o }; }
         return { gt: x };
       },
       khoa: function (v) { o.disabled = v; },

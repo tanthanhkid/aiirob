@@ -1,7 +1,7 @@
 // Gợi ý «màn dùng chung»: dò các màn trùng/giống nhau giữa các hành trình (cùng tên hoặc nội dung gần giống, cùng cỡ khung).
 // Thuần JS (không DOM) — chạy cả ở bàn web lẫn máy chủ (MCP). Chỉ GỢI Ý: gộp thật do chủ quản bấm.
 const boDau = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
-export const chuanTen = (t) => boDau(t).replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+export const chuanTen = (t) => boDau(t).replace(/\([^)\n]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 export const vanBan = (html) => String(html || '').replace(/<(style|script|template)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')
   .replace(/&nbsp;/gi, ' ').replace(/&[a-z#0-9]+;/gi, ' ').toLowerCase().replace(/\s+/g, ' ').trim();
 function capChu(html) { // cặp từ liền nhau

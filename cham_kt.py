@@ -199,7 +199,7 @@ def hieu(dk: dict, noi: str, lang: str, nguon: str):
         trai = {x["id"].lower(): x["id"] for x in dk.get("trai", [])}
         phai = {x["id"].lower(): x["id"] for x in dk.get("phai", [])}
         cap = {}
-        for a, b in re.findall(r"([a-z0-9]+)\s*(?:-|→|->|:|=|với|voi|with)\s*([a-z0-9]+)", noi.lower()):
+        for a, b in re.findall(r"(?<![a-z0-9])([a-z0-9]+)\s*(?:-|→|->|:|=|với|voi|with)\s*([a-z0-9]+)", noi.lower()):
             if a in trai and b in phai:
                 cap[trai[a]] = phai[b]
         if len(cap) != len(trai):

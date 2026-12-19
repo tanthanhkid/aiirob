@@ -15,7 +15,7 @@ const ID = /^[a-z0-9]{6,40}$/;
 
 // «Bút khoanh chỗ sai»: vùng vẽ lên màn, toạ độ % khung (0..100, làm tròn 0.1). Sai dạng ⇒ null (bỏ vùng, không lỗi).
 const MAU_VUNG = new Set(['#e5484d', '#f59e0b', '#7c5cff']);
-const pc = (v) => { const n = typeof v === 'number' || typeof v === 'string' ? Number(v) : NaN; return Number.isFinite(n) ? Math.round(Math.min(100, Math.max(0, n)) * 10) / 10 : null; };
+const pc = (v) => { const n = typeof v === 'number' || typeof v === 'string' ? Number(v) : Number.NaN; return Number.isFinite(n) ? Math.round(Math.min(100, Math.max(0, n)) * 10) / 10 : null; };
 function sachVung(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const mau = MAU_VUNG.has(v.mau) ? v.mau : '#e5484d';
@@ -118,7 +118,7 @@ export function taoReview(C) {
   }
   // Mật khẩu MCP («maMcp» trong chu-quan.json): gọi /mcp qua tên miền bắt buộc «Authorization: Bearer <maMcp>»; 127.0.0.1 gõ thẳng thì mở.
   function kiemMaMcp(req) {
-    const m = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
+    const m = String(req.headers.authorization || '').match(/^Bearer\s+(\S.*)$/i);
     return kiemBiMat(req, String(cauHinh().maMcp || ''), m ? m[1].trim() : '', { loai: 'quyen.sai-ma-mcp', ten: 'mật khẩu MCP', duong: '/mcp', them: { nguon: 'mcp' } });
   }
   // Mật khẩu chung («matKhau» trong chu-quan.json): cổng vào mọi đường khi vào qua tên miền (cong-vao.mjs). Cùng bộ giới hạn sai.
