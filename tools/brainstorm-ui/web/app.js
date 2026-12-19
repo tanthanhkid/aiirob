@@ -980,7 +980,7 @@ function moPlay(id, lanId) {
   play.lich = [f.id];
   $('#pl-anh').checked = caiDat.anhThat;
   $('#lop-play').hidden = false;
-  if (typeof GY !== 'undefined' && GY && GY.du() == null && laChuQuan(true)) GY.tai(); // nạp góp ý để hiện vùng khoanh đang mở
+  if (typeof GY !== 'undefined' && GY && GY.du() == null) laChuQuan(true).then((cq) => { if (cq) void GY.tai(); }, () => {}); // nạp góp ý để hiện vùng khoanh đang mở
   vePlay('');
   dongBoPhienBan(); // màn vừa được người khác thay mà lỡ tin realtime: đổi ngay trong Play (vePlay lại khi có khác)
 }
@@ -1990,7 +1990,7 @@ GY = ganGopY({ donKhungDeXuat: (ds) => { if (donKhungDeXuat(ds)) veTatCa(); }, M
 });
 // khiChao: nối lại realtime ⇒ đồng bộ phiên bản màn (lần nối đầu taiPhienBan đang nạp, bỏ qua)
 rt = taoRealtime({ st, vung, dom, phong: 'bang', toast, nhanSu, nhanKho, khiChao: () => { if (Date.now() - napLuc > 3000) napKho(); napManThem(); if (pbDaNap) dongBoPhienBan(); }, khiCham,
-  nhanRv: (m) => { if (m.loai === 'man-them') { nhanManThem(m); return; } void GY?.nhanRv(m); }, sec: () => st.sec, cheDo: () => st.cheDo, suaId: () => Sua.dangSua(),
+  nhanRv: (m) => { if (m.loai === 'man-them') { void nhanManThem(m); return; } void GY?.nhanRv(m); }, sec: () => st.sec, cheDo: () => st.cheDo, suaId: () => Sua.dangSua(),
   doiSec: (sec, cheDo) => doiSec(sec, { bay: false, cheDo }), datView: (v) => { st.view = v; apView(); luuView(); } });
 
 Sua.gan({ st, dom, vung, timKhung, khungChon, kichThuoc, htmlCua, tenCua, keyCua, veTatCa, veKhung, veBang, vuaMan, luuLai, toast, henAo, so,

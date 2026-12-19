@@ -96,7 +96,7 @@ export default function NoiChuyenRob() {
   const daXong = st.mucTieu.filter((m) => m.xong).length;
   const ketThuc = () => { lapLai.current = null; nc.dung(); setHoiDung(true); };
   const dungHan = () => { setHoiDung(false); setRoi(true); };
-  const hocTiep = () => { setHoiDung(false); lapLai.current = null; if (!tamDung && !go) nc.batDau(); };   // đang có bảng tạm dừng thì bảng đó hiện lại
+  const hocTiep = () => { setHoiDung(false); lapLai.current = null; if (!tamDung && !go) void nc.batDau(); };   // đang có bảng tạm dừng thì bảng đó hiện lại
   const banMuc = robBan && robBan === st.dang ? dang : null;
   const khongRo = luot?.ket === "chua_ro" && pha !== "gui";
   const bangDung = tamDung === "im_lang" || tamDung === "nen" || tamDung === "mat_mang" ? tamDung : null;
@@ -110,21 +110,21 @@ export default function NoiChuyenRob() {
     const q = await getRecordingPermissionsAsync().catch(() => null);
     if (q && !q.granted && q.canAskAgain) { setXinMic(true); return; }
     if (q && !q.granted) { await nc.dung(); nc.baoMicChan(); return; }   // #248: máy đã từ chối, không hỏi lại được ⇒ màn chỉ đường
-    nc.batDau();
+    void nc.batDau();
   };
   /** «Tiếp tục» trên bảng giải thích: hộp quyền của hệ thống hiện NGAY (không đợi Rob đọc xong câu mở). */
   const tiepMic = async () => {
     setXinMic(false);
     const q = await requestRecordingPermissionsAsync().catch(() => null);
     if (!q?.granted) { setVao(true); await nc.dung(); nc.baoMicChan(); return; }   // từ chối ⇒ màn chỉ đường mở Cài đặt / gõ thay (#248)
-    nc.batDau();
+    void nc.batDau();
   };
   const moGo = async () => {
     nc.boTamDung();
     setVao(true);
     setGo(true);
     await nc.datGo(true);
-    if (pha === "nghi" && !tin.some((x) => x.ai === "be")) nc.batDau();   // vào thẳng đường gõ: Rob vẫn đọc câu mở (đọc xong chờ gõ)
+    if (pha === "nghi" && !tin.some((x) => x.ai === "be")) void nc.batDau();   // vào thẳng đường gõ: Rob vẫn đọc câu mở (đọc xong chờ gõ)
   };
   const gui = async () => {
     const c = chu.trim();
@@ -276,7 +276,7 @@ export default function NoiChuyenRob() {
             backgroundColor: pha === "nghe" ? M.okSoft : "transparent" }}>
             <NutTron ic="mic" nhan={pha === "nghe" ? "Đang nghe — bấm để tạm dừng" : pha === "rob" ? "Rob đang nói — bấm để Rob dừng và nghe con" : "Bấm để nói với Rob"}
               nen={mauMic} mauIc={M.tren} co={72} dangChay={pha === "gui"}
-              bam={() => { if (pha === "nghi") noi(); else if (pha === "rob") nc.chamRob(); else if (pha === "nghe") nc.dung(); }} />
+              bam={() => { if (pha === "nghi") void noi(); else if (pha === "rob") nc.chamRob(); else if (pha === "nghe") void nc.dung(); }} />
           </View>
           <Chu kieu="sb" co={12} mau={M.chu2}>{nhanMic}</Chu>
         </View>
@@ -348,7 +348,7 @@ export default function NoiChuyenRob() {
             <Chu kieu="b" co={20}>{dang.cau}</Chu>
             {dang.goiY ? <Chu co={14} mau={M.chu2}>{dang.goiY}</Chu> : null}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {coGiong && pha !== "gui" ? <NutVien ic="loa" chu="Rob nói lại" bam={() => { setGoiY(false); nc.batDau(); }} /> : null}
+              {coGiong && pha !== "gui" ? <NutVien ic="loa" chu="Rob nói lại" bam={() => { setGoiY(false); void nc.batDau(); }} /> : null}
               <NutVien chu="Ẩn gợi ý" bam={() => setGoiY(false)} />
             </View>
           </The>

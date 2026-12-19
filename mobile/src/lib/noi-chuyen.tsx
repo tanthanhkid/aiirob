@@ -173,10 +173,10 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
         }
       }
       const het = (daNoi && (bay - noiTu >= NOI_TOI_DA_MS || (imTu && bay - imTu >= IM_MS))) || (typeof m !== "number" && bay - dau >= 6000);
-      if (het) { tatNhip(); if (goi) ngheGoi(t); else guiGhi(t); return; }
+      if (het) { tatNhip(); if (goi) void ngheGoi(t); else void guiGhi(t); return; }
       if (!daNoi && bay - dau >= (goi ? GOI_MS : CHO_NOI_MS)) {
         tatNhip();
-        dungGhi();
+        void dungGhi();
         if (goi) return;                              // hết giờ chờ «Rob ơi»: tắt micro, còn nút Học tiếp
         datPha("nghi");
         datTamDung("im_lang");                        // #248: «Con ơi, con còn đó không?» — vẫn nghe «Rob ơi» một lúc (máy đo được mức âm)
@@ -381,7 +381,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     // chỉ tự thử khi app đang mở và không có bảng «Dừng buổi học nha?» — không để Rob nói / micro mở sau bảng hỏi hay khi chạy nền
     const h = setInterval(() => {
       if (++lan > THU_MANG_TOI_DA) clearInterval(h);
-      else if (!ngungThu.current && AppState.currentState === "active") thuLai();
+      else if (!ngungThu.current && AppState.currentState === "active") void thuLai();
     }, THU_MANG_MS);
     return () => clearInterval(h);
   }, [tamDung]); // eslint-disable-line react-hooks/exhaustive-deps
