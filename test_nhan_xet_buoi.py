@@ -67,7 +67,7 @@ def test_nhan_xet_l1_trich_cau_con_noi_mot_lan_khong_ten_that(ung_dung, monkeypa
         assert cc["b1-1"]["noiLai"] == 0 and not cc["b1-1"]["goiY"] and all(m["xong"] for m in x["cauCon"])
         assert _get(a, f"/{ds[0]['ma']}").json()["nhanXet"] == x["nhanXet"]       # lần hai: bản đã lưu, không gọi L1 nữa
         tk = kho.doc_td(a.id, "EN-BE")["noi_chuyen_xong"][-1]
-        assert "banChu" not in tk and tk["nxBaMe"]["chu"].startswith("{ten}")   # có nhận xét rồi thì bỏ bản chữ
+        assert "nxBaMe" not in tk and NC._doc_nx_tep(a.id, tk["id"])["chu"].startswith("{ten}")   # lưu RIÊNG tệp, không ghi tệp tiến độ
     assert len(goi) == 1
     he, tin = goi[0]
     gui = json.dumps(tin, ensure_ascii=False) + he
@@ -144,7 +144,7 @@ def test_het_luot_hoi_thoai_khong_tinh_lan_thu_va_ba_me_thu_dien_ten(ung_dung, m
         for _ in range(NC.NX_THU + 1):
             x = _get(a, f"/{ma}").json()
             assert not x["nhanXet"]["ai"] and x["baMeThu"] == "Hỏi Na «Who is this?»"
-        assert not goi and int(kho.doc_td(a.id, "EN-BE")["noi_chuyen_xong"][-1].get("nxThu") or 0) == 0
+        assert not goi and int(NC._doc_nx_tep(a.id, ma).get("thu") or 0) == 0
         monkeypatch.delenv("HOI_THOAI_NGAY")                                           # hôm sau: vẫn viết được
         assert _get(a, f"/{ma}").json()["nhanXet"]["ai"] and len(goi) == 1
 
@@ -206,3 +206,26 @@ def test_buoi_mo_truoc_ban_nay_dung_bo_dem_tu_ban_chu(ung_dung, monkeypatch, aii
         x = _get(a, f"/{_get(a).json()['buoi'][0]['ma']}").json()
     cc = {m["id"]: m for m in x["cauCon"]}
     assert cc["b1-1"]["noi"] == "Hello Rob" and cc["b1-2"]["noiLai"] == 1 and cc["b1-2"]["noi"] == "This is my mom."
+
+
+def test_trich_phai_trong_ngoac_va_khong_tinh_cau_hoi_rob():
+    assert not NC._co_trich("Na học tiếng anh rất chăm.", "tiếng anh", ["mẹ tiếng anh nói sao vậy"])   # không đặt trong «…»
+    assert not NC._co_trich("Na hỏi «tiếng anh».", "tiếng anh", [])                                      # câu hỏi Rob không có trong ds
+
+
+def test_cau_hoi_rob_khong_thanh_cau_con_noi_va_het_han_khong_goi_l1(ung_dung, monkeypatch, aiigrow):
+    import api_m
+    goi = _nx_l1(monkeypatch, _nx("{ten} nói «I love my family».", "I love my family"))
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        assert a.noi("Hello Rob").json()["ket"] == "dung"
+        assert a.noi("mẹ tiếng anh nói sao vậy").json()["ket"] == "hoi_rob"
+        for cau in ("This is my mom.", "This is my dad.", "I love my family."):
+            a.noi(cau)
+        monkeypatch.setattr(api_m, "_het_han", lambda id_: True)
+        x = _get(a, f"/{_get(a).json()['buoi'][0]['ma']}").json()
+        assert not goi and not x["nhanXet"]["ai"] and "4/4" in x["nhanXet"]["chu"]
+        assert {m["id"]: m for m in x["cauCon"]}["b1-2"]["noi"] == "This is my mom."
+        tin = [t for t in kho.doc_td(a.id, "EN-BE")["noi_chuyen"]["tin"] if t.get("ket") == "hoi_rob"]
+        a2 = NC.cau_con({"muc": [{"id": "b", "muc_tieu": "This is my dad."}], "tin": [{**tin[0], "muc": "b"}], "xong": []})
+    assert a2[0]["noi"] == ""                                                         # chỉ có câu hỏi Rob ⇒ không có «câu con nói»

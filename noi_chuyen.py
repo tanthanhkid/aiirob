@@ -8,7 +8,8 @@ Quyết định chủ dự án 18/12/2026:
   · MỌI gói dùng được (không kiểm Premium); trẻ dưới 13 tuổi được dùng L1 — luật an toàn trẻ em nằm trong prompt `LUAT`.
   · KHÔNG lưu ghi âm: máy chủ chỉ nhận CHỮ (âm thanh đi qua `giong/nghe` rồi bỏ). Lưu bản chữ lời bé để chấm + nhận xét (#251).
   · #251 Rob nhận xét buổi cho Ba Mẹ: L1 ĐỌC bản chữ lời bé (tên thật đã ẩn) rồi viết 1–2 câu, phải trích đúng một câu bé đã nói
-    (máy chủ kiểm); L1 tắt / hỏng ⇒ nhận xét dựng sẵn từ bản chữ. Bản chữ buổi giữ trong tổng kết tới khi có nhận xét (`ban_chu_buoi`).
+    (máy chủ kiểm); L1 tắt / hỏng ⇒ nhận xét dựng sẵn từ bản chữ. Bản chữ buổi giữ trong tổng kết 5 buổi gần nhất (`ban_chu_buoi`);
+    nhận xét AI lưu riêng `nx_buoi/<con>__<mã tổng kết>.json`.
   · Chấm = `mcp_hoc.cham` (khớp `muc_tieu` + `chap_nhan`, ô biến {ten}/{so} của #245). +10 mỗi lượt nói đạt, MỖI MỤC TIÊU CỘNG ĐÚNG 1 LẦN,
     KHÔNG +50 khi xong buổi; xong buổi vẫn báo AiiGrow (`hoc_app._bao_aiigrow`, maBai `<khoá>:buoi-<số>` như đường cũ).
   · Lưu tiến độ NGAY mỗi lượt (trước khi trả lời app) ⇒ tắt app / mất mạng mở lại không mất mục tiêu đã xong và điểm.
@@ -907,9 +908,10 @@ def _la_noi_lai(m: dict, loi: str, ket: str, ten: str = "") -> bool:
 def _dem_muc(st: dict, m: dict, loi: str, ket: str, ten: str = "") -> None:
     """Bộ đếm theo mục tiêu, cập nhật MỖI lượt (bản chữ `tin` chỉ giữ TOI_DA_TIN mục cuối — buổi dài thì mất câu đầu buổi)."""
     x = st.setdefault("theo_muc", {}).setdefault(m["id"], {"noi": "", "dung": False, "noiLai": 0, "goiY": False})
-    if ket == "dung" or (ket != "chua_ro" and not x["dung"]):
+    thu = _la_noi_lai(m, loi, ket, ten)               # chỉ lượt con THỬ nói câu mẫu — câu hỏi Rob / lạc đề không thành «câu con nói»
+    if ket == "dung" or (thu and not x["dung"]):
         x["noi"], x["dung"] = loi, x["dung"] or ket == "dung"
-    if _la_noi_lai(m, loi, ket, ten):
+    if thu:
         x["noiLai"] += 1
     if ket == "hoi_rob":
         x["goiY"] = True
@@ -919,7 +921,8 @@ def _muc_tu_tin(st: dict, m: dict, ten: str = "") -> dict:
     """Buổi mở trước #251 chưa có `theo_muc`: đếm từ bản chữ còn giữ."""
     loi = [t for t in st.get("tin") or [] if t.get("vai") == "con" and t.get("muc") == m["id"]]
     dung = next((t["noi_dung"] for t in reversed(loi) if t.get("ket") == "dung"), "")
-    return {"noi": dung or next((t["noi_dung"] for t in reversed(loi) if t.get("ket") != "chua_ro"), ""), "dung": bool(dung),
+    thu = next((t["noi_dung"] for t in reversed(loi) if _la_noi_lai(m, t.get("noi_dung") or "", t.get("ket") or "", ten)), "")
+    return {"noi": dung or thu, "dung": bool(dung),
             "noiLai": sum(1 for t in loi if _la_noi_lai(m, t.get("noi_dung") or "", t.get("ket") or "", ten)),
             "goiY": any(t.get("ket") == "hoi_rob" for t in loi)}
 
@@ -971,18 +974,20 @@ def _gon(s: str) -> str:
 
 
 def _co_trich(nx: str, trich, ds_loi: list[str]) -> bool:
-    """Nhận xét có trích ĐÚNG một câu con đã nói không (tiêu chí xong #251): `trich` nằm trong nhận xét và là một đoạn (≥ 2 từ, hoặc
-    nguyên câu) của một câu con nói; không thì một đoạn «…» trong nhận xét thoả điều đó."""
+    """Nhận xét có trích ĐÚNG một câu con đã nói không (tiêu chí xong #251): một đoạn «…» trong nhận xét là một đoạn (≥ 2 từ, hoặc
+    nguyên câu; tiếng Nhật/Trung/Hàn ≥ 3 chữ) của một câu con THỬ nói (`ds_loi` không gồm câu con hỏi Rob). `trich` chỉ để L1 tự kiểm."""
     loi = [f" {_gon(x)} " for x in ds_loi if _gon(x)]
     gon_nx = f" {_gon(nx)} "
 
+    del trich, gon_nx                                  # chỉ tin đoạn đặt trong «…» của chính nhận xét (Ba Mẹ thấy là trích dẫn)
+
     def khop(c) -> bool:
         g = _gon(c) if isinstance(c, str) else ""
-        if not g or (f" {g} " not in gon_nx and not (_CJK.search(g) and g in gon_nx)):
+        if not g:
             return False
         du = len(g.split()) >= 2 or (len(g) >= 3 and _CJK.search(g) is not None)   # tiếng Nhật/Trung/Hàn không có dấu cách
         return any((f" {g} " in x or (_CJK.search(g) and g in x)) and (du or x.strip() == g) for x in loi)
-    return khop(trich) or any(khop(c) for c in re.findall(r"«([^«»]+)»", nx))
+    return any(khop(c) for c in re.findall(r"«([^«»]+)»", nx))
 
 
 def _doc_nx(chu: str, ds_loi: list[str], ng: str) -> str:
@@ -1015,7 +1020,7 @@ def _hoi_nx(con: dict, tk: dict, ng: str) -> str:
     he = NX_LUAT.replace("{tieng}", hoi_thoai.TEN_TIENG.get(ng, "ngoại ngữ"))
     tin = json.dumps({"muc_tieu": muc, "ban_chu": [{"cau_dang_hoc": b["muc"], "be_noi": b["chu"]} for b in ban]}, ensure_ascii=False)
     chu = hoi_thoai._goi_l1(he, tin, schema=NX_SCHEMA, ten_schema="nhan_xet")
-    return _doc_nx(chu, [b["chu"] for b in ban], ng)
+    return _doc_nx(chu, [b["chu"] for b in ban if b["ket"] != "hoi_rob"], ng)
 
 
 def _nx_mau(tk: dict, ten: str) -> str:
@@ -1024,14 +1029,17 @@ def _nx_mau(tk: dict, ten: str) -> str:
     if not isinstance(cc, list):
         return tk.get("nhanXet") or ""
     ai = ten or "Con"
-    noi_duoc = [c for c in cc if c.get("xong") and c.get("noi")]
+    so = sum(1 for c in cc if c.get("xong"))
+    co_cau = [c for c in cc if c.get("xong") and c.get("noi")]
     if tk.get("cauHay"):
         mot = f"{ai} mạnh dạn tự nói thêm câu «{tk['cauHay']}»."
-    elif noi_duoc:
-        c = max(noi_duoc, key=lambda c: len(c["noi"].split()))
-        mot = f"{ai} nói được {len(noi_duoc)}/{len(cc)} câu, như «{ca_tinh.hoa(c['noi'])}»."
+    elif co_cau:
+        c = max(co_cau, key=lambda c: len(c["noi"].split()))
+        mot = f"{ai} nói được {so}/{len(cc)} câu, như «{ca_tinh.hoa(c['noi'])}»."
+    elif so:
+        mot = f"{ai} nói được {so}/{len(cc)} câu của buổi."
     else:
-        mot = f"Buổi này Rob chưa nghe rõ câu nào của {ai.lower() if not ten else ai}."
+        mot = f"Buổi này {ai.lower() if not ten else ai} chưa nói được câu nào."
     kho_nhat = max(cc, key=lambda c: (bool(c.get("boQua")) or not c.get("xong"), int(c.get("noiLai") or 0)), default=None)
     if kho_nhat and (kho_nhat.get("boQua") or not kho_nhat.get("xong")):
         hai = f"Câu «{dien(kho_nhat['cau'], ten)}» con chưa nói được, Ba Mẹ luyện thêm với con nhé."
@@ -1046,27 +1054,38 @@ def _tim_tk(d: dict, ma: str) -> dict | None:
     return next((x for x in d.get("noi_chuyen_xong") or [] if x.get("id") == ma), None)
 
 
-def _viet_nx(con: dict, sp: dict, ma_tk: str, chu_gd: str = "") -> str | None:
-    """Nhận xét AI đã có, hoặc gọi L1 viết MỘT lần (giữ chỗ trong tổng kết: hai yêu cầu cùng lúc không gọi hai lần; trừ lượt hội thoại
-    gia đình/hệ thống như lượt nói). → chữ (còn ô {ten}) hoặc None (dùng nhận xét dựng sẵn)."""
+def _p_nx(hv: str, ma_tk: str):
+    """Nhận xét AI của một buổi để RIÊNG tệp — không đọc–ghi lại tệp tiến độ (đường tra-loi / MCP ghi tệp đó không qua khoá nói chuyện)."""
+    return kho.DU_LIEU / "nx_buoi" / f"{kho.an_toan(hv)}__{kho.an_toan(ma_tk)}.json"
+
+
+def _doc_nx_tep(hv: str, ma_tk: str) -> dict:
+    p = _p_nx(hv, ma_tk)
+    try:
+        d = json.loads(kho._doc(p)) if kho._co(p) else {}
+    except ValueError:
+        d = {}
+    return d if isinstance(d, dict) else {}
+
+
+def _viet_nx(con: dict, sp: dict, tk: dict, chu_gd: str = "", goi_l1: bool = True) -> str | None:
+    """Nhận xét AI đã có, hoặc gọi L1 viết (giữ chỗ: hai yêu cầu cùng lúc không gọi hai lần; trừ lượt hội thoại gia đình/hệ thống như lượt nói;
+    tối đa NX_THU lần gọi thật). `goi_l1=False` (gói hết hạn) chỉ đọc bản đã lưu. → chữ (còn ô {ten}) hoặc None (nhận xét dựng sẵn)."""
     import hoi_thoai
-    hv, ma = con["id"], sp["ma"]
-    with _khoa_tep(hv, ma):
-        d = kho.doc_td(hv, ma)
-        tk = _tim_tk(d, ma_tk)
-        if tk is None:
-            raise LoiNoiChuyen("khong_thay", "Không thấy buổi học này.", 404)
-        if (tk.get("nxBaMe") or {}).get("chu"):
-            return tk["nxBaMe"]["chu"]
-        if (not tk.get("banChu") or not l1_bat() or int(tk.get("nxThu") or 0) >= NX_THU
-                or float(tk.get("nxCho") or 0) > time.time()):
+    hv, ma_tk = con["id"], tk["id"]
+    k = f"nx_buoi:{kho.an_toan(hv)}:{kho.an_toan(ma_tk)}"
+    with luu_tru.khoa(k):
+        d = _doc_nx_tep(hv, ma_tk)
+        if d.get("chu"):
+            return d["chu"]
+        if (not goi_l1 or not tk.get("banChu") or not l1_bat() or int(d.get("thu") or 0) >= NX_THU
+                or float(d.get("cho") or 0) > time.time()):
             return None
-        tk["nxCho"] = time.time() + HAN_CHO           # giữ chỗ; lần thử chỉ tính khi L1 thật sự được gọi
-        kho._ghi_json(kho._p_td(hv, ma), d)
-        tk = json.loads(json.dumps(tk))
+        d["cho"] = time.time() + HAN_CHO              # giữ chỗ; lần thử chỉ tính khi L1 thật sự được gọi
+        kho._ghi_json(_p_nx(hv, ma_tk), d)
     nx, da_goi, giu = None, False, []
     try:
-        ng = giong_noi.ngon_ngu_cau(sp.get("ten") or "", next((c["cau"] for c in tk.get("cauCon") or []), ""), ma) or "en"
+        ng = giong_noi.ngon_ngu_cau(sp.get("ten") or "", next((c["cau"] for c in tk.get("cauCon") or []), ""), sp["ma"]) or "en"
         giu = hoi_thoai._giu_luot(chu_gd or hv)        # hết lượt hôm nay ⇒ LoiHoiThoai, KHÔNG tính vào NX_THU (mai viết tiếp)
         da_goi = True
         try:
@@ -1078,19 +1097,15 @@ def _viet_nx(con: dict, sp: dict, ma_tk: str, chu_gd: str = "") -> str | None:
     except Exception as e:                             # mọi lỗi ⇒ nhận xét dựng sẵn, trang vẫn mở được
         log.warning("L1 nhận xét buổi hỏng: %s", type(e).__name__)
     finally:
-        for lan in range(3):                           # ghi lại: nhận xét đã tốn lượt thì cố lưu (không gọi L1 lần hai cho cùng buổi)
+        for lan in range(3):                           # nhận xét đã tốn lượt thì cố lưu (không gọi L1 lần hai cho cùng buổi)
             try:
-                with _khoa_tep(hv, ma):
-                    d = kho.doc_td(hv, ma)
-                    x = _tim_tk(d, ma_tk)
-                    if x is not None:
-                        x["nxCho"] = 0
-                        if da_goi:
-                            x["nxThu"] = int(x.get("nxThu") or 0) + 1
-                        if nx:
-                            x["nxBaMe"] = {"chu": nx, "luc": kho.bay_gio()}
-                            x.pop("banChu", None)  # có nhận xét rồi thì không giữ bản chữ nữa
-                        kho._ghi_json(kho._p_td(hv, ma), d)
+                with luu_tru.khoa(k):
+                    d = _doc_nx_tep(hv, ma_tk)
+                    d["cho"] = 0
+                    d["thu"] = int(d.get("thu") or 0) + (1 if da_goi else 0)
+                    if nx:
+                        d["chu"], d["luc"] = nx, kho.bay_gio()
+                    kho._ghi_json(_p_nx(hv, ma_tk), d)
                 break
             except Exception as e:                     # chỗ giữ tự hết hạn sau HAN_CHO
                 log.warning("ghi nhận xét buổi hỏng (lần %d): %s", lan + 1, type(e).__name__)
@@ -1116,7 +1131,7 @@ def ds_buoi(con: dict) -> dict:
     return {"khoa": k[0].get("ten") or "", "buoi": [_tom_buoi(x) for x in reversed(td.get("noi_chuyen_xong") or []) if x.get("id")]}
 
 
-def chi_tiet_buoi(con: dict, ma_tk: str, chu_gd: str = "") -> dict:
+def chi_tiet_buoi(con: dict, ma_tk: str, chu_gd: str = "", goi_l1: bool = True) -> dict:
     """GET …/buoi-noi/<mã> (#251): trang một buổi cho Ba Mẹ — câu con nói theo mục tiêu, Rob nhận xét (L1 đọc bản chữ; chưa có thì viết
     ngay, ≤ 1 lần gọi L1), «Ba Mẹ ở nhà thử nhé» từ giáo trình, dòng «không ghi âm»."""
     import hoc_app
@@ -1125,15 +1140,15 @@ def chi_tiet_buoi(con: dict, ma_tk: str, chu_gd: str = "") -> dict:
         raise LoiNoiChuyen("khong_thay", "Không thấy buổi học này.", 404)
     sp = k[0]
     ten = loi_day.ten_goi(con.get("ten") or "")
-    nx = _viet_nx(con, sp, ma_tk, chu_gd)
     tk = _tim_tk(kho.doc_td(con["id"], sp["ma"]), ma_tk)
     if tk is None:
         raise LoiNoiChuyen("khong_thay", "Không thấy buổi học này.", 404)
+    nx = _viet_nx(con, sp, tk, chu_gd, goi_l1)
     cc = tk.get("cauCon") if isinstance(tk.get("cauCon"), list) else []
     return {**_tom_buoi(tk), "ten": ten,
             "cauCon": [{"id": c["id"], "tieu": dien(c.get("tinhHuong") or c["cau"], ten), "cau": dien(c["cau"], ten), "noi": c.get("noi") or "",
                         "on": c.get("on"), "onBuoi": c.get("onBuoi"), "xong": c.get("xong"), "boQua": c.get("boQua"),
                         "noiLai": int(c.get("noiLai") or 0), "goiY": bool(c.get("goiY"))} for c in cc],
             "nhanXet": {"chu": (nx.replace("{ten}", ten or "con") if nx else _nx_mau(tk, ten)), "ai": bool(nx),
-                        "dangViet": not nx and bool(tk.get("banChu")) and l1_bat() and float(tk.get("nxCho") or 0) > time.time()},
+                        "dangViet": not nx and goi_l1 and float(_doc_nx_tep(con["id"], ma_tk).get("cho") or 0) > time.time()},
             "baMeThu": dien(tk.get("baMeThu") or "", ten), "khongGhiAm": KHONG_GHI_AM}

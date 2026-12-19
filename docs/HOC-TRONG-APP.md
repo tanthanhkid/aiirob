@@ -132,11 +132,12 @@ Mọi nhánh không phải `dung` vẫn học tiếp được bằng câu mẫu.
 - **Rob nhận xét buổi cho Ba Mẹ** (#251, bàn «Con học hằng ngày» 249b): Hồ sơ con → «Con nói chuyện với Rob» (`GET /api/m/con/:id/buoi-noi`) →
   trang một buổi (`GET …/buoi-noi/<mã tổng kết>`, màn `tre/[id]/buoi/[ma].tsx`): mục tiêu + câu con nói (`cauCon`: «nói lại n lần», «có Rob gợi ý»
   = con hỏi Rob ở mục đó), Rob nhận xét, «Ba Mẹ ở nhà thử nhé» (`ba_me_thu` của giáo trình), dòng «AiiRob không ghi âm giọng con».
-  - Không ghi âm: máy chủ chỉ có CHỮ. Tổng kết buổi giữ `banChu` (≤ 40 câu con nói, 5 buổi gần nhất) tới khi có nhận xét rồi bỏ.
+  - Không ghi âm: máy chủ chỉ có CHỮ. Tổng kết buổi giữ `banChu` (≤ 40 câu con nói, chỉ 5 buổi gần nhất). Nhận xét AI lưu riêng `nx_buoi/<con>__<mã>.json`
+    (không ghi lại tệp tiến độ). Gói hết hạn: đọc được buổi cũ nhưng không gọi L1.
   - Nhận xét: L1 (AIVE, cùng `AIVE_API_KEY`, mọi gói — quyết định 18/12) đọc bản chữ đã ẩn tên thật (`hoi_thoai.che` → `{ten}`), trả JSON
     `{nhan_xet, trich}`; máy chủ chỉ nhận khi đoạn trích (≥ 2 từ hoặc nguyên câu) có trong nhận xét VÀ là lời con nói thật, không liên hệ / chữ Hán / lộ luật.
-    Một buổi gọi L1 tối đa `NX_THU` = 3 lần (giữ chỗ `nxCho` chống gọi trùng, tính vào trần `HOI_THOAI_NGAY`/`HOI_THOAI_TONG_NGAY`); có rồi thì lưu
-    `nxBaMe`, không gọi lại. L1 tắt / hỏng ⇒ nhận xét dựng sẵn (`_nx_mau`) vẫn trích câu con nói thật.
+    Đoạn trích phải nằm trong «…» và khớp câu con THỬ nói (không tính câu con hỏi Rob). Một buổi gọi L1 tối đa `NX_THU` = 3 lần (giữ chỗ chống
+    gọi trùng, tính vào trần `HOI_THOAI_NGAY`/`HOI_THOAI_TONG_NGAY`, hết lượt không tính lần thử); có rồi thì không gọi lại. L1 tắt / hỏng ⇒ nhận xét dựng sẵn (`_nx_mau`) vẫn trích câu con nói thật.
   - ≤ 1 phút: màn Xong buổi của con gọi trước `buoi-noi/<mã>` (không chờ) ⇒ nhận xét viết ngay khi xong buổi; Ba Mẹ mở sau thì đọc bản đã lưu.
   - Thử: `.venv/bin/python -m pytest test_nhan_xet_buoi.py`.
 
