@@ -13,6 +13,9 @@ Thanh: *"Đường học qua ChatGPT plugin/MCP khó bán → xây trang học n
 Điểm thưởng (mới, 20/10): +10 câu/điểm kiểm đúng ngay lần đầu, +5 đúng sau khi đã sai, +50 xong buổi (kiến thức: xong một phần).
 Lưu `diem_thuong/<con>.json` {tong, gan_day:[…]} qua `kho` (tệp JSON hoặc Redis).
 """
+import contextlib
+import threading
+
 import kho
 import khuon_buoi
 import kien_thuc
@@ -463,7 +466,7 @@ def tra_loi(con: dict, body: dict) -> dict:
     if not k:
         raise LoiHoc("chua_chon_khoa", "Chưa chọn khoá cho con — chọn khoá trước nhé.", 409)
     sp, gt, ban = k
-    with kho.khoa_td(con["id"]):             # #254: đọc vị trí/buổi và ghi trong CÙNG một khoá — không thì hai lượt sát nhau ghi lùi
+    with _hoan_webhook(), kho.khoa_td(con["id"]):   # #254 (webhook gửi sau khi nhả khoá): đọc vị trí/buổi và ghi trong CÙNG một khoá — không thì hai lượt sát nhau ghi lùi
         td = kho.doc_td(con["id"], sp["ma"])
         loai = loai_cua(sp)
         node_id = body.get("nodeId") if isinstance(body.get("nodeId"), str) else ""
@@ -485,8 +488,9 @@ def tra_loi(con: dict, body: dict) -> dict:
             if body.get("xongNgay") is not True:
                 raise LoiHoc("yeu_cau_sai", "Gói giáo trình học bằng trò chuyện: bấm «Xong buổi hôm nay» khi học xong.")
             kq = _xong_goi(con, sp, td, node_id)
+        # bước kế dựng trong CÙNG khoá (có thể ghi buổi mới): lượt đã ghi mà bước kế lỗi «bận» thì app gửi lại ⇒ ghi lượt hai lần
+        khoa, buoc, xong = buoc_cho_app(con, (sp, *kho.giao_trinh_cho(con["id"], sp["ma"])[:2]))
     _nho_phan_hoi(con, kq)
-    khoa, buoc, xong = buoc_cho_app(con, (sp, *kho.giao_trinh_cho(con["id"], sp["ma"])[:2]))
     kq["nutKe"] = buoc
     kq["xongKhoa"] = kq["xongKhoa"] or xong
     kq["khoa"] = khoa
@@ -516,8 +520,33 @@ def _ty_le_dung(b: dict) -> int:
     return round(100 * max(0, n - sai) / n)
 
 
+_HOAN = threading.local()
+
+
+@contextlib.contextmanager
+def _hoan_webhook():
+    """Webhook AiiGrow là gọi mạng (tới timeout + 1 s): trong khoá tiến độ (`tra_loi`) thì gom lại, gửi SAU khi nhả khoá (#254)."""
+    if getattr(_HOAN, "ds", None) is not None:
+        yield
+        return
+    _HOAN.ds = []
+    try:
+        yield
+    finally:
+        ds, _HOAN.ds = _HOAN.ds, None
+    for goi in ds:                                 # chỉ khi khối thành công (lỗi thì `finally` trên đã bỏ hàng và lỗi lan ra)
+        goi()
+
+
 def _bao_aiigrow(hv: str, sp: dict, duoi: str, ten: str, diem_so) -> None:
     """Xong buổi / xong phần trong app ⇒ webhook AiiGrow (chỉ khi con đã liên kết và máy chủ có khoá). Không bao giờ làm hỏng lượt học."""
+    if getattr(_HOAN, "ds", None) is not None:
+        _HOAN.ds.append(lambda: _bao_aiigrow_ngay(hv, sp, duoi, ten, diem_so))
+        return
+    _bao_aiigrow_ngay(hv, sp, duoi, ten, diem_so)
+
+
+def _bao_aiigrow_ngay(hv: str, sp: dict, duoi: str, ten: str, diem_so) -> None:
     try:
         import aiigrow_webhook
         aiigrow_webhook.bao_bai_dat(hv, sp, duoi, ten, diem_so)
