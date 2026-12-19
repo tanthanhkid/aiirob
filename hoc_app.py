@@ -13,6 +13,9 @@ Thanh: *"Đường học qua ChatGPT plugin/MCP khó bán → xây trang học n
 Điểm thưởng (mới, 20/10): +10 câu/điểm kiểm đúng ngay lần đầu, +5 đúng sau khi đã sai, +50 xong buổi (kiến thức: xong một phần).
 Lưu `diem_thuong/<con>.json` {tong, gan_day:[…]} qua `kho` (tệp JSON hoặc Redis).
 """
+import contextlib
+import threading
+
 import kho
 import khuon_buoi
 import kien_thuc
@@ -197,6 +200,7 @@ def _buoc_noi(b: dict, ten_khoa: str = "", ma_khoa: str = "", ten: str = "") -> 
             "buoi": {"so": gb["buoi"]["so"], "tong": gb["buoi"]["tong"]}, "daSai": int((b.get("sai") or {}).get(str(b["i"]), 0))}
 
 
+@kho.khoa_theo_con
 def _ghi_noi(hv: str, ma: str, ban: int, luot: dict | None, nut_i: int, xong: bool, b: dict | None, leitner: bool = True):
     """MỘT lần đọc–ghi: nối lượt (+ Leitner như `ghi_loat`, trừ `leitner=False`), vị trí, buổi đang dở (None = bỏ)."""
     d = kho.doc_td(hv, ma)
@@ -212,7 +216,7 @@ def _ghi_noi(hv: str, ma: str, ban: int, luot: dict | None, nut_i: int, xong: bo
     else:
         b["nut_i"] = nut_i
         d["buoi_dang"] = b
-    kho._ghi_json(kho._p_td(hv, ma), d)
+    kho._ghi_td(hv, ma, d)
     if xong:
         kho.xoa_con_tro(hv, ma)
 
@@ -462,29 +466,31 @@ def tra_loi(con: dict, body: dict) -> dict:
     if not k:
         raise LoiHoc("chua_chon_khoa", "Chưa chọn khoá cho con — chọn khoá trước nhé.", 409)
     sp, gt, ban = k
-    td = kho.doc_td(con["id"], sp["ma"])
-    loai = loai_cua(sp)
-    node_id = body.get("nodeId") if isinstance(body.get("nodeId"), str) else ""
-    tl = body.get("traLoi")
-    if loai == "noi":
-        if td.get("xong") and (td.get("ban") or 0) == (ban or 0):
-            raise LoiHoc("xong_khoa", "Khoá này đã xong rồi — học lại từ đầu nếu muốn ôn nhé.", 409)
-        kq = _tra_loi_noi(con, sp, gt, ban, td, node_id, tl if isinstance(tl, str) else "", body.get("boQua") is True,
-                          body.get("xongHoiThoai") is True)
-    elif loai == "kien_thuc":
-        if isinstance(tl, str):
-            tl = tl[:300]
-        elif isinstance(tl, (list, dict)) and len(tl) > 40:
-            raise LoiHoc("yeu_cau_sai", "Câu trả lời quá dài.")
-        khoa = body.get("khoa") if isinstance(body.get("khoa"), str) and 8 <= len(body["khoa"]) <= 80 else None
-        kq = _tra_loi_kt(con, sp, gt, ban, td, node_id, body.get("checkpointId") if isinstance(body.get("checkpointId"), str) else "",
-                         tl, khoa)
-    else:
-        if body.get("xongNgay") is not True:
-            raise LoiHoc("yeu_cau_sai", "Gói giáo trình học bằng trò chuyện: bấm «Xong buổi hôm nay» khi học xong.")
-        kq = _xong_goi(con, sp, td, node_id)
+    with _hoan_webhook(), kho.khoa_td(con["id"]):   # #254 (webhook gửi sau khi nhả khoá): đọc vị trí/buổi và ghi trong CÙNG một khoá — không thì hai lượt sát nhau ghi lùi
+        td = kho.doc_td(con["id"], sp["ma"])
+        loai = loai_cua(sp)
+        node_id = body.get("nodeId") if isinstance(body.get("nodeId"), str) else ""
+        tl = body.get("traLoi")
+        if loai == "noi":
+            if td.get("xong") and (td.get("ban") or 0) == (ban or 0):
+                raise LoiHoc("xong_khoa", "Khoá này đã xong rồi — học lại từ đầu nếu muốn ôn nhé.", 409)
+            kq = _tra_loi_noi(con, sp, gt, ban, td, node_id, tl if isinstance(tl, str) else "", body.get("boQua") is True,
+                              body.get("xongHoiThoai") is True)
+        elif loai == "kien_thuc":
+            if isinstance(tl, str):
+                tl = tl[:300]
+            elif isinstance(tl, (list, dict)) and len(tl) > 40:
+                raise LoiHoc("yeu_cau_sai", "Câu trả lời quá dài.")
+            khoa = body.get("khoa") if isinstance(body.get("khoa"), str) and 8 <= len(body["khoa"]) <= 80 else None
+            kq = _tra_loi_kt(con, sp, gt, ban, td, node_id, body.get("checkpointId") if isinstance(body.get("checkpointId"), str) else "",
+                             tl, khoa)
+        else:
+            if body.get("xongNgay") is not True:
+                raise LoiHoc("yeu_cau_sai", "Gói giáo trình học bằng trò chuyện: bấm «Xong buổi hôm nay» khi học xong.")
+            kq = _xong_goi(con, sp, td, node_id)
+        # bước kế dựng trong CÙNG khoá (có thể ghi buổi mới): lượt đã ghi mà bước kế lỗi «bận» thì app gửi lại ⇒ ghi lượt hai lần
+        khoa, buoc, xong = buoc_cho_app(con, (sp, *kho.giao_trinh_cho(con["id"], sp["ma"])[:2]))
     _nho_phan_hoi(con, kq)
-    khoa, buoc, xong = buoc_cho_app(con, (sp, *kho.giao_trinh_cho(con["id"], sp["ma"])[:2]))
     kq["nutKe"] = buoc
     kq["xongKhoa"] = kq["xongKhoa"] or xong
     kq["khoa"] = khoa
@@ -514,8 +520,33 @@ def _ty_le_dung(b: dict) -> int:
     return round(100 * max(0, n - sai) / n)
 
 
+_HOAN = threading.local()
+
+
+@contextlib.contextmanager
+def _hoan_webhook():
+    """Webhook AiiGrow là gọi mạng (tới timeout + 1 s): trong khoá tiến độ (`tra_loi`) thì gom lại, gửi SAU khi nhả khoá (#254)."""
+    if getattr(_HOAN, "ds", None) is not None:
+        yield
+        return
+    _HOAN.ds = []
+    try:
+        yield
+    finally:
+        ds, _HOAN.ds = _HOAN.ds, None
+        for goi in ds:                             # gửi cả khi bước SAU lỗi: webhook chỉ vào hàng sau khi tiến độ đã ghi
+            goi()                                  # (`_bao_aiigrow_ngay` tự nuốt lỗi — không che lỗi gốc)
+
+
 def _bao_aiigrow(hv: str, sp: dict, duoi: str, ten: str, diem_so) -> None:
     """Xong buổi / xong phần trong app ⇒ webhook AiiGrow (chỉ khi con đã liên kết và máy chủ có khoá). Không bao giờ làm hỏng lượt học."""
+    if getattr(_HOAN, "ds", None) is not None:
+        _HOAN.ds.append(lambda: _bao_aiigrow_ngay(hv, sp, duoi, ten, diem_so))
+        return
+    _bao_aiigrow_ngay(hv, sp, duoi, ten, diem_so)
+
+
+def _bao_aiigrow_ngay(hv: str, sp: dict, duoi: str, ten: str, diem_so) -> None:
     try:
         import aiigrow_webhook
         aiigrow_webhook.bao_bai_dat(hv, sp, duoi, ten, diem_so)

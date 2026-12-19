@@ -116,9 +116,13 @@ def ghi(p: pathlib.Path, goc: pathlib.Path, s: str):
         # Ghi nguyên tử: file tạm cùng thư mục rồi `os.replace` — chết giữa chừng thì
         # không để lại JSON cụt (xem `kho._ghi_json`).
         p.parent.mkdir(parents=True, exist_ok=True)
-        tam = p.with_suffix(p.suffix + ".tam")
-        tam.write_text(s)
-        os.replace(tam, p)
+        # Tên tạm riêng mỗi tiến trình/luồng (#254): tên chung `.tam` thì hai bên ghi cùng tệp giẫm tệp tạm của nhau ⇒ FileNotFoundError.
+        tam = p.with_name(f"{p.name}.{os.getpid()}.{threading.get_ident()}.tam")
+        try:
+            tam.write_text(s)
+            os.replace(tam, p)
+        finally:
+            tam.unlink(missing_ok=True)
         return
     rel = _rel(p, goc)
     redis().ong(["SET", "dl:" + rel, s], ["SADD", "dl-idx:" + _thu_muc(rel), rel.rsplit("/", 1)[-1]])
