@@ -1,0 +1,269 @@
+name: phat-app
+
+# Phát app AiiRob (phụ huynh): iOS lên TestFlight (runner macOS của GitHub, repo public ⇒ miễn phí) + APK Android (ubuntu) — thay build tay trên MacBook (21/12).
+#   chuan-bi : cổng tsc mobile · có đổi phần app từ bản phát trước không · số build = max(TestFlight, tag phat-ios-*) + 1 (iOS buildNumber
+#              và Android versionCode cùng số, không cần PR tăng số nữa) · danh sách issue của bản
+#   ios      : ký tay bằng chứng chỉ «Apple Distribution» + profile «vn.aiilab.aiirob AppStore» (secrets) trong keychain tạm, gọi mobile/scripts/testflight.sh
+#   android  : prebuild + gradle assembleRelease arm64, ký debug.keystore của template Expo như bản 8/9 ⇒ artifact «apk-<lượt>»
+#   ghi      : artifact «phat-meta-<lượt>» (meta.json) + tag mốc phat-ios-<số> / phat-apk-<số> cho nền tảng đã xong (số đã dùng thì lượt sau +1;
+#              mỗi nền tảng tính «đổi gì từ bản trước» theo tag của chính nó)
+# Đăng APK lên tanthanhkid/aiigrow-tai (release aiirob-android-<ver>-<số>), đẩy build vào nhóm TestFlight công khai và nhắn Zalo cho tester
+# do launchd vn.troly.bao-nghi-ban trên MacBook làm (đọc meta.json) — token của workflow không ghi được repo khác, Zalo chỉ gửi từ MacBook.
+# Chạy tay: gh workflow run phat-app -R tanthanhkid/aiirob [-f thu=true] [-f ep=true] [-f chi=ios|android]
+#   thu=true : chỉ build tới validate (iOS) / build APK, không upload; bản chưa đổi phần app so với lần phát trước cũng tự thành thu
+#   Chỉ chạy tay trên main (--ref nhánh khác bị bỏ qua).
+on:
+  push:
+    branches: [main]
+    paths: ['mobile/**']
+  workflow_dispatch:
+    inputs:
+      thu:
+        description: 'Chạy thử: không upload TestFlight, không đánh dấu phát'
+        type: boolean
+        default: false
+      ep:
+        description: 'Phát cả khi phần app không đổi so với bản phát trước'
+        type: boolean
+        default: false
+      chi:
+        description: 'Chỉ nền tảng'
+        type: choice
+        options: [ca-hai, ios, android]
+        default: ca-hai
+
+permissions:
+  contents: read
+
+concurrency:
+  # Một lượt phát một lúc (số build tính lần lượt); lượt mới xếp hàng, không huỷ lượt đang chạy. Lượt chắc chắn không phát (nghiệm thu đỏ /
+  # chạy thử) có nhóm riêng ⇒ không đẩy mất lượt thật đang chờ (GitHub chỉ giữ MỘT lượt chờ mỗi nhóm).
+  group: >-
+    phat-app-${{ (inputs.thu || github.ref != 'refs/heads/main') && github.run_id || 'phat' }}
+  cancel-in-progress: false
+
+env:
+  APP_PATHS: >-
+    mobile ':(exclude)mobile/scripts' ':(exclude,glob)mobile/**/*.test.*' ':(exclude,glob)mobile/**/*.md' ':(exclude)mobile/eslint.config.js'
+
+jobs:
+  chuan-bi:
+    # Chỉ repo gốc, chỉ main (push / chạy tay; không chạy cho PR / fork / nhánh khác)
+    if: github.repository == 'tanthanhkid/aiirob' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      can: ${{ steps.doi.outputs.can }}
+      ios: ${{ steps.doi.outputs.ios }}
+      apk: ${{ steps.doi.outputs.apk }}
+      thu: ${{ steps.doi.outputs.thu }}
+      sha: ${{ steps.sha.outputs.sha }}
+      so_ios: ${{ steps.so.outputs.so_ios }}
+      issues: ${{ steps.doi.outputs.issues }}
+    steps:
+      - name: Commit cần phát
+        id: sha
+        run: |
+          echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          ref: ${{ steps.sha.outputs.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+        with:
+          node-version: '22'
+      - name: Cổng — tsc mobile
+        working-directory: mobile
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run -s typecheck
+      - name: Nền tảng nào cần phát (đổi phần app từ tag phát trước của TỪNG nền tảng) + issue của bản
+        id: doi
+        run: |
+          moc() { git describe --tags --match "$1" --abbrev=0 HEAD 2>/dev/null || true; }
+          doi() { [ -z "$1" ] && { echo 1; return; }; eval "git diff --quiet $1 HEAD -- $APP_PATHS" && echo 0 || echo 1; }
+          TI=$(moc 'phat-ios-*'); TA=$(moc 'phat-apk-*'); DI=$(doi "$TI"); DA=$(doi "$TA")
+          echo "iOS phát trước: ${TI:-(chưa)} đổi=$DI · APK phát trước: ${TA:-(chưa)} đổi=$DA"
+          CHI='${{ inputs.chi || 'ca-hai' }}'; THU='${{ inputs.thu && 'true' || 'false' }}'; EP='${{ inputs.ep && 'true' || 'false' }}'
+          IOS=true; APK=true; [ "$CHI" = android ] && IOS=false; [ "$CHI" = ios ] && APK=false
+          if [ "$EP" != true ]; then
+            if [ '${{ github.event_name }}' = push ]; then
+              [ "$DI" = 0 ] && IOS=false; [ "$DA" = 0 ] && APK=false
+            elif ! { [ "$IOS" = true ] && [ "$DI" = 1 ]; } && ! { [ "$APK" = true ] && [ "$DA" = 1 ]; }; then
+              THU=true; echo "phần app không đổi từ bản phát trước ⇒ chỉ chạy thử (ep=true để phát)"
+            fi
+          fi
+          CAN=false; { [ "$IOS" = true ] || [ "$APK" = true ]; } && CAN=true
+          # Issue: số (#…) trong tiêu đề commit từ bản phát trước, bỏ số PR cuối dòng (squash «… (#issue) (#PR)»)
+          if [ "$IOS" = true ]; then TRUOC=$TI; else TRUOC=$TA; fi
+          ISS=$(git log --format=%s ${TRUOC:+$TRUOC..}HEAD -- mobile | head -40 \
+                | sed -E 's/ \(#[0-9]+\)$//' | grep -oE '#[0-9]+' | awk '!a[$0]++' | head -12 | tr '\n' ' ')
+          { echo "can=$CAN"; echo "ios=$IOS"; echo "apk=$APK"; echo "thu=$THU"; echo "issues=$ISS"; } | tee -a "$GITHUB_OUTPUT"
+      - name: Số build iOS = max(TestFlight, tag) + 1
+        id: so
+        if: steps.doi.outputs.can == 'true'   # APK cũng dùng số này
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          export ASC_KEY_PATH="$RUNNER_TEMP/asc.p8"; (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH")
+          TF=$(python3 scripts/ci/so-build-tf.py vn.aiilab.aiirob); rm -f "$ASC_KEY_PATH"
+          TAG=$(git tag -l 'phat-ios-*' 'phat-apk-*' | sed 's/phat-[a-z]*-//' | sort -n | tail -1)   # APK dùng cùng số
+          AJ=$(node -p "require('./mobile/app.json').expo.ios.buildNumber")
+          N=$(printf '%s\n' "$TF" "${TAG:-0}" | sort -n | tail -1); N=$((N + 1)); if [ "$AJ" -gt "$N" ]; then N=$AJ; fi
+          echo "TestFlight lớn nhất $TF, tag $TAG, app.json $AJ ⇒ build $N"
+          echo "so_ios=$N" >> "$GITHUB_OUTPUT"
+
+  ios:
+    needs: chuan-bi
+    if: needs.chuan-bi.outputs.ios == 'true'
+    runs-on: macos-26   # Expo SDK 58 cần Xcode 26.4+
+    timeout-minutes: 75
+    outputs:
+      ok: ${{ steps.tf.outputs.ok }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          ref: ${{ needs.chuan-bi.outputs.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+        with:
+          node-version: '22'
+      - name: Khoá ký vào keychain tạm (xoá ở bước cuối)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DIST_P12_BASE64: ${{ secrets.DIST_P12_BASE64 }}
+          DIST_P12_PASS: ${{ secrets.DIST_P12_PASS }}
+          IOS_PROFILES_TGZ_BASE64: ${{ secrets.IOS_PROFILES_TGZ_BASE64 }}
+        run: |
+          set -euo pipefail; umask 077
+          KP=$(openssl rand -hex 16); echo "::add-mask::$KP"; echo "BUILD_KEYCHAIN_PASS=$KP" >> "$GITHUB_ENV"
+          mkdir -p ~/.appstoreconnect/private_keys "$HOME/Library/MobileDevice/Provisioning Profiles"
+          printf '%s\n' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          printf 'ASC_KEY_ID=%s\nASC_ISSUER_ID=%s\n' "$ASC_KEY_ID" "$ASC_ISSUER_ID" > ~/.goblinrun-asc.env
+          printf '%s' "$DIST_P12_BASE64" | base64 -D > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$KP" goblin-build.keychain
+          security set-keychain-settings -lut 21600 goblin-build.keychain
+          security unlock-keychain -p "$KP" goblin-build.keychain
+          security import "$RUNNER_TEMP/dist.p12" -k goblin-build.keychain -P "$DIST_P12_PASS" -f pkcs12 -T /usr/bin/codesign -T /usr/bin/security
+          rm -f "$RUNNER_TEMP/dist.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KP" goblin-build.keychain >/dev/null
+          security list-keychains -d user -s goblin-build.keychain $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning goblin-build.keychain | grep -c 'Apple Distribution'
+          printf '%s' "$IOS_PROFILES_TGZ_BASE64" | base64 -D | tar -xzf - -C "$HOME/Library/MobileDevice/Provisioning Profiles"
+          ls "$HOME/Library/MobileDevice/Provisioning Profiles" | wc -l
+      - name: Đặt ios.buildNumber = ${{ needs.chuan-bi.outputs.so_ios }}
+        working-directory: mobile
+        run: |
+          node -e 'const f="app.json",fs=require("fs"),j=JSON.parse(fs.readFileSync(f));j.expo.ios.buildNumber=process.argv[1];fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n")' '${{ needs.chuan-bi.outputs.so_ios }}'
+          grep -n buildNumber app.json
+      - name: npm ci
+        working-directory: mobile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build + ký + ${{ needs.chuan-bi.outputs.thu == 'true' && 'validate (chạy thử, không upload)' || 'upload TestFlight' }}
+        id: tf
+        working-directory: mobile
+        run: |
+          set -o pipefail
+          xcodebuild -version   # Xcode mặc định của ảnh runner (như quyen-apple.yml) — không tự chọn bản cao nhất, có thể là beta
+          BAT=$(date +%s)
+          if [ '${{ needs.chuan-bi.outputs.thu }}' = true ]; then bash scripts/testflight.sh --khong-up; else bash scripts/testflight.sh; fi 2>&1 | tee "$RUNNER_TEMP/tf.log"
+          ! grep -qiE 'ERROR ITMS|DUPLICATE|Failed to upload|UPLOAD FAILED' "$RUNNER_TEMP/tf.log" || { echo "::error::altool báo lỗi"; exit 1; }
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+          echo "### iOS build ${{ needs.chuan-bi.outputs.so_ios }}: $(( ($(date +%s) - BAT) / 60 )) phút (prebuild→archive→export→${{ needs.chuan-bi.outputs.thu == 'true' && 'validate' || 'upload' }})" >> "$GITHUB_STEP_SUMMARY"
+      - name: Log build khi lỗi (in ra log job — repo public, không đưa artifact)
+        if: failure()
+        run: |
+          for f in mobile/build-ios/*.log; do [ -f "$f" ] && { echo "== $f"; grep -E 'error:|ERROR|warning: .*sign' "$f" | head -40; tail -n 40 "$f"; }; done; true
+      - name: Xoá khoá
+        if: always()
+        run: |
+          security delete-keychain goblin-build.keychain 2>/dev/null || true
+          rm -rf ~/.appstoreconnect/private_keys ~/.goblinrun-asc.env "$HOME/Library/MobileDevice/Provisioning Profiles"
+
+  android:
+    needs: chuan-bi
+    if: needs.chuan-bi.outputs.apk == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      ok: ${{ steps.apk.outputs.ok }}
+      code: ${{ steps.apk.outputs.code }}
+      ver: ${{ steps.apk.outputs.ver }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          ref: ${{ needs.chuan-bi.outputs.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: npm ci
+        working-directory: mobile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build APK release arm64 (versionCode = ${{ needs.chuan-bi.outputs.so_ios }})
+        id: apk
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          BAT=$(date +%s); CODE='${{ needs.chuan-bi.outputs.so_ios }}'; VER=$(node -p "require('./app.json').expo.version")
+          node -e 'const f="app.json",fs=require("fs"),j=JSON.parse(fs.readFileSync(f));j.expo.android.versionCode=Number(process.argv[1]);fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n")' "$CODE"
+          npx expo prebuild --platform android --clean --no-install
+          grep -nE 'versionCode|versionName' android/app/build.gradle
+          (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon -q)
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt" dump badging "$APK" | grep -E '^package:'
+          # cùng chứng chỉ «Android Debug» của template Expo như bản 8/9 ⇒ cài đè được
+          "$BT/apksigner" verify --print-certs "$APK" | grep -q 'SHA-256 digest: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' \
+            || { echo "::error::chữ ký APK khác bản trước"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/apk"; cp "$APK" "$RUNNER_TEMP/apk/AiiRob-android.apk"
+          (cd "$RUNNER_TEMP/apk" && shasum -a 256 AiiRob-android.apk > AiiRob-android.apk.sha256)
+          { echo ok=true; echo "code=$CODE"; echo "ver=$VER"; } >> "$GITHUB_OUTPUT"
+          echo "### APK versionCode $CODE: $(( ($(date +%s) - BAT) / 60 )) phút" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: apk-${{ github.run_attempt }}   # theo lượt chạy: chạy lại (rerun) không đụng tên lượt trước
+          path: ${{ runner.temp }}/apk/
+          retention-days: 14
+
+  ghi:
+    needs: [chuan-bi, ios, android]
+    if: always() && needs.chuan-bi.outputs.can == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write   # tag phat-ios-<số>
+    steps:
+      - name: meta.json
+        env:
+          ISSUES: ${{ needs.chuan-bi.outputs.issues }}
+        run: |
+          mkdir -p meta
+          jq -n --arg sha '${{ needs.chuan-bi.outputs.sha }}' --arg thu '${{ needs.chuan-bi.outputs.thu }}' \
+            --arg so '${{ needs.chuan-bi.outputs.so_ios }}' --arg ios '${{ needs.ios.outputs.ok }}' \
+            --arg apk '${{ needs.android.outputs.ok }}' --arg code '${{ needs.android.outputs.code }}' --arg ver '${{ needs.android.outputs.ver }}' \
+            --arg iss "$ISSUES" --arg run '${{ github.run_id }}' \
+            '{app:"aiirob", sha:$sha, thu:($thu=="true"), run:$run, issues:($iss|split(" ")|map(select(.!=""))),
+              ios:{ok:($ios=="true"), build:$so}, apk:{ok:($apk=="true"), versionCode:$code, versionName:$ver}}' | tee meta/meta.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: phat-meta-${{ github.run_attempt }}
+          path: meta/meta.json
+      - name: Tag mốc phát từng nền tảng (phat-ios-<build>, phat-apk-<versionCode>)
+        if: needs.chuan-bi.outputs.thu != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag() { gh api -X POST repos/${{ github.repository }}/git/refs -f ref="refs/tags/$1" -f sha='${{ needs.chuan-bi.outputs.sha }}' >/dev/null \
+                  && echo "tag $1" || echo "::warning::không tạo được tag $1 (đã có?)"; }
+          if [ '${{ needs.ios.outputs.ok }}' = true ]; then tag 'phat-ios-${{ needs.chuan-bi.outputs.so_ios }}'; fi
+          if [ '${{ needs.android.outputs.ok }}' = true ]; then tag 'phat-apk-${{ needs.android.outputs.code }}'; fi
