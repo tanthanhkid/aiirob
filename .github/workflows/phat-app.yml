@@ -73,7 +73,7 @@ jobs:
       - name: Cổng — tsc mobile
         working-directory: mobile
         run: |
-          npm ci --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
           npm run -s typecheck
       - name: Có đổi phần app từ bản phát trước? + issue của bản
         id: doi
@@ -152,7 +152,7 @@ jobs:
           grep -n buildNumber app.json
       - name: npm ci
         working-directory: mobile
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build + ký + ${{ needs.chuan-bi.outputs.thu == 'true' && 'validate (chạy thử, không upload)' || 'upload TestFlight' }}
         id: tf
         working-directory: mobile
@@ -199,7 +199,7 @@ jobs:
           java-version: '17'
       - name: npm ci
         working-directory: mobile
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build APK release arm64 (versionCode = ${{ needs.chuan-bi.outputs.so_ios }})
         id: apk
         working-directory: mobile
