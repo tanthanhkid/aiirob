@@ -32,9 +32,6 @@ export async function goi<T = any>(duong: string, body?: unknown): Promise<T> {
   return goiTho<T>(duong, body === undefined ? undefined : JSON.stringify(body), "application/json");
 }
 
-/** POST thân thô (vd byte ghi âm cho `giong/nghe`) — cùng token, cùng cách báo lỗi như `goi`. `body` undefined ⇒ GET.
- *  Byte gửi dạng Uint8Array, KHÔNG dạng Blob: fetch toàn cục của Expo (expo/fetch) ghi đè Content-Type bằng `blob.type`, mà Blob đọc từ
- *  file:// trên Android có type RỖNG ⇒ máy chủ nhận header rỗng (lỗi 415 APK 1.0.0-4). `han` (ms) ⇒ quá hạn thì huỷ, báo mạng chậm. */
 // ------------------------------------------------------------------ #275/#276 một con học nhiều khoá
 // Khoá con đang học trên màn học hiện tại (đặt bởi trang học khi vào màn). Mọi lời gọi `con/<id>/hoc*`, `con/<id>/buoi-noi*` tự kèm
 // `?khoa=<mã>`, `giong/doc` kèm `maKhoa` — các màn con (nói chuyện, xong buổi, hỏi Rob, đọc to) không phải tự truyền mã khoá.
@@ -42,6 +39,10 @@ export async function goi<T = any>(duong: string, body?: unknown): Promise<T> {
 const khoaDang = new Map<string, string>();
 export function datKhoaHoc(conId: string, ma: string | null | undefined) {
   if (ma) khoaDang.set(conId, ma); else khoaDang.delete(conId);
+}
+/** Khoá `ma` vừa bị ngừng: đang nhớ đúng khoá đó thì quên (lời gọi sau dùng khoá học gần nhất, không 409 `khoa_chua_them`). */
+export function quenKhoaHoc(conId: string, ma: string) {
+  if (khoaDang.get(conId) === ma) khoaDang.delete(conId);
 }
 function kemKhoa(duong: string, body: string | Uint8Array | undefined): [string, string | Uint8Array | undefined] {
   const m = /^con\/([^/?]+)\/(hoc|buoi-noi)(\/|\?|$)/.exec(duong);
@@ -58,6 +59,9 @@ function kemKhoa(duong: string, body: string | Uint8Array | undefined): [string,
   return [duong, body];
 }
 
+/** POST thân thô (vd byte ghi âm cho `giong/nghe`) — cùng token, cùng cách báo lỗi như `goi`. `body` undefined ⇒ GET.
+ *  Byte gửi dạng Uint8Array, KHÔNG dạng Blob: fetch toàn cục của Expo (expo/fetch) ghi đè Content-Type bằng `blob.type`, mà Blob đọc từ
+ *  file:// trên Android có type RỖNG ⇒ máy chủ nhận header rỗng (lỗi 415 APK 1.0.0-4). `han` (ms) ⇒ quá hạn thì huỷ, báo mạng chậm. */
 export async function goiTho<T = any>(duong: string, body: string | Uint8Array | undefined, loai: string, han?: number): Promise<T> {
   [duong, body] = kemKhoa(duong, body);
   let r: Response;

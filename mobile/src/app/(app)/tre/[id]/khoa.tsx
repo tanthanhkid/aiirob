@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { buoiCua, dangHocCua, goi, tienDo, type Con } from "@/lib/api";
+import { buoiCua, dangHocCua, goi, quenKhoaHoc, tienDo, type Con } from "@/lib/api";
 import { khiVui } from "@/lib/ho-tro";
 import { DongKhoa, ChuTat } from "@/lib/the-khoa";
 import { BaoLoi, Chu, DangTai, LoiThuLai, M, Man, Nhom, Nut, The, useLam, useTai } from "@/lib/ui";
@@ -35,7 +35,7 @@ export default function KhoaCuaCon() {
   };
   const ngung = (ma: string) => {
     setDangGhi(ma);
-    void lam(async () => { await goi(`con/${id}/khoa/ngung`, { ma }); await tai(); }).finally(() => setDangGhi(null));
+    void lam(async () => { await goi(`con/${id}/khoa/ngung`, { ma }); quenKhoaHoc(id, ma); await tai(); }).finally(() => setDangGhi(null));
   };
   const xong = () => (router.canGoBack() ? router.back() : router.replace(`/tre/${id}`));
   return (

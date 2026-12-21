@@ -82,7 +82,13 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
   // khoá của màn này cho mọi lời gọi học (kể cả màn con mở chồng lên); vào lại màn (quay về từ khoá khác) thì đặt lại
   datKhoaHoc(id, khoa);
   useFocusEffect(useCallback(() => { datKhoaHoc(id, khoa); }, [id, khoa]));
-  const { d, loi, matMang, tai, dangTai, setD } = useTai(() => goi<Hoc>(`con/${id}/hoc`));
+  // rời hẳn màn học (không phải mở màn con chồng lên — gia-su / xong-buoi cần khoá) ⇒ quên khoá, Hồ sơ con không gửi khoá cũ
+  useEffect(() => () => datKhoaHoc(id, null), [id]);
+  const { d, loi, matMang, tai, dangTai, setD } = useTai(() => goi<Hoc>(`con/${id}/hoc`).catch((e) => {
+    // khoá vừa bị ngừng (ở màn Khóa của con / máy khác) ⇒ về Trang học, không đứng ở bài cũ mà thao tác nào cũng 409
+    if (e instanceof LoiApi && e.ma === "khoa_chua_them") { datKhoaHoc(id, null); router.replace(`/tre/${id}/hoc`); }
+    throw e;
+  }));
   const [kq, setKq] = useState<KetQua | null>(null);
   const [ke, setKe] = useState<KetQua | null>(null);   // đã đúng / xong phần: chờ trẻ bấm Tiếp tục mới sang bước sau
   const [chu, setChu] = useState("");
