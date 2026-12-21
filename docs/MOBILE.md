@@ -13,7 +13,7 @@ Gắn trong `server.py` cùng nhóm `/phu-huynh` (chỉ chạy khi có `BASE_URL
 |---|---|
 | Không cần đăng nhập | `GET cau-hinh` · `POST dang-nhap {dinhDanh, mk}` · `POST dang-ky {ten, dinhDanh, mk}` · `POST oauth/doi {ma, verifier}` |
 | Tài khoản | `GET toi` · `POST dang-xuat` · `POST xoa-tai-khoan {dongY:true}` |
-| Gia đình, con | `GET gia-dinh` · `POST con {ten}` · `POST con/:id/khoa {ma}` · `POST con/:id/lop {maLop}` · `GET/POST con/:id/aiigrow {ma}` |
+| Gia đình, con | `GET gia-dinh` · `POST con {ten}` · `POST con/:id/khoa {ma, chiThem?}` · `POST con/:id/khoa/ngung {ma}` · `POST con/:id/lop {maLop}` · `GET/POST con/:id/aiigrow {ma}` |
 | Gói | `GET goi` · `POST goi/iap` (chưa bật, 503 `chua_bat`) |
 | Giọng nói (AIVE, #228) | `POST giong/doc {conId, nguon: rob\|mau\|de, checkpointId?}` → `{url, cache}` (app không gửi câu: máy chủ lấy câu từ bước con đang học, lời Rob đã thay tên thật bằng «con») · `GET|HEAD giong/am/<hmac>.mp3` (không cần token, chỉ bản đã cache, tên = HMAC(BI_MAT) nên không tự tính được từ câu; có `Range`) · `POST giong/nghe?ngonNgu=vi\|en\|ja\|de…` thân = byte ghi âm (`content-type: audio/mp4\|webm\|wav\|mpeg`, ≤ 2 MB) → `{chu}` — xem mục «Giọng nói AIVE» |
 | Học trong app | `GET con/:id/hoc` · `POST con/:id/hoc/tra-loi {nodeId, checkpointId?, traLoi \| boQua \| xongNgay \| hocLai}` · `POST con/:id/hoc/hoi {noiDung}` · `GET con/:id/hoc/hoi` — xem `docs/HOC-TRONG-APP.md` |
@@ -26,7 +26,9 @@ Hình dạng trả về:
   KHOA = `{ma, ten, ngay, soNgay, daHoc, xong, lanCuoi}`; `hien` = KHOA đang chọn hoặc null; `cauHoc` = câu dán vào trợ lý AI
   (null khi chưa chọn khoá); `goi` = `{trangThai, han, den, conNgay, mien}` khi đang thu tiền, không thì null.
 - `con` → `{moi:[{id,ten}], loi:[str]}` (nhập «Na, Bin» được; trùng tên/quá 6 hồ sơ nằm ở `loi`). Chỉ 400 khi không thêm được ai.
-- `con/:id/khoa` → `{ok, bao}`. Chọn khoá ghi cho đúng con đó, không đổi con đang học trong trợ lý.
+- `con/:id/khoa` → `{ok, bao, ma, dangHoc:[mã]}`. #275: **thêm** khoá vào danh sách khoá đang học của đúng con đó (đã có thì thôi, không lỗi; không đổi con đang học trong trợ lý). Mặc định cũng đặt làm khoá học gần nhất (app bản cũ dùng đường này để «đổi khoá»); `chiThem: true` = chỉ thêm.
+- `con/:id/khoa/ngung {ma}` → `{ok, dangHoc}`. Bỏ khoá khỏi danh sách; **tiến độ giữ nguyên**, thêm lại là học tiếp. Không có trong danh sách = không lỗi.
+- **Nhiều khoá (#275):** `gia-dinh` có thêm `dangHoc: [KHOA + {diem, buoi:{so, tong, chuDe, cauMau}|null}]` theo thứ tự thêm (`diem` = điểm thưởng của khoá, đếm từ #275; tổng và trần lượt hỏi Rob vẫn theo con). `chon` / `hien` = khoá học gần nhất. Mọi đường học `con/:id/hoc*` và `con/:id/buoi-noi*`, cùng `giong/doc`, nhận `?khoa=<mã>` (POST cũng nhận `maKhoa` trong thân — thân `khoa` vẫn là khoá chống gửi lại); không gửi = khoá học gần nhất; khoá chưa thêm = 409 `khoa_chua_them`. Mở `hoc` / gửi `tra-loi` / `noi-chuyen` với `khoa` ⇒ khoá đó thành khoá học gần nhất. Lưu `dang_hoc/<con>.json` {ds, gan}; con chỉ có `khoa_chon` cũ được đọc như `ds = [khoa_chon]`. MCP `select_course` / `start_lesson(lesson)` = thêm + đặt làm gần nhất, không bỏ khoá khác.
 - `con/:id/lop` → `{ok:true}`. Mã sai 400 `ma_lop_sai`; sai nhiều lần theo IP 429 (cùng bộ đếm với web).
 - `con/:id/aiigrow` → `{ma}` (null = chưa liên kết). POST `{ma: "<mã gia đình>.<mã con>"}` lấy ở hồ sơ Con trong app AiiGrow (mục «Liên kết AiiRob»); `ma` rỗng = bỏ liên kết; sai dạng 400 `ma_sai`. Đã liên kết + máy chủ có `AIIROB_WEBHOOK_SECRET` ⇒ mỗi lần con xong buổi / phần / ngày (app hoặc MCP) máy chủ báo AiiGrow (`aiigrow_webhook.py`; env xem README mục «Biến môi trường» — khoá chỉ đặt ở Production; timeout mặc định 2 s, lỗi mạng/5xx thử lại 1 lần rồi chỉ ghi log). maBai chung app + MCP: `<khoá>:buoi-<số buổi>` (bài nói), `<khoá>:<id phần>` (kiến thức), `<khoá>:ngay-<số ngày giáo trình>` (gói) — AiiGrow cộng một lần mỗi maBai.
 - `goi` → `{thuTien, giaWeb:{thang,nam}, giaApp:{thang,nam}, gd:{trangThai,han,den,conNgay,mien}|null, phuThu:{tuCon,giaCon,soConThem,tienThang}, goi:[{soThang,soTien,giam}], con:[{id,ten,conHan}]}`.
@@ -34,7 +36,7 @@ Hình dạng trả về:
   `thuTien=false` thì `goi` rỗng và `gd` null; `giaWeb`/`giaApp` luôn có. `goi[].soTien` là giá kỳ web CHƯA gồm phụ thu (phụ thu: `phuThu.tienThang` giá app × số tháng).
 
 Mã lỗi hay gặp: 401 `chua_dang_nhap` (hết phiên) · 401 `sai_dang_nhap` · 403 `giao_vien` · 404 `khong_thay` · 429 `qua_nhieu_lan`
-· 400 `yeu_cau_sai`, `dang_ky_loi`, `can_dong_y`, `ma_lop_sai`, `lop_khong_vao_duoc`, `khong_chon_duoc`, `them_con_loi` · 401 `ma_sai` (oauth/doi).
+· 409 `khoa_chua_them` · 400 `yeu_cau_sai`, `dang_ky_loi`, `can_dong_y`, `ma_lop_sai`, `lop_khong_vao_duoc`, `khong_chon_duoc`, `them_con_loi` · 401 `ma_sai` (oauth/doi).
 `401 sai_dang_nhap` chỉ ở `dang-nhap` nên app không coi là hết phiên.
 
 ### Phiên
