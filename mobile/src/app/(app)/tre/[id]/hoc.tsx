@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef, type React
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { dangHocCua, datKhoaHoc, goi, goiTho, LoiApi, tienDo, type Buoc, type BuocKienThuc, type BuocNoi, type Con, type Hoc, type HoiThoaiAi, type KetQua, type KhoaDangHoc, type NoiChuyenBuoi } from "@/lib/api";
+import { dangHocCua, datKhoaHoc, goi, quenKhoaHoc, goiTho, LoiApi, tienDo, type Buoc, type BuocKienThuc, type BuocNoi, type Con, type Hoc, type HoiThoaiAi, type KetQua, type KhoaDangHoc, type NoiChuyenBuoi } from "@/lib/api";
 import { ChuTat, NhanMoi, OThem, ThanhTienDo } from "@/lib/the-khoa";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { docNgay, dungDoc, NutNghe, NutNoi, NutTuDoc, ngonNguCua, useGiongBat } from "@/lib/giong";
@@ -83,7 +83,7 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
   datKhoaHoc(id, khoa);
   useFocusEffect(useCallback(() => { datKhoaHoc(id, khoa); }, [id, khoa]));
   // rời hẳn màn học (không phải mở màn con chồng lên — gia-su / xong-buoi cần khoá) ⇒ quên khoá, Hồ sơ con không gửi khoá cũ
-  useEffect(() => () => datKhoaHoc(id, null), [id]);
+  useEffect(() => () => { if (khoa) quenKhoaHoc(id, khoa); }, [id, khoa]);   // chỉ quên đúng khoá của màn này
   const { d, loi, matMang, tai, dangTai, setD } = useTai(() => goi<Hoc>(`con/${id}/hoc`).catch((e) => {
     // khoá vừa bị ngừng (ở màn Khóa của con / máy khác) ⇒ về Trang học, không đứng ở bài cũ mà thao tác nào cũng 409
     if (e instanceof LoiApi && e.ma === "khoa_chua_them") { datKhoaHoc(id, null); router.replace(`/tre/${id}/hoc`); }
