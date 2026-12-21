@@ -5,11 +5,13 @@ name: phat-app
 #              và Android versionCode cùng số, không cần PR tăng số nữa) · danh sách issue của bản
 #   ios      : ký tay bằng chứng chỉ «Apple Distribution» + profile «vn.aiilab.aiirob AppStore» (secrets) trong keychain tạm, gọi mobile/scripts/testflight.sh
 #   android  : prebuild + gradle assembleRelease arm64, ký debug.keystore của template Expo như bản 8/9 ⇒ artifact «apk»
-#   ghi      : artifact «phat-meta» (meta.json) + tag phat-ios-<số> khi upload xong
+#   ghi      : artifact «phat-meta» (meta.json) + tag mốc phat-ios-<số> / phat-apk-<số> cho nền tảng đã xong (số đã dùng thì lượt sau +1;
+#              mỗi nền tảng tính «đổi gì từ bản trước» theo tag của chính nó)
 # Đăng APK lên tanthanhkid/aiigrow-tai (release aiirob-android-<ver>-<số>), đẩy build vào nhóm TestFlight công khai và nhắn Zalo cho tester
 # do launchd vn.troly.bao-nghi-ban trên MacBook làm (đọc meta.json) — token của workflow không ghi được repo khác, Zalo chỉ gửi từ MacBook.
 # Chạy tay: gh workflow run phat-app -R tanthanhkid/aiirob [-f thu=true] [-f ep=true] [-f chi=ios|android]
 #   thu=true : chỉ build tới validate (iOS) / build APK, không upload; bản chưa đổi phần app so với lần phát trước cũng tự thành thu
+#   Chỉ chạy tay trên main (--ref nhánh khác bị bỏ qua).
 on:
   push:
     branches: [main]
@@ -34,7 +36,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: phat-app   # một lượt phát một lúc (số build tính lần lượt); lượt mới xếp hàng, không huỷ lượt đang chạy
+  # Một lượt phát một lúc (số build tính lần lượt); lượt mới xếp hàng, không huỷ lượt đang chạy. Lượt chắc chắn không phát (nghiệm thu đỏ /
+  # chạy thử) có nhóm riêng ⇒ không đẩy mất lượt thật đang chờ (GitHub chỉ giữ MỘT lượt chờ mỗi nhóm).
+  group: >-
+    phat-app-${{ inputs.thu && github.run_id || 'phat' }}
   cancel-in-progress: false
 
 env:
@@ -43,8 +48,8 @@ env:
 
 jobs:
   chuan-bi:
-    # Chỉ repo gốc, chỉ push lên main / chạy tay (không chạy cho PR / fork)
-    if: github.repository == 'tanthanhkid/aiirob'
+    # Chỉ repo gốc, chỉ main (push / chạy tay; không chạy cho PR / fork / nhánh khác)
+    if: github.repository == 'tanthanhkid/aiirob' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -52,17 +57,17 @@ jobs:
       actions: read
     outputs:
       can: ${{ steps.doi.outputs.can }}
+      ios: ${{ steps.doi.outputs.ios }}
+      apk: ${{ steps.doi.outputs.apk }}
       thu: ${{ steps.doi.outputs.thu }}
       sha: ${{ steps.sha.outputs.sha }}
       so_ios: ${{ steps.so.outputs.so_ios }}
       issues: ${{ steps.doi.outputs.issues }}
-      chi: ${{ steps.sha.outputs.chi }}
     steps:
       - name: Commit cần phát
         id: sha
         run: |
           echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
-          echo "chi=${{ inputs.chi || 'ca-hai' }}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           ref: ${{ steps.sha.outputs.sha }}
@@ -75,24 +80,31 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm run -s typecheck
-      - name: Có đổi phần app từ bản phát trước? + issue của bản
+      - name: Nền tảng nào cần phát (đổi phần app từ tag phát trước của TỪNG nền tảng) + issue của bản
         id: doi
         run: |
-          TRUOC=$(git describe --tags --match 'phat-ios-*' --abbrev=0 HEAD 2>/dev/null || true)
-          echo "bản phát trước: ${TRUOC:-(chưa có tag)}"
-          if [ -z "$TRUOC" ]; then DOI=1; else eval "git diff --quiet $TRUOC HEAD -- $APP_PATHS" && DOI=0 || DOI=1; fi
-          THU='${{ inputs.thu && 'true' || 'false' }}'; CAN=true
-          if [ "$DOI" = 0 ] && [ '${{ inputs.ep && 'true' || 'false' }}' != true ]; then
-            if [ '${{ github.event_name }}' = push ]; then CAN=false; echo "phần app không đổi từ $TRUOC ⇒ bỏ qua"
-            else THU=true; echo "phần app không đổi từ $TRUOC ⇒ chỉ chạy thử (ep=true để phát)"; fi
+          moc() { git describe --tags --match "$1" --abbrev=0 HEAD 2>/dev/null || true; }
+          doi() { [ -z "$1" ] && { echo 1; return; }; eval "git diff --quiet $1 HEAD -- $APP_PATHS" && echo 0 || echo 1; }
+          TI=$(moc 'phat-ios-*'); TA=$(moc 'phat-apk-*'); DI=$(doi "$TI"); DA=$(doi "$TA")
+          echo "iOS phát trước: ${TI:-(chưa)} đổi=$DI · APK phát trước: ${TA:-(chưa)} đổi=$DA"
+          CHI='${{ inputs.chi || 'ca-hai' }}'; THU='${{ inputs.thu && 'true' || 'false' }}'; EP='${{ inputs.ep && 'true' || 'false' }}'
+          IOS=true; APK=true; [ "$CHI" = android ] && IOS=false; [ "$CHI" = ios ] && APK=false
+          if [ "$EP" != true ]; then
+            if [ '${{ github.event_name }}' = push ]; then
+              [ "$DI" = 0 ] && IOS=false; [ "$DA" = 0 ] && APK=false
+            elif ! { [ "$IOS" = true ] && [ "$DI" = 1 ]; } && ! { [ "$APK" = true ] && [ "$DA" = 1 ]; }; then
+              THU=true; echo "phần app không đổi từ bản phát trước ⇒ chỉ chạy thử (ep=true để phát)"
+            fi
           fi
-          # Issue: số (#…) trong tiêu đề commit, bỏ số PR cuối dòng (squash «… (#issue) (#PR)»)
+          CAN=false; { [ "$IOS" = true ] || [ "$APK" = true ]; } && CAN=true
+          # Issue: số (#…) trong tiêu đề commit từ bản phát trước, bỏ số PR cuối dòng (squash «… (#issue) (#PR)»)
+          if [ "$IOS" = true ]; then TRUOC=$TI; else TRUOC=$TA; fi
           ISS=$(git log --format=%s ${TRUOC:+$TRUOC..}HEAD -- mobile | head -40 \
                 | sed -E 's/ \(#[0-9]+\)$//' | grep -oE '#[0-9]+' | awk '!a[$0]++' | head -12 | tr '\n' ' ')
-          { echo "can=$CAN"; echo "thu=$THU"; echo "issues=$ISS"; } | tee -a "$GITHUB_OUTPUT"
+          { echo "can=$CAN"; echo "ios=$IOS"; echo "apk=$APK"; echo "thu=$THU"; echo "issues=$ISS"; } | tee -a "$GITHUB_OUTPUT"
       - name: Số build iOS = max(TestFlight, tag) + 1
         id: so
-        if: steps.doi.outputs.can == 'true'
+        if: steps.doi.outputs.can == 'true'   # APK cũng dùng số này
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -100,15 +112,15 @@ jobs:
         run: |
           export ASC_KEY_PATH="$RUNNER_TEMP/asc.p8"; (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH")
           TF=$(python3 scripts/ci/so-build-tf.py vn.aiilab.aiirob); rm -f "$ASC_KEY_PATH"
-          TAG=$(git tag -l 'phat-ios-*' | sed 's/phat-ios-//' | sort -n | tail -1)
+          TAG=$(git tag -l 'phat-ios-*' 'phat-apk-*' | sed 's/phat-[a-z]*-//' | sort -n | tail -1)   # APK dùng cùng số
           AJ=$(node -p "require('./mobile/app.json').expo.ios.buildNumber")
-          N=$(printf '%s\n' "$TF" "${TAG:-0}" | sort -n | tail -1); N=$((N + 1)); [ "$AJ" -gt "$N" ] && N=$AJ
+          N=$(printf '%s\n' "$TF" "${TAG:-0}" | sort -n | tail -1); N=$((N + 1)); if [ "$AJ" -gt "$N" ]; then N=$AJ; fi
           echo "TestFlight lớn nhất $TF, tag $TAG, app.json $AJ ⇒ build $N"
           echo "so_ios=$N" >> "$GITHUB_OUTPUT"
 
   ios:
     needs: chuan-bi
-    if: needs.chuan-bi.outputs.can == 'true' && needs.chuan-bi.outputs.chi != 'android'
+    if: needs.chuan-bi.outputs.ios == 'true'
     runs-on: macos-26   # Expo SDK 58 cần Xcode 26.4+
     timeout-minutes: 75
     outputs:
@@ -158,19 +170,15 @@ jobs:
         working-directory: mobile
         run: |
           set -o pipefail
-          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -z "$X" ] || sudo xcode-select -s "$X"; xcodebuild -version
+          xcodebuild -version   # Xcode mặc định của ảnh runner (như quyen-apple.yml) — không tự chọn bản cao nhất, có thể là beta
           BAT=$(date +%s)
           if [ '${{ needs.chuan-bi.outputs.thu }}' = true ]; then bash scripts/testflight.sh --khong-up; else bash scripts/testflight.sh; fi 2>&1 | tee "$RUNNER_TEMP/tf.log"
           ! grep -qiE 'ERROR ITMS|DUPLICATE|Failed to upload|UPLOAD FAILED' "$RUNNER_TEMP/tf.log" || { echo "::error::altool báo lỗi"; exit 1; }
           echo "ok=true" >> "$GITHUB_OUTPUT"
           echo "### iOS build ${{ needs.chuan-bi.outputs.so_ios }}: $(( ($(date +%s) - BAT) / 60 )) phút (prebuild→archive→export→${{ needs.chuan-bi.outputs.thu == 'true' && 'validate' || 'upload' }})" >> "$GITHUB_STEP_SUMMARY"
-      - name: Log build khi lỗi
+      - name: Log build khi lỗi (in ra log job — repo public, không đưa artifact)
         if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
-        with:
-          name: ios-log
-          path: mobile/build-ios/*.log
-          if-no-files-found: ignore
+        run: for f in mobile/build-ios/*.log; do [ -f "$f" ] && { echo "== $f"; grep -E 'error:|ERROR|warning: .*sign' "$f" | head -40; tail -n 40 "$f"; }; done; true
       - name: Xoá khoá
         if: always()
         run: |
@@ -179,7 +187,7 @@ jobs:
 
   android:
     needs: chuan-bi
-    if: needs.chuan-bi.outputs.can == 'true' && needs.chuan-bi.outputs.chi != 'ios'
+    if: needs.chuan-bi.outputs.apk == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -249,9 +257,12 @@ jobs:
         with:
           name: phat-meta
           path: meta/meta.json
-      - name: Tag phat-ios-${{ needs.chuan-bi.outputs.so_ios }}
-        if: needs.ios.outputs.ok == 'true' && needs.chuan-bi.outputs.thu != 'true'
+      - name: Tag mốc phát từng nền tảng (phat-ios-<build>, phat-apk-<versionCode>)
+        if: needs.chuan-bi.outputs.thu != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api -X POST repos/${{ github.repository }}/git/refs -f ref='refs/tags/phat-ios-${{ needs.chuan-bi.outputs.so_ios }}' -f sha='${{ needs.chuan-bi.outputs.sha }}'
+          tag() { gh api -X POST repos/${{ github.repository }}/git/refs -f ref="refs/tags/$1" -f sha='${{ needs.chuan-bi.outputs.sha }}' >/dev/null \
+                  && echo "tag $1" || echo "::warning::không tạo được tag $1 (đã có?)"; }
+          if [ '${{ needs.ios.outputs.ok }}' = true ]; then tag 'phat-ios-${{ needs.chuan-bi.outputs.so_ios }}'; fi
+          if [ '${{ needs.android.outputs.ok }}' = true ]; then tag 'phat-apk-${{ needs.android.outputs.code }}'; fi
