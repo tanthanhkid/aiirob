@@ -163,13 +163,11 @@ def test_nguoc_khong_khoa_thi_mat_luot(kho_tam, monkeypatch):
 
 
 def test_khong_con_duong_ghi_tien_do_ngoai_khoa():
-    """Mọi chỗ ghi tệp tiến độ trong mã chạy đi qua `kho._ghi_td` (có khoá). Ngoại lệ: noi_chuyen.py — chờ PR #259 (#248) gộp rồi
-    chuyển nốt (Refs #254)."""
+    """Mọi chỗ ghi tệp tiến độ trong mã chạy đi qua `kho._ghi_td` (có khoá), kể cả noi_chuyen.py (#254)."""
     import pathlib
     import re
     goc = pathlib.Path(kho.__file__).parent
     mau = re.compile(r"_ghi_json\(\s*(kho\.)?_p_td\(")
-    dem = {p.name: len(mau.findall(p.read_text())) for p in goc.glob("*.py")
-           if not p.name.startswith("test_") and p.name != "noi_chuyen.py"}
+    dem = {p.name: len(mau.findall(p.read_text())) for p in goc.glob("*.py") if not p.name.startswith("test_")}
     assert dem.pop("kho.py") == 1                     # chỉ thân `kho._ghi_td`
     assert not {k: v for k, v in dem.items() if v}, dem

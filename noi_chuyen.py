@@ -314,31 +314,32 @@ def _st(con: dict, sp: dict, gt: dict, ban: int, td: dict) -> dict | None:
 def _ghi_st(hv: str, ma: str, st: dict | None, them_luot: dict | None = None, nut_i: int | None = None, cong: str | None = None,
             xong: bool = False, tong_ket: dict | None = None):
     """MỘT lần đọc–ghi tiến độ: buổi nói chuyện + (lượt + Leitner) + vị trí + mã đã cộng điểm + (#249) tổng kết buổi vừa xong."""
-    d = kho.doc_td(hv, ma)
-    if st is not None and d.get("ban") != st["ban"] and (not d.get("ban") or d.get("xong")):   # luật `kho.ghi_loat`: chỉ sang bản khi chưa ghim / đã xong bản cũ
-        kho._sang_ban(d, st["ban"])                   # cất năng lực / Leitner của bản cũ như `kho.ghi_loat` (Codex P1 #25)
-        d["ban"], d["xong"], d["nut_i"] = st["ban"], False, 0
-    if them_luot:
-        d["luot"].append(them_luot)
-        kho._ap_hoc(d, them_luot["nut"], them_luot["nhan"])
-    if cong:
-        d["noi_chuyen_cong"] = ((d.get("noi_chuyen_cong") or []) + [cong])[-TOI_DA_CONG:]
-    if nut_i is not None:
-        d["nut_i"] = nut_i
-        d.pop("buoi_dang", None)                      # buổi S1–S8 cũ dựng theo nut_i cũ ⇒ bỏ, lần sau tự dựng lại
-    if xong:
-        d["xong"] = True
-    if tong_ket:
-        tong_ket["lan"] = int(d.get("lan_hoc") or 0)  # lượt học khoá (tăng khi «Học lại từ đầu»)
-        ds = ((d.get("noi_chuyen_xong") or []) + [tong_ket])[-TOI_DA_TONG_KET:]
-        for x in ds[:-NX_GIU_BAN_CHU]:                # #251 bản chữ buổi cũ chưa kịp nhận xét: bỏ (nhận xét dựng sẵn vẫn có)
-            x.pop("banChu", None)
-        d["noi_chuyen_xong"] = ds
-    if st is not None:
-        st["tin"] = st["tin"][-TOI_DA_TIN:]
-        d["noi_chuyen"] = st
-    d["sua_luc"] = kho.bay_gio()
-    kho._ghi_json(kho._p_td(hv, ma), d)
+    with kho.khoa_td(hv):                             # #254: đọc lại + ghi trong khoá con — đường khác (trang học, MCP) vừa ghi thì không bị đè
+        d = kho.doc_td(hv, ma)
+        if st is not None and d.get("ban") != st["ban"] and (not d.get("ban") or d.get("xong")):   # luật `kho.ghi_loat`: chỉ sang bản khi chưa ghim / đã xong bản cũ
+            kho._sang_ban(d, st["ban"])                   # cất năng lực / Leitner của bản cũ như `kho.ghi_loat` (Codex P1 #25)
+            d["ban"], d["xong"], d["nut_i"] = st["ban"], False, 0
+        if them_luot:
+            d["luot"].append(them_luot)
+            kho._ap_hoc(d, them_luot["nut"], them_luot["nhan"])
+        if cong:
+            d["noi_chuyen_cong"] = ((d.get("noi_chuyen_cong") or []) + [cong])[-TOI_DA_CONG:]
+        if nut_i is not None:
+            d["nut_i"] = nut_i
+            d.pop("buoi_dang", None)                      # buổi S1–S8 cũ dựng theo nut_i cũ ⇒ bỏ, lần sau tự dựng lại
+        if xong:
+            d["xong"] = True
+        if tong_ket:
+            tong_ket["lan"] = int(d.get("lan_hoc") or 0)  # lượt học khoá (tăng khi «Học lại từ đầu»)
+            ds = ((d.get("noi_chuyen_xong") or []) + [tong_ket])[-TOI_DA_TONG_KET:]
+            for x in ds[:-NX_GIU_BAN_CHU]:                # #251 bản chữ buổi cũ chưa kịp nhận xét: bỏ (nhận xét dựng sẵn vẫn có)
+                x.pop("banChu", None)
+            d["noi_chuyen_xong"] = ds
+        if st is not None:
+            st["tin"] = st["tin"][-TOI_DA_TIN:]
+            d["noi_chuyen"] = st
+        d["sua_luc"] = kho.bay_gio()
+        kho._ghi_td(hv, ma, d)
     if xong:
         kho.xoa_con_tro(hv, ma)
 
@@ -584,12 +585,12 @@ def _nghe_lai_vi(sp: dict, m: dict, hv: str, loi: str, chu_gd: str = "") -> bool
 
 def _nha_cho(hv: str, ma: str, khoa: str):
     try:
-        with _khoa_tep(hv, ma):
+        with _khoa_tep(hv, ma), kho.khoa_td(hv):      # #254
             d = kho.doc_td(hv, ma)
             st = d.get("noi_chuyen")
             if isinstance(st, dict) and (st.get("cho") or {}).get("khoa") == khoa:
                 st["cho"] = None
-                kho._ghi_json(kho._p_td(hv, ma), d)
+                kho._ghi_td(hv, ma, d)
     except Exception as e:                             # chỗ giữ tự hết hạn sau HAN_CHO
         log.warning("nhả chỗ hỏng: %s", type(e).__name__)
 
@@ -859,12 +860,12 @@ def xong_buoi(con: dict) -> dict:
 def da_xem(con: dict, so) -> dict:
     """POST …/hoc/xong-buoi {buoi}: đánh dấu đã xem tổng kết buổi `so` ⇒ trang học không tự mở màn Xong buổi lần nữa."""
     sp, _gt, _ban = _khoa_cua(con)
-    with _khoa_tep(con["id"], sp["ma"]):
+    with _khoa_tep(con["id"], sp["ma"]), kho.khoa_td(con["id"]):   # #254
         d = kho.doc_td(con["id"], sp["ma"])
         ds = d.get("noi_chuyen_xong") or []
         if ds and ds[-1].get("buoi") == so and not ds[-1].get("daXem"):
             ds[-1]["daXem"] = True
-            kho._ghi_json(kho._p_td(con["id"], sp["ma"]), d)
+            kho._ghi_td(con["id"], sp["ma"], d)
     return {"ok": True}
 
 
