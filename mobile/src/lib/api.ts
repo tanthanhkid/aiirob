@@ -32,10 +32,38 @@ export async function goi<T = any>(duong: string, body?: unknown): Promise<T> {
   return goiTho<T>(duong, body === undefined ? undefined : JSON.stringify(body), "application/json");
 }
 
+// ------------------------------------------------------------------ #275/#276 một con học nhiều khoá
+// Khoá con đang học trên màn học hiện tại (đặt bởi trang học khi vào màn). Mọi lời gọi `con/<id>/hoc*`, `con/<id>/buoi-noi*` tự kèm
+// `?khoa=<mã>`, `giong/doc` kèm `maKhoa` — các màn con (nói chuyện, xong buổi, hỏi Rob, đọc to) không phải tự truyền mã khoá.
+// Không đặt (null) ⇒ máy chủ dùng khoá học gần nhất như app bản cũ.
+const khoaDang = new Map<string, string>();
+export function datKhoaHoc(conId: string, ma: string | null | undefined) {
+  if (ma) khoaDang.set(conId, ma); else khoaDang.delete(conId);
+}
+/** Khoá `ma` vừa bị ngừng: đang nhớ đúng khoá đó thì quên (lời gọi sau dùng khoá học gần nhất, không 409 `khoa_chua_them`). */
+export function quenKhoaHoc(conId: string, ma: string) {
+  if (khoaDang.get(conId) === ma) khoaDang.delete(conId);
+}
+function kemKhoa(duong: string, body: string | Uint8Array | undefined): [string, string | Uint8Array | undefined] {
+  const m = /^con\/([^/?]+)\/(hoc|buoi-noi)(\/|\?|$)/.exec(duong);
+  if (m) {
+    const ma = khoaDang.get(m[1]);
+    if (ma && !/[?&]khoa=/.test(duong)) duong += `${duong.includes("?") ? "&" : "?"}khoa=${encodeURIComponent(ma)}`;
+  } else if (duong === "giong/doc" && typeof body === "string") {
+    try {
+      const b = JSON.parse(body);
+      const ma = b && typeof b.conId === "string" ? khoaDang.get(b.conId) : undefined;
+      if (ma && !b.maKhoa) body = JSON.stringify({ ...b, maKhoa: ma });
+    } catch { /* thân không phải JSON: gửi nguyên */ }
+  }
+  return [duong, body];
+}
+
 /** POST thân thô (vd byte ghi âm cho `giong/nghe`) — cùng token, cùng cách báo lỗi như `goi`. `body` undefined ⇒ GET.
  *  Byte gửi dạng Uint8Array, KHÔNG dạng Blob: fetch toàn cục của Expo (expo/fetch) ghi đè Content-Type bằng `blob.type`, mà Blob đọc từ
  *  file:// trên Android có type RỖNG ⇒ máy chủ nhận header rỗng (lỗi 415 APK 1.0.0-4). `han` (ms) ⇒ quá hạn thì huỷ, báo mạng chậm. */
 export async function goiTho<T = any>(duong: string, body: string | Uint8Array | undefined, loai: string, han?: number): Promise<T> {
+  [duong, body] = kemKhoa(duong, body);
   let r: Response;
   const huy = han ? new AbortController() : null;
   const hen = huy ? setTimeout(() => huy.abort(), han) : null;
@@ -74,10 +102,32 @@ export type CauHinh = {
 /** AI nhận xét tuần (chỉ Premium, máy chủ gọi AI — ai_danh_gia.py). */
 export type DanhGia = { tuan: string; vanBan: string; model: string; luc: string; luotCon: number; luotThang?: number; lamMoi?: string; moi: boolean };
 export type Khoa = { ma: string; ten: string; ngay: number; soNgay: number; daHoc: boolean; xong: boolean; lanCuoi: string };
+/** #275 một khoá con đang học: điểm thưởng của khoá + buổi hiện tại (bài nói; null với khoá khác / đã xong). */
+export type KhoaDangHoc = Khoa & { diem: number; buoi: { so: number; tong: number; chuDe: string; cauMau: string } | null };
 export type Con = {
   id: string; ten: string; lop: { ma: string; ten: string }[]; chon: string | null; hien: Khoa | null; khoa: Khoa[];
   lanCuoi: string; cauHoc: string | null; goi: unknown; diemThuong?: number;
+  /** #275 các khoá con đang học (thứ tự thêm). Máy chủ cũ không gửi ⇒ dùng `dangHocCua`. `chon` / `hien` = khoá học gần nhất. */
+  dangHoc?: KhoaDangHoc[];
 };
+/** Các khoá con đang học — máy chủ cũ (một khoá) thì suy từ `hien`. */
+export function dangHocCua(c: Con): KhoaDangHoc[] {
+  return c.dangHoc ?? (c.hien ? [{ ...c.hien, diem: 0, buoi: null }] : []);
+}
+/** Chữ tắt của khoá trên thẻ (EN, TO, TV…): phần đầu mã khoá, không có thì chữ đầu tên. */
+export function chuTat(k: { ma: string; ten: string }) {
+  const p = k.ma.split(/[-_ ]/)[0].replace(/[^0-9A-Za-z]/g, "").slice(0, 3).toUpperCase();
+  return p || k.ten.charAt(0).toUpperCase();
+}
+/** «Buổi 2/24» (bài nói) / «ngày 3/20»… — dòng tiến độ ngắn của một khoá đang học. */
+export function buoiCua(k: KhoaDangHoc) {
+  if (k.buoi) return `Buổi ${k.buoi.so}/${k.buoi.tong}`;
+  return tienDo(k);
+}
+/** Tỉ lệ tiến độ 0..1 của một khoá. */
+export function tiLe(k: Khoa) {
+  return k.soNgay ? Math.min(1, (k.xong ? k.soNgay : k.daHoc ? k.ngay : 0) / k.soNgay) : 0;
+}
 export type Toi = {
   ph: PhuHuynh; ketNoi: { daKetNoi: boolean; client: string | null }; soCon: number;
   /** Cách đăng nhập đã liên kết (google/facebook/apple) + ngày hết hạn gói App Store còn hạn (null nếu không có) — màn Xoá tài khoản. */

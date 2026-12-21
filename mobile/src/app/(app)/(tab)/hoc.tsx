@@ -1,7 +1,7 @@
 // Tab Học: "Hôm nay ai học?" — chạm tên con là vào học ngay (con/[id]/hoc). Đưa máy cho con từ đây.
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { goi, type Con } from "@/lib/api";
+import { dangHocCua, goi, type Con } from "@/lib/api";
 import { Avt, Chu, DangTai, Icon, LoiThuLai, M, Man, Nut, The, TrongRong, useTai } from "@/lib/ui";
 import { mauCon } from "./index";
 
@@ -28,7 +28,8 @@ export default function ChonConHoc() {
               <Chu kieu="b" co={20}>{c.ten}</Chu>
               {/* Lần đầu dùng: nói rõ bước tiếp (chọn khoá / buổi đầu) bằng màu nhấn, không chỉ chữ xám. */}
               {c.hien ? (
-                <Chu co={14} mau={c.lanCuoi ? M.chu3 : M.chinhDam}>{c.lanCuoi ? c.hien.ten : `${c.hien.ten} · Chạm để học buổi đầu`}</Chu>
+                <Chu co={14} mau={c.lanCuoi ? M.chu3 : M.chinhDam} dong={1}>{dangHocCua(c).length > 1 ? `Đang học ${dangHocCua(c).length} khoá · ${c.hien.ten}`
+                  : c.lanCuoi ? c.hien.ten : `${c.hien.ten} · Chạm để học buổi đầu`}</Chu>
               ) : (
                 <Chu kieu="sb" co={14} mau={M.chinhDam}>{c.khoa.length ? "Chọn khoá để bắt đầu học" : "Nhập mã lớp để có khoá học"}</Chu>
               )}
