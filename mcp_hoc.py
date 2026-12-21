@@ -30,6 +30,7 @@ Tiến độ ghi đúng kiểu bản web (`nut_i`, `luot`, năng lực, Leitner)
 import contextvars
 import difflib
 import hashlib
+import contextlib
 import json
 import os
 import pathlib
@@ -363,7 +364,11 @@ def chon_khoa(hv: str, lesson: str, gv: dict | None = None) -> tuple[dict | None
         return None, False, (f"Không có khoá nào tên hoặc mã «{lesson}». Các khoá được học ({len(ds)}): "
                              f"{loi_day.liet_ke_khoa(ds)}.")
     d = khop[0]
-    return d, kho.ghi_khoa_chon(hv, d["ma"]), f"Đã chọn khoá «{d['ten']}» ({d['ma']})."
+    try:
+        doi = kho.ghi_khoa_chon(hv, d["ma"])
+    except RuntimeError:                              # #275 kho._khoa_dh: máy khác đang thêm / ngừng khoá của người học này
+        return None, False, "Đang lưu khoá từ máy khác — thử lại sau vài giây."
+    return d, doi, f"Đã chọn khoá «{d['ten']}» ({d['ma']})."
 
 
 def _ngu_canh(lesson: str | None, cho_goi: bool = False):
@@ -1483,7 +1488,8 @@ def start_lesson(
     if lesson and not n.get("thu"):
         # Khang 17/10: học viên nói tên khoá trong chat là đã chọn khoá đó — ghi cùng bản ghi với /chon-khoa và
         # select_course, nếu không trang web vẫn hiện khoá cũ và «học tới đâu rồi?» đọc theo khoá cũ.
-        kho.ghi_khoa_chon(n["hv"], sp["ma"])
+        with contextlib.suppress(RuntimeError):      # #275 tranh khoá danh sách khoá: vẫn mở bài, chỉ chưa ghi «khoá gần nhất»
+            kho.ghi_khoa_chon(n["hv"], sp["ma"])
     khac = [SanPham(ma=d["ma"], ten=d["ten"]) for d in ds_bai(n["hv"], _gv_thu(n)) if d["ma"] != sp["ma"]][:8]
     ten_hv = _ten_that(n)
     if goi_prompt.la_goi(sp):

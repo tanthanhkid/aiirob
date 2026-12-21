@@ -129,7 +129,7 @@ def khoa_cua(hv: str):
         chon = next((m for m in [kho.doc_khoa_chon(hv), *reversed(dang)] if m in duoc), None)
         if chon:
             ma = chon
-        elif kho.co_dang_hoc(hv):                 # đã chọn khoá rồi ngừng hết ⇒ chưa có khoá (app mời chọn), không mở lại khoá đã ngừng
+        elif not dang and kho.co_dang_hoc(hv):    # đã chọn khoá rồi ngừng hết ⇒ chưa có khoá (app mời chọn), không mở lại khoá đã ngừng
             return None
         elif any(d["da_hoc"] for d in ds):
             ma = mcp_hoc.bai_mac_dinh(ds)["ma"]

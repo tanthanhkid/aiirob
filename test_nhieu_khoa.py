@@ -205,3 +205,17 @@ def test_gui_lai_tra_loi_cung_khoa_khong_cong_diem_hai_lan(ung_dung):
         tong = r1.json()["diemThuong"]["tong"]
         assert r2.status_code != 200 or r2.json()["diemThuong"]["cong"] == 0
         assert _the(c, tok, na)["diemThuong"] == tong
+
+
+def test_khoa_gan_nhat_bi_go_quyen_roi_ve_khoa_khac_da_hoc(ung_dung, monkeypatch):
+    """Khoá gần nhất không còn được học (gỡ quyền / bỏ xuất bản) mà con còn khoá khác ⇒ học khoá khác, không «chưa chọn khoá»."""
+    import mcp_hoc
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        na = _con(c, tok)
+        _them(c, tok, na, "EN-T")
+        _dung(c, tok, na, "EN-T", c.get(f"/api/m/con/{na}/hoc?khoa=EN-T", headers=_h(tok)).json()["buoc"])
+        kho.ghi_khoa_chon(na, "EN-KS")
+        goc = mcp_hoc.ds_bai
+        monkeypatch.setattr(mcp_hoc, "ds_bai", lambda hv, *a, **k: [d for d in goc(hv, *a, **k) if d["ma"] != "EN-KS"])
+        assert c.get(f"/api/m/con/{na}/hoc", headers=_h(tok)).json()["khoa"]["ma"] == "EN-T"
