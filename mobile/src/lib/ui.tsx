@@ -187,9 +187,13 @@ export function useDemLen(n: number, ms = 600) {
 }
 
 /** Thân bài 16 (UI-FOUNDATIONS #1). Line-height theo cỡ (#2): ≤16 → 1.5 (dấu tiếng Việt không bị cắt), 20 → 1.4, ≥24 → 1.25. */
-export function Chu({ children, kieu = "r", co = 16, mau = M.chu, style }: { children: ReactNode; kieu?: keyof typeof F; co?: number; mau?: string; style?: object }) {
+export function Chu({ children, kieu = "r", co = 16, mau = M.chu, style, dong }: {
+  children: ReactNode; kieu?: keyof typeof F; co?: number; mau?: string; style?: object;
+  /** Số dòng tối đa — quá thì cắt «…» (tên khoá dài trên máy 320 px, #276). */
+  dong?: number;
+}) {
   const lh = Math.round(co * (co >= 24 ? 1.25 : co >= 20 ? 1.4 : 1.5));
-  return <Text style={[{ fontFamily: F[kieu], fontSize: co, color: mau, lineHeight: lh }, style]}>{children}</Text>;
+  return <Text numberOfLines={dong} style={[{ fontFamily: F[kieu], fontSize: co, color: mau, lineHeight: lh }, style]}>{children}</Text>;
 }
 
 /** Khung một màn: tiêu đề + mascot, nội dung cuộn, kéo xuống để tải lại, nút chính dính đáy. */

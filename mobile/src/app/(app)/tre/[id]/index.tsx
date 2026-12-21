@@ -1,13 +1,15 @@
-// Hồ sơ một con: vòng ngày x/y của khoá đang học, nút «Học ngay» (trang học trong app), các buổi nói chuyện với Rob (#251), AI nhận xét tuần (Premium), các khoá đã học,
+// Hồ sơ một con: thẻ «<con> đang học N khoá» (#276 — mỗi khoá một dòng tiến độ + nút «Học», ô «+ Thêm khoá học»), các buổi nói chuyện với Rob (#251),
+// AI nhận xét tuần (Premium), các khoá đã học,
 // lớp + nhập mã lớp. Câu học để dán vào ChatGPT/Claude là tuỳ chọn phụ, gập dưới «Học cùng ChatGPT/Claude».
 import { useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { goi, LoiApi, tienDo, truoc, type BuoiNoiTom, type Con, type DanhGia } from "@/lib/api";
+import { buoiCua, dangHocCua, goi, LoiApi, tienDo, truoc, type BuoiNoiTom, type Con, type DanhGia } from "@/lib/api";
+import { DongKhoa, OThem } from "@/lib/the-khoa";
 import { khiVui } from "@/lib/ho-tro";
 import { usePhien } from "@/lib/phien";
 import { NutChep } from "@/lib/chep";
-import { BaoLoi, Chu, DangTai, Dong, LoiThuLai, M, Man, Nhan, Nhom, Nut, ONhap, The, useLam, useTai, VongDo , dauThangSau, moc, TinhTrang } from "@/lib/ui";
+import { BaoLoi, Chu, DangTai, Dong, LoiThuLai, M, Man, Nhan, Nhom, Nut, ONhap, The, useLam, useTai, dauThangSau, moc, TinhTrang } from "@/lib/ui";
 
 /** Liên kết AiiGrow (app thưởng của Ba Mẹ): dán mã «<mã gia đình>.<mã con>» lấy ở hồ sơ Con trong AiiGrow ⇒ con học đạt
  * một buổi / phần / ngày thì máy chủ tự báo AiiGrow cộng điểm thưởng (aiigrow_webhook.py). Lỗi tải thì ẩn cả mục. */
@@ -104,27 +106,31 @@ export default function HoSoCon() {
   if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} matMang={matMang} /> : <DangTai />}</Man>;
   const c = d.con.find((x) => x.id === id);
   if (!c) return <Man><BaoLoi loi="Không thấy hồ sơ này." /></Man>;
-  const h = c.hien;
-  const khac = c.khoa.filter((k) => k.daHoc && k.ma !== c.chon);
+  const dang = dangHocCua(c);
+  const xong = dang.length > 0 && dang.every((k) => k.xong);
+  const khac = c.khoa.filter((k) => k.daHoc && !dang.some((x) => x.ma === k.ma));
+  const nhanTen = [...c.lop.map((l) => l.ten), dang.length ? `Đang học ${dang.length} khoá` : ""].filter(Boolean).join(" · ");
+  const hoc = (ma: string) => router.push(`/tre/${id}/hoc?khoa=${encodeURIComponent(ma)}`);
   return (
-    <Man tai={tai} dangTai={dangTai} lv={h?.xong ? "sao" : "hoc"} canh={h?.xong ? "canh-diem" : "canh-tien-do"} tieu={c.ten} phu={c.lanCuoi ? `Học lần cuối ${truoc(c.lanCuoi)}` : "Chưa học buổi nào"}>
-      {h ? (
+    <Man tai={tai} dangTai={dangTai} lv={xong ? "sao" : "hoc"} canh={xong ? "canh-diem" : "canh-tien-do"} tieu={c.ten}
+      phu={nhanTen || (c.lanCuoi ? `Học lần cuối ${truoc(c.lanCuoi)}` : "Chưa học buổi nào")}>
+      {dang.length ? (
         <The thu={0} style={{ paddingVertical: 16, gap: 16 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-            <VongDo da={h.xong ? h.soNgay : h.daHoc ? h.ngay : 0} toi={h.soNgay || null} donVi="ngày" />
-            <View style={{ flex: 1, gap: 8 }}>
-              <Chu kieu="b" co={16}>{h.ten}</Chu>
-              <Nhan chu={tienDo(h)} loai={h.xong ? "ok" : "xam"} />
-            </View>
-          </View>
-          <Nut chu={h.xong ? "Ôn lại khoá" : "Học ngay"} ic="sach" bam={() => router.push(`/tre/${id}/hoc`)} />
+          <Nhom tieu={`${c.ten} đang học ${dang.length} khoá`} />
+          {dang.map((k) => (
+            <DongKhoa key={k.ma} k={k} phu={`${buoiCua(k)} · ${k.daHoc ? (k.buoi ? "15 phút/buổi" : "đang học") : "mới thêm"}`}
+              phai={<Nut chu={k.xong ? "Ôn" : "Học"} nhanDoc={`${c.ten} học ${k.ten}`} bam={() => hoc(k.ma)} />} />
+          ))}
+          <OThem chu="Thêm khoá học" bam={() => router.push(`/tre/${id}/khoa`)} />
         </The>
       ) : (
-        <The style={{ paddingVertical: 16 }}>
-          <Chu co={16} mau={M.chu2}>{c.khoa.length ? `${c.ten} chưa chọn khoá. Chọn một khoá để bắt đầu.` : "Chưa có khoá. Nhập mã lớp thầy cô đưa, hoặc nhắn AiiLab."}</Chu>
-        </The>
+        <>
+          <The style={{ paddingVertical: 16 }}>
+            <Chu co={16} mau={M.chu2}>{c.khoa.length ? `${c.ten} chưa chọn khoá. Chọn một khoá để bắt đầu.` : "Chưa có khoá. Nhập mã lớp thầy cô đưa, hoặc nhắn AiiLab."}</Chu>
+          </The>
+          {c.khoa.length ? <Nut chu={`Chọn khoá cho ${c.ten}`} bam={() => router.push(`/tre/${id}/khoa`)} /> : null}
+        </>
       )}
-      {c.khoa.length ? <Nut loai={h ? "vien" : "chinh"} chu={h ? "Đổi khoá" : `Chọn khoá cho ${c.ten}`} bam={() => router.push(`/tre/${id}/khoa`)} /> : null}
       <BuoiNoiChuyen id={c.id} />
       {cauHinh?.aiDanhGia ? <AiNhanXet id={c.id} ten={c.ten} /> : null}
       {khac.length ? (

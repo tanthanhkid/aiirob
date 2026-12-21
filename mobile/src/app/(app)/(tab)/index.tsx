@@ -1,4 +1,4 @@
-// Các con: mỗi con một thẻ — khoá đang học, ngày x/y, lần học gần nhất, điểm thưởng; nút chính «Học ngay» mở trang học trong app.
+// Các con: mỗi con một thẻ — khoá học gần nhất (#276: con học nhiều khoá thì thẻ hiện khoá vừa học, «Học ngay» vào đúng khoá đó), ngày x/y, lần học gần nhất, điểm thưởng; nút chính «Học ngay» mở trang học trong app.
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { goi, tienDo, truoc, type Con } from "@/lib/api";
@@ -62,7 +62,7 @@ export default function CacCon() {
                 ) : null}
               </View>
             </Pressable>
-            {h ? <Nut chu="Học ngay" nhanDoc={`${c.ten} học ngay`} ic="sach" bam={() => router.push(`/tre/${c.id}/hoc`)} /> : (
+            {h ? <Nut chu="Học ngay" nhanDoc={`${c.ten} học ngay`} ic="sach" bam={() => router.push(`/tre/${c.id}/hoc?khoa=${encodeURIComponent(h.ma)}`)} /> : (
               <Nut loai="vien" chu={c.khoa.length ? `Chọn khoá cho ${c.ten}` : `Nhập mã lớp cho ${c.ten}`} bam={() => router.push(c.khoa.length ? `/tre/${c.id}/khoa` : `/tre/${c.id}`)} />
             )}
           </The>

@@ -2,11 +2,14 @@
 // gói giáo trình (trò chuyện với Rob rồi bấm xong buổi). Máy chủ chấm (hoc_app.py, không gọi AI), đáp án không về máy.
 // Gia đình Premium: «Giao tiếp tự do» (S6) và khoá gói là trò chuyện AI ngay tại đây (`buoc.hoiThoai`, hoi_thoai.py).
 // Mascot đổi tư thế theo việc đang làm: dạy = hoc/chi, đúng = xong/sao, sai = trong-loi/nghi, chờ = cho, trống = ngu.
+// #276 một con học nhiều khoá: `?khoa=<mã>` học đúng khoá đó; không có `khoa` mà con đang học ≥ 2 khoá ⇒ Trang học «hôm nay học khoá nào?»
+// (Bàn ph-trang-hoc). Khoá của màn được nhớ ở `datKhoaHoc` ⇒ các màn con (nói chuyện, xong buổi, hỏi Rob, đọc to) tự gửi đúng khoá.
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { goi, goiTho, LoiApi, type Buoc, type BuocKienThuc, type BuocNoi, type Hoc, type HoiThoaiAi, type KetQua, type NoiChuyenBuoi } from "@/lib/api";
+import { dangHocCua, datKhoaHoc, goi, goiTho, LoiApi, tienDo, type Buoc, type BuocKienThuc, type BuocNoi, type Con, type Hoc, type HoiThoaiAi, type KetQua, type KhoaDangHoc, type NoiChuyenBuoi } from "@/lib/api";
+import { ChuTat, NhanMoi, OThem, ThanhTienDo } from "@/lib/the-khoa";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { docNgay, dungDoc, NutNghe, NutNoi, NutTuDoc, ngonNguCua, useGiongBat } from "@/lib/giong";
 import { TroChuyen } from "@/lib/tro-chuyen";
@@ -15,8 +18,70 @@ import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nhom, Nut, The, useDemL
 
 const cung = (a: Buoc | null, b: Buoc | null) => !!a && !!b && a.nodeId === b.nodeId && a.viTri === b.viTri;
 
-export default function HocNgay() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+export default function ManHoc() {
+  const { id, khoa } = useLocalSearchParams<{ id: string; khoa?: string }>();
+  return khoa ? <HocNgay id={id} khoa={khoa} /> : <TrangHoc id={id} />;
+}
+
+/** #276 Trang học (Bàn ph-trang-hoc): mỗi khoá đang học một thẻ — khoá học gần nhất viền tím + «Học tiếp», khoá khác «Học»,
+ *  khoá mới thêm có nhãn «Mới thêm». Con chỉ học một khoá (hoặc máy chủ cũ) ⇒ vào học luôn như trước. */
+function TrangHoc({ id }: { id: string }) {
+  const { d, loi, matMang, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
+  if (!d) return <Man><Stack.Screen options={{ title: "" }} />{loi ? <LoiThuLai loi={loi} tai={tai} matMang={matMang} /> : <DangTai />}</Man>;
+  const c = d.con.find((x) => x.id === id);
+  if (!c) return <Man><BaoLoi loi="Không thấy hồ sơ này." /></Man>;
+  const dang = dangHocCua(c);
+  if (dang.length < 2) return <HocNgay id={id} khoa={dang[0]?.ma} />;
+  const gan = dang.some((k) => k.ma === c.chon) ? c.chon : dang[dang.length - 1].ma;
+  return (
+    <Man tai={tai} dangTai={dangTai}>
+      <Stack.Screen options={{ title: `${c.ten} học` }} />
+      <Nhom tieu={`${c.ten} đang học ${dang.length} khoá · hôm nay học khoá nào?`} />
+      {dang.map((k, i) => <TheKhoaHoc key={k.ma} k={k} thu={i} gan={k.ma === gan} ten={c.ten}
+        bam={() => router.push(`/tre/${id}/hoc?khoa=${encodeURIComponent(k.ma)}`)} />)}
+      <OThem chu={`Thêm khóa cho ${c.ten}`} bam={() => router.push(`/tre/${id}/khoa`)} />
+      <Chu co={13} mau={M.chu3} style={{ textAlign: "center" }}>Mỗi khóa giữ tiến độ riêng — học xen kẽ thoải mái.</Chu>
+    </Man>
+  );
+}
+
+function TheKhoaHoc({ k, thu, gan, ten, bam }: { k: KhoaDangHoc; thu: number; gan: boolean; ten: string; bam: () => void }) {
+  const b = k.buoi;
+  const dong1 = b ? `Buổi ${b.so}/${b.tong}${b.chuDe ? ` · ${b.chuDe}` : ""}` : tienDo(k);
+  const [nhoTren, toDuoi] = !k.daHoc ? ["Chưa học buổi nào", `Bắt đầu ${b ? "buổi 1" : "khoá này"}`]
+    : b ? [`Buổi ${b.so} · con sẽ nói được`, b.cauMau || b.chuDe || `Buổi ${b.so}`]
+    : k.xong ? ["Đã học xong khoá", "Ôn lại khi muốn"] : ["Đang học", tienDo(k)];
+  return (
+    <The thu={thu} style={{ paddingVertical: 16, gap: 12, borderColor: gan ? M.chinh : M.vien, borderWidth: gan ? 2 : 1 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <ChuTat k={k} dam={gan} />
+        <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
+          <Chu kieu="b" co={16} dong={1}>{k.ten}</Chu>
+          <Chu co={13} mau={M.chu3} dong={1} style={{ fontVariant: ["tabular-nums"] }}>{dong1}</Chu>
+        </View>
+        {k.daHoc ? (
+          <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: M.okSoft }}>
+            <Chu kieu="sb" co={12} mau={M.ok} style={{ fontVariant: ["tabular-nums"] }}>{k.diem} điểm</Chu>
+          </View>
+        ) : <NhanMoi />}
+      </View>
+      <ThanhTienDo k={k} nhan={`Tiến độ khoá ${k.ten}`} />
+      <View style={{ height: 1, backgroundColor: M.vien }} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
+          <Chu co={13} mau={M.chu3} dong={1}>{nhoTren}</Chu>
+          <Chu kieu="b" co={15} dong={2}>{toDuoi}</Chu>
+        </View>
+        <Nut loai={gan ? "chinh" : "vien"} chu={gan ? "Học tiếp" : "Học"} nhanDoc={`${ten} học ${k.ten}`} bam={bam} />
+      </View>
+    </The>
+  );
+}
+
+function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
+  // khoá của màn này cho mọi lời gọi học (kể cả màn con mở chồng lên); vào lại màn (quay về từ khoá khác) thì đặt lại
+  datKhoaHoc(id, khoa);
+  useFocusEffect(useCallback(() => { datKhoaHoc(id, khoa); }, [id, khoa]));
   const { d, loi, matMang, tai, dangTai, setD } = useTai(() => goi<Hoc>(`con/${id}/hoc`));
   const [kq, setKq] = useState<KetQua | null>(null);
   const [ke, setKe] = useState<KetQua | null>(null);   // đã đúng / xong phần: chờ trẻ bấm Tiếp tục mới sang bước sau
@@ -346,7 +411,7 @@ function TrangBuoi({ id, ten, diem, nb, tai, dangTai, tieu, cachCu }: {
         </Chu>
         <Pressable onPress={() => router.push(`/tre/${id}/khoa`)} accessibilityRole="button" hitSlop={4}
           style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, alignSelf: "flex-start" }}>
-          <Chu kieu="sb" co={14} mau={M.chinhDam}>Đổi khoá học</Chu>
+          <Chu kieu="sb" co={14} mau={M.chinhDam}>Khoá học</Chu>
           <Icon ten="phai" mau={M.chinhDam} co={16} />
         </Pressable>
       </The>

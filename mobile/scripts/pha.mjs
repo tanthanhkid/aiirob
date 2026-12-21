@@ -1,6 +1,6 @@
 // «Cố tình phá» tự động (Premium G): chạy bản WEB EXPORT của app AiiRob (phụ huynh) trong một Chrome headless RIÊNG (hồ sơ tạm — không đụng
 // trình duyệt của ai), chặn MỌI lời gọi /api/m bằng CDP Fetch và trả dữ liệu giả theo kịch bản: mất mạng lúc mở / giữa luồng, danh
-// sách trống, hết lượt hỏi Rob, đổi khoá + Hoàn tác, thanh toán lỗi, gói hết hạn có ngày. Không gọi máy chủ thật.
+// sách trống, hết lượt hỏi Rob, nhiều khoá (thêm / ngừng), thanh toán lỗi, gói hết hạn có ngày. Không gọi máy chủ thật.
 //
 //   EXPO_PUBLIC_API=http://localhost:8091 npx expo export --platform web --output-dir <thư mục>
 //   node scripts/pha.mjs <thư mục> [đường chrome]
@@ -234,17 +234,32 @@ await kichBan("Hết lượt hỏi Rob có ngày làm mới", async () => {
   xet(await doi("Xem gói Premium"), "có Xem gói Premium");
 });
 
-await kichBan("Đổi khoá + Hoàn tác", async () => {
+await kichBan("Nhiều khoá: Trang học, thêm khoá, ngừng khoá (#276)", async () => {
+  const dh = (k, diem, buoi) => ({ ...k, diem, buoi });
+  const DA = dh(KA, 40, { so: 2, tong: 24, chuDe: "Nhận phòng", cauMau: "I have a reservation" });
+  const DB = dh({ ...KB, daHoc: false, ngay: 1 }, 0, { so: 1, tong: 4, chuDe: "Chào hỏi", cauMau: "Hello" });
+  kb["GET gia-dinh"] = { con: [{ ...con0(), dangHoc: [DA, DB] }] };
+  await di("/tre/c1/hoc");
+  xet(await doi("hôm nay học khoá nào?") && await doi("Học tiếp") && await doi("Mới thêm"), "Trang học: 2 thẻ, khoá gần nhất «Học tiếp», khoá mới «Mới thêm»");
+  kb["GET con/c1/hoc"] = { con: { id: "c1", ten: "Na" }, khoa: null, buoc: null, xongKhoa: false, hetHan: false, diemThuong: 40, giaSu: luot() };
+  await bam("Học");
+  await sleep(800);
+  xet(nhatKy.some((x) => x.m === "GET" && x.d === "con/c1/hoc"), "bấm «Học» ở khoá khác ⇒ mở trang học");
+  // Khóa của Na: ngừng (hỏi lại) + thêm; mất mạng ⇒ báo lỗi, không đổi danh sách giả
+  kb["GET gia-dinh"] = { con: [{ ...con0(), dangHoc: [DA] }] };
   await di("/tre/c1/khoa");
-  xet(await doi("Bài thử"), "màn chọn khoá");
-  kb["GET gia-dinh"] = { con: [con0("EN-T")] };
-  await bam("Bài thử");
-  xet(await doi("Đã đổi khoá của Na sang «Bài thử»"), "toast «Đã đổi khoá…»");
-  kb["GET gia-dinh"] = { con: [con0("EN-KS")] };
-  await bam("Hoàn tác");
+  xet(await doi("Na đang học · 1 khóa") && await doi("Thêm khóa khác") && await doi("Ngừng học"), "Khóa của Na: hai phần");
+  matMang = true;
+  await bam("+ Thêm");
+  xet(await doi("Mất kết nối mạng"), "mất mạng khi «+ Thêm» ⇒ báo lỗi");
+  matMang = false;
+  kb["POST con/c1/khoa/ngung"] = { ok: true, dangHoc: [] };
+  await js("window.confirm = () => true");
+  kb["GET gia-dinh"] = { con: [{ ...con0(null), dangHoc: [] }] };
+  await bam("Ngừng học");
   await sleep(1000);
-  const lenh = nhatKy.filter((x) => x.m === "POST" && x.d === "con/c1/khoa").map((x) => x.body?.ma);
-  xet(lenh[0] === "EN-T" && lenh.at(-1) === "EN-KS", `Hoàn tác về khoá cũ (gửi: ${lenh.join(" → ")})`);
+  const ng = nhatKy.filter((x) => x.m === "POST" && x.d === "con/c1/khoa/ngung").map((x) => x.body?.ma);
+  xet(ng.at(-1) === "EN-KS", `Ngừng học gửi đúng khoá (gửi: ${ng.join(", ")})`);
 });
 
 await kichBan("Thanh toán lỗi (web/Android: máy chủ chưa mở IAP)", async () => {
