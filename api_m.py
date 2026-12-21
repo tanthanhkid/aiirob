@@ -238,12 +238,16 @@ def _chon_khoa(ai: dict, id_: str, b: dict) -> dict:
         d = next((x for x in mcp_hoc.ds_bai(id_) if x["ma"] == ma), None) if ma else None
         if not d:
             raise Loi("khong_chon_duoc", f"Không có khoá nào mã «{ma}» cho con này." if ma else "Thiếu mã khoá.")
-        kho.them_khoa(id_, d["ma"], gan=False)
-        bao = f"Đã thêm khoá «{d['ten']}» ({d['ma']})."
-    else:
-        d, _doi, bao = mcp_hoc.chon_khoa(id_, ma)
-        if not d:
-            raise Loi("khong_chon_duoc", bao)
+    try:
+        if b.get("chiThem") is True:
+            kho.them_khoa(id_, d["ma"], gan=False)
+            bao = f"Đã thêm khoá «{d['ten']}» ({d['ma']})."
+        else:
+            d, _doi, bao = mcp_hoc.chon_khoa(id_, ma)
+            if not d:
+                raise Loi("khong_chon_duoc", bao)
+    except RuntimeError:                           # kho._khoa_dh: máy khác đang thêm / ngừng khoá của con này
+        raise Loi("dang_ban", "Đang lưu khoá từ máy khác — thử lại sau vài giây nhé.", 503) from None
     return {"ok": True, "bao": bao, "ma": d["ma"], "dangHoc": kho.doc_dang_hoc(id_)}
 
 
@@ -253,7 +257,10 @@ def _ngung_khoa(ai: dict, id_: str, b: dict) -> dict:
     ma = _s(b, "ma")
     if not ma:
         raise Loi("yeu_cau_sai", "Thiếu mã khoá.")
-    kho.ngung_khoa(id_, ma)
+    try:
+        kho.ngung_khoa(id_, ma)
+    except RuntimeError:                           # kho._khoa_dh: máy khác đang thêm / ngừng khoá của con này
+        raise Loi("dang_ban", "Đang lưu khoá từ máy khác — thử lại sau vài giây nhé.", 503) from None
     return {"ok": True, "dangHoc": kho.doc_dang_hoc(id_)}
 
 
@@ -267,17 +274,26 @@ def _ma_khoa_yc(req: Request, b: dict | None) -> str | None:
     return v[:80] or None
 
 
-@contextlib.contextmanager
-def _voi_khoa(id_: str, ma: str | None, hoc: bool = False):
-    """Mở đường học của con `id_` theo khoá `ma` (None = khoá học gần nhất như app bản cũ). Khoá chưa thêm cho con ⇒ 409
+def _kiem_khoa(id_: str, ma: str, hoc: bool = False) -> None:
+    """#275 (chạy trong luồng — có thể chờ khoá kho): khoá `ma` phải nằm trong danh sách đang học của con `id_`, không thì 409
     `khoa_chua_them`. `hoc` = con đang học khoá này ⇒ đặt làm khoá học gần nhất («Học tiếp»)."""
+    _con_cua(id_)                                  # con nhà khác = 404 như mọi đường, trước khi đọc danh sách khoá
+    if ma not in kho.doc_dang_hoc(id_):
+        raise Loi("khoa_chua_them", "Khoá này chưa được thêm cho con — thêm khoá trước nhé.", 409)
+    if hoc:
+        try:
+            kho.dat_khoa_gan(id_, ma)
+        except RuntimeError:                       # kho._khoa_dh: máy khác đang thêm / ngừng khoá
+            raise Loi("dang_ban", "Rob đang bận một chút, mở lại sau vài giây nhé.", 503) from None
+
+
+@contextlib.asynccontextmanager
+async def _voi_khoa(id_: str, ma: str | None, hoc: bool = False):
+    """Mở đường học của con `id_` theo khoá `ma` (None = khoá học gần nhất như app bản cũ). Contextvar đặt ở đây đi theo vào
+    `asyncio.to_thread` bên trong (to_thread chép context)."""
     import hoc_app
     if ma:
-        _con_cua(id_)                              # con nhà khác = 404 như mọi đường, trước khi đọc danh sách khoá
-        if ma not in kho.doc_dang_hoc(id_):
-            raise Loi("khoa_chua_them", "Khoá này chưa được thêm cho con — thêm khoá trước nhé.", 409)
-        if hoc:
-            kho.dat_khoa_gan(id_, ma)
+        await asyncio.to_thread(_kiem_khoa, id_, ma, hoc)
     with hoc_app.voi_khoa(ma):
         yield
 
@@ -545,7 +561,7 @@ async def _giong(req: Request, ai: dict, p: list[str]) -> JSONResponse:
             gn._kiem_bat()
             con = _con_cua(_s(b, "conId"))
             ht = _s(b, "nguon") == "hoi_thoai"
-            with _voi_khoa(con["id"], _ma_khoa_yc(req, b)):           # #275: câu của đúng khoá con đang học trên màn này
+            async with _voi_khoa(con["id"], _ma_khoa_yc(req, b)):     # #275: câu của đúng khoá con đang học trên màn này
                 chu = await asyncio.to_thread(gn.chu_cua_bai, con, _s(b, "nguon"),
                                               _s(b, "tinId" if ht or _s(b, "nguon") == "noi_chuyen" else "checkpointId"))
             r = await asyncio.to_thread(gn.doc, ai["hv"], chu, oauth.ip_cua(req), gn.CACHE_TTL_HT if ht else gn.CACHE_TTL)
@@ -623,15 +639,14 @@ async def api(req: Request):
         if p == ["con"] and post:
             return _json(_them_con(ai, await _body(req)))
         if len(p) == 3 and p[0] == "con" and post and p[2] == "khoa":
-            return _json(_chon_khoa(ai, p[1], await _body(req)))
+            return _json(await asyncio.to_thread(_chon_khoa, ai, p[1], await _body(req)))     # khoá kho (#275) chờ bằng sleep
         if p[:1] == ["con"] and p[2:] == ["khoa", "ngung"] and len(p) == 4 and post:
-            return _json(_ngung_khoa(ai, p[1], await _body(req)))
+            return _json(await asyncio.to_thread(_ngung_khoa, ai, p[1], await _body(req)))
         if len(p) == 3 and p[0] == "con" and post and p[2] == "lop":
             return _json(_vao_lop(req, ai, p[1], await _body(req)))
         if len(p) >= 3 and p[0] == "con" and p[2] in ("hoc", "buoi-noi"):
             b0 = (await _body(req)) if post else None
-            # #275 `?khoa=<mã>`: contextvar đặt ở đây đi theo vào asyncio.to_thread bên dưới (to_thread chép context)
-            with _voi_khoa(p[1], _ma_khoa_yc(req, b0), hoc=p[2] == "hoc" and (p[3:] == [] or (post and p[3:] in (["tra-loi"], ["noi-chuyen"])))):
+            async with _voi_khoa(p[1], _ma_khoa_yc(req, b0), hoc=p[2] == "hoc" and (p[3:] == [] or (post and p[3:] in (["tra-loi"], ["noi-chuyen"])))):
                 return await _duong_hoc(req, ai, p, get, post, b0)
         if len(p) == 3 and p[0] == "con" and p[2] == "danh-gia":
             return _json(await _danh_gia(ai, p[1], post and bool((await _body(req)).get("lamMoi"))))

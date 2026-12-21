@@ -522,9 +522,30 @@ def _ghi_dh(hv: str, ds: list[str], gan: str | None):
         _xoa(_p_khoa_chon(hv))
 
 
+@contextlib.contextmanager
+def _khoa_dh(hv: str):
+    """Khoá đoạn ĐỌC–SỬA–GHI danh sách khoá đang học của con `hv` (hai máy thêm / ngừng / đổi khoá cùng lúc không đè nhau).
+    Chờ bằng `time.sleep` ⇒ gọi từ luồng, không từ event loop. Bận quá lâu ⇒ RuntimeError không lộ id con."""
+    cm = luu_tru.khoa(an_toan(hv or ""), tien_to="dang-hoc:")
+    try:
+        cm.__enter__()
+    except RuntimeError:
+        raise RuntimeError("Danh sách khoá của con đang được ghi — thử lại sau vài giây") from None
+    try:
+        yield
+    finally:
+        cm.__exit__(None, None, None)
+
+
 def doc_dang_hoc(hv: str) -> list[str]:
     """Mã các khoá con đang học, theo thứ tự thêm."""
     return _doc_dh(hv)["ds"]
+
+
+def co_dang_hoc(hv: str) -> bool:
+    """Con đã có bản ghi khoá đang học (kể cả danh sách rỗng sau khi ngừng hết) hoặc bản `khoa_chon` cũ — tức là đã từng chọn khoá.
+    Chưa từng ⇒ đường học được rơi về khoá học gần nhất theo tiến độ (con học qua ChatGPT từ trước)."""
+    return bool(hv) and (_co(_p_dang_hoc(hv)) or _doc_khoa_chon_cu(hv) is not None)
 
 
 def doc_khoa_chon(hv: str) -> str | None:
@@ -536,35 +557,43 @@ def them_khoa(hv: str, ma: str, gan: bool = True) -> bool:
     """Thêm `ma` vào danh sách đang học (đã có thì giữ chỗ cũ); `gan` = đặt làm khoá học gần nhất. → True nếu có đổi."""
     if not hv or not ma:
         return False
-    d = _doc_dh(hv)
-    ds, g = list(d["ds"]), d["gan"]
-    if ma not in ds:
-        ds.append(ma)
-    if gan or not g:
-        g = ma
-    if ds == d["ds"] and g == d["gan"] and _co(_p_dang_hoc(hv)):
-        return False
-    _ghi_dh(hv, ds, g)
-    return True
+    with _khoa_dh(hv):
+        d = _doc_dh(hv)
+        ds, g = list(d["ds"]), d["gan"]
+        if ma not in ds:
+            ds.append(ma)
+        if gan or not g:
+            g = ma
+        if ds == d["ds"] and g == d["gan"] and _co(_p_dang_hoc(hv)):
+            return False
+        _ghi_dh(hv, ds, g)
+        return True
 
 
 def ngung_khoa(hv: str, ma: str) -> bool:
     """Bỏ `ma` khỏi danh sách đang học → True nếu vừa bỏ. Tiến độ GIỮ NGUYÊN (thêm lại là học tiếp)."""
-    d = _doc_dh(hv)
-    if not hv or ma not in d["ds"]:
+    if not hv or ma not in _doc_dh(hv)["ds"]:
         return False
-    ds = [m for m in d["ds"] if m != ma]
-    _ghi_dh(hv, ds, d["gan"] if d["gan"] != ma else (ds[-1] if ds else None))
-    return True
+    with _khoa_dh(hv):
+        d = _doc_dh(hv)
+        if ma not in d["ds"]:
+            return False
+        ds = [m for m in d["ds"] if m != ma]
+        _ghi_dh(hv, ds, d["gan"] if d["gan"] != ma else (ds[-1] if ds else None))
+        return True
 
 
 def dat_khoa_gan(hv: str, ma: str) -> bool:
-    """Con vừa học `ma` (phải đang trong danh sách) ⇒ đặt làm khoá học gần nhất. Không đổi thì không ghi."""
+    """Con vừa học `ma` (phải đang trong danh sách) ⇒ đặt làm khoá học gần nhất. Không đổi thì không ghi (và không lấy khoá)."""
     d = _doc_dh(hv)
     if not hv or ma not in d["ds"] or d["gan"] == ma:
         return False
-    _ghi_dh(hv, d["ds"], ma)
-    return True
+    with _khoa_dh(hv):
+        d = _doc_dh(hv)
+        if ma not in d["ds"] or d["gan"] == ma:
+            return False
+        _ghi_dh(hv, d["ds"], ma)
+        return True
 
 
 def ghi_khoa_chon(hv: str, ma: str) -> bool:

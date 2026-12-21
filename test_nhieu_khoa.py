@@ -174,3 +174,34 @@ def test_con_nha_khac_khong_dung_duoc_khoa(ung_dung):
                   c.post(f"/api/m/con/{na}/khoa", json={"ma": "EN-KS", "chiThem": True}, headers=_h(tb))):
             assert r.status_code == 404 and r.json()["error"] == "khong_thay"
         assert kho.doc_dang_hoc(na) == ["EN-T"]
+
+
+def test_ngung_het_khong_gui_khoa_thi_chua_co_khoa(ung_dung):
+    """Đã từng học khoá rồi ngừng hết: không gửi khoá (app cũ) cũng KHÔNG mở lại khoá đã ngừng — app mời chọn khoá."""
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        na = _con(c, tok)
+        _them(c, tok, na, "EN-T")
+        _dung(c, tok, na, "EN-T", c.get(f"/api/m/con/{na}/hoc?khoa=EN-T", headers=_h(tok)).json()["buoc"])
+        c.post(f"/api/m/con/{na}/khoa/ngung", json={"ma": "EN-T"}, headers=_h(tok))
+        j = c.get(f"/api/m/con/{na}/hoc", headers=_h(tok)).json()
+        assert j["khoa"] is None and j["buoc"] is None
+        r = c.post(f"/api/m/con/{na}/hoc/tra-loi", json={"traLoi": "x"}, headers=_h(tok))
+        assert r.status_code == 409 and r.json()["error"] == "chua_chon_khoa"
+
+
+def test_gui_lai_tra_loi_cung_khoa_khong_cong_diem_hai_lan(ung_dung):
+    """Ca 6: lỗi mạng ⇒ app gửi lại đúng câu trả lời của khoá đó — điểm chỉ cộng một lần."""
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        na = _con(c, tok)
+        _them(c, tok, na, "EN-T")
+        _them(c, tok, na, "EN-KS", chiThem=True)
+        b = c.get(f"/api/m/con/{na}/hoc?khoa=EN-KS", headers=_h(tok)).json()["buoc"]
+        body = {"nodeId": b["nodeId"], "traLoi": b["mauCau"]}
+        r1 = c.post(f"/api/m/con/{na}/hoc/tra-loi?khoa=EN-KS", json=body, headers=_h(tok))
+        r2 = c.post(f"/api/m/con/{na}/hoc/tra-loi?khoa=EN-KS", json=body, headers=_h(tok))
+        assert r1.status_code == 200 and r1.json()["diemThuong"]["cong"] > 0
+        tong = r1.json()["diemThuong"]["tong"]
+        assert r2.status_code != 200 or r2.json()["diemThuong"]["cong"] == 0
+        assert _the(c, tok, na)["diemThuong"] == tong

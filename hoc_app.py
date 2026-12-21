@@ -111,7 +111,7 @@ def voi_khoa(ma: str | None):
 
 def khoa_cua(hv: str):
     """→ (sp, gt, ban) của khoá con đang học, hoặc None khi chưa chọn khoá nào (app mời chọn khoá).
-    Khoá app hỏi (`voi_khoa`) đi trước; không hỏi thì khoá học gần nhất trong danh sách đang học (#275); chưa thêm khoá nào mà
+    Khoá app hỏi (`voi_khoa`) đi trước; không hỏi thì khoá học gần nhất trong danh sách đang học (#275); chưa từng chọn khoá nào mà
     đã từng học (qua ChatGPT) thì khoá học gần nhất theo tiến độ."""
     import mcp_hoc
     ds = mcp_hoc.ds_bai(hv)
@@ -129,6 +129,8 @@ def khoa_cua(hv: str):
         chon = next((m for m in [kho.doc_khoa_chon(hv), *reversed(dang)] if m in duoc), None)
         if chon:
             ma = chon
+        elif kho.co_dang_hoc(hv):                 # đã chọn khoá rồi ngừng hết ⇒ chưa có khoá (app mời chọn), không mở lại khoá đã ngừng
+            return None
         elif any(d["da_hoc"] for d in ds):
             ma = mcp_hoc.bai_mac_dinh(ds)["ma"]
         else:
