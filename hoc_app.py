@@ -14,6 +14,7 @@ Thanh: *"Đường học qua ChatGPT plugin/MCP khó bán → xây trang học n
 Lưu `diem_thuong/<con>.json` {tong, gan_day:[…]} qua `kho` (tệp JSON hoặc Redis).
 """
 import contextlib
+import contextvars
 import threading
 
 import kho
@@ -62,15 +63,25 @@ def diem_thuong(hv: str) -> int:
     return int(_doc_json(_p_diem(hv)).get("tong") or 0)
 
 
+def diem_khoa(hv: str) -> dict[str, int]:
+    """#275: điểm thưởng con đã nhận theo từng khoá (`theo_khoa`, chỉ đếm từ #275). Tổng và trần lượt vẫn theo CON."""
+    d = _doc_json(_p_diem(hv)).get("theo_khoa")
+    return {k: int(v or 0) for k, v in d.items() if isinstance(k, str)} if isinstance(d, dict) else {}
+
+
 def cong_diem(hv: str, so: int, ly_do: str) -> int:
-    """Cộng điểm thưởng → tổng mới. `so` ≤ 0 thì chỉ đọc."""
+    """Cộng điểm thưởng → tổng mới. `so` ≤ 0 thì chỉ đọc. `ly_do` = «<mã khoá>:…» ⇒ cộng cả vào điểm của khoá đó (#275)."""
     d = _doc_json(_p_diem(hv))
     tong = int(d.get("tong") or 0)
     if so <= 0:
         return tong
     tong += so
     gan = (d.get("gan_day") or []) + [{"luc": kho.bay_gio(), "so": so, "ly_do": ly_do}]
-    kho._ghi_json(_p_diem(hv), {"tong": tong, "gan_day": gan[-GAN_DAY:]})
+    tk = d.get("theo_khoa") if isinstance(d.get("theo_khoa"), dict) else {}
+    ma = ly_do.split(":", 1)[0] if ":" in ly_do else ""
+    if ma:
+        tk[ma] = int(tk.get(ma) or 0) + so
+    kho._ghi_json(_p_diem(hv), {"tong": tong, "gan_day": gan[-GAN_DAY:], "theo_khoa": tk})
     return tong
 
 
@@ -83,20 +94,45 @@ def loai_cua(sp: dict) -> str:
     return "kien_thuc" if kien_thuc.la_kien_thuc(sp) else "noi"
 
 
+# #275: khoá app hỏi trong request này (`?khoa=<mã>`), đặt bởi `api_m` sau khi kiểm mã nằm trong danh sách đang học.
+# Mọi đường học (`khoa_cua`) dùng nó thay vì khoá gần nhất — noi_chuyen / hoi_thoai / gia_su / giong_noi không phải đổi chữ ký.
+_KHOA_YC: contextvars.ContextVar = contextvars.ContextVar("khoa_yc", default=None)
+
+
+@contextlib.contextmanager
+def voi_khoa(ma: str | None):
+    """Trong khối này `khoa_cua` mở đúng khoá `ma` (None = khoá học gần nhất như cũ)."""
+    tok = _KHOA_YC.set(ma or None)
+    try:
+        yield
+    finally:
+        _KHOA_YC.reset(tok)
+
+
 def khoa_cua(hv: str):
     """→ (sp, gt, ban) của khoá con đang học, hoặc None khi chưa chọn khoá nào (app mời chọn khoá).
-    Khoá đã chọn (app/web/`select_course`) đi trước; chưa chọn mà đã từng học (qua ChatGPT) thì khoá học gần nhất."""
+    Khoá app hỏi (`voi_khoa`) đi trước; không hỏi thì khoá học gần nhất trong danh sách đang học (#275); chưa thêm khoá nào mà
+    đã từng học (qua ChatGPT) thì khoá học gần nhất theo tiến độ."""
     import mcp_hoc
     ds = mcp_hoc.ds_bai(hv)
     if not ds:
         return None
-    chon = kho.doc_khoa_chon(hv)
-    if any(d["ma"] == chon for d in ds):
-        ma = chon
-    elif any(d["da_hoc"] for d in ds):
-        ma = mcp_hoc.bai_mac_dinh(ds)["ma"]
+    yc = _KHOA_YC.get()
+    if yc:
+        if not any(d["ma"] == yc for d in ds):
+            return None
+        ma = yc
     else:
-        return None
+        duoc = {d["ma"] for d in ds}
+        dang = kho.doc_dang_hoc(hv)
+        # khoá gần nhất trước, rồi các khoá đang học khác (mới thêm trước) — khoá gần nhất bị gỡ quyền thì không rơi ra ngoài danh sách
+        chon = next((m for m in [kho.doc_khoa_chon(hv), *reversed(dang)] if m in duoc), None)
+        if chon:
+            ma = chon
+        elif any(d["da_hoc"] for d in ds):
+            ma = mcp_hoc.bai_mac_dinh(ds)["ma"]
+        else:
+            return None
     sp = kho.doc_sp(ma)
     gt, ban, _ = kho.giao_trinh_cho(hv, ma)
     if not sp or not gt or not gt.get("nut"):

@@ -468,17 +468,24 @@ def xoa_con_tro_sp(ma: str) -> int:
     return n
 
 
-# ---------------------------------------------------------------- khoá đang chọn (#153)
+# ---------------------------------------------------------------- khoá đang học (#153 → #275)
 #
-# Học viên chọn khoá ở web (`/chon-khoa`) HOẶC qua MCP `select_course` — cùng một hàm
-# (`mcp_hoc.chon_khoa`), cùng một bản ghi. `start_lesson` không tham số mở khoá này. Không phải
-# quyền: mỗi lần dùng vẫn kiểm `co_quyen` + đã xuất bản; khoá bị gỡ thì rơi về khoá học gần nhất.
+# #275 (Nghi 21/12): một con học NHIỀU khoá cùng lúc. Bản ghi `dang_hoc/<hv>.json` = {ds:[mã…] theo thứ tự thêm, gan: mã học gần
+# nhất, luc}. «Khoá đang chọn» cũ (`khoa_chon/<hv>.json`, một mã) = khoá học gần nhất: `doc_khoa_chon` / `ghi_khoa_chon` giữ tên
+# và nghĩa cho MCP `select_course`, web `/chon-khoa`, `/phu-huynh` và app bản cũ — chọn khoá giờ là THÊM khoá + đặt làm gần nhất,
+# không bỏ khoá khác. Di trú lười: con chưa có `dang_hoc` mà có `khoa_chon` ⇒ `ds = [khoa_chon]` (đọc không ghi).
+# Tệp `khoa_chon` vẫn ghi theo khoá gần nhất để bản máy chủ cũ (quay lui) đọc đúng.
+# Không phải quyền: mỗi lần dùng vẫn kiểm `co_quyen` + đã xuất bản; khoá bị gỡ thì rơi về khoá học gần nhất.
 
 def _p_khoa_chon(hv: str) -> pathlib.Path:
     return DU_LIEU / "khoa_chon" / f"{an_toan(hv)}.json"
 
 
-def doc_khoa_chon(hv: str) -> str | None:
+def _p_dang_hoc(hv: str) -> pathlib.Path:
+    return DU_LIEU / "dang_hoc" / f"{an_toan(hv)}.json"
+
+
+def _doc_khoa_chon_cu(hv: str) -> str | None:
     p = _p_khoa_chon(hv)
     try:
         return json.loads(_doc(p)).get("ma") if hv and _co(p) else None
@@ -486,14 +493,88 @@ def doc_khoa_chon(hv: str) -> str | None:
         return None
 
 
+def _doc_dh(hv: str) -> dict:
+    """{ds, gan} đã chuẩn hoá (di trú lười từ `khoa_chon`)."""
+    if not hv:
+        return {"ds": [], "gan": None}
+    p = _p_dang_hoc(hv)
+    try:
+        d = json.loads(_doc(p)) if _co(p) else None
+    except Exception:
+        d = None
+    if not isinstance(d, dict):
+        cu = _doc_khoa_chon_cu(hv)
+        return {"ds": [cu] if cu else [], "gan": cu}
+    ds = []
+    for m in d.get("ds") or []:
+        if isinstance(m, str) and m and m not in ds:
+            ds.append(m)
+    gan = d.get("gan") if d.get("gan") in ds else (ds[-1] if ds else None)
+    return {"ds": ds, "gan": gan}
+
+
+def _ghi_dh(hv: str, ds: list[str], gan: str | None):
+    _ghi_json(_p_dang_hoc(hv), {"ds": ds, "gan": gan, "luc": bay_gio()})
+    if gan:                                         # bản máy chủ cũ (quay lui) vẫn đọc đúng khoá gần nhất
+        if _doc_khoa_chon_cu(hv) != gan:
+            _ghi_json(_p_khoa_chon(hv), {"ma": gan, "luc": bay_gio()})
+    else:
+        _xoa(_p_khoa_chon(hv))
+
+
+def doc_dang_hoc(hv: str) -> list[str]:
+    """Mã các khoá con đang học, theo thứ tự thêm."""
+    return _doc_dh(hv)["ds"]
+
+
+def doc_khoa_chon(hv: str) -> str | None:
+    """Khoá học gần nhất trong danh sách đang học (None khi chưa có khoá nào)."""
+    return _doc_dh(hv)["gan"]
+
+
+def them_khoa(hv: str, ma: str, gan: bool = True) -> bool:
+    """Thêm `ma` vào danh sách đang học (đã có thì giữ chỗ cũ); `gan` = đặt làm khoá học gần nhất. → True nếu có đổi."""
+    if not hv or not ma:
+        return False
+    d = _doc_dh(hv)
+    ds, g = list(d["ds"]), d["gan"]
+    if ma not in ds:
+        ds.append(ma)
+    if gan or not g:
+        g = ma
+    if ds == d["ds"] and g == d["gan"] and _co(_p_dang_hoc(hv)):
+        return False
+    _ghi_dh(hv, ds, g)
+    return True
+
+
+def ngung_khoa(hv: str, ma: str) -> bool:
+    """Bỏ `ma` khỏi danh sách đang học → True nếu vừa bỏ. Tiến độ GIỮ NGUYÊN (thêm lại là học tiếp)."""
+    d = _doc_dh(hv)
+    if not hv or ma not in d["ds"]:
+        return False
+    ds = [m for m in d["ds"] if m != ma]
+    _ghi_dh(hv, ds, d["gan"] if d["gan"] != ma else (ds[-1] if ds else None))
+    return True
+
+
+def dat_khoa_gan(hv: str, ma: str) -> bool:
+    """Con vừa học `ma` (phải đang trong danh sách) ⇒ đặt làm khoá học gần nhất. Không đổi thì không ghi."""
+    d = _doc_dh(hv)
+    if not hv or ma not in d["ds"] or d["gan"] == ma:
+        return False
+    _ghi_dh(hv, d["ds"], ma)
+    return True
+
+
 def ghi_khoa_chon(hv: str, ma: str) -> bool:
-    """→ True nếu vừa đổi. Chọn lại đúng khoá đang chọn thì không ghi (ghi trùng an toàn)."""
+    """Chọn khoá (MCP `select_course`, web, app bản cũ) = THÊM vào danh sách đang học + đặt làm khoá gần nhất (#275).
+    → True nếu vừa đổi. Chọn lại đúng khoá gần nhất thì không ghi (ghi trùng an toàn)."""
     if not hv or not ma:
         return False
     if doc_khoa_chon(hv) == ma:
         return False
-    _ghi_json(_p_khoa_chon(hv), {"ma": ma, "luc": bay_gio()})
-    return True
+    return them_khoa(hv, ma, gan=True)
 
 
 # ---------------------------------------------------------------- bài xếp loại đang làm (#153)
@@ -1252,7 +1333,7 @@ KIEM_CHU = True
 _AI: contextvars.ContextVar = contextvars.ContextVar("kho_ai", default=None)
 
 # Thư mục mà tên tệp bắt đầu bằng ID người học (`<hv>.json` hoặc `<hv>__<khoá>.json`).
-THU_MUC_NGUOI_HOC = ("tien_do", "con_tro", "khoa_chon", "xep_loai", "quyen", "tt_goi", "hoi_thoai")
+THU_MUC_NGUOI_HOC = ("tien_do", "con_tro", "khoa_chon", "dang_hoc", "xep_loai", "quyen", "tt_goi", "hoi_thoai")
 
 
 class KhongThay(ValueError):
@@ -1433,7 +1514,7 @@ def chuyen_hv() -> list[dict]:
 # thư mục này, xoá người học test cũng xoá đúng các thư mục này.
 
 # Học trong app (20/10): điểm thưởng (hoc_app) và lịch sử hỏi gia sư Rob (gia_su) cũng là dữ liệu của con — xoá/chuyển cùng.
-DL_THEO_HV = ("khoa_chon", "xep_loai", "quyen", "tt_goi", "diem_thuong")          # <thư mục>/<id>.json
+DL_THEO_HV = ("khoa_chon", "dang_hoc", "xep_loai", "quyen", "tt_goi", "diem_thuong")          # <thư mục>/<id>.json
 # AI nhận xét tuần (ai_dg, theo con) + lượt AI / lượt và log token gia sư (ai_luot, gia_su_luot, gia_su_log, theo chủ tài khoản):
 # cũng là dữ liệu của gia đình — xoá tài khoản phải xoá (21/10, rà 5.1.1(v)).
 DL_THEO_HV_BAI = ("tien_do", "con_tro", "gia_su_hoi", "hoi_thoai", "ai_dg", "ai_luot", "gia_su_luot", "gia_su_log")   # <thư mục>/<id>__<…>.json

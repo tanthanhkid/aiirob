@@ -869,6 +869,34 @@ def da_xem(con: dict, so) -> dict:
     return {"ok": True}
 
 
+def tom_buoi_khoa(con: dict, ma: str) -> dict | None:
+    """#275 thẻ khoá trên Trang học / Hồ sơ con, CHỈ ĐỌC: buổi hiện tại của bài nói `ma` → {so, tong, chuDe, cauMau} («Buổi 2 · con sẽ
+    nói được …»). Khoá không phải bài nói / khuôn có sẵn / đã xong / lỗi đọc ⇒ None (thẻ chỉ hiện ngày x/y)."""
+    try:
+        import hoc_app
+        import mcp_hoc
+        sp = kho.doc_sp(ma)
+        if not sp or hoc_app.loai_cua(sp) != "noi":
+            return None
+        gt, ban, _ = kho.giao_trinh_cho(con["id"], ma)
+        if not gt or not gt.get("nut") or khuon_buoi.co_khuon_san(gt):
+            return None
+        td = kho.doc_td(con["id"], ma)
+        if td.get("xong") and (td.get("ban") or 0) == (ban or 0):
+            return None
+        ds = khuon_buoi.chia_buoi(gt)
+        i0, _ = mcp_hoc._vi_tri(td, ban, len(gt["nut"]))
+        k = khuon_buoi.buoi_cua(gt, max(0, i0))
+        cau = gt["nut"][ds[k][0]].get("muc_tieu")
+        return {"so": k + 1, "tong": len(ds), "chuDe": _chu_de(gt, k),
+                "cauMau": dien(cau, loi_day.ten_goi(con.get("ten") or "")) if isinstance(cau, str) else ""}
+    except (luu_tru.LoiLuu, OSError):                   # kho lỗi ⇒ 503 như mọi đường, không giả vờ «không có buổi»
+        raise
+    except Exception:                                   # thẻ phụ: không để một khoá hỏng làm hỏng cả GET gia-dinh
+        log.warning("tom_buoi_khoa lỗi", exc_info=True)
+        return None
+
+
 def cho_trang_hoc(con: dict, k) -> dict:
     """Phần nói chuyện của GET …/hoc (#249), CHỈ ĐỌC: buổi hiện tại (đúng danh sách mục tiêu màn nói chuyện sẽ chốt — cùng `_st`, mục
     đã xong có `xong`), buổi sau, và `xongBuoiMoi` khi có tổng kết chưa xem (app tự mở màn Xong buổi một lần)."""

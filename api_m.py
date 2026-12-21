@@ -10,6 +10,7 @@ Máy chủ gọi AI ở HAI chỗ (đổi luật «chỉ MCP» — Thanh 20/10/2
 học của app (`gia_su.py`, giới hạn lượt theo gói, thiếu khoá thì giả lập). Chấm điểm khi học trong app KHÔNG gọi AI (`hoc_app.py`).
 """
 import asyncio
+import contextlib
 import json
 import logging
 
@@ -101,13 +102,30 @@ def _khoa(d: dict) -> dict:
             "daHoc": bool(d.get("da_hoc")), "xong": bool(d.get("xong")), "lanCuoi": d.get("lan_cuoi") or ""}
 
 
+def _dang_hoc(con: dict, ds: list[dict]) -> list[dict]:
+    """#275: các khoá con đang học (thứ tự thêm) — KHOA + điểm thưởng của khoá + buổi hiện tại (bài nói: chủ đề, câu con sẽ nói được).
+    Khoá trong danh sách mà con không còn được học (gỡ quyền / bỏ xuất bản) thì không hiện."""
+    import hoc_app
+    import noi_chuyen
+    theo = {d["ma"]: d for d in ds}
+    diem = hoc_app.diem_khoa(con["id"])
+    out = []
+    for ma in kho.doc_dang_hoc(con["id"]):
+        d = theo.get(ma)
+        if d:
+            out.append({**_khoa(d), "diem": diem.get(ma, 0), "buoi": noi_chuyen.tom_buoi_khoa(con, ma)})
+    return out
+
+
 def _the_con(con: dict, c_tt: dict | None) -> dict:
     import trang_phu_huynh as tph
     x = tph.tien_do_con(con)
     hien = _khoa(x["hien"]) if x["hien"] else None
     return {"id": con["id"], "ten": con["ten"],
             "lop": [{"ma": l["ma"], "ten": l["ten"]} for l in (kho.doc_lop(m) for m in con.get("lop") or []) if l],
+            # `chon` / `hien` = khoá học gần nhất (app bản cũ chỉ biết một khoá); `dangHoc` = mọi khoá đang học (#275)
             "chon": x["chon"], "hien": hien, "khoa": [_khoa(d) for d in x["ds"]], "lanCuoi": x["lan_cuoi"],
+            "dangHoc": _dang_hoc(con, x["ds"]),
             "cauHoc": tph.cau_hoc(con["ten"], x["hien"]["ten"]) if x["hien"] else None,
             "goi": _goi_con(con["id"], c_tt), "diemThuong": _diem(con["id"])}
 
@@ -211,12 +229,57 @@ def _them_con(ai: dict, b: dict) -> dict:
 
 
 def _chon_khoa(ai: dict, id_: str, b: dict) -> dict:
+    """#275: THÊM khoá vào danh sách đang học (đã có thì thôi). Mặc định cũng đặt làm khoá học gần nhất — app bản cũ gọi đường
+    này để «đổi khoá» và chỉ đọc `chon` / `hien`; app mới gửi `chiThem: true` để giữ nguyên khoá «Học tiếp»."""
     import mcp_hoc
     _con_cua(id_, ghi=True)
-    d, _doi, bao = mcp_hoc.chon_khoa(id_, _s(b, "ma"))
-    if not d:
-        raise Loi("khong_chon_duoc", bao)
-    return {"ok": True, "bao": bao}
+    ma = _s(b, "ma")
+    if b.get("chiThem") is True:
+        d = next((x for x in mcp_hoc.ds_bai(id_) if x["ma"] == ma), None) if ma else None
+        if not d:
+            raise Loi("khong_chon_duoc", f"Không có khoá nào mã «{ma}» cho con này." if ma else "Thiếu mã khoá.")
+        kho.them_khoa(id_, d["ma"], gan=False)
+        bao = f"Đã thêm khoá «{d['ten']}» ({d['ma']})."
+    else:
+        d, _doi, bao = mcp_hoc.chon_khoa(id_, ma)
+        if not d:
+            raise Loi("khong_chon_duoc", bao)
+    return {"ok": True, "bao": bao, "ma": d["ma"], "dangHoc": kho.doc_dang_hoc(id_)}
+
+
+def _ngung_khoa(ai: dict, id_: str, b: dict) -> dict:
+    """#275: bỏ khoá khỏi danh sách đang học. Tiến độ GIỮ NGUYÊN — thêm lại là học tiếp. Khoá không có trong danh sách = không lỗi."""
+    _con_cua(id_, ghi=True)
+    ma = _s(b, "ma")
+    if not ma:
+        raise Loi("yeu_cau_sai", "Thiếu mã khoá.")
+    kho.ngung_khoa(id_, ma)
+    return {"ok": True, "dangHoc": kho.doc_dang_hoc(id_)}
+
+
+def _ma_khoa_yc(req: Request, b: dict | None) -> str | None:
+    """#275: khoá app muốn học — `?khoa=<mã>` (mọi đường học), hoặc `maKhoa` trong thân POST. (Thân `khoa` là khoá chống gửi lại
+    của `tra-loi` / `hoi-thoai` / `noi-chuyen` từ trước — KHÔNG phải mã khoá học.)"""
+    v = req.query_params.get("khoa")
+    if not v and b:
+        v = _s(b, "maKhoa")
+    v = (v or "").strip()
+    return v[:80] or None
+
+
+@contextlib.contextmanager
+def _voi_khoa(id_: str, ma: str | None, hoc: bool = False):
+    """Mở đường học của con `id_` theo khoá `ma` (None = khoá học gần nhất như app bản cũ). Khoá chưa thêm cho con ⇒ 409
+    `khoa_chua_them`. `hoc` = con đang học khoá này ⇒ đặt làm khoá học gần nhất («Học tiếp»)."""
+    import hoc_app
+    if ma:
+        _con_cua(id_)                              # con nhà khác = 404 như mọi đường, trước khi đọc danh sách khoá
+        if ma not in kho.doc_dang_hoc(id_):
+            raise Loi("khoa_chua_them", "Khoá này chưa được thêm cho con — thêm khoá trước nhé.", 409)
+        if hoc:
+            kho.dat_khoa_gan(id_, ma)
+    with hoc_app.voi_khoa(ma):
+        yield
 
 
 async def _danh_gia(ai: dict, id_: str, lam_moi: bool) -> dict:
@@ -482,8 +545,9 @@ async def _giong(req: Request, ai: dict, p: list[str]) -> JSONResponse:
             gn._kiem_bat()
             con = _con_cua(_s(b, "conId"))
             ht = _s(b, "nguon") == "hoi_thoai"
-            chu = await asyncio.to_thread(gn.chu_cua_bai, con, _s(b, "nguon"),
-                                          _s(b, "tinId" if ht or _s(b, "nguon") == "noi_chuyen" else "checkpointId"))
+            with _voi_khoa(con["id"], _ma_khoa_yc(req, b)):           # #275: câu của đúng khoá con đang học trên màn này
+                chu = await asyncio.to_thread(gn.chu_cua_bai, con, _s(b, "nguon"),
+                                              _s(b, "tinId" if ht or _s(b, "nguon") == "noi_chuyen" else "checkpointId"))
             r = await asyncio.to_thread(gn.doc, ai["hv"], chu, oauth.ip_cua(req), gn.CACHE_TTL_HT if ht else gn.CACHE_TTL)
             return _json({"url": f"{oauth.goc()}/api/m/giong/am/{r['hash']}.mp3", "cache": r["cache"]})
         if p == ["giong", "nghe"] and req.method == "POST":
@@ -560,26 +624,15 @@ async def api(req: Request):
             return _json(_them_con(ai, await _body(req)))
         if len(p) == 3 and p[0] == "con" and post and p[2] == "khoa":
             return _json(_chon_khoa(ai, p[1], await _body(req)))
+        if p[:1] == ["con"] and p[2:] == ["khoa", "ngung"] and len(p) == 4 and post:
+            return _json(_ngung_khoa(ai, p[1], await _body(req)))
         if len(p) == 3 and p[0] == "con" and post and p[2] == "lop":
             return _json(_vao_lop(req, ai, p[1], await _body(req)))
-        if len(p) >= 3 and p[0] == "con" and p[2] == "hoc":
-            if len(p) == 3 and get:
-                return _json(await asyncio.to_thread(_hoc, ai, p[1]))     # có thể chờ khoá tiến độ (#254) ⇒ không chặn event loop
-            if p[3:] == ["tra-loi"] and post:
-                # sync (kho + webhook AiiGrow khi xong buổi/phần) ⇒ thread, không chặn event loop (PR #224)
-                return _json(await asyncio.to_thread(_hoc_tra_loi, ai, p[1], await _body(req)))
-            if p[3:] == ["hoi-thoai"] and post:
-                return _json(await asyncio.to_thread(_hoc_hoi_thoai, ai, p[1], await _body(req)))
-            if p[3:] == ["noi-chuyen"] and (get or post):
-                return _json(await asyncio.to_thread(_hoc_noi_chuyen, ai, p[1], (await _body(req)) if post else None))
-            if p[3:] == ["xong-buoi"] and (get or post):
-                return _json(await asyncio.to_thread(_hoc_xong_buoi, ai, p[1], (await _body(req)) if post else None))
-            if p[3:] == ["hoi"] and post:
-                return _json(await _hoc_hoi(ai, p[1], await _body(req)))
-            if p[3:] == ["hoi"] and get:
-                return _json(_hoc_lich_su(ai, p[1]))
-        if len(p) in (3, 4) and p[0] == "con" and p[2] == "buoi-noi" and get:   # #251 Rob nhận xét buổi cho Ba Mẹ
-            return _json(await asyncio.to_thread(_buoi_noi, ai, p[1], p[3] if len(p) == 4 else None))
+        if len(p) >= 3 and p[0] == "con" and p[2] in ("hoc", "buoi-noi"):
+            b0 = (await _body(req)) if post else None
+            # #275 `?khoa=<mã>`: contextvar đặt ở đây đi theo vào asyncio.to_thread bên dưới (to_thread chép context)
+            with _voi_khoa(p[1], _ma_khoa_yc(req, b0), hoc=p[2] == "hoc" and (p[3:] == [] or (post and p[3:] in (["tra-loi"], ["noi-chuyen"])))):
+                return await _duong_hoc(req, ai, p, get, post, b0)
         if len(p) == 3 and p[0] == "con" and p[2] == "danh-gia":
             return _json(await _danh_gia(ai, p[1], post and bool((await _body(req)).get("lamMoi"))))
         if len(p) == 3 and p[0] == "con" and p[2] == "aiigrow":      # liên kết AiiGrow (aiigrow_webhook.py)
@@ -614,6 +667,28 @@ async def api(req: Request):
     except (luu_tru.LoiLuu, OSError):                  # Redis/đĩa lỗi (master #213 điểm 2: OSError từng ra 500) ⇒ 503 để thử lại
         return _json({"error": "kho_loi", "message": "Kho dữ liệu tạm lỗi. Thử lại sau ít phút."}, 503)
 
+
+async def _duong_hoc(req: Request, ai: dict, p: list[str], get: bool, post: bool, b: dict | None):
+    """`con/:id/hoc*` và `con/:id/buoi-noi*` — đã ở trong `_voi_khoa` (#275)."""
+    if p[2] == "hoc":
+        if len(p) == 3 and get:
+            return _json(await asyncio.to_thread(_hoc, ai, p[1]))     # có thể chờ khoá tiến độ (#254) ⇒ không chặn event loop
+        if p[3:] == ["tra-loi"] and post:
+            # sync (kho + webhook AiiGrow khi xong buổi/phần) ⇒ thread, không chặn event loop (PR #224)
+            return _json(await asyncio.to_thread(_hoc_tra_loi, ai, p[1], b))
+        if p[3:] == ["hoi-thoai"] and post:
+            return _json(await asyncio.to_thread(_hoc_hoi_thoai, ai, p[1], b))
+        if p[3:] == ["noi-chuyen"] and (get or post):
+            return _json(await asyncio.to_thread(_hoc_noi_chuyen, ai, p[1], b))
+        if p[3:] == ["xong-buoi"] and (get or post):
+            return _json(await asyncio.to_thread(_hoc_xong_buoi, ai, p[1], b))
+        if p[3:] == ["hoi"] and post:
+            return _json(await _hoc_hoi(ai, p[1], b))
+        if p[3:] == ["hoi"] and get:
+            return _json(_hoc_lich_su(ai, p[1]))
+    elif len(p) in (3, 4) and get:                  # #251 Rob nhận xét buổi cho Ba Mẹ
+        return _json(await asyncio.to_thread(_buoi_noi, ai, p[1], p[3] if len(p) == 4 else None))
+    raise Loi("khong_co_duong", "Không có đường này", 404)
 
 # ---------------------------------------------------------------- liên kết AiiGrow (app thưởng của Ba Mẹ)
 
