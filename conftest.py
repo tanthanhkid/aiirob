@@ -18,3 +18,5 @@ def _kho_ai_sach():
         kho._AI.reset(tok)
     except ValueError:
         kho._AI.set(None)
+
+os.environ.setdefault("GIAO_VIEN_SOAT", "0")            # #318: L1 giả của các bộ test chỉ đáp câu giảng; lượt soát thử riêng ở test_giao_vien.py

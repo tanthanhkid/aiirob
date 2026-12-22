@@ -169,7 +169,7 @@ def test_hoi_tieng_viet_goi_l1_an_ten_luat_tre_em_va_tran_ngay(ung_dung, monkeyp
         a = _App(c)
         a.noi("Hello Rob")
         r = a.noi("Rob ơi Na muốn hỏi mẹ tiếng Anh nói sao?").json()
-        assert r["ket"] == "hoi_rob" and r["robNoi"]["chu"] == "Mẹ là mom đó."      # #318: không nối cứng «Now you try»
+        assert r["ket"] == "hoi_rob" and r["robNoi"]["chu"] == "Mẹ là mom đó. Bạn thử nói lại câu mẫu xem nào."      # #318: không nối cứng «Now you try», chỉ thêm lời mời khi L1 quên mời
         assert r["noiChuyen"]["luotHoi"] == {"con": 1, "tran": 2}
         he, tin = goi[0]
         assert "dưới 10 tuổi" in he and "LUẬT AN TOÀN" in he and "Na" not in json.dumps(tin, ensure_ascii=False) and "This is my mom." in he

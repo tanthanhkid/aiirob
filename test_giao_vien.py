@@ -39,7 +39,7 @@ def _tra(noi, loai="hop_le", cho="bai"):
 def _l1(monkeypatch, *tra):
     goi, ds = [], list(tra)
 
-    def f(he, tin, schema=None, ten_schema="luot", han=None):
+    def f(he, tin, schema=None, ten_schema="luot", han=None, nghi=None, nhiet=None):
         goi.append((he, json.loads(tin)))
         x = ds.pop(0) if len(ds) > 1 else ds[0]
         if isinstance(x, Exception):
@@ -92,6 +92,102 @@ def test_cho_doc_va_cat_cau_tu_nhan_dung():
     assert GV._loc(kq, nc, "mom", "gan_dung", 0)["noi"] == "Mom nghĩa là mẹ, con nói lại cả câu nhé."
     with pytest.raises(H._SaiDang):
         GV._loc({**kq, "noi": "Đúng rồi con ơi, giỏi quá!"}, nc, "mom", "chua_cham", 0)
+
+
+def test_hoi_xac_nhan_thi_duoc_noi_dung_roi():
+    noi, so, tn = GV.nc_noi(MOM, "", "", "en", XH, True), _nc_so(), _nc_tn()
+    kq = {"loai": "hop_le", "noi": "Đúng rồi, mom là mẹ đó. Con nói cả câu nhé.", "cho": "bai"}
+    assert GV._loc(kq, noi, "mom là mẹ phải không", "chua_cham", 0)["noi"].startswith("Đúng rồi")
+    assert GV.hoi_xac_nhan(so, "gộp lại là phép cộng đúng không")
+    assert not GV.hoi_xac_nhan(so, "mười hai đúng không") and not GV.hoi_xac_nhan(tn, "quả cam phải không") and not GV.hoi_xac_nhan(noi, "con nói đúng rồi nha")
+
+
+def test_cong_chan_chu_lac_va_phep_tinh_map_mo():
+    noi, so = GV.nc_noi(MOM, "", "", "en", XH, True), _nc_so()
+    ja = {**noi, "ng": "ja", "cau": "おはようございます。"}
+    for nc, loi_rob in ((noi, "Không sao, mình thử together nha, con nói Mom đi."), (ja, "Con thử nói おはよう rồi はじめます nhé."),
+                        (so, "Con lấy 64 chia cho 1,6 nhân 1,6 xem được mấy nhé.")):
+        with pytest.raises(H._SaiDang):
+            GV._loc({"loai": "hop_le", "noi": loi_rob, "cho": "bai"}, nc, "con chịu", "chua_cham", 0)
+    assert GV._loc({"loai": "hop_le", "noi": "Con thử nói riêng おはよう trước nhé.", "cho": "bai"}, ja, "khó", "chua_cham", 0)
+    with pytest.raises(H._SaiDang):
+        GV._loc({"loai": "hop_le", "noi": "Con gần đúng rồi, con thử lại nhé.", "cho": "bai"}, noi, "dog", "chua_dung", 1)
+
+
+def test_meo_phan_tram_sai_va_dau_hai_cham():
+    nc = {**_nc_so(), "de": "Để dành 20 phần trăm của 15.000.000 đ là bao nhiêu?"}
+    assert GV.meo_sai("Con lấy 15.000.000 chia cho 5 rồi nhân 2 xem.", nc) and GV.meo_sai("20 phần trăm là chia đôi rồi chia đôi nữa.", nc)
+    assert GV.meo_sai("Hai mươi phần trăm nghĩa là chia đôi số đó.", nc) and not GV.meo_sai("50 phần trăm nghĩa là chia đôi số đó.", nc)
+    assert not GV.meo_sai("Con lấy 15.000.000 chia cho 100 rồi nhân 20 xem.", nc)
+    assert GV.cho_doc("đếm tiếp từ 7: 8, 9, 10") == "đếm tiếp từ 7: 8, 9, 10" and GV.cho_doc("64 : 2") == "64 chia 2" == GV.cho_doc("64:2")
+
+
+def test_l1_treo_thi_goi_lai(monkeypatch):
+    goi = []
+
+    def l1(*a, **k):
+        goi.append(1)
+        if len(goi) == 1:
+            raise GV.httpx.ReadTimeout("treo")
+        return '{"loai":"hop_le","noi":"Mom là mẹ đó, con thử nói Mom nhé.","cho":"bai"}'
+    monkeypatch.setattr(H, "_goi_l1", l1)
+    assert GV.hoi(GV.nc_noi(MOM, "", "", "en", XH, True), "mom là gì", [])["loai"] == "hop_le" and len(goi) == 2
+
+
+def test_soat_kien_thuc(monkeypatch):
+    monkeypatch.setenv("GIAO_VIEN_SOAT", "1")
+    goi, dat = [], [False, True]
+
+    def l1(he, tin, schema=None, ten="", **k):
+        goi.append((ten, tin))
+        if ten == "soat":
+            return json.dumps({"loi": "nghĩa của mom sai", "dat": dat.pop(0)})
+        return '{"loai":"hop_le","noi":"Mom là mẹ đó, con thử nói Mom nhé.","cho":"bai"}'
+    monkeypatch.setattr(H, "_goi_l1", l1)
+    nc = GV.nc_noi(MOM, "", "", "en", XH, True)
+    assert GV.hoi(nc, "mom là gì", [])["loai"] == "hop_le"
+    assert [g[0] for g in goi] == ["giang", "soat", "giang", "soat"] and "nghĩa của mom sai" in goi[2][1]
+
+    def hong(*a, **k):
+        raise GV.httpx.ReadTimeout("chậm")
+    monkeypatch.setattr(H, "_goi_l1", hong)
+    assert GV.soat(nc, "x", "y", 0, 9) == ""               # soát không được thì vẫn dùng câu đã qua cổng bằng mã
+
+
+def test_lo_so_sanh_va_bo_dung_cau_lo():
+    nc = {**_nc_tn(), "lua_chon": {"A": "Một phần hai", "B": "Một phần tư"}, "dap_an": ["Một phần hai"], "ma_dap_an": ["A"]}
+    assert GV.lo_dap_an("Vậy một phần hai to hơn một phần tư.", nc, "con không biết", 0)
+    assert not GV.lo_dap_an("Một phần hai với một phần tư, phần nào to hơn?", nc, "con không biết", 0)
+    kq = GV._loc({"loai": "hop_le", "cho": "bai", "noi": "Con tưởng tượng cùng một cái bánh chia cho 2 người và 4 người nhé. Vậy một phần hai to hơn một phần tư."}, nc, "khó", "chua_cham", 0)
+    assert "to hơn" not in kq["noi"] and kq["noi"].endswith("xem nào.")
+
+
+def test_dem_sai_cho_bat_dau_va_vi_du_huyet_ap():
+    nc = {**_nc_so(), "de": "Có 7 viên bi, thêm 5 viên nữa, có tất cả mấy viên?", "dap_an": ["12"]}
+    with pytest.raises(H._SaiDang):
+        GV._loc({"loai": "hop_le", "noi": "Con bắt đầu từ 8 rồi đếm thêm 5 cái nữa nhé.", "cho": "bai"}, nc, "khó", "chua_cham", 0)
+    assert GV._loc({"loai": "hop_le", "noi": "Con bắt đầu từ 7 rồi đếm thêm 5 cái nữa nhé.", "cho": "bai"}, nc, "khó", "chua_cham", 0)
+    ha = {**_nc_tn(), "de": "Huyết áp 142/88 mmHg thuộc nhóm nào?"}
+    assert GV._loc({"loai": "hop_le", "noi": "Ví dụ 120/80 thì 120 là tâm thu. Con thử lại nhé.", "cho": "bai"}, ha, "là gì", "chua_cham", 0)
+    with pytest.raises(H._SaiDang):
+        GV._loc({"loai": "hop_le", "noi": "Con xem 142/80 thuộc nhóm nào nhé?", "cho": "bai"}, ha, "là gì", "chua_cham", 0)
+    assert GV.cho_doc("1 mmol/L ≈ 18 mg/dL") == "1 mmol/L khoảng 18 mg/dL"
+
+
+def test_cau_cuoi_luon_moi_con_lam():
+    kq = GV._loc({"loai": "hop_le", "noi": "Lãi đơn là lãi chỉ tính trên tiền gốc thôi.", "cho": "bai"}, _nc_so(), "lãi đơn là gì", "chua_cham", 0)
+    assert kq["noi"].endswith("Con thử trả lời câu của bài xem nào.") and len(kq["noi"]) <= GV.TOI_DA_NOI
+
+
+def test_cat_khong_cat_giua_so():
+    assert H._cat("Năm đầu được lãi rồi. Con thử nhân 10.000.000 với số kia xem", 40) == "Năm đầu được lãi rồi."
+
+
+def test_phep_tinh_sai():
+    for s in ("6 cộng 6 bằng 13.", "Lấy 64 chia 2,56 là 26 nhé", "15.000.000 nhân 2 bằng 3.000.000"):
+        assert GV.phep_tinh_sai(s), s
+    for s in ("6 cộng 6 bằng 12, con cộng tiếp nhé", "2 cộng 2 cộng 2 được 6 cái", "1,6 nhân 1,6 bằng 2,56", "60 chia cho 1,6 nhân 1,6", "2 cộng 3 nhân 4 là 14", "Có 7 viên, thêm 5"):
+        assert not GV.phep_tinh_sai(s), s
 
 
 def test_lac_de_luon_keo_ve_cau_mau_va_noi_dung_cam():
