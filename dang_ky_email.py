@@ -63,9 +63,12 @@ def _gui_thu(den: str, tieu_de: str, chu: str, trang: str):
     m["Auto-Submitted"] = "auto-generated"
     m.set_content(chu)
     m.add_alternative(trang, subtype="html")
+    tls = ssl.create_default_context()
+    tls.check_hostname = True                              # ghi rõ (vốn là mặc định): phải đúng chứng chỉ của máy chủ thư mới gửi mật khẩu
+    tls.verify_mode = ssl.CERT_REQUIRED
     try:
         with _SMTP(host, int(os.environ.get("SMTP_PORT") or 587), timeout=10) as s:
-            s.starttls(context=ssl.create_default_context())
+            s.starttls(context=tls)
             s.login(user, mk)
             s.send_message(m, to_addrs=[den])
             ma, loi = s.tra_loi
