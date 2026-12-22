@@ -45,7 +45,7 @@ def _l1(monkeypatch, *tra):
     """Mỗi lần gọi lấy một phần tử (hết thì lặp phần tử cuối); Exception thì ném."""
     goi, ds = [], list(tra) or [kq()]
 
-    def f(he, tin):
+    def f(he, tin, **k):
         goi.append((he, json.loads(tin)))
         x = ds.pop(0) if len(ds) > 1 else ds[0]
         if callable(x):
@@ -197,7 +197,7 @@ def test_bam_dup_trong_luc_cho_thi_409_va_cho_qua_han_thi_mo_lai(ung_dung, monke
         trong = []
 
         def dang_cho():                            # câu thứ hai tới khi câu đầu còn chờ L1
-            monkeypatch.setattr(H, "_goi_l1", lambda he, tin: kq())
+            monkeypatch.setattr(H, "_goi_l1", lambda he, tin, **k: kq())
             trong.append(a.noi("Second sentence here."))
             return kq()
         _l1(monkeypatch, dang_cho)
@@ -214,7 +214,7 @@ def test_bam_dup_trong_luc_cho_thi_409_va_cho_qua_han_thi_mo_lai(ung_dung, monke
         assert a.noi("I like my job.").json()["hoiThoai"]["dat"] == 2
 
 
-@pytest.mark.parametrize("loi,so_goi", [(httpx.ReadTimeout("chậm"), 1), (httpx.ConnectError("đứt"), 2), ("không phải json", 2), ('{"loai": "la"}', 2),
+@pytest.mark.parametrize("loi,so_goi", [(httpx.ReadTimeout("chậm"), 2), (httpx.ConnectError("đứt"), 2), ("không phải json", 2), ('{"loai": "la"}', 2),
                                         (kq(noi=""), 2), (kq(noi="Call me at 0912 345 678"), 2), (kq(nghia="Bạn làm 具体 gì?"), 2)])
 def test_l1_hong_thi_bao_ro_khong_mat_gi_va_di_tiep_duoc(ung_dung, monkeypatch, loi, so_goi):
     goi = _l1(monkeypatch, loi)

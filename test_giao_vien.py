@@ -242,6 +242,24 @@ def test_cong_bat_cau_day_sai_vong_13():
         GV._loc({"loai": "hop_le", "noi": "Lost là lost, tức là đã mất. Con thử nói lại nhé.", "cho": "bai"}, mat, "khó", "chua_cham", 0)
 
 
+def test_cong_bat_cau_day_sai_vong_14():
+    so, lk = _nc_so(), lambda n, nc, loi="khó", ket="chua_cham": GV._loc({"loai": "hop_le", "noi": n, "cho": "bai"}, nc, loi, ket, 0)["noi"]
+    for n in ("Con khong sao dau, minh dem lai tu dau roi con thu lam nhe.", "Đo sau khi nhịn ăn đủ lâu để cơ thể dùng hết đường trong máu. Con thử nghĩ xem mấy giờ?"):
+        with pytest.raises(H._SaiDang):
+            lk(n, so)
+    assert lk("Con nhớ 9 rồi, tốt lắm! Nhưng mà con thử gộp hai nhóm bi lại rồi đếm hết xem sao?", so, "chín", "chua_dung").startswith("Chưa đúng rồi con. ")
+    assert "xuống 6 nấc thử" in lk("Con có 15 cái kẹo cho bạn 6 cái. Con đếm ngược từ 15 xuống 6 thử coi.", so)
+    ly = lk("Để so sánh công bằng giữa người cao và người thấp. Nếu chỉ chia cho chiều cao thì người cao luôn có số nhỏ hơn. Con thử tính bước đầu xem sao?", so, "sao phải bình phương chiều cao")
+    assert ly.startswith("Người ta quy ước như vậy") and "công bằng" not in ly and "Con thử tính" in ly
+    ha = {**_nc_tn(), "de": "Huyết áp 142/88 thuộc nhóm nào?", "lua_chon": {"a": "Bình thường cao", "b": "Tăng huyết áp độ 1"}, "dap_an": ["Tăng huyết áp độ 1"], "ma_dap_an": ["b"]}
+    assert GV.lo_dap_an("Ở đây 142 thuộc độ 1, còn 88 thuộc bình thường cao, vậy nhóm cao hơn là nhóm nào?", ha, "rồi lấy cái nào", 0)
+    assert not GV.lo_dap_an("Con xem 142 nằm trong khoảng nào của bảng nhé?", ha, "rồi lấy cái nào", 0)
+    khoe = GV.nc_noi("I'm fine.", "Con khoẻ.", "", "en", XH, True)
+    with pytest.raises(H._SaiDang):
+        lk("I'm là con ổn, fine là khỏe. Con thử nói I'm fine đi nào.", khoe)
+    assert lk("Câu này nghĩa là con khoẻ. Con thử nói theo Rob nhé.", khoe, "câu này nghĩa là gì")
+
+
 def test_cong_qua_dap_an():
     nc = {**_nc_so(), "de": "Gửi 10.000.000 đ, lãi kép 6 phần trăm một năm, sau 2 năm có bao nhiêu?", "dap_an": ["11236000"], "sai_so": 1000}
     assert GV.cong_qua("Con lấy 10.636.000 cộng thêm 636.000 thôi.", nc)

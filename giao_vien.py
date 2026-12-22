@@ -343,8 +343,8 @@ def lo_dap_an(noi: str, nc: dict, loi: str, so_sai: int) -> bool:
         if any(re.search(rf" (?:đáp án|chọn|câu|ý|phương án)(?: đúng)?(?: là)? {re.escape(m.lower())} ", n) for m in nc["ma_dap_an"]):
             return True
         duoi = [" ".join(c(x).split()[-2:]) for x in nc["dap_an"] if len(c(x).split()) > 3]      # «độ 1» của «Tăng huyết áp độ 1»
-        if any(re.search(rf" (?:cao hơn|đáp án|kết quả|cuối cùng)(?: ở đây| đúng)? (?:là|thuộc)(?: nhóm)? {re.escape(d)} ", n) for d in duoi):
-            return True
+        if any(re.search(rf" (?:cao hơn|đáp án|kết quả|cuối cùng)(?: ở đây| đúng)? (?:là|thuộc)(?: nhóm)? {re.escape(d)} ", n) or (d not in c(loi) and re.search(rf" \d+ (?:là |nằm |rơi )?(?:thuộc|ở|vào|trong)(?: nhóm)? {re.escape(d)} ", n)) for d in duoi):
+            return True                                       # «142 thuộc độ 1»: xếp số của đề vào đúng nhóm đáp án là việc của người học
         if any(len(c(x).split()) > 1 and re.search(rf" {re.escape(c(x).strip())} (?:mới |thì |là |sẽ )+(?:là )?(?:phù hợp|đúng|hợp lý|tốt nhất|an toàn nhất)(?! (?:không|hay|chưa)) ", n) for x in nc["dap_an"]):
             return True
         nhac = [x for x in nc["lua_chon"].values() if c(x).strip() and c(x) in n]
@@ -492,7 +492,7 @@ def bo_bia_nghia(noi: str, nc: dict, loi: str) -> str:
     """Máy nghe nhầm («thao eo là cái chi» = towel) mà L1 giảng luôn nghĩa của tiếng nghe nhầm ⇒ bỏ câu đó, giữ phần kéo về câu mẫu."""
     m = re.match(r"\s*(.{2,30}?) (?:nghĩa )?là (?:cái )?(?:gì|chi|di|sao|răng)(?!\w)", loi, re.I)
     c = ca_tinh.chuan
-    if not m or f" {c(m[1])} " in f" {c(_chu_bai(nc))} ":
+    if not m or f" {c(m[1])} " in f" {c(_chu_bai(nc))} " or re.search(r"(?:^|\s)(?:câu|chữ|từ|cái|bài)?\s*(?:này|đó|kia|ấy|nó)$", m[1], re.I):      # «câu này nghĩa là gì» là hỏi thật
         return noi
     con = " ".join(x for x in re.split(r"(?<=[.!?])\s+", noi) if not re.match(rf"(?:à,? |ừ,? )?{re.escape(m[1])} (?:nghĩa )?(?:là|có nghĩa)(?!\w)", x, re.I))
     if con != noi and len(con) < 40:
@@ -506,6 +506,21 @@ _CHINH_NO = re.compile(r"chia (?:cho )?(?:\()?(chiều cao|\d+(?:[.,]\d+)?)(?:\)
 def ro_binh_phuong(noi: str) -> str:
     """«cân nặng chia cho chiều cao nhân chính nó», «64 chia 1,6 nhân 1,6» nghe ra hai cách tính ⇒ «chia cho bình phương …»."""
     return _CHINH_NO.sub(lambda m: f"chia cho bình phương {'chiều cao' if m[1].lower() == 'chiều cao' else 'của ' + m[1]}", noi)
+
+
+_HOI_LY_DO = re.compile(r"(?<!\w)(?:sao|vì sao|tại sao)(?!\w).*(?:bình phương|công thức|quy tắc|quy ước|bảng riêng|nhân với|chia cho|chia thành)", re.I)
+
+
+def bo_bia_ly_do(noi: str, nc: dict, loi: str) -> str:
+    """Con hỏi vì sao công thức lại thế mà bài không nói lý do: L1 hay bịa («để so sánh công bằng, người cao luôn có số nhỏ hơn») ⇒ thay bằng câu nói thật."""
+    if nc["loai"] != "kien_thuc" or not _HOI_LY_DO.search(loi):
+        return noi
+    bai = _chu_bai(nc).lower()
+    cau = re.split(r"(?<=[.!?])\s+", noi)
+    bia = [c for c in cau if re.search(r"(?<!\w)(?:vì|để so|để cho|nếu chỉ|nếu không|nhờ|công bằng|chính xác hơn)(?!\w)", c, re.I) and not re.search(r"(?<!\w)thử(?!\w)", c) and ca_tinh.chuan(c) not in ca_tinh.chuan(bai)]
+    if not bia:
+        return noi
+    return " ".join(["Người ta quy ước như vậy, mình cứ theo cách trong bài là được.", *[c for c in cau if c not in bia and "quy ước" not in c]])
 
 
 def chi_thang_khoang(noi: str, nc: dict) -> bool:
@@ -539,6 +554,9 @@ _CUT_DAU = re.compile(r"(?:Đó|Cách này|Số này|Số đó|Kết quả đó|
 
 def bo_khen_gan(noi: str, hv: str) -> str:
     """Máy chủ chấm sai mà L1 mở lời «Con tính gần đúng rồi, nhưng…» ⇒ đổi vế đó thành «Chưa đúng rồi con.», giữ phần giảng."""
+    khen = re.match(r"[^.!?]{0,60}(?:giỏi|tốt|hay|tuyệt|khá) (?:lắm|quá|thật)(?: rồi| đó| luôn)*(?: con| em)?[.!]\s*", noi, re.I)
+    if khen and len(noi) - khen.end() >= 30:               # «Con nhớ 20 rồi, tốt lắm!» khi câu trả lời sai: con tưởng mình đúng
+        return f"Chưa đúng rồi {hv}. {ca_tinh.hoa(re.sub(r'^(?:Nhưng mà|Nhưng) (?:mà )?', '', noi[khen.end():]))}"
     m = re.match(r"[^.!?,]{0,40}gần (?:đúng|được|rồi)[^.!?,]{0,12}[.!?,]\s*(?:nhưng(?: mà)? )?", noi, re.I)
     return f"Chưa đúng rồi {hv}. {ca_tinh.hoa(noi[m.end():])}" if m and len(noi) - m.end() >= 30 else noi
 
@@ -573,13 +591,21 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
     if chi_thang_khoang(noi, nc) and not duoc_noi_dap_an(so_sai):
         raise hoi_thoai._SaiDang("lộ đáp án: đừng tự xếp số của đề vào khoảng rồi gọi tên nhóm, hỏi người học số đó nằm ở đâu")
     noi = re.sub(r"(?<=\d) n (?=lần(?!\w))", " ", noi)
+    noi = re.sub(r"(đếm (?:lùi|ngược)(?: lại)? từ (?:số )?\d+ xuống \d+)(?=[ .,?!](?!nấc|lần|số|cái|bước|viên|đơn vị))", r"\1 nấc", noi)      # «đếm ngược từ 15 xuống 6» là đếm tới số 6
+    if nc["lang"] == "vi" and nc["loai"] == "kien_thuc" and len(noi.split()) >= 8 and len(re.findall(r"[à-ỹđ]", noi.lower())) * 4 < len(noi.split()):
+        raise hoi_thoai._SaiDang("thiếu dấu tiếng Việt")
+    if re.search(r"(?:dùng|tiêu|đốt) hết đường", noi) and "hết đường" not in _chu_bai(nc):
+        raise hoi_thoai._SaiDang("tự kể cơ chế trong cơ thể mà bài không có")
+    noi = bo_bia_ly_do(noi, nc, loi)
     if phep_tinh_sai(noi) or meo_sai(noi, nc) or chia_nhan_sai(noi, nc) or cong_qua(noi, nc):
         raise hoi_thoai._SaiDang("tính sai: kiểm lại phép tính, không chắc thì đừng nêu kết quả")
     noi = viet_hoa_chen(noi, nc, loi)
     if nc["loai"] == "noi":
         noi = bo_bia_nghia(noi, nc, loi)
-        if "tuổi" in (nc["nghia"] or ""):                  # I am six: «con là số 6» là sai nghĩa
+        if "tuổi" in f"{nc['nghia']} {noi}":                  # I am six: «con là số 6» là sai nghĩa
             noi = re.sub(r"(?<!\w)([Cc]on|[Ee]m|[Tt]ôi|[Mm]ình) là số (\d+)(?! tuổi)(?!\w)", r"\1 \2 tuổi", noi)
+        if re.search(r"I'm (?:nghĩa |tức )?là (?:con |em )?(?:ổn|khoẻ|khỏe)", noi, re.I):
+            raise hoi_thoai._SaiDang("sai nghĩa: I'm là I am, tức «con là»; fine mới là khoẻ")
         if _TU_LAP.search(noi):
             raise hoi_thoai._SaiDang("giảng nghĩa một chữ bằng chính chữ đó: nói nghĩa tiếng Việt của nó")
         if ket_cham == "gan_dung" and bao_thieu_sai(noi, nc, loi):

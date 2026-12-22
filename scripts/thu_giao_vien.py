@@ -170,7 +170,7 @@ def _luot(nc: dict, ca: dict, loi: str, ls: list[dict], bi: int, cu: dict) -> di
             return {"loai": kq["loai"], "noi": kq["noi"], "du_phong": False}
         for _ in (1, 2):
             try:
-                kq = M._loc(nc, M._doc_kq(M._goi_l1(he, M._tin_gui(nc, st, TEN, loi, False))), loi, he, TEN)
+                kq = M._loc(nc, M._doc_kq((M._goi_l1 if cu else M._goi_hoi_thoai)(he, M._tin_gui(nc, st, TEN, loi, False))), loi, he, TEN)
                 return {"loai": kq["loai"], "noi": kq["noi"], "du_phong": False}
             except httpx.TimeoutException:
                 break

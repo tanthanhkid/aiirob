@@ -366,6 +366,9 @@ def _tin_gui(nc: dict, st: dict, ten: str, loi: str, bat_dau: bool) -> str:
 
 # ---------------------------------------------------------------- gọi L1 (test monkeypatch hàm này — không gọi mạng)
 
+HAN_NGHI, HAN_GAP = 14.0, 8.0         # giây: lượt có suy nghĩ, rồi lượt gấp không suy nghĩ
+
+
 def _goi_l1(he: str, tin: str, schema: dict | None = None, ten_schema: str = "luot", han: float | None = None, nghi: bool | None = None, nhiet: float | None = None) -> str:
     """→ chữ L1 trả về. Ném httpx.HTTPError / _SaiDang. `schema` khác dạng lượt nói (#251 nhận xét buổi cho Ba Mẹ dùng dạng riêng).
     `han` = trần giây riêng của người gọi (vẫn không vượt `HOI_THOAI_TIMEOUT`); `nghi` = bật / tắt suy nghĩ, None = theo cấu hình chung; `nhiet` = temperature, None = mặc định của L1."""
@@ -388,6 +391,14 @@ def _goi_l1(he: str, tin: str, schema: dict | None = None, ten_schema: str = "lu
     if not isinstance(chu, str):
         raise _SaiDang("thiếu nội dung")
     return chu
+
+
+def _goi_hoi_thoai(he: str, tin: str) -> str:
+    """Một lượt hội thoại S6: có suy nghĩ trước (câu chữa lỗi kỹ hơn), quá `HAN_NGHI` giây thì hỏi lại không suy nghĩ — đo 22/12: 4 / 22 lượt quá 20 giây, con chờ rồi không có câu nào."""
+    try:
+        return _goi_l1(he, tin, han=HAN_NGHI)
+    except httpx.TimeoutException:
+        return _goi_l1(he, tin, han=HAN_GAP, nghi=False)
 
 
 def _cat(s, n: int) -> str:
@@ -561,7 +572,7 @@ def noi(chu_gd: str, con: dict, body: dict) -> dict:
             kq = loi_nguy(nc, loi, he)
         for lan in (1, 2) if kq is None else ():
             try:
-                chu = _goi_l1(he, tin)
+                chu = _goi_hoi_thoai(he, tin)
                 tinh_tien = True
                 kq = _loc(nc, _doc_kq(chu), loi, he, ten)
                 break
