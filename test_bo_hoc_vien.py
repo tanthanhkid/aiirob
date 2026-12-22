@@ -175,7 +175,7 @@ def test_dang_ky_trong_luong_chatgpt_roi_them_con(ung_dung):
             cid = (await dang_ky(c)).json()["client_id"]
             ver, chal = pkce()
             q = _q(cid, chal)
-            r = await c.post("/authorize", data={**q, "buoc": "dang_ky", "ten": "Chị Hoa", "dinh_danh": "hoa@aiilab.vn",
+            r = await c.post("/authorize", data={**q, "buoc": "dang_ky", "ten": "Chị Hoa", "dinh_danh": "0912 345 678",
                                                  "mat_khau": "matkhau1"}, follow_redirects=False)
             assert r.status_code == 302 and r.headers["location"].startswith(RU) and "dulich_hv" in r.headers["set-cookie"]
             tham = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))
@@ -187,9 +187,9 @@ def test_dang_ky_trong_luong_chatgpt_roi_them_con(ung_dung):
             _sc(await tool(c, tok, "add_learner", {"name": "Na, Bin"}))
             sc = _sc(await tool(c, tok, "choose_learner"))
             assert sc["tinh_trang"] == "chon" and [x["ten"] for x in sc["con"]] == ["Na", "Bin"]
-            r = await c.post("/authorize", data={**q, "buoc": "dang_ky", "ten": "Trùng", "dinh_danh": "HOA@aiilab.vn",
+            r = await c.post("/authorize", data={**q, "buoc": "dang_ky", "ten": "Trùng", "dinh_danh": "+84912345678",
                                                  "mat_khau": "matkhau2"})
-            assert r.status_code == 400 and "đã có tài khoản" in r.text and 'value="HOA@aiilab.vn"' in r.text
+            assert r.status_code == 400 and "đã có tài khoản" in r.text and 'value="+84912345678"' in r.text
     chay(f())
 
 

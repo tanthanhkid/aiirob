@@ -135,8 +135,10 @@ def _form_ma(y: dict, loi: str = "", ma: str = "") -> str:
 
 def form_dang_ky(action: str, an: str = "", loi: str = "", giu: dict | None = None) -> str:
     """Phụ huynh tự ĐĂNG KÝ: tên + email hoặc SĐT + mật khẩu (Thanh 18/10 tối). Dùng ở màn ChatGPT/Claude (/authorize) và
-    web /dang-nhap. Chưa có OTP (xem `kho.can_otp`)."""
+    web /dang-nhap. SĐT: một bước. Email: gửi mã 6 số rồi hiện `_form_ma_email` (`giu["cho_ma"]`, #310)."""
     giu = giu or {}
+    if giu.get("cho_ma"):
+        return _form_ma_email(action, an, loi, giu)
     sai = "loi-dk" if loi else ""
     l = loi.lower()
     nhay = "dk_ten" if "tên" in l else "dk_mk" if "mật khẩu" in l else "dk_dd"
@@ -154,6 +156,25 @@ def form_dang_ky(action: str, an: str = "", loi: str = "", giu: dict | None = No
                 'autocomplete="current-password"', 'autocomplete="new-password" minlength="6"')
             + '<button type="submit" data-cho="Đang tạo tài khoản…">Tạo tài khoản phụ huynh</button>'
             '<p class="ghi">Tài khoản dành cho phụ huynh/người lớn. Con từ 13 tuổi học bằng hồ sơ trong tài khoản này.</p></form>')
+
+
+def _form_ma_email(action: str, an: str, loi: str, giu: dict) -> str:
+    """Bước 2 đăng ký bằng email: mã 6 số trong thư + mật khẩu (không điền lại mật khẩu đã gõ ở bước 1 vào HTML)."""
+    sai = "loi-dk" if loi else ""
+    nhay = "dk_mk" if "mật khẩu" in loi.lower() else "dk_ma"
+    an += (f'<input type="hidden" name="buoc" value="dang_ky"><input type="hidden" name="ten" value="{_e(giu.get("ten"))}">'
+           f'<input type="hidden" name="dinh_danh" value="{_e(giu.get("dinh_danh"))}">')
+    return (f'<form method="post" action="{action}">{an}' + _bao(loi, "loi-dk")
+            + f'<p class="phu" role="status">AiiRob đã gửi thư tới <b>{_e(giu.get("dinh_danh"))}</b>. Nhập mã 6 số trong thư để tạo tài khoản. '
+            'Không thấy thư thì xem mục Thư rác.</p>'
+            '<label for="dk_ma">Mã xác nhận</label>'
+            '<input id="dk_ma" class="o ma" name="ma_xn" type="text" required maxlength="6" pattern="[0-9]{6}" inputmode="numeric" '
+            f'autocomplete="one-time-code" placeholder="6 chữ số"{_o("dk_ma", sai, nhay)}>'
+            '<label for="dk_mk">Nhập lại mật khẩu (từ 6 ký tự)</label>'
+            + o_mat_khau("dk_mk", "mat_khau", _o("dk_mk", sai, nhay)).replace(
+                'autocomplete="current-password"', 'autocomplete="new-password" minlength="6"')
+            + '<button type="submit" data-cho="Đang tạo tài khoản…">Tạo tài khoản phụ huynh</button></form>'
+            f'<form method="post" action="{action}">{an}<button type="submit" class="nut-phu" data-cho="Đang gửi…">Gửi lại mã</button></form>')
 
 
 def _form_tk(y: dict, ten_dn: str = "", loi: str = "") -> str:

@@ -24,9 +24,13 @@ def _thach(v: str) -> str:
 
 
 def _dk(c, ten="Chị An", dn="an@gmail.com"):
-    r = c.post("/api/m/dang-ky", json={"ten": ten, "dinhDanh": dn, "mk": MK})
-    assert r.status_code == 200, r.text
-    return r.json()
+    """Tài khoản có sẵn + phiên app. Email dựng thẳng trong kho (chưa xác minh, như tài khoản cũ): API chỉ tạo email qua mã (#310)."""
+    if "@" not in dn:
+        r = c.post("/api/m/dang-ky", json={"ten": ten, "dinhDanh": dn, "mk": MK})
+        assert r.status_code == 200, r.text
+        return r.json()
+    import api_m
+    return api_m._phien(kho.doc_tk(kho.dang_ky_ph(ten, dn, MK)["ten_dang_nhap"]), True)
 
 
 def _h(tok):

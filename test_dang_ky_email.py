@@ -159,7 +159,7 @@ def test_gioi_han_theo_email_va_ip(thu):
 
 
 def test_email_da_co_tai_khoan_api_tra_y_het(thu):
-    cu = _dk(thu)                                            # đường đăng ký cũ (app bản cũ) vẫn chạy
+    cu = _dk(thu)                                            # tài khoản cũ chưa xác minh vẫn đăng nhập được
     truoc = kho.doc_tk("an@gmail.com")
     a, b = _gui(thu, "an@gmail.com"), _gui(thu, "moi@gmail.com")
     assert (a.status_code, a.json()) == (b.status_code, b.json()) and a.status_code == 200
@@ -212,3 +212,76 @@ def test_email_sai_dang(thu, e):
 def test_log_khong_co_email_va_ma(thu, caplog):
     _gui(thu)
     assert "250" in caplog.text and EMAIL not in caplog.text and _ma() not in caplog.text
+
+
+# ---------------------------------------------------------------- #310: không còn đường tạo tài khoản email mà không qua mã
+
+def _cu(c, dd, mk=MK, ten="A"):
+    return c.post("/api/m/dang-ky", json={"ten": ten, "dinhDanh": dd, "mk": mk})
+
+
+def test_duong_cu_tu_choi_moi_email_cung_mot_cau(thu):
+    _dk(thu, dn=EMAIL)
+    truoc = kho.ds_tk()
+    ds = [_cu(thu, EMAIL), _cu(thu, "  LAN@gmail.com"), _cu(thu, "moi@gmail.com"), _cu(thu, "sai@dang"), _cu(thu, "moi@gmail.com", mk="1"),
+          _cu(thu, "moi@gmail.com", ten="")]
+    assert {(r.status_code, r.text) for r in ds} == {(400, ds[0].text)} and ds[0].json()["error"] == "can_ma_xac_nhan"
+    assert "cập nhật" in ds[0].json()["message"] and kho.ds_tk() == truoc and not SmtpGia.thu
+
+
+def test_duong_cu_sdt_van_chay_va_trung_thi_bi_dem(thu):
+    assert _cu(thu, "0912 345 678").json()["ph"]["tenDangNhap"] == "0912345678"
+    for _ in range(oauth.DK_TOI_DA_IP - 1):
+        r = _cu(thu, "+84912345678")
+        assert r.status_code == 400 and r.json()["error"] == "dang_ky_loi" and "Không đăng ký được" in r.json()["message"]
+    assert _cu(thu, "0912345678").status_code == 429          # dò số cũng ăn trần theo IP
+
+
+def _web(c, **f):
+    return c.post("/phu-huynh", data={"buoc": "dang_ky", "ten": "Chị Lan", "dinh_danh": EMAIL, **f}, follow_redirects=False)
+
+
+def test_web_email_phai_qua_ma(thu):
+    r = _web(thu, mat_khau=MK)
+    assert r.status_code == 200 and 'name="ma_xn"' in r.text and MK not in r.text and "set-cookie" not in r.headers
+    assert kho.doc_tk(EMAIL) is None
+    ma = _ma()
+    r = _web(thu, mat_khau=MK, ma_xn=_khac(ma))
+    assert r.status_code == 400 and "Mã chưa đúng" in r.text and 'name="ma_xn"' in r.text and kho.doc_tk(EMAIL) is None
+    r = _web(thu, mat_khau=MK, ma_xn=ma)
+    assert r.status_code == 303 and "dulich_hv" in r.headers["set-cookie"]
+    tk = kho.doc_tk(EMAIL)
+    assert tk["email_xac_minh"] is True and kho.ten_hv(tk["hv"]) == "Chị Lan" and kho.dang_nhap_tk(EMAIL, MK)
+
+
+def test_web_email_da_co_va_chua_co_tra_y_het(thu):
+    _dk(thu, dn=EMAIL)
+    a, b = _web(thu, mat_khau=MK), _web(thu, mat_khau=MK, dinh_danh="moi@gmail.com")
+    assert a.status_code == b.status_code == 200 and a.text.replace(EMAIL, "moi@gmail.com") == b.text
+
+
+def test_web_gui_lai_som_va_nhap_loi(thu):
+    assert _web(thu, mat_khau="123").status_code == 400 and not SmtpGia.thu
+    _web(thu, mat_khau=MK)
+    r = _web(thu)                                             # nút «Gửi lại mã» trong 45 giây: vẫn ở bước nhập mã
+    assert r.status_code == 400 and "Vừa gửi mã" in r.text and 'name="ma_xn"' in r.text and len(SmtpGia.thu) == 1
+    r = _web(thu, mat_khau="123", ma_xn=_ma())
+    assert r.status_code == 400 and "ít nhất 6 ký tự" in r.text and 'name="ma_xn"' in r.text
+    assert _web(thu, mat_khau=MK, ma_xn=_ma()).status_code == 303
+
+
+def test_authorize_email_phai_qua_ma(thu):
+    import asyncio
+
+    import test_chatgpt as tc
+    cid = asyncio.run(_client_id(tc, thu.app))
+    q = {**tc._q(cid, tc.pkce()[1]), "buoc": "dang_ky", "ten": "Chị Hoa", "dinh_danh": "hoa@gmail.com", "mat_khau": MK}
+    r = thu.post("/authorize", data=q, follow_redirects=False)
+    assert r.status_code == 200 and 'name="ma_xn"' in r.text and f'value="{cid}"' in r.text and kho.doc_tk("hoa@gmail.com") is None
+    r = thu.post("/authorize", data={**q, "ma_xn": _ma()}, follow_redirects=False)
+    assert r.status_code == 302 and "code=" in r.headers["location"] and kho.doc_tk("hoa@gmail.com")["email_xac_minh"] is True
+
+
+async def _client_id(tc, app):
+    async with tc.khach(app) as c:
+        return (await tc.dang_ky(c)).json()["client_id"]

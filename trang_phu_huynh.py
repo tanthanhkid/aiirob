@@ -207,9 +207,9 @@ async def trang(req: Request):
         return r
     if buoc == "dang_ky":
         giu = {"ten": f.get("ten", ""), "dinh_danh": f.get("dinh_danh", "")}
-        tk, ly_do = oauth.dang_ky_tk(f, oauth.ip_cua(req))
+        tk, ly_do, cho_ma = await oauth.dang_ky_web(f, oauth.ip_cua(req))
         if not tk:
-            return HTMLResponse(dang_nhap(ly_do, cho="dk", giu=giu), 400, headers=H)
+            return HTMLResponse(dang_nhap(ly_do, cho="dk", giu=giu | {"cho_ma": cho_ma}), 400 if ly_do else 200, headers=H)
         return oauth.dat_nho(RedirectResponse(DUONG, 303), {"hv": tk["hv"], "mm": oauth.dau_tk(tk), "tk": tk["ten_dang_nhap"]})
     if buoc in ("them_con", "chon", "lop"):
         if not ai:
