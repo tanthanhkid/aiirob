@@ -1,6 +1,8 @@
 """Tài khoản PHỤ HUYNH (Thanh 18/10: «1 phụ huynh 2 ok 3 ko 4 có 5 bỏ hẳn») — trước đó là «một tài khoản nhiều hồ sơ»
 (góp ý Khang 10/10, mục 5). Phụ huynh không học, các con học; xem tiến độ trên web không đổi bé đang học trong chat;
 giáo viên thấy bé khi quản trị gắn vào lớp; tài khoản cũ có con tự thành phụ huynh mà KHÔNG mất kết nối ChatGPT."""
+import pytest
+
 import goi_prompt
 import kho
 from test_chatgpt import MK, chay, hv_cua, khach, lay_token, ma_cua, ma_ph, tool, ung_dung  # noqa: F401  (fixture)
@@ -148,3 +150,38 @@ def test_giao_vien_thay_con_cua_phu_huynh_khi_quan_tri_gan_lop(ung_dung):
         assert False
     except ValueError:
         pass
+
+
+# ---------------------------------------------------------------- #306: một cách so tên cho thêm con và sửa hồ sơ
+
+@pytest.fixture
+def nha(ung_dung):  # noqa: F811
+    return kho.dang_ky_ph("Chị An", "0912345678", MK)["hv"]
+
+
+@pytest.mark.parametrize("co,them", [("Na", "Nà"), ("Na", "bé Na"), ("Na", "Bé  Nà"), ("Na", "  na  "), ("Na", "EM NA"), ("bé Nà", "Na"),
+                                     ("bé Nà", "bé Na"), ("bạn Đăng", "cậu dang")])
+def test_ten_con_gan_trung_bi_chan_va_neu_ten_da_co(nha, co, them):
+    kho.them_ho_so(nha, co)
+    with pytest.raises(ValueError, match=f"^Đã có hồ sơ «{co}»$"):
+        kho.them_ho_so(nha, them)
+    bin_ = kho.them_ho_so(nha, "Bin")
+    with pytest.raises(ValueError, match=f"^Đã có hồ sơ «{co}»$"):
+        kho.sua_ho_so(bin_["id"], ten=them)
+    assert [h["ten"] for h in kho.ds_ho_so(nha)] == [co, "Bin"]
+
+
+def test_ten_con_khac_that_thi_duoc_va_nha_khac_khong_anh_huong(nha):
+    for t in ("Na", "Na Na", "Nam", "Bé", "Em", "Bé Bi"):
+        kho.them_ho_so(nha, t)
+    kho.them_ho_so(kho.dang_ky_ph("Anh Ba", "0912345679", MK)["hv"], "bé Na")
+
+
+def test_ho_so_gan_trung_da_co_tu_truoc_van_sua_duoc(nha):
+    na, be = kho.them_ho_so(nha, "Na"), kho.them_ho_so(nha, "Tí")
+    kho._ghi_json(kho._p_hv(be["id"]), {**kho.doc_hv(be["id"]), "ten": "bé Nà"})            # cặp tạo trước #306
+    assert kho.sua_ho_so(be["id"], ten="bé Nà", avatar="⭐")["avatar"] == "⭐"
+    with pytest.raises(ValueError, match="«Na»"):
+        kho.sua_ho_so(be["id"], ten="na")
+    with pytest.raises(ValueError, match="«bé Nà»"):
+        kho.sua_ho_so(na["id"], ten="Bé Na")
