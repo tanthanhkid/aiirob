@@ -268,6 +268,19 @@ def test_lenh_cho_may_thi_keo_ve_bai_khong_hoi_l1(monkeypatch):
     assert a["loai"] == b["loai"] == "lac_de" and MOM in b["noi"] and "json" not in a["noi"].lower()
 
 
+def test_cong_bat_cau_day_sai_vong_16():
+    tien = {**_nc_so(), "de": "Thu nhập 15.000.000 đ, để dành 20 phần trăm là bao nhiêu?", "dap_an": [3000000], "sai_so": 0}
+    assert GV.chia_nhan_sai("Con chia 15.000.000 cho 100, được 150.000. Rồi lấy 150.000 nhân 2 là được kết quả.", tien)
+    bi = {**_nc_so(), "de": "Có 7 viên bi, thêm 5 viên nữa. Có tất cả mấy viên?", "dap_an": [12], "sai_so": 0}
+    lk = lambda n, nc: GV._loc({"loai": "hop_le", "noi": n, "cho": "bai"}, nc, "khó", "chua_cham", 0)["noi"]  # noqa: E731
+    with pytest.raises(H._SaiDang):
+        lk("Con có 7 viên bi, thêm 5 viên nữa, con đếm tiếp từ 8 lên 5 lần thử xem được mấy viên?", bi)
+    assert lk("Con có 7 viên bi, con đếm tiếp từ 7 lên 5 lần thử xem được mấy viên?", bi)
+    lai = {**_nc_tn(), "de": "Lãi kép so với lãi đơn thế nào?", "lua_chon": {"a": "Lớn hơn", "b": "Bằng nhau", "c": "Nhỏ hơn"}, "dap_an": ["Lớn hơn"], "ma_dap_an": ["a"]}
+    assert GV.lo_dap_an("Lãi kép tính lãi trên cả gốc lẫn lãi, nên được nhiều hơn đó con.", lai, "bằng nhau", 1)
+    assert not GV.lo_dap_an("Con nghĩ gửi 5 năm thì cách nào được nhiều tiền hơn?", lai, "bằng nhau", 1)
+
+
 def test_cong_qua_dap_an():
     nc = {**_nc_so(), "de": "Gửi 10.000.000 đ, lãi kép 6 phần trăm một năm, sau 2 năm có bao nhiêu?", "dap_an": ["11236000"], "sai_so": 1000}
     assert GV.cong_qua("Con lấy 10.636.000 cộng thêm 636.000 thôi.", nc)

@@ -347,6 +347,9 @@ def lo_dap_an(noi: str, nc: dict, loi: str, so_sai: int) -> bool:
             return True                                       # «142 thuộc độ 1»: xếp số của đề vào đúng nhóm đáp án là việc của người học
         if any(len(c(x).split()) > 1 and re.search(rf" {re.escape(c(x).strip())} (?:mới |thì |là |sẽ )+(?:là )?(?:phù hợp|đúng|hợp lý|tốt nhất|an toàn nhất)(?! (?:không|hay|chưa)) ", n) for x in nc["dap_an"]):
             return True
+        huong = {" lớn hơn ": "nhiều|lớn|cao", " nhỏ hơn ": "ít|nhỏ|thấp"}.get(c(nc["dap_an"][0])) if len(nc["dap_an"]) == 1 else None
+        if huong and " hơn " not in c(loi) and any(re.search(rf" (?:{huong})(?: \w+)? hơn ", c(x)) and not re.search(r"\?|(?<!\w)(?:hay|ví dụ|nếu)(?!\w)", x) for x in re.split(r"(?<=[.!?])\s+", noi)):
+            return True                                       # đáp án là «Lớn hơn»: «lãi kép được nhiều hơn» cũng là đáp án
         nhac = [x for x in nc["lua_chon"].values() if c(x).strip() and c(x) in n]
         nhac = [x for x in nhac if not any(x != y and c(x) in c(y) for y in nhac)]     # «quả táo» nằm trong «quả táo xanh»
         dap = [x for x in nc["dap_an"] if x in nhac and c(x) not in c(loi)]
@@ -440,6 +443,7 @@ def chia_nhan_sai(noi: str, nc: dict) -> bool:
         return False
     import cham_kt
     da, de = float(nc["dap_an"][0]), cac_so(nc["de"])
+    noi = re.sub(r"chia (\d[\d.,]*\d(?: đ| đồng)?) cho (\d+)", r"\1 chia cho \2", noi)      # «chia 15.000.000 cho 100»
     for a, b, c in _CHIA_NHAN.findall(noi):
         v = cham_kt.doc_so(a.rstrip(".,"))
         if v in de and int(b) and abs(v / int(b) * int(c) - da) > max(nc["sai_so"], 0.005 * abs(da)):
@@ -618,6 +622,9 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
     dem = re.search(r"bắt đầu (?:đếm )?từ (?:số )?(\d+),? rồi đếm (?:thêm|tiếp)(?: lên| thêm)? (\d+)", noi)
     if dem and nc.get("loai_bai") == "tinh_so" and int(dem[2]) in cac_so(nc["de"]) and int(dem[1]) not in cac_so(nc["de"]):
         raise hoi_thoai._SaiDang("chỉ sai chỗ bắt đầu đếm: đếm thêm từ số của đề")
+    dem = re.search(r"từ (?:số )?(\d+),? (?:lên|rồi thêm|đếm thêm|đếm tiếp|đếm lên)(?: thêm)? (\d+) (?:lần|cái|số|viên|nấc)", noi)
+    if dem and nc.get("loai_bai") == "tinh_so" and int(dem[2]) in cac_so(nc["de"]) and int(dem[1]) - 1 in cac_so(nc["de"]) and int(dem[1]) not in cac_so(nc["de"]):
+        raise hoi_thoai._SaiDang("chỉ sai chỗ bắt đầu đếm: «đếm tiếp từ 8 lên 5 lần» ra thừa một, phải đếm tiếp từ số của đề")      # 7 thêm 5
     noi = ro_binh_phuong(noi)
     if re.search(r"chia (?:cho )?\d[\d.,]* nhân", noi):
         raise hoi_thoai._SaiDang("phép tính nói mập mờ: nói bước nhân trước, rồi mới chia cho kết quả đó")
@@ -688,7 +695,7 @@ def hoi(nc: dict, loi: str, lich_su: list[dict], ten: str = "", ket_cham: str = 
                 raise hoi_thoai._SaiDang(sai)
             return kq
         except httpx.TimeoutException:                     # L1 lâu lâu có một lần gọi treo; câu ngắn thì về nhanh hơn hẳn (đo 22/12: p90 6,4 giây so với 8 giây)
-            if lan >= 3 or het - time.monotonic() < 4:
+            if lan >= 3 or het - time.monotonic() < 3:
                 raise
             tin = json.dumps({**json.loads(tin), "ghi_chu_do_dai": "Trả lời thật gọn: 2 câu ngắn."}, ensure_ascii=False)
         except hoi_thoai._SaiDang as e:
@@ -706,6 +713,8 @@ def du_phong(nc: dict, loi: str = "", so_sai: int = 0) -> str:
     tu_de = set(ca_tinh.chuan(nc["de"]).split())
     for k in sorted(nc["kien_thuc"], key=lambda k: -len(tu_de & set(ca_tinh.chuan(k).split()))):     # ý gần đề nhất trước
         y = hoi_thoai._cat(cho_doc(k, nc["lang"]), 170)
+        if re.search(r"[\^=()]", y):                       # công thức chữ («(1 + r)^n») đọc thành tiếng không ai hiểu
+            continue
         if y[-1:] not in ".!?":                            # ý dài bị cắt giữa chừng ⇒ lùi về vế trọn gần nhất
             y = (y.rsplit(";", 1)[0] if ";" in y else y.rsplit(",", 1)[0] if len(y) > 160 else y).rstrip(" ;,") + "."
         s = f"Mình xem lại ý này nhé. {y} {hv} thử lại xem nào."

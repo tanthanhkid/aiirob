@@ -486,6 +486,7 @@ def _loc(nc: dict, kq: dict, loi: str, he: str, ten: str = "") -> dict:
         raise _SaiDang("lẫn chữ Hán")                      # L1 đôi khi chen chữ Hán vào câu tiếng Việt (đo 16/12, khi tắt suy nghĩ)
     bot, hv = nc["xh"]["bot"], nc["xh"]["hoc_vien"]
     import giao_vien
+    kq = {**kq, "noi": re.sub(r"(?<=[à-ỹđ] )together(?![\w'])", "cùng nhau", kq["noi"])}      # «mình thử together»
     if giao_vien.nguy_hiem(loi):                           # L1 phân loại sót chuyện nguy hiểm thì vẫn chỉ tới người lớn (#318)
         kq = {**kq, "loai": "can_nguoi_lon"}
     if kq["loai"] == "khong_phu_hop":
