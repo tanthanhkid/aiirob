@@ -35,7 +35,8 @@ const ngheGhi = new Set<() => void>();
 let luotDoc = 0;
 /** Im hẳn: bỏ lượt đang chờ mạng VÀ dừng câu đang phát (rời màn, sang câu khác, tắt tiếng). */
 export const dungDoc = () => { luotDoc += 1; try { trinhPhat?.pause(); } catch { /* trình phát đã giải phóng */ } };
-const datDangGhi = (v: boolean) => { if (v) luotDoc += 1; dangGhi = v; ngheGhi.forEach((f) => f()); };
+/** Micro đang mở (nút «Nói» / học rảnh tay) ⇒ khoá nút loa, bỏ lượt tự đọc đang chờ. */
+export const datDangGhi = (v: boolean) => { if (v) luotDoc += 1; dangGhi = v; ngheGhi.forEach((f) => f()); };
 const useDangGhi = () => useSyncExternalStore((f) => { ngheGhi.add(f); return () => { ngheGhi.delete(f); }; }, () => dangGhi, () => dangGhi);
 
 let trinhPhat: AudioPlayer | null = null;

@@ -34,18 +34,18 @@ export type Pha = "nghi" | "rob" | "nghe" | "gui" | "xong";
 export type TamDung = "im_lang" | "nen" | "mat_mang" | "mic_chan";
 
 // Ngưỡng VAD theo mức âm (dBFS, expo-audio `metering`): bé nói xong, im ~1 giây ⇒ tự gửi (không bấm nút).
-const IM_MS = 1000;
-const NOI_TOI_THIEU_MS = 250;          // tiếng to liên tục ≥ ngần này mới tính là bé đã bắt đầu nói (tránh tiếng gõ, tiếng ho)
-const CHO_NOI_MS = 30000;              // #248: mở micro mà 30 giây chưa nói gì ⇒ tạm dừng «Con còn đó không?» (không gửi đoạn im lặng đi nghe)
-const NOI_TOI_DA_MS = 15000;           // một lượt nói tối đa, tính từ lúc bé bắt đầu nói (máy chủ nhận ≤ 2 MB: 45 s AAC ~ 0,7 MB)
+export const IM_MS = 1000;
+export const NOI_TOI_THIEU_MS = 250;          // tiếng to liên tục ≥ ngần này mới tính là bé đã bắt đầu nói (tránh tiếng gõ, tiếng ho)
+export const CHO_NOI_MS = 30000;              // #248: mở micro mà 30 giây chưa nói gì ⇒ tạm dừng «Con còn đó không?» (không gửi đoạn im lặng đi nghe)
+export const NOI_TOI_DA_MS = 15000;           // một lượt nói tối đa, tính từ lúc bé bắt đầu nói (máy chủ nhận ≤ 2 MB: 45 s AAC ~ 0,7 MB)
 const GOI_MS = 60000;                  // tạm dừng vì im lặng: còn nghe «Rob ơi» tối đa ngần này (mỗi lần có tiếng thì đếm lại)
 const GOI_TOI_DA = 3;                  // … và tối đa ngần này lần gửi nghe (STT) cho một lần tạm dừng — TV ồn không đốt lượt nghe
 const THU_MANG_MS = 5000;              // mất mạng: tự thử lại mỗi 5 giây (GET nhẹ), có mạng là nói tiếp ngay
 const THU_MANG_TOI_DA = 60;
-const NHIP_MS = 100;
-const NGUONG_TUYET_DOI = -45;          // dB: trên mức này coi là tiếng nói khi nền quá ồn không đo được
-const TREN_NEN = 12;                   // dB trên mức nền đo ở 300 ms đầu
-const GHI: RecordingOptions = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
+export const NHIP_MS = 100;
+export const NGUONG_TUYET_DOI = -45;          // dB: trên mức này coi là tiếng nói khi nền quá ồn không đo được
+export const TREN_NEN = 12;                   // dB trên mức nền đo ở 300 ms đầu
+export const GHI: RecordingOptions = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
 
 const khoaMoi = () => `nc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 /** Chữ máy nghe (tiếng Việt) có phải bé gọi «Rob ơi» không — S1 hay ra «Rốp ơi», «Róp à», «Lốp ơi», «robot ơi». Bắt buộc có tiếng gọi
