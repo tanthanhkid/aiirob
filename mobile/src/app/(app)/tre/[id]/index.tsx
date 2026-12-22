@@ -2,9 +2,11 @@
 // «Báo cáo học tập» (#285 — số liệu tuần + AI nhận xét tuần nằm ở đó), các khoá đã học,
 // lớp + nhập mã lớp. Câu học để dán vào ChatGPT/Claude là tuỳ chọn phụ, gập dưới «Học cùng ChatGPT/Claude».
 import { useState } from "react";
+import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { buoiCua, dangHocCua, goi, tienDo, truoc, type BuoiNoiTom, type Con } from "@/lib/api";
 import { DongKhoa, OThem } from "@/lib/the-khoa";
+import { docNhanHoc, nhanHoc } from "@/lib/nhan-hoc";
 import { khiVui } from "@/lib/ho-tro";
 import { NutChep } from "@/lib/chep";
 import { BaoLoi, Chu, DangTai, Dong, LoiThuLai, M, Man, Nhan, Nhom, Nut, ONhap, The, useLam, useTai } from "@/lib/ui";
@@ -84,7 +86,7 @@ export default function HoSoCon() {
           <Nhom tieu={`${c.ten} đang học ${dang.length} khoá`} />
           {dang.map((k) => (
             <DongKhoa key={k.ma} k={k} phu={k.xong ? buoiCua(k) : `${buoiCua(k)} · ${k.daHoc ? (k.buoi ? "15 phút/buổi" : "đang học") : "mới thêm"}`}
-              phai={<Nut chu={k.xong ? "Ôn" : "Học"} nhanDoc={`${c.ten} học ${k.ten}`} bam={() => hoc(k.ma)} />} />
+              phai={<View style={{ minWidth: 72 }}><Nut gon chu={nhanHoc(k)} nhanDoc={docNhanHoc(c.ten, k)} bam={() => hoc(k.ma)} /></View>} />
           ))}
           <OThem chu="Thêm khoá học" bam={() => router.push(`/tre/${id}/khoa`)} />
         </The>

@@ -27,7 +27,8 @@ export function ThanhTienDo({ k, nhan }: { k: Khoa; nhan: string }) {
 }
 
 /** Một dòng khoá: chữ tắt · tên (tối đa 2 dòng, dài hơn mới «…») · dòng phụ · thanh tiến độ · `phai` (nút / chữ nhỏ). Điện thoại: `phai` nằm cùng
- *  dòng phụ, tên giữ hết bề ngang — hai khoá trùng tiền tố vẫn phân biệt được ở 320 px (#290). */
+ *  dòng phụ, tên giữ hết bề ngang — hai khoá trùng tiền tố vẫn phân biệt được ở 320 px (#290).
+ *  Nút cách thanh tiến độ 12 (4 + 8, #302); chữ hệ thống lớn không đủ chỗ thì `phai` xuống dòng riêng. */
 export function DongKhoa({ k, phu, phai, khongThanh }: { k: Khoa; phu: string; phai?: ReactNode; khongThanh?: boolean }) {
   const rong = useWindowDimensions().width >= MAN_RONG;
   const o = phai ? <View style={{ flexShrink: 0 }}>{phai}</View> : null;
@@ -36,11 +37,15 @@ export function DongKhoa({ k, phu, phai, khongThanh }: { k: Khoa; phu: string; p
       <ChuTat k={k} />
       <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
         <Chu kieu="b" co={16} dong={2}>{k.ten}</Chu>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Chu co={13} mau={M.chu3} style={{ flex: 1, fontVariant: ["tabular-nums"] }}>{phu}</Chu>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+          <Chu co={13} mau={M.chu3} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 88, fontVariant: ["tabular-nums"] }}>{phu}</Chu>
           {rong ? null : o}
         </View>
-        {khongThanh ? null : <ThanhTienDo k={k} nhan={`Tiến độ khoá ${k.ten}`} />}
+        {khongThanh ? null : (
+          <View style={{ marginTop: o && !rong ? 8 : 0 }}>
+            <ThanhTienDo k={k} nhan={`Tiến độ khoá ${k.ten}`} />
+          </View>
+        )}
       </View>
       {rong ? o : null}
     </View>

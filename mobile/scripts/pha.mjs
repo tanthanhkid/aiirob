@@ -7,7 +7,7 @@
 //   node scripts/pha.mjs <thư mục> --giao-dien     # cổng chuẩn giao diện (scripts/giao-dien.mjs)
 // Kết quả: từng kịch bản «đạt/SAI» + mã thoát 1 nếu có SAI. Ghi chỗ lệch vào docs/TRANG-THAI.md.
 import http from "node:http";
-import { readFileSync, existsSync, statSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, statSync, mkdtempSync, rmSync } from "node:fs";
 import { join, resolve, sep, extname } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
@@ -104,7 +104,8 @@ const di = async (duong, token = "tok-thu") => {
   await js(token ? `localStorage.setItem("aiirob_token", ${JSON.stringify(token)})` : `localStorage.clear()`);
   await goi("Page.navigate", { url: `${GOC}${duong}` });
 };
-const doi = async (txt, ms = 8000) => { for (let t = 0; t < ms; t += 250) { if ((await chu())?.includes(txt)) return true; await sleep(250); } return false; };
+// không phân biệt hoa/thường: tiêu đề nhóm (`Nhom`) viết hoa bằng CSS nên innerText ra chữ HOA
+const doi = async (txt, ms = 8000) => { for (let t = 0; t < ms; t += 250) { if ((await chu())?.toLowerCase().includes(txt.toLowerCase())) return true; await sleep(250); } return false; };
 /** Bấm vào chữ `txt` bằng chuột thật (CDP Input) — Pressable của react-native-web nghe pointer, không nghe .click(). */
 const bam = async (txt) => {
   const r = await js(`(() => { const t = ${JSON.stringify(txt)};
@@ -246,6 +247,31 @@ await kichBan("Hết lượt hỏi Rob có ngày làm mới", async () => {
   xet(await doi("0/20 lượt"), "huy hiệu «0/20 lượt»");
   xet(await doi("Làm mới ngày 01/11"), "«Làm mới ngày 01/11» theo ngày máy chủ");
   xet(await doi("Xem gói Premium"), "có Xem gói Premium");
+});
+
+await kichBan("Nhãn nút học cùng trạng thái cùng chữ, nút không dính thanh tiến độ (#302)", async () => {
+  const dh = (ma, ten, them) => ({ ...khoa(ma, ten), diem: 40, buoi: { so: 2, tong: 24, chuDe: "Nhận phòng", cauMau: "Hello" }, ...them });
+  const ds = [dh("EN-A", "Tiếng Anh du lịch — cơ bản", { daHoc: false }), dh("EN-B", "Tiếng Anh du lịch — nâng cao"), dh("EN-C", "Toán lớp 2", { xong: true, buoi: null })];
+  kb["GET gia-dinh"] = { con: [{ ...con0("EN-C"), dangHoc: ds, hien: ds[2] }] };
+  const nhan = () => js(`[...document.querySelectorAll('[role=button][aria-label^="Na "]')].map((e) => e.innerText.trim()).join("|")`);
+  // khoảng hở nhỏ nhất (px) giữa thanh tiến độ và nút của cùng khoá nằm ngay trên nó
+  const ho = () => js(`(() => { const nut = [...document.querySelectorAll('[role=button][aria-label^="Na "]')].map((e) => e.getBoundingClientRect());
+    const h = [...document.querySelectorAll("[role=progressbar]")].map((t) => t.getBoundingClientRect().top).map((y) => Math.min(...nut.filter((b) => b.bottom <= y + 60 && b.top < y).map((b) => y - b.bottom)));
+    return h.length === 3 ? Math.min(...h) : -999; })()`);
+  await di("/tre/c1/hoc");
+  xet(await doi("hôm nay học khoá nào?") && await nhan() === "Học|Học tiếp|Ôn", `Trang học: Học / Học tiếp / Ôn (thấy ${await nhan()})`);
+  await di("/tre/c1");
+  xet(await doi("Na đang học 3 khoá") && await nhan() === "Học|Học tiếp|Ôn", `Hồ sơ con: Học / Học tiếp / Ôn (thấy ${await nhan()})`);
+  xet(await ho() >= 12, `Hồ sơ con: nút cách thanh tiến độ ≥ 12 ở ${RONG}pt (đo ${await ho()})`);
+  const chup = async (ten) => { if (process.env.PHA_CHUP) writeFileSync(join(process.env.PHA_CHUP, `${ten}-${RONG}.png`), Buffer.from((await goi("Page.captureScreenshot", { format: "png" })).data, "base64")); };
+  await chup("ho-so");
+  // giả chữ hệ thống lớn: nhân 1,6 cỡ chữ + giãn dòng của mọi chữ (web không có cỡ chữ hệ thống như máy thật)
+  await js(`[...document.querySelectorAll("div[dir=auto]")].map((e) => [e, getComputedStyle(e)]).map(([e, c]) => [e, parseFloat(c.fontSize), parseFloat(c.lineHeight)])
+    .forEach(([e, f, l]) => { e.style.fontSize = f * 1.6 + "px"; if (l) e.style.lineHeight = l * 1.6 + "px"; })`);
+  await sleep(300);
+  xet(await ho() >= 12, `Hồ sơ con, chữ lớn 1,6×: nút vẫn cách thanh ≥ 12 ở ${RONG}pt (đo ${await ho()})`);
+  await js(`document.querySelector("[role=progressbar]").scrollIntoView({ block: "center" })`);
+  await chup("ho-so-chu-lon");
 });
 
 await kichBan("Nhiều khoá: Trang học, thêm khoá, ngừng khoá (#276)", async () => {
