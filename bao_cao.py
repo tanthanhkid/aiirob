@@ -1,8 +1,8 @@
 """#285 Báo cáo học tập tuần của một con cho Ba Mẹ (`GET /api/m/con/:id/bao-cao`). CHỈ ĐỌC, không gọi AI, mọi gia đình xem được.
 
 Số liệu tuần cộng từ các buổi đã xong của MỌI khoá con được học: tổng kết buổi nói chuyện (`td["noi_chuyen_xong"]`) + buổi xong bằng «Luyện từng
-câu mẫu» / ChatGPT và mỗi phần khoá kiến thức, mỗi ngày của gói (`buoi_luyen`, #307); tuần = Thứ 2 00:00 → Chủ nhật 23:59 giờ Việt Nam. «Điểm tuần này» chỉ gồm điểm của các buổi đó (điểm cộng ở
-chỗ khác không tính vào, vẫn nằm trong `diemTong`). Số không đo được (phút của buổi luyện, điểm buổi luyện trước #307) thì KHÔNG đoán: không cộng và
+câu mẫu» / ChatGPT và mỗi phần khoá kiến thức, mỗi ngày của gói (`buoi_luyen`, #307);
+tuần = Thứ 2 00:00 → Chủ nhật 23:59 giờ Việt Nam. «Điểm tuần này» chỉ gồm điểm của các buổi đó (điểm cộng ở chỗ khác không tính vào, vẫn nằm trong `diemTong`). Số không đo được (phút của buổi luyện, điểm buổi luyện trước #307) thì KHÔNG đoán: không cộng và
 đếm vào `buoiThieuPhut` / `buoiThieuDiem`.
 «% đúng» = câu nói được / câu của buổi (kết quả cuối). Nói lệch rồi nói lại được vẫn là câu nói được; số lần nói lại hạ mức tự tin và vào «Cần rèn thêm».
 Rob không ghi âm, không chấm phát âm ⇒ không có câu nào nói về phát âm."""

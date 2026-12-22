@@ -490,7 +490,7 @@ def _xong_goi(con: dict, sp: dict, td: dict, node_id: str) -> dict:
     truoc = goi_prompt.td_goi(td, sp)["ngay"]
     moi = goi_prompt.ghi_ket_qua(hv, sp, so, True, "APP",
                                   f"Học trong app: {b['ten']}"[:200] + (". " + hoi_thoai.tom_tat(ht[1]) if ht and ht[1]["tin"] else ""), "", extra=0,
-                                 diem=DIEM_XONG_BUOI)
+                                  diem=DIEM_XONG_BUOI)
     hoi_thoai.xoa(hv, sp["ma"])
     tien = goi_prompt.td_goi(moi, sp)["ngay"] != truoc or bool(moi.get("xong"))
     diem = DIEM_XONG_BUOI if tien else 0
