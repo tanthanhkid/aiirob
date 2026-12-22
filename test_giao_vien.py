@@ -227,6 +227,21 @@ def test_together_o_bai_luyen_noi_doi_sang_tieng_viet():
     assert "mình thử cùng nhau nha" in kq["noi"]
 
 
+def test_cong_bat_cau_day_sai_vong_13():
+    tien = {**_nc_so(), "de": "Thu nhập 15.000.000 đ, để dành 20 phần trăm là bao nhiêu?", "dap_an": [3000000], "sai_so": 0}
+    assert GV.chia_nhan_sai("Con lấy 15.000.000 chia cho 100, được 150.000. Rồi lấy 150.000 nhân 2 xem sao?", tien)
+    assert not GV.chia_nhan_sai("Con lấy 15.000.000 chia cho 100, được 150.000. Rồi lấy 150.000 nhân 20 xem sao?", tien)
+    can = {**_nc_tn(), "de": "BMI 24 thuộc nhóm nào?", "lua_chon": {"a": "Bình thường", "b": "Thừa cân"}, "dap_an": ["Thừa cân"], "ma_dap_an": ["b"]}
+    assert GV.chi_thang_khoang("Thừa cân là BMI từ 23 đến 24,9. Vậy 24 nằm trong khoảng 23 đến 24,9, con nghĩ nhóm nào?", can)
+    assert not GV.chi_thang_khoang("Bình thường là 18,5 đến 22,9, thừa cân là 23 đến 24,9. Vậy 24 nằm trong khoảng nào?", can)
+    sau = GV.nc_noi("I am six.", "Con sáu tuổi.", "", "en", XH, True)
+    lk = lambda n: GV._loc({"loai": "hop_le", "noi": n, "cho": "bai"}, sau, "khó", "chua_cham", 0)["noi"]  # noqa: E731
+    assert "con 6 tuổi" in lk("I am six, tức là con là số 6. Con thử nói lại xem?") and "Six là số 6" in lk("Six là số 6 đó con. Con thử nói I am six nhé.")
+    mat = GV.nc_noi("I lost my passport.", "Con mất hộ chiếu.", "", "en", XH, True)
+    with pytest.raises(H._SaiDang):
+        GV._loc({"loai": "hop_le", "noi": "Lost là lost, tức là đã mất. Con thử nói lại nhé.", "cho": "bai"}, mat, "khó", "chua_cham", 0)
+
+
 def test_cong_qua_dap_an():
     nc = {**_nc_so(), "de": "Gửi 10.000.000 đ, lãi kép 6 phần trăm một năm, sau 2 năm có bao nhiêu?", "dap_an": ["11236000"], "sai_so": 1000}
     assert GV.cong_qua("Con lấy 10.636.000 cộng thêm 636.000 thôi.", nc)

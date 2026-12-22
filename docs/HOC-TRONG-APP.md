@@ -103,7 +103,7 @@ Cổng tất định đứng sau L1 (`_loc`, `lo_dap_an`, `tu_nhan_dung`, `nguy_
 - Câu cuối chưa mời con làm gì ⇒ máy chủ nối thêm một lời mời (`them_moi`).
 - Lượt soát (`soat`, tắt bằng `GIAO_VIEN_SOAT=0`): qua hết cổng trên rồi, L1 đọc lại câu giảng một lần nữa tìm chỗ dạy sai; thấy lỗi thì hỏi lại kèm lý do. Thêm khoảng 2 giây một lượt.
   Soát quá `HAN_SOAT` = 4 giây hoặc lỗi thì dùng luôn câu đã qua cổng bằng mã.
-- Bị cổng chặn ⇒ hỏi L1 lại kèm lý do, tối đa ba lần gọi trong `HAN_CA_HAI` = 18 giây (L1 treo cũng gọi lại), không thì `du_phong` (lấy từ chính bài).
+- Bị cổng chặn ⇒ hỏi L1 lại kèm lý do, tối đa ba lần gọi trong `HAN_CA_HAI` = 20 giây (L1 treo cũng gọi lại), không thì `du_phong` (lấy từ chính bài).
 
 Trần: `GIAO_VIEN_NGAY` lượt giảng / con / ngày (prod 100, nơi khác 999), riêng với `NOI_CHUYEN_HOI_NGAY` (prod 60) của «hỏi Rob»; cùng chịu trần gia đình và hệ thống của
 `hoi_thoai`. Một lần gọi chờ tối đa 7 giây (`HAN_L1`). Đường giảng gọi L1 KHÔNG suy nghĩ, nhiệt độ `NHIET`: bật suy nghĩ thì một câu mất 7–10 giây, nửa số lượt quá hạn (đo 22/12).
