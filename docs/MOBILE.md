@@ -11,7 +11,7 @@ Gắn trong `server.py` cùng nhóm `/phu-huynh` (chỉ chạy khi có `BASE_URL
 
 | Nhóm | Đường |
 |---|---|
-| Không cần đăng nhập | `GET cau-hinh` · `POST dang-nhap {dinhDanh, mk}` · `POST dang-ky/gui-ma {email}` → `POST dang-ky/xac-nhan {email, ma, mk, ten?}` · `POST dang-ky {ten, dinhDanh, mk}` (app bản cũ) · `POST oauth/doi {ma, verifier}` |
+| Không cần đăng nhập | `GET cau-hinh` · `POST dang-nhap {dinhDanh, mk}` · `POST dang-ky/gui-ma {email}` → `POST dang-ky/xac-nhan {email, ma, mk, ten?}` · `POST dang-ky {ten, dinhDanh, mk}` (app bản cũ, chỉ SĐT) · `POST oauth/doi {ma, verifier}` |
 | Tài khoản | `GET toi` · `POST dang-xuat` · `POST xoa-tai-khoan {dongY:true}` |
 | Gia đình, con | `GET gia-dinh` · `POST con {ten}` · `POST con/:id/khoa {ma, chiThem?}` · `POST con/:id/khoa/ngung {ma}` · `POST con/:id/ho-so {ten?, avatar?}` · `POST con/:id/lop {maLop}` · `GET/POST con/:id/aiigrow {ma}` |
 | Gói | `GET goi` · `POST goi/iap` (chưa bật, 503 `chua_bat`) |
@@ -61,7 +61,8 @@ Mã lỗi hay gặp: 401 `chua_dang_nhap` (hết phiên) · 401 `sai_dang_nhap` 
 - Mã chỉ lưu HMAC, hạn 10 phút, dùng một lần; gửi lại thì mã cũ hết dùng. Trần xin mã: 5/giờ và 10/ngày mỗi email, 20/giờ mỗi IP.
 - **Email đã có tài khoản thì API trả y hệt email mới**; chỉ thư là khác (báo đã có tài khoản, không có mã). Đừng thêm lỗi «đã có tài khoản»
   vào `gui-ma`. Kể cả tài khoản cũ chưa xác minh: không đụng tới, chủ tài khoản đăng nhập như trước.
-- Đường `dang-ky` cũ (không mã, `email_xac_minh = false`, có báo «đã có tài khoản») chỉ giữ cho app bản cũ; web và ChatGPT cũng chưa đổi.
+- **Mọi đường tạo tài khoản email + mật khẩu đều cần mã (#310).** `POST dang-ky` cũ chỉ còn nhận SĐT; email nào cũng nhận 400
+  `can_ma_xac_nhan` với cùng một câu, không tra kho. Form ở `/authorize` và `/phu-huynh` đi hai bước (`oauth.dang_ky_web`).
 
 ### Đăng nhập Google/Facebook từ app
 

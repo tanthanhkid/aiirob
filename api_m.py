@@ -170,6 +170,10 @@ async def _dang_nhap(req: Request, b: dict) -> JSONResponse:
 
 
 async def _dang_ky(req: Request, b: dict) -> JSONResponse:
+    """Đường đăng ký một bước của app bản cũ: chỉ còn SĐT. Email phải qua mã (`_dang_ky_email`, #310) — mọi email nhận cùng một câu."""
+    if "@" in _s(b, "dinhDanh"):
+        log.warning("dang_ky_cu_email")                       # đếm app bản cũ còn dùng; không ghi email
+        raise Loi("can_ma_xac_nhan", oauth.CAN_MA_EMAIL)
     tk, ly_do = oauth.dang_ky_tk({"ten": _s(b, "ten"), "dinh_danh": _s(b, "dinhDanh"), "mat_khau": _s(b, "mk")},
                                  oauth.ip_cua(req))
     if not tk:
@@ -178,7 +182,7 @@ async def _dang_ky(req: Request, b: dict) -> JSONResponse:
 
 
 async def _dang_ky_email(req: Request, b: dict, buoc: str) -> JSONResponse:
-    """#293: `dang-ky/gui-ma {email}` rồi `dang-ky/xac-nhan {email, ma, mk, ten?}`. Đường `dang-ky` cũ giữ cho app bản cũ."""
+    """#293: `dang-ky/gui-ma {email}` rồi `dang-ky/xac-nhan {email, ma, mk, ten?}`. Đường `dang-ky` cũ chỉ còn nhận SĐT."""
     import dang_ky_email as dk
     try:                                                      # SMTP + PBKDF2 đồng bộ ⇒ chạy trong luồng
         if buoc == "gui-ma":

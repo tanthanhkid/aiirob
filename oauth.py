@@ -540,9 +540,9 @@ async def uy_quyen(req: Request) -> Response:
         # Thanh 18/10 tối: phụ huynh ĐĂNG KÝ NGAY trong luồng kết nối của ChatGPT/Claude (kho ChatGPT từ chối app bắt người
         # dùng đăng ký ở nơi khác). Trần đăng ký theo IP chống tạo tài khoản hàng loạt.
         giu = {"ten": q.get("ten", ""), "dinh_danh": q.get("dinh_danh", "")}
-        tk, ly_do = dang_ky_tk(q, ip)
+        tk, ly_do, cho_ma = await dang_ky_web(q, ip)
         if not tk:
-            return HTMLResponse(trang.nhap_ma(y, loi=ly_do, cho="dk", nho=nho, giu=giu), 400)
+            return HTMLResponse(trang.nhap_ma(y, loi=ly_do, cho="dk", nho=nho, giu=giu | {"cho_ma": cho_ma}), 400 if ly_do else 200)
         return _cap_code(y, {"hv": tk["hv"], "mm": dau_tk(tk), "tk": tk["ten_dang_nhap"]})
 
     # đường lui: mã giáo viên (10 ký tự). Mã học viên (8 ký tự) đã bỏ hẳn (Thanh 18/10 câu 5).
@@ -557,19 +557,48 @@ async def uy_quyen(req: Request) -> Response:
     return HTMLResponse(trang.nhap_ma(y, loi="Mã giáo viên không đúng", cho="ma", nho=nho, giu={"ma": ma}), 400)
 
 
-DK_TOI_DA_IP = 10           # tài khoản tự đăng ký mỗi IP mỗi giờ
+DK_TOI_DA_IP = 10           # lượt tự đăng ký bằng SĐT mỗi IP mỗi giờ (tạo được hoặc trùng)
+CAN_MA_EMAIL = "Đăng ký bằng email cần mã xác nhận. Hãy cập nhật ứng dụng AiiRob lên bản mới nhất rồi đăng ký lại."
 
 
 def dang_ky_tk(f, ip: str) -> tuple[dict | None, str]:
-    """Phụ huynh tự đăng ký (dùng chung /authorize và web /dang-nhap) → (tài khoản KÈM băm | None, lý do)."""
+    """Phụ huynh tự đăng ký KHÔNG mã, chỉ SĐT → (tài khoản KÈM băm | None, lý do). Email luôn bị từ chối bằng cùng một câu, không tra kho:
+    email phải qua mã (`dang_ky_email`, #310)."""
+    if "@" in str(f.get("dinh_danh", "")):
+        return None, CAN_MA_EMAIL
     if luu_tru.doc_so(f"dk:ip:{bam(ip)}") >= DK_TOI_DA_IP:
         return None, "Đăng ký quá nhiều lần từ mạng này. Chờ một giờ rồi thử lại."
     try:
         tk = kho.dang_ky_ph(str(f.get("ten", "")), str(f.get("dinh_danh", "")), str(f.get("mat_khau", "")))
     except ValueError as e:
+        if isinstance(e, kho.TrungTaiKhoan):
+            luu_tru.dem(f"dk:ip:{bam(ip)}", 3600)
         return None, str(e)
     luu_tru.dem(f"dk:ip:{bam(ip)}", 3600)
     return kho.doc_tk(tk["ten_dang_nhap"]), ""
+
+
+async def dang_ky_web(f, ip: str) -> tuple[dict | None, str, bool]:
+    """Form đăng ký ở /authorize và /phu-huynh → (tài khoản KÈM băm | None, lý do, đang chờ mã). SĐT: một bước. Email: gửi form → thư mã →
+    form nhập mã (trường `ma_xn`) kèm mật khẩu; máy chủ không giữ mật khẩu giữa hai bước."""
+    import asyncio
+
+    import dang_ky_email as dk
+    ten, dd, mk = (str(f.get(k) or "") for k in ("ten", "dinh_danh", "mat_khau"))
+    if "@" not in dd:
+        return *dang_ky_tk(f, ip), False
+    buoc_ma = "ma_xn" in f
+    if not ten.strip():
+        return None, "Cần nhập tên của phụ huynh", buoc_ma
+    if not buoc_ma and mk and len(mk) < 6:                    # báo sớm; «Gửi lại mã» không kèm mật khẩu
+        return None, "Mật khẩu ít nhất 6 ký tự", False
+    try:                                                      # SMTP + PBKDF2 đồng bộ ⇒ chạy trong luồng
+        if buoc_ma:
+            return await asyncio.to_thread(dk.xac_nhan, dd, str(f.get("ma_xn") or "").strip(), mk, ten[:60]), "", False
+        await asyncio.to_thread(dk.gui_ma, dd, ip)
+        return None, "", True
+    except dk.LoiDangKy as e:
+        return None, e.thong_diep, buoc_ma or e.ma == "vua_gui"      # vừa gửi: mã trước còn dùng được
 
 
 # ---------------------------------------------------------------- /token

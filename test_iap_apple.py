@@ -202,7 +202,7 @@ def test_bang_san_pham_va_bac_phu_thu():
 def test_api_goi_iap_tat_mac_dinh_va_bat(ung_dung, monkeypatch):
     from starlette.testclient import TestClient
     with TestClient(ung_dung, base_url="https://hoc.example.test") as c:
-        r = c.post("/api/m/dang-ky", json={"ten": "Mẹ IAP", "dinhDanh": "iap@vidu.vn", "mk": MK})
+        r = c.post("/api/m/dang-ky", json={"ten": "Mẹ IAP", "dinhDanh": "0912345678", "mk": MK})
         h = {"Authorization": "Bearer " + r.json()["token"]}
         assert c.post("/api/m/goi/iap", json={"signedTransaction": "x"}, headers=h).status_code == 503
         assert c.get("/api/m/goi", headers=h).json()["iapIos"] is False
@@ -366,7 +366,7 @@ def test_api_goi_va_them_con_bao_can_nang_bac(ung_dung, monkeypatch):
     tt.ghi_cau_hinh({"gia_thang": 100_000})
     tt.ghi_cau_hinh({"bat": True})
     with _tc(ung_dung) as c:
-        r = c.post("/api/m/dang-ky", json={"ten": "Chị Sáu", "dinhDanh": "sau@gmail.com", "mk": MK}).json()
+        r = c.post("/api/m/dang-ky", json={"ten": "Chị Sáu", "dinhDanh": "0912345679", "mk": MK}).json()
         h, chu = _h(r["token"]), r["ph"]["id"]
         assert c.post("/api/m/con", json={"ten": "A, B, C, D, E, F"}, headers=h).status_code == 200
         iap_apple.nhan_giao_dich(chu, ky(gd(originalTransactionId="goc-api", transactionId="api1")), goc=GOC)

@@ -953,7 +953,8 @@ viên cũ … cứ xóa đi»* · *«định vị lại là cho trẻ em từ 13
   chấm) / tên đăng nhập cũ — `kho.loai_dinh_danh`, `chuan_ten_dn`. MỘT email/SĐT một tài khoản: tệp tài khoản ghi bằng
   `luu_tru.ghi_neu_chua` (SET NX). `kho.dang_ky_ph` + `oauth.dang_ky_tk` (trần 10 lượt/IP/giờ) dùng ở `/authorize`
   `buoc=dang_ky` (đăng ký NGAY trong luồng kết nối ChatGPT/Claude — kho ChatGPT từ chối app bắt đăng ký chỗ khác) và
-  `/phu-huynh` `buoc=dang_ky`. CHƯA có OTP: `email_xac_minh`/`sdt_xac_minh = False`, chỗ móc `kho.can_otp()` (env
+  `/phu-huynh` `buoc=dang_ky`. Từ #310 EMAIL phải qua mã 6 số ở mọi đường (`oauth.dang_ky_web`, `dang_ky_email.py`); SĐT CHƯA có OTP:
+  `sdt_xac_minh = False`, chỗ móc `kho.can_otp()` (env
   `AIIROB_OTP=1` khi có nhà cung cấp — chưa viết bước gửi/kiểm mã).
 - **Google/Facebook** (`dang_nhap_mxh.py`): bật khi có ĐỦ cặp env `GOOGLE_CLIENT_ID/SECRET`, `FACEBOOK_APP_ID/SECRET`; thiếu
   thì nút ẩn và `/dang-nhap/<nhà>` 404. Callback `<BASE_URL>/dang-nhap/google/ve`, `/dang-nhap/facebook/ve`. `state` là JWT

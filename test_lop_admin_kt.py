@@ -39,7 +39,7 @@ def test_phu_huynh_nhap_ma_lop_cho_con(ung_dung_kt):
             q = _q(cid, chal)
             r = await c.get("/authorize", params=q)
             assert "mã lớp" not in r.text.lower() and "Đăng ký phụ huynh" in r.text and "/quyen-rieng-tu" in r.text
-            r = await c.post("/authorize", data={**q, "buoc": "dang_ky", "ten": "Chị Mai", "dinh_danh": "Mai@Gmail.com",
+            r = await c.post("/authorize", data={**q, "buoc": "dang_ky", "ten": "Chị Mai", "dinh_danh": "0912 345 678",
                                                  "mat_khau": "matkhau-mai"}, follow_redirects=False)
             assert r.status_code == 302 and r.headers["location"].startswith(RU)
             tham = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))
@@ -51,10 +51,10 @@ def test_phu_huynh_nhap_ma_lop_cho_con(ung_dung_kt):
             assert (await tool(c, tok, "list_lessons"))["structuredContent"]["bai"] == []   # siết quyền, chưa vào lớp
             return tok
     tok = chay(f())
-    chu = kho.doc_tk("mai@gmail.com")["hv"]
+    chu = kho.doc_tk("0912345678")["hv"]
     an = kho.ds_ho_so(chu)[0]["id"]
     with TestClient(ung_dung_kt, base_url="https://testserver") as tc:
-        tc.post("/phu-huynh", data={"buoc": "tk", "ten_dn": "mai@gmail.com", "mat_khau": "matkhau-mai"})
+        tc.post("/phu-huynh", data={"buoc": "tk", "ten_dn": "0912345678", "mat_khau": "matkhau-mai"})
         assert "Nhập mã lớp cho An" in tc.get("/phu-huynh").text
         r = tc.post("/phu-huynh", data={"buoc": "lop", "hv": an, "ma_lop": "ZZZZ-ZZZZ"})
         assert r.status_code == 400 and "Mã lớp không đúng" in r.text

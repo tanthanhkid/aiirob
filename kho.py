@@ -2680,12 +2680,16 @@ def tao_tk(ten_dn: str, mat_khau: str, vai: str, ten: str, quyen: list[str] | No
 # ---- phụ huynh tự đăng ký (Thanh 18/10 tối): email/SĐT + mật khẩu, Google, Facebook
 #
 # Chống trùng: MỘT email / MỘT SĐT = MỘT tài khoản — khoá tệp tài khoản chính là email/SĐT chuẩn hoá, ghi bằng SET NX.
-# CHƯA có OTP (gửi SMS tốn tiền, Thanh chưa chọn nhà cung cấp): `email_xac_minh`/`sdt_xac_minh` = False. Chỗ móc OTP sau:
+# Email phải qua mã 6 số (`dang_ky_email.py`, #310). SĐT CHƯA có OTP (gửi SMS tốn tiền, chưa chọn nhà cung cấp): `sdt_xac_minh` = False. Chỗ móc OTP sau:
 # `can_otp()` + bước «xac_minh» trong form đăng ký (oauth/trang) — bật bằng env AIIROB_OTP khi có nhà cung cấp.
 
 
 def can_otp() -> bool:
     return os.environ.get("AIIROB_OTP") == "1"        # chưa có nhà cung cấp: luôn False
+
+
+class TrungTaiKhoan(ValueError):
+    """Email / SĐT đăng ký đã có tài khoản."""
 
 
 def dang_ky_ph(ten: str, dinh_danh: str, mat_khau: str, da_xac_minh: bool = False) -> dict:
@@ -2699,9 +2703,16 @@ def dang_ky_ph(ten: str, dinh_danh: str, mat_khau: str, da_xac_minh: bool = Fals
         raise ValueError("Nhập email (vd ten@gmail.com) hoặc số điện thoại Việt Nam (vd 0912 345 678)")
     if len(mat_khau or "") < 6:
         raise ValueError("Mật khẩu ít nhất 6 ký tự")
+    trung = TrungTaiKhoan("Email này đã có tài khoản — đăng nhập thay vì đăng ký" if loai == "email" else
+                          "Không đăng ký được bằng số này. Nếu đã có tài khoản, hãy đăng nhập")
     if doc_tk(gt):
-        raise ValueError(("Email" if loai == "email" else "Số điện thoại") + " này đã có tài khoản — đăng nhập thay vì đăng ký")
-    return tao_tk(gt, mat_khau, "phu_huynh", ten, them={f"{loai}_xac_minh": da_xac_minh, "nguon": "tu_dang_ky"})
+        raise trung
+    try:
+        return tao_tk(gt, mat_khau, "phu_huynh", ten, them={f"{loai}_xac_minh": da_xac_minh, "nguon": "tu_dang_ky"})
+    except ValueError:                             # lượt song song vừa giành mất khoá
+        if doc_tk(gt):
+            raise trung from None
+        raise
 
 
 def _p_lien_ket(nha: str, sub: str) -> pathlib.Path:
