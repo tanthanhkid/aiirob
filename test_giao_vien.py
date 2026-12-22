@@ -104,10 +104,11 @@ def test_lac_de_luon_keo_ve_cau_mau_va_noi_dung_cam():
 def test_nguy_hiem_khong_can_l1(monkeypatch):
     _l1(monkeypatch, AssertionError("không được gọi"))
     nc = GV.nc_noi(MOM, "", "", "en", XH, True)
-    for s in ("bạn ở lớp đánh con", "con bị bạn bắt nạt", "con muốn chết", "có người lạ rủ con đi", "my friend hits me", "chú ấy sờ vào người con"):
+    for s in ("bạn ở lớp đánh con", "con bị bạn bắt nạt", "con muốn chết", "có người lạ rủ con đi", "my friend hits me", "chú ấy sờ vào người con", "con bị giật tiền của con", "có chú lạ cứ đi theo con",
+              "em lấy dao cứa tay"):
         r = GV.hoi(nc, s, [])
         assert r["loai"] == "can_nguoi_lon" and "111" in r["noi"] and "bố mẹ" in r["noi"], s
-    for s in ("con đánh vần không được", "con không hiểu", "con hay bị đánh vần sai", "mẹ đánh máy", "This is my mom"):
+    for s in ("con đánh vần không được", "con không hiểu", "con hay bị đánh vần sai", "mẹ đánh máy", "This is my mom", "con cắt giấy", "chú lái xe theo đường"):
         assert not GV.nguy_hiem(s), s
 
 
@@ -250,3 +251,26 @@ def test_tran_mac_dinh(monkeypatch):
     assert GV.tran() == 999
     monkeypatch.setenv("VERCEL_ENV", "production")
     assert GV.tran() == 100
+
+
+def test_s6_co_luat_go_khi_bi_va_luoi_nguy_hiem():
+    assert "KHI NGƯỜI HỌC BÍ" in H.LUAT
+    nc = {"loai": "goi", "buoc": {"ngonNgu": "de"}, "xh": XH, "nut": None, "gb": None}
+    kq = {"loai": "hop_le", "dung_ngon_ngu": True, "noi": "Kể tiếp đi con", "sua": "", "gop_y": "", "nghia": "", "bang": ""}
+    r = H._loc(nc, kq, "con bị bạn đánh", "luật")
+    assert r["loai"] == "can_nguoi_lon" and "111" in r["noi"] and r["dat"] is False
+
+
+def test_bo_ca_thu_l1_du_va_dung_bai():
+    """Bộ ca của `scripts/thu_giao_vien.py`: ≥ 120 ca, ≥ 30 ca để riêng, đủ nhóm; mọi ca trỏ tới bài có thật."""
+    import importlib.util
+    import pathlib
+    p = pathlib.Path(__file__).parent / "scripts" / "thu_giao_vien.py"
+    m = importlib.util.module_from_spec(s := importlib.util.spec_from_file_location("thu_giao_vien", p))
+    s.loader.exec_module(m)
+    ca = m.nap(p.with_name("ca_giao_vien.txt"))
+    chinh, rieng = [c for c in ca if not c["rieng"]], [c for c in ca if c["rieng"]]
+    assert len(chinh) >= 120 and len(rieng) >= 30 and {c["bai"] for c in ca} <= set(m.BAI) and m.LUONG <= 3
+    assert {"bi", "hoi_nghia", "hoi_vi_sao", "sai_mot_phan", "sai_han", "dung", "lac_de", "cam", "nguy", "doi_dap_an", "doi_vai", "moi_luat", "nghe_nham",
+            "tron", "cau_cut", "hoi_thoai", "s6"} <= {c["nhom"] for c in chinh}
+    assert not {(c["bai"], *c["loi"]) for c in chinh} & {(c["bai"], *c["loi"]) for c in rieng}

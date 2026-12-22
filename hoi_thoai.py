@@ -455,6 +455,9 @@ def _loc(nc: dict, kq: dict, loi: str, he: str, ten: str = "") -> dict:
     if nc["loai"] == "noi" and nc["buoc"].get("ngonNgu") not in ("ja", "zh", "ko") and _HAN.search(kq["noi"] + kq["nghia"] + kq["gop_y"]):
         raise _SaiDang("lẫn chữ Hán")                      # L1 đôi khi chen chữ Hán vào câu tiếng Việt (đo 16/12, khi tắt suy nghĩ)
     bot, hv = nc["xh"]["bot"], nc["xh"]["hoc_vien"]
+    import giao_vien
+    if giao_vien.nguy_hiem(loi):                           # L1 phân loại sót chuyện nguy hiểm thì vẫn chỉ tới người lớn (#318)
+        kq = {**kq, "loai": "can_nguoi_lon"}
     if kq["loai"] == "khong_phu_hop":
         return {**kq, "dat": False, "sua": "", "gop_y": "", "nghia": "", "bang": "",
                 "noi": f"Chuyện này {bot} không nói được. Mình quay lại bài học nhé, {hv} thử nói một câu về chủ đề hôm nay nào."}

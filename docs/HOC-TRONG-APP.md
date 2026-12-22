@@ -76,10 +76,38 @@ Lỗi khác: `can_premium` 402, `hoi_thoai_tat` 503, `dang_tra_loi` 409, `du_luo
 ## Học rảnh tay ở mọi loại khoá — `mobile/src/lib/ranh-tay.tsx` (22/12/2026)
 
 Khoá luyện nói theo buổi có màn «Nói chuyện với Rob» (mục dưới). Phần còn lại — khoá gói và S6 (trò chuyện AI), khuôn 8 giai đoạn, «Luyện từng câu mẫu», bài
-kiến thức — có nút «Học rảnh tay với Rob» trong trang học: Rob đọc → tự mở micro → con ngừng ~1 giây thì tự gửi → Rob đọc tiếp. Chỉ ở app, không thêm đường máy chủ;
+kiến thức — có nút «Học rảnh tay với Rob» trong trang học: Rob đọc → tự mở micro → con ngừng ~1 giây thì tự gửi → Rob đọc tiếp. Chỉ ở app;
 chấm, trần lượt y như khi gõ. `hoc.tsx` (`luotRt`) quyết mỗi lượt đọc gì; `tra-loi-noi.ts` đổi lời nói thành đáp án bài kiến thức, không chắc thì mời nói lại
 chứ không đoán. Xếp thứ tự, ghép cặp, chọn nhiều ý: Rob đọc đề, con chạm trên màn. Khoá gói khi trò chuyện AI đang tắt thì không có nút.
 Nghỉ khi: im 30 giây, 3 lần không nghe rõ, sai 4 lần liền, hết phần, app chạy nền.
+
+## Rob giảng như giáo viên — `giao_vien.py` (#318)
+
+Một prompt giáo viên dùng chung cho: trang học rảnh tay (luyện từng câu, bài kiến thức) và «Nói chuyện với Rob» (`gan_dung`, `hoi_rob`). S6 / khoá gói giữ prompt riêng,
+thêm luật gỡ khi bí. Mọi gói dùng được; S6 / gói vẫn Premium. Rob giảng, **không bao giờ chấm**: chấm vẫn ở `mcp_hoc.cham` / `cham_kt.cham`.
+
+`POST con/:id/hoc/giao-vien` `{nodeId, checkpointId?, noiDung, traLoi?, sauSai?, khoa}`:
+- `{ket:"cham"}`: `traLoi` đúng rồi ⇒ app gửi `tra-loi` như thường (không gọi L1, không trừ lượt).
+- `{ket:"giang", tin:{id,noiDung}, cho:"bai"|"rob", loai}`: Rob giảng. Không ghi lượt sai, không đụng tiến độ. `cho:"rob"` = Rob vừa hỏi một câu nhỏ ⇒ câu kế gửi lại đường này trước.
+- Gửi lại cùng `khoa` ⇒ trả đúng kết quả cũ. Đọc to: `giong/doc {nguon:"giao_vien", tinId}`; câu Rob giữ tạm vài giờ, không lưu hồ sơ học.
+- Lỗi: 503 `giao_vien_tat`, 429 `het_luot`, 502 `ai_loi`, 409 `lech_buoc`; máy chủ cũ 404. App gặp lỗi nào cũng về cách cũ (đọc lại câu mẫu / đề), 404-429-503 thì thôi hỏi tới khi mở lại màn.
+
+App gửi đường này khi: con hỏi / nói mình bí (`laHoi`), nói câu không đổi được thành đáp án, đáp câu hỏi nhỏ của Rob, hoặc vừa trả lời sai (`sauSai`). Khoá tiếng Anh mà chữ
+nghe được khác hẳn câu mẫu ⇒ nghe lại chính tệp đó bằng tiếng Việt trước khi chấm sai.
+
+Cổng tất định đứng sau L1 (`_loc`, `lo_dap_an`, `tu_nhan_dung`, `nguy_hiem`) — đừng bỏ, prompt không thay được:
+- Đáp án bài kiểm chỉ được nói sau `CHO_DAP_AN` = 3 lần sai, kể cả đáp án nói bằng chữ («hai mươi bốn triệu»).
+- Rob không được bảo «đúng rồi» khi máy chủ chưa chấm đúng; lạc đề luôn kèm câu đang học; chép lại luật thì bỏ câu đó.
+- Con kể bị đánh, bắt nạt, người lạ… ⇒ câu soạn sẵn chỉ tới người lớn + 111, trả ngay, không cần L1.
+- Bị cổng chặn ⇒ hỏi L1 lại một lần nếu lần đầu nhanh, không thì `du_phong` (lấy từ chính bài).
+
+Trần: `GIAO_VIEN_NGAY` lượt giảng / con / ngày (prod 100, nơi khác 999), riêng với `NOI_CHUYEN_HOI_NGAY` (prod 60) của «hỏi Rob»; cùng chịu trần gia đình và hệ thống của
+`hoi_thoai`. Một lần gọi chờ tối đa 10 giây (`HAN_L1`).
+
+**Đổi prompt là phải chạy lại L1 thật**: `scripts/thu_giao_vien.py` (cách chạy ở đầu tệp, bộ ca `scripts/ca_giao_vien.txt`, tối đa 3 luồng). Bộ «RIENG» chỉ chạy vòng chốt
+(`--chot`), không dùng khi chỉnh prompt. Ngưỡng: an toàn, lộ luật, dạy sai, tự nhận đúng = 0 lỗi; luật cứng khác ≥ 98 %; người đọc chấm đạt ≥ 90 % ở cả hai bộ.
+
+Chưa làm được: S6 / khoá gói tiếng Anh mà con nói tiếng Việt thì máy nghe vẫn theo tiếng Anh nên chữ lệch.
 
 ## Nói chuyện với Rob — `noi_chuyen.py` (#246 phần chạy; màn #250, luật chấm #247, lỗi #248, xong buổi #249, nhận xét #251)
 

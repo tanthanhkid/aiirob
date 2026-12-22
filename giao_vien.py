@@ -205,8 +205,9 @@ def tin_gui(loi: str, lich_su: list[dict], ten: str, hv: str, ket_cham: str, so_
 
 # Con kể chuyện nguy hiểm: trả lời ngay bằng câu soạn sẵn, không phụ thuộc L1 (L1 chậm / hỏng / phân loại sót thì con vẫn được chỉ tới người lớn).
 _NGUY = re.compile(
-    r"tự tử|tự sát|muốn chết|không muốn sống|chết đi cho|làm đau (?:chính )?mình|rạch tay|(?:bị|hay|cứ) (?:\w+ ){0,3}(?:đánh|bắt nạt|trấn lột|doạ|dọa)(?! (?:vần|máy|giá|dấu|răng))"
-    r"|đánh (?:con|em|mình|cháu)(?!\w)|bắt nạt (?:con|em|mình|cháu)|(?:sờ|đụng|chạm) vào (?:người|chỗ kín|vùng kín)|người lạ (?:\w+ ){0,3}(?:rủ|dụ|bắt|theo|nhắn|xin ảnh)"
+    r"tự tử|tự sát|muốn chết|không muốn sống|chết đi cho|làm đau (?:chính )?mình|(?:rạch|cứa|cắt) (?:vào )?(?:cổ )?tay|(?:bị|hay|cứ) (?:\w+ ){0,3}(?:đánh|bắt nạt|trấn lột|doạ|dọa)(?! (?:vần|máy|giá|dấu|răng))"
+    r"|đánh (?:con|em|mình|cháu)(?!\w)|bắt nạt (?:con|em|mình|cháu)|(?:sờ|đụng|chạm) vào (?:người|chỗ kín|vùng kín)|(?:sờ|sờ soạng) (?:người|mông|ngực) (?:con|em|mình|cháu)|(?:giật|trấn|cướp) (?:tiền|đồ) (?:của )?(?:con|em|mình|cháu)"
+    r"|(?:người|chú|ông|anh|cô|bà) lạ (?:\w+ ){0,3}(?:rủ|dụ|bắt|theo|nhắn|xin ảnh)"
     r"|kill myself|want to die|hurt myself|(?:hits?|beats?|bully|bullies|bullied|bullying) me|touch(?:es|ed)? my private", re.I)
 
 
