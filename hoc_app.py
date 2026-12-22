@@ -266,8 +266,10 @@ def _buoc_noi(b: dict, ten_khoa: str = "", ma_khoa: str = "", ten: str = "") -> 
 
 
 @kho.khoa_theo_con
-def _ghi_noi(hv: str, ma: str, ban: int, luot: dict | None, nut_i: int, xong: bool, b: dict | None, leitner: bool = True):
-    """MỘT lần đọc–ghi: nối lượt (+ Leitner như `ghi_loat`, trừ `leitner=False`), vị trí, buổi đang dở (None = bỏ)."""
+def _ghi_noi(hv: str, ma: str, ban: int, luot: dict | None, nut_i: int, xong: bool, b: dict | None, leitner: bool = True,
+             diem: tuple[int, int, bool] | None = None):
+    """MỘT lần đọc–ghi: nối lượt (+ Leitner như `ghi_loat`, trừ `leitner=False`), vị trí, buổi đang dở (None = bỏ), điểm của buổi luyện:
+    `diem` = (buổi, điểm vừa cộng, đang ở bước đầu buổi). Chỉ mở sổ ở bước đầu — buổi đang dở từ trước #307 không có số đủ thì để trống."""
     d = kho.doc_td(hv, ma)
     if d.get("ban") != ban:
         d["ban"], d["xong"], d["nut_i"] = ban, False, 0
@@ -275,6 +277,13 @@ def _ghi_noi(hv: str, ma: str, ban: int, luot: dict | None, nut_i: int, xong: bo
         d["luot"].append(luot)
         if leitner:
             kho._ap_hoc(d, luot["nut"], luot["nhan"])
+    if diem:
+        import bao_cao
+        so, cong, dau = diem
+        k, dl = bao_cao.khoa_diem(ban, d.get("lan_hoc"), so), d.get("diem_luyen") or {}
+        if dau or k in dl:
+            dl[k] = int(dl.get(k) or 0) + cong
+            d["diem_luyen"] = dict(list(dl.items())[-60:])
     d["nut_i"], d["xong"], d["sua_luc"] = nut_i, xong, kho.bay_gio()
     if b is None:
         d.pop("buoi_dang", None)
@@ -342,12 +351,14 @@ def _tra_loi_noi(con, sp, gt, ban, b_td, node_id: str, tra_loi: str, bo_qua: boo
     goc, _ = mcp_hoc._vi_tri(kho.doc_td(hv, ma), ban, len(gt["nut"]))
     nut_i = max(goc, khuon_buoi.vi_tri_goc(gb, set(b["da_qua"])) if b["da_qua"] else goc)
     xong = het_buoi and nut_i >= len(gt["nut"])
-    _ghi_noi(hv, ma, ban, luot, min(nut_i, len(gt["nut"])), xong, None if het_buoi else b, leitner)
+    if het_buoi:
+        diem += DIEM_XONG_BUOI
+    _ghi_noi(hv, ma, ban, luot, min(nut_i, len(gt["nut"])), xong, None if het_buoi else b, leitner,
+             (gb["buoi"]["so"], diem, i == 0 and goc == gb["buoi"].get("tu")))
     if x.get("giai_doan") == "S6" and (dung or bo_qua):
         import hoi_thoai
         hoi_thoai.xoa(hv, ma)                    # xong phần trò chuyện ⇒ không giữ lời con nói
     if het_buoi:
-        diem += DIEM_XONG_BUOI
         _bao_aiigrow(hv, sp, f"buoi-{gb['buoi']['so']}", f"buổi {gb['buoi']['so']}", _ty_le_dung(b))
     tong = cong_diem(hv, diem, f"{ma}:{x['id']}") if diem else diem_thuong(hv)
     goi = {} if dung or bo_qua else loi_day.goi_y_sai(tra_loi, x, xh)

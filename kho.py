@@ -812,6 +812,9 @@ def hoc_lai_tu_dau(hv: str, ma: str) -> dict:
     """«Học lại từ đầu» (góp ý Khang 10/10) cho bài nói / khoá kiến thức: về câu đầu, bỏ buổi đang dở và con trỏ phiên.
     GIỮ lượt đã học, Leitner và điểm (lịch sử thật của học viên); kết quả từng nút khoá kiến thức cất sang `kt_cu`."""
     d = doc_td(hv, ma)
+    import bao_cao
+    if (luyen := bao_cao.buoi_luyen(ma, d)):             # #307: buổi luyện đã xong suy từ vị trí học — chốt lại trước khi vị trí về đầu
+        d["luyen_xong"] = ((d.get("luyen_xong") or []) + luyen)[-60:]
     d["nut_i"], d["xong"], d["sua_luc"] = 0, False, bay_gio()
     d["lan_hoc"] = int(d.get("lan_hoc") or 0) + 1      # #249: mốc lượt học khoá (tổng kết «Xong cả khoá» chỉ cộng lượt này)
     d.pop("buoi_dang", None)

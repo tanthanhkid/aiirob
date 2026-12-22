@@ -94,6 +94,7 @@ export default function BaoCaoHocTap() {
   const { bc, con } = d;
   if (!con) return <Man><BaoLoi loi="Không thấy hồ sơ này." /></Man>;
   const t = bc.tuan, nx = bc.nhanXet;
+  const khongPhut = t.soBuoi > 0 && t.buoiThieuPhut === t.soBuoi, khongDiem = t.soBuoi > 0 && t.buoiThieuDiem === t.soBuoi;   // #307: không đo được ≠ 0
   const gan = bc.khoa.find((k) => k.ma === bc.chon) ?? bc.khoa[0];
   const ke = gan?.buoiCuaKhoa?.find((b) => b.trangThai === "sap-hoc");
   const xong = !!gan && (gan.buoiCuaKhoa ? !ke : gan.xong);
@@ -111,9 +112,9 @@ export default function BaoCaoHocTap() {
         <Chu kieu="b" co={16} mau={M.chinhDam} style={{ fontVariant: ["tabular-nums"] }}>{t.soBuoi} buổi xong</Chu>
       </View>
       <View style={{ flexDirection: "row", gap: 8, alignItems: "stretch" }}>
-        <OSo so={`${t.diemTong}`} nhan="Điểm thưởng" phu={`+${t.diem} tuần này`} />
+        <OSo so={`${t.diemTong}`} nhan="Điểm thưởng" phu={khongDiem ? "Tuần này: —" : `+${t.diem} tuần này`} />
         <OSo so={t.soMuc ? `${Math.round((t.soXong / t.soMuc) * 100)}%` : "–"} nhan="Đúng câu mẫu" phu={t.tuTin ?? "Chưa có"} />
-        <OSo so={`${t.phut}`} donVi="phút" nhan="Thời gian học" phu={t.buoi ? `Buổi ${t.buoi}` : `${t.soBuoi} buổi`} />
+        <OSo so={khongPhut ? "—" : `${t.phut}`} donVi={khongPhut ? undefined : "phút"} nhan="Thời gian học" phu={t.buoi ? `Buổi ${t.buoi}` : `${t.soBuoi} buổi`} />
       </View>
       {nx ? (
         <The thu={1} style={{ paddingVertical: 16, gap: 8 }}>
@@ -123,7 +124,7 @@ export default function BaoCaoHocTap() {
             <Chu key={dau} co={14} mau={M.chu2}><Chu kieu="sb" co={14}>{dau}</Chu> {chu}</Chu>
           ))}
         </The>
-      ) : gan ? (
+      ) : gan && !t.soBuoi ? (
         <The style={{ paddingVertical: 16 }}>
           <Chu co={16} mau={M.chu2}>Tuần này {con.ten} chưa xong buổi nào. Bấm «{nut}» để bắt đầu.</Chu>
         </The>
