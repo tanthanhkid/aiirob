@@ -25,7 +25,8 @@ const may = http.createServer((req, res) => {
   let f = resolve(goc, `.${p}`); // chỉ phục vụ tệp NẰM TRONG DIR (chặn /../)
   if (!f.startsWith(goc + sep) || !existsSync(f) || statSync(f).isDirectory()) f = join(goc, "index.html");
   res.writeHead(200, { "content-type": LOAI[extname(f)] ?? "application/octet-stream" });
-  res.end(readFileSync(f));
+  // react-native-web luôn báo fontScale 1 ⇒ cho kịch bản giả cỡ chữ hệ thống qua localStorage «pha_fs» (chỉ trong máy chủ thử này)
+  res.end(extname(f) === ".js" ? readFileSync(f, "utf8").replaceAll(/fontScale:\s*1\b/g, 'fontScale:Number(localStorage.getItem("pha_fs"))||1') : readFileSync(f));
 }).listen(CONG, "localhost"); // chỉ loopback, khớp GOC
 
 // ---------------------------------------------------------------- dữ liệu giả
@@ -444,6 +445,28 @@ await kichBan("Nhập mã 6 số: số hiện trong ô, ô thật ẩn hẳn tr�
   await js(`document.querySelector("input[aria-label='Mã xác nhận 6 số']").select()`);
   await goi("Input.insertText", { text: "123 456" }); await sleep(200); k = await o();
   xet(k.so === "123456", `dán «123 456» ⇒ đủ 6 số (${k.so})`);
+});
+
+await kichBan("Thanh tab: chữ không bị cắt ở màn hẹp và chữ hệ thống lớn (#316)", async () => {
+  for (const rong of [320, 360, 400]) for (const co of [1, 1.3, 2]) {
+    await goi("Emulation.setDeviceMetricsOverride", { width: rong, height: 700, deviceScaleFactor: 2, mobile: true });
+    await js(`localStorage.setItem("pha_fs", "${co}")`);
+    await di("/");
+    await doi("Cài đặt"); await sleep(700);
+    // từng tab: dòng chữ phải nằm trọn trong mọi khung cắt (khung chữ, thanh tab, màn hình), vùng bấm ≥ 44, không chạm nút chat
+    const d = await js(`(() => { const chat = document.querySelector('[role=button][aria-label="Hỗ trợ"]')?.parentElement.getBoundingClientRect(), thanh = document.querySelector("[role=tablist]").getBoundingClientRect();
+      return [...document.querySelectorAll("[role=tab]")].map((t) => { const b = t.getBoundingClientRect(), n = document.createTreeWalker(t, NodeFilter.SHOW_TEXT).nextNode(), e = n.parentElement, k = e.getBoundingClientRect();
+        const rg = document.createRange(); rg.selectNodeContents(n); const c = rg.getBoundingClientRect(), loi = [];
+        if (c.bottom > Math.min(thanh.bottom, innerHeight) + 0.5) loi.push("cắt đáy " + (c.bottom - Math.min(thanh.bottom, innerHeight)).toFixed(1));
+        if (c.height > k.height + 0.5 || e.scrollWidth > e.clientWidth) loi.push("khung chữ " + [k.width, k.height, c.width, c.height].map(Math.round));
+        if (b.width < 44 || b.height < 44) loi.push("vùng bấm " + Math.round(b.width) + "×" + Math.round(b.height));
+        if (chat && b.right > chat.left + 1 && b.bottom > chat.top && innerWidth < 390) loi.push("chạm nút chat");
+        return n.textContent + (loi.length ? ": " + loi.join(", ") : "") + " [" + parseFloat(getComputedStyle(e).fontSize) + "px]"; }); })()`);
+    xet(d?.length === 3 && !d.some((x) => x.includes(":")), `${rong}pt, chữ ×${co}: ${d?.join(" · ")}`);
+    await chup(`tab-${rong}-x${co}`);
+  }
+  await js(`localStorage.removeItem("pha_fs")`);
+  await goi("Emulation.setDeviceMetricsOverride", { width: RONG, height: 844, deviceScaleFactor: 2, mobile: true });
 });
 
 // ---------------------------------------------------------------- dọn

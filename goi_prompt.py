@@ -256,11 +256,12 @@ def phu_dang(g: dict, so: int) -> int | None:
 
 @kho.khoa_theo_con
 def ghi_ket_qua(hv: str, sp: dict, so: int, qua: bool, quyet_dinh: str, the: str, dut_ket: str,
-                extra: int | None = None) -> dict:
+                extra: int | None = None, diem: int | None = None) -> dict:
     """Nộp kết quả một buổi → tiến độ gói mới. CHỈ buổi của ngày đang học + qua mới đẩy sang ngày kế; học lại
     ngày cũ (ôn) chỉ ghi thẻ. Gửi trùng (cùng ngày, cùng thẻ) không ghi thêm — ChatGPT có thể gọi lại tool ghi.
     Buổi ôn tập phụ (`extra` ≥ 1, hoặc `extra` None mà còn dấu `phu_dang` start_lesson để lại — AI cũ không gửi `extra`) chỉ ghi
-    thẻ, không đẩy ngày, rồi bỏ dấu. `extra=0` = chắc chắn buổi thường (học trong app), không đụng dấu."""
+    thẻ, không đẩy ngày, rồi bỏ dấu. `extra=0` = chắc chắn buổi thường (học trong app), không đụng dấu.
+    Lượt mang `tien` = buổi này xong một ngày mới (báo cáo tuần đếm theo dấu này, #307); `diem` = điểm app cộng cho buổi, ghi khi `tien`."""
     td = kho.doc_td(hv, sp["ma"])
     g = td_goi(td, sp)
     phu = phu_dang(g, so) if extra is None else extra
@@ -275,6 +276,7 @@ def ghi_ket_qua(hv: str, sp: dict, so: int, qua: bool, quyet_dinh: str, the: str
     if not trung:
         g["the"] = (g["the"] + [muc])[-THE_GIU:]
     moi = g["ngay"]
+    tien = bool(qua and so == g["ngay"] and not trung and not phu and not td.get("xong"))
     if qua and so == g["ngay"] and not trung and not phu:
         ke = ngay_ke(sp, so)
         if ke is None:
@@ -288,7 +290,8 @@ def ghi_ket_qua(hv: str, sp: dict, so: int, qua: bool, quyet_dinh: str, the: str
     if not trung:
         td.setdefault("luot", []).append({"nut": f"ngay-{so}", "nhan": "dung" if qua else "sai",
                                           "nguoi": f"[{muc['quyet_dinh'] or ('PASSED' if qua else 'REPEAT')}]",
-                                          "luc": muc["luc"], "cach": "chatgpt-goi"})
+                                          "luc": muc["luc"], "cach": "chatgpt-goi", "tien": tien,
+                                          **({"diem": diem} if tien and diem is not None else {})})
     td["sua_luc"] = kho.bay_gio()
     kho._ghi_td(hv, sp["ma"], td)
     return td

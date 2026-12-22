@@ -403,6 +403,14 @@ def _buoc_kt(con: dict, sp: dict, gt: dict, ban: int, td: dict) -> dict | None:
             "diemKiem": dk, "daDat": list(b["da_dat"])}
 
 
+@kho.khoa_theo_con
+def _ghi_diem_luot(hv: str, ma: str, diem: int) -> None:
+    """Ghi điểm vừa cộng vào lượt vừa nộp (khoá kiến thức) cho báo cáo tuần (#307). Gọi trong khoá của con (`tra_loi`)."""
+    d = kho.doc_td(hv, ma)
+    d["luot"][-1]["diem"] = diem
+    kho._ghi_td(hv, ma, d)
+
+
 def _tra_loi_kt(con, sp, gt, ban, td, node_id: str, dk_id: str, tra_loi, khoa: str | None) -> dict:
     import dao_dien
     import mcp_hoc
@@ -431,6 +439,8 @@ def _tra_loi_kt(con, sp, gt, ban, td, node_id: str, dk_id: str, tra_loi, khoa: s
     if xong_phan:
         diem += DIEM_XONG_BUOI
         _bao_aiigrow(hv, sp, nut["id"], kien_thuc.chu_hoac_nguon(nut.get("ten"), _lang(sp), kien_thuc.nguon_cua(sp)) or nut["id"], 100)
+    if kq.dung and dk["id"] not in da_dat_truoc:
+        _ghi_diem_luot(hv, sp["ma"], diem)
     tong = cong_diem(hv, diem, f"{sp['ma']}:{nut['id']}:{dk['id']}") if diem else diem_thuong(hv)
     goi_y = None
     if not kq.dung:
@@ -479,7 +489,8 @@ def _xong_goi(con: dict, sp: dict, td: dict, node_id: str) -> dict:
     so = int(b["nodeId"].split("-", 1)[1])
     truoc = goi_prompt.td_goi(td, sp)["ngay"]
     moi = goi_prompt.ghi_ket_qua(hv, sp, so, True, "APP",
-                                  f"Học trong app: {b['ten']}"[:200] + (". " + hoi_thoai.tom_tat(ht[1]) if ht and ht[1]["tin"] else ""), "", extra=0)
+                                  f"Học trong app: {b['ten']}"[:200] + (". " + hoi_thoai.tom_tat(ht[1]) if ht and ht[1]["tin"] else ""), "", extra=0,
+                                 diem=DIEM_XONG_BUOI)
     hoi_thoai.xoa(hv, sp["ma"])
     tien = goi_prompt.td_goi(moi, sp)["ngay"] != truoc or bool(moi.get("xong"))
     diem = DIEM_XONG_BUOI if tien else 0
