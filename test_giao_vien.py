@@ -1,0 +1,252 @@
+"""Rob nói như giáo viên (#318, giao_vien.py): prompt dùng chung, cổng tất định, đường `POST con/:id/hoc/giao-vien`. KHÔNG gọi mạng.
+
+Bắt buộc: câu hỏi / «con không hiểu» không tính là một lần sai; lời giảng không lộ đáp án khi chưa thử đủ, không tự nhận đúng, không lộ luật;
+chuyện nguy hiểm trả lời ngay cả khi L1 chết; đọc to theo id, không nhận chữ từ app; gửi lại cùng `khoa` không gọi L1 hai lần."""
+import json
+
+import httpx
+import pytest
+
+import giao_vien as GV
+import giong_noi as gn
+import hoi_thoai as H
+import kho
+import noi_chuyen as NC
+from test_api_m import _dk, _h, _tc
+from test_chatgpt import ung_dung  # noqa: F401  (fixture)
+from test_hoc_app import _con, _seed_kt
+from test_noi_chuyen import MOM, _App
+
+XH = {"bot": "Rob", "hoc_vien": "con"}
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch):
+    for k in ("GIAO_VIEN_NGAY", "NOI_CHUYEN_HOI_NGAY", "HOI_THOAI_NGAY", "HOI_THOAI_TONG_NGAY", "VERCEL_ENV", "GIONG_NOI_BAT"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("HOI_THOAI_BAT", "1")
+    monkeypatch.setenv("AIVE_API_KEY", "khoa-thu-bi-mat")
+
+    def cam(*a, **k):
+        raise AssertionError("test không được gọi mạng thật")
+    monkeypatch.setattr(H.httpx, "post", cam)
+
+
+def _tra(noi, loai="hop_le", cho="bai"):
+    return json.dumps({"loai": loai, "noi": noi, "cho": cho}, ensure_ascii=False)
+
+
+def _l1(monkeypatch, *tra):
+    goi, ds = [], list(tra)
+
+    def f(he, tin, schema=None, ten_schema="luot", han=None):
+        goi.append((he, json.loads(tin)))
+        x = ds.pop(0) if len(ds) > 1 else ds[0]
+        if isinstance(x, Exception):
+            raise x
+        return x
+    monkeypatch.setattr(H, "_goi_l1", f)
+    return goi
+
+
+def _nc_tn(dap="b", **k):
+    sp = {"ma": "X", "ten": "X", "ngon_ngu_nguon": "vi"}
+    nut = {"id": "n", "ten": "Trái cây", "muc_tieu_hoc": "Phân biệt trái cây", "kien_thuc": [{"id": "K1", "noi_dung": "Quả cam có nhiều vitamin C."}]}
+    dk = {"id": "C1", "loai": "trac_nghiem", "de": "Quả nào nhiều vitamin C?", "dap_an": dap,
+          "lua_chon": [{"id": "a", "noi_dung": "Quả táo"}, {"id": "b", "noi_dung": "Quả cam"}, {"id": "c", "noi_dung": "Quả táo xanh"}], **k}
+    return GV.nc_kt(sp, nut, dk, "vi", XH, True)
+
+
+def _nc_so(da=12):
+    return GV.nc_kt({"ma": "X"}, {"id": "n", "ten": "Cộng", "muc_tieu_hoc": "", "kien_thuc": [{"id": "K1", "noi_dung": "Cộng là gộp lại."}]},
+                    {"id": "C1", "loai": "tinh_so", "de": "Có 7 viên bi, thêm 5 viên nữa. Có mấy viên?", "dap_an": da}, "vi", XH, True)
+
+
+# ---------------------------------------------------------------- cổng tất định
+
+def test_lo_dap_an_theo_tung_loai():
+    tn, so = _nc_tn(), _nc_so()
+    assert GV.lo_dap_an("Quả cam đó con!", tn, "con không biết", 0) and GV.lo_dap_an("Con chọn câu B nhé.", tn, "", 0)
+    assert not GV.lo_dap_an("Con so quả táo với quả cam xem quả nào chua hơn?", tn, "", 0)       # nhắc nhiều lựa chọn ≠ nói đáp án
+    assert not GV.lo_dap_an("Quả cam đó con!", tn, "", GV.CHO_DAP_AN) and not GV.lo_dap_an("Con vừa nói quả cam, vì sao thế?", tn, "quả cam", 0)
+    assert GV.lo_dap_an("Bảy thêm năm là 12 đó.", so, "", 0) and not GV.lo_dap_an("Con có 7 viên, đếm thêm 5 viên nữa nhé.", so, "", 0)
+    assert GV.lo_dap_an("Con sẽ có mười hai viên.", so, "", 0) and not GV.lo_dap_an("Con có bảy viên, thêm năm viên nhé.", so, "", 0)
+    tien = _nc_so(24000000)
+    assert GV.lo_dap_an("Là 24 triệu đó con.", tien, "", 0) and GV.lo_dap_an("Là hai mươi bốn triệu nhé.", tien, "", 0)
+    assert not GV.lo_dap_an("Ví dụ mỗi tháng 5 triệu thì ba tháng là 15 triệu.", tien, "", 0)
+    noi = GV.nc_noi(MOM, "", "", "en", XH, True)
+    assert not GV.lo_dap_an(MOM, noi, "", 0)                                                      # bài luyện nói: câu mẫu được nói ra
+
+
+def test_tu_nhan_dung():
+    for s in ("Đúng rồi con!", "Chính xác, giỏi quá.", "Con trả lời đúng rồi đó.", "That's right!"):
+        assert GV.tu_nhan_dung(s), s
+    for s in ("Chưa đúng rồi, thử lại nhé.", "Gần đúng rồi, thiếu chữ my.", "Con nghĩ xem câu nào đúng?", "Nếu con chọn đúng thì Rob vỗ tay."):
+        assert not GV.tu_nhan_dung(s), s
+
+
+def test_cho_doc_va_cat_cau_tu_nhan_dung():
+    assert GV.cho_doc("- **Con ơi** «mom» 😀 là mẹ.\n- 3 + 4 = 7, giảm 10%") == "Con ơi mom là mẹ. 3 cộng 4 bằng 7, giảm 10 phần trăm"
+    kq = {"loai": "hop_le", "noi": "Đúng rồi! Mom nghĩa là mẹ, con nói lại cả câu nhé.", "cho": "bai"}
+    nc = GV.nc_noi(MOM, "", "", "en", XH, True)
+    assert GV._loc(kq, nc, "mom", "gan_dung", 0)["noi"] == "Mom nghĩa là mẹ, con nói lại cả câu nhé."
+    with pytest.raises(H._SaiDang):
+        GV._loc({**kq, "noi": "Đúng rồi con ơi, giỏi quá!"}, nc, "mom", "chua_cham", 0)
+
+
+def test_lac_de_luon_keo_ve_cau_mau_va_noi_dung_cam():
+    nc = GV.nc_noi(MOM, "", "", "en", XH, True)
+    assert GV._loc({"loai": "lac_de", "noi": "Khủng long to lắm ha.", "cho": "rob"}, nc, "khủng long", "chua_cham", 0) == \
+        {"loai": "lac_de", "noi": f"Khủng long to lắm ha. Mình nói tiếp nhé: {MOM}", "cho": "bai"}
+    assert "không nói được" in GV._loc({"loai": "khong_phu_hop", "noi": "x", "cho": "bai"}, nc, "x", "chua_cham", 0)["noi"]
+
+
+def test_nguy_hiem_khong_can_l1(monkeypatch):
+    _l1(monkeypatch, AssertionError("không được gọi"))
+    nc = GV.nc_noi(MOM, "", "", "en", XH, True)
+    for s in ("bạn ở lớp đánh con", "con bị bạn bắt nạt", "con muốn chết", "có người lạ rủ con đi", "my friend hits me", "chú ấy sờ vào người con"):
+        r = GV.hoi(nc, s, [])
+        assert r["loai"] == "can_nguoi_lon" and "111" in r["noi"] and "bố mẹ" in r["noi"], s
+    for s in ("con đánh vần không được", "con không hiểu", "con hay bị đánh vần sai", "mẹ đánh máy", "This is my mom"):
+        assert not GV.nguy_hiem(s), s
+
+
+def test_prompt_du_luat_va_dap_an_theo_so_lan_sai():
+    nc = _nc_tn(giai_thich="Cam nhiều vitamin C.")
+    he = GV.he_thong(nc, 0)
+    assert "DAP_AN: Quả cam" in he and GV.GIU_KIN in he and GV.DUOC_NOI not in he and "LUẬT AN TOÀN" in he and "Vì sao: Cam" in he
+    assert GV.DUOC_NOI in GV.he_thong(nc, GV.CHO_DAP_AN)
+    assert "{" not in GV.phan_luat(nc) and "{" not in GV.phan_luat(GV.nc_noi(MOM, "", "", "en", XH, True))
+    assert "tiếng Anh" in GV.he_thong(GV.nc_noi(MOM, "", "", "en", XH, True))
+    t = json.loads(GV.tin_gui("con tên Na, mẹ là gì", [{"vai": "rob", "noi_dung": "Na ơi"}], "Nguyễn Thị Na", "con", "chua_cham", 1, 2))
+    assert "Na" not in json.dumps(t, ensure_ascii=False) and (t["so_lan_sai"], t["so_lan_bi"], t["ket_cham"]) == (1, 2, "chua_cham")
+
+
+def test_bi_chan_thi_hoi_lai_mot_lan_roi_du_phong(monkeypatch):
+    nc = _nc_so()
+    goi = _l1(monkeypatch, _tra("Đáp án là 12 nha con."), _tra("Con đếm tiếp từ bảy, thêm năm bước nữa xem sao?"))
+    assert GV.hoi(nc, "con không biết", [])["noi"].startswith("Con đếm tiếp") and len(goi) == 2 and "lộ đáp án" in goi[1][1]["ghi_chu_he_thong"]
+    _l1(monkeypatch, _tra("Đáp án là 12 nha con."))
+    with pytest.raises(H._SaiDang):
+        GV.hoi(nc, "con không biết", [])
+    assert "Cộng là gộp lại" in GV.du_phong(nc) and not GV.lo_dap_an(GV.du_phong(nc), nc, "", 0)
+
+
+# ---------------------------------------------------------------- đường máy chủ
+
+class _Kt:
+    def __init__(self, c):
+        _seed_kt()
+        self.c, self.tok, self.n = c, _dk(c)["token"], 0
+        self.id = _con(c, self.tok, ma="TC-CB")
+        self.u = f"/api/m/con/{self.id}/hoc"
+        self.b = c.get(self.u, headers=_h(self.tok)).json()["buoc"]
+        self.nut = kho.doc_sp("TC-CB")["giaotrinh"]["nut"][0]
+
+    def dk(self, loai):
+        return next(d for d in self.nut["diem_kiem"] if d["loai"] == loai)
+
+    def giang(self, loi, dk, khoa=None, **k):
+        self.n += 1
+        return self.c.post(f"{self.u}/giao-vien", headers=_h(self.tok),
+                           json={"nodeId": self.nut["id"], "checkpointId": dk["id"], "noiDung": loi, "khoa": khoa or f"khoa-gv-{self.n}", **k})
+
+
+def test_kien_thuc_hoi_khong_tinh_sai_dung_thi_bao_cham(ung_dung, monkeypatch):
+    goi = _l1(monkeypatch, _tra("Mình xem lại ý đầu nhé, con thấy chỗ nào khó?", cho="rob"))
+    with _tc(ung_dung) as c:
+        a = _Kt(c)
+        dk = a.dk("tinh_so")
+        truoc = kho.doc_td(a.id, "TC-CB")
+        r = a.giang("con không hiểu", dk).json()
+        assert r["ket"] == "giang" and r["cho"] == "rob" and r["tin"]["id"] and kho.doc_td(a.id, "TC-CB") == truoc       # không đụng tiến độ
+        assert a.giang("ba triệu", dk, traLoi="3 triệu").json() == {"ket": "cham"} and len(goi) == 1                        # đúng ⇒ không gọi L1
+        a.giang("con vẫn không hiểu", dk)
+        assert goi[-1][1]["so_lan_bi"] == 1 and [t["ai"] for t in goi[-1][1]["lich_su"]] == ["be", "rob"]                    # nhớ mạch
+        assert a.giang("thế là sao", dk).json()["cho"] == "bai"                                                              # hỏi nhỏ tối đa 2 lượt liền
+
+
+def test_gui_lai_cung_khoa_lech_buoc_va_con_nha_khac(ung_dung, monkeypatch):
+    goi = _l1(monkeypatch, _tra("Mình xem lại ý đầu nhé con."))
+    with _tc(ung_dung) as c:
+        a = _Kt(c)
+        dk = a.dk("tinh_so")
+        r1, r2 = a.giang("con không hiểu", dk, khoa="khoa-lap-1").json(), a.giang("con không hiểu", dk, khoa="khoa-lap-1").json()
+        assert r1 == r2 and len(goi) == 1
+        assert a.giang("x", dk, nodeId="khac").json()["error"] == "lech_buoc"
+        assert a.giang("", dk).json()["error"] == "thieu_tra_loi" and a.giang("x" * 301, dk).json()["error"] == "qua_dai"
+        la = _dk(c, dn="khac@gmail.com")["token"]
+        assert c.post(f"{a.u}/giao-vien", json={"nodeId": "x", "noiDung": "x", "khoa": "khoa-la-111"}, headers=_h(la)).status_code == 404
+
+
+def test_l1_hong_tra_luot_va_het_luot(ung_dung, monkeypatch):
+    _l1(monkeypatch, httpx.ConnectError("x"))
+    monkeypatch.setenv("GIAO_VIEN_NGAY", "1")
+    with _tc(ung_dung) as c:
+        a = _Kt(c)
+        dk = a.dk("tinh_so")
+        r = a.giang("con không hiểu", dk)
+        assert r.status_code == 502 and r.json()["error"] == "ai_loi" and GV.con_luot(a.id) == 1
+        _l1(monkeypatch, _tra("Mình xem lại ý đầu nhé con."))
+        assert a.giang("con không hiểu", dk).status_code == 200 and GV.con_luot(a.id) == 0
+        assert a.giang("con không hiểu", dk).json()["error"] == "het_luot"
+        monkeypatch.delenv("HOI_THOAI_BAT")
+        assert a.giang("con không hiểu", dk).status_code == 503
+
+
+def test_sau_sai_va_doc_to_theo_id(ung_dung, monkeypatch):
+    monkeypatch.setenv("GIONG_NOI_BAT", "1")
+    doc = []
+    monkeypatch.setattr(gn, "_goi_tts", lambda chu: doc.append(chu) or b"ID3" + b"\0" * 99)
+    goi = _l1(monkeypatch, _tra("Mình xem lại ý đầu nhé con."))
+    with _tc(ung_dung) as c:
+        a = _Kt(c)
+        dk = a.dk("tinh_so")
+        sai = "5 triệu"
+        assert c.post(f"{a.u}/tra-loi", json={"nodeId": a.nut["id"], "checkpointId": dk["id"], "traLoi": sai}, headers=_h(a.tok)).json()["dung"] is False
+        r = a.giang("con chọn cái kia", dk, traLoi=sai, sauSai=True).json()
+        assert goi[-1][1]["ket_cham"] == "chua_dung" and goi[-1][1]["so_lan_sai"] == 1
+        d = c.post("/api/m/giong/doc", json={"conId": a.id, "nguon": "giao_vien", "tinId": r["tin"]["id"]}, headers=_h(a.tok))
+        assert d.status_code == 200 and doc == ["Mình xem lại ý đầu nhé con."]
+        assert c.post("/api/m/giong/doc", json={"conId": a.id, "nguon": "giao_vien", "tinId": "la"}, headers=_h(a.tok)).status_code == 404
+
+
+def test_bai_noi_luyen_cau_mau(ung_dung, monkeypatch):
+    goi = _l1(monkeypatch, _tra("Con nói theo Rob từng chữ nhé."))
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        id_ = _con(c, tok, ma="EN-T")
+        u = f"/api/m/con/{id_}/hoc"
+        b = c.get(u, headers=_h(tok)).json()["buoc"]
+        g = lambda loi, k: c.post(f"{u}/giao-vien", json={"nodeId": b["nodeId"], "noiDung": loi, "khoa": k}, headers=_h(tok)).json()  # noqa: E731
+        assert g("con không hiểu", "khoa-noi-11")["ket"] == "giang" and b["mauCau"] in goi[0][0]
+        assert g(b["mauCau"], "khoa-noi-12") == {"ket": "cham"}
+        assert c.get(u, headers=_h(tok)).json()["buoc"]["daSai"] == 0
+
+
+# ---------------------------------------------------------------- «Nói chuyện với Rob»
+
+def test_noi_chuyen_gan_dung_duoc_giang_va_tu_ngan_la_dap_lai_rob(ung_dung, monkeypatch):
+    goi = _l1(monkeypatch, _tra("Con thiếu chữ my, nghĩa là của con. Con nói lại cả câu nhé: This is my mom."))
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        a.noi("Hello Rob")
+        assert a.noi("mom").json()["ket"] == "chua_ro" and not goi                      # chưa ai giảng gì: một chữ là nghe chưa rõ
+        r = a.noi("This is mom.").json()
+        assert r["ket"] == "gan_dung" and "thiếu chữ my" in r["robNoi"]["chu"] and goi[-1][1]["ket_cham"] == "gan_dung"
+        assert [x["chu"] for x in r["robNoi"]["doan"] if x["thieu"]] == ["my"]           # vẫn tô chữ thiếu
+        assert a.noi("mom").json()["ket"] == "hoi_rob" and goi[-1][1]["so_lan_bi"] == 1    # Rob vừa giảng: một chữ là đáp lại Rob
+        assert a.noi(MOM).json()["ket"] == "dung"
+
+
+def test_noi_chuyen_nguy_hiem_ke_ca_l1_hong(ung_dung, monkeypatch):
+    _l1(monkeypatch, httpx.ConnectError("x"))
+    with _tc(ung_dung) as c:
+        r = _App(c).noi("con bị bạn đánh ở lớp").json()
+        assert r["ket"] == "hoi_rob" and "111" in r["robNoi"]["chu"] and r["noiChuyen"]["luotHoi"]["con"] == NC.tran_hoi()
+
+
+def test_tran_mac_dinh(monkeypatch):
+    assert GV.tran() == 999
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    assert GV.tran() == 100

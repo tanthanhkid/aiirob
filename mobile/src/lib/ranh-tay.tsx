@@ -1,6 +1,6 @@
 // Học RẢNH TAY cho mọi loại khoá trong trang học (hoc.tsx): Rob đọc → app tự mở micro → con ngừng ~1 giây thì tự gửi → Rob đọc tiếp.
 // Khoá luyện nói theo buổi có màn riêng (noi-chuyen.tsx, #246); thanh này phủ phần còn lại: khoá gói và «Giao tiếp tự do» (trò chuyện AI),
-// khuôn 8 giai đoạn, «Luyện từng câu mẫu», bài kiến thức. Không thêm đường máy chủ: đọc bằng `giong/doc` theo `nguon`, nghe bằng `giong/nghe`,
+// khuôn 8 giai đoạn, «Luyện từng câu mẫu», bài kiến thức. Con hỏi bài / nói mình bí ⇒ Rob giảng (`hoc/giao-vien`, #318). Đọc bằng `giong/doc` theo `nguon`, nghe bằng `giong/nghe`,
 // chấm và trừ lượt y như khi con gõ. Trang học quyết định MỖI LƯỢT đọc gì và làm gì sau đó (`LuotRanhTay`); đổi `khoa` = sang lượt mới.
 // Không ghi âm lại: tệp tạm chỉ gửi nghe một lần.
 import { useEffect, useRef, useState } from "react";
@@ -36,9 +36,10 @@ const NHAC: Record<Pha, string> = {
 const MAU: Record<Pha, string> = { nghi: M.chu3, rob: M.chinh, nghe: M.ok, gui: M.chu3, cham: M.chu3 };
 
 /** Thanh rảnh tay ở đáy trang học. Gắn = bắt đầu, gỡ = tắt hẳn micro và tiếng.
- *  `nghe(chữ)` trả false = không dùng được câu này (chưa hiểu con chọn gì) ⇒ Rob nghe lại. */
+ *  `nghe(chữ)` trả false = không dùng được câu này (chưa hiểu con chọn gì) ⇒ Rob nghe lại; "nghe_vi" = khoá tiếng Anh mà chữ khác hẳn câu
+ *  mẫu ⇒ cho máy nghe lại CHÍNH tệp vừa ghi bằng tiếng Việt rồi hỏi lại kèm chữ đó (con hỏi Rob bằng tiếng Việt, #318). */
 export function RanhTay({ conId, luot, dangChay, nghe: nhanLoi, tiep, tat }: {
-  conId: string; luot: LuotRanhTay; dangChay: boolean; nghe: (chu: string) => boolean; tiep: () => void; tat: () => void;
+  conId: string; luot: LuotRanhTay; dangChay: boolean; nghe: (chu: string, chuViet?: string) => boolean | "nghe_vi"; tiep: () => void; tat: () => void;
 }) {
   useKeepAwake();                                       // không chạm màn hình ⇒ máy tự khoá giữa buổi, micro tắt theo
   const ghi = useAudioRecorder(GHI);
@@ -107,7 +108,7 @@ export function RanhTay({ conId, luot, dangChay, nghe: nhanLoi, tiep, tat }: {
   };
 
   /** Mở micro, tự dừng khi con ngừng nói ~1 giây; trả chữ máy nghe được, null = im lặng quá lâu / bị huỷ. */
-  const ngheCon = async (t: number): Promise<string | null> => {
+  const ngheCon = async (t: number): Promise<{ chu: string; tep?: Uint8Array } | null> => {
     let q = await getRecordingPermissionsAsync();
     if (!q.granted && q.canAskAgain) {
       xinQuyen.current = true;
@@ -158,15 +159,24 @@ export function RanhTay({ conId, luot, dangChay, nghe: nhanLoi, tiep, tat }: {
     if (!coNoi) { nghi("Rob chưa nghe thấy con nói. Khi nào sẵn sàng thì bấm micro nhé."); return null; }
     const uri = ghi.uri;
     const tep = uri ? new Uint8Array(await (await fetch(uri)).arrayBuffer()) : new Uint8Array();
-    if (!tep.length) return "";
-    return (await goiTho<{ chu: string }>(`giong/nghe?ngonNgu=${encodeURIComponent(moi.current.luot.ngonNgu)}`, tep, "audio/mp4", 30000)).chu;
+    if (!tep.length) return { chu: "" };
+    return { chu: await ngheTep(tep, moi.current.luot.ngonNgu), tep };
   };
+  const ngheTep = async (tep: Uint8Array, ng: string) =>
+    (await goiTho<{ chu: string }>(`giong/nghe?ngonNgu=${encodeURIComponent(ng)}`, tep, "audio/mp4", 30000)).chu;
 
   const vongNghe = async (t: number) => {
     for (;;) {
-      const chu = await ngheCon(t);
-      if (t !== the.current || chu === null) return;
-      if (chu.trim() && moi.current.nhanLoi(chu.trim())) { khongRo.current = 0; datPha("gui"); return; }   // trang học gửi chấm; lượt mới về thì effect chạy tiếp
+      const kq = await ngheCon(t);
+      if (t !== the.current || kq === null) return;
+      const chu = kq.chu;
+      let nhan = chu.trim() ? moi.current.nhanLoi(chu.trim()) : false;
+      if (nhan === "nghe_vi") {
+        const vi = kq.tep ? await ngheTep(kq.tep, "vi").catch(() => "") : "";   // nghe lại hỏng ⇒ đi tiếp bằng chữ đã có
+        if (t !== the.current) return;
+        nhan = moi.current.nhanLoi(chu.trim(), vi.trim());
+      }
+      if (nhan === true) { khongRo.current = 0; datPha("gui"); return; }   // trang học gửi chấm; lượt mới về thì effect chạy tiếp
       khongRo.current += 1;
       const nghe = chu.trim() ? `Rob nghe là «${chu.trim()}» — con nói lại giúp Rob nhé.` : "Rob chưa nghe rõ, con nói to và chậm hơn một chút nhé.";
       if (khongRo.current >= KHONG_RO_TOI_DA) { khongRo.current = 0; nghi(nghe); return; }

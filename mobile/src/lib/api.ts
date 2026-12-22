@@ -225,6 +225,8 @@ export type KetQua = {
   giaiThich: string | null; xongBuoi: boolean; xongKhoa: boolean; ket: string | null; boQuaDuoc: boolean;
   diemThuong: { cong: number; tong: number; khoa?: number }; nutKe: Buoc | null; khoa: KhoaHoc | null;
 };
+/** Một lượt Rob giảng bài khi học rảnh tay (giao_vien.py, #318). `cham` = con nói đúng đáp án rồi ⇒ gửi `tra-loi` như thường. */
+export type LuotGiang = { ket: "cham" } | { ket: "giang"; tin: { id: string; noiDung: string }; /** "rob" = Rob vừa hỏi một câu nhỏ */ cho: "bai" | "rob"; loai: string };
 export type TinGiaSu = { vai: "con" | "rob"; noiDung: string; luc: string; giaLap: boolean };
 export type TraLoiGiaSu = LuotGiaSu & { traLoi: string; tin: TinGiaSu[] };
 

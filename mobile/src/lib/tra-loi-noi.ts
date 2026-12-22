@@ -53,3 +53,29 @@ export function traLoiTuLoi(loi: string, dk: DiemKiem): string | null {
   if (dk.loai === "dien_cho_trong") return loi.normalize("NFC").trim().replace(/[.!?…]+$/, "").trim() || null;
   return null;
 }
+
+// ------------------------------------------------------------------ con hỏi bài / nói mình bí (#318) — không phải câu trả lời, không được chấm
+
+const HOI = new RegExp("(?:^|\\s)(?:" + [
+  "(?:không|chưa|chẳng|chả|hông|hổng|ko) (?:hiểu|biết|nhớ|rõ|làm được|nghĩ ra|nói được)", "(?:là|nghĩa là|nghĩa|làm) (?:gì|sao)", "(?:tại|vì) sao",
+  "(?:thế|như thế|như) nào", "(?:nói|đọc|làm|viết|tính) (?:sao|kiểu gì)", "gợi ý", "(?:giúp|chỉ|giải thích|giảng|nhắc)(?: lại)? (?:con|em|mình|cho|lại|với|giùm)",
+  "(?:nói|đọc|lặp) lại (?:đi|giúp|cho|được)", "khó (?:quá|thế|vậy)", "bí rồi", "con chịu", "quên (?:mất|rồi)", "hỏi (?:rob|chút|tí)", "đáp án (?:là gì|đi)", "cho (?:con |em )?(?:xin )?đáp án",
+  "(?:do not|don't|dont|didn't) (?:know|understand|get it|remember)", "help me", "what (?:does|is|do|are)", "how (?:do|to|can)", "why", "give me a hint", "say (?:it|that) again",
+].join("|") + ")(?=\\s|$)");
+
+const tuCua = (s: string) => chuanLoi(s).replace(/[.,]/g, " ").split(/\s+/).filter(Boolean);
+/** Phần chữ của câu mẫu có trong lời con (0–1). */
+export function giongMau(loi: string, mau: string): number {
+  const co = new Set(tuCua(loi)), m = tuCua(mau);
+  return m.length ? m.filter((t) => co.has(t)).length / m.length : 0;
+}
+
+/** Con hỏi, xin gợi ý hoặc nói mình không hiểu. Câu mẫu của bài cũng có thể là câu hỏi («What is this?») ⇒ nói gần câu mẫu thì là đang trả lời. */
+export const laHoi = (loi: string, mau = "") => HOI.test(chuanLoi(loi)) && !(mau && giongMau(loi, mau) >= 0.5);
+
+/** Chữ máy nghe theo tiếng Việt có thật là câu tiếng Việt không (máy nghe tiếng Anh bằng tai Việt cũng ra chữ có dấu) — như `_co_dau_viet` ở máy chủ. */
+const TU_VIET = new Set("ơi à ạ ừ hả nhỉ nhé nha vậy thế sao gì nào đâu không chưa có là của cái con này kia đó nghĩa tiếng nói hỏi gọi mấy mình em mẹ ba bố làm muốn biết thích hiểu".split(" "));
+export function laCauViet(s: string): boolean {
+  const t = tuCua(s);
+  return t.length >= 2 && 3 * t.filter((x) => /[ăđơưĩũạ-ỹàáâãèéêìíòóôõùúý]/.test(x)).length >= t.length && t.some((x) => TU_VIET.has(x));
+}

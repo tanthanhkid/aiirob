@@ -250,7 +250,7 @@ def k_phan_hoi(hv: str) -> str:
 
 def chu_cua_bai(con: dict, nguon: str, ck: str = "") -> str:
     """Câu cần đọc lấy từ bước con đang học: rob = lời Rob (đã bỏ tên), mau = câu mẫu bài nói, de = đề điểm kiểm `ck`,
-    phan_hoi = lời khen vừa trả, hoi_thoai / noi_chuyen = câu Rob có id lượt `ck`."""
+    phan_hoi = lời khen vừa trả, hoi_thoai / noi_chuyen / giao_vien = câu Rob có id lượt `ck`."""
     import hoc_app
     if nguon == "hoi_thoai":
         import hoi_thoai
@@ -258,6 +258,9 @@ def chu_cua_bai(con: dict, nguon: str, ck: str = "") -> str:
     if nguon == "noi_chuyen":                     # nói chuyện với Rob (#246): câu Rob có id `ck` của buổi đang dở
         import noi_chuyen
         return noi_chuyen.cau_rob(con, ck)
+    if nguon == "giao_vien":                      # Rob giảng bài ở trang học rảnh tay (#318)
+        import giao_vien
+        return giao_vien.cau_rob(con, ck)
     if nguon == "phan_hoi":
         return luu_tru.doc_tam(k_phan_hoi(con["id"])) or ""
     _, b, _ = hoc_app.buoc_hien_tai(con)
