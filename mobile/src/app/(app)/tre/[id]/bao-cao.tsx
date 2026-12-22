@@ -1,0 +1,140 @@
+// Báo cáo học tập tuần của một con (#285, Bàn them-5pz70dea): số buổi, ba ô số, Rob nhận xét buổi gần nhất, từng buổi của mỗi khoá đang học,
+// AI nhận xét tuần (Premium), nút học tiếp. Số liệu do máy chủ cộng (bao_cao.py), không gọi AI, mọi nhà xem được.
+import { useState } from "react";
+import { View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { goi, LoiApi, tiLe, tienDo, type BaoCao, type Con, type DanhGia } from "@/lib/api";
+import { usePhien } from "@/lib/phien";
+import { ThanhTienDo } from "@/lib/the-khoa";
+import { BaoLoi, Chu, DangTai, dauThangSau, Icon, LoiThuLai, M, Man, moc, Nhom, Nut, The, TinhTrang, TrongRong, useLam, useTai } from "@/lib/ui";
+
+/** Chỉ gọi khi phụ huynh bấm (mỗi lần tạo mới tốn một lượt/tháng); trong tuần bấm lại trả bản đã lưu. */
+function AiNhanXet({ id, ten }: { id: string; ten: string }) {
+  const [dg, setDg] = useState<DanhGia | null>(null);
+  const [canGoi, setCanGoi] = useState(false);
+  const { lam, loi, dangChay } = useLam();
+  const xem = (lamMoi: boolean) => lam(async () => {
+    try {
+      setDg(await goi<DanhGia>(`con/${id}/danh-gia`, lamMoi ? { lamMoi } : undefined));
+    } catch (e) {
+      if (e instanceof LoiApi && e.ma === "can_premium") setCanGoi(true);
+      throw e;
+    }
+  });
+  return (
+    <>
+      <Nhom tieu="AI nhận xét tuần" />
+      <The thu={1} style={{ paddingVertical: 16, gap: 12 }}>
+        {dg ? (
+          <>
+            <Chu co={16} style={{ lineHeight: 22 }}>{dg.vanBan}</Chu>
+            <Chu co={12} mau={M.chu3}>Tuần {dg.tuan.split("-W")[1]}</Chu>
+            {dg.luotCon <= 0 ? (
+              <TinhTrang lv="cho" so={dg.luotThang ? `0/${dg.luotThang} lượt` : "0 lượt còn lại"} chu="Đã dùng hết lượt AI viết lại nhận xét tháng này — nhận xét trên vẫn xem được." ngay={`Làm mới ${moc(dg.lamMoi ?? dauThangSau())}`} />
+            ) : <Chu co={12} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>Còn {dg.luotCon} lượt viết lại · làm mới {moc(dg.lamMoi ?? dauThangSau())}</Chu>}
+          </>
+        ) : (
+          <Chu co={14} mau={M.chu2}>AI đọc số liệu học tuần này của {ten} rồi gợi ý việc bố mẹ làm được. Gói Premium.</Chu>
+        )}
+        <BaoLoi loi={loi} />
+        {canGoi ? <Nut loai="vien" chu="Xem gói Premium" bam={() => router.push("/goi")} />
+          : <Nut loai="vien" chu={dg ? "Viết lại nhận xét" : "Xem nhận xét tuần này"} tat={!!dg && dg.luotCon <= 0} dangChay={dangChay} bam={() => xem(!!dg)} />}
+      </The>
+    </>
+  );
+}
+
+function OSo({ so, nhan, phu }: { so: string; nhan: string; phu: string }) {
+  return (
+    <The style={{ flex: 1, minWidth: 0, paddingHorizontal: 8, paddingVertical: 12, alignItems: "center", gap: 2 }}>
+      <View accessible accessibilityLabel={`${nhan}: ${so}${phu ? `, ${phu}` : ""}`} style={{ alignItems: "center", gap: 2, alignSelf: "stretch" }}>
+        <Chu kieu="b" co={20} dong={1} mau={M.chinhDam} style={{ fontVariant: ["tabular-nums"] }}>{so}</Chu>
+        <Chu co={12} style={{ textAlign: "center" }}>{nhan}</Chu>
+        {phu ? <Chu co={12} mau={M.chu3} style={{ textAlign: "center", fontVariant: ["tabular-nums"] }}>{phu}</Chu> : null}
+      </View>
+    </The>
+  );
+}
+
+function KhoiKhoa({ k, thu }: { k: BaoCao["khoa"][number]; thu: number }) {
+  const ds = k.buoiCuaKhoa;
+  const xong = ds?.filter((b) => b.trangThai === "xong").length ?? 0;
+  const dang = ds?.find((b) => b.trangThai === "sap-hoc");
+  const pt = Math.round((ds ? xong / Math.max(1, ds.length) : tiLe(k)) * 100);
+  return (
+    <The thu={thu} style={{ paddingVertical: 16, gap: 12 }}>
+      <View style={{ gap: 4 }}>
+        <Chu kieu="b" co={16} dong={2}>{k.ten}</Chu>
+        <Chu co={14} mau={M.chu2} style={{ fontVariant: ["tabular-nums"] }}>
+          {ds ? (dang ? `Buổi ${dang.so}/${ds.length}` : `Xong ${ds.length}/${ds.length}`) : tienDo(k)} · {pt}%
+        </Chu>
+      </View>
+      <ThanhTienDo k={ds ? { ...k, ngayXong: xong, soNgay: ds.length } : k} nhan={`Tiến độ khoá ${k.ten}`} />
+      {ds?.map((b) => (
+        <View key={b.so} accessible style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28 }}>
+          <View style={{ width: 20 }}>{b.trangThai === "xong" ? <Icon ten="tick" mau={M.ok} co={18} /> : null}</View>
+          <Chu co={14} dong={1} mau={b.trangThai === "chua-mo" ? M.chu3 : M.chu} style={{ flex: 1 }}>Buổi {b.so}{b.chuDe ? `: ${b.chuDe}` : ""}</Chu>
+          <Chu co={12} kieu={b.trangThai === "sap-hoc" ? "sb" : undefined} mau={b.trangThai === "sap-hoc" ? M.chinhDam : M.chu3} style={{ fontVariant: ["tabular-nums"] }}>
+            {b.trangThai === "xong" ? `Xong${b.diem === null ? "" : ` · ${b.diem} điểm`}` : b.trangThai === "sap-hoc" ? "Sắp học" : "Chưa mở"}
+          </Chu>
+        </View>
+      ))}
+    </The>
+  );
+}
+
+export default function BaoCaoHocTap() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { cauHinh } = usePhien();
+  const { d, loi, matMang, tai, dangTai } = useTai(async () => {
+    const [bc, gd] = await Promise.all([goi<BaoCao>(`con/${id}/bao-cao`), goi<{ con: Con[] }>("gia-dinh")]);
+    return { bc, con: gd.con.find((x) => x.id === id) };
+  });
+  if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} matMang={matMang} /> : <DangTai />}</Man>;
+  const { bc, con } = d;
+  if (!con) return <Man><BaoLoi loi="Không thấy hồ sơ này." /></Man>;
+  const t = bc.tuan, nx = bc.nhanXet;
+  const gan = bc.khoa.find((k) => k.ma === bc.chon) ?? bc.khoa[0];
+  const ke = gan?.buoiCuaKhoa?.find((b) => b.trangThai === "sap-hoc");
+  const xong = !!gan && (gan.buoiCuaKhoa ? !ke : gan.xong);
+  const nut = xong ? "Ôn lại" : ke ? `Cùng con học Buổi ${ke.so}` : "Cùng con học tiếp";
+  const dong = nx ? [
+    ["Điểm tốt:", nx.diemTot.length ? `Nhớ nhanh ${nx.diemTot.map((c) => `«${c}»`).join(", ")}` : ""],
+    ["Cần rèn thêm:", nx.canRen.map((c) => `«${c}»`).join(", ")],
+    ["Phụ huynh thử:", nx.baMeThu],
+  ].filter(([, chu]) => chu) : [];
+  return (
+    <Man tai={tai} dangTai={dangTai} tieu="Báo cáo học tập" phu={[con.ten, ...con.lop.map((l) => l.ten)].join(" · ")}
+      day={gan ? <Nut chu={nut} bam={() => router.push(`/tre/${id}/hoc?khoa=${encodeURIComponent(gan.ma)}`)} /> : undefined}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+        <Chu kieu="sb" co={16}>Tuần này (Thứ 2 — CN)</Chu>
+        <Chu kieu="b" co={16} mau={M.ok} style={{ fontVariant: ["tabular-nums"] }}>{t.soBuoi} buổi xong</Chu>
+      </View>
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "stretch" }}>
+        <OSo so={`${t.diemTong}`} nhan="Điểm thưởng" phu={`+${t.diem} tuần này`} />
+        <OSo so={t.soMuc ? `${Math.round((t.soXong / t.soMuc) * 100)}%` : "–"} nhan="Đúng câu mẫu" phu={t.tuTin ?? "Chưa có"} />
+        <OSo so={`${t.phut} phút`} nhan="Thời gian học" phu={t.buoi ? `Buổi ${t.buoi}` : `${t.soBuoi} buổi`} />
+      </View>
+      {nx ? (
+        <The thu={1} style={{ paddingVertical: 16, gap: 8 }}>
+          <Chu kieu="b" co={16}>Nhận xét từ Rob · Sau Buổi {nx.buoi}{bc.khoa.length > 1 ? ` · ${nx.khoa}` : ""}</Chu>
+          <Chu co={16} style={{ lineHeight: 22 }}>“{nx.chu}”</Chu>
+          {dong.map(([dau, chu]) => (
+            <Chu key={dau} co={14} mau={M.chu2}><Chu kieu="sb" co={14}>{dau}</Chu> {chu}</Chu>
+          ))}
+        </The>
+      ) : gan ? (
+        <The style={{ paddingVertical: 16 }}>
+          <Chu co={16} mau={M.chu2}>Tuần này {con.ten} chưa xong buổi nào. Bấm «{nut}» để bắt đầu.</Chu>
+        </The>
+      ) : null}
+      {bc.khoa.length ? <Nhom tieu="Tiến độ khoá" /> : (
+        <TrongRong chu={`${con.ten} chưa chọn khoá. Chọn khoá để bắt đầu học.`}>
+          <Nut chu="Chọn khoá" bam={() => router.push(`/tre/${id}/khoa`)} />
+        </TrongRong>
+      )}
+      {bc.khoa.map((k, i) => <KhoiKhoa key={k.ma} k={k} thu={i + 2} />)}
+      {cauHinh?.aiDanhGia ? <AiNhanXet id={con.id} ten={con.ten} /> : null}
+    </Man>
+  );
+}

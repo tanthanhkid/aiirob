@@ -336,6 +336,13 @@ async def _voi_khoa(id_: str, ma: str | None, hoc: bool = False):
         yield
 
 
+def _bao_cao(id_: str) -> dict:
+    """#285 `GET con/:id/bao-cao` — báo cáo tuần cho Ba Mẹ (bao_cao.py), chỉ đọc, không gọi AI."""
+    import bao_cao
+    x = bao_cao.bao_cao(_con_cua(id_))
+    return {**x, "khoa": [{**_khoa(k["d"]), "buoiCuaKhoa": k["buoiCuaKhoa"]} for k in x["khoa"]]}
+
+
 async def _danh_gia(ai: dict, id_: str, lam_moi: bool) -> dict:
     """AI nhận xét tuần (ngoại lệ máy chủ gọi AI, chỉ Premium — ai_danh_gia.py). GET = bản tuần này (tạo nếu chưa có)."""
     import asyncio
@@ -696,6 +703,8 @@ async def api(req: Request):
             b0 = (await _body(req)) if post else None
             async with _voi_khoa(p[1], _ma_khoa_yc(req, b0), hoc=p[2] == "hoc" and (p[3:] == [] or (post and p[3:] in (["tra-loi"], ["noi-chuyen"])))):
                 return await _duong_hoc(req, ai, p, get, post, b0)
+        if len(p) == 3 and p[0] == "con" and get and p[2] == "bao-cao":
+            return _json(await asyncio.to_thread(_bao_cao, p[1]))
         if len(p) == 3 and p[0] == "con" and p[2] == "danh-gia":
             return _json(await _danh_gia(ai, p[1], post and bool((await _body(req)).get("lamMoi"))))
         if len(p) == 3 and p[0] == "con" and p[2] == "aiigrow":      # liên kết AiiGrow (aiigrow_webhook.py)

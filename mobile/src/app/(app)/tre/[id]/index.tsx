@@ -1,15 +1,13 @@
 // Hồ sơ một con: thẻ «<con> đang học N khoá» (#276 — mỗi khoá một dòng tiến độ + nút «Học», ô «+ Thêm khoá học»), các buổi nói chuyện với Rob (#251),
-// AI nhận xét tuần (Premium), các khoá đã học,
+// «Báo cáo học tập» (#285 — số liệu tuần + AI nhận xét tuần nằm ở đó), các khoá đã học,
 // lớp + nhập mã lớp. Câu học để dán vào ChatGPT/Claude là tuỳ chọn phụ, gập dưới «Học cùng ChatGPT/Claude».
 import { useState } from "react";
-import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { buoiCua, dangHocCua, goi, LoiApi, tienDo, truoc, type BuoiNoiTom, type Con, type DanhGia } from "@/lib/api";
+import { buoiCua, dangHocCua, goi, tienDo, truoc, type BuoiNoiTom, type Con } from "@/lib/api";
 import { DongKhoa, OThem } from "@/lib/the-khoa";
 import { khiVui } from "@/lib/ho-tro";
-import { usePhien } from "@/lib/phien";
 import { NutChep } from "@/lib/chep";
-import { BaoLoi, Chu, DangTai, Dong, LoiThuLai, M, Man, Nhan, Nhom, Nut, ONhap, The, useLam, useTai, dauThangSau, moc, TinhTrang } from "@/lib/ui";
+import { BaoLoi, Chu, DangTai, Dong, LoiThuLai, M, Man, Nhan, Nhom, Nut, ONhap, The, useLam, useTai } from "@/lib/ui";
 
 /** Liên kết AiiGrow (app thưởng của Ba Mẹ): dán mã «<mã gia đình>.<mã con>» lấy ở hồ sơ Con trong AiiGrow ⇒ con học đạt
  * một buổi / phần / ngày thì máy chủ tự báo AiiGrow cộng điểm thưởng (aiigrow_webhook.py). Lỗi tải thì ẩn cả mục. */
@@ -59,42 +57,6 @@ function BuoiNoiChuyen({ id }: { id: string }) {
   );
 }
 
-/** Chỉ gọi khi phụ huynh bấm (mỗi lần tạo mới tốn một lượt/tháng); trong tuần bấm lại trả bản đã lưu. */
-function AiNhanXet({ id, ten }: { id: string; ten: string }) {
-  const [dg, setDg] = useState<DanhGia | null>(null);
-  const [canGoi, setCanGoi] = useState(false);
-  const { lam, loi, dangChay } = useLam();
-  const xem = (lamMoi: boolean) => lam(async () => {
-    try {
-      setDg(await goi<DanhGia>(`con/${id}/danh-gia`, lamMoi ? { lamMoi } : undefined));
-    } catch (e) {
-      if (e instanceof LoiApi && e.ma === "can_premium") setCanGoi(true);
-      throw e;
-    }
-  });
-  return (
-    <>
-      <Nhom tieu="AI nhận xét tuần" />
-      <The thu={1} style={{ paddingVertical: 16, gap: 12 }}>
-        {dg ? (
-          <>
-            <Chu co={16} style={{ lineHeight: 22 }}>{dg.vanBan}</Chu>
-            <Chu co={12} mau={M.chu3}>Tuần {dg.tuan.split("-W")[1]}</Chu>
-            {dg.luotCon <= 0 ? (
-              <TinhTrang lv="cho" so={dg.luotThang ? `0/${dg.luotThang} lượt` : "0 lượt còn lại"} chu="Đã dùng hết lượt AI viết lại nhận xét tháng này — nhận xét trên vẫn xem được." ngay={`Làm mới ${moc(dg.lamMoi ?? dauThangSau())}`} />
-            ) : <Chu co={12} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>Còn {dg.luotCon} lượt viết lại · làm mới {moc(dg.lamMoi ?? dauThangSau())}</Chu>}
-          </>
-        ) : (
-          <Chu co={14} mau={M.chu2}>AI đọc số liệu học tuần này của {ten} rồi gợi ý việc bố mẹ làm được. Gói Premium.</Chu>
-        )}
-        <BaoLoi loi={loi} />
-        {canGoi ? <Nut loai="vien" chu="Xem gói Premium" bam={() => router.push("/goi")} />
-          : <Nut loai="vien" chu={dg ? "Viết lại nhận xét" : "Xem nhận xét tuần này"} tat={!!dg && dg.luotCon <= 0} dangChay={dangChay} bam={() => xem(!!dg)} />}
-      </The>
-    </>
-  );
-}
-
 export default function HoSoCon() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { d, loi, matMang, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
@@ -102,7 +64,6 @@ export default function HoSoCon() {
   const [daVao, setDaVao] = useState(false);
   const [moAi, setMoAi] = useState(false);
   const { lam, loi: loiLop, dangChay } = useLam();
-  const { cauHinh } = usePhien();
   if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} matMang={matMang} /> : <DangTai />}</Man>;
   const c = d.con.find((x) => x.id === id);
   if (!c) return <Man><BaoLoi loi="Không thấy hồ sơ này." /></Man>;
@@ -114,7 +75,10 @@ export default function HoSoCon() {
   return (
     <Man tai={tai} dangTai={dangTai} lv={xong ? "sao" : "hoc"} canh={xong ? "canh-diem" : "canh-tien-do"} tieu={c.ten}
       phu={nhanTen || (c.lanCuoi ? `Học lần cuối ${truoc(c.lanCuoi)}` : "Chưa học buổi nào")}>
-      <Nut loai="vien" chu="Sửa hồ sơ" nhanDoc={`Sửa hồ sơ ${c.ten}`} ic="nguoi" bam={() => router.push(`/tre/${id}/sua`)} />
+      <The>
+        <Dong ic="sao" tieu="Báo cáo học tập" phu={`Tuần này ${c.ten} học được gì`} bam={() => router.push(`/tre/${id}/bao-cao`)} />
+        <Dong ic="nguoi" tieu="Sửa hồ sơ" phu="Tên và hình đại diện" bam={() => router.push(`/tre/${id}/sua`)} cuoi />
+      </The>
       {dang.length ? (
         <The thu={0} style={{ paddingVertical: 16, gap: 16 }}>
           <Nhom tieu={`${c.ten} đang học ${dang.length} khoá`} />
@@ -133,7 +97,6 @@ export default function HoSoCon() {
         </>
       )}
       <BuoiNoiChuyen id={c.id} />
-      {cauHinh?.aiDanhGia ? <AiNhanXet id={c.id} ten={c.ten} /> : null}
       {khac.length ? (
         <>
           <Nhom tieu="Đã học" />
