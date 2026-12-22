@@ -90,7 +90,15 @@ export async function goiTho<T = any>(duong: string, body: string | Uint8Array |
 }
 
 // ------------------------------------------------------------------ kiểu dữ liệu (khớp api_m.py)
-export type PhuHuynh = { id: string; ten: string; tenDangNhap: string };
+export type PhuHuynh = { id: string; ten: string; tenDangNhap: string;
+  /** #280 tên ngắn cho lời chào («Nghi»); "" = không đoán được. Máy chủ cũ không gửi ⇒ dùng `tenGoiCua`. */ tenGoi?: string };
+/** Tên gọi phụ huynh trong lời chào; "" thì chào «bạn». */
+export function tenGoiCua(ph: PhuHuynh | null | undefined) {
+  if (!ph) return "";
+  if (ph.tenGoi !== undefined) return ph.tenGoi;
+  const t = ph.ten.trim().split(/\s+/).pop() ?? "";
+  return /[\d@_.]/.test(t) ? "" : t;
+}
 export type PhienMoi = { token: string; moi: boolean; ph: PhuHuynh };
 export type CauHinh = {
   oauth: ("google" | "facebook")[]; apple?: boolean; thuTien: boolean; web: string; mcp: string; aiDanhGia?: boolean;

@@ -25,6 +25,20 @@ def ten_goi(ten: str) -> str:
     return phan[-1] if phan else ""
 
 
+def ten_goi_ph(ten: str, ten_dang_nhap: str = "") -> str:
+    """Tên gọi PHỤ HUYNH cho lời chào (#280): «8524_Trần Thị Kim Nghi» → «Nghi», «Mẹ Lan» → «Lan». Trả "" khi trường tên không phải tên
+    người — trống, toàn số, email, «Phụ huynh», hoặc phần trước @ máy tự đặt lúc đăng ký — để app chào «Chào bạn!»."""
+    ten = " ".join((ten or "").split())
+    if "@" in ten or (ten and ten == (ten_dang_nhap or "").split("@")[0]):
+        return ""
+    ten = re.sub(r"^\d+\s*[_\-.:]\s*", "", ten)
+    if unicodedata.normalize("NFC", ten).lower() == "phụ huynh":
+        return ""
+    goi = ten_goi(ten)
+    chu = unicodedata.normalize("NFC", goi).replace("-", "").replace("'", "").replace("’", "")
+    return goi if chu.isalpha() else ""
+
+
 def mo_buoi(xh: dict, tre_em: bool, vi_tri: int, da_xong_truoc: bool, ten: str = "") -> tuple[str, str]:
     """→ (kiểu, câu nói sẵn). kiểu: `lan_dau` | `hoc_tiep` | `hoc_lai`. Sau câu này ChatGPT đọc lời `bot` của nút `vi_tri`.
 

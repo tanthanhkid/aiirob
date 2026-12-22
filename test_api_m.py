@@ -485,3 +485,20 @@ def test_os_error_khi_xoa_tai_khoan_ra_503(ung_dung, monkeypatch):
         assert r.status_code == 503 and r.json()["error"] == "kho_loi"
         oauth._MA_RAM.clear()
         assert c.post("/api/m/xoa-tai-khoan", json={"dongY": True}, headers=_h(t["token"])).status_code == 200
+
+
+@pytest.mark.parametrize("ten,dn,ra", [
+    ("8524_Trần Thị Kim Nghi", "", "Nghi"), ("Mẹ Lan", "", "Lan"), ("Nghi", "nghi@gmail.com", "Nghi"), ("Nguyễn Văn An (học thử)", "", "An"),
+    ("  12_  ", "", ""), ("8524", "", ""), ("", "", ""), ("Phụ huynh", "", ""), ("nghi.tran@gmail.com", "", ""),
+    ("nguyenvan1990", "nguyenvan1990@gmail.com", ""), ("nghi", "nghi@gmail.com", ""),   # phần trước @ máy tự đặt (#293, Google)
+])
+def test_ten_goi_phu_huynh(ten, dn, ra):
+    import loi_day
+    assert loi_day.ten_goi_ph(ten, dn) == ra
+
+
+def test_ph_tra_ten_goi_giu_ten_day_du(ung_dung):
+    with _tc(ung_dung) as c:
+        j = _dk(c, ten="8524_Trần Thị Kim Nghi")
+        assert j["ph"]["tenGoi"] == "Nghi" and j["ph"]["ten"] == "8524_Trần Thị Kim Nghi"
+        assert c.get("/api/m/toi", headers=_h(j["token"])).json()["ph"] == j["ph"]

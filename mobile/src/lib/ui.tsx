@@ -264,13 +264,16 @@ export function Dong({
 }
 
 export function Nut({
-  chu, bam, loai = "chinh", dangChay, tat, ic, nhanDoc,
+  chu, bam, loai = "chinh", dangChay, tat, ic, nhanDoc, gon,
 }: {
-  chu: string; bam: () => void; loai?: "chinh" | "vien" | "nguy" | "nhat"; dangChay?: boolean; tat?: boolean; ic?: TenIcon;
+  /** `vienTim` = nút phụ viền tím đứng cạnh nút chính. */
+  chu: string; bam: () => void; loai?: "chinh" | "vien" | "vienTim" | "nguy" | "nhat"; dangChay?: boolean; tat?: boolean; ic?: TenIcon;
+  /** Lề ngang hẹp — hai nút chung một hàng trên máy 320 px. */
+  gon?: boolean;
   /** Nhãn cho trình đọc màn hình khi `chu` không tự nói rõ. */
   nhanDoc?: string;
 }) {
-  const mau = { chinh: [M.chinh, M.tren, M.chinh], vien: [M.the, M.chu, M.vien2], nguy: [M.the, M.loi, M.vien2], nhat: ["transparent", M.chinh, "transparent"] }[loai];
+  const mau = { chinh: [M.chinh, M.tren, M.chinh], vien: [M.the, M.chu, M.vien2], vienTim: [M.the, M.chinhDam, M.chinh], nguy: [M.the, M.loi, M.vien2], nhat: ["transparent", M.chinh, "transparent"] }[loai];
   const giam = useReducedMotion();
   const sc = useSharedValue(1);
   const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
@@ -280,7 +283,7 @@ export function Nut({
       <Pressable
         onPress={bam} onPressIn={() => nay(0.96)} onPressOut={() => nay(1)} disabled={tat || dangChay} accessibilityRole="button"
         accessibilityLabel={nhanDoc ?? chu} accessibilityState={{ disabled: !!(tat || dangChay), busy: !!dangChay }}
-        style={[s.nut, { backgroundColor: mau[0], borderColor: mau[2], opacity: tat ? 0.5 : 1 }, loai === "chinh" && s.nutBong]}
+        style={[s.nut, { backgroundColor: mau[0], borderColor: mau[2], opacity: tat ? 0.5 : 1 }, gon && { paddingHorizontal: 12 }, loai === "chinh" && s.nutBong]}
       >
         {dangChay ? <ActivityIndicator color={mau[1]} /> : (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
