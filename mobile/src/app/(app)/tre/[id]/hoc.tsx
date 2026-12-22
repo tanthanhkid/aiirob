@@ -13,6 +13,8 @@ import { ChuTat, MAN_RONG, NhanMoi, OThem, ThanhTienDo } from "@/lib/the-khoa";
 import { docNhanHoc, nhanHoc } from "@/lib/nhan-hoc";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { docNgay, dungDoc, NutNghe, NutNoi, NutTuDoc, ngonNguCua, useGiongBat } from "@/lib/giong";
+import { RanhTay, type CauDoc, type LuotRanhTay } from "@/lib/ranh-tay";
+import { noiDuoc, traLoiTuLoi } from "@/lib/tra-loi-noi";
 import { TroChuyen } from "@/lib/tro-chuyen";
 import { hoiXacNhan } from "@/lib/hoi";
 import { khiVui } from "@/lib/ho-tro";
@@ -133,8 +135,11 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
   }, [kq]); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ chạy khi có kết quả mới
   // Rời màn (kể cả mở màn khác chồng lên) ⇒ Rob im; câu trả lời về sau đó cũng không tự đọc.
   const oMan = useRef(false);
-  useFocusEffect(useCallback(() => { oMan.current = true; return () => { oMan.current = false; dungDoc(); }; }, []));
-  const tuDoc = (...a: Parameters<typeof docNgay>) => { if (oMan.current) void docNgay(...a); };
+  // Rảnh tay (mọi loại khoá): bật thì thanh `RanhTay` tự đọc + tự nghe theo từng lượt ⇒ các chỗ tự đọc khác im, khỏi hai giọng chồng nhau.
+  const [ranhTay, setRanhTay] = useState(false);
+  const [lan, setLan] = useState(0);                        // số lần đã chấm ở màn này — trả lời sai liền nhau vẫn là lượt mới
+  useFocusEffect(useCallback(() => { oMan.current = true; return () => { oMan.current = false; dungDoc(); setRanhTay(false); }; }, []));
+  const tuDoc = (...a: Parameters<typeof docNgay>) => { if (oMan.current && !ranhTay) void docNgay(...a); };
 
   const buoc = d?.buoc ?? null;
   const ht = buoc && buoc.loai !== "kien_thuc" ? buoc.hoiThoai ?? null : null;
@@ -186,6 +191,7 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
   const gui = (body: Record<string, unknown>) => lam(async () => {
     const r = await goi<KetQua>(`con/${id}/hoc/tra-loi`, { nodeId: buoc?.nodeId, ...body });
     setKq(r);
+    setLan((x) => x + 1);
     setD((x) => (x ? { ...x, diemThuong: r.diemThuong.tong, diemKhoa: r.diemThuong.khoa ?? x.diemKhoa } : x));
     if (r.dung) void khiVui();
     if (r.dung && coGiong && d) tuDoc(d.con.id, "phan_hoi");     // Rob đọc lời khen (máy chủ nhớ câu vừa trả)
@@ -264,6 +270,44 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
   const laNoi = !ke && buoc?.loai === "noi" && !laAi;
   const pt = buoc ? Math.min(1, (buoc.viTri + (ke ? 1 : 0)) / Math.max(1, buoc.tong)) : 1;
 
+  // ---------------------------------------------------------------- rảnh tay: lượt này Rob đọc gì, xong thì làm gì
+  const ckDang = buoc?.loai === "kien_thuc" ? buoc.diemKiem.find((x) => !x.daDat) ?? null : null;
+  const luotRt = ((): LuotRanhTay | null => {
+    if (!coGiong || !buoc || (d.xongKhoa && !ke)) return null;
+    const ngonNgu = buoc.loai === "kien_thuc" ? buoc.lang || "vi" : buoc.ngonNgu || (buoc.loai === "noi" ? ngonNguCua(buoc.mauCau) : "vi");
+    // đúng rồi ⇒ Rob khen rồi tự sang câu kế; hết phần / hết khoá thì dừng để con xem kết quả
+    if (ke) return { khoa: `ke|${lan}`, doc: [{ nguon: "phan_hoi" }], sau: ke.xongBuoi || ke.xongKhoa ? "nghi" : "tiep", ngonNgu };
+    if (laAi && ht) {
+      if (ht.canBatDau) return { khoa: `mo|${buoc.nodeId}`, doc: [], sau: "tiep", ngonNgu };
+      const rob = ht.tin.filter((t) => t.vai === "rob").pop();
+      return { khoa: `ai|${buoc.nodeId}|${rob?.id}|${ht.tin.length}`, doc: rob ? [{ nguon: "hoi_thoai", tinId: rob.id }] : [], sau: ht.conLuot > 0 ? "nghe" : "nghi", ngonNgu };
+    }
+    const sai = !!kq && !kq.dung;
+    if (buoc.loai === "noi") {
+      const mau: CauDoc[] = buoc.mauCau ? [{ nguon: "mau" }] : [];
+      // lời Rob thường đã có sẵn câu mẫu ⇒ không đọc hai lần
+      const doc: CauDoc[] = sai && mau.length ? mau : [{ nguon: "rob" }, ...(buoc.loiRob.includes(buoc.mauCau) ? [] : mau)];
+      return { khoa: `noi|${buoc.nodeId}|${buoc.viTri}|${lan}|${luyenMau}`, doc, sau: "nghe", ngonNgu, sai };
+    }
+    if (buoc.loai === "kien_thuc" && ckDang) {
+      const de: CauDoc = { nguon: "de", checkpointId: ckDang.id };
+      const doc: CauDoc[] = sai ? [de] : [{ nguon: kq ? "phan_hoi" : "rob" }, de];
+      return { khoa: `kt|${buoc.nodeId}|${ckDang.id}|${lan}`, doc, sau: noiDuoc(ckDang) ? "nghe" : "cham", ngonNgu, sai };
+    }
+    return null;                                            // khoá gói chưa mở trò chuyện AI: học ở màn Hỏi Rob
+  })();
+  const dangRt = ranhTay && !!luotRt;
+  const ngheRt = (c: string): boolean => {
+    if (dangChay || ke || !buoc) return false;
+    if (laAi) { noiVoiRob(c.slice(0, 300)); return true; }
+    if (buoc.loai === "noi") { gui({ traLoi: c.slice(0, 300) }); return true; }
+    const tl = ckDang ? traLoiTuLoi(c, ckDang) : null;
+    if (!ckDang || tl === null) return false;
+    gui({ checkpointId: ckDang.id, traLoi: tl });
+    return true;
+  };
+  const batRt = () => { dungDoc(); setRanhTay(true); };
+
   // ---------------------------------------------------------------- nút đáy: một hành động chính
   let day: ReactNode = null;
   if (d.xongKhoa && !ke) {
@@ -271,6 +315,7 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
   } else if (ke) {
     day = <NutTo chu={ke.xongKhoa ? "Xem kết quả" : ke.xongBuoi ? "Sang phần tiếp" : "Câu tiếp theo"} ic="phai" bam={tiep} />;
   } else if (laAi && ht && buoc && buoc.loai !== "kien_thuc") {
+    const goTay = !dangRt;                                  // rảnh tay ⇒ ẩn ô gõ + nút Nói (một micro một lúc), giữ nút sang phần
     const gg = () => noiVoiRob(chu);
     const ngonNgu = buoc.ngonNgu || (buoc.loai === "noi" ? ngonNguCua(buoc.mauCau) : "vi");
     const xong = buoc.loai === "noi" ? () => gui({ xongHoiThoai: true }) : () => gui({ xongNgay: true });
@@ -278,9 +323,9 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
     // gói: Rob lỗi / hết lượt ⇒ về cách học cũ (gia sư + «Xong buổi hôm nay»), không để kẹt buổi
     const veCachCu = buoc.loai === "goi" && (ht.conLuot === 0 || (!!maGui && ["ai_loi", "qua_han", "het_luot", "dang_ban"].includes(maGui)))
       ? <Nut loai="vien" chu="Hỏi Rob" tat={dangChay} bam={() => { setLuyenMau(true); setLoi(null); hoiRob(); }} /> : null;
-    day = ht.canBatDau ? <View style={{ gap: 8 }}><NutTo chu="Bắt đầu với Rob" ic="lap_lanh" dangChay={dangChay} bam={() => noiVoiRob("", true)} />{veCachCu}</View> : (
+    day = ht.canBatDau && dangRt ? null : ht.canBatDau ? <View style={{ gap: 8 }}><NutTo chu="Bắt đầu với Rob" ic="lap_lanh" dangChay={dangChay} bam={() => noiVoiRob("", true)} />{veCachCu}</View> : (
       <View style={{ gap: 8 }}>
-        {ht.conLuot > 0 ? (
+        {goTay && ht.conLuot > 0 ? (
           <>
             <OGo value={chu} doi={setChu} goi="Nói hoặc gõ câu của con" gui={gg} nhan="Câu con nói với Rob" />
             <View style={{ flexDirection: "row", gap: 8 }}>
@@ -306,13 +351,13 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
     const nop = () => { if (chu.trim()) gui({ traLoi: chu.trim() }); };
     day = (
       <View style={{ gap: 8 }}>
-        <OGo value={chu} doi={setChu} goi="Gõ câu con nói ở đây" gui={nop} nhan="Câu trả lời của con" />
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        {dangRt ? null : <OGo value={chu} doi={setChu} goi="Gõ câu con nói ở đây" gui={nop} nhan="Câu trả lời của con" />}
+        {dangRt ? null : <View style={{ flexDirection: "row", gap: 8 }}>
           {/* nói thay vì gõ: chữ máy nghe được điền vào ô, con xem lại rồi mới bấm Trả lời (máy chủ chấm như câu gõ).
               Ngôn ngữ nghe theo khoá (máy chủ tính ngonNgu: Nhật, Đức…), máy chủ cũ chưa có thì đoán theo chữ của câu mẫu. */}
           <NutNoi ngonNgu={buoc.ngonNgu || ngonNguCua(buoc.mauCau)} xong={(t) => setChu(t.slice(0, 300))} tat={dangChay} style={{ flex: 1 }} />
           <NutTo chu="Trả lời" ic="gui" style={{ flex: 2 }} tat={!chu.trim()} dangChay={dangChay} bam={nop} />
-        </View>
+        </View>}
         {/* «Bỏ qua» là lối phụ, dòng riêng dưới hàng nút chính (chung hàng thì bóp nút «Nói» xuống dòng «Nó / i», #234).
             Thao tác không hoàn tác — nói rõ hệ quả ngay cạnh nút (câu không được điểm và sẽ gặp lại). */}
         {/* #238: dòng phụ gọn một dòng chữ nhỏ để thanh đáy không che câu mẫu */}
@@ -326,6 +371,12 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
     );
   } else if (buoc?.loai === "goi") {
     day = <NutTo chu="Học với Rob" ic="lap_lanh" bam={hoiRob} />;
+  }
+  if (dangRt && luotRt) {
+    day = <View style={{ gap: 12 }}><RanhTay conId={d.con.id} luot={luotRt} dangChay={dangChay} nghe={ngheRt} tat={() => setRanhTay(false)}
+      tiep={() => { if (ke) tiep(); else if (ht?.canBatDau) noiVoiRob("", true); }} />{day}</View>;
+  } else if (luotRt && !ke) {
+    day = <View style={{ gap: 8 }}><NutTo loai="vien" ic="mic" chu="Học rảnh tay với Rob" tat={dangChay} bam={batRt} />{day}</View>;
   }
 
   return (

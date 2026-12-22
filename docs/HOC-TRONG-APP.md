@@ -73,6 +73,14 @@ Lỗi khác: `can_premium` 402, `hoi_thoai_tat` 503, `dang_tra_loi` 409, `du_luo
 **Số đo L1 thật 16/12 (máy Mac, dữ liệu bịa):** S6 28 lượt Anh/Nhật/Đức, hai đợt: trung vị 4,3 s và 3,1 s, lâu nhất 8,3 s; gói 6 lượt: 5,5 s / 7,6 s; tắt thinking 5 lượt: 2,8 s / 3,0 s.
 Đọc câu Rob thêm 2,2–5,8 s (T1), nghe 0,7–1,0 s (S1). Tiếng Nhật: cho S1 nghe lại chính giọng T1 thì ra chữ vô nghĩa ⇒ cần nghe thử trên máy.
 
+## Học rảnh tay ở mọi loại khoá — `mobile/src/lib/ranh-tay.tsx` (22/12/2026)
+
+Khoá luyện nói theo buổi có màn «Nói chuyện với Rob» (mục dưới). Phần còn lại — khoá gói và S6 (trò chuyện AI), khuôn 8 giai đoạn, «Luyện từng câu mẫu», bài
+kiến thức — có nút «Học rảnh tay với Rob» trong trang học: Rob đọc → tự mở micro → con ngừng ~1 giây thì tự gửi → Rob đọc tiếp. Chỉ ở app, không thêm đường máy chủ;
+chấm, trần lượt y như khi gõ. `hoc.tsx` (`luotRt`) quyết mỗi lượt đọc gì; `tra-loi-noi.ts` đổi lời nói thành đáp án bài kiến thức, không chắc thì mời nói lại
+chứ không đoán. Xếp thứ tự, ghép cặp, chọn nhiều ý: Rob đọc đề, con chạm trên màn. Khoá gói khi trò chuyện AI đang tắt thì không có nút.
+Nghỉ khi: im 30 giây, 3 lần không nghe rõ, sai 4 lần liền, hết phần, app chạy nền.
+
 ## Nói chuyện với Rob — `noi_chuyen.py` (#246 phần chạy; màn #250, luật chấm #247, lỗi #248, xong buổi #249, nhận xét #251)
 
 Quyết định 18/12: MỌI gói dùng được; trẻ dưới 13 tuổi dùng L1 (luật an toàn trẻ em trong prompt `noi_chuyen.LUAT`); KHÔNG lưu ghi âm (máy chủ chỉ nhận chữ).

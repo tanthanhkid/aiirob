@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef, type React
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { router, Stack, useFocusEffect, useLocalSearchParams, usePreventRemove } from "expo-router";
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
+import { useKeepAwake } from "expo-keep-awake";
 import { NutTo } from "@/lib/bai-tap";
 import { useGiongBat } from "@/lib/giong";
 import { CauRob, useNoiChuyen, type DoanRob, type MucTieu, type Pha, type RobNoi } from "@/lib/noi-chuyen";
@@ -39,6 +40,7 @@ const nhanMuc = (m: MucTieu, i: number) => (m.on ? "Ôn bài" : m.tinhHuong.trim
 
 export default function NoiChuyenRob() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  useKeepAwake();                                     // rảnh tay: không chạm màn hình thì máy tự khoá giữa buổi
   const coGiong = useGiongBat();
   const nc = useNoiChuyen(id, coGiong);
   const { width } = useWindowDimensions();
