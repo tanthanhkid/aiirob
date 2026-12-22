@@ -99,6 +99,7 @@ def _goi_con(hv: str, c: dict | None = None) -> dict | None:
 
 def _khoa(d: dict) -> dict:
     return {"ma": d["ma"], "ten": d["ten"], "ngay": d.get("ngay") or 0, "soNgay": d.get("so_ngay") or 0,
+            "ngayXong": d.get("ngay_xong") or 0,                 # #292: số ngày / buổi đã xong (thanh tiến độ)
             "daHoc": bool(d.get("da_hoc")), "xong": bool(d.get("xong")), "lanCuoi": d.get("lan_cuoi") or ""}
 
 
@@ -243,9 +244,11 @@ def _chon_khoa(ai: dict, id_: str, b: dict) -> dict:
             kho.them_khoa(id_, d["ma"], gan=False)
             bao = f"Đã thêm khoá «{d['ten']}» ({d['ma']})."
         else:
-            d, _doi, bao = mcp_hoc.chon_khoa(id_, ma)
+            d, _doi, bao = mcp_hoc.chon_khoa(id_, ma, nem_loi=True)
             if not d:
                 raise Loi("khong_chon_duoc", bao)
+    except luu_tru.LoiLuu:                         # #289 đọc danh sách khoá lỗi ⇒ 503 `kho_loi`, chưa ghi gì
+        raise
     except RuntimeError:                           # kho._khoa_dh: máy khác đang thêm / ngừng khoá của con này
         raise Loi("dang_ban", "Đang lưu khoá từ máy khác — thử lại sau vài giây nhé.", 503) from None
     return {"ok": True, "bao": bao, "ma": d["ma"], "dangHoc": kho.doc_dang_hoc(id_)}
@@ -259,6 +262,8 @@ def _ngung_khoa(ai: dict, id_: str, b: dict) -> dict:
         raise Loi("yeu_cau_sai", "Thiếu mã khoá.")
     try:
         kho.ngung_khoa(id_, ma)
+    except luu_tru.LoiLuu:                         # #289
+        raise
     except RuntimeError:                           # kho._khoa_dh: máy khác đang thêm / ngừng khoá của con này
         raise Loi("dang_ban", "Đang lưu khoá từ máy khác — thử lại sau vài giây nhé.", 503) from None
     return {"ok": True, "dangHoc": kho.doc_dang_hoc(id_)}
@@ -283,6 +288,8 @@ def _kiem_khoa(id_: str, ma: str, hoc: bool = False) -> None:
     if hoc:
         try:
             kho.dat_khoa_gan(id_, ma)
+        except luu_tru.LoiLuu:                     # #289
+            raise
         except RuntimeError:                       # kho._khoa_dh: máy khác đang thêm / ngừng khoá
             raise Loi("dang_ban", "Rob đang bận một chút, mở lại sau vài giây nhé.", 503) from None
 
@@ -343,6 +350,8 @@ def _hoc(ai: dict, id_: str) -> dict:
                 "mucTieuBuoi": muc_tieu,                                          # #245: chế độ nói chuyện với Rob
                 "noiChuyen": bool(k) and noi_chuyen.ho_tro(k),                      # #246: khoá có phần nói chuyện rảnh tay
                 **(noi_chuyen.cho_trang_hoc(con, k) if k else {})}                 # #249: buổi hiện tại cho trang học + Xong buổi chưa xem
+    except luu_tru.LoiLuu:
+        raise
     except RuntimeError:                           # kho.khoa_td (#254): buổi đang dở được ghi bởi lượt khác của con này
         raise Loi("dang_ban", "Rob đang bận một chút, mở lại sau vài giây nhé.", 503) from None
 
@@ -359,6 +368,8 @@ def _hoc_tra_loi(ai: dict, id_: str, b: dict) -> dict:
         return hoc_app.tra_loi(con, b)
     except hoc_app.LoiHoc as e:
         raise Loi(e.ma, e.thong_diep, e.http) from None
+    except luu_tru.LoiLuu:
+        raise
     except RuntimeError:                           # kho.khoa_td (#254): lượt khác của con này đang ghi tiến độ
         raise Loi("dang_ban", "Rob đang bận một chút, gửi lại sau vài giây nhé.", 503) from None
 

@@ -101,7 +101,8 @@ export type CauHinh = {
 };
 /** AI nhận xét tuần (chỉ Premium, máy chủ gọi AI — ai_danh_gia.py). */
 export type DanhGia = { tuan: string; vanBan: string; model: string; luc: string; luotCon: number; luotThang?: number; lamMoi?: string; moi: boolean };
-export type Khoa = { ma: string; ten: string; ngay: number; soNgay: number; daHoc: boolean; xong: boolean; lanCuoi: string };
+export type Khoa = { ma: string; ten: string; ngay: number; soNgay: number; daHoc: boolean; xong: boolean; lanCuoi: string;
+  /** #292 số buổi (ngày) đã xong; máy chủ cũ không gửi ⇒ suy từ `ngay`. */ ngayXong?: number };
 /** #275 một khoá con đang học: điểm thưởng của khoá + buổi hiện tại (bài nói; null với khoá khác / đã xong). */
 export type KhoaDangHoc = Khoa & { diem: number; buoi: { so: number; tong: number; chuDe: string; cauMau: string } | null };
 export type Con = {
@@ -119,14 +120,15 @@ export function chuTat(k: { ma: string; ten: string }) {
   const p = k.ma.split(/[-_ ]/)[0].replace(/[^0-9A-Za-z]/g, "").slice(0, 3).toUpperCase();
   return p || k.ten.charAt(0).toUpperCase();
 }
-/** «Buổi 2/24» (bài nói) / «ngày 3/20»… — dòng tiến độ ngắn của một khoá đang học. */
+/** «Buổi 2/24» / «đã xong»… — dòng tiến độ ngắn của một khoá đang học. */
 export function buoiCua(k: KhoaDangHoc) {
   if (k.buoi) return `Buổi ${k.buoi.so}/${k.buoi.tong}`;
   return tienDo(k);
 }
-/** Tỉ lệ tiến độ 0..1 của một khoá. */
+/** Tỉ lệ tiến độ 0..1 của một khoá = phần ĐÃ XONG (#292): đang ở buổi 2/3 mà chưa xong buổi 2 thì 1/3. */
 export function tiLe(k: Khoa) {
-  return k.soNgay ? Math.min(1, (k.xong ? k.soNgay : k.daHoc ? k.ngay : 0) / k.soNgay) : 0;
+  if (k.xong) return 1;
+  return k.soNgay ? Math.min(1, (k.ngayXong ?? Math.max(0, k.ngay - 1)) / k.soNgay) : 0;
 }
 export type Toi = {
   ph: PhuHuynh; ketNoi: { daKetNoi: boolean; client: string | null }; soCon: number;
@@ -214,11 +216,11 @@ export function truoc(d: string | null | undefined) {
   return `${Math.round(p / 1440)} ngày trước`;
 }
 
-/** "ngày 3/20", "đã xong", "20 ngày · chưa học" — cùng câu chữ với trang web phụ huynh. */
+/** "Buổi 3/20", "đã xong", "20 buổi · chưa học" — một cách gọi cho mọi loại khoá (#292). */
 export function tienDo(k: Khoa) {
   if (k.xong) return "đã xong";
-  if (k.soNgay && k.daHoc) return `ngày ${k.ngay}/${k.soNgay}`;
-  return k.soNgay ? `${k.soNgay} ngày · chưa học` : "chưa học";
+  if (k.soNgay && k.daHoc) return `Buổi ${k.ngay}/${k.soNgay}`;
+  return k.soNgay ? `${k.soNgay} buổi · chưa học` : "chưa học";
 }
 
 export const vnd = (n: number) => `${n.toLocaleString("vi-VN")}đ`;

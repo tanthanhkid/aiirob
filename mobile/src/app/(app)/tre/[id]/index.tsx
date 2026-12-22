@@ -118,7 +118,7 @@ export default function HoSoCon() {
         <The thu={0} style={{ paddingVertical: 16, gap: 16 }}>
           <Nhom tieu={`${c.ten} đang học ${dang.length} khoá`} />
           {dang.map((k) => (
-            <DongKhoa key={k.ma} k={k} phu={`${buoiCua(k)} · ${k.daHoc ? (k.buoi ? "15 phút/buổi" : "đang học") : "mới thêm"}`}
+            <DongKhoa key={k.ma} k={k} phu={k.xong ? buoiCua(k) : `${buoiCua(k)} · ${k.daHoc ? (k.buoi ? "15 phút/buổi" : "đang học") : "mới thêm"}`}
               phai={<Nut chu={k.xong ? "Ôn" : "Học"} nhanDoc={`${c.ten} học ${k.ten}`} bam={() => hoc(k.ma)} />} />
           ))}
           <OThem chu="Thêm khoá học" bam={() => router.push(`/tre/${id}/khoa`)} />

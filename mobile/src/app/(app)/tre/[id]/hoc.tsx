@@ -203,7 +203,7 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
     setKe(null);
     await tai();
   });
-  const hocLai = () => Alert.alert("Học lại khoá này từ đầu?", "Con quay về ngày 1 của khoá. Lịch sử học và điểm thưởng vẫn giữ nguyên.", [
+  const hocLai = () => Alert.alert("Học lại khoá này từ đầu?", "Con quay về buổi 1 của khoá. Lịch sử học và điểm thưởng vẫn giữ nguyên.", [
     { text: "Huỷ", style: "cancel" }, { text: "Học lại từ đầu", onPress: () => { hocLaiThat(); } },
   ]);
 

@@ -1,7 +1,7 @@
-// Các con: mỗi con một thẻ — khoá học gần nhất (#276: con học nhiều khoá thì thẻ hiện khoá vừa học, «Học ngay» vào đúng khoá đó), ngày x/y, lần học gần nhất, điểm thưởng; nút chính «Học ngay» mở trang học trong app.
+// Các con: mỗi con một thẻ — khoá học gần nhất (#276: con học nhiều khoá thì thẻ hiện khoá vừa học, «Học ngay» vào đúng khoá đó), buổi x/y, lần học gần nhất, điểm thưởng; nút chính «Học ngay» mở trang học trong app.
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { goi, tienDo, truoc, type Con } from "@/lib/api";
+import { goi, tienDo, tiLe, truoc, type Con } from "@/lib/api";
 import { usePhien } from "@/lib/phien";
 import { Avt, Canh, Chu, DangTai, Icon, LoiThuLai, M, Man, Nhan, Nut, The, useTai } from "@/lib/ui";
 
@@ -34,7 +34,7 @@ export default function CacCon() {
       ) : null}
       {d?.con.map((c, i) => {
         const h = c.hien;
-        const pt = h?.soNgay ? Math.min(1, (h.xong ? h.soNgay : h.ngay) / h.soNgay) : 0;
+        const pt = h ? tiLe(h) : 0;
         return (
           <The key={c.id} thu={i} style={{ paddingVertical: 16, gap: 12 }}>
             <Pressable onPress={() => router.push(`/tre/${c.id}`)} accessibilityRole="button" style={({ pressed }) => [{ gap: 12 }, pressed && { opacity: 0.7 }]}>

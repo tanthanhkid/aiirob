@@ -38,6 +38,11 @@ def ngay_cua(sp: dict | None, td: dict | None, gt: dict | None = None) -> tuple[
     return khuon_buoi.buoi_cua(gt, nut_i) + 1, tong
 
 
+def ngay_xong(td: dict | None, ngay: int, tong: int) -> int:
+    """#292: số ngày / buổi đã HOÀN THÀNH, từ kết quả `ngay_cua` — đang ở buổi 2/3 mà chưa xong thì 1; xong khoá thì đủ."""
+    return tong if (td or {}).get("xong") else max(0, ngay - 1)
+
+
 def nhan(ngay: int, tong: int) -> str:
     """«Ngày 3/12» — chữ dùng chung cho mọi trang."""
     return f"Ngày {ngay}/{tong}" if tong else "chưa có nội dung"
