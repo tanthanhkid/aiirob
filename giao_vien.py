@@ -713,7 +713,7 @@ def du_phong(nc: dict, loi: str = "", so_sai: int = 0) -> str:
     tu_de = set(ca_tinh.chuan(nc["de"]).split())
     for k in sorted(nc["kien_thuc"], key=lambda k: -len(tu_de & set(ca_tinh.chuan(k).split()))):     # ý gần đề nhất trước
         y = hoi_thoai._cat(cho_doc(k, nc["lang"]), 170)
-        if re.search(r"[\^=()]", y):                       # công thức chữ («(1 + r)^n») đọc thành tiếng không ai hiểu
+        if re.search(r"[\^=]", y):                       # công thức chữ («(1 + r)^n») đọc thành tiếng không ai hiểu
             continue
         if y[-1:] not in ".!?":                            # ý dài bị cắt giữa chừng ⇒ lùi về vế trọn gần nhất
             y = (y.rsplit(";", 1)[0] if ";" in y else y.rsplit(",", 1)[0] if len(y) > 160 else y).rstrip(" ;,") + "."

@@ -281,6 +281,11 @@ def test_cong_bat_cau_day_sai_vong_16():
     assert not GV.lo_dap_an("Con nghĩ gửi 5 năm thì cách nào được nhiều tiền hơn?", lai, "bằng nhau", 1)
 
 
+def test_cau_soan_san_bo_cong_thuc_chu_nhung_giu_y_co_ngoac():
+    nc = {**_nc_so(), "de": "Lãi kép sau 2 năm là bao nhiêu?", "kien_thuc": ["Lãi kép theo năm: A = P × (1 + r)^n.", "Lãi kép (cộng vào gốc) tính trên cả gốc lẫn lãi."]}
+    assert "^" not in GV.du_phong(nc, "khó") and "cộng vào gốc" in GV.du_phong(nc, "khó")
+
+
 def test_cong_qua_dap_an():
     nc = {**_nc_so(), "de": "Gửi 10.000.000 đ, lãi kép 6 phần trăm một năm, sau 2 năm có bao nhiêu?", "dap_an": ["11236000"], "sai_so": 1000}
     assert GV.cong_qua("Con lấy 10.636.000 cộng thêm 636.000 thôi.", nc)
