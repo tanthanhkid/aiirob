@@ -11,7 +11,7 @@ Gắn trong `server.py` cùng nhóm `/phu-huynh` (chỉ chạy khi có `BASE_URL
 
 | Nhóm | Đường |
 |---|---|
-| Không cần đăng nhập | `GET cau-hinh` · `POST dang-nhap {dinhDanh, mk}` · `POST dang-ky {ten, dinhDanh, mk}` · `POST oauth/doi {ma, verifier}` |
+| Không cần đăng nhập | `GET cau-hinh` · `POST dang-nhap {dinhDanh, mk}` · `POST dang-ky/gui-ma {email}` → `POST dang-ky/xac-nhan {email, ma, mk, ten?}` · `POST dang-ky {ten, dinhDanh, mk}` (app bản cũ) · `POST oauth/doi {ma, verifier}` |
 | Tài khoản | `GET toi` · `POST dang-xuat` · `POST xoa-tai-khoan {dongY:true}` |
 | Gia đình, con | `GET gia-dinh` · `POST con {ten}` · `POST con/:id/khoa {ma, chiThem?}` · `POST con/:id/khoa/ngung {ma}` · `POST con/:id/lop {maLop}` · `GET/POST con/:id/aiigrow {ma}` |
 | Gói | `GET goi` · `POST goi/iap` (chưa bật, 503 `chua_bat`) |
@@ -48,6 +48,18 @@ Mã lỗi hay gặp: 401 `chua_dang_nhap` (hết phiên) · 401 `sai_dang_nhap` 
 - Tài khoản giáo viên: 403 `giao_vien` («Tài khoản giáo viên dùng trang web /giao-vien»).
 - Khoá đăng nhập sai y như web: theo IP, theo tên đăng nhập, theo IP+tên (429).
 - Cách ly gia đình: mọi ID con đi qua `kho.con_cua`. Con nhà khác và ID bịa đều trả cùng một lỗi 404 `khong_thay`.
+
+### Đăng ký bằng email + mã 6 số (#293, `dang_ky_email.py`)
+
+1. `POST dang-ky/gui-ma {email}` → `{ok, guiLai: 45, hanPhut: 10}`; thư gửi qua SMTP của SES (env `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
+   `SMTP_PASS`, `MAIL_FROM`). Lỗi: 400 `email_sai` · 429 `vua_gui` (chưa đủ 45 giây), `qua_nhieu_lan` · 503 `chua_gui_duoc` (thiếu env / SES lỗi).
+2. `POST dang-ky/xac-nhan {email, ma, mk, ten?}` → như `dang-nhap`, tài khoản có `email_xac_minh = true`. Lỗi 400: `ma_sai`, `ma_het_han`
+   (hết hạn / sai 5 lần / đã dùng — phải xin mã mới), `mk_ngan`. Thiếu `ten` thì lấy phần trước @.
+
+- Mã chỉ lưu HMAC, hạn 10 phút, dùng một lần; gửi lại thì mã cũ hết dùng. Trần xin mã: 5/giờ và 10/ngày mỗi email, 20/giờ mỗi IP.
+- **Email đã có tài khoản thì API trả y hệt email mới**; chỉ thư là khác (báo đã có tài khoản, không có mã). Đừng thêm lỗi «đã có tài khoản»
+  vào `gui-ma`. Kể cả tài khoản cũ chưa xác minh: không đụng tới, chủ tài khoản đăng nhập như trước.
+- Đường `dang-ky` cũ (không mã, `email_xac_minh = false`, có báo «đã có tài khoản») chỉ giữ cho app bản cũ; web và ChatGPT cũng chưa đổi.
 
 ### Đăng nhập Google/Facebook từ app
 
@@ -99,7 +111,7 @@ Google/Facebook qua `/dang-nhap/{nha}?ve=app` + PKCE). Scheme `aiirob`, bundle/p
 
 | Màn | Đường | Gọi API |
 |---|---|---|
-| Chào, đăng nhập, đăng ký | `(khach)/*` | `dang-nhap`, `dang-ky`, `oauth/doi` |
+| Chào, đăng nhập, đăng ký, nhập mã | `(khach)/*` | `dang-nhap`, `dang-ky/gui-ma`, `dang-ky/xac-nhan`, `oauth/doi` |
 | Các con (tab) | `/` | `gia-dinh` — thẻ mỗi con: khoá đang học, ngày x/y, điểm thưởng, CTA chính «… học ngay» |
 | Học (tab) | `/hoc` | `gia-dinh` — "Hôm nay ai học?": chạm tên con → trang học |
 | Trang học | `/tre/:id/hoc` | `con/:id/hoc`, `con/:id/hoc/tra-loi` — bài nói / kiến thức / gói, mascot theo trạng thái, điểm thưởng |

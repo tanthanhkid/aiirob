@@ -103,6 +103,7 @@ còn dùng cho Redis REST và đọc CIMD của OAuth.
 | `so_lieu_kt.py` | số đo khoá kiến thức theo phần / phương pháp / ngôn ngữ; tiến độ lớp |
 | `tham_dinh.py` | thẩm định trước khi xuất bản: tiêu chí cố định + kiểm tự động, gắn phiên bản |
 | `oauth.py`, `trang_oauth.py` | máy chủ OAuth 2.1 tự làm, không trạng thái (JWT ký `BI_MAT`): email/SĐT/tên đăng nhập + mật khẩu, đăng ký phụ huynh, mã giáo viên; khoá API giáo viên (Google/Facebook: `dang_nhap_mxh.py`) |
+| `dang_ky_email.py` | đăng ký phụ huynh bằng email + mã 6 số gửi qua SMTP/SES, dùng bởi `api_m.py` (#293) |
 | `mcp_hoc.py` | tool học: `choose_learner` (thẻ chọn con, widget `widget/chon_con.html`), `get_profile`, `list_lessons`, `start_lesson` (bài nói trả `mo_buoi` lời chào; không `lesson` thì chọn bài gần nhất, kèm `bai_khac`), `get_step`, `check_answer` (nhận `learner_said` hoặc `answer`; bài nói trả `goi_y`/`moi_noi_lai`/`loi_khop` khi sai, `khen` khi đúng), `save_progress` (`idempotency_key` tuỳ chọn) + tool app `render_page`, `submit_checkpoint`, `report_content`, `show_progress` (trang hồ sơ tiến độ `widget/tien_do.html`, #121) |
 | `mcp_soan.py` | tool soạn bài (16 tool, bảng ở `docs/giao-vien.md`); server này mang cả tool học viên ⇒ bộ hợp nhất 26 tool phục vụ cả `/mcp` lẫn `/mcp-soan` |
 | `trang_phu.py` | trang không JS: `/quyen-rieng-tu`, `/dieu-khoan`, `/giao-vien` |
@@ -131,6 +132,7 @@ còn dùng cho Redis REST và đọc CIMD của OAuth.
 | `AIIROB_WEBHOOK_SECRET` | bật webhook sang AiiGrow (app thưởng của Ba Mẹ, `aiigrow_webhook.py`). **Bắt buộc ở CẢ HAI bên** — AiiRob (dulich-mvp) và AiiGrow — **cùng một giá trị** (AiiGrow thiếu thì trả 503). Đặt bằng `printf %s "$KHOA" \| vercel env add AIIROB_WEBHOOK_SECRET production`, KHÔNG dùng `echo` (thêm `\n` cuối ⇒ AiiGrow so chữ ký sai, mọi webhook 401). Không đặt = không gửi gì |
 | `AIIGROW_WEBHOOK_URL` | tuỳ chọn, mặc định **prod** `https://aiigrow.aiilab.vn/api/aiirob` |
 | `AIVE_API_KEY` + `GIONG_NOI_BAT=1` | giọng nói AIVE trong trang học của app (`giong_noi.py`, #228): TTS `T1` + STT `S1`, không LLM. Thiếu một trong hai = TẮT (mặc định). Tuỳ chọn: `AIVE_BASE_URL`, `GIONG_NOI_TOI_DA_CHU` (300), `GIONG_NOI_DOC_NGAY` (200), `GIONG_NOI_NGHE_NGAY` (400), `GIONG_NOI_DOC_IP_NGAY` (3000), `GIONG_NOI_NGHE_IP_NGAY` (3000), `GIONG_NOI_DOC_TONG_NGAY` (3000), `GIONG_NOI_NGHE_TONG_NGAY` (20000) — xem `docs/MOBILE.md`. Nói chuyện với Rob (#246): `NOI_CHUYEN_HOI_NGAY` lượt hỏi Rob L1 / con / ngày (20 trên production, 999 nơi khác) — `docs/HOC-TRONG-APP.md` |
+| `SMTP_HOST`, `SMTP_PORT` (587, STARTTLS), `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | thư mã xác nhận đăng ký (`dang_ky_email.py`, #293) qua SES. Thiếu host/user/pass thì `dang-ky/gui-ma` trả 503. `MAIL_FROM` mặc định `AiiRob <no-reply@aiilab.vn>` |
 | `AIIGROW_WEBHOOK_TIMEOUT` | tuỳ chọn, giây mỗi lượt gửi (mặc định 2, kẹp 0,5–10; connect tối đa 1). Lỗi mạng / 5xx thử lại đúng 1 lần trong ngân sách timeout + 1 s |
 
 > ⚠️ Chỉ đặt `AIIROB_WEBHOOK_SECRET` ở môi trường **Production**. URL mặc định trỏ prod AiiGrow, nên Preview hay máy dev nào có khoá cũng sẽ cộng điểm thật cho con. Muốn thử thì đặt thêm `AIIGROW_WEBHOOK_URL` trỏ bản thử của AiiGrow.
