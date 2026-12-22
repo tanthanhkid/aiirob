@@ -46,6 +46,14 @@ const coBan = {
 // liên kết AiiGrow (aiigrow_webhook.py): mặc định chưa liên kết; mã thật dài 41 ký tự ⇒ đo tràn dòng ở 320px
 const MA_AIIGROW = "3f9a1c0e7b2d4a6f8e1c.c1d2e3f4a5b6c7d8e9f0";
 coBan["GET con/c1/aiigrow"] = { ma: null };
+coBan["GET con/c1/bao-cao"] = {                                // #285
+  tuan: { tu: "2026-12-21", den: "2026-12-27", soBuoi: 1, buoi: 1, diem: 80, diemTong: 120, soXong: 7, soMuc: 8, phut: 15, tuTin: "Rất tự tin" },
+  nhanXet: { khoa: "Khách sạn", buoi: 1, chu: "Na nói được 7/8 câu, như «I'm ready!». Ba Mẹ luyện thêm với con nhé.", diemTot: ["I'm ready!"], canRen: ["Room 302, please."],
+    baMeThu: "Đố con số phòng ở nhà." }, chon: "EN-KS",
+  khoa: [{ ...KA, buoiCuaKhoa: [{ so: 1, chuDe: "Chào và xác nhận thông tin đặt phòng", trangThai: "xong", diem: 80 },
+    { so: 2, chuDe: "Hỏi đường ở sân bay", trangThai: "sap-hoc", diem: null }, { so: 3, chuDe: "Đặt phòng khách sạn", trangThai: "chua-mo", diem: null }] },
+  { ...KB, buoiCuaKhoa: null }],
+};
 let kb = { ...coBan };          // bảng trả lời hiện tại: "METHOD đường" → dữ liệu | { status, body } | "mat_mang"
 let matMang = false;
 const nhatKy = [];              // mọi lời gọi app gửi lên: { m, d, body }
@@ -155,6 +163,7 @@ if (process.argv.includes("--giao-dien")) {
     M("Hỏi Rob", "/tre/c1/gia-su", "Rob"),
     M("Thêm con", "/them-con", "Tên con"),
     M("Sửa hồ sơ", "/tre/c1/sua", "Lưu thay đổi"),
+    M("Báo cáo học tập", "/tre/c1/bao-cao", "Cùng con học Buổi 2"),
     M("Gói", "/goi", "Gói"),
     M("Hỗ trợ", "/ho-tro", "Mở lại bài"),
     M("Học cùng ChatGPT/Claude", "/ket-noi", "ChatGPT"),

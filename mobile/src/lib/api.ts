@@ -222,6 +222,17 @@ export type BuoiNoi = BuoiNoiTom & {
   nhanXet: { chu: string; ai: boolean; dangViet: boolean };
   baMeThu: string; khongGhiAm: string;
 };
+/** #285 GET con/:id/bao-cao: số liệu tuần này (T2–CN giờ VN, cộng mọi khoá), Rob nhận xét buổi gần nhất trong tuần, từng buổi của các khoá đang học. */
+export type BaoCao = {
+  tuan: {
+    tu: string; den: string; soBuoi: number; /** số buổi khi tuần chỉ có một buổi. */ buoi: number | null; diem: number; diemTong: number;
+    soXong: number; soMuc: number; phut: number; tuTin: string | null;
+  };
+  nhanXet: { khoa: string; buoi: number; chu: string; diemTot: string[]; canRen: string[]; baMeThu: string } | null;
+  /** Mã khoá học gần nhất. */ chon: string | null;
+  /** `buoiCuaKhoa` null = khoá không chia buổi nói chuyện ⇒ chỉ hiện «Buổi x/y». */
+  khoa: (Khoa & { buoiCuaKhoa: { so: number; chuDe: string; trangThai: "xong" | "sap-hoc" | "chua-mo"; diem: number | null }[] | null })[];
+};
 export type KetQua = {
   dung: boolean; diem: number; ganDung: boolean; goiY: string | null; moiNoiLai: string | null; khen: string | null;
   giaiThich: string | null; xongBuoi: boolean; xongKhoa: boolean; ket: string | null; boQuaDuoc: boolean;
