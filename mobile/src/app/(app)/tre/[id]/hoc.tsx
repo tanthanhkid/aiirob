@@ -10,6 +10,7 @@ import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { dangHocCua, datKhoaHoc, goi, quenKhoaHoc, goiTho, LoiApi, tienDo, type Buoc, type BuocKienThuc, type BuocNoi, type Con, type Hoc, type HoiThoaiAi, type KetQua, type KhoaDangHoc, type NoiChuyenBuoi } from "@/lib/api";
 import { ChuTat, MAN_RONG, NhanMoi, OThem, ThanhTienDo } from "@/lib/the-khoa";
+import { docNhanHoc, nhanHoc } from "@/lib/nhan-hoc";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { docNgay, dungDoc, NutNghe, NutNoi, NutTuDoc, ngonNguCua, useGiongBat } from "@/lib/giong";
 import { TroChuyen } from "@/lib/tro-chuyen";
@@ -23,7 +24,7 @@ export default function ManHoc() {
   return khoa ? <HocNgay id={id} khoa={khoa} /> : <TrangHoc id={id} />;
 }
 
-/** #276 Trang học (Bàn ph-trang-hoc): mỗi khoá đang học một thẻ — khoá học gần nhất viền tím + «Học tiếp», khoá khác «Học»,
+/** #276 Trang học (Bàn ph-trang-hoc): mỗi khoá đang học một thẻ — khoá học gần nhất viền tím + nút đặc, chữ nút theo trạng thái khoá (`nhanHoc`, #302),
  *  khoá mới thêm có nhãn «Mới thêm». Con chỉ học một khoá (hoặc máy chủ cũ) ⇒ vào học luôn như trước. */
 function TrangHoc({ id }: { id: string }) {
   const { d, loi, matMang, tai, dangTai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
@@ -82,7 +83,7 @@ function TheKhoaHoc({ k, thu, gan, ten, bam }: { k: KhoaDangHoc; thu: number; ga
           <Chu co={13} mau={M.chu3} dong={1}>{nhoTren}</Chu>
           <Chu kieu="b" co={15} dong={2}>{toDuoi}</Chu>
         </View>
-        <Nut loai={gan ? "chinh" : "vien"} chu={gan ? "Học tiếp" : "Học"} nhanDoc={`${ten} học ${k.ten}`} bam={bam} />
+        <Nut loai={gan ? "chinh" : "vien"} chu={nhanHoc(k)} nhanDoc={docNhanHoc(ten, k)} bam={bam} />
       </View>
     </The>
   );
