@@ -1,8 +1,8 @@
 """#285 Báo cáo học tập tuần của một con cho Ba Mẹ (`GET /api/m/con/:id/bao-cao`). CHỈ ĐỌC, không gọi AI, mọi gia đình xem được.
 
 Số liệu tuần cộng từ các buổi đã xong của MỌI khoá con được học: tổng kết buổi nói chuyện (`td["noi_chuyen_xong"]`) + buổi xong bằng «Luyện từng
-câu mẫu» / ChatGPT (`buoi_luyen`, #307); tuần = Thứ 2 00:00 → Chủ nhật 23:59 giờ Việt Nam. «Điểm tuần này» chỉ gồm điểm của các buổi đó (điểm cộng ở
-chỗ khác không tính vào, vẫn nằm trong `diemTong`). Số không đo được (phút của buổi luyện, điểm buổi luyện trước #307) thì KHÔNG đoán: không cộng và
+câu mẫu» / ChatGPT và mỗi phần khoá kiến thức, mỗi ngày của gói (`buoi_luyen`, #307);
+tuần = Thứ 2 00:00 → Chủ nhật 23:59 giờ Việt Nam. «Điểm tuần này» chỉ gồm điểm của các buổi đó (điểm cộng ở chỗ khác không tính vào, vẫn nằm trong `diemTong`). Số không đo được (phút của buổi luyện, điểm buổi luyện trước #307) thì KHÔNG đoán: không cộng và
 đếm vào `buoiThieuPhut` / `buoiThieuDiem`.
 «% đúng» = câu nói được / câu của buổi (kết quả cuối). Nói lệch rồi nói lại được vẫn là câu nói được; số lần nói lại hạ mức tự tin và vào «Cần rèn thêm».
 Rob không ghi âm, không chấm phát âm ⇒ không có câu nào nói về phát âm."""
@@ -11,6 +11,8 @@ from __future__ import annotations
 import datetime as dt
 
 import ai_danh_gia
+import dao_dien
+import goi_prompt
 import hoc_app
 import kho
 import khuon_buoi
@@ -50,16 +52,63 @@ def khoa_diem(ban, lan, buoi) -> str:
     return f"{ban or 0}|{int(lan or 0)}|{buoi}"
 
 
+def _buoi_khac(buoi: int, tong: int, ban: int, lan: int, luc: str, diem: int | None) -> dict:
+    """Buổi của khoá không có câu mẫu (kiến thức, gói): không vào «Đúng câu mẫu» và mức tự tin."""
+    return {"id": "", "luyen": True, "buoi": buoi, "ban": ban, "lan": lan, "tong": tong, "luc": luc, "giay": None, "diem": diem,
+            "soMuc": 0, "soXong": 0, "cauCon": []}
+
+
+def _buoi_goi(sp: dict, td: dict) -> list[dict]:
+    """Gói giáo trình: mỗi ngày ĐẠT đẩy tiến độ đi là một buổi, của mọi lượt học (lượt mang dấu `tien`, `goi_prompt.ghi_ket_qua`).
+    Lượt ghi trước khi có dấu: lần đạt đầu của mỗi ngày, bỏ thẻ ôn tập phụ."""
+    vt = {f"ngay-{so}": i for i, so in enumerate(goi_prompt.ds_so_ngay(sp), 1)}
+    phu = {t.get("luc") for t in (td.get("goi") or {}).get("the") or [] if t.get("phu")}
+    da, out = set(), []
+    for l in td.get("luot") or []:
+        nut = l.get("nut")
+        if nut not in vt or not l.get("luc"):
+            continue
+        if l["tien"] if "tien" in l else l.get("nhan") == "dung" and nut not in da and l["luc"] not in phu:
+            da.add(nut)
+            out.append(_buoi_khac(vt[nut], len(vt), td.get("ban") or 0, 0, l["luc"], l.get("diem")))
+    return out
+
+
+def _buoi_kien_thuc(gt: dict, td: dict, ban: int, lan: int) -> list[dict]:
+    """Khoá kiến thức: mỗi phần đã đạt đủ điểm kiểm là một buổi, `luc` = lúc đạt điểm kiểm cuối cùng còn thiếu (làm lại về sau không đổi ngày)."""
+    out = []
+    for k, x in enumerate(gt["nut"]):
+        tt = (td.get("kt") or {}).get(x["id"]) or {}
+        if not dao_dien.nut_xong(x, tt):
+            continue
+        lx = [l for l in td.get("luot") or [] if l.get("nut") == x["id"] and l.get("kieu") == "diem_kiem" and (l.get("ban") or 0) == ban]
+        dau: dict[str, dict] = {}                         # điểm kiểm → lượt đạt đầu tiên; `nop` = số lần nộp của RIÊNG lượt học này
+        for l in lx[-int(tt.get("nop") or len(lx) or 1):]:
+            if l.get("nhan") == "dung" and l.get("luc"):
+                dau.setdefault(l.get("diem_kiem"), l)
+        can = [dau[d["id"]] for d in x["diem_kiem"] if d["id"] in dau]
+        if can:
+            diem = None if any(l.get("diem") is None for l in can) else sum(l["diem"] for l in can)
+            out.append(_buoi_khac(k + 1, len(gt["nut"]), ban, lan, max(l["luc"] for l in can), diem))
+    return out
+
+
 def buoi_luyen(ma: str, td: dict) -> list[dict]:
     """Các buổi của lượt học hiện tại đã xong mà KHÔNG có tổng kết nói chuyện (luyện từng câu, ChatGPT/Claude), dạng như tổng kết: `luc` = giờ câu mới
-    cuối cùng được nói đúng, lấy từ lượt đã ghi. `giay` / `diem` None = không đo được. Buổi không có lượt đúng nào thì không biết ngày ⇒ bỏ."""
+    cuối cùng được nói đúng, lấy từ lượt đã ghi. `giay` / `diem` None = không đo được. Buổi không có lượt đúng nào thì không biết ngày ⇒ bỏ.
+    Mọi loại khoá: bài nói (khuôn 8 giai đoạn soạn sẵn = cả khoá một buổi), kiến thức (mỗi phần), gói (mỗi ngày) — như `ngay_hoc.ngay_cua`."""
     ban, lan = td.get("ban") or 0, int(td.get("lan_hoc") or 0)
     sp = kho.doc_sp(ma) if ban else None
-    if not sp or hoc_app.loai_cua(sp) != "noi":              # khoá kiến thức / gói không chia buổi kiểu này
+    if not sp:
         return []
+    loai = hoc_app.loai_cua(sp)
+    if loai == "goi":
+        return _buoi_goi(sp, td)
     gt = (kho.doc_ban(ma, ban) or sp).get("giaotrinh") or {}
-    if not gt.get("nut") or khuon_buoi.co_khuon_san(gt):
+    if not gt.get("nut"):
         return []
+    if loai == "kien_thuc":
+        return _buoi_kien_thuc(gt, td, ban, lan)
     da_noi = {x.get("buoi") for x in td.get("noi_chuyen_xong") or [] if (x.get("ban") or 0) == ban and int(x.get("lan") or 0) == lan}
     luot: dict[str, list[dict]] = {}
     for l in td.get("luot") or []:
