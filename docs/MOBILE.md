@@ -51,6 +51,11 @@ Mã lỗi hay gặp: 401 `chua_dang_nhap` (hết phiên) · 401 `sai_dang_nhap` 
 - Khoá đăng nhập sai y như web: theo IP, theo tên đăng nhập, theo IP+tên (429).
 - Cách ly gia đình: mọi ID con đi qua `kho.con_cua`. Con nhà khác và ID bịa đều trả cùng một lỗi 404 `khong_thay`.
 
+### Hộp hỏi xác nhận / báo tin (#309, `mobile/src/lib/hoi.ts`)
+
+`Alert.alert` của react-native-web là hàm rỗng: bấm nút trên bản web không có gì xảy ra, không báo lỗi. Mọi hộp hỏi hoặc báo tin đi qua `hoiXacNhan` / `baoTin`
+(native vẫn là `Alert.alert`, web là `confirm` / `alert` của trình duyệt). Kiểm: `node --test src/lib/*.test.mjs` trong `mobile/`.
+
 ### Đăng ký bằng email + mã 6 số (#293, `dang_ky_email.py`)
 
 1. `POST dang-ky/gui-ma {email}` → `{ok, guiLai: 45, hanPhut: 10}`; thư gửi qua SMTP của SES (env `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,

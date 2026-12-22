@@ -1,7 +1,8 @@
 // Các con: mỗi con một thẻ — khoá học gần nhất (#276: con học nhiều khoá thì thẻ hiện khoá vừa học, «Học ngay» vào đúng khoá đó), buổi x/y, lần học gần nhất, điểm thưởng; nút chính «Học ngay» mở trang học trong app, «＋ Khoá» mở màn Khóa của con (#279).
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { goi, tenGoiCua, tienDo, tiLe, truoc, type Con } from "@/lib/api";
+import { goi, tienDo, tiLe, truoc, type Con } from "@/lib/api";
+import { chaoCacCon } from "@/lib/loi-chao";
 import { usePhien } from "@/lib/phien";
 import { chonKhoa, mauCon, vaoHoc } from "@/lib/the-con";
 import { Avt, Canh, Chu, DangTai, Icon, LoiThuLai, M, Man, Nhan, Nut, The, useTai } from "@/lib/ui";
@@ -19,7 +20,7 @@ export default function CacCon() {
   return (
     <Man tren tieu="Các con" tai={tai} dangTai={dangTai}>
       {d?.con.length ? (
-        <Canh canh="canh-cac-con" tuThe="chao" tieu={`Chào ${tenGoiCua(ph) || "bạn"}!`} loi={loiChao(d.con)} />
+        <Canh canh="canh-cac-con" tuThe="chao" tieu={chaoCacCon(ph)} loi={loiChao(d.con)} />
       ) : null}
       <LoiThuLai loi={loi} tai={tai} matMang={matMang} />
       {!d && !loi ? <DangTai /> : null}
@@ -38,11 +39,14 @@ export default function CacCon() {
             <Pressable onPress={() => router.push(`/tre/${c.id}`)} accessibilityRole="button" style={({ pressed }) => [{ gap: 12 }, pressed && { opacity: 0.7 }]}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <Avt ten={c.ten} mau={mauCon(i)} avatar={c.avatar} />
-                <View style={{ flex: 1 }}>
-                  <Chu kieu="b" co={20}>{c.ten}</Chu>
-                  <Chu co={14} mau={M.chu3}>{h ? `${h.ten}` : c.khoa.length ? "Chưa chọn khoá" : "Chưa có khoá"}</Chu>
+                {/* Tên giữ ít nhất nửa hàng; nhãn tiến độ không đủ chỗ thì tự xuống dưới tên khoá (#304). */}
+                <View style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>
+                  <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: "50%", minWidth: 0 }}>
+                    <Chu kieu="b" co={20} dong={2}>{c.ten}</Chu>
+                    <Chu co={14} mau={M.chu3} dong={2}>{h ? `${h.ten}` : c.khoa.length ? "Chưa chọn khoá" : "Chưa có khoá"}</Chu>
+                  </View>
+                  {h ? <View style={{ flexShrink: 0 }}><Nhan chu={tienDo(h)} loai={h.xong ? "ok" : h.daHoc ? "ok" : "xam"} /></View> : null}
                 </View>
-                {h ? <Nhan chu={tienDo(h)} loai={h.xong ? "ok" : h.daHoc ? "ok" : "xam"} /> : null}
               </View>
               {h?.soNgay ? (
                 <View style={{ height: 8, borderRadius: 4, backgroundColor: M.chinhSoft, overflow: "hidden" }} accessible accessibilityRole="progressbar"
@@ -61,8 +65,8 @@ export default function CacCon() {
               </View>
             </Pressable>
             {h ? (
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                <View style={{ flexGrow: 1 }}>
                   <Nut gon chu="Học ngay" nhanDoc={`${c.ten} học ngay`} ic="sach" bam={() => vaoHoc(c)} />
                 </View>
                 <View style={{ flexShrink: 0 }}>

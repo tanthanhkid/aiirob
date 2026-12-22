@@ -5,7 +5,7 @@
 // #276 một con học nhiều khoá: `?khoa=<mã>` học đúng khoá đó; không có `khoa` mà con đang học ≥ 2 khoá ⇒ Trang học «hôm nay học khoá nào?»
 // (Bàn ph-trang-hoc). Khoá của màn được nhớ ở `datKhoaHoc` ⇒ các màn con (nói chuyện, xong buổi, hỏi Rob, đọc to) tự gửi đúng khoá.
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { dangHocCua, datKhoaHoc, goi, quenKhoaHoc, goiTho, LoiApi, tienDo, type Buoc, type BuocKienThuc, type BuocNoi, type Con, type Hoc, type HoiThoaiAi, type KetQua, type KhoaDangHoc, type NoiChuyenBuoi } from "@/lib/api";
@@ -14,6 +14,7 @@ import { docNhanHoc, nhanHoc } from "@/lib/nhan-hoc";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { docNgay, dungDoc, NutNghe, NutNoi, NutTuDoc, ngonNguCua, useGiongBat } from "@/lib/giong";
 import { TroChuyen } from "@/lib/tro-chuyen";
+import { hoiXacNhan } from "@/lib/hoi";
 import { khiVui } from "@/lib/ho-tro";
 import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nhom, Nut, The, useDemLen, useLam, LoiThuLai, useTai, type LinhVat, moc } from "@/lib/ui";
 
@@ -214,9 +215,8 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
     setKe(null);
     await tai();
   });
-  const hocLai = () => Alert.alert("Học lại khoá này từ đầu?", "Con quay về buổi 1 của khoá. Lịch sử học và điểm thưởng vẫn giữ nguyên.", [
-    { text: "Huỷ", style: "cancel" }, { text: "Học lại từ đầu", onPress: () => { hocLaiThat(); } },
-  ]);
+  const hocLai = () => hoiXacNhan({ tieu: "Học lại khoá này từ đầu?", loi: "Con quay về buổi 1 của khoá. Lịch sử học và điểm thưởng vẫn giữ nguyên.",
+    dongY: "Học lại từ đầu", lam: () => { hocLaiThat(); } });
 
   const tieu = d?.con.ten ? `${d.con.ten} học` : "Học";
   if (!d) {
