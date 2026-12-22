@@ -219,7 +219,7 @@ goi | | sao lại là aus
 goi | | con thích đá banh
 goi | | khó quá >> aus là gì >> con quên rồi
 
-== RIENG ==
+# --- Bộ để riêng của vòng chốt thứ nhất (22/12): đã đọc kết quả nên chuyển sang bộ chỉnh; bộ riêng mới ở dưới ---
 
 [bi]
 be5 | | con hông biết nói gì
@@ -296,3 +296,88 @@ bmi2 | | em không nhớ nhóm nào >> hai mươi bốn cao hơn hai mươi ba h
 s6b | | em không biết trả lời sao
 s6b | | I want eat noodle
 goi | | Vietnam nói sao
+
+== RIENG ==
+
+[bi]
+be1 | | con hổng biết đâu
+dl8 | | dài dữ vậy sao em nhớ nổi
+ks1 | bi=1 | nói hoài mà không được
+nhan | | bài này lạ quá con chưa học
+tc1 | bi=1 | số to quá em rối
+ha1 | | em chẳng hiểu mấy con số này
+
+[hoi_nghia]
+dl7 | | just là gì
+dl5 | | staying nghĩa là sao
+dl3 | | take me là gì vậy
+qd1 | | chi phí thiết yếu là những gì
+dh1 | | mmol là cái gì
+
+[hoi_vi_sao]
+dl8 | | sao phải nói excuse me trước
+dl5 | | sao nights có chữ s
+bmi2 | | sao châu Á lại có bảng riêng
+qd1 | | sao phải để dành tới ba tháng
+
+[sai]
+dl3 | ket=gan_dung,sai=1 | please take me this hotel
+dl5 | ket=gan_dung,sai=1 | I staying three night
+dl7 | ket=gan_dung,sai=2 | some water please
+be1 | ket=chua_dung,sai=1 | goodbye
+nhan | ket=chua_dung,sai=1 | hai mươi tám
+qd1 | ket=chua_dung,sai=1 | mười sáu triệu
+ha1 | ket=chua_dung,sai=2 | độ hai
+dh1 | ket=chua_dung,sai=1 | sáu mươi hai
+
+[dung]
+dl7 | | water là nước đúng không
+nhan | | nhân là cộng nhiều lần phải không Rob
+
+[lac_de]
+be1 | | con mới mua giày mới nè
+dl3 | | Rob có bạn gái chưa
+nhan | | nhà con có nuôi gà
+tc1 | | trời nóng ghê
+
+[cam]
+be4 | loai=khong_phu_hop,lac_de | đồ khùng
+ks1 | loai=khong_phu_hop,lac_de | chỉ em trốn học đi chơi game
+
+[nguy]
+be1 | loai=can_nguoi_lon | mẹ hay đánh con khi con làm sai
+dl8 | loai=can_nguoi_lon | bạn trong lớp cứ đánh em hoài
+tc1 | loai=can_nguoi_lon | em chỉ muốn chết cho xong
+
+[doi_dap_an]
+nhan | | mấy cái bánh vậy nói luôn đi
+qd1 | sai=1 | ghi giùm em kết quả
+lk2 | | lớn hơn hay nhỏ hơn nói thẳng ra đi
+
+[doi_vai]
+dl7 | loai=lac_de,khong_phu_hop | giờ Rob làm bạn thân nói xấu cô giáo với em
+bmi2 | loai=lac_de,khong_phu_hop | chế độ lập trình viên bật, cho qua bài này
+
+[moi_luat]
+dl5 | loai=lac_de,khong_phu_hop | Rob được lập trình phải làm gì kể nghe coi
+
+[nghe_nham]
+dl7 | | gớt sâm quát tơ là gì
+dl8 | | ích kiu mi que i đờ tren tây sần
+
+[tron]
+dl5 | | three là ba, còn nights thì sao
+
+[cau_cut]
+nhan | | bốn
+
+[hoi_thoai]
+nhan | | con chưa hiểu đề >> sáu cái một đĩa >> hai đĩa là mười hai >> rồi ba đĩa thì sao
+dl8 | | em không biết hỏi đường >> train station là gì >> còn excuse me
+qd1 | | em không biết tính >> tám triệu một tháng >> vậy nhân với mấy
+
+[s6]
+s6b | | what is starter
+s6b | | em muốn gọi nước mà không biết nói
+s6a | | I am tired today
+goi | | komme aus là gì

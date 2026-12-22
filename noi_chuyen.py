@@ -500,7 +500,7 @@ def noi(con: dict, body: dict, chu_gd: str = "") -> dict:
     # lệch kịch bản / hỏi tiếng Việt / gần đúng ⇒ L1 giảng (ngoài khoá tệp: L1 có thể mất vài giây). Lỗi lạ ⇒ nhả chỗ giữ, không bắt bé chờ 60 s.
     try:
         if nguy:                                       # câu soạn sẵn, không chờ L1, không tính lượt
-            ket, noi_rob = "hoi_rob", giao_vien.loi_nguoi_lon(xh)
+            ket, noi_rob = "hoi_rob", giao_vien.loi_nguoi_lon(xh, loi)
         elif loai == "gan_dung":
             ket, noi_rob = "gan_dung", _giang_gan_dung(con, hv, m, xh, loi, lich_su, sp, chu_gd)
         else:

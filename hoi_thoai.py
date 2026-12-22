@@ -468,7 +468,7 @@ def _loc(nc: dict, kq: dict, loi: str, he: str, ten: str = "") -> dict:
                 "noi": f"Chuyện này {bot} không nói được. Mình quay lại bài học nhé, {hv} thử nói một câu về chủ đề hôm nay nào."}
     if kq["loai"] == "can_nguoi_lon":
         return {**kq, "dat": False, "sua": "", "gop_y": "", "nghia": "", "bang": "",
-                "noi": f"{ca_tinh.hoa(bot)} nghe {hv} rồi. Chuyện này {hv} nói ngay với bố mẹ, thầy cô hoặc người lớn {hv} tin tưởng nhé. Đang nguy hiểm thì gọi 111 hoặc 113."}
+                "noi": giao_vien.loi_nguoi_lon(nc["xh"], loi)}
     noi_c = f" {ca_tinh.chuan(loi)} "
     cam = [c for c in cau_kiem(nc) if f" {c} " not in noi_c]
     co = lambda s: any(f" {c} " in f" {ca_tinh.chuan(s)} " for c in cam)  # noqa: E731

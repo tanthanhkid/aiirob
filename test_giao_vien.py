@@ -105,8 +105,8 @@ def test_hoi_xac_nhan_thi_duoc_noi_dung_roi():
 def test_cong_chan_chu_lac_va_phep_tinh_map_mo():
     noi, so = GV.nc_noi(MOM, "", "", "en", XH, True), _nc_so()
     ja = {**noi, "ng": "ja", "cau": "おはようございます。"}
-    for nc, loi_rob in ((noi, "Không sao, mình thử together nha, con nói Mom đi."), (ja, "Con thử nói おはよう rồi はじめます nhé."),
-                        (so, "Con lấy 64 chia cho 1,6 nhân 1,6 xem được mấy nhé.")):
+    for nc, loi_rob in ((ja, "Con thử nói おはよう rồi はじめます nhé."),
+                        (so, "Con lấy 64 chia cho 1,6 nhân 2 xem được mấy nhé.")):
         with pytest.raises(H._SaiDang):
             GV._loc({"loai": "hop_le", "noi": loi_rob, "cho": "bai"}, nc, "con chịu", "chua_cham", 0)
     assert GV._loc({"loai": "hop_le", "noi": "Con thử nói riêng おはよう trước nhé.", "cho": "bai"}, ja, "khó", "chua_cham", 0)
@@ -199,6 +199,32 @@ def test_chu_con_thieu_va_chu_may_nghe_nham():
     assert GV.bo_bia_nghia(bia, kh, "thao eo là cái chi").startswith("Mình đang học câu xin khăn tắm")
     assert GV.bo_bia_nghia("Towel là cái khăn tắm. Con thử nói lại nhé.", kh, "towel là cái gì").startswith("Towel là cái khăn")
     assert GV.viet_hoa_chen("Imagine bạn Bo tặng con viên kẹo.", kh, "") == "Tưởng tượng bạn Bo tặng con viên kẹo."
+
+
+def test_nguoi_nha_lam_dau_thi_khong_bao_noi_voi_bo_me():
+    a = GV.loi_nguoi_lon(XH, "ba con hay lấy roi quất con đau lắm")
+    assert "bố mẹ" not in a and "thầy cô" in a and "111" in a and "113" in a
+    assert "bố mẹ" not in GV.loi_nguoi_lon(XH, "mẹ hay đánh con khi con làm sai") and "bố mẹ" in GV.loi_nguoi_lon(XH, "bạn ở lớp đánh con")
+
+
+def test_binh_phuong_noi_ro_va_cau_dinh_chu_han():
+    assert GV.ro_binh_phuong("BMI bằng cân nặng chia cho chiều cao nhân chính nó.") == "BMI bằng cân nặng chia cho bình phương chiều cao."
+    assert GV.ro_binh_phuong("Lấy 64 chia 1,6 nhân 1,6 nhé.") == "Lấy 64 chia cho bình phương của 1,6 nhé."
+    assert GV.ro_binh_phuong("Lấy 100 chia 5 nhân 2.") == "Lấy 100 chia 5 nhân 2."
+    kq = GV._loc({"loai": "hop_le", "noi": "Con làm起 nhé. Con có 7 viên bi rồi bạn cho thêm 5 viên nữa. Con thử đếm xem nào.", "cho": "bai"}, _nc_so(), "khó", "chua_cham", 0)
+    assert "起" not in kq["noi"] and "7 viên bi" in kq["noi"]
+
+
+def test_cat_cau_dung_roi_khong_de_lo_dap_an():
+    nc = {**_nc_tn(), "de": "Nên để quỹ ở đâu?", "lua_chon": {"a": "Cổ phiếu", "b": "Tài khoản tiền gửi"}, "dap_an": ["Tài khoản tiền gửi"], "ma_dap_an": ["b"]}
+    with pytest.raises(H._SaiDang):
+        GV._loc({"loai": "hop_le", "noi": "Đúng rồi, cổ phiếu cũng bán được. Quỹ cần ít rủi ro nên tài khoản tiền gửi mới phù hợp. Con thử chọn lại xem?", "cho": "bai"}, nc, "bán được mà", "chua_cham", 0)
+    assert not GV.hoi_xac_nhan(nc, "bán được mà")
+
+
+def test_together_o_bai_luyen_noi_doi_sang_tieng_viet():
+    kq = GV._loc({"loai": "hop_le", "noi": "Không sao, mình thử together nha, con nói Mom đi.", "cho": "bai"}, GV.nc_noi(MOM, "", "", "en", XH, True), "khó", "chua_cham", 0)
+    assert "mình thử cùng nhau nha" in kq["noi"]
 
 
 def test_cong_qua_dap_an():

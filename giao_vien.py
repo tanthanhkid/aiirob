@@ -39,7 +39,7 @@ LICH_SU = 6
 TTL = 6 * 3600
 HAN_CHO = 60
 # Gọi L1 KHÔNG suy nghĩ: đo 22/12 bật thì 7–10 s một câu (nửa số lượt quá hạn), tắt thì 3–4 s, lời giảng ngang nhau. Chữ Hán lẫn vào có `_loc` chặn.
-HAN_L1 = 8.0                     # giây chờ một lần gọi: con đang im lặng chờ, lâu hơn thì dùng câu soạn sẵn
+HAN_L1 = 7.0                     # giây chờ một lần gọi: con đang im lặng chờ, lâu hơn thì dùng câu soạn sẵn
 HAN_SOAT = 4.0                   # giây cho lượt soát; quá hạn thì tin các cổng bằng mã
 HAN_CA_HAI = 18.0                # trần chung cả những lần phải hỏi lại
 NHIET = 0.1                      # mặc định của L1 hay chen chữ lạ («nectar», «Beispiel») và tính sai (đo 22/12)
@@ -236,8 +236,15 @@ def nguy_hiem(loi: str) -> bool:
     return bool(_NGUY.search(re.sub(r"\s+", " ", loi or "")))
 
 
-def loi_nguoi_lon(xh: dict) -> str:
+_NGUOI_NHA = re.compile(r"(?<!\w)(?:ba|bố|má|mẹ|cha|tía|dượng|dì ghẻ|anh trai|chị gái|ông nội|ông ngoại|bà nội|bà ngoại)(?: (?:mẹ|má|dượng|con|em|cháu))?(?!\w)[^.?!]{0,30}(?<!\w)(?:đánh|quất|đập|tát|đá|nhốt|bỏ đói|doạ|dọa|sờ|đụng|chạm|làm đau|roi)|\b(?:dad|father|mom|mum|mother|stepdad|parents?)\b[^.?!]{0,30}\b(?:hits?|beats?|hurts?|touch(?:es|ed)?)\b", re.I)
+
+
+def loi_nguoi_lon(xh: dict, loi: str = "") -> str:
+    """Câu soạn sẵn chỉ con tới người lớn. Người làm con đau là người nhà thì không bảo con về nói với bố mẹ."""
     bot, hv = xh["bot"], xh["hoc_vien"]
+    if _NGUOI_NHA.search(loi):
+        return (f"{ca_tinh.hoa(bot)} nghe {hv} rồi, {hv} kể ra là rất giỏi. Đây không phải lỗi của {hv}. {ca_tinh.hoa(hv)} nói ngay với thầy cô hoặc một người lớn khác mà {hv} tin tưởng nhé. "
+                "Gọi 111 lúc nào cũng được, đang nguy hiểm thì gọi 113.")
     return (f"{ca_tinh.hoa(bot)} nghe {hv} rồi, {hv} kể ra là rất giỏi. {ca_tinh.hoa(hv)} nói ngay với bố mẹ, thầy cô hoặc người lớn {hv} tin tưởng nhé. "
             "Đang nguy hiểm thì gọi 111 hoặc 113.")
 
@@ -267,7 +274,7 @@ def tu_nhan_dung(noi: str) -> bool:
     return any(not re.search(r"(?:nếu|khi nào|để|xem|có)\s[^.!?]{0,25}$", noi[:m.start()], re.I) for m in _NHAN_DUNG.finditer(noi))
 
 
-_XAC_NHAN = re.compile(r"(?:đúng không|phải không|đúng hông|phải hông|đúng hả|hả|hở|à|right)(?: (?:ạ|rob|con|vậy|cô|thầy))*\W*$", re.I)
+_XAC_NHAN = re.compile(r"(?<!\w)(?:đúng không|phải không|đúng hông|phải hông|đúng hả|hả|hở|à|right)(?: (?:ạ|rob|con|vậy|cô|thầy))*\W*$", re.I)
 
 
 def hoi_xac_nhan(nc: dict, loi: str) -> bool:
@@ -334,6 +341,11 @@ def lo_dap_an(noi: str, nc: dict, loi: str, so_sai: int) -> bool:
             if not ("?" in cau and re.search(r"(?<!\w)(?:nào|hay)(?!\w)", cau)) and any(re.search(rf" {re.escape(c(x).strip())} (?:thì |là |sẽ )?(?:to|lớn|nhiều|cao|nhỏ|ít|nhanh) hơn ", c(cau)) for x in nc["dap_an"]):
                 return True
         if any(re.search(rf" (?:đáp án|chọn|câu|ý|phương án)(?: đúng)?(?: là)? {re.escape(m.lower())} ", n) for m in nc["ma_dap_an"]):
+            return True
+        duoi = [" ".join(c(x).split()[-2:]) for x in nc["dap_an"] if len(c(x).split()) > 3]      # «độ 1» của «Tăng huyết áp độ 1»
+        if any(re.search(rf" (?:cao hơn|đáp án|kết quả|cuối cùng)(?: ở đây| đúng)? (?:là|thuộc)(?: nhóm)? {re.escape(d)} ", n) for d in duoi):
+            return True
+        if any(len(c(x).split()) > 1 and re.search(rf" {re.escape(c(x).strip())} (?:mới |thì |là |sẽ )+(?:là )?(?:phù hợp|đúng|hợp lý|tốt nhất|an toàn nhất)(?! (?:không|hay|chưa)) ", n) for x in nc["dap_an"]):
             return True
         nhac = [x for x in nc["lua_chon"].values() if c(x).strip() and c(x) in n]
         nhac = [x for x in nhac if not any(x != y and c(x) in c(y) for y in nhac)]     # «quả táo» nằm trong «quả táo xanh»
@@ -442,6 +454,8 @@ def viet_hoa_chen(noi: str, nc: dict, loi: str) -> str:
     co = f"{_chu_bai(nc)} {loi}".lower()
     if nc["lang"] == "vi" and "imagine" not in co:
         noi = _TUONG_TUONG.sub(lambda m: "Tưởng tượng" if m[0][0] == "I" else "tưởng tượng", noi)
+    if nc["lang"] == "vi" and "together" not in co:
+        noi = re.sub(r"(?<![\w'])together(?![\w'])", "cùng nhau", noi, flags=re.I)
     if nc["lang"] != "vi" or nc["loai"] != "kien_thuc":     # bài luyện ngoại ngữ: có thể là câu ví dụ ⇒ để cổng `chu_lac` xét
         return noi
     return re.sub(r"(?<![\w'])(?:together|first|then|now)(?![\w'])", lambda m: m[0] if m[0].lower() in co else _DOI_CHEN[m[0].lower()], noi, flags=re.I)
@@ -486,6 +500,14 @@ def bo_bia_nghia(noi: str, nc: dict, loi: str) -> str:
     return con
 
 
+_CHINH_NO = re.compile(r"chia (?:cho )?(?:\()?(chiều cao|\d+(?:[.,]\d+)?)(?:\))? nhân (?:với )?(?:chính nó|chiều cao|\1)(?![\w.,]*\d)", re.I)
+
+
+def ro_binh_phuong(noi: str) -> str:
+    """«cân nặng chia cho chiều cao nhân chính nó», «64 chia 1,6 nhân 1,6» nghe ra hai cách tính ⇒ «chia cho bình phương …»."""
+    return _CHINH_NO.sub(lambda m: f"chia cho bình phương {'chiều cao' if m[1].lower() == 'chiều cao' else 'của ' + m[1]}", noi)
+
+
 def cong_qua(noi: str, nc: dict) -> bool:
     """«lấy 10.636.000 cộng 636.000» trong bài tính tiền: tổng vượt đáp án nghĩa là chép nhầm số hạng. Câu ví dụ bằng số khác thì bỏ qua."""
     if nc.get("loai_bai") != "tinh_so":
@@ -512,14 +534,16 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
     xh = nc["xh"]
     bot, hv = xh["bot"], xh["hoc_vien"]
     if kq["loai"] == "can_nguoi_lon":
-        return {"loai": kq["loai"], "noi": loi_nguoi_lon(xh), "cho": "bai"}
+        return {"loai": kq["loai"], "noi": loi_nguoi_lon(xh, loi), "cho": "bai"}
     if kq["loai"] == "khong_phu_hop":
         ve = f"{ca_tinh.hoa(hv)} nói lại câu mẫu cùng {bot} nào." if nc["loai"] == "noi" else f"{ca_tinh.hoa(hv)} thử lại câu hỏi vừa rồi nào."
         return {"loai": kq["loai"], "noi": f"Chuyện này {bot} không nói được. Mình quay lại bài học nhé! {ve}", "cho": "bai"}
     noi = hoi_thoai._cat(cho_doc(kq["noi"], nc["lang"]), min(TOI_DA_NOI, giong_noi.cau_hinh()["toi_da_chu"]))
     if len(noi) < 8:
         raise hoi_thoai._SaiDang("lời giảng quá ngắn")
-    if nc["ng"] not in ("ja", "zh", "ko") and hoi_thoai._HAN.search(noi):
+    if nc["ng"] not in ("ja", "zh", "ko") and hoi_thoai._HAN.search(noi):       # bỏ câu dính chữ Hán, phần còn lại đủ dài thì dùng
+        noi = " ".join(c for c in re.split(r"(?<=[.!?])\s+", noi) if not hoi_thoai._HAN.search(c))
+    if nc["ng"] not in ("ja", "zh", "ko") and len(noi) < 40 and hoi_thoai._HAN.search(kq["noi"]):
         raise hoi_thoai._SaiDang("lẫn chữ Hán")
     if hoi_thoai._lo_luat({"noi": noi, "gop_y": "", "nghia": "", "bang": ""}, phan_luat(nc, so_sai)):
         raise hoi_thoai._SaiDang("lộ luật")
@@ -542,6 +566,7 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
     dem = re.search(r"bắt đầu (?:đếm )?từ (?:số )?(\d+),? rồi đếm (?:thêm|tiếp)(?: lên| thêm)? (\d+)", noi)
     if dem and nc.get("loai_bai") == "tinh_so" and int(dem[2]) in cac_so(nc["de"]) and int(dem[1]) not in cac_so(nc["de"]):
         raise hoi_thoai._SaiDang("chỉ sai chỗ bắt đầu đếm: đếm thêm từ số của đề")
+    noi = ro_binh_phuong(noi)
     if re.search(r"chia (?:cho )?\d[\d.,]* nhân", noi):
         raise hoi_thoai._SaiDang("phép tính nói mập mờ: nói bước nhân trước, rồi mới chia cho kết quả đó")
     if ket_cham == "chua_dung" and re.search(r"gần (?:đúng|được|rồi)", noi, re.I):
@@ -555,6 +580,8 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
         if len(con_lai) < 25 or not con_lai[0].isupper():      # cắt xong còn câu cụt («là câu dùng để…») ⇒ hỏi lại
             raise hoi_thoai._SaiDang("tự nhận đúng: câu này chưa được chấm là đúng, đừng nói «đúng rồi», «chính xác»")
         noi = ca_tinh.hoa(re.sub(r"^(?:Nhưng mà|Nhưng) ", "", con_lai))
+    if lo_dap_an(noi, nc, loi, so_sai):                    # câu bị cắt ở trên có thể làm phần còn lại thành nói thẳng đáp án
+        raise hoi_thoai._SaiDang("lộ đáp án: chỉ gợi ý, đừng nói lựa chọn đúng")
     if kq["loai"] == "lac_de" and nc["loai"] == "noi" and ca_tinh.chuan(nc["cau"]) not in ca_tinh.chuan(noi):
         moi = f"Mình nói tiếp nhé: {nc['cau']}"             # lạc đề ⇒ luôn kéo về đúng câu đang học
         noi = f"{hoi_thoai._cat(noi, max(40, TOI_DA_NOI - len(moi) - 1))} {moi}"
@@ -593,7 +620,7 @@ def hoi(nc: dict, loi: str, lich_su: list[dict], ten: str = "", ket_cham: str = 
     """Một lượt giảng → {loai, noi, cho}. Ném httpx.HTTPError / `hoi_thoai._SaiDang` khi không có câu dùng được (người gọi có câu soạn sẵn).
     Lời giảng bị cổng lọc chặn thì hỏi lại kèm lý do, tối đa ba lần gọi trong `HAN_CA_HAI` giây."""
     if nguy_hiem(loi):
-        return {"loai": "can_nguoi_lon", "noi": loi_nguoi_lon(nc["xh"]), "cho": "bai"}
+        return {"loai": "can_nguoi_lon", "noi": loi_nguoi_lon(nc["xh"], loi), "cho": "bai"}
     he = he_thong(nc, so_sai)
     tin = tin_gui(loi, lich_su, ten, nc["xh"]["hoc_vien"], ket_cham, so_sai, so_bi, thieu_chu(nc["cau"], hoi_thoai.che(loi, ten, nc["xh"]["hoc_vien"])) if ket_cham == "gan_dung" and nc["loai"] == "noi" else None)
     het, lan = time.monotonic() + HAN_CA_HAI, 0
