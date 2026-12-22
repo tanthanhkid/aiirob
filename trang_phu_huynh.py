@@ -59,15 +59,30 @@ def _gio(luc) -> str:
     return f"{x[8:10]}/{x[5:7]} {x[11:16]}" if len(x) >= 16 else x
 
 
+def _da_hoc_ngoai_td(hv: str, d: dict) -> bool:
+    """#292: dấu đã học không nằm trong tệp tiến độ — câu chấm đúng qua ChatGPT/Claude chưa lưu; gói giáo trình: con đã trò chuyện với Rob
+    mà chưa bấm xong buổi. Chỉ hỏi cho khoá đang học chưa có lượt nào (mỗi khoá thêm một vài lần đọc kho)."""
+    if kho.co_con_tro(hv, d["ma"]):
+        return True
+    if d.get("kieu") != "goi_prompt":
+        return False
+    import gia_su
+    import hoi_thoai
+    return any(t.get("vai") == "con" for t in [*gia_su.lich_su(hv, d["ma"]), *hoi_thoai.tin_dang(hv, d["ma"])])
+
+
 def tien_do_con(con: dict) -> dict:
     """Mọi thứ thẻ của một bé cần, đọc từ dữ liệu thật: các khoá được học (kèm ngày x/y), khoá đang chọn, lần học cuối."""
     import mcp_hoc
     import ngay_hoc
     ds = mcp_hoc.ds_bai(con["id"])
+    dang = set(kho.doc_dang_hoc(con["id"]))
     for d in ds:
         sp, td = kho.doc_sp(d["ma"]) or {}, kho.doc_td(con["id"], d["ma"])
         d["ngay"], d["so_ngay"] = ngay_hoc.ngay_cua(sp, td, mcp_hoc._gt_cua(sp, td))
-        d["lan_cuoi"] = td.get("sua_luc", "") if td.get("luot") else ""
+        d["ngay_xong"] = ngay_hoc.ngay_xong(td, d["ngay"], d["so_ngay"])
+        d["da_hoc"] = d["da_hoc"] or (d["ma"] in dang and _da_hoc_ngoai_td(con["id"], d))
+        d["lan_cuoi"] = td.get("sua_luc", "") if d["da_hoc"] else ""
     chon = kho.doc_khoa_chon(con["id"])
     return {"con": con, "ds": ds, "chon": chon, "hien": next((d for d in ds if d["ma"] == chon), None),
             "lan_cuoi": max((d["lan_cuoi"] for d in ds), default="")}

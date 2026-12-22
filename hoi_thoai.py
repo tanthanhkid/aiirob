@@ -113,6 +113,15 @@ def _doc(hv: str, ma: str, phien: str) -> dict:
     return {"phien": phien, "tin": [], "luot": 0, "dat": 0, "loi": 0, "cho": None}
 
 
+def tin_dang(hv: str, ma: str) -> list[dict]:
+    """Các tin của cuộc trò chuyện đang lưu (bất kể bước nào), CHỈ ĐỌC."""
+    p = _p(hv, ma)
+    try:
+        return (json.loads(kho._doc(p)).get("tin") or []) if kho._co(p) else []
+    except ValueError:
+        return []
+
+
 def xoa(hv: str, ma: str):
     if kho._co(_p(hv, ma)):
         kho._xoa(_p(hv, ma))

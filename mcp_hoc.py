@@ -333,7 +333,7 @@ def ds_bai(hv: str, gv: dict | None = None) -> list[dict]:
         td = kho.doc_td(hv, d["ma"])
         out.append({"ma": d["ma"], "ten": d.get("ten") or d["ma"], "so_nut": d.get("so_nut", 0),
                     "nut_i": td.get("nut_i", 0), "xong": bool(td.get("xong")),
-                    "da_hoc": bool(td.get("luot")), "sua_luc": td.get("sua_luc", ""), "ban_td": td.get("ban") or 0,
+                    "da_hoc": kho.da_hoc(td), "sua_luc": td.get("sua_luc", ""), "ban_td": td.get("ban") or 0,
                     "xuat_ban": d.get("trang_thai") == kho.XUAT_BAN,
                     "kieu": d.get("kieu") or "noi", "linh_vuc": d.get("linh_vuc") or "",
                     "ngon_ngu": d.get("ngon_ngu_ho_tro") or [], "tu_khoa": d.get("tu_khoa") or []})
@@ -349,10 +349,11 @@ def bai_mac_dinh(ds: list[dict]) -> dict:
     return sorted(ds, key=lambda d: (not d["da_hoc"], not d["xuat_ban"]))[0]
 
 
-def chon_khoa(hv: str, lesson: str, gv: dict | None = None) -> tuple[dict | None, bool, str]:
+def chon_khoa(hv: str, lesson: str, gv: dict | None = None, nem_loi: bool = False) -> tuple[dict | None, bool, str]:
     """Chọn khoá để học lâu dài → (khoá, vừa_đổi, lời báo). DÙNG CHUNG cho MCP `select_course` và trang web
     `/chon-khoa`: cùng danh sách được học (`ds_bai`), cùng luật khớp mã / tên (`loi_day.chon_khoa`), cùng bản ghi
-    (`kho.ghi_khoa_chon`). Chọn lại khoá đang chọn = không ghi gì (an toàn khi gửi lại)."""
+    (`kho.ghi_khoa_chon`). Chọn lại khoá đang chọn = không ghi gì (an toàn khi gửi lại).
+    Kho bận / đọc lỗi: trả lời báo; `nem_loi` (API app) thì ném nguyên lỗi để ra 503."""
     ds = ds_bai(hv, gv)
     if not ds:
         return None, False, "Bạn chưa được cấp khoá nào. Hỏi người phụ trách lớp học."
@@ -366,8 +367,11 @@ def chon_khoa(hv: str, lesson: str, gv: dict | None = None) -> tuple[dict | None
     d = khop[0]
     try:
         doi = kho.ghi_khoa_chon(hv, d["ma"])
-    except RuntimeError:                              # #275 kho._khoa_dh: máy khác đang thêm / ngừng khoá của người học này
-        return None, False, "Đang lưu khoá từ máy khác — thử lại sau vài giây."
+    except RuntimeError as e:                         # #275 kho._khoa_dh: máy khác đang thêm / ngừng khoá của người học này; #289 LoiLuu
+        if nem_loi:
+            raise
+        return None, False, ("Kho dữ liệu tạm lỗi — thử lại sau ít phút." if isinstance(e, kho.luu_tru.LoiLuu)
+                             else "Đang lưu khoá từ máy khác — thử lại sau vài giây.")
     return d, doi, f"Đã chọn khoá «{d['ten']}» ({d['ma']})."
 
 

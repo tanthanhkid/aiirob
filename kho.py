@@ -7,6 +7,7 @@ import contextlib
 import functools
 import hashlib
 import json
+import logging
 import os
 import pathlib
 import re
@@ -25,6 +26,7 @@ NHOM = DU_LIEU / "nhom"        # Master Prompt tầng L1, dùng chung cho nhiề
 BAN = DU_LIEU / "ban"          # ảnh chụp bất biến của giáo trình mỗi lần xuất bản
 
 NHAP, XUAT_BAN = "nhap", "xuat_ban"
+_log = logging.getLogger("kho")
 CHO_DUYET = "cho_duyet"        # #40: giáo viên gửi lên, admin xuất bản hoặc trả lại
 
 
@@ -407,6 +409,11 @@ def _p_con_tro(hv: str, ma: str) -> pathlib.Path:
     return DU_LIEU / "con_tro" / f"{an_toan(hv)}__{an_toan(ma)}.json"
 
 
+def co_con_tro(hv: str, ma: str) -> bool:
+    """Đã từng chấm đúng một câu qua ChatGPT/Claude (kể cả chưa kịp `save_progress`, kể cả con trỏ đã hết hạn dùng)."""
+    return _co(_p_con_tro(hv, ma))
+
+
 def doc_con_tro(hv: str, ma: str, ban: int) -> int:
     """Chỉ số nút kế sau nút xa nhất đã chấm đúng; 0 nếu không có / hết hạn / khác bản / hỏng."""
     p = _p_con_tro(hv, ma)
@@ -485,25 +492,69 @@ def _p_dang_hoc(hv: str) -> pathlib.Path:
     return DU_LIEU / "dang_hoc" / f"{an_toan(hv)}.json"
 
 
-def _doc_khoa_chon_cu(hv: str) -> str | None:
-    p = _p_khoa_chon(hv)
+class TepHong(luu_tru.LoiLuu):
+    """Tệp có trong kho mà nội dung không phải một đối tượng JSON."""
+
+
+DOC_LAI_CHO = (0.03, 0.06)     # giây chờ trước mỗi lần đọc lại
+DOC_LAI_HAN = 2.0              # một lần đọc đã treo lâu hơn mức này (Redis hết giờ) thì không đọc lại nữa
+
+
+def _doc_chac(p: pathlib.Path, hv: str) -> dict | None:
+    """#289 đọc tệp JSON của con `hv`, phân biệt «chưa có» với «có mà đọc lỗi». None = tệp KHÔNG tồn tại. Đọc lỗi thì đọc lại vài chục ms
+    sau; vẫn lỗi ⇒ LoiLuu (API: 503 `kho_loi`), JSON hỏng ⇒ TepHong. Lời lỗi không mang id con (id chỉ nằm trong log)."""
+    t0, loi = time.monotonic(), None
+    for cho in (0.0, *DOC_LAI_CHO):
+        if cho:
+            if time.monotonic() - t0 > DOC_LAI_HAN:
+                break
+            time.sleep(cho)
+        try:
+            if not _co(p):
+                return None
+            chu = _doc(p)
+        except KhongThay:                           # cửa cách ly gia đình: không phải lỗi kho
+            raise
+        except Exception as e:                      # đĩa / Redis / mạng (httpx) lỗi
+            loi = e
+            continue
+        try:
+            d = json.loads(chu)
+        except ValueError:
+            d = None
+        if isinstance(d, dict):
+            return d
+        loi = TepHong("nội dung không phải đối tượng JSON")
+    hong = isinstance(loi, TepHong)
+    _log.warning("%s %s của con %s: %s", "tệp hỏng" if hong else "đọc lỗi", p.parent.name, an_toan(hv), loi if hong else type(loi).__name__)
+    raise (TepHong if hong else luu_tru.LoiLuu)("Kho dữ liệu tạm lỗi — thử lại sau ít phút") from loi
+
+
+def _doc_khoa_chon_cu(hv: str, chac: bool = False) -> str | None:
+    """`khoa_chon` cũ. `chac` = đọc lỗi thì ném LoiLuu (không coi là «chưa chọn»); tệp hỏng hẳn thì vẫn là chưa chọn."""
+    if not hv:
+        return None
     try:
-        return json.loads(_doc(p)).get("ma") if hv and _co(p) else None
-    except Exception:
+        return (_doc_chac(_p_khoa_chon(hv), hv) or {}).get("ma")
+    except (TepHong, KhongThay):
+        return None
+    except luu_tru.LoiLuu:
+        if chac:
+            raise
         return None
 
 
 def _doc_dh(hv: str) -> dict:
-    """{ds, gan} đã chuẩn hoá (di trú lười từ `khoa_chon`)."""
+    """{ds, gan} đã chuẩn hoá. CHỈ khi con chưa có tệp `dang_hoc` mới suy từ `khoa_chon` (di trú lười). Tệp có mà đọc lỗi ⇒ LoiLuu, không
+    trả danh sách đoán: `them_khoa` / `ngung_khoa` ghi đè theo danh sách này nên đoán sai là con mất khoá (#289)."""
     if not hv:
         return {"ds": [], "gan": None}
-    p = _p_dang_hoc(hv)
     try:
-        d = json.loads(_doc(p)) if _co(p) else None
-    except Exception:
-        d = None
-    if not isinstance(d, dict):
-        cu = _doc_khoa_chon_cu(hv)
+        d = _doc_chac(_p_dang_hoc(hv), hv)
+    except KhongThay:                               # con nhà khác: không thấy gì (đường ghi tự ném lỗi ở cửa)
+        return {"ds": [], "gan": None}
+    if d is None:
+        cu = _doc_khoa_chon_cu(hv, chac=True)
         return {"ds": [cu] if cu else [], "gan": cu}
     ds = []
     for m in d.get("ds") or []:
@@ -545,7 +596,7 @@ def doc_dang_hoc(hv: str) -> list[str]:
 def co_dang_hoc(hv: str) -> bool:
     """Con đã có bản ghi khoá đang học (kể cả danh sách rỗng sau khi ngừng hết) hoặc bản `khoa_chon` cũ — tức là đã từng chọn khoá.
     Chưa từng ⇒ đường học được rơi về khoá học gần nhất theo tiến độ (con học qua ChatGPT từ trước)."""
-    return bool(hv) and (_co(_p_dang_hoc(hv)) or _doc_khoa_chon_cu(hv) is not None)
+    return bool(hv) and (_co(_p_dang_hoc(hv)) or _doc_khoa_chon_cu(hv, chac=True) is not None)
 
 
 def doc_khoa_chon(hv: str) -> str | None:
@@ -638,6 +689,17 @@ def _td_rong() -> dict:
             "loi_hay_mac": {},   # mô tả lỗi → số lần mắc
             "on_tap": [],        # hàng đợi Leitner: [{nut, hop, den_ngay}]
             "diem": []}          # lịch sử chấm cuối bài
+
+
+def da_hoc(td: dict) -> bool:
+    """#292: con đã trả lời ít nhất một câu của khoá, theo tiến độ `td` — đúng hay sai, trong app hay qua ChatGPT/Claude. Không chỉ nhìn `luot`:
+    câu của nút tổng hợp (chào, từ mới…) trong app và câu nói chưa đạt với Rob không thành lượt, chỉ nằm ở buổi đang dở."""
+    if td.get("luot") or td.get("xong") or td.get("nut_i") or td.get("noi_chuyen_xong"):
+        return True
+    b, nc = td.get("buoi_dang"), td.get("noi_chuyen")
+    if isinstance(b, dict) and (b.get("i") or b.get("sai")):
+        return True
+    return isinstance(nc, dict) and bool(nc.get("xong") or nc.get("sai") or any(t.get("vai") == "con" for t in nc.get("tin") or []))
 
 
 def doc_td(hv: str, ma: str) -> dict:

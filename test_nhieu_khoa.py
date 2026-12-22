@@ -38,7 +38,7 @@ def test_them_hai_khoa_dang_hoc_giu_thu_tu_va_them_lai_khong_loi(ung_dung):
         assert _them(c, tok, na, "EN-T", chiThem=True)["dangHoc"] == ["EN-T", "EN-KS"]          # đã có: không lỗi, không đổi thứ tự
         t = _the(c, tok, na)
         assert [k["ma"] for k in t["dangHoc"]] == ["EN-T", "EN-KS"]
-        assert set(t["dangHoc"][0]) == {"ma", "ten", "ngay", "soNgay", "daHoc", "xong", "lanCuoi", "diem", "buoi"}
+        assert set(t["dangHoc"][0]) == {"ma", "ten", "ngay", "soNgay", "daHoc", "xong", "lanCuoi", "ngayXong", "diem", "buoi"}
         assert t["chon"] == "EN-T" and t["hien"]["ma"] == "EN-T"                                # chiThem: «Học tiếp» giữ khoá cũ
         b = t["dangHoc"][0]["buoi"]
         assert b["so"] == 1 and b["tong"] >= 1 and isinstance(b["chuDe"], str) and b["cauMau"]
