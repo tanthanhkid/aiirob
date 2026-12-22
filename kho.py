@@ -1160,9 +1160,9 @@ def chuan_ten_con(s: str) -> str:
     return " ".join(tu[1:] if len(tu) > 1 and tu[0] in XUNG_HO_CON else tu)
 
 
-def _con_trung_ten(ds: list[dict], ten: str) -> dict | None:
-    k = chuan_ten_con(ten)
-    return next((h for h in ds if chuan_ten_con(h.get("ten", "")) == k), None)
+def _con_trung_ten(ds: list[dict], ten: str, so=chuan_ten_con) -> dict | None:
+    k = so(ten)
+    return next((h for h in ds if so(h.get("ten", "")) == k), None)
 
 
 def doc_hv(hv: str) -> dict | None:
@@ -1382,10 +1382,9 @@ def sua_ho_so(hv_id: str, ten: str | None = None, avatar: str | None = None) -> 
         ten = _gon(ten)[:60]
         if not ten:
             raise ValueError("Cần nhập tên")
-        trung = _con_trung_ten([h for h in ds_ho_so(d["chu"]) if h["id"] != hv_id], ten)
         # Nhà có sẵn cặp «Na» + «bé Nà» từ trước #306: lưu lại tên cũ (vd chỉ đổi hình) thì cho, đổi thành trùng hẳn thì vẫn chặn.
-        giu_ten = chuan_ten_con(ten) == chuan_ten_con(d.get("ten", ""))
-        if trung and not (giu_ten and khong_dau(trung["ten"]) != khong_dau(ten)):
+        so = khong_dau if chuan_ten_con(ten) == chuan_ten_con(d.get("ten", "")) else chuan_ten_con
+        if trung := _con_trung_ten([h for h in ds_ho_so(d["chu"]) if h["id"] != hv_id], ten, so):
             raise ValueError(f"Đã có hồ sơ «{trung['ten']}»")
         d["ten"] = ten
     if avatar is not None:
