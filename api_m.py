@@ -40,7 +40,10 @@ def _tra_loi(e: Loi) -> JSONResponse:
 
 
 def _ph(tk: dict) -> dict:
-    return {"id": tk["hv"], "ten": kho.ten_hv(tk["hv"]), "tenDangNhap": tk["ten_dang_nhap"]}
+    import loi_day
+    ten = kho.ten_hv(tk["hv"])
+    # `tenGoi` (#280) = tên ngắn cho lời chào, "" khi không đoán được; `ten` = tên tài khoản đầy đủ
+    return {"id": tk["hv"], "ten": ten, "tenGoi": loi_day.ten_goi_ph(ten, tk["ten_dang_nhap"]), "tenDangNhap": tk["ten_dang_nhap"]}
 
 
 def _phien(tk: dict, moi: bool) -> dict:

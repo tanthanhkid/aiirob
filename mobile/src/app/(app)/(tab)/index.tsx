@@ -1,7 +1,7 @@
-// Các con: mỗi con một thẻ — khoá học gần nhất (#276: con học nhiều khoá thì thẻ hiện khoá vừa học, «Học ngay» vào đúng khoá đó), buổi x/y, lần học gần nhất, điểm thưởng; nút chính «Học ngay» mở trang học trong app.
+// Các con: mỗi con một thẻ — khoá học gần nhất (#276: con học nhiều khoá thì thẻ hiện khoá vừa học, «Học ngay» vào đúng khoá đó), buổi x/y, lần học gần nhất, điểm thưởng; nút chính «Học ngay» mở trang học trong app, «＋ Khoá» mở màn Khóa của con (#279).
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { goi, tienDo, tiLe, truoc, type Con } from "@/lib/api";
+import { goi, tenGoiCua, tienDo, tiLe, truoc, type Con } from "@/lib/api";
 import { usePhien } from "@/lib/phien";
 import { Avt, Canh, Chu, DangTai, Icon, LoiThuLai, M, Man, Nhan, Nut, The, useTai } from "@/lib/ui";
 
@@ -21,7 +21,7 @@ export default function CacCon() {
   return (
     <Man tren tieu="Các con" tai={tai} dangTai={dangTai}>
       {d?.con.length ? (
-        <Canh canh="canh-cac-con" tuThe="chao" tieu={`Chào ${ph?.ten ?? "bạn"}!`} loi={loiChao(d.con)} />
+        <Canh canh="canh-cac-con" tuThe="chao" tieu={`Chào ${tenGoiCua(ph) || "bạn"}!`} loi={loiChao(d.con)} />
       ) : null}
       <LoiThuLai loi={loi} tai={tai} matMang={matMang} />
       {!d && !loi ? <DangTai /> : null}
@@ -62,7 +62,16 @@ export default function CacCon() {
                 ) : null}
               </View>
             </Pressable>
-            {h ? <Nut chu="Học ngay" nhanDoc={`${c.ten} học ngay`} ic="sach" bam={() => router.push(`/tre/${c.id}/hoc?khoa=${encodeURIComponent(h.ma)}`)} /> : (
+            {h ? (
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Nut gon chu="Học ngay" nhanDoc={`${c.ten} học ngay`} ic="sach" bam={() => router.push(`/tre/${c.id}/hoc?khoa=${encodeURIComponent(h.ma)}`)} />
+                </View>
+                <View style={{ flexShrink: 0 }}>
+                  <Nut gon loai="vienTim" chu="Khoá" ic="cong" nhanDoc={`Thêm khoá cho ${c.ten}`} bam={() => router.push(`/tre/${c.id}/khoa`)} />
+                </View>
+              </View>
+            ) : (
               <Nut loai="vien" chu={c.khoa.length ? `Chọn khoá cho ${c.ten}` : `Nhập mã lớp cho ${c.ten}`} bam={() => router.push(c.khoa.length ? `/tre/${c.id}/khoa` : `/tre/${c.id}`)} />
             )}
           </The>

@@ -20,7 +20,7 @@ Gắn trong `server.py` cùng nhóm `/phu-huynh` (chỉ chạy khi có `BASE_URL
 
 Hình dạng trả về:
 - `cau-hinh` → `{oauth:["google","facebook"], thuTien, web, mcp, aiDanhGia, giaSu:{bat, giaLap}, giongNoi:{bat}}`. `oauth` = nhà nào đã có env (cùng luật `dang_nhap_mxh.bat`).
-- `dang-nhap`, `dang-ky`, `oauth/doi` → `{token, moi, ph:{id, ten, tenDangNhap}}` (`moi` = tài khoản vừa tạo).
+- `dang-nhap`, `dang-ky`, `oauth/doi` → `{token, moi, ph:{id, ten, tenGoi, tenDangNhap}}` (`moi` = tài khoản vừa tạo).
 - `toi` → `{ph, ketNoi:{daKetNoi, client}, soCon}`. `ketNoi` = đã nối trợ lý AI chưa (như màn onboard).
 - `gia-dinh` → `{con:[{id, ten, lop:[{ma,ten}], chon, hien, khoa:[KHOA], lanCuoi, cauHoc, goi}]}`;
   KHOA = `{ma, ten, ngay, soNgay, ngayXong, daHoc, xong, lanCuoi}` (`daHoc` = con đã trả lời ít nhất một câu, trong app hay qua trợ lý AI; `ngayXong` = số buổi đã xong, dùng cho thanh tiến độ — #292); `hien` = KHOA đang chọn hoặc null; `cauHoc` = câu dán vào trợ lý AI
