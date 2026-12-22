@@ -2,12 +2,12 @@
 // Mã sản phẩm do máy chủ chọn đúng bậc số con (`GET goi` → sanPham: {thang, nam}; docs/IAP-APPLE.md). Mua xong app gửi `purchaseToken`
 // (JWS signedTransaction) lên `POST goi/iap`; máy chủ tự xác minh chữ ký (iap_apple.py) rồi mới `finishTransaction` — gửi hỏng thì để
 // giao dịch treo, StoreKit gửi lại lần mở app sau. Chỉ nạp trên iOS (goi.tsx require có điều kiện): cần native module, không có trên web / Expo Go.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Linking, View } from "react-native";
 import { isUserCancelledError, useIAP, type Purchase } from "expo-iap";
 import { goi, vnd } from "@/lib/api";
 import { moChat } from "@/lib/ho-tro";
-import { BaoLoi, cauLoi, Chu, laMatMang, M, Nhan, Nut, The } from "@/lib/ui";
+import { BaoLoi, cauLoi, Chu, laMatMang, M, Nut } from "@/lib/ui";
 
 /** Khoảnh khắc hỏng khi mua (premium #3): nói rõ tiền đã trừ hay chưa, gói ra sao, bước tiếp + nút Hỗ trợ kèm ngữ cảnh tại chỗ. */
 type LoiMua = { chu: string; nguCanh: string; matMang?: boolean };
@@ -15,6 +15,9 @@ type LoiMua = { chu: string; nguCanh: string; matMang?: boolean };
 const EULA = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
 
 export type KyIos = { pid: string; ten: string; soThang: number; gia: number };
+
+/** Phần mua App Store mà màn Gói đặt vào bố cục của mình (#287): giá từng kỳ, trạng thái nút, hàm mua, khối dưới (lỗi, khôi phục, điều khoản). */
+export type MuaApple = { gia: (k: KyIos) => string; dangMua: boolean; tat: boolean; mua: (pid: string) => void; duoi: ReactNode };
 
 const laCuaMinh = (pid: string) => pid.startsWith("vn.aiilab.aiirob.");
 async function gui(p: Purchase) {
@@ -56,7 +59,7 @@ export function BoNgheIap() {
   return null;
 }
 
-export function MuaIos({ ky, web, xong }: { ky: KyIos[]; web: string; xong: () => void }) {
+export function MuaIos({ ky, web, xong, children }: { ky: KyIos[]; web: string; xong: () => void; children: (m: MuaApple) => ReactNode }) {
   useEffect(() => { manGoi.mo++; return () => { manGoi.mo--; }; }, []);
   const [loi, setLoi] = useState<LoiMua | null>(null);
   const loiCua = (buoc: string, e: unknown, chu: string): LoiMua =>
@@ -131,27 +134,8 @@ export function MuaIos({ ky, web, xong }: { ky: KyIos[]; web: string; xong: () =
     }
   };
 
-  const thang = ky.find((k) => k.soThang === 1);
-  return (
+  const duoi = (
     <>
-      {ky.map((k, i) => {
-        const sp = iap.subscriptions.find((s) => s.id === k.pid);
-        const tiet = k.soThang === 12 && thang && k.gia < thang.gia * 12 ? thang.gia * 12 - k.gia : 0;
-        return (
-          <The key={k.pid} thu={i + 1} style={{ paddingVertical: 16, gap: 8 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <Chu kieu="b" co={20}>{k.ten}</Chu>
-              {tiet ? <Nhan chu={`Tiết kiệm ${vnd(tiet)}`} /> : null}
-            </View>
-            {/* Giá App Store trả về (đúng tiền tệ, đúng bậc giá); chưa tải được thì giá niêm yết của máy chủ. */}
-            <Chu kieu="b" co={24} mau={M.chinhDam} style={{ lineHeight: 32, fontVariant: ["tabular-nums"] }}>
-              {sp?.displayPrice ?? vnd(k.gia)}<Chu co={14} mau={M.chu3}> / {k.soThang === 12 ? "năm" : "tháng"}</Chu>
-            </Chu>
-            <Nut loai={k.soThang === 12 ? "chinh" : "vien"} chu={`Mua ${k.ten}`} tat={!iap.connected || (!!dang && dang !== k.pid)}
-              dangChay={dang === k.pid} bam={() => mua(k.pid)} />
-          </The>
-        );
-      })}
       <BaoLoi loi={loi?.chu} matMang={loi?.matMang} />
       {loi ? <Nut loai="vien" ic="chat" chu="Nhắn AiiLab về lỗi này" bam={() => moChat("paywall", `${loi.nguCanh}
 Mình cần giúp: `)} /> : null}
@@ -168,4 +152,9 @@ Mình cần giúp: `)} /> : null}
       </View>
     </>
   );
+  return <>{children({
+    // Giá App Store trả về (đúng tiền tệ, đúng bậc giá); chưa tải được thì giá niêm yết của máy chủ.
+    gia: (k) => iap.subscriptions.find((x) => x.id === k.pid)?.displayPrice ?? vnd(k.gia),
+    dangMua: !!dang && dang !== "khoi-phuc", tat: !iap.connected || !!dang, mua, duoi,
+  })}</>;
 }

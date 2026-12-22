@@ -244,11 +244,12 @@ export const The = ({ children, style, thu }: { children: ReactNode; style?: Vie
   );
 
 export function Dong({
-  ic, mauIc, tieu, phu, phai, bam, cuoi, chon,
-}: { ic?: TenIcon; mauIc?: string; tieu: string; phu?: string; phai?: ReactNode; bam?: () => void; cuoi?: boolean; chon?: boolean }) {
+  ic, mauIc, chuBieu, tieu, phu, phai, bam, cuoi, chon,
+}: { ic?: TenIcon; mauIc?: string; /** Chữ tắt thay icon (vd «NB» = chữ đầu tên các con). */ chuBieu?: string; tieu: string; phu?: string; phai?: ReactNode; bam?: () => void; cuoi?: boolean; chon?: boolean }) {
   const noi = (
     <View style={[s.dong, !cuoi && s.dongVien]}>
-      {ic ? <View style={[s.bieu, { backgroundColor: chon ? M.chinhSoft : M.xamSoft }]}><Icon ten={ic} mau={mauIc ?? (chon ? M.chinh : M.chu2)} /></View> : null}
+      {chuBieu ? <View style={[s.bieu, { backgroundColor: M.chinhSoft }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Chu kieu="b" co={14} mau={M.chinhDam}>{chuBieu}</Chu></View>
+        : ic ? <View style={[s.bieu, { backgroundColor: chon ? M.chinhSoft : M.xamSoft }]}><Icon ten={ic} mau={mauIc ?? (chon ? M.chinh : M.chu2)} /></View> : null}
       <View style={{ flex: 1 }}>
         <Chu kieu="sb">{tieu}</Chu>
         {phu ? <Chu co={14} mau={M.chu3}>{phu}</Chu> : null}
@@ -266,14 +267,14 @@ export function Dong({
 export function Nut({
   chu, bam, loai = "chinh", dangChay, tat, ic, nhanDoc, gon,
 }: {
-  /** `vienTim` = nút phụ viền tím đứng cạnh nút chính. */
-  chu: string; bam: () => void; loai?: "chinh" | "vien" | "vienTim" | "nguy" | "nhat"; dangChay?: boolean; tat?: boolean; ic?: TenIcon;
+  /** `vienTim` = nút phụ viền tím đứng cạnh nút chính; `trang` = nút trắng trên nền tím. */
+  chu: string; bam: () => void; loai?: "chinh" | "vien" | "vienTim" | "trang" | "nguy" | "nhat"; dangChay?: boolean; tat?: boolean; ic?: TenIcon;
   /** Lề ngang hẹp — hai nút chung một hàng trên máy 320 px. */
   gon?: boolean;
   /** Nhãn cho trình đọc màn hình khi `chu` không tự nói rõ. */
   nhanDoc?: string;
 }) {
-  const mau = { chinh: [M.chinh, M.tren, M.chinh], vien: [M.the, M.chu, M.vien2], vienTim: [M.the, M.chinhDam, M.chinh], nguy: [M.the, M.loi, M.vien2], nhat: ["transparent", M.chinh, "transparent"] }[loai];
+  const mau = { chinh: [M.chinh, M.tren, M.chinh], vien: [M.the, M.chu, M.vien2], vienTim: [M.the, M.chinhDam, M.chinh], trang: [M.the, M.chinhDam, M.the], nguy: [M.the, M.loi, M.vien2], nhat: ["transparent", M.chinh, "transparent"] }[loai];
   const giam = useReducedMotion();
   const sc = useSharedValue(1);
   const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
