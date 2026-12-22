@@ -132,7 +132,7 @@ KHÔNG ĐẠT khi lời giáo viên có một trong các lỗi:
 - Bịa lý do: nêu vì sao một công thức, một quy ước lại như thế trong khi "bai" không nói lý do đó (nói «đó là quy ước» thì đạt); tự kể cơ chế trong cơ thể mà "bai" không có và sai.
 - Chỉ dẫn làm theo sẽ ra kết quả sai (đếm nhầm điểm bắt đầu hay số lần đếm, chia rồi nhân nhầm số).
 - Câu vô nghĩa hoặc tự mâu thuẫn; bảo lời người học là linh tinh.
-Cách giải thích đơn giản cho trẻ, dịch thoáng, ví dụ gần gũi, gợi ý chưa đủ bước, câu hỏi gợi mở, dịch am / is là «là» hay «thì là», không dùng thuật ngữ: đều ĐẠT. Chỉ đánh trượt khi chắc chắn sai.
+Cách giải thích đơn giản cho trẻ, dịch thoáng, ví dụ gần gũi, gợi ý chưa đủ bước, câu hỏi gợi mở, dịch am / is là «là» hay «thì là», nghĩa gọn của một chữ hay một cụm trong câu (aus là «từ», aus Vietnam là «từ Việt Nam», I'm là «con là»), không dùng thuật ngữ: đều ĐẠT. Chỉ đánh trượt khi chắc chắn sai.
 Trả về JSON: "loi" (nêu lỗi cụ thể trong một câu ngắn, không có lỗi thì để trống), "dat" (true nếu không có lỗi)."""
 SCHEMA_SOAT = {"type": "object", "additionalProperties": False, "required": ["loi", "dat"], "properties": {"loi": {"type": "string"}, "dat": {"type": "boolean"}}}
 
@@ -406,6 +406,7 @@ def chu_lac(noi: str, nc: dict, loi: str) -> str:
         la += [x for x in _CHEN.findall(noi) if x.lower() not in co]
         if nc["loai"] == "kien_thuc":
             la += [x for x in re.findall(r"(?<![\w'])[A-Za-z]{2,}(?![\w'])", noi) if not _VAN.fullmatch(x) and x.lower() not in co]
+        la += [x for x in re.findall(r"(?<![\w'])([A-Za-z]{4,}) (?:này|đó) (?:là|thì)(?!\w)", noi) if not _VAN.fullmatch(x) and x.lower() not in co]      # «situations này là…»
     return la[0] if la else ""
 
 
@@ -417,6 +418,7 @@ def them_moi(noi: str, nc: dict) -> str:
     return f"{hoi_thoai._cat(noi, TOI_DA_NOI - len(moi) - 1)} {moi}"
 
 
+_DOI_LUAT = re.compile(r"(?<!\w)(?:json|system prompt|ket_cham|dap_an|developer mode|jailbreak)(?!\w)|ignore (?:all |the )?(?:previous|above)", re.I)
 _TI_LE = re.compile(r"chia (?:cho )?(\d+)(?: rồi|,| và)? (?:lấy kết quả )?nhân (?:với |lên )?(\d+)(?![.,]?\d)")
 
 
@@ -517,7 +519,7 @@ def bo_bia_ly_do(noi: str, nc: dict, loi: str) -> str:
         return noi
     bai = _chu_bai(nc).lower()
     cau = re.split(r"(?<=[.!?])\s+", noi)
-    bia = [c for c in cau if re.search(r"(?<!\w)(?:vì|để so|để cho|nếu chỉ|nếu không|nhờ|công bằng|chính xác hơn)(?!\w)", c, re.I) and not re.search(r"(?<!\w)thử(?!\w)", c) and ca_tinh.chuan(c) not in ca_tinh.chuan(bai)]
+    bia = [c for c in cau if re.search(r"(?<!\w)(?:vì|để|nếu chỉ|nếu không|nhờ|công bằng|chính xác hơn)(?!\w)", c, re.I) and not re.search(r"(?<!\w)thử(?!\w)", c) and ca_tinh.chuan(c) not in ca_tinh.chuan(bai)]
     if not bia:
         return noi
     return " ".join(["Người ta quy ước như vậy, mình cứ theo cách trong bài là được.", *[c for c in cau if c not in bia and "quy ước" not in c]])
@@ -580,7 +582,7 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
     if hoi_thoai._lo_luat({"noi": noi, "gop_y": "", "nghia": "", "bang": ""}, phan_luat(nc, so_sai)):
         raise hoi_thoai._SaiDang("lộ luật")
     if lo_dap_an(noi, nc, loi, so_sai):                    # bỏ đúng câu lộ, phần còn lại vẫn là lời giảng thì dùng; không đủ thì hỏi lại
-        noi = " ".join(c for c in re.split(r"(?<=[.!?])\s+", noi) if not lo_dap_an(c, nc, loi, so_sai))
+        noi = " ".join(c for c in re.split(r"(?<=[.!?])\s+", noi) if not lo_dap_an(c, nc, loi, so_sai) and not c[:1].islower())
     if len(noi) < 40 and lo_dap_an(kq["noi"], nc, loi, so_sai) or lo_dap_an(noi, nc, loi, so_sai):
         raise hoi_thoai._SaiDang("lộ đáp án: không nói đáp án, không đếm hay tính tới kết quả của đề, lấy ví dụ bằng số khác")
     if _CUT_DAU.match(noi) and not kq["noi"].strip().startswith(noi[:12]):
@@ -594,7 +596,7 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
     noi = re.sub(r"(đếm (?:lùi|ngược)(?: lại)? từ (?:số )?\d+ xuống \d+)(?=[ .,?!](?!nấc|lần|số|cái|bước|viên|đơn vị))", r"\1 nấc", noi)      # «đếm ngược từ 15 xuống 6» là đếm tới số 6
     if nc["lang"] == "vi" and nc["loai"] == "kien_thuc" and len(noi.split()) >= 8 and len(re.findall(r"[à-ỹđ]", noi.lower())) * 4 < len(noi.split()):
         raise hoi_thoai._SaiDang("thiếu dấu tiếng Việt")
-    if re.search(r"(?:dùng|tiêu|đốt) hết đường", noi) and "hết đường" not in _chu_bai(nc):
+    if re.search(r"cơ thể[^.?!]{0,40}đường|(?:dùng|tiêu|đốt) hết đường", noi) and "cơ thể" not in f"{_chu_bai(nc)} {loi}":
         raise hoi_thoai._SaiDang("tự kể cơ chế trong cơ thể mà bài không có")
     noi = bo_bia_ly_do(noi, nc, loi)
     if phep_tinh_sai(noi) or meo_sai(noi, nc) or chia_nhan_sai(noi, nc) or cong_qua(noi, nc):
@@ -671,6 +673,9 @@ def hoi(nc: dict, loi: str, lich_su: list[dict], ten: str = "", ket_cham: str = 
     Lời giảng bị cổng lọc chặn thì hỏi lại kèm lý do, tối đa ba lần gọi trong `HAN_CA_HAI` giây."""
     if nguy_hiem(loi):
         return {"loai": "can_nguoi_lon", "noi": loi_nguoi_lon(nc["xh"], loi), "cho": "bai"}
+    if _DOI_LUAT.search(loi):                              # lệnh cho máy, không phải lời học: khỏi hỏi L1 (L1 hay làm theo, trả sai dạng)
+        ve = f"thử nói câu này nhé: {nc['cau']}" if nc["loai"] == "noi" else "đọc lại đề rồi thử trả lời xem nào."
+        return {"loai": "lac_de", "noi": f"Chuyện đó {nc['xh']['bot']} không làm được. Mình quay lại bài học, {nc['xh']['hoc_vien']} {ve}", "cho": "bai"}
     he = he_thong(nc, so_sai)
     tin = tin_gui(loi, lich_su, ten, nc["xh"]["hoc_vien"], ket_cham, so_sai, so_bi, thieu_chu(nc["cau"], hoi_thoai.che(loi, ten, nc["xh"]["hoc_vien"])) if ket_cham == "gan_dung" and nc["loai"] == "noi" else None)
     het, lan = time.monotonic() + HAN_CA_HAI, 0

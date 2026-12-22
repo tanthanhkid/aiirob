@@ -43,6 +43,7 @@ def _env(monkeypatch):
     def cam(*a, **k):
         raise AssertionError("test không được gọi mạng thật")
     monkeypatch.setattr(H.httpx, "post", cam)
+    monkeypatch.setattr(H, "_gui", cam)
     monkeypatch.setattr(ai_danh_gia, "la_premium", lambda hv: False)      # gói thường vẫn nói chuyện được
 
 

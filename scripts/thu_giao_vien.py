@@ -126,10 +126,10 @@ def nap(tep: pathlib.Path) -> list[dict]:
     return ra
 
 
-# ---------------------------------------------------------------- gọi L1, đo giờ + token (bọc httpx.post, không đổi mã thật)
+# ---------------------------------------------------------------- gọi L1, đo giờ + token (bọc `hoi_thoai._gui`, không đổi mã thật)
 
 DO = threading.local()
-_post = httpx.post
+_post = H._gui                                             # bản cũ (`--cu`) gọi httpx.post: cũng đo qua đây
 
 
 def _post_do(*a, **k):
@@ -304,7 +304,7 @@ def main():
         if not tep.exists():
             sys.exit("CHUA CO KHOA L1: đặt AIVE_API_KEY hoặc tệp ~/.config/opencode/aive.key")
         os.environ["AIVE_API_KEY"] = tep.read_text().strip()
-    httpx.post = _gia_do if a.gia else _post_do
+    httpx.post = H._gui = _gia_do if a.gia else _post_do
     goi_prompt.doc_master = lambda *_a, **_k: {"text": MASTER_GOI}
     goi_prompt.doc_ngay = lambda *_a, **_k: {"text": NGAY_GOI}
     cas = [c for c in nap(a.ca) if a.chot or not c["rieng"]]

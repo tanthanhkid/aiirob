@@ -38,6 +38,7 @@ def _env(monkeypatch):
     def cam(*a, **k):
         raise AssertionError("test không được gọi mạng thật")
     monkeypatch.setattr(H.httpx, "post", cam)
+    monkeypatch.setattr(H, "_gui", cam)
     monkeypatch.setattr(ai_danh_gia, "la_premium", lambda hv: True)
 
 
@@ -483,10 +484,23 @@ def test_goi_l1_dung_dia_chi_khoa_va_tham_so(monkeypatch):
     def post(url, **k):
         thay.update(url=url, **k)
         return httpx.Response(200, json={"choices": [{"message": {"content": kq()}}]}, request=httpx.Request("POST", url))
-    monkeypatch.setattr(H.httpx, "post", post)
+    monkeypatch.setattr(H, "_gui", post)
     monkeypatch.setenv("AIVE_BASE_URL", "https://aive.test/v1/")
     monkeypatch.setenv("HOI_THOAI_TIMEOUT", "999")
     assert H._doc_kq(H._goi_l1("he", "{}"))["loai"] == "hop_le"
     assert thay["url"] == "https://aive.test/v1/chat/completions" and thay["headers"]["Authorization"] == "Bearer khoa-thu-bi-mat"
-    assert thay["json"]["model"] == "L1" and thay["json"]["thinking"] is True and 2 * thay["timeout"] < H.HAN_CHO
+    assert thay["json"]["model"] == "L1" and thay["json"]["thinking"] is True and 2 * thay["timeout"].read < H.HAN_CHO
     assert H._doc_kq("<think>{}</think>```json\n" + kq() + "\n```")["noi"]
+
+
+def test_gui_giu_ket_noi_va_gui_lai_khi_ket_noi_cu_da_dong(monkeypatch):
+    lan = []
+
+    def tra(req):
+        lan.append(req)
+        if len(lan) == 1:
+            raise httpx.RemoteProtocolError("Server disconnected")
+        return httpx.Response(200, json={})
+    monkeypatch.undo()
+    monkeypatch.setattr(H, "_khach_l1", httpx.Client(transport=httpx.MockTransport(tra)))
+    assert H._gui("https://aive.test/x", json={}).status_code == 200 and len(lan) == 2

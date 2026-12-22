@@ -366,6 +366,20 @@ def _tin_gui(nc: dict, st: dict, ten: str, loi: str, bat_dau: bool) -> str:
 
 # ---------------------------------------------------------------- gọi L1 (test monkeypatch hàm này — không gọi mạng)
 
+_khach_l1: httpx.Client | None = None
+
+
+def _gui(url: str, **k) -> httpx.Response:
+    """POST tới AIVE, giữ kết nối giữa các lần gọi: một lượt giảng gọi L1 2–4 lần, mỗi lần nối mới mất thêm 0,6–1,3 giây (đo 22/12)."""
+    global _khach_l1
+    if _khach_l1 is None:
+        _khach_l1 = httpx.Client(transport=httpx.HTTPTransport(retries=1, limits=httpx.Limits(max_keepalive_connections=10, keepalive_expiry=50)))
+    try:
+        return _khach_l1.post(url, **k)
+    except (httpx.RemoteProtocolError, httpx.ReadError, httpx.WriteError):       # máy chủ đã đóng kết nối cũ ⇒ gửi lại một lần trên kết nối mới
+        return _khach_l1.post(url, **k)
+
+
 HAN_NGHI, HAN_GAP = 14.0, 8.0         # giây: lượt có suy nghĩ, rồi lượt gấp không suy nghĩ
 
 
@@ -378,7 +392,7 @@ def _goi_l1(he: str, tin: str, schema: dict | None = None, ten_schema: str = "lu
     except ValueError:
         han = 20.0
     han = min(han, tran_rieng) if tran_rieng else han
-    r = httpx.post(giong_noi.cau_hinh()["goc"] + "/chat/completions", headers=giong_noi._dau(), timeout=han, json={
+    r = _gui(giong_noi.cau_hinh()["goc"] + "/chat/completions", headers=giong_noi._dau(), timeout=httpx.Timeout(han, connect=min(3.0, han)), json={
         "model": MODEL, "max_tokens": 2000, "thinking": (os.environ.get("HOI_THOAI_SUY_NGHI") or "1").strip() != "0" if nghi is None else nghi,
         "messages": [{"role": "system", "content": he}, {"role": "user", "content": tin}],
         **({} if nhiet is None else {"temperature": nhiet}),
