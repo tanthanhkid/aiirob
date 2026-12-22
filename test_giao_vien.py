@@ -174,6 +174,28 @@ def test_dem_sai_cho_bat_dau_va_vi_du_huyet_ap():
     assert GV.cho_doc("1 mmol/L ≈ 18 mg/dL") == "1 mmol/L khoảng 18 mg/dL"
 
 
+def test_chia_nhan_sai_khen_gan_va_so_sanh_nguoc():
+    nc = {**_nc_so(), "de": "Để dành 20 phần trăm của 15.000.000 đ là bao nhiêu?", "dap_an": ["3000000"], "sai_so": 0}
+    assert GV.chia_nhan_sai("Con lấy 15.000.000 chia 10 ra, rồi nhân 3 nhé.", nc) and not GV.chia_nhan_sai("Con lấy 15.000.000 chia 10, rồi nhân 2 nhé.", nc)
+    assert GV.bo_khen_gan("Con tính gần đúng rồi đó, nhưng con quên phần lãi của năm thứ hai.", "con") == "Chưa đúng rồi con. Con quên phần lãi của năm thứ hai."
+    ss = {**_nc_tn(), "lua_chon": {"A": "Một phần hai", "B": "Một phần tư"}, "dap_an": ["Một phần hai"], "ma_dap_an": ["A"]}
+    assert GV.lo_dap_an("Vậy một phần tư nhỏ hơn một phần hai.", ss, "một phần tư", 1)
+    assert not GV.lo_dap_an("Một phần hai hay một phần tư lớn hơn nào?", ss, "khó", 0)
+
+
+def test_doi_tu_noi_tieng_anh_sang_tieng_viet():
+    assert GV.viet_hoa_chen("Mình thử together nha.", _nc_so(), "") == "Mình thử cùng nhau nha."
+    assert GV.viet_hoa_chen("Then là gì con nhớ không?", _nc_so(), "then là gì") == "Then là gì con nhớ không?"
+
+
+def test_cong_qua_dap_an():
+    nc = {**_nc_so(), "de": "Gửi 10.000.000 đ, lãi kép 6 phần trăm một năm, sau 2 năm có bao nhiêu?", "dap_an": ["11236000"], "sai_so": 1000}
+    assert GV.cong_qua("Con lấy 10.636.000 cộng thêm 636.000 thôi.", nc)
+    assert not GV.cong_qua("Con lấy 10.600.000 cộng 636.000 được bao nhiêu?", nc)
+    assert not GV.cong_qua("Ví dụ con có 20.000.000 cộng 1.200.000.", nc)
+    assert GV.chu_lac("Mình thử nectar nha.", _nc_so(), "") == "nectar"
+
+
 def test_cau_cuoi_luon_moi_con_lam():
     kq = GV._loc({"loai": "hop_le", "noi": "Lãi đơn là lãi chỉ tính trên tiền gốc thôi.", "cho": "bai"}, _nc_so(), "lãi đơn là gì", "chua_cham", 0)
     assert kq["noi"].endswith("Con thử trả lời câu của bài xem nào.") and len(kq["noi"]) <= GV.TOI_DA_NOI
