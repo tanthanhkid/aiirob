@@ -44,11 +44,11 @@ function AiNhanXet({ id, ten }: { id: string; ten: string }) {
   );
 }
 
-function OSo({ so, nhan, phu }: { so: string; nhan: string; phu: string }) {
+function OSo({ so, donVi, nhan, phu }: { so: string; donVi?: string; nhan: string; phu: string }) {
   return (
     <The style={{ flex: 1, minWidth: 0, paddingHorizontal: 8, paddingVertical: 12, alignItems: "center", gap: 2 }}>
-      <View accessible accessibilityLabel={`${nhan}: ${so}${phu ? `, ${phu}` : ""}`} style={{ alignItems: "center", gap: 2, alignSelf: "stretch" }}>
-        <Chu kieu="b" co={20} dong={1} mau={M.chinhDam} style={{ fontVariant: ["tabular-nums"] }}>{so}</Chu>
+      <View accessible accessibilityLabel={`${nhan}: ${so}${donVi ? ` ${donVi}` : ""}${phu ? `, ${phu}` : ""}`} style={{ alignItems: "center", gap: 2, alignSelf: "stretch" }}>
+        <Chu kieu="b" co={20} dong={1} mau={M.chinhDam} style={{ fontVariant: ["tabular-nums"] }}>{so}{donVi ? <Chu kieu="sb" co={12} mau={M.chinhDam}> {donVi}</Chu> : null}</Chu>
         <Chu co={12} style={{ textAlign: "center" }}>{nhan}</Chu>
         {phu ? <Chu co={12} mau={M.chu3} style={{ textAlign: "center", fontVariant: ["tabular-nums"] }}>{phu}</Chu> : null}
       </View>
@@ -108,12 +108,12 @@ export default function BaoCaoHocTap() {
       day={gan ? <Nut chu={nut} bam={() => router.push(`/tre/${id}/hoc?khoa=${encodeURIComponent(gan.ma)}`)} /> : undefined}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <Chu kieu="sb" co={16}>Tuần này (Thứ 2 — CN)</Chu>
-        <Chu kieu="b" co={16} mau={M.ok} style={{ fontVariant: ["tabular-nums"] }}>{t.soBuoi} buổi xong</Chu>
+        <Chu kieu="b" co={16} mau={M.chinhDam} style={{ fontVariant: ["tabular-nums"] }}>{t.soBuoi} buổi xong</Chu>
       </View>
       <View style={{ flexDirection: "row", gap: 8, alignItems: "stretch" }}>
         <OSo so={`${t.diemTong}`} nhan="Điểm thưởng" phu={`+${t.diem} tuần này`} />
         <OSo so={t.soMuc ? `${Math.round((t.soXong / t.soMuc) * 100)}%` : "–"} nhan="Đúng câu mẫu" phu={t.tuTin ?? "Chưa có"} />
-        <OSo so={`${t.phut} phút`} nhan="Thời gian học" phu={t.buoi ? `Buổi ${t.buoi}` : `${t.soBuoi} buổi`} />
+        <OSo so={`${t.phut}`} donVi="phút" nhan="Thời gian học" phu={t.buoi ? `Buổi ${t.buoi}` : `${t.soBuoi} buổi`} />
       </View>
       {nx ? (
         <The thu={1} style={{ paddingVertical: 16, gap: 8 }}>
