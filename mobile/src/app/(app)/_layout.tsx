@@ -25,7 +25,7 @@ export default function App() {
       <Stack.Screen name="tre/[id]/hoc" options={{ title: "" }} />
       <Stack.Screen name="tre/[id]/gia-su" options={{ title: "Hỏi Rob" }} />
       <Stack.Screen name="ket-noi" options={{ title: "" }} />
-      <Stack.Screen name="goi" options={{ title: "Gói học AiiRob" }} />
+      <Stack.Screen name="goi" options={{ title: "Gói học AiiRob", headerBackTitle: "Cài đặt", headerBackButtonDisplayMode: "default" }} />
       <Stack.Screen name="ho-tro" options={{ title: "Hỗ trợ" }} />
       <Stack.Screen name="xoa-tai-khoan" options={{ title: "" }} />
     </Stack>

@@ -145,7 +145,7 @@ if (process.argv.includes("--giao-dien")) {
     M("Các con", "/", "Bảo Anh"),
     M("Các con trống", "/", "Thêm con", { kb: { "GET gia-dinh": { con: [] } } }),
     M("Học (chọn con)", "/hoc", "Bảo Anh"),
-    M("Cài đặt", "/cai-dat", "Xoá tài khoản"),
+    M("Cài đặt", "/cai-dat", "Rob đồng hành cùng"),
     M("Hồ sơ các con", "/ho-so-cac-con", "Thêm con mới"),
     M("Hồ sơ con", "/tre/c1", "Bảo Anh"),
     M("Hồ sơ con (AiiGrow chưa liên kết)", "/tre/c1", "Dán mã liên kết"),
@@ -272,7 +272,10 @@ await kichBan("Thanh toán lỗi (web/Android: máy chủ chưa mở IAP)", asyn
     con: [{ id: "c1", ten: "Na" }], phuThu: { tuCon: 6, giaCon: 25000, soConThem: 0, tienThang: 0 }, goi: [], iapIos: false, sanPham: { thang: null, nam: null } };
   kb["POST goi/iap"] = { status: 503, body: { error: "chua_bat", message: "Thanh toán trong ứng dụng chưa mở" } };
   await di("/goi");
-  xet(await doi("Mua 1 năm"), "có nút mua");
+  xet(await doi("Mua 1 năm") && await doi("Tiết kiệm") && await doi("Đang dùng"), "thẻ đang dùng + thẻ Premium kỳ năm có «Tiết kiệm» + nút mua (#287)");
+  await bam("1 tháng");
+  xet(await doi("Mua 1 tháng") && !(await chu()).includes("Tiết kiệm"), "đổi kỳ tháng ⇒ nút và nhãn đổi theo");
+  await bam("1 năm");
   await bam("Mua 1 năm");
   xet(await doi("Thanh toán trong ứng dụng chưa mở"), "báo rõ lý do");
   xet(await doi("Hỏi AiiLab về gói"), "có nút Hỗ trợ tại chỗ");
