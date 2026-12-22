@@ -5,6 +5,7 @@ import * as Crypto from "expo-crypto";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { datToken, GOC, goi, LoiApi, napToken, onHetPhien, type CauHinh, type PhienMoi, type PhuHuynh, type Toi } from "./api";
+import { boLuot } from "./dang-ky-email";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -13,7 +14,8 @@ type Phien = {
   /** Mở app khi mất mạng mà máy đang có phiên: KHÔNG coi là đăng xuất — hiện màn chờ mạng, tự thử lại. */
   matMangLucMo: boolean; thuLaiMo: () => Promise<void>;
   dangNhap: (dinhDanh: string, mk: string) => Promise<PhienMoi>;
-  dangKy: (ten: string, dinhDanh: string, mk: string) => Promise<PhienMoi>;
+  /** Bước 2 đăng ký bằng email (#293): mã 6 số đúng thì máy chủ tạo tài khoản. Bước 1 ở lib/dang-ky-email.ts. */
+  dangKyEmail: (email: string, ma: string, mk: string) => Promise<PhienMoi>;
   mxh: (nen: "google" | "facebook") => Promise<PhienMoi | null>;
   /** Sign in with Apple: identity token + nonce gốc (lib/dang-nhap-apple.tsx); máy chủ tự kiểm token. */
   apple: (identityToken: string, nonce: string, ten: string) => Promise<PhienMoi>;
@@ -84,7 +86,11 @@ export function PhienProvider({ children }: { children: ReactNode }) {
     san, ph, cauHinh, mxh, matMangLucMo, thuLaiMo: napPhien,
     apple: async (identityToken, nonce, ten) => nhan(await goi<PhienMoi>("oauth/apple", { identityToken, nonce, ten })),
     dangNhap: async (dinhDanh, mk) => nhan(await goi<PhienMoi>("dang-nhap", { dinhDanh, mk })),
-    dangKy: async (ten, dinhDanh, mk) => nhan(await goi<PhienMoi>("dang-ky", { ten, dinhDanh, mk })),
+    dangKyEmail: async (email, ma, mk) => {
+      const p = await goi<PhienMoi>("dang-ky/xac-nhan", { email, ma, mk });
+      boLuot();                                        // quên mật khẩu đang giữ trong RAM
+      return nhan(p);
+    },
     dangXuat: async () => {
       await goi("dang-xuat", {}).catch(() => {});
       await datToken(null);

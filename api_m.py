@@ -174,6 +174,17 @@ async def _dang_ky(req: Request, b: dict) -> JSONResponse:
     return _json(_phien(tk, True))
 
 
+async def _dang_ky_email(req: Request, b: dict, buoc: str) -> JSONResponse:
+    """#293: `dang-ky/gui-ma {email}` rồi `dang-ky/xac-nhan {email, ma, mk, ten?}`. Đường `dang-ky` cũ giữ cho app bản cũ."""
+    import dang_ky_email as dk
+    try:                                                      # SMTP + PBKDF2 đồng bộ ⇒ chạy trong luồng
+        if buoc == "gui-ma":
+            return _json(await asyncio.to_thread(dk.gui_ma, _s(b, "email"), oauth.ip_cua(req)))
+        return _json(_phien(await asyncio.to_thread(dk.xac_nhan, _s(b, "email"), _s(b, "ma"), _s(b, "mk"), _s(b, "ten")), True))
+    except dk.LoiDangKy as e:
+        raise Loi(e.ma, e.thong_diep, e.http) from None
+
+
 async def _oauth_apple(b: dict) -> JSONResponse:
     """Sign in with Apple (iOS): identity token + nonce gốc; máy chủ tự kiểm bằng JWKS công khai của Apple."""
     import dang_nhap_apple
@@ -635,6 +646,8 @@ async def api(req: Request):
             return await _dang_nhap(req, await _body(req))
         if p == ["dang-ky"] and post:
             return await _dang_ky(req, await _body(req))
+        if len(p) == 2 and p[0] == "dang-ky" and p[1] in ("gui-ma", "xac-nhan") and post:
+            return await _dang_ky_email(req, await _body(req), p[1])
         if p == ["oauth", "doi"] and post:
             return await _oauth_doi(await _body(req))
         if p == ["oauth", "apple"] and post:

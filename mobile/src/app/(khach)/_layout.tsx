@@ -7,6 +7,7 @@ export default function Khach() {
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="dang-nhap" options={{ title: "" }} />
       <Stack.Screen name="dang-ky" options={{ title: "" }} />
+      <Stack.Screen name="xac-thuc" options={{ title: "" }} />
     </Stack>
   );
 }

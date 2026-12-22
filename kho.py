@@ -2663,8 +2663,9 @@ def can_otp() -> bool:
     return os.environ.get("AIIROB_OTP") == "1"        # chưa có nhà cung cấp: luôn False
 
 
-def dang_ky_ph(ten: str, dinh_danh: str, mat_khau: str) -> dict:
-    """Phụ huynh tự đăng ký bằng email hoặc SĐT + mật khẩu → tài khoản (không kèm băm). Lỗi → ValueError (lời cho người)."""
+def dang_ky_ph(ten: str, dinh_danh: str, mat_khau: str, da_xac_minh: bool = False) -> dict:
+    """Phụ huynh tự đăng ký bằng email hoặc SĐT + mật khẩu → tài khoản (không kèm băm). Lỗi → ValueError (lời cho người).
+    `da_xac_minh` = người đăng ký vừa nhập đúng mã gửi tới email đó (`dang_ky_email.xac_nhan`, #293)."""
     ten = _gon(ten)[:60]
     if not ten:
         raise ValueError("Cần nhập tên của phụ huynh")
@@ -2675,7 +2676,7 @@ def dang_ky_ph(ten: str, dinh_danh: str, mat_khau: str) -> dict:
         raise ValueError("Mật khẩu ít nhất 6 ký tự")
     if doc_tk(gt):
         raise ValueError(("Email" if loai == "email" else "Số điện thoại") + " này đã có tài khoản — đăng nhập thay vì đăng ký")
-    return tao_tk(gt, mat_khau, "phu_huynh", ten, them={f"{loai}_xac_minh": False, "nguon": "tu_dang_ky"})
+    return tao_tk(gt, mat_khau, "phu_huynh", ten, them={f"{loai}_xac_minh": da_xac_minh, "nguon": "tu_dang_ky"})
 
 
 def _p_lien_ket(nha: str, sub: str) -> pathlib.Path:
