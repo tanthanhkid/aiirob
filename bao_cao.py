@@ -1,7 +1,10 @@
 """#285 Báo cáo học tập tuần của một con cho Ba Mẹ (`GET /api/m/con/:id/bao-cao`). CHỈ ĐỌC, không gọi AI, mọi gia đình xem được.
 
-Số liệu tuần cộng từ tổng kết các buổi nói chuyện đã xong (`td["noi_chuyen_xong"]`) của MỌI khoá con được học; tuần = Thứ 2 00:00 → Chủ nhật
-23:59 giờ Việt Nam. «Điểm tuần này» chỉ gồm điểm của các buổi đó (điểm cộng ở chỗ khác không tính vào, vẫn nằm trong `diemTong`).
+Số liệu tuần cộng từ các buổi đã xong của MỌI khoá con được học: tổng kết buổi nói chuyện (`td["noi_chuyen_xong"]`) + buổi xong bằng «Luyện từng
+câu mẫu» / ChatGPT (`buoi_luyen`, #307); tuần = Thứ 2 00:00 → Chủ nhật 23:59 giờ Việt Nam. «Điểm tuần này» chỉ gồm điểm của các buổi đó (điểm cộng ở
+chỗ khác không tính vào, vẫn nằm trong `diemTong`). Số không đo được (phút của buổi luyện, điểm buổi luyện trước #307) thì KHÔNG đoán: không cộng và
+đếm vào `buoiThieuPhut` / `buoiThieuDiem`.
+«% đúng» = câu nói được / câu của buổi (kết quả cuối). Nói lệch rồi nói lại được vẫn là câu nói được; số lần nói lại hạ mức tự tin và vào «Cần rèn thêm».
 Rob không ghi âm, không chấm phát âm ⇒ không có câu nào nói về phát âm."""
 from __future__ import annotations
 
@@ -42,6 +45,50 @@ def _vuong(c: dict) -> bool:
     return bool(int(c.get("noiLai") or 0) or c.get("goiY") or c.get("boQua") or not c.get("xong"))
 
 
+def khoa_diem(ban, lan, buoi) -> str:
+    """Khoá của `td["diem_luyen"]` (điểm con nhận trong một buổi luyện; ghi ở `hoc_app._ghi_noi`)."""
+    return f"{ban or 0}|{int(lan or 0)}|{buoi}"
+
+
+def buoi_luyen(ma: str, td: dict) -> list[dict]:
+    """Các buổi của lượt học hiện tại đã xong mà KHÔNG có tổng kết nói chuyện (luyện từng câu, ChatGPT/Claude), dạng như tổng kết: `luc` = giờ câu mới
+    cuối cùng được nói đúng, lấy từ lượt đã ghi. `giay` / `diem` None = không đo được. Buổi không có lượt đúng nào thì không biết ngày ⇒ bỏ."""
+    ban, lan = td.get("ban") or 0, int(td.get("lan_hoc") or 0)
+    sp = kho.doc_sp(ma) if ban else None
+    if not sp or hoc_app.loai_cua(sp) != "noi":              # khoá kiến thức / gói không chia buổi kiểu này
+        return []
+    gt = (kho.doc_ban(ma, ban) or sp).get("giaotrinh") or {}
+    if not gt.get("nut") or khuon_buoi.co_khuon_san(gt):
+        return []
+    da_noi = {x.get("buoi") for x in td.get("noi_chuyen_xong") or [] if (x.get("ban") or 0) == ban and int(x.get("lan") or 0) == lan}
+    luot: dict[str, list[dict]] = {}
+    for l in td.get("luot") or []:
+        if (l.get("ban") or 0) == ban and not l.get("on_tap") and l.get("luc"):
+            luot.setdefault(l.get("nut"), []).append(l)
+    ds, out = khuon_buoi.chia_buoi(gt), []
+    for k, (tu, den) in enumerate(ds):
+        if k + 1 in da_noi or not (td.get("xong") or int(td.get("nut_i") or 0) >= den):
+            continue
+        cau, luc, noi_chuyen = [], "", False
+        for x in gt["nut"][tu:den]:
+            lx = luot.get(x["id"]) or []
+            cuoi = next((i for i in range(len(lx) - 1, -1, -1) if lx[i].get("nhan") == "dung"), None)
+            lai = 0                                       # số lần chưa đúng ngay trước lần đúng cuối (không lẫn lượt học khoá trước)
+            while cuoi is not None and lai < cuoi and lx[cuoi - lai - 1].get("nhan") != "dung":
+                lai += 1
+            if cuoi is not None:
+                luc = max(luc, lx[cuoi]["luc"])
+                noi_chuyen |= lx[cuoi].get("cach") == "app-noi-chuyen"
+            cau.append({"cau": x.get("muc_tieu") or "", "xong": cuoi is not None, "boQua": False, "noiLai": lai, "goiY": False})
+        if not luc:
+            continue
+        # một phần buổi nói chuyện với Rob thì điểm nằm hai nơi ⇒ không cộng được chắc chắn
+        diem = None if noi_chuyen else (td.get("diem_luyen") or {}).get(khoa_diem(ban, lan, k + 1))
+        out.append({"id": "", "luyen": True, "buoi": k + 1, "ban": ban, "lan": lan, "tong": len(ds), "luc": luc, "giay": None, "diem": diem,
+                    "soMuc": len(cau), "soXong": sum(1 for c in cau if c["xong"]), "cauCon": cau})
+    return out
+
+
 def _nhan_xet(con: dict, sp: dict, tk: dict, ten: str) -> dict:
     cc = _cau_con(tk)
     cau = lambda loc: [nc.dien(c.get("cau") or "", ten) for c in cc if c.get("cau") and loc(c)][:TOI_DA_DONG]  # noqa: E731
@@ -60,7 +107,8 @@ def _buoi_cua_khoa(con: dict, sp: dict, td: dict) -> list[dict] | None:
         return None
     i0, xong = mcp_hoc._vi_tri(td, ban, len(gt["nut"]))
     dang = khuon_buoi.buoi_cua(gt, i0)
-    diem = {x.get("buoi"): int(x.get("diem") or 0) for x in td.get("noi_chuyen_xong") or []      # chỉ lượt học hiện tại của khoá
+    diem = {x.get("buoi"): None if x.get("diem") is None and x.get("luyen") else int(x.get("diem") or 0)      # chỉ lượt học hiện tại của khoá
+            for x in [*(td.get("noi_chuyen_xong") or []), *buoi_luyen(sp["ma"], td)]
             if (x.get("ban") or 0) == (ban or 0) and int(x.get("lan") or 0) == int(td.get("lan_hoc") or 0)}
     out = []
     for k in range(len(khuon_buoi.chia_buoi(gt))):
@@ -80,16 +128,20 @@ def bao_cao(con: dict, luc: dt.datetime | None = None) -> dict:
         if not d.get("da_hoc") and d["ma"] not in dang:
             continue
         sp, td = kho.doc_sp(d["ma"]) or {}, kho.doc_td(con["id"], d["ma"])
-        trong_tuan += [(tk, sp) for tk in td.get("noi_chuyen_xong") or [] if tu <= (tk.get("luc") or "")[:10] < sau]
+        trong_tuan += [(tk, sp) for tk in [*(td.get("noi_chuyen_xong") or []), *(td.get("luyen_xong") or []), *buoi_luyen(d["ma"], td)]
+                       if tu <= (tk.get("luc") or "")[:10] < sau]
         if sp and d["ma"] in dang:
             khoa[d["ma"]] = {"d": d, "buoiCuaKhoa": _buoi_cua_khoa(con, sp, td)}
     trong_tuan.sort(key=lambda t: t[0].get("luc") or "")
     tom = [nc._tom_buoi({"id": "", **tk}) for tk, _ in trong_tuan]
+    noi = [t for t in trong_tuan if not t[0].get("luyen")]                      # chỉ buổi nói chuyện có Rob nhận xét
+    thieu = lambda k: sum(1 for tk, _ in trong_tuan if tk.get("luyen") and tk.get(k) is None)  # noqa: E731
     so_xong, so_muc = sum(b["soXong"] for b in tom), sum(b["soMuc"] for b in tom)
     return {
         "tuan": {"tu": tu, "den": (dt.date.fromisoformat(sau) - dt.timedelta(days=1)).isoformat(), "soBuoi": len(tom),
                  "buoi": tom[0]["buoi"] if len(tom) == 1 else None, "diem": sum(b["diem"] for b in tom), "diemTong": hoc_app.diem_thuong(con["id"]),
-                 "soXong": so_xong, "soMuc": so_muc, "phut": sum(b["phut"] for b in tom),
+                 "soXong": so_xong, "soMuc": so_muc, "phut": sum(b["phut"] for b, (tk, _) in zip(tom, trong_tuan) if not tk.get("luyen")),
+                 "buoiThieuPhut": thieu("giay"), "buoiThieuDiem": thieu("diem"),
                  "tuTin": tu_tin(so_xong, so_muc, sum(1 for tk, _ in trong_tuan for c in _cau_con(tk) if _vuong(c)))},
-        "nhanXet": _nhan_xet(con, trong_tuan[-1][1], trong_tuan[-1][0], ten) if trong_tuan else None,
+        "nhanXet": _nhan_xet(con, noi[-1][1], noi[-1][0], ten) if noi else None,
         "chon": x["chon"], "khoa": [khoa[m] for m in dang if m in khoa]}

@@ -227,6 +227,7 @@ export type BaoCao = {
   tuan: {
     tu: string; den: string; soBuoi: number; /** số buổi khi tuần chỉ có một buổi. */ buoi: number | null; diem: number; diemTong: number;
     soXong: number; soMuc: number; phut: number; tuTin: string | null;
+    /** #307: số buổi xong bằng luyện từng câu, không đo được phút / chưa ghi điểm (máy chủ cũ không trả). */ buoiThieuPhut?: number; buoiThieuDiem?: number;
   };
   nhanXet: { khoa: string; buoi: number; chu: string; diemTot: string[]; canRen: string[]; baMeThu: string } | null;
   /** Mã khoá học gần nhất. */ chon: string | null;
