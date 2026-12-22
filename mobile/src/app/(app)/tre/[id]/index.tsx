@@ -114,6 +114,7 @@ export default function HoSoCon() {
   return (
     <Man tai={tai} dangTai={dangTai} lv={xong ? "sao" : "hoc"} canh={xong ? "canh-diem" : "canh-tien-do"} tieu={c.ten}
       phu={nhanTen || (c.lanCuoi ? `Học lần cuối ${truoc(c.lanCuoi)}` : "Chưa học buổi nào")}>
+      <Nut loai="vien" chu="Sửa hồ sơ" nhanDoc={`Sửa hồ sơ ${c.ten}`} ic="nguoi" bam={() => router.push(`/tre/${id}/sua`)} />
       {dang.length ? (
         <The thu={0} style={{ paddingVertical: 16, gap: 16 }}>
           <Nhom tieu={`${c.ten} đang học ${dang.length} khoá`} />

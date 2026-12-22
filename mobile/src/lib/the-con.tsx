@@ -19,7 +19,7 @@ export function DauTheCon({ c, i, children, phai }: { c: Con; i: number; childre
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
       <Pressable onPress={() => router.push(`/tre/${c.id}`)} accessibilityRole="button" accessibilityHint={`Mở hồ sơ ${c.ten}`}
         style={({ pressed }) => [{ flex: 1, minWidth: 0, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12 }, pressed && { opacity: 0.7 }]}>
-        <Avt ten={c.ten} mau={mauCon(i)} co={48} />
+        <Avt ten={c.ten} mau={mauCon(i)} co={48} avatar={c.avatar} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>{children}</View>
       </Pressable>
       {phai}

@@ -16,9 +16,10 @@ export default function App() {
     {BoNgheIap ? <BoNgheIap /> : null}
     <Stack screenOptions={{ headerTintColor: M.chinh, headerTitleStyle: { fontFamily: F.sb, color: M.chu }, headerShadowVisible: false, headerStyle: { backgroundColor: M.nen }, contentStyle: { backgroundColor: M.nen }, headerBackButtonDisplayMode: "minimal" }}>
       <Stack.Screen name="(tab)" options={{ headerShown: false }} />
-      <Stack.Screen name="them-con" options={{ title: "", presentation: "modal" }} />
+      <Stack.Screen name="them-con" options={{ title: "", headerBackTitle: "Quay lại", headerBackButtonDisplayMode: "default" }} />
       <Stack.Screen name="ho-so-cac-con" options={{ title: "", headerBackTitle: "Cài đặt", headerBackButtonDisplayMode: "default" }} />
       <Stack.Screen name="tre/[id]/index" options={{ title: "" }} />
+      <Stack.Screen name="tre/[id]/sua" options={{ title: "", headerBackTitle: "Hồ sơ con", headerBackButtonDisplayMode: "default" }} />
       <Stack.Screen name="tre/[id]/khoa" options={{ title: "" }} />
       <Stack.Screen name="tre/[id]/da-them" options={{ title: "", headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="tre/[id]/hoc" options={{ title: "" }} />

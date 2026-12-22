@@ -114,7 +114,7 @@ export type Khoa = { ma: string; ten: string; ngay: number; soNgay: number; daHo
 /** #275 một khoá con đang học: điểm thưởng của khoá + buổi hiện tại (bài nói; null với khoá khác / đã xong). */
 export type KhoaDangHoc = Khoa & { diem: number; buoi: { so: number; tong: number; chuDe: string; cauMau: string } | null };
 export type Con = {
-  id: string; ten: string; lop: { ma: string; ten: string }[]; chon: string | null; hien: Khoa | null; khoa: Khoa[];
+  id: string; ten: string; /** #284 hình đại diện (emoji); "" / thiếu = chữ cái đầu. */ avatar?: string; lop: { ma: string; ten: string }[]; chon: string | null; hien: Khoa | null; khoa: Khoa[];
   lanCuoi: string; cauHoc: string | null; goi: unknown; diemThuong?: number;
   /** #275 các khoá con đang học (thứ tự thêm). Máy chủ cũ không gửi ⇒ dùng `dangHocCua`. `chon` / `hien` = khoá học gần nhất. */
   dangHoc?: KhoaDangHoc[];

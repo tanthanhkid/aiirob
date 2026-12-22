@@ -1355,6 +1355,31 @@ def them_ho_so(chu: str, ten: str) -> dict:
     return h
 
 
+AVATAR_CON = ("👧", "🐱", "🐰", "⭐")      # #284: hình đại diện của con — chỉ các hình này, không nhận chuỗi tự do
+
+
+def sua_ho_so(hv_id: str, ten: str | None = None, avatar: str | None = None) -> dict:
+    """#284 Ba Mẹ đổi tên / hình đại diện của một con (`None` = giữ nguyên, avatar "" = về chữ cái đầu). Mọi thứ khác của hồ sơ khoá theo ID nên
+    tiến độ, điểm, liên kết không đổi. Quyền: gọi `con_cua(hv_id, ghi=True)` trước. Tên trùng con khác cùng nhà (bỏ dấu, hoa thường) ⇒ ValueError."""
+    d = doc_hv(hv_id)
+    if not d or not d.get("chu"):
+        raise ValueError("Không có hồ sơ con này")
+    if ten is not None:
+        ten = _gon(ten)[:60]
+        if not ten:
+            raise ValueError("Cần nhập tên")
+        if any(h["id"] != hv_id and khong_dau(h.get("ten", "")) == khong_dau(ten) for h in ds_ho_so(d["chu"])):
+            raise ValueError(f"Đã có hồ sơ «{ten}»")
+        d["ten"] = ten
+    if avatar is not None:
+        if avatar and avatar not in AVATAR_CON:
+            raise ValueError("Hình đại diện này không dùng được")
+        d["avatar"] = avatar
+    d["sua_luc"] = bay_gio()
+    _ghi_json(_p_hv(hv_id), d)
+    return d
+
+
 def tim_ho_so(chu: str, ten_hoac_id: str) -> list[dict]:
     """Hồ sơ khớp ID, tên đúng (bỏ dấu), rồi tên chứa chuỗi — để AI gọi theo lời người học («bé Na»)."""
     ds = ds_ho_so(chu)

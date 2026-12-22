@@ -305,11 +305,12 @@ export function ONhap({ nhan, ...p }: TextInputProps & { nhan: string }) {
   );
 }
 
-export const Avt = ({ ten, mau, co = 44 }: { ten: string; mau: string; co?: number }) => (
+export const Avt = ({ ten, mau, co = 44, avatar }: { ten: string; mau: string; co?: number; /** Hình con đã chọn (#284); không có thì chữ cái đầu. */ avatar?: string }) => (
   // Chữ cái đầu chỉ để trang trí — tên con đã hiện ngay cạnh, trình đọc màn hình bỏ qua.
-  <View style={{ width: co, height: co, borderRadius: co / 2, backgroundColor: mau, alignItems: "center", justifyContent: "center" }}
+  <View style={{ width: co, height: co, borderRadius: co / 2, backgroundColor: avatar ? M.chinhSoft : mau, alignItems: "center", justifyContent: "center" }}
     accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    <Chu kieu="b" mau={chuTren(mau)} co={co * 0.42}>{ten.trim().charAt(0).toUpperCase()}</Chu>
+    {avatar ? <Text allowFontScaling={false} style={{ fontSize: co * 0.54, lineHeight: co * 0.72, textAlign: "center" }}>{avatar}</Text>
+      : <Chu kieu="b" mau={chuTren(mau)} co={co * 0.42}>{ten.trim().charAt(0).toUpperCase()}</Chu>}
   </View>
 );
 

@@ -125,7 +125,7 @@ def _the_con(con: dict, c_tt: dict | None) -> dict:
     import trang_phu_huynh as tph
     x = tph.tien_do_con(con)
     hien = _khoa(x["hien"]) if x["hien"] else None
-    return {"id": con["id"], "ten": con["ten"],
+    return {"id": con["id"], "ten": con["ten"], "avatar": con.get("avatar") or "",       # #284: "" = chữ cái đầu của tên
             "lop": [{"ma": l["ma"], "ten": l["ten"]} for l in (kho.doc_lop(m) for m in con.get("lop") or []) if l],
             # `chon` / `hien` = khoá học gần nhất (app bản cũ chỉ biết một khoá); `dangHoc` = mọi khoá đang học (#275)
             "chon": x["chon"], "hien": hien, "khoa": [_khoa(d) for d in x["ds"]], "lanCuoi": x["lan_cuoi"],
@@ -241,6 +241,23 @@ def _them_con(ai: dict, b: dict) -> dict:
     gd = tt.trang_thai_gd(ai["hv"], c) if tt.dang_thu(c) else {}
     return {"moi": [{"id": h["id"], "ten": h["ten"]} for h in moi], "loi": loi,
             "canNangBac": bool(gd.get("can_nang_bac")), "bacApple": gd.get("bac_apple")}
+
+
+def _sua_ho_so(id_: str, b: dict) -> dict:
+    """#284 `POST con/:id/ho-so {ten?, avatar?}` — đổi tên Rob gọi con / hình đại diện. Trường vắng mặt = giữ nguyên."""
+    _con_cua(id_, ghi=True)
+    for k in ("ten", "avatar"):
+        if k in b and not isinstance(b[k], str):
+            raise Loi("yeu_cau_sai", "Tên và hình đại diện phải là chữ.")
+    if "ten" not in b and "avatar" not in b:
+        raise Loi("yeu_cau_sai", "Chưa có gì để lưu.")
+    try:
+        c = kho.sua_ho_so(id_, ten=b.get("ten"), avatar=b.get("avatar"))
+    except kho.KhongThay:
+        raise Loi("khong_thay", kho.LOI_KHONG_THAY, 404) from None
+    except ValueError as e:
+        raise Loi("ho_so_sai", str(e)) from None
+    return {"ok": True, "con": {"id": c["id"], "ten": c["ten"], "avatar": c.get("avatar") or ""}}
 
 
 def _chon_khoa(ai: dict, id_: str, b: dict) -> dict:
@@ -671,6 +688,8 @@ async def api(req: Request):
             return _json(await asyncio.to_thread(_chon_khoa, ai, p[1], await _body(req)))     # khoá kho (#275) chờ bằng sleep
         if p[:1] == ["con"] and p[2:] == ["khoa", "ngung"] and len(p) == 4 and post:
             return _json(await asyncio.to_thread(_ngung_khoa, ai, p[1], await _body(req)))
+        if len(p) == 3 and p[0] == "con" and post and p[2] == "ho-so":
+            return _json(await asyncio.to_thread(_sua_ho_so, p[1], await _body(req)))
         if len(p) == 3 and p[0] == "con" and post and p[2] == "lop":
             return _json(_vao_lop(req, ai, p[1], await _body(req)))
         if len(p) >= 3 and p[0] == "con" and p[2] in ("hoc", "buoi-noi"):
