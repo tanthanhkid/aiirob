@@ -16,7 +16,7 @@ export default function CaiDat() {
       <LoiThuLai loi={loi} tai={tai} matMang={matMang} />
       <The thu={0}>
         <Dong ic="nguoi" tieu={d?.ph.ten ?? (loi ? "Chưa tải được tên" : "Đang tải…")} phu={d?.ph.tenDangNhap} />
-        <Dong ic="sach" tieu="Hồ sơ con" phu={d ? `${d.soCon} con` : undefined} cuoi />
+        <Dong ic="sach" tieu="Hồ sơ các con" phu="Quản lý tên, ảnh của con" bam={() => router.push("/ho-so-cac-con")} cuoi />
       </The>
       <Nhom tieu="Gói" />
       <The thu={1}><Dong ic="qua" tieu="Gói AiiRob" phu={cauHinh?.thuTien ? "Premium gia đình — xem hạn và giá" : "Miễn phí trong giai đoạn thử"} bam={() => router.push("/goi")} cuoi /></The>
