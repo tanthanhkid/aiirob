@@ -1,12 +1,13 @@
 // Đăng ký phụ huynh, bước 2: nhập mã 6 số đã gửi qua email (#293) → tạo tài khoản và vào app.
 import { useState } from "react";
-import { TextInput, View } from "react-native";
+import { Platform, TextInput, View } from "react-native";
 import { Redirect } from "expo-router";
 import { docLuot, xinMa } from "@/lib/dang-ky-email";
 import { usePhien } from "@/lib/phien";
 import { BaoLoi, Chu, M, Man, Nut, useDemNguoc, useLam } from "@/lib/ui";
 
 const SO = 6;
+const WEB = Platform.OS === "web";
 
 /** 6 ô số là hình vẽ; một ô nhập trong suốt phủ lên trên nhận chữ — gõ thì tự nhảy ô, dán hay tự điền cả 6 số đều được. */
 function OMa({ ma, doi, xong }: { ma: string; doi: (v: string) => void; xong: () => void }) {
@@ -27,9 +28,11 @@ function OMa({ ma, doi, xong }: { ma: string; doi: (v: string) => void; xong: ()
       {/* Không đặt maxLength: dán «123 456» sẽ bị cắt mất số cuối trước khi lọc khoảng trắng. */}
       <TextInput
         value={ma} onChangeText={(v) => doi(v.replace(/[^0-9]/g, "").slice(0, SO))} onFocus={() => setChon(true)} onBlur={() => setChon(false)}
-        autoFocus keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" caretHidden
+        autoFocus keyboardType="number-pad" autoComplete={WEB ? "off" : "one-time-code"} textContentType="oneTimeCode" caretHidden
         accessibilityLabel="Mã xác nhận 6 số" onSubmitEditing={xong} selectionColor="transparent"
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, color: "transparent", backgroundColor: "transparent", fontSize: 16 }}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, color: "transparent", backgroundColor: "transparent", fontSize: 16,
+          // Web (#305): ẩn hẳn ô thật để khung focus, vùng chọn, nền tự điền trình duyệt vẽ không phủ lên 6 ô. Native giữ nguyên để tự điền mã chạy.
+          ...(WEB ? { opacity: 0 } : null) }}
       />
     </View>
   );

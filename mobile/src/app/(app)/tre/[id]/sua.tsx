@@ -1,20 +1,18 @@
 // Sửa hồ sơ con (#284, Bàn them-g1uiw4e0): hình đại diện vui + tên Rob gọi con. Chưa bấm «Lưu thay đổi» thì không có gì đổi.
 // Ô 📷 «ảnh thật» trên Bàn CHƯA làm (chờ quyết việc lưu ảnh của trẻ); chỗ đó là ô chữ cái đầu để bỏ hình đã chọn.
 import { useEffect, useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { router, useLocalSearchParams, usePreventRemove } from "expo-router";
 import { goi, type Con } from "@/lib/api";
+import { hoiXacNhan } from "@/lib/hoi";
 import { mauCon } from "@/lib/the-con";
 import { Avt, BaoLoi, Chu, DangTai, LoiThuLai, M, Man, Nhom, Nut, ONhap, useLam, useTai } from "@/lib/ui";
 
 /** Khớp `kho.AVATAR_CON`. */
 const HINH = [["", "Chữ cái đầu"], ["👧", "Bạn gái"], ["🐱", "Mèo"], ["🐰", "Thỏ"], ["⭐", "Ngôi sao"]] as const;
 
-/** Rời màn khi chưa lưu — web không có Alert nhiều nút ⇒ window.confirm. */
-function hoiBo(bo: () => void) {
-  if (Platform.OS === "web") { if (globalThis.confirm?.("Bỏ thay đổi chưa lưu?")) bo(); return; }
-  Alert.alert("Bỏ thay đổi chưa lưu?", undefined, [{ text: "Sửa tiếp", style: "cancel" }, { text: "Bỏ", style: "destructive", onPress: bo }]);
-}
+/** Rời màn khi chưa lưu. */
+const hoiBo = (bo: () => void) => hoiXacNhan({ tieu: "Bỏ thay đổi chưa lưu?", dongY: "Bỏ", huy: "Sửa tiếp", nguy: true, lam: bo });
 
 function Form({ c, mau }: { c: Con; mau: string }) {
   const [ten, setTen] = useState(c.ten);

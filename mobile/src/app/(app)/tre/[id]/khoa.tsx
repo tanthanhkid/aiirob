@@ -1,18 +1,16 @@
 // Khóa của <con> (#276, Bàn them-xxk2z464): một con học NHIỀU khoá cùng lúc. Hai phần — «<con> đang học · N khóa» (tiến độ + «Ngừng học»)
 // và «Thêm khóa khác» (nút «+ Thêm»). Ngừng học hỏi lại một câu, tiến độ giữ nguyên (máy chủ #275). Danh sách chỉ đổi khi máy chủ trả OK.
 import { useState } from "react";
-import { ActivityIndicator, Alert, Platform, Pressable, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { buoiCua, dangHocCua, goi, quenKhoaHoc, tienDo, type Con } from "@/lib/api";
+import { hoiXacNhan } from "@/lib/hoi";
 import { khiVui } from "@/lib/ho-tro";
 import { DongKhoa } from "@/lib/the-khoa";
 import { BaoLoi, Chu, DangTai, LoiThuLai, M, Man, Nhom, Nut, The, useLam, useTai } from "@/lib/ui";
 
-/** Hỏi lại trước khi ngừng — web không có Alert nhiều nút ⇒ window.confirm. */
 function hoiNgung(ten: string, con: string, lam: () => void) {
-  const tieu = `Ngừng khoá «${ten}» cho ${con}?`, loi = "Tiến độ vẫn giữ, thêm lại là học tiếp.";
-  if (Platform.OS === "web") { if (globalThis.confirm?.(`${tieu}\n${loi}`)) lam(); return; }
-  Alert.alert(tieu, loi, [{ text: "Thôi", style: "cancel" }, { text: "Ngừng", style: "destructive", onPress: lam }]);
+  hoiXacNhan({ tieu: `Ngừng khoá «${ten}» cho ${con}?`, loi: "Tiến độ vẫn giữ, thêm lại là học tiếp.", dongY: "Ngừng", huy: "Thôi", nguy: true, lam });
 }
 
 export default function KhoaCuaCon() {

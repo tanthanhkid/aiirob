@@ -6,7 +6,9 @@ import { useFocusEffect } from "expo-router";
 import { moChat, soChuaDoc, T } from "./ho-tro";
 import { Chu, Icon, M, MatLinhVat } from "./ui";
 
-export function NutHoTro({ duoi }: { duoi: number }) {
+/** `nho` = bản 44 px nằm trong thanh tab ở màn hẹp. */
+export function NutHoTro({ duoi, nho }: { duoi: number; nho?: boolean }) {
+  const co = nho ? 44 : 60;
   const [n, setN] = useState(0);
   useFocusEffect(useCallback(() => {
     const doc = () => soChuaDoc().then(setN, () => {});
@@ -15,18 +17,18 @@ export function NutHoTro({ duoi }: { duoi: number }) {
     return () => clearInterval(h);
   }, []));
   return (
-    <Animated.View entering={ZoomIn.delay(400).duration(260)} style={{ position: "absolute", right: 16, bottom: duoi }} pointerEvents="box-none">
+    <Animated.View entering={ZoomIn.delay(400).duration(260)} style={{ position: "absolute", right: nho ? 12 : 16, bottom: duoi }} pointerEvents="box-none">
       <Pressable
         onPress={() => moChat("nut_noi")} accessibilityRole="button" accessibilityLabel={T.tieu}
         style={({ pressed }) => [{
-          width: 60, height: 60, borderRadius: 30, backgroundColor: M.the, borderWidth: 2, overflow: "hidden", borderColor: M.chinhSang, alignItems: "center", justifyContent: "center",
+          width: co, height: co, borderRadius: co / 2, backgroundColor: M.the, borderWidth: 2, overflow: "hidden", borderColor: M.chinhSang, alignItems: "center", justifyContent: "center",
           shadowColor: M.den, shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 5,
         }, pressed && { transform: [{ scale: 0.94 }] }]}
       >
-        <MatLinhVat co={52} />
+        <MatLinhVat co={co - 8} />
       </Pressable>
       {/* dấu chat nhỏ để rõ đây là nút nhắn AiiLab */}
-      <View pointerEvents="none" style={{ position: "absolute", left: -4, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: M.chinhSang, borderWidth: 2, borderColor: M.the, alignItems: "center", justifyContent: "center" }}>
+      <View pointerEvents="none" style={{ position: "absolute", left: nho ? -8 : -4, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: M.chinhSang, borderWidth: 2, borderColor: M.the, alignItems: "center", justifyContent: "center" }}>
         <Icon ten="chat" mau={M.tren} co={13} />
       </View>
       {n ? (

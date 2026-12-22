@@ -1,8 +1,9 @@
 // Xoá tài khoản ngay trong app (Apple 5.1.1(v)) — máy chủ xoá thật phụ huynh, hồ sơ các con, tiến độ học (kho.xoa_tk_ph).
 // Gói mua qua App Store KHÔNG tự huỷ khi xoá tài khoản (Apple quản lý) → nhắc phụ huynh tự huỷ trước, có nút mở trang Đăng ký của Apple.
 import { useState } from "react";
-import { Alert, Linking, Pressable, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
 import { goi, type Toi } from "@/lib/api";
+import { baoTin } from "@/lib/hoi";
 import { usePhien } from "@/lib/phien";
 import { BaoLoi, Chu, Icon, M, Man, Nut, The, useLam, useTai } from "@/lib/ui";
 
@@ -19,7 +20,7 @@ export default function XoaTaiKhoan() {
   const coApple = !!d?.lienKet?.includes("apple");
   const xoa = () => lam(async () => {
     await goi("xoa-tai-khoan", { dongY: true });
-    Alert.alert("Đã xoá tài khoản", "Mọi dữ liệu của gia đình trên AiiRob đã được xoá. Cảm ơn phụ huynh đã dùng AiiRob.");
+    baoTin("Đã xoá tài khoản", "Mọi dữ liệu của gia đình trên AiiRob đã được xoá. Cảm ơn phụ huynh đã dùng AiiRob.");
     await xoaKhoiMay();
   });
   return (

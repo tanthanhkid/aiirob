@@ -91,25 +91,11 @@ export async function goiTho<T = any>(duong: string, body: string | Uint8Array |
 
 // ------------------------------------------------------------------ kiểu dữ liệu (khớp api_m.py)
 export type PhuHuynh = { id: string; ten: string; tenDangNhap: string;
-  /** #280 tên ngắn cho lời chào («Nghi»); "" = không đoán được. Máy chủ cũ không gửi ⇒ dùng `tenGoiCua`. */ tenGoi?: string };
-/** Lời chào ở Cài đặt (#286): «Chào Phụ huynh Lan»; tên đã có danh xưng thì giữ («Chào Mẹ Lan»); không có tên thì «Chào Phụ huynh». */
-export function chaoPhuHuynh(ph: PhuHuynh | null | undefined) {
-  const ten = tenGoiCua(ph);
-  const xung = /^(?:\d+\s*[_\-.:]\s*)?(mẹ|má|bố|ba|cha|ông|bà)\s+\S/i.exec((ph?.ten ?? "").normalize("NFC").trim())?.[1];
-  if (ten && xung) return `Chào ${xung.charAt(0).toUpperCase()}${xung.slice(1).toLowerCase()} ${ten}`;
-  return ten ? `Chào Phụ huynh ${ten}` : "Chào Phụ huynh";
-}
+  /** #280 tên ngắn cho lời chào («Nghi»); "" = không đoán được. Máy chủ cũ không gửi ⇒ lib/loi-chao.ts tự đoán. */ tenGoi?: string };
 /** «Na», «Na & Bin», «Na, Bin & Mít», «Na, Bin và 2 con nữa». */
 export function noiTenCon(ds: string[]) {
   if (ds.length > 3) return `${ds[0]}, ${ds[1]} và ${ds.length - 2} con nữa`;
   return ds.length > 1 ? `${ds.slice(0, -1).join(", ")} & ${ds[ds.length - 1]}` : ds[0] ?? "";
-}
-/** Tên gọi phụ huynh trong lời chào; "" thì chào «bạn». */
-export function tenGoiCua(ph: PhuHuynh | null | undefined) {
-  if (!ph) return "";
-  if (ph.tenGoi !== undefined) return ph.tenGoi;
-  const t = ph.ten.trim().split(/\s+/).pop() ?? "";
-  return /[\d@_.]/.test(t) ? "" : t;
 }
 export type PhienMoi = { token: string; moi: boolean; ph: PhuHuynh };
 export type CauHinh = {

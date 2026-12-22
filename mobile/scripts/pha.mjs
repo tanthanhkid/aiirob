@@ -196,6 +196,14 @@ const kichBan = async (ten, fn) => { console.log(`\n# ${ten}`); kb = { ...coBan 
   }
 };
 
+// PHA_CHUP=<thư mục>: lưu ảnh màn đang mở
+const chup = async (ten) => { if (process.env.PHA_CHUP) writeFileSync(join(process.env.PHA_CHUP, `${ten}-${RONG}.png`), Buffer.from((await goi("Page.captureScreenshot", { format: "png" })).data, "base64")); };
+/** Giả chữ hệ thống lớn: nhân 1,6 cỡ chữ + giãn dòng của mọi chữ (web không có cỡ chữ hệ thống như máy thật). */
+const phongChu = async () => {
+  await js(`[...document.querySelectorAll("div[dir=auto]")].map((e) => [e, getComputedStyle(e)]).map(([e, c]) => [e, parseFloat(c.fontSize), parseFloat(c.lineHeight)])
+    .forEach(([e, f, l]) => { e.style.fontSize = f * 1.6 + "px"; if (l) e.style.lineHeight = l * 1.6 + "px"; })`);
+};
+
 await kichBan("Mở app khi mất mạng (đang có phiên)", async () => {
   matMang = true;
   await di("/");
@@ -259,15 +267,13 @@ await kichBan("Nhãn nút học cùng trạng thái cùng chữ, nút không dí
     const h = [...document.querySelectorAll("[role=progressbar]")].map((t) => t.getBoundingClientRect().top).map((y) => Math.min(...nut.filter((b) => b.bottom <= y + 60 && b.top < y).map((b) => y - b.bottom)));
     return h.length === 3 ? Math.min(...h) : -999; })()`);
   await di("/tre/c1/hoc");
+  await doi("hôm nay học khoá nào?"); await sleep(300);   // chờ đủ ba thẻ dựng xong
   xet(await doi("hôm nay học khoá nào?") && await nhan() === "Học|Học tiếp|Ôn", `Trang học: Học / Học tiếp / Ôn (thấy ${await nhan()})`);
   await di("/tre/c1");
   xet(await doi("Na đang học 3 khoá") && await nhan() === "Học|Học tiếp|Ôn", `Hồ sơ con: Học / Học tiếp / Ôn (thấy ${await nhan()})`);
   xet(await ho() >= 12, `Hồ sơ con: nút cách thanh tiến độ ≥ 12 ở ${RONG}pt (đo ${await ho()})`);
-  const chup = async (ten) => { if (process.env.PHA_CHUP) writeFileSync(join(process.env.PHA_CHUP, `${ten}-${RONG}.png`), Buffer.from((await goi("Page.captureScreenshot", { format: "png" })).data, "base64")); };
   await chup("ho-so");
-  // giả chữ hệ thống lớn: nhân 1,6 cỡ chữ + giãn dòng của mọi chữ (web không có cỡ chữ hệ thống như máy thật)
-  await js(`[...document.querySelectorAll("div[dir=auto]")].map((e) => [e, getComputedStyle(e)]).map(([e, c]) => [e, parseFloat(c.fontSize), parseFloat(c.lineHeight)])
-    .forEach(([e, f, l]) => { e.style.fontSize = f * 1.6 + "px"; if (l) e.style.lineHeight = l * 1.6 + "px"; })`);
+  await phongChu();
   await sleep(300);
   xet(await ho() >= 12, `Hồ sơ con, chữ lớn 1,6×: nút vẫn cách thanh ≥ 12 ở ${RONG}pt (đo ${await ho()})`);
   await js(`document.querySelector("[role=progressbar]").scrollIntoView({ block: "center" })`);
@@ -339,6 +345,105 @@ await kichBan("Gói đã hết hạn có ngày cụ thể", async () => {
   await di("/tre/c1/hoc");
   xet(await doi("Premium hết hạn ngày 12/10"), "«Premium hết hạn ngày 12/10»");
   xet(await doi("Xem gói học"), "có Xem gói học");
+});
+
+/** Số dòng đang hiện + chữ có bị bẻ giữa một từ không, của phần tử chữ trong cùng có nội dung `txt`. */
+const doChu = (txt) => js(`(() => { const t = ${JSON.stringify(txt)}; const el = [...document.querySelectorAll("div[dir=auto],span")].filter((e) => e.textContent.trim() === t).pop();
+  if (!el) return null; const n = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode(), rg = document.createRange(), khung = el.getBoundingClientRect(); let be = false; const y = new Set();
+  for (const m of n.textContent.matchAll(/\\S+/g)) { rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
+    const d = [...rg.getClientRects()].filter((r) => r.width > 1 && r.bottom <= khung.bottom + 3); d.forEach((r) => y.add(Math.round(r.top))); if (new Set(d.map((r) => Math.round(r.top))).size > 1) be = true; }
+  return { dong: y.size, be, rong: Math.round(khung.width) }; })()`);
+const TEN_DAI = "Nguyễn Hoàng Minh Khôi An Nhiên Thảo";
+const conDai = () => ({ con: [{ ...con0(), ten: TEN_DAI, hien: { ...khoa("EN-CB", "Tiếng Anh du lịch — cơ bản"), daHoc: false, ngay: 0, soNgay: 3 } }, { ...con0(), id: "c2" },
+  { ...con0(), id: "c3", ten: "Bin", hien: { ...KA, xong: true } }, { ...con0(), id: "c4", ten: "Mai" }] });
+const phLan = { ph: { id: "p1", ten: "Mẹ Lan", tenGoi: "Lan", tenDangNhap: "lan@vidu.vn" }, ketNoi: { daKetNoi: false, client: null }, soCon: 4 };
+
+await kichBan("Các con: tên dài không vỡ thẻ (#304), chào cùng tên với Cài đặt (#280)", async () => {
+  kb["GET gia-dinh"] = conDai();
+  kb["GET toi"] = phLan;
+  await di("/");
+  xet(await doi("Chào Mẹ Lan!"), "Các con chào «Chào Mẹ Lan!»");
+  await sleep(700);
+  const cao = () => js(`[...document.querySelectorAll('[role=button][aria-label$=" học ngay"]')].map((e) => { let k = e; while (k && getComputedStyle(k).borderTopLeftRadius !== "24px") k = k.parentElement; return Math.round(k.getBoundingClientRect().height); })`);
+  const kiem = async (nhan) => {
+    const t = await doChu(TEN_DAI), c = await cao();
+    xet(t && t.dong <= 2 && !t.be, `${nhan}: tên ≤ 2 dòng, không bẻ giữa chữ (${JSON.stringify(t)})`);
+    console.log(`   cao thẻ ${nhan}: ${c}`);
+    return c;
+  };
+  const c = await kiem("chữ thường");
+  xet(c[0] <= c[1] * 1.3, `thẻ tên dài ≤ 1,3 lần thẻ «Na» (${c[0]} / ${c[1]})`);
+  await js(`[...document.querySelectorAll('[role=button][aria-label$=" học ngay"]')][0].scrollIntoView({ block: "center" })`);
+  await chup("cac-con-ten-dai");
+  await phongChu(); await sleep(300);
+  await kiem("chữ 1,6×");
+  await chup("cac-con-ten-dai-chu-lon");
+});
+
+await kichBan("Cài đặt: lời chào, nút chat không đè hàng (#308), Đăng xuất hỏi rồi mới làm (#309)", async () => {
+  kb["GET gia-dinh"] = conDai();
+  kb["GET toi"] = { ...phLan, ph: { ...phLan.ph, ten: "8524_Trần Thị Kim Nghi", tenGoi: "Nghi" } };
+  // phần tử bấm được / mũi tên bị nút chat đè, xét ở mọi vị trí cuộn (bước 40 px)
+  const de = () => js(`(async () => { const nut = document.querySelector('[role=button][aria-label="Hỗ trợ"]');
+    if (!nut) return ["không thấy nút chat"]; const k = nut.getBoundingClientRect(), ra = new Set();
+    const cuon = [...document.querySelectorAll("div")].find((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 4 && e.getBoundingClientRect().width > 0); if (!cuon) return [];
+    for (let y = 0; y <= cuon.scrollHeight; y += 40) { cuon.scrollTop = y; await new Promise((r) => setTimeout(r, 15));
+      const v = cuon.getBoundingClientRect();
+      for (const e of cuon.querySelectorAll("[role=button]")) { const b = e.getBoundingClientRect(); const duoi = Math.min(b.bottom, v.bottom);
+        if (Math.min(b.right, k.right) - Math.max(b.left, k.left) > 1 && Math.min(duoi, k.bottom) - Math.max(b.top, k.top) > 1) ra.add((e.innerText || "?").split("\\n")[0].slice(0, 24)); } }
+    cuon.scrollTop = 0; return [...ra]; })()`);
+  await di("/cai-dat");
+  xet(await doi("Chào Phụ huynh Nghi"), "chào «Chào Phụ huynh Nghi»");
+  await sleep(900);
+  const t = await doChu("Chào Phụ huynh Nghi");
+  xet(t && t.dong <= 3 && !t.be, `lời chào ≤ 3 dòng (${JSON.stringify(t)})`);
+  await chup("cai-dat");
+  if (RONG < 390) { const d = await de(); xet(!d.length, `Cài đặt: nút chat không đè nút/hàng nào khi cuộn${d.length ? ": " + d.join(" | ") : ""}`); }
+  await js(`window.__hoi = []; window.confirm = (c) => { window.__hoi.push(c); return false; }`);
+  await bam("Đăng xuất");
+  const hoi = await js("window.__hoi");
+  xet(hoi.length === 1 && hoi[0].includes("Đăng xuất khỏi máy này?") && hoi[0].includes("lan@vidu.vn"), `bấm Đăng xuất ⇒ hỏi, có tên tài khoản (${JSON.stringify(hoi)})`);
+  xet(!nhatKy.some((x) => x.d === "dang-xuat") && (await chu()).includes("Xoá tài khoản"), "Huỷ ⇒ vẫn ở Cài đặt");
+  await chup("cai-dat-cuoi");
+  await phongChu(); await sleep(300);
+  await js(`document.querySelectorAll("div").forEach((e) => { e.scrollTop = 0; })`);
+  await chup("cai-dat-chu-lon");
+  kb["POST dang-xuat"] = { ok: true };
+  await js("window.confirm = () => true");
+  await bam("Đăng xuất");
+  xet(await doi("Đăng ký") && nhatKy.some((x) => x.m === "POST" && x.d === "dang-xuat") && !(await js(`localStorage.getItem("aiirob_token")`)), "Đồng ý ⇒ về màn đầu, xoá phiên");
+  await js("history.back()"); await sleep(800);
+  xet(!(await chu()).includes("Xoá tài khoản"), "nút Back không vào lại màn trong");
+  kb["GET toi"] = phLan;
+  await di("/cai-dat");
+  xet(await doi("Chào Mẹ Lan") && !(await chu()).includes("Chào Mẹ Lan!"), "Cài đặt chào «Chào Mẹ Lan»");
+  await di("/hoc");
+  await doi("Chọn hồ sơ của con để học"); await sleep(900);
+  if (RONG < 390) { const d = await de(); xet(!d.length, `tab Học: nút chat không đè nút nào khi cuộn${d.length ? ": " + d.join(" | ") : ""}`); }
+  await chup("hoc");
+  await phongChu(); await sleep(300); await chup("hoc-chu-lon");
+});
+
+await kichBan("Nhập mã 6 số: số hiện trong ô, ô thật ẩn hẳn trên web (#305)", async () => {
+  kb["POST dang-ky/gui-ma"] = { guiLai: 45 };
+  await di("/dang-ky", null);
+  await doi("Mật khẩu");
+  const go = async (nhan, v) => { await js(`document.querySelector('input[aria-label^="${nhan}"]').focus()`); await goi("Input.insertText", { text: v }); await sleep(100); };
+  await go("Email", "lan@vidu.vn"); await go("Mật khẩu", "matkhau123"); await go("Nhập lại", "matkhau123");
+  await bam("Gửi mã xác nhận →");
+  xet(await doi("Nhập mã xác nhận"), "tới màn nhập mã");
+  const o = () => js(`(() => { const i = document.querySelector("input[aria-label='Mã xác nhận 6 số']"); const cs = getComputedStyle(i);
+    return { mo: cs.opacity, ac: i.autocomplete, v: i.value, so: [...i.parentElement.firstElementChild.children].map((e) => e.innerText.trim()).join(""), vien: [...i.parentElement.firstElementChild.children].findIndex((e) => getComputedStyle(e).borderTopWidth === "2px") }; })()`);
+  await go("Mã xác nhận", "123"); await sleep(200);
+  let k = await o();
+  xet(k.so === "123" && k.vien === 3 && k.mo === "0" && k.ac === "off", `gõ 123 ⇒ hiện 123, ô thứ 4 viền tím, ô thật ẩn (${JSON.stringify(k)})`);
+  await chup("nhap-ma");
+  for (const type of ["keyDown", "keyUp"]) await goi("Input.dispatchKeyEvent", { type, key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
+  await sleep(150); k = await o();
+  xet(k.so === "12" && k.vien === 2, `xoá lùi ⇒ còn 12, viền lùi (${JSON.stringify(k)})`);
+  await js(`document.querySelector("input[aria-label='Mã xác nhận 6 số']").select()`);
+  await goi("Input.insertText", { text: "123 456" }); await sleep(200); k = await o();
+  xet(k.so === "123456", `dán «123 456» ⇒ đủ 6 số (${k.so})`);
 });
 
 // ---------------------------------------------------------------- dọn

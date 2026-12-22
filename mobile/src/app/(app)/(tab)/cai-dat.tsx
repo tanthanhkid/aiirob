@@ -1,9 +1,11 @@
 // Cài đặt (#286, Bàn ph-cai-dat): thẻ chào có Rob, thẻ tím «Gói học AiiRob», nhóm GIA ĐÌNH & TÙY CHỌN HỌC / TRỢ GIÚP, đăng xuất, xoá tài khoản.
-import { Alert, Linking, View } from "react-native";
+import { Linking, useWindowDimensions, View } from "react-native";
 import { router } from "expo-router";
 import Constants from "expo-constants";
-import { chaoPhuHuynh, goi, noiTenCon, type Con } from "@/lib/api";
+import { goi, noiTenCon, type Con } from "@/lib/api";
+import { hoiXacNhan } from "@/lib/hoi";
 import { moChat } from "@/lib/ho-tro";
+import { chaoPhuHuynh } from "@/lib/loi-chao";
 import { usePhien } from "@/lib/phien";
 import { Canh, Chu, chuTren, Dong, LoiThuLai, M, Man, Nhom, Nut, The, useTai } from "@/lib/ui";
 
@@ -13,9 +15,10 @@ export default function CaiDat() {
   const web = cauHinh?.web ?? "https://aiirob.aiilab.vn";
   const ten = d?.con.map((c) => c.ten) ?? [];
   const chu = chuTren(M.chinh);
+  const hep = useWindowDimensions().width < 360;   // máy 320: Rob nhỏ lại để lời chào không bị ép 4 dòng (#308)
   return (
     <Man tren tieu="Cài đặt" tai={tai} dangTai={dangTai}>
-      <Canh tuThe="so-tay" tieu={chaoPhuHuynh(ph)}
+      <Canh gon={hep} tuThe="so-tay" tieu={chaoPhuHuynh(ph)}
         loi={ten.length ? `Rob đồng hành cùng ${noiTenCon(ten)} mỗi ngày.` : "Rob sẵn sàng đồng hành cùng con của bạn mỗi ngày."} />
       <LoiThuLai loi={loi} tai={tai} matMang={matMang} />
       <The thu={0} style={{ backgroundColor: M.chinh, borderColor: M.chinh, paddingVertical: 16, gap: 8 }}>
@@ -37,8 +40,8 @@ export default function CaiDat() {
         <Dong ic="dau_hoi" tieu="Zalo AiiLab" phu="0946 011 320" bam={() => Linking.openURL("https://zalo.me/0946011320")} cuoi />
       </The>
       {/* Thẻ tài khoản đã bỏ theo Bàn — tên tài khoản đang dùng hiện ở câu hỏi đăng xuất */}
-      <Nut loai="vien" ic="thoat" chu="Đăng xuất" bam={() => Alert.alert("Đăng xuất khỏi máy này?", ph ? `Tài khoản: ${ph.ten} (${ph.tenDangNhap})` : undefined,
-        [{ text: "Huỷ", style: "cancel" }, { text: "Đăng xuất", onPress: dangXuat }])} />
+      <Nut loai="vien" ic="thoat" chu="Đăng xuất" bam={() => hoiXacNhan({ tieu: "Đăng xuất khỏi máy này?",
+        loi: ph ? `Tài khoản: ${ph.ten} (${ph.tenDangNhap})` : undefined, dongY: "Đăng xuất", lam: dangXuat })} />
       <View style={{ height: 24 }} />
       <Nut loai="nguy" chu="Xoá tài khoản" bam={() => router.push("/xoa-tai-khoan")} />
       <Chu co={12} mau={M.chu3} style={{ textAlign: "center" }}>AiiRob {Constants.expoConfig?.version} · AiiLab</Chu>

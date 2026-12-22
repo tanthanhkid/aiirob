@@ -1,13 +1,14 @@
 // Giọng nói trong trang học (máy chủ giong_noi.py, issue #228): nút loa đọc to một câu (TTS), nút micro ghi câu bé nói rồi trả chữ (STT).
 // Khoá AIVE chỉ ở máy chủ — app gọi /api/m/giong/*. Máy chủ tắt giọng (cauHinh.giongNoi.bat ≠ true) ⇒ hai nút không hiện.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, Alert, Platform, Pressable, type ViewStyle } from "react-native";
+import { ActivityIndicator, Platform, Pressable, type ViewStyle } from "react-native";
 import {
   createAudioPlayer, getRecordingPermissionsAsync, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, RecordingPresets,
   type AudioPlayer,
 } from "expo-audio";
 import * as SecureStore from "expo-secure-store";
 import { goi, goiTho, LoiApi } from "./api";
+import { baoTin } from "./hoi";
 import { usePhien } from "./phien";
 import { NutTo } from "./bai-tap";
 import { Chu, Icon, M } from "./ui";
@@ -98,7 +99,7 @@ export const docNgay = async (conId: string, nguon: NguonDoc, them?: { checkpoin
   }
 };
 
-const baoLoi = (e: unknown) => Alert.alert("Chưa dùng được giọng nói", e instanceof LoiApi ? e.message : "Thử lại sau ít phút nhé.");
+const baoLoi = (e: unknown) => baoTin("Chưa dùng được giọng nói", e instanceof LoiApi ? e.message : "Thử lại sau ít phút nhé.");
 
 /** Nút loa nhỏ: đọc to một câu của bài đang học. App KHÔNG gửi câu — chỉ `conId` + `nguon` (+ checkpointId / tinId), máy chủ
  *  tự lấy câu từ bước đang học (và bỏ tên thật của con khỏi lời Rob). `chu` chỉ để ẩn nút khi câu rỗng. */
@@ -200,7 +201,7 @@ function NutNoiBat({ ngonNgu, xong, tat, style }: PropNoi) {
       const r = await goiTho<{ chu: string }>(`giong/nghe?ngonNgu=${encodeURIComponent(ngonNgu)}`, tep, loaiAm(uri), GUI_TOI_DA_MS);
       if (!conSong.current) return;
       if (r.chu) xong(r.chu);
-      else Alert.alert("Rob chưa nghe rõ", "Con nói to và chậm hơn một chút rồi thử lại nhé.");
+      else baoTin("Rob chưa nghe rõ", "Con nói to và chậm hơn một chút rồi thử lại nhé.");
     } catch (e) {
       if (conSong.current) baoLoi(e);
     } finally {
@@ -216,7 +217,7 @@ function NutNoiBat({ ngonNgu, xong, tat, style }: PropNoi) {
       if (!q.granted && q.canAskAgain) q = await requestRecordingPermissionsAsync();
       if (!q.granted) {
         datPha("nghi");
-        Alert.alert("Cần quyền micro", "Mở Cài đặt → Ứng dụng → AiiRob → Quyền → bật Micro để con trả lời bằng giọng nói.");
+        baoTin("Cần quyền micro", "Mở Cài đặt → Ứng dụng → AiiRob → Quyền → bật Micro để con trả lời bằng giọng nói.");
         return;
       }
       trinhPhat?.pause();
