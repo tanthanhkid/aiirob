@@ -1151,6 +1151,20 @@ def _gon(s: str) -> str:
     return " ".join((s or "").split())
 
 
+XUNG_HO_CON = {"be", "em", "ban", "cu", "cau", "co"}
+
+
+def chuan_ten_con(s: str) -> str:
+    """So tên các con TRONG MỘT NHÀ (#306): như `khong_dau`, bỏ thêm một từ xưng hô ở đầu nếu phía sau còn tên — «bé Nà» ≈ «Na», «Bé» giữ nguyên."""
+    tu = khong_dau(s).split()
+    return " ".join(tu[1:] if len(tu) > 1 and tu[0] in XUNG_HO_CON else tu)
+
+
+def _con_trung_ten(ds: list[dict], ten: str, so=chuan_ten_con) -> dict | None:
+    k = so(ten)
+    return next((h for h in ds if so(h.get("ten", "")) == k), None)
+
+
 def doc_hv(hv: str) -> dict | None:
     if not hv:
         return None
@@ -1333,8 +1347,8 @@ def them_ho_so(chu: str, ten: str) -> dict:
     if not ten:
         raise ValueError("Thiếu tên hồ sơ")
     ds = ds_ho_so(chu)
-    if any(khong_dau(h.get("ten", "")) == khong_dau(ten) for h in ds):
-        raise ValueError(f"Đã có hồ sơ «{ten}»")
+    if trung := _con_trung_ten(ds, ten):
+        raise ValueError(f"Đã có hồ sơ «{trung['ten']}»")
     if len(ds) >= HO_SO_TOI_DA:
         raise ValueError(f"Mỗi tài khoản tối đa {HO_SO_TOI_DA} hồ sơ")
     import secrets
@@ -1360,7 +1374,7 @@ AVATAR_CON = ("👧", "🐱", "🐰", "⭐")      # #284: hình đại diện c�
 
 def sua_ho_so(hv_id: str, ten: str | None = None, avatar: str | None = None) -> dict:
     """#284 Ba Mẹ đổi tên / hình đại diện của một con (`None` = giữ nguyên, avatar "" = về chữ cái đầu). Mọi thứ khác của hồ sơ khoá theo ID nên
-    tiến độ, điểm, liên kết không đổi. Quyền: gọi `con_cua(hv_id, ghi=True)` trước. Tên trùng con khác cùng nhà (bỏ dấu, hoa thường) ⇒ ValueError."""
+    tiến độ, điểm, liên kết không đổi. Quyền: gọi `con_cua(hv_id, ghi=True)` trước. Tên trùng con khác cùng nhà (`chuan_ten_con`) ⇒ ValueError."""
     d = doc_hv(hv_id)
     if not d or not d.get("chu"):
         raise ValueError("Không có hồ sơ con này")
@@ -1368,8 +1382,10 @@ def sua_ho_so(hv_id: str, ten: str | None = None, avatar: str | None = None) -> 
         ten = _gon(ten)[:60]
         if not ten:
             raise ValueError("Cần nhập tên")
-        if any(h["id"] != hv_id and khong_dau(h.get("ten", "")) == khong_dau(ten) for h in ds_ho_so(d["chu"])):
-            raise ValueError(f"Đã có hồ sơ «{ten}»")
+        # Nhà có sẵn cặp «Na» + «bé Nà» từ trước #306: lưu lại tên cũ (vd chỉ đổi hình) thì cho, đổi thành trùng hẳn thì vẫn chặn.
+        so = khong_dau if chuan_ten_con(ten) == chuan_ten_con(d.get("ten", "")) else chuan_ten_con
+        if trung := _con_trung_ten([h for h in ds_ho_so(d["chu"]) if h["id"] != hv_id], ten, so):
+            raise ValueError(f"Đã có hồ sơ «{trung['ten']}»")
         d["ten"] = ten
     if avatar is not None:
         if avatar and avatar not in AVATAR_CON:
