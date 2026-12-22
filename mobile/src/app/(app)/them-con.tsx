@@ -1,23 +1,25 @@
-// Thêm một hoặc nhiều con một lần ("Na, Bin") — không đổi con đang học.
+// Hồ sơ của con (#282, Bàn ph-them-con): mỗi lần thêm MỘT con — không đổi con đang học. Ảnh và năm sinh của con trên Bàn CHƯA làm: chờ chủ dự
+// án quyết việc lưu dữ liệu cá nhân của trẻ.
 import { useState } from "react";
+import { KeyboardAvoidingView, Platform, View } from "react-native";
 import { router } from "expo-router";
 import { goi } from "@/lib/api";
 import { khiVui } from "@/lib/ho-tro";
-import { BaoLoi, Chu, M, Man, Nut, ONhap, TinhTrang, useLam } from "@/lib/ui";
+import { Avt, BaoLoi, Chu, M, Man, Nut, ONhap, The, TinhTrang, useLam } from "@/lib/ui";
+
+/** Máy chủ tách «Na, Bin» / «Na và Bin» thành nhiều hồ sơ (cho app cũ) — nhận ra trước để báo, không gửi. Cùng luật `mcp_hoc.tach_ten`. */
+const nhieuTen = (s: string) => s.normalize("NFC").split(/[,;+&/]|\s(?:và|va|and)\s/i).filter((x) => x.replace(/[\s.]/g, "")).length > 1;
 
 export default function ThemCon() {
   const [ten, setTen] = useState("");
   const [nangBac, setNangBac] = useState<{ ten: string; bac: number | null } | null>(null);   // vừa thêm mà vượt bậc gói App Store
-  const { lam, loi, dangChay, setLoi } = useLam();
+  const { lam, loi, matMang, dangChay, setLoi } = useLam();
   const ve = () => { if (router.canGoBack()) router.back(); else router.replace("/"); };
-  const gui = () => ten.trim() && lam(async () => {
-    const r = await goi<{ moi: { id: string; ten: string }[]; loi: string[]; canNangBac?: boolean; bacApple?: number | null }>("con", { ten });
-    // Thêm được một phần: nói rõ ai đã thêm, ai chưa và vì sao — để ô chỉ còn tên chưa thêm được.
-    if (r.loi.length) {
-      setLoi((r.moi.length ? `Đã thêm ${r.moi.map((x) => x.ten).join(", ")}. ` : "") + `Chưa thêm được: ${r.loi.join("; ")}`);
-      if (r.moi.length) { void khiVui(); setTen(""); }
-      return;
-    }
+  const goiTen = ten.trim().replace(/\s+/g, " ");
+  const nhieu = nhieuTen(ten);
+  const gui = () => goiTen && !nhieu && !dangChay && lam(async () => {
+    const r = await goi<{ moi: { id: string; ten: string }[]; loi: string[]; canNangBac?: boolean; bacApple?: number | null }>("con", { ten: goiTen });
+    if (r.loi.length) { setLoi(r.loi.join("; ")); return; }
     void khiVui();
     // Không chặn thêm con (master 21/10); vượt bậc gói App Store thì ở lại báo rõ trước khi về.
     if (r.canNangBac) { setNangBac({ ten: r.moi.map((x) => x.ten).join(", "), bac: r.bacApple ?? null }); setTen(""); return; }
@@ -33,10 +35,18 @@ export default function ThemCon() {
     );
   }
   return (
-    <Man tieu="Thêm con" phu="Mỗi con một hồ sơ, khoá và tiến độ riêng." lv="chi" day={<Nut chu="Thêm" tat={!ten.trim()} dangChay={dangChay} bam={gui} />}>
-      <ONhap nhan="Tên các con (cách nhau dấu phẩy)" value={ten} onChangeText={setTen} placeholder="VD: Na, Bin" maxLength={200} autoFocus onSubmitEditing={gui} />
-      <BaoLoi loi={loi} />
-      <Chu co={14} mau={M.chu3}>Con không cần tài khoản: chạm tên con ở tab Học là con vào đúng bài của mình.</Chu>
-    </Man>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}>
+      <Man tieu="Hồ sơ của con" day={<Nut chu={goiTen && !nhieu && goiTen.length <= 20 ? `Lưu hồ sơ của ${goiTen}` : "Lưu hồ sơ"} tat={!goiTen || nhieu} dangChay={dangChay} bam={gui} />}>
+        <View style={{ alignItems: "center", paddingVertical: 8 }}><Avt ten={goiTen || "?"} mau={M.chinh} co={96} /></View>
+        <ONhap nhan="Tên con" value={ten} onChangeText={(t) => { setTen(t); setLoi(null); }} placeholder="VD: Na" maxLength={60} autoFocus onSubmitEditing={gui} />
+        {nhieu ? <BaoLoi loi="Mỗi lần thêm một con — lưu xong rồi thêm con tiếp theo nhé." />
+          : <Chu co={14} mau={M.chu3}>Rob sẽ gọi con bằng tên này khi học.</Chu>}
+        <BaoLoi loi={loi} matMang={matMang} />
+        <The style={{ paddingVertical: 16, gap: 4, backgroundColor: M.chinhSoft }}>
+          <Chu kieu="sb">Chưa cần chọn lớp</Chu>
+          <Chu co={14} mau={M.chu2}>Phụ huynh chọn khoá học cho {nhieu ? "con" : goiTen || "con"} ở bước sau.</Chu>
+        </The>
+      </Man>
+    </KeyboardAvoidingView>
   );
 }

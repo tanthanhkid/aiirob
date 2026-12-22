@@ -13,7 +13,7 @@ Gắn trong `server.py` cùng nhóm `/phu-huynh` (chỉ chạy khi có `BASE_URL
 |---|---|
 | Không cần đăng nhập | `GET cau-hinh` · `POST dang-nhap {dinhDanh, mk}` · `POST dang-ky/gui-ma {email}` → `POST dang-ky/xac-nhan {email, ma, mk, ten?}` · `POST dang-ky {ten, dinhDanh, mk}` (app bản cũ) · `POST oauth/doi {ma, verifier}` |
 | Tài khoản | `GET toi` · `POST dang-xuat` · `POST xoa-tai-khoan {dongY:true}` |
-| Gia đình, con | `GET gia-dinh` · `POST con {ten}` · `POST con/:id/khoa {ma, chiThem?}` · `POST con/:id/khoa/ngung {ma}` · `POST con/:id/lop {maLop}` · `GET/POST con/:id/aiigrow {ma}` |
+| Gia đình, con | `GET gia-dinh` · `POST con {ten}` · `POST con/:id/khoa {ma, chiThem?}` · `POST con/:id/khoa/ngung {ma}` · `POST con/:id/ho-so {ten?, avatar?}` · `POST con/:id/lop {maLop}` · `GET/POST con/:id/aiigrow {ma}` |
 | Gói | `GET goi` · `POST goi/iap` (chưa bật, 503 `chua_bat`) |
 | Giọng nói (AIVE, #228) | `POST giong/doc {conId, nguon: rob\|mau\|de, checkpointId?}` → `{url, cache}` (app không gửi câu: máy chủ lấy câu từ bước con đang học, lời Rob đã thay tên thật bằng «con») · `GET|HEAD giong/am/<hmac>.mp3` (không cần token, chỉ bản đã cache, tên = HMAC(BI_MAT) nên không tự tính được từ câu; có `Range`) · `POST giong/nghe?ngonNgu=vi\|en\|ja\|de…` thân = byte ghi âm (`content-type: audio/mp4\|webm\|wav\|mpeg`, ≤ 2 MB) → `{chu}` — xem mục «Giọng nói AIVE» |
 | Học trong app | `GET con/:id/hoc` · `POST con/:id/hoc/tra-loi {nodeId, checkpointId?, traLoi \| boQua \| xongNgay \| hocLai}` · `POST con/:id/hoc/hoi {noiDung}` · `GET con/:id/hoc/hoi` — xem `docs/HOC-TRONG-APP.md` |
@@ -29,6 +29,7 @@ Hình dạng trả về:
 - `con/:id/khoa` → `{ok, bao, ma, dangHoc:[mã]}`. #275: **thêm** khoá vào danh sách khoá đang học của đúng con đó (đã có thì thôi, không lỗi; không đổi con đang học trong trợ lý). Mặc định cũng đặt làm khoá học gần nhất (app bản cũ dùng đường này để «đổi khoá»); `chiThem: true` = chỉ thêm.
 - `con/:id/khoa/ngung {ma}` → `{ok, dangHoc}`. Bỏ khoá khỏi danh sách; **tiến độ giữ nguyên**, thêm lại là học tiếp. Không có trong danh sách = không lỗi.
 - **Nhiều khoá (#275):** `gia-dinh` có thêm `dangHoc: [KHOA + {diem, buoi:{so, tong, chuDe, cauMau}|null}]` theo thứ tự thêm (`diem` = điểm thưởng của khoá; tổng và trần lượt hỏi Rob vẫn theo con). #291: `con/:id/hoc` có `diemKhoa` (điểm khoá đang học) cạnh `diemThuong` (tổng), `tra-loi` trả `diemThuong: {cong, tong, khoa}`. `chon` / `hien` = khoá học gần nhất. Mọi đường học `con/:id/hoc*` và `con/:id/buoi-noi*`, cùng `giong/doc`, nhận `?khoa=<mã>` (POST cũng nhận `maKhoa` trong thân — thân `khoa` vẫn là khoá chống gửi lại); không gửi = khoá học gần nhất; khoá chưa thêm = 409 `khoa_chua_them`. Mở `hoc` / gửi `tra-loi` / `noi-chuyen` với `khoa` ⇒ khoá đó thành khoá học gần nhất. Lưu `dang_hoc/<con>.json` {ds, gan}; con chỉ có `khoa_chon` cũ (CHƯA có tệp `dang_hoc`) được đọc như `ds = [khoa_chon]`; tệp có mà đọc lỗi (đã đọc lại 2 lần) ⇒ 503 `kho_loi`, không đoán danh sách và không ghi gì (#289). MCP `select_course` / `start_lesson(lesson)` = thêm + đặt làm gần nhất, không bỏ khoá khác.
+- `con/:id/ho-so` → `{ok, con:{id, ten, avatar}}` (#284). Trường vắng = giữ nguyên; `avatar` chỉ nhận 👧 🐱 🐰 ⭐ hoặc "" (chữ cái đầu); trùng tên cùng nhà / tên rỗng / hình lạ → 400 `ho_so_sai`. `gia-dinh` trả `avatar` của từng con.
 - `con/:id/lop` → `{ok:true}`. Mã sai 400 `ma_lop_sai`; sai nhiều lần theo IP 429 (cùng bộ đếm với web).
 - `con/:id/aiigrow` → `{ma}` (null = chưa liên kết). POST `{ma: "<mã gia đình>.<mã con>"}` lấy ở hồ sơ Con trong app AiiGrow (mục «Liên kết AiiRob»); `ma` rỗng = bỏ liên kết; sai dạng 400 `ma_sai`. Đã liên kết + máy chủ có `AIIROB_WEBHOOK_SECRET` ⇒ mỗi lần con xong buổi / phần / ngày (app hoặc MCP) máy chủ báo AiiGrow (`aiigrow_webhook.py`; env xem README mục «Biến môi trường» — khoá chỉ đặt ở Production; timeout mặc định 2 s, lỗi mạng/5xx thử lại 1 lần rồi chỉ ghi log). maBai chung app + MCP: `<khoá>:buoi-<số buổi>` (bài nói), `<khoá>:<id phần>` (kiến thức), `<khoá>:ngay-<số ngày giáo trình>` (gói) — AiiGrow cộng một lần mỗi maBai.
 - `goi` → `{thuTien, giaWeb:{thang,nam}, giaApp:{thang,nam}, gd:{trangThai,han,den,conNgay,mien}|null, phuThu:{tuCon,giaCon,soConThem,tienThang}, goi:[{soThang,soTien,giam}], con:[{id,ten,conHan}]}`.
@@ -121,7 +122,8 @@ Google/Facebook qua `/dang-nhap/{nha}?ve=app` + PKCE). Scheme `aiirob`, bundle/p
 | Cài đặt (tab) | `/cai-dat` | `toi` |
 | Hồ sơ con | `/tre/:id` | vòng ngày x/y, nút Học ngay, câu học ChatGPT/Claude (gập, tuỳ chọn), đã học, nhập mã lớp → `con/:id/lop` |
 | Chọn khoá | `/tre/:id/khoa` | `con/:id/khoa` |
-| Thêm con (modal) | `/them-con` | `con` — nhận "Na, Bin" |
+| Hồ sơ của con (thêm con) | `/them-con` | `con` — app gửi MỘT tên mỗi lần (#282); máy chủ vẫn nhận "Na, Bin" của app cũ |
+| Sửa hồ sơ con | `/tre/:id/sua` | `con/:id/ho-so` — hình đại diện + tên hiển thị (#284) |
 | Gói | `/goi` | `goi`; chưa thu tiền thì chỉ báo miễn phí. Apple 3.1.1: trong app không link ra web trả tiền |
 | Xoá tài khoản | `/xoa-tai-khoan` | `xoa-tai-khoan` |
 

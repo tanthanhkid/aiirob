@@ -62,7 +62,7 @@ def test_dang_ky_toi_them_con_gia_dinh_chon_khoa_lop(ung_dung):
         g = c.get("/api/m/gia-dinh", headers=_h(tok)).json()["con"]
         assert [x["ten"] for x in g] == ["Na", "Bin"]
         na = g[0]
-        assert set(na) == {"id", "ten", "lop", "chon", "hien", "khoa", "lanCuoi", "cauHoc", "goi", "diemThuong", "dangHoc"}
+        assert set(na) == {"id", "ten", "avatar", "lop", "chon", "hien", "khoa", "lanCuoi", "cauHoc", "goi", "diemThuong", "dangHoc"}
         assert na["hien"] is None and na["cauHoc"] is None and na["goi"] is None and na["lop"] == []
         assert {k["ma"] for k in na["khoa"]} >= {"EN-T", "EN-KS"}
         assert set(na["khoa"][0]) == {"ma", "ten", "ngay", "soNgay", "daHoc", "xong", "lanCuoi", "ngayXong"}
@@ -502,3 +502,33 @@ def test_ph_tra_ten_goi_giu_ten_day_du(ung_dung):
         j = _dk(c, ten="8524_Trần Thị Kim Nghi")
         assert j["ph"]["tenGoi"] == "Nghi" and j["ph"]["ten"] == "8524_Trần Thị Kim Nghi"
         assert c.get("/api/m/toi", headers=_h(j["token"])).json()["ph"] == j["ph"]
+
+
+def test_sua_ho_so_con(ung_dung):
+    """#284: đổi tên + hình đại diện; trùng tên cùng nhà, hình lạ, con nhà khác đều bị chặn và không ghi gì."""
+    with _tc(ung_dung) as c:
+        h = _h(_dk(c)["token"])
+        na, bin_ = [x["id"] for x in c.post("/api/m/con", json={"ten": "Na, Bin"}, headers=h).json()["moi"]]
+        c.post(f"/api/m/con/{na}/khoa", json={"ma": "EN-KS"}, headers=h)
+        sua = lambda i, b, hh=h: c.post(f"/api/m/con/{i}/ho-so", json=b, headers=hh)  # noqa: E731
+        con = lambda i: next(x for x in c.get("/api/m/gia-dinh", headers=h).json()["con"] if x["id"] == i)  # noqa: E731
+        assert con(na)["avatar"] == ""
+        r = sua(na, {"ten": "  Bé   Na ", "avatar": "🐰"})
+        assert r.status_code == 200 and r.json() == {"ok": True, "con": {"id": na, "ten": "Bé Na", "avatar": "🐰"}}
+        assert (con(na)["ten"], con(na)["avatar"], con(na)["chon"]) == ("Bé Na", "🐰", "EN-KS")    # khoá đang học giữ nguyên
+        assert sua(na, {"ten": "Na"}).json()["con"] == {"id": na, "ten": "Na", "avatar": "🐰"}      # chỉ đổi tên ⇒ hình giữ
+        assert sua(na, {"ten": "na"}).status_code == 200                                            # trùng tên của chính mình
+        for b in ({"ten": "bìn"}, {"ten": "   "}, {"avatar": "<script>"}, {"avatar": "🐶"}, {"ten": 5}, {"avatar": None}, {}):
+            r = sua(na, b)
+            assert r.status_code == 400 and r.json()["message"], b
+        assert "Đã có hồ sơ" in sua(na, {"ten": "BIN", "avatar": "⭐"}).json()["message"]
+        assert (con(na)["ten"], con(na)["avatar"]) == ("na", "🐰")                                  # lỗi thì không ghi nửa vời
+        assert len(sua(na, {"ten": "a" * 80}).json()["con"]["ten"]) == 60
+        assert sua(na, {"avatar": ""}).json()["con"]["avatar"] == ""
+        h2 = _h(_dk(c, ten="Nhà khác", dn="khac@gmail.com")["token"])
+        assert sua(bin_, {"ten": "X"}, h2).status_code == 404 and con(bin_)["ten"] == "Bin"
+
+
+def test_doi_ten_con_thi_rob_goi_ten_moi():
+    import loi_day
+    assert loi_day.ten_goi("Bé Na") == "Na" and loi_day.ten_goi("Na bé bỏng") == "bỏng"      # Rob gọi bằng chữ cuối

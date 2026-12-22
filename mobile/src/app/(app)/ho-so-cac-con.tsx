@@ -1,8 +1,9 @@
 // Cài đặt › Hồ sơ các con (#283, Bàn them-4uspgoft): mỗi con một thẻ — điểm thưởng, khoá học gần nhất + tiến độ, nút khoá; cuối màn «Thêm con mới».
+import { Pressable } from "react-native";
 import { router } from "expo-router";
 import { buoiCua, dangHocCua, goi, type Con } from "@/lib/api";
 import { chonKhoa, DauTheCon } from "@/lib/the-con";
-import { Chu, DangTai, LoiThuLai, M, Man, Nut, The, TrongRong, useTai } from "@/lib/ui";
+import { Chu, DangTai, Icon, LoiThuLai, M, Man, Nut, The, TrongRong, useTai, VUNG_CHAM } from "@/lib/ui";
 
 /** «Đang học Buổi 1/3» của khoá học gần nhất. */
 function dongTienDo(c: Con) {
@@ -22,7 +23,13 @@ export default function HoSoCacCon() {
       {d && !d.con.length ? <TrongRong lv="nghi" chu="Chưa có con nào. Thêm tên con để tạo hồ sơ đầu tiên.">{them}</TrongRong> : null}
       {d?.con.map((c, i) => (
         <The key={c.id} thu={i} style={{ paddingVertical: 16, gap: 12 }}>
-          <DauTheCon c={c} i={i}>
+          <DauTheCon c={c} i={i} phai={
+            <Pressable onPress={() => router.push(`/tre/${c.id}/sua`)} accessibilityRole="button" accessibilityLabel={`Sửa tên ${c.ten}`}
+              style={({ pressed }) => [VUNG_CHAM, { flexDirection: "row", gap: 4 }, pressed && { opacity: 0.6 }]}>
+              <Chu kieu="sb" co={14} mau={M.chinhDam}>Sửa tên</Chu>
+              <Icon ten="phai" mau={M.chinhDam} co={16} />
+            </Pressable>
+          }>
             <Chu kieu="b" co={20} dong={1}>{c.ten}</Chu>
             <Chu co={14} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>{c.diemThuong ?? 0} điểm thưởng</Chu>
           </DauTheCon>

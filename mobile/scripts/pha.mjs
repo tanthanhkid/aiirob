@@ -153,7 +153,8 @@ if (process.argv.includes("--giao-dien")) {
     M("Chọn khoá", "/tre/c1/khoa", "Bài thử"),
     M("Học bài", "/tre/c1/hoc", "reservation"),
     M("Hỏi Rob", "/tre/c1/gia-su", "Rob"),
-    M("Thêm con", "/them-con", "Tên"),
+    M("Thêm con", "/them-con", "Tên con"),
+    M("Sửa hồ sơ", "/tre/c1/sua", "Lưu thay đổi"),
     M("Gói", "/goi", "Gói"),
     M("Hỗ trợ", "/ho-tro", "Mở lại bài"),
     M("Học cùng ChatGPT/Claude", "/ket-noi", "ChatGPT"),
@@ -286,11 +287,11 @@ await kichBan("Vượt bậc gói App Store: màn Gói và lúc thêm con nhắc
   xet(await doi("Gói cho 5 con") && await doi("Mai chưa có Premium"), "màn Gói: «Gói cho 5 con» + nói rõ con nào chưa có Premium");
   kb["POST con"] = { moi: [{ id: "c7", ten: "Bo" }], loi: [], canNangBac: true, bacApple: 5 };
   await di("/them-con");
-  xet(await doi("Tên các con"), "màn thêm con");
+  xet(await doi("Tên con") && await doi("Chưa cần chọn lớp"), "màn Hồ sơ của con (#282)");
   await js(`(() => { const o = document.querySelector("input"); const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
     s.call(o, "Bo"); o.dispatchEvent(new Event("input", { bubbles: true })); })()`);
   await sleep(200);
-  await bam("Thêm");
+  await bam("Lưu hồ sơ của Bo");
   xet(await doi("cần nâng bậc gói") && await doi("Xem gói") && await doi("Để sau"), "thêm con vượt bậc: ở lại báo cần nâng bậc + Xem gói");
 });
 

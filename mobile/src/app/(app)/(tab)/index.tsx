@@ -37,7 +37,7 @@ export default function CacCon() {
           <The key={c.id} thu={i} style={{ paddingVertical: 16, gap: 12 }}>
             <Pressable onPress={() => router.push(`/tre/${c.id}`)} accessibilityRole="button" style={({ pressed }) => [{ gap: 12 }, pressed && { opacity: 0.7 }]}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <Avt ten={c.ten} mau={mauCon(i)} />
+                <Avt ten={c.ten} mau={mauCon(i)} avatar={c.avatar} />
                 <View style={{ flex: 1 }}>
                   <Chu kieu="b" co={20}>{c.ten}</Chu>
                   <Chu co={14} mau={M.chu3}>{h ? `${h.ten}` : c.khoa.length ? "Chưa chọn khoá" : "Chưa có khoá"}</Chu>
