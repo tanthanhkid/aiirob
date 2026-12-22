@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Platform, Pressable, View } from "react-nativ
 import { router, useLocalSearchParams } from "expo-router";
 import { buoiCua, dangHocCua, goi, quenKhoaHoc, tienDo, type Con } from "@/lib/api";
 import { khiVui } from "@/lib/ho-tro";
-import { DongKhoa, ChuTat } from "@/lib/the-khoa";
+import { DongKhoa } from "@/lib/the-khoa";
 import { BaoLoi, Chu, DangTai, LoiThuLai, M, Man, Nhom, Nut, The, useLam, useTai } from "@/lib/ui";
 
 /** Hỏi lại trước khi ngừng — web không có Alert nhiều nút ⇒ window.confirm. */
@@ -66,14 +66,10 @@ export default function KhoaCuaCon() {
         <>
           <Nhom tieu="Thêm khóa khác" />
           {khac.map((k, i) => (
-            <The key={k.ma} thu={dang.length + i} style={{ paddingVertical: 16, flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <ChuTat k={k} />
-              <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-                <Chu kieu="b" co={16} dong={1}>{k.ten}</Chu>
-                <Chu co={13} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>{tienDo(k)}</Chu>
-              </View>
-              {dangChay && dangGhi === k.ma ? <ActivityIndicator color={M.chinh} />
-                : <Nut loai="vien" chu="+ Thêm" nhanDoc={`Thêm khoá ${k.ten} cho ${c.ten}`} tat={dangChay} bam={() => them(k.ma)} />}
+            <The key={k.ma} thu={dang.length + i} style={{ paddingVertical: 16 }}>
+              <DongKhoa k={k} phu={tienDo(k)} khongThanh phai={
+                dangChay && dangGhi === k.ma ? <ActivityIndicator color={M.chinh} />
+                  : <Nut loai="vien" chu="+ Thêm" nhanDoc={`Thêm khoá ${k.ten} cho ${c.ten}`} tat={dangChay} bam={() => them(k.ma)} />} />
             </The>
           ))}
         </>

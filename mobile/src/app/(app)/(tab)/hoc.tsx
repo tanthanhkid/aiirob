@@ -1,7 +1,7 @@
 // Tab Học: "Hôm nay ai học?" — chạm tên con là vào học ngay (con/[id]/hoc). Đưa máy cho con từ đây.
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { dangHocCua, goi, type Con } from "@/lib/api";
+import { dangHocCua, goi, laDiemTong, type Con } from "@/lib/api";
 import { Avt, Chu, DangTai, Icon, LoiThuLai, M, Man, Nut, The, TrongRong, useTai } from "@/lib/ui";
 import { mauCon } from "./index";
 
@@ -35,9 +35,9 @@ export default function ChonConHoc() {
               )}
             </View>
             {c.diemThuong ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }} accessibilityLabel={`${c.diemThuong} điểm thưởng`}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }} accessibilityLabel={laDiemTong(c) ? `${c.diemThuong} điểm thưởng (tất cả khoá)` : `${c.diemThuong} điểm thưởng`}>
                 <Icon ten="sao" mau={M.canh} co={16} />
-                <Chu kieu="b" co={14} mau={M.canh} style={{ fontVariant: ["tabular-nums"] }}>{c.diemThuong}</Chu>
+                <Chu kieu="b" co={14} mau={M.canh} style={{ fontVariant: ["tabular-nums"] }}>{laDiemTong(c) ? `Tổng ${c.diemThuong}` : c.diemThuong}</Chu>
               </View>
             ) : null}
             <Icon ten="phai" mau={M.chu3} co={20} />

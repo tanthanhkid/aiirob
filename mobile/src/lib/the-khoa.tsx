@@ -1,9 +1,12 @@
 // #276 một con học nhiều khoá: các mảnh dùng chung cho Trang học, Khóa của <con>, Hồ sơ con — ô chữ tắt (EN/TO…), thanh tiến độ,
 // ô nét đứt «+ Thêm khoá …».
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { chuTat, tiLe, type Khoa } from "@/lib/api";
 import { Chu, M } from "@/lib/ui";
+
+/** Từ bề ngang này (iPad, web rộng) nhãn / nút nằm bên phải tên khoá; hẹp hơn thì xuống dòng phụ để tên không bị cắt ngắn (#290). */
+export const MAN_RONG = 600;
 
 export function ChuTat({ k, dam }: { k: { ma: string; ten: string }; dam?: boolean }) {
   return (
@@ -23,20 +26,23 @@ export function ThanhTienDo({ k, nhan }: { k: Khoa; nhan: string }) {
   );
 }
 
-/** Một dòng khoá: chữ tắt · tên (một dòng, cắt «…» — máy 320 px không đẩy nút rớt dòng) + dòng phụ · thanh tiến độ · phần bên phải (nút / chữ nhỏ). */
-export function DongKhoa({ k, phu, phai, nhan }: { k: Khoa; phu: string; phai?: ReactNode; nhan?: ReactNode }) {
+/** Một dòng khoá: chữ tắt · tên (tối đa 2 dòng, dài hơn mới «…») · dòng phụ · thanh tiến độ · `phai` (nút / chữ nhỏ). Điện thoại: `phai` nằm cùng
+ *  dòng phụ, tên giữ hết bề ngang — hai khoá trùng tiền tố vẫn phân biệt được ở 320 px (#290). */
+export function DongKhoa({ k, phu, phai, khongThanh }: { k: Khoa; phu: string; phai?: ReactNode; khongThanh?: boolean }) {
+  const rong = useWindowDimensions().width >= MAN_RONG;
+  const o = phai ? <View style={{ flexShrink: 0 }}>{phai}</View> : null;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
       <ChuTat k={k} />
       <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
+        <Chu kieu="b" co={16} dong={2}>{k.ten}</Chu>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Chu kieu="b" co={16} dong={1} style={{ flexShrink: 1 }}>{k.ten}</Chu>
-          {nhan}
+          <Chu co={13} mau={M.chu3} style={{ flex: 1, fontVariant: ["tabular-nums"] }}>{phu}</Chu>
+          {rong ? null : o}
         </View>
-        <Chu co={13} mau={M.chu3} style={{ fontVariant: ["tabular-nums"] }}>{phu}</Chu>
-        <ThanhTienDo k={k} nhan={`Tiến độ khoá ${k.ten}`} />
+        {khongThanh ? null : <ThanhTienDo k={k} nhan={`Tiến độ khoá ${k.ten}`} />}
       </View>
-      {phai}
+      {rong ? o : null}
     </View>
   );
 }
