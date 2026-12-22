@@ -113,7 +113,7 @@ TRẢ VỀ DUY NHẤT một JSON:
 - "cho": "rob" nếu "noi" kết bằng một câu hỏi nhỏ mà câu trả lời KHÁC câu trả lời của bài; còn lại là "bai\""""
 
 RIENG_NOI = """- Đây là bài luyện nói {tieng}: mục tiêu là người học tự nói được câu mẫu. Giảng bằng tiếng Việt, chỉ chữ {tieng} cần học thì giữ nguyên. Được nói câu mẫu ra cho người học bắt chước.
-- Nói gần đúng: chỉ ra đúng chữ còn thiếu hoặc nhầm và chữ đó nghĩa là gì, rồi mời nói lại. Câu dài thì cho tập từng cụm. Nghĩa của từng chữ phải đúng riêng chữ đó (Ich komme là «con đến», aus là «từ»); không chắc thì chỉ nói nghĩa cả câu. Chữ viết tắt thì nói chữ đầy đủ (I'm là I am, tức «con là»), đừng gán nghĩa cả câu cho nó. Không chấm phát âm, vì chỉ có chữ máy nghe.
+- Nói gần đúng: chỉ ra đúng chữ còn thiếu hoặc nhầm và chữ đó nghĩa là gì, rồi mời nói lại. "chu_con_thieu" là các chữ máy chủ so ra người học thiếu hoặc nói khác: chỉ nhắc đúng các chữ này, đừng nói thiếu chữ khác. Câu dài thì cho tập từng cụm. Nghĩa của từng chữ phải đúng riêng chữ đó (Ich komme là «con đến», aus là «từ»); không chắc thì chỉ nói nghĩa cả câu. Chữ viết tắt thì nói chữ đầy đủ (I'm là I am, tức «con là»), đừng gán nghĩa cả câu cho nó. Không chấm phát âm, vì chỉ có chữ máy nghe.
 - Hỏi vì sao câu lại nói như thế: giải thích bằng nghĩa của chữ đó trong câu; không chắc thì bảo «tiếng này người ta nói cả cụm như vậy». Không bao giờ bảo cách nói sai hay nói tắt là cũng được.
 - Không phiên âm cách đọc bằng chữ Việt: Rob đọc thành tiếng thì người học nghe được.
 - Không dùng thuật ngữ ngữ pháp (thì quá khứ, mạo từ, động từ); giải thích bằng nghĩa và ví dụ."""
@@ -215,10 +215,10 @@ def he_thong(nc: dict, so_sai: int = 0) -> str:
     return phan_luat(nc, so_sai) + "\n\nBÀI ĐANG HỌC:\n" + "\n".join(bai)
 
 
-def tin_gui(loi: str, lich_su: list[dict], ten: str, hv: str, ket_cham: str, so_sai: int, so_bi: int) -> str:
+def tin_gui(loi: str, lich_su: list[dict], ten: str, hv: str, ket_cham: str, so_sai: int, so_bi: int, thieu: list[str] | None = None) -> str:
     """Phần người dùng gửi L1. `lich_su` = [{vai, noi_dung}] cũ → mới. Tên thật, liên hệ đã che."""
     ls = [{"ai": "rob" if t["vai"] == "rob" else "be", "noi": hoi_thoai.che(t["noi_dung"], ten, hv)} for t in lich_su[-LICH_SU:]]
-    return json.dumps({"lich_su": ls, "loi_be": hoi_thoai.che(loi, ten, hv), "ket_cham": ket_cham, "so_lan_sai": so_sai, "so_lan_bi": so_bi},
+    return json.dumps({"lich_su": ls, "loi_be": hoi_thoai.che(loi, ten, hv), "ket_cham": ket_cham, "so_lan_sai": so_sai, "so_lan_bi": so_bi, **({"chu_con_thieu": thieu} if thieu else {})},
                       ensure_ascii=False)
 
 
@@ -433,15 +433,57 @@ def chia_nhan_sai(noi: str, nc: dict) -> bool:
     return False
 
 
+_TUONG_TUONG = re.compile(r"(?<![\w'])imagine(?![\w'])", re.I)
 _DOI_CHEN = {"together": "cùng nhau", "first": "trước", "then": "rồi", "now": "bây giờ"}
 
 
 def viet_hoa_chen(noi: str, nc: dict, loi: str) -> str:
     """L1 lẫn từ nối tiếng Anh vào lời tiếng Việt («mình thử together nha») ⇒ đổi sang tiếng Việt. Từ có trong bài hay trong lời con thì giữ."""
     co = f"{_chu_bai(nc)} {loi}".lower()
+    if nc["lang"] == "vi" and "imagine" not in co:
+        noi = _TUONG_TUONG.sub(lambda m: "Tưởng tượng" if m[0][0] == "I" else "tưởng tượng", noi)
     if nc["lang"] != "vi" or nc["loai"] != "kien_thuc":     # bài luyện ngoại ngữ: có thể là câu ví dụ ⇒ để cổng `chu_lac` xét
         return noi
     return re.sub(r"(?<![\w'])(?:together|first|then|now)(?![\w'])", lambda m: m[0] if m[0].lower() in co else _DOI_CHEN[m[0].lower()], noi, flags=re.I)
+
+
+_TU = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
+
+
+def thieu_chu(cau: str, loi: str) -> list[str]:
+    """Chữ của câu mẫu mà lời con không có, theo thứ tự trong câu («where is breakfast room» ⇒ ["the"]) — máy chủ so, L1 khỏi đoán."""
+    if _KANA.search(cau):                                  # Nhật / Trung / Hàn không tách chữ bằng dấu cách ⇒ không so
+        return []
+    co = [x.lower() for x in _TU.findall(loi.replace("’", "'"))]
+    ra = []
+    for x in _TU.findall(cau.replace("’", "'")):
+        if x.lower() in co:
+            co.remove(x.lower())
+        else:
+            ra.append(x)
+    return ra
+
+
+def bao_thieu_sai(noi: str, nc: dict, loi: str) -> bool:
+    """Lời Rob bảo con thiếu một chữ mà con đã nói («thiếu chữ the với chữ breakfast»)."""
+    thieu = {x.lower() for x in thieu_chu(nc["cau"], loi)}
+    mau = {x.lower() for x in _TU.findall(nc["cau"])}
+    for ve in re.findall(r"thiếu ([^.!?]*)", noi, re.I):
+        if any(x.lower() in mau - thieu for x in re.findall(r"(?:^|(?:với|và) )(?:mỗi |có )?chữ '?([A-Za-z']+[A-Za-z])", ve)):
+            return True
+    return False
+
+
+def bo_bia_nghia(noi: str, nc: dict, loi: str) -> str:
+    """Máy nghe nhầm («thao eo là cái chi» = towel) mà L1 giảng luôn nghĩa của tiếng nghe nhầm ⇒ bỏ câu đó, giữ phần kéo về câu mẫu."""
+    m = re.match(r"\s*(.{2,30}?) (?:nghĩa )?là (?:cái )?(?:gì|chi|di|sao|răng)(?!\w)", loi, re.I)
+    c = ca_tinh.chuan
+    if not m or f" {c(m[1])} " in f" {c(_chu_bai(nc))} ":
+        return noi
+    con = " ".join(x for x in re.split(r"(?<=[.!?])\s+", noi) if not re.match(rf"(?:à,? |ừ,? )?{re.escape(m[1])} (?:nghĩa )?(?:là|có nghĩa)(?!\w)", x, re.I))
+    if con != noi and len(con) < 40:
+        raise hoi_thoai._SaiDang("người học đọc câu mẫu nhưng máy nghe nhầm chữ: giảng nghĩa câu mẫu, đừng giảng nghĩa chữ nghe nhầm")
+    return con
 
 
 def cong_qua(noi: str, nc: dict) -> bool:
@@ -490,6 +532,10 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
     if phep_tinh_sai(noi) or meo_sai(noi, nc) or chia_nhan_sai(noi, nc) or cong_qua(noi, nc):
         raise hoi_thoai._SaiDang("tính sai: kiểm lại phép tính, không chắc thì đừng nêu kết quả")
     noi = viet_hoa_chen(noi, nc, loi)
+    if nc["loai"] == "noi":
+        noi = bo_bia_nghia(noi, nc, loi)
+        if ket_cham == "gan_dung" and bao_thieu_sai(noi, nc, loi):
+            raise hoi_thoai._SaiDang(f"báo sai chữ còn thiếu; chữ người học thiếu là: {', '.join(thieu_chu(nc['cau'], loi)) or 'không có'}")
     lac = chu_lac(noi, nc, loi)
     if lac:
         raise hoi_thoai._SaiDang(f"chen chữ tiếng khác không có trong bài: {lac}")
@@ -549,7 +595,7 @@ def hoi(nc: dict, loi: str, lich_su: list[dict], ten: str = "", ket_cham: str = 
     if nguy_hiem(loi):
         return {"loai": "can_nguoi_lon", "noi": loi_nguoi_lon(nc["xh"]), "cho": "bai"}
     he = he_thong(nc, so_sai)
-    tin = tin_gui(loi, lich_su, ten, nc["xh"]["hoc_vien"], ket_cham, so_sai, so_bi)
+    tin = tin_gui(loi, lich_su, ten, nc["xh"]["hoc_vien"], ket_cham, so_sai, so_bi, thieu_chu(nc["cau"], hoi_thoai.che(loi, ten, nc["xh"]["hoc_vien"])) if ket_cham == "gan_dung" and nc["loai"] == "noi" else None)
     het, lan = time.monotonic() + HAN_CA_HAI, 0
     while True:
         lan += 1

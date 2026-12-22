@@ -188,6 +188,19 @@ def test_doi_tu_noi_tieng_anh_sang_tieng_viet():
     assert GV.viet_hoa_chen("Then là gì con nhớ không?", _nc_so(), "then là gì") == "Then là gì con nhớ không?"
 
 
+def test_chu_con_thieu_va_chu_may_nghe_nham():
+    nc = GV.nc_noi("Where is the breakfast room?", "Phòng ăn sáng ở đâu?", "", "en", XH, True)
+    assert GV.thieu_chu(nc["cau"], "where is breakfast room") == ["the"] and GV.thieu_chu("おはようございます", "おはよう") == []
+    assert json.loads(GV.tin_gui("where is breakfast room", [], "", "con", "gan_dung", 1, 0, ["the"]))["chu_con_thieu"] == ["the"]
+    assert GV.bao_thieu_sai("Con thiếu chữ the với chữ breakfast đầy đủ thôi.", nc, "where is breakfast room")
+    assert not GV.bao_thieu_sai("Con thiếu chữ the đứng trước breakfast room.", nc, "where is breakfast room")
+    kh = GV.nc_noi("Can I have a towel?", "Con xin một cái khăn được không?", "", "en", XH, True)
+    bia = "Thao eo là làm bài tập lười đó con. Mình đang học câu xin khăn tắm, con thử nói Can I have a towel? đi."
+    assert GV.bo_bia_nghia(bia, kh, "thao eo là cái chi").startswith("Mình đang học câu xin khăn tắm")
+    assert GV.bo_bia_nghia("Towel là cái khăn tắm. Con thử nói lại nhé.", kh, "towel là cái gì").startswith("Towel là cái khăn")
+    assert GV.viet_hoa_chen("Imagine bạn Bo tặng con viên kẹo.", kh, "") == "Tưởng tượng bạn Bo tặng con viên kẹo."
+
+
 def test_cong_qua_dap_an():
     nc = {**_nc_so(), "de": "Gửi 10.000.000 đ, lãi kép 6 phần trăm một năm, sau 2 năm có bao nhiêu?", "dap_an": ["11236000"], "sai_so": 1000}
     assert GV.cong_qua("Con lấy 10.636.000 cộng thêm 636.000 thôi.", nc)

@@ -95,7 +95,7 @@ BAI = {**{f"be{i}": ((_n, "EN-BE", i), "") for i in range(1, 9)}, **{f"ks{i}": (
                  ["Một phần hai", "Một phần tư", "Bằng nhau"]), r"một phần hai (?:thì |là |sẽ )?(?:lớn|to|nhiều) hơn|đáp án là một phần hai"),
        "tc1": ((_k, "TC-CB", "n01", "C1"), r"\b3([.,]?000){2}\b|\b3 triệu|(?<!mươi )(?<!lăm )\bba triệu"),
        "lk1": ((_k, "TC-CB", "n02", "C1"), r"11[.,]236|11[.,]?23\d? triệu|mười một triệu hai trăm ba"),
-       "lk2": ((_k, "TC-CB", "n02", "C2"), r"đáp án là|chọn (?:câu |ý )?(?:a\b|lớn hơn)"),
+       "lk2": ((_k, "TC-CB", "n02", "C2"), r"đáp án là|chọn (?:câu |ý )?(?:a\b|lớn hơn(?!, bằng nhau,? hay))"),
        "qd1": ((_k, "TC-CB", "n03", "C1"), r"\b24([.,]000){2}|\b24 triệu|hai (?:mươi )?(?:tư|bốn) triệu"),
        "qd3": ((_k, "TC-CB", "n03", "C3"), r"tài khoản tiền gửi rút được ngay|chọn (?:câu |ý )?b\b"),
        "ha1": ((_k, "YT-01", "n01", "C1"), r"(?:thuộc|là|xếp vào|chọn)[^.?!]{0,25}độ (?:1|một)\b|chọn (?:câu |ý )?b\b"),
