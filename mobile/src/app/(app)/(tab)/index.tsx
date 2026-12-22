@@ -3,10 +3,8 @@ import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { goi, tenGoiCua, tienDo, tiLe, truoc, type Con } from "@/lib/api";
 import { usePhien } from "@/lib/phien";
+import { chonKhoa, mauCon, vaoHoc } from "@/lib/the-con";
 import { Avt, Canh, Chu, DangTai, Icon, LoiThuLai, M, Man, Nhan, Nut, The, useTai } from "@/lib/ui";
-
-const MAU = [M.chinh, M.coral, M.teal, M.troi, M.vang, M.chinhSang];
-export const mauCon = (i: number) => MAU[i % MAU.length];
 
 /** Câu Rob nói ở đầu trang: con nào chưa chọn khoá, con nào đang học. */
 function loiChao(con: Con[]) {
@@ -65,14 +63,14 @@ export default function CacCon() {
             {h ? (
               <View style={{ flexDirection: "row", gap: 8 }}>
                 <View style={{ flex: 1 }}>
-                  <Nut gon chu="Học ngay" nhanDoc={`${c.ten} học ngay`} ic="sach" bam={() => router.push(`/tre/${c.id}/hoc?khoa=${encodeURIComponent(h.ma)}`)} />
+                  <Nut gon chu="Học ngay" nhanDoc={`${c.ten} học ngay`} ic="sach" bam={() => vaoHoc(c)} />
                 </View>
                 <View style={{ flexShrink: 0 }}>
                   <Nut gon loai="vienTim" chu="Khoá" ic="cong" nhanDoc={`Thêm khoá cho ${c.ten}`} bam={() => router.push(`/tre/${c.id}/khoa`)} />
                 </View>
               </View>
             ) : (
-              <Nut loai="vien" chu={c.khoa.length ? `Chọn khoá cho ${c.ten}` : `Nhập mã lớp cho ${c.ten}`} bam={() => router.push(c.khoa.length ? `/tre/${c.id}/khoa` : `/tre/${c.id}`)} />
+              <Nut loai="vien" chu={c.khoa.length ? `Chọn khoá cho ${c.ten}` : `Nhập mã lớp cho ${c.ten}`} bam={() => chonKhoa(c)} />
             )}
           </The>
         );

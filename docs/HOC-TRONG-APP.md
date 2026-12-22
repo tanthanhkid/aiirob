@@ -5,7 +5,7 @@ ChatGPT/MCP vẫn giữ nhưng thành phụ; trọng tâm là học trong app."*
 
 ## Luồng
 
-Phụ huynh mở app → tab **Học** ("Hôm nay ai học?") hoặc nút **«Na học ngay»** trên thẻ con → trang học `tre/[id]/hoc` → con
+Phụ huynh mở app → tab **Học** ("Chọn hồ sơ của con để học") hoặc nút **«Na học ngay»** trên thẻ con → trang học `tre/[id]/hoc` → con
 làm bài, gặp khó thì **Hỏi Rob** (`tre/[id]/gia-su`). Chưa chọn khoá thì trang học mời chọn khoá; gói hết hạn thì mời xem gói
 (tiến độ giữ nguyên). Học cùng ChatGPT/Claude còn ở Cài đặt và mục gập "Học cùng ChatGPT/Claude" trong hồ sơ con.
 

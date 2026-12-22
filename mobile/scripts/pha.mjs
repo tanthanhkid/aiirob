@@ -146,6 +146,7 @@ if (process.argv.includes("--giao-dien")) {
     M("Các con trống", "/", "Thêm con", { kb: { "GET gia-dinh": { con: [] } } }),
     M("Học (chọn con)", "/hoc", "Bảo Anh"),
     M("Cài đặt", "/cai-dat", "Xoá tài khoản"),
+    M("Hồ sơ các con", "/ho-so-cac-con", "Thêm con mới"),
     M("Hồ sơ con", "/tre/c1", "Bảo Anh"),
     M("Hồ sơ con (AiiGrow chưa liên kết)", "/tre/c1", "Dán mã liên kết"),
     M("Hồ sơ con (AiiGrow đã liên kết)", "/tre/c1", MA_AIIGROW, { kb: { "GET con/c1/aiigrow": { ma: MA_AIIGROW } } }),
@@ -208,11 +209,14 @@ await kichBan("Lần đầu dùng: con chưa chọn khoá / chưa có khoá / ch
     { ...con0(), id: "c3", ten: "Su", lanCuoi: null },
   ] };
   await di("/hoc");
-  xet(await doi("Chọn khoá để bắt đầu học"), "Học: con chưa chọn khoá → mời chọn khoá");
-  xet(await doi("Nhập mã lớp để có khoá học"), "Học: con chưa có khoá → mời nhập mã lớp");
-  xet(await doi("Chạm để học buổi đầu"), "Học: con chưa học buổi nào → mời học buổi đầu");
+  xet(await doi("Chọn hồ sơ của con để học") && await doi("Khoá đang học") && await doi("Chưa chọn khoá"), "Học: thẻ từng con có nhãn «Khoá đang học» (#281)");
+  xet(await doi("Chọn khoá"), "Học: con chưa chọn khoá → nút Chọn khoá");
+  xet(await doi("Nhập mã lớp"), "Học: con chưa có khoá → nút Nhập mã lớp");
+  xet(await doi("Học ngay"), "Học: con có khoá → nút Học ngay");
+  await di("/ho-so-cac-con");
+  xet(await doi("Chưa chọn khoá học") && await doi("Chọn khoá để con bắt đầu học") && await doi("120 điểm thưởng") && await doi("Thêm con mới"), "Hồ sơ các con (#283): thẻ từng con + Thêm con mới");
   await di("/");
-  xet(await doi("Chọn khoá cho Na") && await doi("Nhập mã lớp cho Bin") && await doi("Học ngay"), "Gia đình: mỗi con một bước tiếp");
+  xet(await doi("Chọn khoá cho Na") && await doi("Nhập mã lớp cho Bin") && await doi("Học ngay") && await doi("Khoá"), "Gia đình: mỗi con một bước tiếp, con có khoá thêm nút «＋ Khoá» (#279)");
 });
 
 await kichBan("Mất mạng giữa luồng", async () => {

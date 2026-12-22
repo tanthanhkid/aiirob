@@ -113,7 +113,8 @@ Google/Facebook qua `/dang-nhap/{nha}?ve=app` + PKCE). Scheme `aiirob`, bundle/p
 |---|---|---|
 | Chào, đăng nhập, đăng ký, nhập mã | `(khach)/*` | `dang-nhap`, `dang-ky/gui-ma`, `dang-ky/xac-nhan`, `oauth/doi` |
 | Các con (tab) | `/` | `gia-dinh` — thẻ mỗi con: khoá đang học, ngày x/y, điểm thưởng, CTA chính «… học ngay» |
-| Học (tab) | `/hoc` | `gia-dinh` — "Hôm nay ai học?": chạm tên con → trang học |
+| Học (tab) | `/hoc` | `gia-dinh` — mỗi con một thẻ «Khoá đang học» + «Học ngay» (khoá học gần nhất) / «Chọn khoá»; chạm tên con → hồ sơ con (#281) |
+| Hồ sơ các con | `/ho-so-cac-con` | `gia-dinh` — mở từ Cài đặt: điểm thưởng, khoá, tiến độ từng con, «Thêm con mới» (#283) |
 | Trang học | `/tre/:id/hoc` | `con/:id/hoc`, `con/:id/hoc/tra-loi` — bài nói / kiến thức / gói, mascot theo trạng thái, điểm thưởng |
 | Hỏi Rob | `/tre/:id/gia-su` | `con/:id/hoc/hoi` (GET lịch sử, POST hỏi) |
 | Học cùng ChatGPT/Claude (phụ) | `/ket-noi` | `toi` — mở từ Cài đặt / hồ sơ con; các bước ChatGPT/Claude cùng câu chữ `trang_onboard.CONG_CU` |
