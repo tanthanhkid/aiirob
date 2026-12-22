@@ -115,6 +115,11 @@ export type Con = {
 export function dangHocCua(c: Con): KhoaDangHoc[] {
   return c.dangHoc ?? (c.hien ? [{ ...c.hien, diem: 0, buoi: null }] : []);
 }
+/** #291 `diemThuong` của con có gồm điểm khoá khác không (đang học ≥ 2 khoá, hoặc còn điểm của khoá đã ngừng) ⇒ phải ghi rõ là «Tổng». */
+export function laDiemTong(c: Con) {
+  const dang = c.dangHoc ?? [];
+  return dang.length > 1 || (dang.length === 1 && dang[0].diem !== (c.diemThuong ?? 0));
+}
 /** Chữ tắt của khoá trên thẻ (EN, TO, TV…): phần đầu mã khoá, không có thì chữ đầu tên. */
 export function chuTat(k: { ma: string; ten: string }) {
   const p = k.ma.split(/[-_ ]/)[0].replace(/[^0-9A-Za-z]/g, "").slice(0, 3).toUpperCase();
@@ -165,7 +170,7 @@ export type KhoaHoc = { ma: string; ten: string; loai: Buoc["loai"]; ngay: numbe
 export type LuotGiaSu = { luotCon: number; luotThang: number; lamMoi?: string; premium: boolean; giaLap: boolean };
 export type Hoc = {
   con: { id: string; ten: string }; khoa: KhoaHoc | null; buoc: Buoc | null; xongKhoa: boolean; hetHan: boolean; hetHanLuc?: string | null;
-  diemThuong: number; giaSu: LuotGiaSu;
+  /** Tổng điểm thưởng của con (mọi khoá). */ diemThuong: number; /** #291 điểm của khoá đang học; máy chủ cũ không gửi. */ diemKhoa?: number | null; giaSu: LuotGiaSu;
   /** Khoá có phần nói chuyện với Rob (#246) — máy chủ cũ không gửi ⇒ không hiện nút. */
   noiChuyen?: boolean;
   /** #249: buổi nói chuyện hiện tại cho trang học (chỉ đọc; mục đã xong có `xong`). null khi xong khoá. */
@@ -200,7 +205,7 @@ export type BuoiNoi = BuoiNoiTom & {
 export type KetQua = {
   dung: boolean; diem: number; ganDung: boolean; goiY: string | null; moiNoiLai: string | null; khen: string | null;
   giaiThich: string | null; xongBuoi: boolean; xongKhoa: boolean; ket: string | null; boQuaDuoc: boolean;
-  diemThuong: { cong: number; tong: number }; nutKe: Buoc | null; khoa: KhoaHoc | null;
+  diemThuong: { cong: number; tong: number; khoa?: number }; nutKe: Buoc | null; khoa: KhoaHoc | null;
 };
 export type TinGiaSu = { vai: "con" | "rob"; noiDung: string; luc: string; giaLap: boolean };
 export type TraLoiGiaSu = LuotGiaSu & { traLoi: string; tin: TinGiaSu[] };

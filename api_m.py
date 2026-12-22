@@ -346,7 +346,9 @@ def _hoc(ai: dict, id_: str) -> dict:
             khoa, buoc, xong = hoc_app.buoc_cho_app(con, k) if k else (None, None, False)
             muc_tieu = hoc_app.muc_tieu_cho_app(con, k) if k else None
         return {"con": {"id": con["id"], "ten": con["ten"]}, "khoa": khoa, "buoc": buoc, "xongKhoa": xong, "hetHan": het, "hetHanLuc": het_luc,
-                "diemThuong": hoc_app.diem_thuong(id_), "giaSu": gia_su.trang_thai(ai["hv"], id_),
+                "diemThuong": hoc_app.diem_thuong(id_),                             # tổng của con (mọi khoá)
+                "diemKhoa": hoc_app.diem_khoa(id_).get(k[0]["ma"], 0) if k else None,   # #291: điểm của khoá đang học
+                "giaSu": gia_su.trang_thai(ai["hv"], id_),
                 "mucTieuBuoi": muc_tieu,                                          # #245: chế độ nói chuyện với Rob
                 "noiChuyen": bool(k) and noi_chuyen.ho_tro(k),                      # #246: khoá có phần nói chuyện rảnh tay
                 **(noi_chuyen.cho_trang_hoc(con, k) if k else {})}                 # #249: buổi hiện tại cho trang học + Xong buổi chưa xem

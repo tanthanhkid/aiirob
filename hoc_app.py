@@ -63,10 +63,37 @@ def diem_thuong(hv: str) -> int:
     return int(_doc_json(_p_diem(hv)).get("tong") or 0)
 
 
+def _theo_khoa(d: dict) -> dict[str, int]:
+    """Điểm từng khoá từ bản ghi điểm `d`. Điểm có từ trước #275 chưa chia khoá (tổng > cộng các khoá) thì chia lại theo `gan_day` (mỗi mục có
+    «<mã khoá>:…»); phần cũ hơn `gan_day` giữ được thì tính cho khoá của mục cũ nhất còn thấy. Không đổi `tong` (#291: chỉ là số hiển thị)."""
+    tk = {k: int(v or 0) for k, v in d["theo_khoa"].items() if isinstance(k, str)} if isinstance(d.get("theo_khoa"), dict) else {}
+    thieu = int(d.get("tong") or 0) - sum(tk.values())
+    if thieu <= 0:
+        return tk
+    thay: dict[str, int] = {}                        # điểm từng khoá thấy trong `gan_day`, theo thứ tự cũ → mới
+    for g in d.get("gan_day") or []:
+        ma, co, _ = str(g.get("ly_do") or "").partition(":")
+        if ma and co:
+            thay[ma] = thay.get(ma, 0) + int(g.get("so") or 0)
+    cu_nhat = next(iter(thay), None)
+    for ma, so in thay.items():
+        them = min(thieu, max(0, so - tk.get(ma, 0)))
+        if them:
+            tk[ma] = tk.get(ma, 0) + them
+            thieu -= them
+    if thieu and cu_nhat:
+        tk[cu_nhat] = tk.get(cu_nhat, 0) + thieu
+    return tk
+
+
 def diem_khoa(hv: str) -> dict[str, int]:
-    """#275: điểm thưởng con đã nhận theo từng khoá (`theo_khoa`, chỉ đếm từ #275). Tổng và trần lượt vẫn theo CON."""
-    d = _doc_json(_p_diem(hv)).get("theo_khoa")
-    return {k: int(v or 0) for k, v in d.items() if isinstance(k, str)} if isinstance(d, dict) else {}
+    """#275: điểm thưởng con đã nhận theo từng khoá. Tổng và trần lượt vẫn theo CON."""
+    return _theo_khoa(_doc_json(_p_diem(hv)))
+
+
+def _diem_tra(hv: str, ma: str, cong: int, tong: int) -> dict:
+    """`diemThuong` trong kết quả trả lời: vừa cộng, tổng của con, điểm của khoá đang học (#291)."""
+    return {"cong": cong, "tong": tong, "khoa": diem_khoa(hv).get(ma, 0)}
 
 
 def cong_diem(hv: str, so: int, ly_do: str) -> int:
@@ -75,9 +102,9 @@ def cong_diem(hv: str, so: int, ly_do: str) -> int:
     tong = int(d.get("tong") or 0)
     if so <= 0:
         return tong
+    tk = _theo_khoa(d)                               # chốt phần điểm cũ chưa chia khoá TRƯỚC khi `gan_day` trôi mất
     tong += so
     gan = (d.get("gan_day") or []) + [{"luc": kho.bay_gio(), "so": so, "ly_do": ly_do}]
-    tk = d.get("theo_khoa") if isinstance(d.get("theo_khoa"), dict) else {}
     ma = ly_do.split(":", 1)[0] if ":" in ly_do else ""
     if ma:
         tk[ma] = int(tk.get(ma) or 0) + so
@@ -329,7 +356,7 @@ def _tra_loi_noi(con, sp, gt, ban, b_td, node_id: str, tra_loi: str, bo_qua: boo
             "khen": (_dien(_mot(x.get("khen")), loi_day.ten_goi(con.get("ten") or "")) or loi_day.khen(x, i, xh)) if dung else None,
             "giaiThich": None,
             "xongBuoi": het_buoi, "xongKhoa": xong, "ket": (gb.get("ket") or "") if het_buoi else None,
-            "diemThuong": {"cong": diem, "tong": tong}, "boQuaDuoc": (not dung) and sai_truoc + 1 >= 2}
+            "diemThuong": _diem_tra(hv, ma, diem, tong), "boQuaDuoc": (not dung) and sai_truoc + 1 >= 2}
 
 
 # ---------------------------------------------------------------- khoá kiến thức
@@ -402,7 +429,7 @@ def _tra_loi_kt(con, sp, gt, ban, td, node_id: str, dk_id: str, tra_loi, khoa: s
     return {"dung": kq.dung, "diem": kq.diem, "ganDung": False, "goiY": goi_y, "moiNoiLai": None,
             "khen": KHEN_KT[(len(da_dat_truoc) + b["i"]) % len(KHEN_KT)] if kq.dung else None,
             "giaiThich": kq.phan_hoi, "xongBuoi": xong_phan, "xongKhoa": kq.hanh_dong == "xong_khoa",
-            "ket": None, "diemThuong": {"cong": diem, "tong": tong}, "boQuaDuoc": False}
+            "ket": None, "diemThuong": _diem_tra(hv, sp["ma"], diem, tong), "boQuaDuoc": False}
 
 
 # ---------------------------------------------------------------- gói giáo trình (học bằng trò chuyện)
@@ -450,7 +477,7 @@ def _xong_goi(con: dict, sp: dict, td: dict, node_id: str) -> dict:
     tong = cong_diem(hv, diem, f"{sp['ma']}:{b['nodeId']}") if diem else diem_thuong(hv)
     return {"dung": True, "diem": 1.0, "ganDung": False, "goiY": None, "moiNoiLai": None, "khen": "Xong buổi rồi, giỏi quá!",
             "giaiThich": None, "xongBuoi": True, "xongKhoa": bool(moi.get("xong")), "ket": None,
-            "diemThuong": {"cong": diem, "tong": tong}, "boQuaDuoc": False}
+            "diemThuong": _diem_tra(hv, sp["ma"], diem, tong), "boQuaDuoc": False}
 
 
 # ---------------------------------------------------------------- mặt tiền cho api_m

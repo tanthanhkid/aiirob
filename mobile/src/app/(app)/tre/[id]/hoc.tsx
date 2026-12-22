@@ -5,11 +5,11 @@
 // #276 một con học nhiều khoá: `?khoa=<mã>` học đúng khoá đó; không có `khoa` mà con đang học ≥ 2 khoá ⇒ Trang học «hôm nay học khoá nào?»
 // (Bàn ph-trang-hoc). Khoá của màn được nhớ ở `datKhoaHoc` ⇒ các màn con (nói chuyện, xong buổi, hỏi Rob, đọc to) tự gửi đúng khoá.
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { dangHocCua, datKhoaHoc, goi, quenKhoaHoc, goiTho, LoiApi, tienDo, type Buoc, type BuocKienThuc, type BuocNoi, type Con, type Hoc, type HoiThoaiAi, type KetQua, type KhoaDangHoc, type NoiChuyenBuoi } from "@/lib/api";
-import { ChuTat, NhanMoi, OThem, ThanhTienDo } from "@/lib/the-khoa";
+import { ChuTat, MAN_RONG, NhanMoi, OThem, ThanhTienDo } from "@/lib/the-khoa";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { docNgay, dungDoc, NutNghe, NutNoi, NutTuDoc, ngonNguCua, useGiongBat } from "@/lib/giong";
 import { TroChuyen } from "@/lib/tro-chuyen";
@@ -46,24 +46,34 @@ function TrangHoc({ id }: { id: string }) {
 }
 
 function TheKhoaHoc({ k, thu, gan, ten, bam }: { k: KhoaDangHoc; thu: number; gan: boolean; ten: string; bam: () => void }) {
+  const rong = useWindowDimensions().width >= MAN_RONG;
   const b = k.buoi;
   const dong1 = b ? `Buổi ${b.so}/${b.tong}${b.chuDe ? ` · ${b.chuDe}` : ""}` : tienDo(k);
   const [nhoTren, toDuoi] = !k.daHoc ? ["Chưa học buổi nào", `Bắt đầu ${b ? "buổi 1" : "khoá này"}`]
     : b ? [`Buổi ${b.so} · con sẽ nói được`, b.cauMau || b.chuDe || `Buổi ${b.so}`]
     : k.xong ? ["Đã học xong khoá", "Ôn lại khi muốn"] : ["Đang học", tienDo(k)];
+  const nhan = (
+    <View style={{ flexShrink: 0 }}>
+      {k.daHoc ? (
+        <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: M.okSoft }}>
+          <Chu kieu="sb" co={12} mau={M.ok} style={{ fontVariant: ["tabular-nums"] }}>{k.diem} điểm</Chu>
+        </View>
+      ) : <NhanMoi />}
+    </View>
+  );
+  // #290 điện thoại: điểm / «Mới thêm» nằm ở dòng phụ, tên khoá giữ hết bề ngang (tối đa 2 dòng); màn rộng: ở góc phải như cũ
   return (
     <The thu={thu} style={{ paddingVertical: 16, gap: 12, borderColor: gan ? M.chinh : M.vien, borderWidth: gan ? 2 : 1 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <ChuTat k={k} dam={gan} />
         <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-          <Chu kieu="b" co={16} dong={1}>{k.ten}</Chu>
-          <Chu co={13} mau={M.chu3} dong={1} style={{ fontVariant: ["tabular-nums"] }}>{dong1}</Chu>
-        </View>
-        {k.daHoc ? (
-          <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: M.okSoft }}>
-            <Chu kieu="sb" co={12} mau={M.ok} style={{ fontVariant: ["tabular-nums"] }}>{k.diem} điểm</Chu>
+          <Chu kieu="b" co={16} dong={2}>{k.ten}</Chu>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Chu co={13} mau={M.chu3} dong={1} style={{ flex: 1, fontVariant: ["tabular-nums"] }}>{dong1}</Chu>
+            {rong ? null : nhan}
           </View>
-        ) : <NhanMoi />}
+        </View>
+        {rong ? nhan : null}
       </View>
       <ThanhTienDo k={k} nhan={`Tiến độ khoá ${k.ten}`} />
       <View style={{ height: 1, backgroundColor: M.vien }} />
@@ -174,7 +184,7 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
   const gui = (body: Record<string, unknown>) => lam(async () => {
     const r = await goi<KetQua>(`con/${id}/hoc/tra-loi`, { nodeId: buoc?.nodeId, ...body });
     setKq(r);
-    setD((x) => (x ? { ...x, diemThuong: r.diemThuong.tong } : x));
+    setD((x) => (x ? { ...x, diemThuong: r.diemThuong.tong, diemKhoa: r.diemThuong.khoa ?? x.diemKhoa } : x));
     if (r.dung) void khiVui();
     if (r.dung && coGiong && d) tuDoc(d.con.id, "phan_hoi");     // Rob đọc lời khen (máy chủ nhớ câu vừa trả)
     if (r.nutKe && cung(r.nutKe, buoc) && !r.xongBuoi) {
@@ -243,11 +253,12 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
 
   // ---------------------------------------------------------------- #249 trang học theo buổi (nói chuyện với Rob)
   if (d.noiChuyen && d.noiChuyenBuoi && buoc?.loai === "noi" && !cachCu && !kq && !ke && !d.xongKhoa) {
-    return <TrangBuoi id={id} ten={d.khoa.ten} diem={d.diemThuong} nb={d.noiChuyenBuoi} tai={tai} dangTai={dangTai} tieu={tieu}
+    return <TrangBuoi id={id} ten={d.khoa.ten} diem={d.diemKhoa ?? d.diemThuong} nb={d.noiChuyenBuoi} tai={tai} dangTai={dangTai} tieu={tieu}
       cachCu={() => { dungDoc(); setCachCu(true); }} />;
   }
 
   const hoiRob = () => router.push(`/tre/${id}/gia-su`);
+  const diem = d.diemKhoa ?? d.diemThuong;            // #291: màn học một khoá hiện điểm của khoá đó; máy chủ cũ chỉ có tổng
   const laAi = !ke && !!ht && !luyenMau && !d.xongKhoa;
   const laNoi = !ke && buoc?.loai === "noi" && !laAi;
   const pt = buoc ? Math.min(1, (buoc.viTri + (ke ? 1 : 0)) / Math.max(1, buoc.tong)) : 1;
@@ -330,7 +341,7 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
             </Chu>
           </View>
           <NutTuDoc />
-          <DiemThuong tong={d.diemThuong} cong={kq?.diemThuong.cong ?? 0} lan={kq} />
+          <DiemThuong tong={diem} cong={kq?.diemThuong.cong ?? 0} lan={kq} />
         </View>
         <View style={{ height: 8, borderRadius: 4, backgroundColor: M.chinhSoft, overflow: "hidden" }} accessibilityRole="progressbar"
           accessibilityValue={{ min: 0, max: 100, now: Math.round(pt * 100) }}>
@@ -377,7 +388,7 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
           </The>
         ) : null}
         {d.xongKhoa && !ke ? (
-          <Canh giua canh="canh-diem" tuThe="sao" tieu="Xong khoá!" loi={`${d.con.ten} đã học hết «${d.khoa.ten}» và có ${d.diemThuong} điểm thưởng.`}>
+          <Canh giua canh="canh-diem" tuThe="sao" tieu="Xong khoá!" loi={`${d.con.ten} đã học hết «${d.khoa.ten}» và có ${diem} điểm${d.diemKhoa != null ? " ở khoá này" : " thưởng"}.${diem < d.diemThuong ? ` Tổng các khoá: ${d.diemThuong} điểm.` : ""}`}>
             <Nut loai="vien" chu="Chọn khoá khác" bam={() => router.push(`/tre/${id}/khoa`)} />
           </Canh>
         ) : null}

@@ -219,3 +219,47 @@ def test_khoa_gan_nhat_bi_go_quyen_roi_ve_khoa_khac_da_hoc(ung_dung, monkeypatch
         goc = mcp_hoc.ds_bai
         monkeypatch.setattr(mcp_hoc, "ds_bai", lambda hv, *a, **k: [d for d in goc(hv, *a, **k) if d["ma"] != "EN-KS"])
         assert c.get(f"/api/m/con/{na}/hoc", headers=_h(tok)).json()["khoa"]["ma"] == "EN-T"
+
+
+# ---------------------------------------------------------------- #291: điểm của khoá đang học / tổng
+
+def test_diem_khoa_o_man_hoc_va_ket_qua_tra_loi(ung_dung):
+    import hoc_app
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        na, bin_ = _con(c, tok), _con(c, tok, "Bin")
+        _them(c, tok, na, "EN-T")
+        _them(c, tok, na, "EN-KS", chiThem=True)
+        _them(c, tok, bin_, "EN-T")
+        hoc_app.cong_diem(na, 150, "EN-T:x")
+        hoc_app.cong_diem(na, 10, "EN-KS:x")
+        u = f"/api/m/con/{na}/hoc"
+        ks = c.get(f"{u}?khoa=EN-KS", headers=_h(tok)).json()
+        j = c.get(f"{u}?khoa=EN-T", headers=_h(tok)).json()
+        assert (j["diemKhoa"], ks["diemKhoa"], j["diemThuong"]) == (150, 10, 160)
+        r = c.post(f"{u}/tra-loi?khoa=EN-T", json={"nodeId": j["buoc"]["nodeId"], "traLoi": j["buoc"]["mauCau"]}, headers=_h(tok)).json()
+        assert r["diemThuong"] == {"cong": 10, "tong": 170, "khoa": 160}
+        t = _the(c, tok, na)
+        assert {k["ma"]: k["diem"] for k in t["dangHoc"]} == {"EN-T": 160, "EN-KS": 10} and t["diemThuong"] == 170
+        assert c.get(f"/api/m/con/{bin_}/hoc", headers=_h(tok)).json()["diemKhoa"] == 0            # điểm con này không lẫn con kia
+        c.post(f"/api/m/con/{na}/khoa/ngung", json={"ma": "EN-KS"}, headers=_h(tok))
+        _them(c, tok, na, "EN-KS", chiThem=True)
+        assert next(k["diem"] for k in _the(c, tok, na)["dangHoc"] if k["ma"] == "EN-KS") == 10
+
+
+def test_diem_cu_truoc_275_duoc_chia_ve_khoa_tong_khong_doi(ung_dung):
+    """Con học một khoá từ trước #275 (chưa có `theo_khoa`): điểm khoá = tổng; thêm khoá mới thì phần cũ không nhảy sang khoá mới."""
+    import hoc_app
+    p = hoc_app._p_diem("be-cu")
+    gan = [{"luc": "", "so": 10, "ly_do": "EN-T:n01"}] * hoc_app.GAN_DAY
+    kho._ghi_json(p, {"tong": 500, "gan_day": gan})
+    assert hoc_app.diem_khoa("be-cu") == {"EN-T": 500}
+    for i in range(hoc_app.GAN_DAY + 5):                                   # đủ để `gan_day` chỉ còn mục của khoá mới
+        assert hoc_app.cong_diem("be-cu", 10, f"EN-KS:{i}") == 510 + 10 * i
+    assert hoc_app.diem_khoa("be-cu") == {"EN-T": 500, "EN-KS": 10 * (hoc_app.GAN_DAY + 5)}
+    # bản ghi của #275: `theo_khoa` chỉ đếm từ đó, điểm cũ còn thấy trong `gan_day`
+    kho._ghi_json(p, {"tong": 60, "gan_day": [{"so": 40, "ly_do": "EN-T:a"}, {"so": 10, "ly_do": "EN-KS:a"}, {"so": 10, "ly_do": "EN-T:b"}],
+                      "theo_khoa": {"EN-KS": 10, "EN-T": 10}})
+    assert hoc_app.diem_khoa("be-cu") == {"EN-KS": 10, "EN-T": 50}
+    kho._ghi_json(p, {"tong": 30, "gan_day": []})                          # không biết khoá nào ⇒ không đoán
+    assert hoc_app.diem_khoa("be-cu") == {} and hoc_app.diem_thuong("be-cu") == 30
