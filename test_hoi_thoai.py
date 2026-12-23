@@ -38,6 +38,7 @@ def _env(monkeypatch):
     def cam(*a, **k):
         raise AssertionError("test không được gọi mạng thật")
     monkeypatch.setattr(H.httpx, "post", cam)
+    monkeypatch.setattr(H, "_gui", cam)
     monkeypatch.setattr(ai_danh_gia, "la_premium", lambda hv: True)
 
 
@@ -45,7 +46,7 @@ def _l1(monkeypatch, *tra):
     """Mỗi lần gọi lấy một phần tử (hết thì lặp phần tử cuối); Exception thì ném."""
     goi, ds = [], list(tra) or [kq()]
 
-    def f(he, tin):
+    def f(he, tin, **k):
         goi.append((he, json.loads(tin)))
         x = ds.pop(0) if len(ds) > 1 else ds[0]
         if callable(x):
@@ -197,7 +198,7 @@ def test_bam_dup_trong_luc_cho_thi_409_va_cho_qua_han_thi_mo_lai(ung_dung, monke
         trong = []
 
         def dang_cho():                            # câu thứ hai tới khi câu đầu còn chờ L1
-            monkeypatch.setattr(H, "_goi_l1", lambda he, tin: kq())
+            monkeypatch.setattr(H, "_goi_l1", lambda he, tin, **k: kq())
             trong.append(a.noi("Second sentence here."))
             return kq()
         _l1(monkeypatch, dang_cho)
@@ -214,7 +215,7 @@ def test_bam_dup_trong_luc_cho_thi_409_va_cho_qua_han_thi_mo_lai(ung_dung, monke
         assert a.noi("I like my job.").json()["hoiThoai"]["dat"] == 2
 
 
-@pytest.mark.parametrize("loi,so_goi", [(httpx.ReadTimeout("chậm"), 1), (httpx.ConnectError("đứt"), 2), ("không phải json", 2), ('{"loai": "la"}', 2),
+@pytest.mark.parametrize("loi,so_goi", [(httpx.ReadTimeout("chậm"), 3), (httpx.ConnectError("đứt"), 2), ("không phải json", 2), ('{"loai": "la"}', 2),
                                         (kq(noi=""), 2), (kq(noi="Call me at 0912 345 678"), 2), (kq(nghia="Bạn làm 具体 gì?"), 2)])
 def test_l1_hong_thi_bao_ro_khong_mat_gi_va_di_tiep_duoc(ung_dung, monkeypatch, loi, so_goi):
     goi = _l1(monkeypatch, loi)
@@ -483,10 +484,86 @@ def test_goi_l1_dung_dia_chi_khoa_va_tham_so(monkeypatch):
     def post(url, **k):
         thay.update(url=url, **k)
         return httpx.Response(200, json={"choices": [{"message": {"content": kq()}}]}, request=httpx.Request("POST", url))
-    monkeypatch.setattr(H.httpx, "post", post)
+    monkeypatch.setattr(H, "_gui", post)
     monkeypatch.setenv("AIVE_BASE_URL", "https://aive.test/v1/")
     monkeypatch.setenv("HOI_THOAI_TIMEOUT", "999")
     assert H._doc_kq(H._goi_l1("he", "{}"))["loai"] == "hop_le"
     assert thay["url"] == "https://aive.test/v1/chat/completions" and thay["headers"]["Authorization"] == "Bearer khoa-thu-bi-mat"
-    assert thay["json"]["model"] == "L1" and thay["json"]["thinking"] is True and 2 * thay["timeout"] < H.HAN_CHO
+    assert thay["json"]["model"] == "L1" and thay["json"]["thinking"] is True and 2 * thay["timeout"].read < H.HAN_CHO
     assert H._doc_kq("<think>{}</think>```json\n" + kq() + "\n```")["noi"]
+
+
+def test_gui_giu_ket_noi_va_gui_lai_khi_ket_noi_cu_da_dong(monkeypatch):
+    lan = []
+
+    def tra(req):
+        lan.append(req)
+        if len(lan) == 1:
+            raise httpx.RemoteProtocolError("Server disconnected")
+        return httpx.Response(200, json={})
+    monkeypatch.undo()
+    monkeypatch.setattr(H, "_khach_l1", httpx.Client(transport=httpx.MockTransport(tra)))
+    assert H._gui("https://aive.test/x", json={}, headers={}, timeout=httpx.Timeout(5)).status_code == 200 and len(lan) == 2
+
+
+def test_goi_s6_khong_suy_nghi_va_goi_lai_mot_lan(monkeypatch):
+    goi = []
+
+    def gia(he, tin, **k):
+        goi.append(k)
+        if len(goi) == 1:
+            raise httpx.ReadTimeout("chậm")
+        return "ok"
+    monkeypatch.setattr(H, "_goi_l1", gia)
+    assert H._goi_hoi_thoai("he", "tin") == "ok"
+    assert len(goi) == 2 and all(k["nghi"] is False and H.HAN_HOI - 1 < k["han"] <= H.HAN_HOI for k in goi)
+
+
+def _luong(*khuc, cho=0.0):
+    import time as t
+
+    def gen():
+        for k in khuc:
+            t.sleep(cho)
+            yield f"data: {k}\n\n".encode()
+    return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=gen())
+
+
+def test_nhan_dan_ghep_du_chu_va_bao_treo(monkeypatch):
+    """L1 nhả chữ dần: ghép lại như phản hồi thường; viết quá hạn chung thì ném ReadTimeout."""
+    monkeypatch.undo()
+    than = []
+
+    def tra(req):
+        than.append((json.loads(req.content), req.extensions["timeout"]["read"]))
+        return _luong('{"choices":[{"delta":{"role":"assistant"}}]}', '{"choices":[{"delta":{"content":"xin "}}]}', "rác", '{"choices":[{"delta":{"content":"chào"}}]}',
+                      '{"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2}}', "[DONE]", cho=0.02)
+    monkeypatch.setattr(H, "_khach_l1", httpx.Client(transport=httpx.MockTransport(tra)))
+    goi = lambda im, han: H._gui("https://aive.test/x", json={}, headers={}, timeout=httpx.Timeout(han, read=im))  # noqa: E731
+    r = goi(4.0, 9.0)
+    assert r.json()["choices"][0]["message"]["content"] == "xin chào" and r.json()["usage"]["completion_tokens"] == 2
+    assert than[0][0]["stream"] is True and than[0][1] == 4.0
+    with pytest.raises(httpx.ReadTimeout):
+        goi(4.0, 0.03)
+
+
+def test_nhan_dan_loi_giua_luong_va_han_chung(monkeypatch):
+    import time as t
+    monkeypatch.undo()
+    goi = lambda han, im: H._gui("https://aive.test/x", json={}, headers={}, timeout=httpx.Timeout(han, read=im))  # noqa: E731
+    khach = lambda tra: monkeypatch.setattr(H, "_khach_l1", httpx.Client(transport=httpx.MockTransport(tra)))  # noqa: E731
+    khach(lambda q: _luong("null", '{"error":{"code":503}}'))
+    with pytest.raises(httpx.HTTPStatusError):
+        goi(5.0, 4.0)
+    khach(lambda q: _luong('{"choices":[{"delta":{"content":"a\u2028b"}}]}', "[DONE]"))
+    assert goi(5.0, 4.0).json()["choices"][0]["message"]["content"] == "a\u2028b"
+    lan = []
+
+    def dut(q):
+        lan.append(1)
+        t.sleep(0.05)
+        raise httpx.RemoteProtocolError("đứt")
+    khach(dut)
+    with pytest.raises(httpx.RemoteProtocolError):          # gần hết hạn chung thì không gửi lại
+        goi(1.0, 1.0)
+    assert len(lan) == 1 and H.im_cho(10, True) == 6 and H.im_cho(10, False) == H.HAN_IM == H.im_cho(3, True)

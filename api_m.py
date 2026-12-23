@@ -447,6 +447,23 @@ def _hoc_hoi_thoai(ai: dict, id_: str, b: dict) -> dict:
         raise Loi("dang_ban", "Rob đang bận một chút, gửi lại sau vài giây nhé.", 503) from None
 
 
+def _hoc_giao_vien(ai: dict, id_: str, b: dict) -> dict:
+    """Rob giảng bài ở trang học rảnh tay (giao_vien.py, #318). Mọi gói; không ghi tiến độ."""
+    import giao_vien
+    con = _con_cua(id_, ghi=True)
+    if _het_han(id_):
+        raise Loi("het_han", "Gói học đã hết hạn — tiến độ vẫn giữ nguyên. Xem gói ở mục Cài đặt.", 402)
+    try:
+        return giao_vien.noi(ai["hv"], con, b)
+    except giao_vien.LoiGiaoVien as e:
+        raise Loi(e.ma, e.thong_diep, e.http) from None
+    except luu_tru.LoiLuu:
+        raise
+    except RuntimeError as e:                      # luu_tru.khoa: lượt khác của con này đang chạy
+        log.warning("giáo viên bận: %s", type(e).__name__)
+        raise Loi("dang_ban", "Rob đang bận một chút, nói lại sau vài giây nhé.", 503) from None
+
+
 def _hoc_noi_chuyen(ai: dict, id_: str, b: dict | None) -> dict:
     """Nói chuyện với Rob (noi_chuyen.py, #246): GET trạng thái buổi / POST một lượt nói. Mọi gói dùng được; hết hạn gói thì chặn như trang học."""
     import noi_chuyen
@@ -615,7 +632,7 @@ async def _giong(req: Request, ai: dict, p: list[str]) -> JSONResponse:
             # app KHÔNG gửi câu: máy chủ lấy câu từ bước con đang học (con nhà khác = 404), lời Rob đã bỏ tên thật của con
             gn._kiem_bat()
             con = _con_cua(_s(b, "conId"))
-            ht = _s(b, "nguon") == "hoi_thoai"
+            ht = _s(b, "nguon") in ("hoi_thoai", "giao_vien")          # câu AI gần như không lặp ⇒ cache ngắn
             async with _voi_khoa(con["id"], _ma_khoa_yc(req, b)):     # #275: câu của đúng khoá con đang học trên màn này
                 chu = await asyncio.to_thread(gn.chu_cua_bai, con, _s(b, "nguon"),
                                               _s(b, "tinId" if ht or _s(b, "nguon") == "noi_chuyen" else "checkpointId"))
@@ -754,6 +771,8 @@ async def _duong_hoc(req: Request, ai: dict, p: list[str], get: bool, post: bool
             return _json(await asyncio.to_thread(_hoc_tra_loi, ai, p[1], b))
         if p[3:] == ["hoi-thoai"] and post:
             return _json(await asyncio.to_thread(_hoc_hoi_thoai, ai, p[1], b))
+        if p[3:] == ["giao-vien"] and post:
+            return _json(await asyncio.to_thread(_hoc_giao_vien, ai, p[1], b))
         if p[3:] == ["noi-chuyen"] and (get or post):
             return _json(await asyncio.to_thread(_hoc_noi_chuyen, ai, p[1], b))
         if p[3:] == ["xong-buoi"] and (get or post):

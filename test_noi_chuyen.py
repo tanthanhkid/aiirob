@@ -38,10 +38,12 @@ def _env(monkeypatch):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("HOI_THOAI_BAT", "1")
     monkeypatch.setenv("AIVE_API_KEY", "khoa-thu-bi-mat")
+    monkeypatch.setenv("GIAO_VIEN_NGAY", "0")          # #318: câu gần đúng do L1 giảng — ở đây hết lượt giảng để thử câu soạn sẵn (giảng: test_giao_vien.py)
 
     def cam(*a, **k):
         raise AssertionError("test không được gọi mạng thật")
     monkeypatch.setattr(H.httpx, "post", cam)
+    monkeypatch.setattr(H, "_gui", cam)
     monkeypatch.setattr(ai_danh_gia, "la_premium", lambda hv: False)      # gói thường vẫn nói chuyện được
 
 
@@ -49,7 +51,7 @@ def _l1(monkeypatch, *tra):
     goi, ds = [], list(tra) or [json.dumps({"loai": "hop_le", "dung_ngon_ngu": False, "sua": "", "gop_y": "",
                                             "noi": "«Mẹ» là «mom» đó.", "nghia": "", "bang": ""}, ensure_ascii=False)]
 
-    def f(he, tin):
+    def f(he, tin, *a, **k):
         goi.append((he, json.loads(tin)))
         x = ds.pop(0) if len(ds) > 1 else ds[0]
         if isinstance(x, Exception):
@@ -146,7 +148,7 @@ def test_luu_ngay_mo_lai_khong_mat(ung_dung, monkeypatch):
         assert s["dang"] == "b1-2" and s["mucTieu"][0]["xong"] and s["diemBuoi"] == 10 and b.diem() == 10
 
 
-def test_gan_dung_va_chua_ro_dung_cau_soan_san_khong_goi_l1(ung_dung, monkeypatch):
+def test_gan_dung_het_luot_giang_va_chua_ro_dung_cau_soan_san(ung_dung, monkeypatch):
     goi = _l1(monkeypatch)
     with _tc(ung_dung) as c:
         a = _App(c)
@@ -168,14 +170,15 @@ def test_hoi_tieng_viet_goi_l1_an_ten_luat_tre_em_va_tran_ngay(ung_dung, monkeyp
         a = _App(c)
         a.noi("Hello Rob")
         r = a.noi("Rob ơi Na muốn hỏi mẹ tiếng Anh nói sao?").json()
-        assert r["ket"] == "hoi_rob" and r["robNoi"]["chu"].endswith("Now you try: This is my mom.")
+        assert r["ket"] == "hoi_rob" and r["robNoi"]["chu"] == "Mẹ là mom đó. Bạn thử nói lại câu mẫu xem nào."      # #318: không nối cứng «Now you try», chỉ thêm lời mời khi L1 quên mời
         assert r["noiChuyen"]["luotHoi"] == {"con": 1, "tran": 2}
         he, tin = goi[0]
-        assert "dưới 13 tuổi" in he and "Na" not in json.dumps(tin, ensure_ascii=False) and "This is my mom." in he
+        assert "dưới 10 tuổi" in he and "LUẬT AN TOÀN" in he and "Na" not in json.dumps(tin, ensure_ascii=False) and "This is my mom." in he
+        goi_2 = _l1(monkeypatch, json.dumps({"loai": "hop_le", "dung_ngon_ngu": False, "sua": "", "gop_y": "", "noi": "Ba là dad đó bạn.", "nghia": "", "bang": ""}, ensure_ascii=False))
         a.noi("Rob ơi ba tiếng Anh nói sao?")
         r = a.noi("Rob ơi chị tiếng Anh nói sao?").json()
         assert r["ket"] == "het_luot_hoi" and "hết lượt" in r["robNoi"]["chu"] and r["robNoi"]["chu"].endswith("Now you try: This is my mom.")
-        assert len(goi) == 2 and r["noiChuyen"]["luotHoi"]["con"] == 0
+        assert len(goi) == len(goi_2) == 1 and r["noiChuyen"]["luotHoi"]["con"] == 0
         assert a.noi(MOM).json()["ket"] == "dung"                              # hết lượt hỏi vẫn học, vẫn chấm
 
 
@@ -197,10 +200,10 @@ def test_noi_dung_khong_phu_hop_tra_cau_co_dinh(ung_dung, monkeypatch):
     assert r["ket"] == "hoi_rob" and "bố mẹ" in r["robNoi"]["chu"] and "bất kỳ" not in r["robNoi"]["chu"]
 
 
-def test_tran_mac_dinh_production_20(monkeypatch):
+def test_tran_mac_dinh_production(monkeypatch):
     assert NC.tran_hoi() == 999
     monkeypatch.setenv("VERCEL_ENV", "production")
-    assert NC.tran_hoi() == 20
+    assert NC.tran_hoi() == 60
     monkeypatch.setenv("NOI_CHUYEN_HOI_NGAY", "5")
     assert NC.tran_hoi() == 5
 

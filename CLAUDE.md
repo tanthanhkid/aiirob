@@ -54,6 +54,8 @@ nhà cung cấp. **S1–S5, S7–S8 vẫn khớp chuỗi + Leitner; đường MC
 - Luôn có lối đi khi L1 hỏng: luyện câu mẫu qua `tra-loi`, hoặc Bỏ qua.
 - App gửi `khoa` mỗi câu; gọi L1 NGOÀI khoá kho (khoá tự hết sau 30 s), chỗ giữ `cho` hết sau 60 s > 2 × timeout L1. Nâng timeout thì nâng `HAN_CHO`.
 - Giọng đọc chỉ theo `tinId` đã lưu của đúng con — đừng thêm đường nhận chữ từ app.
+- #318: `giao_vien.py` (Rob giảng khi con bí / hỏi / sai, mọi gói) cũng gọi `L1`, chung khoá và cờ. Rob giảng chứ không chấm; cổng tất định sau L1 không được bỏ;
+  đổi prompt thì chạy lại `scripts/thu_giao_vien.py` với L1 thật.
 - Giữ `thinking` bật: tắt thì nhanh gần gấp đôi nhưng từng chen chữ Hán vào câu tiếng Việt. Chi tiết, số đo: `docs/HOC-TRONG-APP.md`.
 
 ## Đây là super MVP chứng minh MỘT concept

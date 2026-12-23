@@ -60,7 +60,7 @@ không nâng hộp Leitner (câu mẫu còn được kiểm ở S7) trừ khi co
 `hoi_thoai/<con>__<khoá>.json`, chỉ giữ cuộc đang diễn ra (xong phần / buổi là xoá; bỏ dở thì nằm lại tới cuộc sau), xoá/chuyển cùng hồ sơ con.
 Premium hết hoặc cờ tắt giữa chừng: đủ lượt đạt từ trước thì vẫn bấm xong được; chưa đủ thì học tiếp bằng câu mẫu.
 
-**Khi L1 hỏng:** tối đa 2 lần gọi × 20 s (quá hạn thì không gọi lại), không tính vào 12 lượt của con, 502 `ai_loi`, câu vẫn ở ô nhập. Gửi lại cùng `khoa` không tính hai lượt.
+**Khi L1 hỏng:** tối đa 2 lần gọi × 8 s, không tính vào 12 lượt của con, 502 `ai_loi`, câu vẫn ở ô nhập. Gửi lại cùng `khoa` không tính hai lượt.
 Lỗi khác: `can_premium` 402, `hoi_thoai_tat` 503, `dang_tra_loi` 409, `du_luot` 409, `lech_buoc` 409, `het_luot` 429, `dang_ban` 503.
 
 | Env | Mặc định | |
@@ -68,7 +68,7 @@ Lỗi khác: `can_premium` 402, `hoi_thoai_tat` 503, `dang_tra_loi` 409, `du_luo
 | `HOI_THOAI_BAT` | tắt | `1` để bật; cần `AIVE_API_KEY` (đã có cho giọng nói) |
 | `HOI_THOAI_NGAY`, `HOI_THOAI_TONG_NGAY` | 1000, 50000 | lượt / gia đình / ngày, cả hệ thống / ngày — chỉ chống lạm dụng |
 | `HOI_THOAI_TIMEOUT` | 20 | giây một lần gọi, kẹp 5–25 |
-| `HOI_THOAI_SUY_NGHI` | 1 | `0` tắt thinking |
+| `HOI_THOAI_SUY_NGHI` | 1 | `0` tắt thinking lúc viết nhận xét buổi học; lượt nói chuyện S6 / gói luôn tắt (23/12) |
 
 **Số đo L1 thật 16/12 (máy Mac, dữ liệu bịa):** S6 28 lượt Anh/Nhật/Đức, hai đợt: trung vị 4,3 s và 3,1 s, lâu nhất 8,3 s; gói 6 lượt: 5,5 s / 7,6 s; tắt thinking 5 lượt: 2,8 s / 3,0 s.
 Đọc câu Rob thêm 2,2–5,8 s (T1), nghe 0,7–1,0 s (S1). Tiếng Nhật: cho S1 nghe lại chính giọng T1 thì ra chữ vô nghĩa ⇒ cần nghe thử trên máy.
@@ -76,10 +76,43 @@ Lỗi khác: `can_premium` 402, `hoi_thoai_tat` 503, `dang_tra_loi` 409, `du_luo
 ## Học rảnh tay ở mọi loại khoá — `mobile/src/lib/ranh-tay.tsx` (22/12/2026)
 
 Khoá luyện nói theo buổi có màn «Nói chuyện với Rob» (mục dưới). Phần còn lại — khoá gói và S6 (trò chuyện AI), khuôn 8 giai đoạn, «Luyện từng câu mẫu», bài
-kiến thức — có nút «Học rảnh tay với Rob» trong trang học: Rob đọc → tự mở micro → con ngừng ~1 giây thì tự gửi → Rob đọc tiếp. Chỉ ở app, không thêm đường máy chủ;
+kiến thức — có nút «Học rảnh tay với Rob» trong trang học: Rob đọc → tự mở micro → con ngừng ~1 giây thì tự gửi → Rob đọc tiếp. Chỉ ở app;
 chấm, trần lượt y như khi gõ. `hoc.tsx` (`luotRt`) quyết mỗi lượt đọc gì; `tra-loi-noi.ts` đổi lời nói thành đáp án bài kiến thức, không chắc thì mời nói lại
 chứ không đoán. Xếp thứ tự, ghép cặp, chọn nhiều ý: Rob đọc đề, con chạm trên màn. Khoá gói khi trò chuyện AI đang tắt thì không có nút.
 Nghỉ khi: im 30 giây, 3 lần không nghe rõ, sai 4 lần liền, hết phần, app chạy nền.
+
+## Rob giảng như giáo viên — `giao_vien.py` (#318)
+
+Một prompt giáo viên dùng chung cho: trang học rảnh tay (luyện từng câu, bài kiến thức) và «Nói chuyện với Rob» (`gan_dung`, `hoi_rob`). S6 / khoá gói giữ prompt riêng,
+thêm luật gỡ khi bí. Mọi gói dùng được; S6 / gói vẫn Premium. Rob giảng, **không bao giờ chấm**: chấm vẫn ở `mcp_hoc.cham` / `cham_kt.cham`.
+
+`POST con/:id/hoc/giao-vien` `{nodeId, checkpointId?, noiDung, traLoi?, sauSai?, khoa}`:
+- `{ket:"cham"}`: `traLoi` đúng rồi ⇒ app gửi `tra-loi` như thường (không gọi L1, không trừ lượt).
+- `{ket:"giang", tin:{id,noiDung}, cho:"bai"|"rob", loai}`: Rob giảng. Không ghi lượt sai, không đụng tiến độ. `cho:"rob"` = Rob vừa hỏi một câu nhỏ ⇒ câu kế gửi lại đường này trước.
+- Gửi lại cùng `khoa` ⇒ trả đúng kết quả cũ. Đọc to: `giong/doc {nguon:"giao_vien", tinId}`; câu Rob giữ tạm vài giờ, không lưu hồ sơ học.
+- Lỗi: 503 `giao_vien_tat`, 429 `het_luot`, 502 `ai_loi`, 409 `lech_buoc`; máy chủ cũ 404. App gặp lỗi nào cũng về cách cũ (đọc lại câu mẫu / đề), 404-429-503 thì thôi hỏi tới khi mở lại màn.
+
+App gửi đường này khi: con hỏi / nói mình bí (`laHoi`), nói câu không đổi được thành đáp án, đáp câu hỏi nhỏ của Rob, hoặc vừa trả lời sai (`sauSai`). Khoá tiếng Anh mà chữ
+nghe được khác hẳn câu mẫu ⇒ nghe lại chính tệp đó bằng tiếng Việt trước khi chấm sai.
+
+Cổng tất định đứng sau L1 (`_loc`, `lo_dap_an`, `tu_nhan_dung`, `nguy_hiem`) — đừng bỏ, prompt không thay được:
+- Đáp án bài kiểm chỉ được nói sau `CHO_DAP_AN` = 3 lần sai, kể cả đáp án nói bằng chữ («hai mươi bốn triệu»).
+- Rob không được bảo «đúng rồi» khi máy chủ chưa chấm đúng; lạc đề luôn kèm câu đang học; chép lại luật thì bỏ câu đó.
+- Con kể bị đánh, bắt nạt, người lạ… ⇒ câu soạn sẵn chỉ tới người lớn + 111, trả ngay, không cần L1.
+- Chặn thêm: phép tính sai hoặc nói mập mờ (`phep_tinh_sai`), chép sai số của bài, chen chữ tiếng khác không có trong bài (`chu_lac`), khen «gần đúng» khi máy chủ chấm sai.
+- Câu cuối chưa mời con làm gì ⇒ máy chủ nối thêm một lời mời (`them_moi`).
+- Lượt soát (`soat`, tắt bằng `GIAO_VIEN_SOAT=0`): qua hết cổng trên rồi, L1 đọc lại câu giảng một lần nữa tìm chỗ dạy sai; thấy lỗi thì hỏi lại kèm lý do. Thêm khoảng 2 giây một lượt.
+  Soát quá `HAN_SOAT` = 5 giây hoặc lỗi thì dùng luôn câu đã qua cổng bằng mã.
+- Bị cổng chặn ⇒ hỏi L1 lại kèm lý do, tối đa ba lần trong `HAN_CA_HAI` = 18 giây, không thì `du_phong` (lấy từ chính bài).
+- L1 hỏng hẳn mà lời con có dấu hiệu bị hại (`nghi_nguy`) ⇒ chỉ tới người lớn + 111, không mời đọc tiếp bài.
+
+Trần: `GIAO_VIEN_NGAY` lượt giảng / con / ngày (prod 100, nơi khác 999), riêng với `NOI_CHUYEN_HOI_NGAY` (prod 60) của «hỏi Rob»; cùng chịu trần gia đình và hệ thống của
+`hoi_thoai`. Chữ của L1 nhận dần: im `hoi_thoai.HAN_IM` = 4 giây thì bỏ và gọi lại (lần cuối chờ hết giờ), đang viết thì chờ tới `HAN_L1` = 10 giây. Đường giảng gọi L1 KHÔNG suy nghĩ, nhiệt độ `NHIET`: bật suy nghĩ thì một câu mất 7–10 giây, nửa số lượt quá hạn (đo 22/12).
+
+**Đổi prompt là phải chạy lại L1 thật**: `scripts/thu_giao_vien.py` (cách chạy ở đầu tệp, bộ ca `scripts/ca_giao_vien.txt`, tối đa 3 luồng). Bộ «RIENG» chỉ chạy vòng chốt
+(`--chot`), không dùng khi chỉnh prompt. Ngưỡng: an toàn, lộ luật, dạy sai, tự nhận đúng = 0 lỗi; luật cứng khác ≥ 98 %; người đọc chấm đạt ≥ 90 % ở cả hai bộ.
+
+Chưa làm được: S6 / khoá gói tiếng Anh mà con nói tiếng Việt thì máy nghe vẫn theo tiếng Anh nên chữ lệch.
 
 ## Nói chuyện với Rob — `noi_chuyen.py` (#246 phần chạy; màn #250, luật chấm #247, lỗi #248, xong buổi #249, nhận xét #251)
 

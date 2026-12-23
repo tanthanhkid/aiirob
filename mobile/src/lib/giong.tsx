@@ -50,7 +50,7 @@ const phat = async (url: string, luot: number) => {
 };
 
 /** rob = lời Rob của bước · mau = câu mẫu · de = đề bài · phan_hoi = lời khen vừa nhận · hoi_thoai = câu Rob có id `tinId` trong cuộc trò chuyện */
-export type NguonDoc = "rob" | "mau" | "de" | "phan_hoi" | "hoi_thoai";
+export type NguonDoc = "rob" | "mau" | "de" | "phan_hoi" | "hoi_thoai" | /** Rob giảng bài (#318), kèm tinId */ "giao_vien";
 
 // «Rob tự đọc» bật/tắt — nhớ trên máy. Tắt thì chỉ bỏ phần TỰ đọc; nút loa bấm tay vẫn dùng được.
 const KHOA_TU_DOC = "aiirob_rob_tu_doc";

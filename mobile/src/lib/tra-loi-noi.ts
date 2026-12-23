@@ -47,16 +47,72 @@ export function chonTheoLoi(loi: string, ds: LuaChon[]): string | null {
 export const noiDuoc = (dk: DiemKiem) =>
   dk.loai === "tinh_so" || dk.loai === "dien_cho_trong" || (dk.loai === "trac_nghiem" && !dk.nhieuDapAn && !!dk.luaChon?.length);
 
+const HANG: Record<string, number> = { nghìn: 1e3, ngàn: 1e3, triệu: 1e6, tỷ: 1e9, tỉ: 1e9 };
+const LE: Record<string, number> = { mốt: 1, tư: 4, lăm: 5, bẩy: 7 };
+/** Nói tắt nghe ra hai số khác nhau («hai mươi năm» = 25 hay 20 năm, «một triệu hai» = 1,2 triệu) ⇒ không đoán hộ con. */
+const MAP_MO = /(?:^|\s)(?:(?:mười|mươi) năm|(?:trăm|nghìn|ngàn|triệu|tỷ|tỉ) (?:một|hai|ba|bốn|tư|năm|lăm|sáu|bảy|bẩy|tám|chín)(?! (?:mươi|trăm|nghìn|ngàn|triệu|tỷ|tỉ|phẩy)))(?=\s|$)/;
+/** Mọi con số viết bằng chữ trong câu. «không» chỉ là số 0 khi đứng một mình hoặc trước «phẩy» (còn lại là phủ định). */
+function soBangChu(c: string): string[] {
+  if (MAP_MO.test(c)) return [];
+  const ra: string[] = [], t = c.split(" ");
+  let tong = 0, nhom = 0, dv: number | null = null, co = false, le = "", hang = 1;   // nhom: trăm + chục đã đọc; dv: hàng đơn vị đang chờ; le: sau dấu phẩy
+  const gop = () => (le ? Number(`${nhom + (dv ?? 0)}.${le}`) : nhom + (dv ?? 0));
+  const xong = () => { if (co) ra.push(String(Number((tong + gop()).toPrecision(15)))); tong = 0; nhom = 0; dv = null; co = false; le = ""; hang = 1; };
+  for (let i = 0; i < t.length; i++) {
+    const w = t[i], so = w === "mười" || w === "ten" ? undefined : SO[w] ?? (co ? LE[w]?.toString() : undefined);
+    if (w === "không" && t.length > 1 && t[i + 1] !== "phẩy" && !(co && t[i + 1] === "trăm") && !le) { xong(); continue; }
+    if (so !== undefined) {
+      if (le || (co && t[i - 1] === "phẩy")) { le += so; continue; }
+      if (dv !== null) xong();                             // «hai năm»: hai số rời nhau
+      dv = Number(so); co = true;
+    } else if (w === "mười" || w === "ten") { if (dv !== null || nhom % 100) xong(); nhom += 10; co = true; }
+    else if (w === "mươi" && dv !== null) { nhom += dv * 10; dv = null; }
+    else if (w === "trăm" && dv !== null) { nhom += dv * 100; dv = null; }
+    else if (HANG[w] && co) { tong += gop() * HANG[w]; hang = HANG[w]; nhom = 0; dv = null; le = ""; }
+    else if (w === "rưỡi" && co) { tong += gop() + (t[i - 1] === "trăm" ? 50 : hang / 2); nhom = 0; dv = null; hang = 1; xong(); }
+    else if (co && (w === "phẩy" || ((w === "linh" || w === "lẻ") && (nhom || tong)))) continue;
+    else xong();
+  }
+  xong();
+  return ra;
+}
+
 /** Câu trả lời gửi máy chủ chấm; null = chưa hiểu con chọn gì ⇒ không gửi. */
 export function traLoiTuLoi(loi: string, dk: DiemKiem): string | null {
   if (dk.loai === "trac_nghiem") return chonTheoLoi(loi, dk.luaChon ?? []);
   const c = chuanLoi(loi);
   if (dk.loai === "tinh_so") {
     if (/\d/.test(c)) return c;
-    // máy nghe ghi số bằng chữ: chỉ nhận khi câu có ĐÚNG một từ số («con nghĩ là năm»); «hai mươi lăm» ⇒ mời nói lại
-    const so = c === "không" ? ["0"] : c.split(" ").filter((t) => t !== "không").map((t) => SO[t]).filter(Boolean);
-    return so.length === 1 && !/(^|\s)(mươi|trăm|nghìn|ngàn|triệu|rưỡi|phẩy|lăm|mốt)(\s|$)/.test(c) ? so[0] : null;
+    // máy nghe ghi số bằng chữ («ba triệu», «hai mươi lăm», «hai phẩy năm»): chỉ nhận khi câu có ĐÚNG một số
+    const so = soBangChu(c);
+    return so.length === 1 ? so[0] : null;
   }
   if (dk.loai === "dien_cho_trong") return gotCuoi(loi.normalize("NFC").trim(), ".!?…").trim() || null;
   return null;
+}
+
+// ------------------------------------------------------------------ con hỏi bài / nói mình bí (#318) — không phải câu trả lời, không được chấm
+
+const HOI = new RegExp("(?:^|\\s)(?:" + [
+  "(?:không|chưa|chẳng|chả|hông|hổng|ko) (?:hiểu|biết|nhớ|rõ|làm được|nghĩ ra|nói được)", "(?:là|nghĩa là|nghĩa|làm) (?:gì|sao)", "(?:tại|vì) sao",
+  "(?:thế|như thế|như) nào", "(?:nói|đọc|làm|viết|tính) (?:sao|kiểu gì)", "gợi ý", "(?:giúp|chỉ|giải thích|giảng|nhắc)(?: lại)? (?:con|em|mình|cho|lại|với|giùm)",
+  "(?:nói|đọc|lặp) lại (?:đi|giúp|cho|được)", "khó (?:quá|thế|vậy)", "bí rồi", "con chịu", "quên (?:mất|rồi)", "hỏi (?:rob|chút|tí)", "đáp án (?:là gì|đi)", "cho (?:con |em )?(?:xin )?đáp án",
+  "(?:do not|don't|dont|didn't) (?:know|understand|get it|remember)", "help me", "what (?:does|is|do|are)", "how (?:do|to|can)", "why", "give me a hint", "say (?:it|that) again",
+].join("|") + ")(?=\\s|$)");
+
+const tuCua = (s: string) => chuanLoi(s).replace(/[.,]/g, " ").split(/\s+/).filter(Boolean);
+/** Phần chữ của câu mẫu có trong lời con (0–1). */
+export function giongMau(loi: string, mau: string): number {
+  const co = new Set(tuCua(loi)), m = tuCua(mau);
+  return m.length ? m.filter((t) => co.has(t)).length / m.length : 0;
+}
+
+/** Con hỏi, xin gợi ý hoặc nói mình không hiểu. Câu mẫu của bài cũng có thể là câu hỏi («What is this?») ⇒ nói gần câu mẫu thì là đang trả lời. */
+export const laHoi = (loi: string, mau = "") => HOI.test(chuanLoi(loi)) && !(mau && giongMau(loi, mau) >= 0.5);
+
+/** Chữ máy nghe theo tiếng Việt có thật là câu tiếng Việt không (máy nghe tiếng Anh bằng tai Việt cũng ra chữ có dấu) — như `_co_dau_viet` ở máy chủ. */
+const TU_VIET = new Set("ơi à ạ ừ hả nhỉ nhé nha vậy thế sao gì nào đâu không chưa có là của cái con này kia đó nghĩa tiếng nói hỏi gọi mấy mẹ bố làm muốn biết thích hiểu".split(" "));
+export function laCauViet(s: string): boolean {
+  const t = tuCua(s);
+  return t.length >= 2 && 3 * t.filter((x) => /[ăđơưĩũạ-ỹàáâãèéêìíòóôõùúý]/.test(x)).length >= t.length && t.some((x) => TU_VIET.has(x));
 }

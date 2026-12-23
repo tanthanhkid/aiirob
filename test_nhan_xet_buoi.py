@@ -19,7 +19,7 @@ def _nx_l1(monkeypatch, *tra):
     hoi = json.dumps({"loai": "hop_le", "dung_ngon_ngu": False, "sua": "", "gop_y": "", "noi": "«Mẹ» là «mom» đó.", "nghia": "", "bang": ""},
                      ensure_ascii=False)
 
-    def f(he, tin, schema=None, ten_schema="luot"):
+    def f(he, tin, schema=None, ten_schema="luot", han=None, nghi=None, nhiet=None, im=None):
         if ten_schema != "nhan_xet":
             return hoi
         goi.append((he, json.loads(tin)))

@@ -8,13 +8,13 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef, type React
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { dangHocCua, datKhoaHoc, goi, quenKhoaHoc, goiTho, LoiApi, tienDo, type Buoc, type BuocKienThuc, type BuocNoi, type Con, type Hoc, type HoiThoaiAi, type KetQua, type KhoaDangHoc, type NoiChuyenBuoi } from "@/lib/api";
+import { dangHocCua, datKhoaHoc, goi, quenKhoaHoc, goiTho, LoiApi, tienDo, type Buoc, type BuocKienThuc, type BuocNoi, type Con, type Hoc, type HoiThoaiAi, type KetQua, type KhoaDangHoc, type LuotGiang, type NoiChuyenBuoi } from "@/lib/api";
 import { ChuTat, MAN_RONG, NhanMoi, OThem, ThanhTienDo } from "@/lib/the-khoa";
 import { docNhanHoc, nhanHoc } from "@/lib/nhan-hoc";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { docNgay, dungDoc, NutNghe, NutNoi, NutTuDoc, ngonNguCua, useGiongBat } from "@/lib/giong";
 import { RanhTay, type CauDoc, type LuotRanhTay } from "@/lib/ranh-tay";
-import { noiDuoc, traLoiTuLoi } from "@/lib/tra-loi-noi";
+import { giongMau, laCauViet, laHoi, noiDuoc, traLoiTuLoi } from "@/lib/tra-loi-noi";
 import { TroChuyen } from "@/lib/tro-chuyen";
 import { hoiXacNhan } from "@/lib/hoi";
 import { khiVui } from "@/lib/ho-tro";
@@ -188,7 +188,13 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
     return () => clearTimeout(h);
   }, [soTin, dangNoi]);
 
-  const gui = (body: Record<string, unknown>) => lam(async () => {
+  // #318 Rob giảng bài khi học rảnh tay: con hỏi / bí / trả lời sai ⇒ câu giảng này thay cho câu đọc của lượt. `buoc` = đúng câu đang học.
+  const [giang, setGiang] = useState<{ id: string; noiDung: string; cho: "bai" | "rob"; cau: string; sai: boolean } | null>(null);
+  const tatGiang = useRef(false);                           // máy chủ cũ chưa có / đang tắt / hết lượt hôm nay ⇒ học như cũ, không hỏi lại mỗi câu
+  const [docLai, setDocLai] = useState(false);              // lượt này Rob đọc lại câu vì chưa giảng được: tính như một lần hỏng, liền mấy lần thì nghỉ
+  const cham = async (body: Record<string, unknown>) => {
+    setGiang(null);
+    setDocLai(false);
     const r = await goi<KetQua>(`con/${id}/hoc/tra-loi`, { nodeId: buoc?.nodeId, ...body });
     setKq(r);
     setLan((x) => x + 1);
@@ -203,6 +209,37 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
       setKe(r);
     }
     if (r.dung || r.goiY === null) setChu("");
+    return r;
+  };
+  const gui = (body: Record<string, unknown>) => lam(async () => { await cham(body); });
+  /** Hỏi giáo viên: "cham" = con đã nói đúng, null = không giảng được ⇒ người gọi đi theo cách cũ. */
+  const hoiGiang = async (cau: string, loi: string, them: { checkpointId?: string; traLoi?: string; sauSai?: boolean }): Promise<"cham" | "giang" | null> => {
+    if (tatGiang.current) return null;
+    try {
+      const r = await goiTho<LuotGiang>(`con/${id}/hoc/giao-vien`, JSON.stringify({ nodeId: buoc?.nodeId, noiDung: loi, ...them,
+        khoa: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}` }), "application/json", 30000);
+      if (r.ket === "cham") return "cham";
+      setDocLai(false);
+      if (!them.sauSai) setKq(null);                        // con đang hỏi ⇒ bỏ thẻ «Chưa đúng» của câu trước
+      setGiang({ id: r.tin.id, noiDung: r.tin.noiDung, cho: r.cho, cau, sai: !!them.sauSai || r.loai === "lac_de" });
+      return "giang";
+    } catch (e) {
+      if (!(e instanceof LoiApi) || ["mat_mang", "lech_buoc", "het_han"].includes(e.ma)) throw e;
+      if ([404, 429, 503].includes(e.status) && !["dang_ban", "kho_loi"].includes(e.ma)) tatGiang.current = true;
+      return null;
+    }
+  };
+  /** Một câu con nói khi rảnh tay. `traLoi` = đáp án hiểu được từ lời nói; `hoi` = con đang hỏi / đáp lại câu hỏi nhỏ của Rob. */
+  const guiRt = (cau: string, loi: string, hoi: boolean, traLoi: string | null, checkpointId?: string) => lam(async () => {
+    const ck = checkpointId ? { checkpointId } : {};
+    const kem = { ...ck, ...(traLoi !== null ? { traLoi } : {}) };
+    const ket = hoi ? await hoiGiang(cau, loi, kem) : "cham";
+    if (ket === "giang") return;
+    // chưa hiểu con chọn gì, hoặc con chỉ hỏi / đáp lại Rob mà Rob chưa giảng được ⇒ đọc lại câu, không chấm lời hỏi thành câu sai
+    if (traLoi === null || ket === null) { setGiang(null); setDocLai(true); setLan((x) => x + 1); return; }
+    const r = await cham({ ...ck, traLoi });
+    // đã chấm xong: lỗi lúc hỏi thêm lời giảng không được làm mất kết quả ⇒ Rob nhắc câu mẫu / đề như cũ
+    if (!r.dung) await hoiGiang(cau, loi, { ...kem, sauSai: true }).catch(() => null);
   });
   const tiep = () => {
     if (!ke) return;
@@ -211,6 +248,8 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
     setD((x) => (x ? { ...x, buoc: ke.nutKe, xongKhoa: ke.xongKhoa, khoa: ke.khoa ?? x.khoa } : x));
     setKe(null);
     setKq(null);
+    setGiang(null);
+    setDocLai(false);
     setChu("");
     setLoi(null);
   };
@@ -272,6 +311,8 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
 
   // ---------------------------------------------------------------- rảnh tay: lượt này Rob đọc gì, xong thì làm gì
   const ckDang = buoc?.loai === "kien_thuc" ? buoc.diemKiem.find((x) => !x.daDat) ?? null : null;
+  const cauDang = buoc ? `${buoc.nodeId}|${buoc.viTri}|${ckDang?.id ?? ""}` : "";
+  const giangDang = giang?.cau === cauDang ? giang : null;
   const luotRt = ((): LuotRanhTay | null => {
     if (!coGiong || !buoc || (d.xongKhoa && !ke)) return null;
     const ngonNgu = buoc.loai === "kien_thuc" ? buoc.lang || "vi" : buoc.ngonNgu || (buoc.loai === "noi" ? ngonNguCua(buoc.mauCau) : "vi");
@@ -282,7 +323,8 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
       const rob = ht.tin.filter((t) => t.vai === "rob").pop();
       return { khoa: `ai|${buoc.nodeId}|${rob?.id}|${ht.tin.length}`, doc: rob ? [{ nguon: "hoi_thoai", tinId: rob.id }] : [], sau: ht.conLuot > 0 ? "nghe" : "nghi", ngonNgu };
     }
-    const sai = !!kq && !kq.dung;
+    const sai = docLai || (!!kq && !kq.dung);
+    if (giangDang) return { khoa: `gv|${giangDang.id}`, doc: [{ nguon: "giao_vien", tinId: giangDang.id }], sau: ckDang && !noiDuoc(ckDang) ? "cham" : "nghe", ngonNgu, sai: giangDang.sai };
     if (buoc.loai === "noi") {
       const mau: CauDoc[] = buoc.mauCau ? [{ nguon: "mau" }] : [];
       // lời Rob thường đã có sẵn câu mẫu ⇒ không đọc hai lần
@@ -297,13 +339,23 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
     return null;                                            // khoá gói chưa mở trò chuyện AI: học ở màn Hỏi Rob
   })();
   const dangRt = ranhTay && !!luotRt;
-  const ngheRt = (c: string): boolean => {
+  const ngheRt = (c: string, viet?: string): boolean | "nghe_vi" => {
     if (dangChay || ke || !buoc) return false;
     if (laAi) { noiVoiRob(c.slice(0, 300)); return true; }
-    if (buoc.loai === "noi") { gui({ traLoi: c.slice(0, 300) }); return true; }
-    const tl = ckDang ? traLoiTuLoi(c, ckDang) : null;
-    if (!ckDang || tl === null) return false;
-    gui({ checkpointId: ckDang.id, traLoi: tl });
+    const loi = c.slice(0, 300), dapRob = giangDang?.cho === "rob";
+    if (buoc.loai === "noi") {
+      const mau = buoc.mauCau;
+      if (viet && (laHoi(viet, mau) || laCauViet(viet))) { guiRt(cauDang, viet.slice(0, 300), true, loi); return true; }
+      if (laHoi(loi, mau) || (dapRob && giongMau(loi, mau) < 0.5)) { guiRt(cauDang, loi, true, loi); return true; }
+      // khoá tiếng Anh: máy nghe câu tiếng Việt ra chữ Anh vô nghĩa ⇒ khác hẳn câu mẫu thì nghe lại bằng tiếng Việt trước khi chấm sai
+      if (viet === undefined && !tatGiang.current && (buoc.ngonNgu || ngonNguCua(mau)) === "en" && giongMau(loi, mau) < 0.34) return "nghe_vi";
+      guiRt(cauDang, loi, false, loi);
+      return true;
+    }
+    if (!ckDang) return false;
+    const tl = traLoiTuLoi(c, ckDang);
+    if (tl === null && tatGiang.current) return false;
+    guiRt(cauDang, loi, tl === null || dapRob || laHoi(loi), tl, ckDang.id);
     return true;
   };
   const batRt = () => { dungDoc(); setRanhTay(true); };
@@ -415,9 +467,11 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
 
         {/* mascot + lời Rob */}
         {laAi ? null : <Canh key={lv} canh={kq ? undefined : "canh-hoc"} tuThe={lv} gon={laNoi}
-          tieu={kq ? (kq.dung ? "Đúng rồi!" : "Gần được rồi!") : ke ? "Giỏi lắm!" : "Rob nè!"} loi={loiRob(d, buoc, kq, ke)}>
+          tieu={giangDang && !ke ? "Rob giảng nè!" : kq ? (kq.dung ? "Đúng rồi!" : "Gần được rồi!") : ke ? "Giỏi lắm!" : "Rob nè!"} loi={giangDang && !ke ? giangDang.noiDung : loiRob(d, buoc, kq, ke)}>
           {/* lời dạy của bước (máy chủ đọc đúng câu này từ bài); lời khen/gợi ý sau khi trả lời không đọc */}
-          {coGiong && buoc && !kq && !ke && !d.xongKhoa ? <NutNghe chu={loiRob(d, buoc, null, null)} conId={d.con.id} nguon="rob" nhan="Nghe Rob nói" /> : null}
+          {coGiong && buoc && !kq && !ke && !d.xongKhoa ? (
+            giangDang ? <NutNghe chu={giangDang.noiDung} conId={d.con.id} nguon="giao_vien" tinId={giangDang.id} nhan="Nghe Rob nói" />
+              : <NutNghe chu={loiRob(d, buoc, null, null)} conId={d.con.id} nguon="rob" nhan="Nghe Rob nói" />) : null}
           {/* luyện nói chưa đúng: Rob đã tự đọc lại câu mẫu; nút loa ngay cạnh phản hồi để nghe lại bao nhiêu lần cũng được */}
           {laNoi && kq && !kq.dung ? <NutNghe chu={buoc.mauCau} conId={d.con.id} nguon="mau" nhan="Nghe lại câu mẫu" /> : null}
         </Canh>}
