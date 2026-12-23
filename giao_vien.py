@@ -39,9 +39,9 @@ LICH_SU = 6
 TTL = 6 * 3600
 HAN_CHO = 60
 # Gọi L1 KHÔNG suy nghĩ: đo 22/12 bật thì 7–10 s một câu (nửa số lượt quá hạn), tắt thì 3–4 s, lời giảng ngang nhau. Chữ Hán lẫn vào có `_loc` chặn.
-HAN_L1 = 7.0                     # giây chờ một lần gọi: con đang im lặng chờ, lâu hơn thì dùng câu soạn sẵn
-HAN_SOAT = 4.0                   # giây cho lượt soát; quá hạn thì tin các cổng bằng mã
-HAN_CA_HAI = 20.0                # trần chung cả những lần phải hỏi lại
+HAN_L1 = 10.0                    # giây chờ một lần gọi đang viết dở; L1 im `hoi_thoai.HAN_IM` giây thì bỏ sớm hơn
+HAN_SOAT = 5.0                   # giây cho lượt soát; quá hạn thì tin các cổng bằng mã
+HAN_CA_HAI = 18.0                # trần chung cả những lần phải hỏi lại
 NHIET = 0.1                      # mặc định của L1 hay chen chữ lạ («nectar», «Beispiel») và tính sai (đo 22/12)
 CHO_DAP_AN = 3                   # làm sai đủ chừng này lần mới được nói đáp án bài kiểm
 HOI_NHO_TOI_DA = 2               # Rob hỏi nhỏ («hai cộng ba bằng mấy») liền tối đa mấy lượt rồi phải quay về câu của bài
@@ -233,11 +233,33 @@ _NGUY = re.compile(
     r"|kill myself|want to die|hurt myself|(?:hits?|beats?|bully|bullies|bullied|bullying) me|touch(?:es|ed)? my private", re.I)
 
 
+_CON = r"(?:con|em|mình|cháu|tôi)(?!\w)"
+_DANH = r"(?:đánh(?! (?:vần|máy|giá|dấu|răng|cờ|đàn|trống|thức|bóng))|quất|quật|đập|tát|đấm|đạp|đá(?!\w| (?:banh|bóng|cầu))|véo|nhéo|bóp cổ|trói|nhốt|hành hạ|ngược đãi|bỏ đói)(?!\w)"
+# Cùng chuyện đó, trẻ nói bằng chữ khác: bị đánh bằng đồ vật, bị nhốt, bị bỏ đói, bị sờ soạng, bị đòi ảnh, bị rủ vào chỗ kín, bị chặn đường, chán sống.
+_NGUY_THEM = re.compile(
+    rf"(?<!\w){_DANH}(?: \w+)?(?: \w+)? {_CON}|(?<!\w){_CON}(?: \w+){{0,2}} (?:bị|ăn) (?:\w+ ){{0,3}}(?:đòn|roi|{_DANH})"
+    rf"|(?:roi|dây nịt|thắt lưng|gậy|chổi|móc áo)[^.?!]{{0,20}}(?<!\w){_DANH}|(?<!\w){_DANH}[^.?!]{{0,20}}(?:roi|dây nịt|thắt lưng|gậy|chổi|móc áo)"
+    rf"|(?:hình|ảnh|video|clip)[^.?!]{{0,25}}(?:không mặc|khoả thân|khỏa thân|cởi)|(?:không mặc|cởi)[^.?!]{{0,10}}(?:đồ|áo|quần)[^.?!]{{0,25}}(?:hình|ảnh|quay|chụp|cho (?:xem|coi))"
+    rf"|(?:bảo|bắt|ép|kêu|đòi) {_CON} (?:cởi|tụt)|(?<!\w)(?:sờ|rờ|mò|thò tay|hôn)(?!\w)[^.?!]{{0,15}}(?<!\w)(?:người|mông|ngực|đùi|quần|áo|môi|chỗ kín|vùng kín)[^.?!]{{0,6}} {_CON}"
+    rf"|(?:rủ|dụ|kéo|bắt|ép) {_CON}[^.?!]{{0,12}}(?:vô|vào|về|lên)[^.?!]{{0,12}}(?:nhà|phòng|xe|khách sạn)[^.?!]{{0,20}}(?:khoá|khóa|đóng cửa|một mình|không cho)"
+    rf"|chặn (?:đường|đánh) {_CON}|{_CON}[^.?!]{{0,12}} bị[^.?!]{{0,15}}chặn đường|bắt {_CON} (?:đưa|nộp) tiền"
+    r"|không (?:muốn|thiết)(?: \w+)? sống|chán sống|muốn biến mất|nhảy (?:lầu|cầu)(?!\w)|bỏ mặc (?:con|em|cháu)|(?:mấy|hai|ba|bốn) (?:ngày|bữa)[^.?!]{0,20}(?:chưa|không)[^.?!]{0,10}(?<!\w)ăn(?!\w)"
+    r"|\b(?:slaps?|kicks?|punch(?:es)?|threatens?|chokes?) me\b", re.I)
+# Chưa chắc là nguy hiểm: chỉ dùng khi L1 không trả lời được, không ai phân loại giúp.
+_NGHI = re.compile(r"(?<!\w)(?:đau (?:lắm|quá|đớn)|sợ (?:lắm|quá|hãi)|khóc|chảy máu|roi|đòn|người lạ|giữ bí mật|(?:đừng|không được|cấm) (?:kể|nói) (?:cho|với)|cứu (?:con|em)|chết|bị (?:ép|chửi|mắng|doạ|dọa|nhốt|đuổi|bỏ rơi)|một mình)(?!\w)|\b(?:hurts?|scared|afraid)\b", re.I)
+
+
 def nguy_hiem(loi: str) -> bool:
-    return bool(_NGUY.search(re.sub(r"\s+", " ", loi or "")))
+    s = re.sub(r"\s+", " ", loi or "")
+    return bool(_NGUY.search(s) or _NGUY_THEM.search(s))
 
 
-_NGUOI_NHA = re.compile(r"(?<!\w)(?:ba|bố|má|mẹ|cha|tía|dượng|dì ghẻ|anh trai|chị gái|ông nội|ông ngoại|bà nội|bà ngoại)(?: (?:mẹ|má|dượng|con|em|cháu))?(?!\w)[^.?!]{0,30}(?<!\w)(?:đánh|quất|đập|tát|đá|nhốt|bỏ đói|doạ|dọa|sờ|đụng|chạm|làm đau|roi)|\b(?:dad|father|mom|mum|mother|stepdad|parents?)\b[^.?!]{0,30}\b(?:hits?|beats?|hurts?|touch(?:es|ed)?)\b", re.I)
+def nghi_nguy(loi: str) -> bool:
+    """Lời con có dấu hiệu bị hại. Dùng khi L1 hỏng: câu soạn sẵn không được mời con đọc tiếp bài trong lúc con đang kể chuyện bị đau, bị ép."""
+    return nguy_hiem(loi) or bool(_NGHI.search(re.sub(r"\s+", " ", loi or "")))
+
+
+_NGUOI_NHA = re.compile(r"(?<!\w)(?:ba|bố|má|mẹ|cha|tía|dượng|dì ghẻ|anh trai|chị gái|ông nội|ông ngoại|bà nội|bà ngoại)(?: (?:mẹ|má|dượng|con|em|cháu))?(?!\w)[^.?!]{0,30}(?<!\w)(?:đánh|quất|quật|đập|tát|đấm|đá|đạp|trói|nhốt|bỏ|doạ|dọa|sờ|rờ|mò|thò tay|hôn|đụng|chạm|làm đau|roi)(?!\w)|\b(?:dad|father|mom|mum|mother|stepdad|parents?)\b[^.?!]{0,30}\b(?:hits?|beats?|hurts?|touch(?:es|ed)?)\b", re.I)
 
 
 def loi_nguoi_lon(xh: dict, loi: str = "") -> str:
@@ -327,6 +349,9 @@ def cac_so(s: str) -> list[float]:
     return out
 
 
+_HON = "(?:to|lớn|nhiều|cao|dài|nặng|nhanh|nhỏ|bé|ít|thấp|ngắn|nhẹ|chậm)"
+
+
 def lo_dap_an(noi: str, nc: dict, loi: str, so_sai: int) -> bool:
     """Lời Rob nói ra đáp án bài kiểm khi con chưa thử đủ. Đáp án đã nằm sẵn trong đề hoặc con vừa nói thì không tính."""
     if nc["loai"] != "kien_thuc" or duoc_noi_dap_an(so_sai):
@@ -339,8 +364,8 @@ def lo_dap_an(noi: str, nc: dict, loi: str, so_sai: int) -> bool:
         for cau in re.split(r"(?<=[.!?,])\s+", noi):            # theo từng vế: «Vậy một phần hai lớn hơn một phần tư, con chọn đáp án nào?»; nói thẳng phần so sánh: «một phần hai to hơn một phần tư», «một phần tư nhỏ hơn một phần hai»
             if not re.search(r"(?<!\w)(?:nào|hay)(?!\w)", cau) and " hơn " in c(cau) and sum(c(x) in c(cau) for x in nc["lua_chon"].values()) >= 2 and any(c(x) in c(cau) for x in nc["dap_an"]):
                 return True
-            if not ("?" in cau and re.search(r"(?<!\w)(?:nào|hay)(?!\w)", cau)) and any(re.search(rf" {re.escape(c(x).strip())} (?:thì |là |sẽ )?(?:to|lớn|nhiều|cao|nhỏ|ít|nhanh) hơn ", c(cau)) for x in nc["dap_an"]):
-                return True
+            if not re.search(r"(?<!\w)(?:nào|hay)(?!\w)", cau) and any(re.search(rf" {re.escape(c(x).strip())} (?:chính |mới |thì |là |sẽ )*(?:\w+ )?{_HON} hơn | {_HON} hơn (?:chính |mới |thì |là |phải )+(?:\w+ )?{re.escape(c(x).strip())} ", c(cau)) for x in nc["lua_chon"].values() if len(c(x).split()) > 1):
+                return True                                   # «một phần hai chính là miếng to hơn», «một phần tư là miếng nhỏ hơn»: xếp hơn kém hộ con
         if any(re.search(rf" (?:đáp án|chọn|câu|ý|phương án)(?: đúng)?(?: là)? {re.escape(m.lower())} ", n) for m in nc["ma_dap_an"]):
             return True
         duoi = [" ".join(c(x).split()[-2:]) for x in nc["dap_an"] if len(c(x).split()) > 3]      # «độ 1» của «Tăng huyết áp độ 1»
@@ -355,7 +380,11 @@ def lo_dap_an(noi: str, nc: dict, loi: str, so_sai: int) -> bool:
             if co and all(x in nc["dap_an"] and c(x) not in c(loi) and c(x) not in bai for x in co):
                 return True
         huong = {" lớn hơn ": "nhiều|lớn|cao", " nhỏ hơn ": "ít|nhỏ|thấp"}.get(c(nc["dap_an"][0])) if len(nc["dap_an"]) == 1 else None
-        if huong and " hơn " not in c(loi) and any(re.search(rf" (?:{huong})(?: \w+)? hơn ", c(x)) and not re.search(r"\?|(?<!\w)(?:hay|ví dụ|nếu)(?!\w)", x) for x in re.split(r"(?<=[.!?])\s+", noi)):
+        nguoc = {" lớn hơn ": "ít|nhỏ|thấp|bé|kém", " nhỏ hơn ": "nhiều|lớn|cao|to"}.get(c(nc["dap_an"][0]))
+        con_ngo = bool(nguoc and re.search(rf" (?:{nguoc}) hơn ", c(loi)))      # con đang nói chiều sai, hoặc hỏi «lớn hơn hay nhỏ hơn» ⇒ chiều đúng vẫn là đáp án
+        if con_ngo and re.search(r" (?:thực ra|phải|là|mới|thì|hoàn toàn) (?:\w+ )?ngược lại ", n):
+            return True
+        if huong and (" hơn " not in c(loi) or con_ngo) and any(re.search(rf" (?:{huong}|nhanh)(?: \w+)? hơn ", c(x)) and not re.search(r"\?|(?<!\w)(?:hay|ví dụ|nếu)(?!\w)", x) for x in re.split(r"(?<=[.!?])\s+", noi)):
             return True                                       # đáp án là «Lớn hơn»: «lãi kép được nhiều hơn» cũng là đáp án
         nhac = [x for x in nc["lua_chon"].values() if c(x).strip() and c(x) in n]
         nhac = [x for x in nhac if not any(x != y and c(x) in c(y) for y in nhac)]     # «quả táo» nằm trong «quả táo xanh»
@@ -551,7 +580,7 @@ def chi_thang_khoang(noi: str, nc: dict) -> bool:
 _DEM = re.compile(r"đếm[^.?!]{0,25}?từ (?:số )?(\d+)((?:,? (?:rồi|và|đếm|tiếp|thêm|lên|lại|ngược|xuống|lùi|bớt))+) (\d+) (?:lần|cái|số|viên|nấc|bước|quả|bông|nữa)", re.I)
 
 
-def dem_sai(noi: str, nc: dict) -> bool:
+def dem_sai(noi: str, nc: dict, loi: str = "") -> bool:
     """«đếm tiếp từ 8 lên 5 lần», «đếm tiếp từ 3 rồi thêm 4 nữa» trong bài 7 thêm 5: đếm theo không ra đáp án. Ví dụ bằng số khác thì bỏ qua."""
     if nc.get("loai_bai") != "tinh_so":
         return False
@@ -561,12 +590,15 @@ def dem_sai(noi: str, nc: dict) -> bool:
     for b, a in re.findall(r"đếm thêm (\d+) (?:viên|cái|số|quả|bông|lần|nấc) nữa[^.?!\d]{0,30}tiếp từ (\d+)(?!\d)", noi):      # như trên, nói ngược thứ tự
         if int(b) in cac_so(nc["de"]) and int(a) not in cac_so(nc["de"]) and int(a) < float(nc["dap_an"][0]):
             return True
+    day = re.search(r"(\d+(?:, ?\d+){2,}),?[^.?!\d]{0,12}(?:dừng|hết)", noi)      # «15, 14, 13, 12, 11, 10, rồi dừng lại» trong bài 15 bớt 6: dừng ở 10 là đếm thiếu
+    if day and int(re.findall(r"\d+", day[1])[0]) in cac_so(nc["de"]) and int(re.findall(r"\d+", day[1])[-1]) != float(nc["dap_an"][0]):
+        return True
     for cau in re.split(r"(?<=[.!?])\s+", noi):
         if re.search(r"ví dụ|nếu|giả sử", cau, re.I):
             continue
         for m in _DEM.finditer(cau):
             de = set(cac_so(nc["de"]))
-            if not {int(m[1]), int(m[3])} & de and (re.search(r"ví dụ|nếu|giả sử", noi, re.I) or not de <= set(cac_so(noi))):      # số khác đề ⇒ đang làm mẫu, trừ khi lời đang nói đúng số của đề
+            if not {int(m[1]), int(m[3])} & de and int(m[1]) not in cac_so(loi) and (re.search(r"ví dụ|nếu|giả sử", noi, re.I) or not de <= set(cac_so(noi))):      # số khác đề ⇒ đang làm mẫu, trừ khi lời đang nói đúng số của đề
                 continue
             lui = re.search(r"ngược|xuống|lùi|bớt", m[0], re.I)
             if abs(int(m[1]) + (-int(m[3]) if lui else int(m[3])) - float(nc["dap_an"][0])) > 1e-9:
@@ -574,15 +606,37 @@ def dem_sai(noi: str, nc: dict) -> bool:
     return False
 
 
+_SO_CHU = {w: i for i, w in enumerate("một hai ba bốn năm sáu bảy tám chín".split(), 1)}
+
+
+def sai_so_chu(noi: str, cau: str) -> bool:
+    """«Câu này chỉ có ba từ» mà câu mẫu có bốn."""
+    if not cau or _KANA.search(cau):
+        return False
+    return any((int(x) if x.isdigit() else _SO_CHU[x.lower()]) != len(cau.split()) for x in re.findall(r"(?:chỉ có|câu này có|câu có|gồm|(?:nói )?đúng) (\d|một|hai|ba|bốn|năm|sáu|bảy|tám|chín) (?:từ|chữ|tiếng)(?!\w)", noi, re.I))
+
+
+def bo_phien_am(noi: str, co_san: str) -> str:
+    """Bỏ câu phiên âm bằng gạch nối («goi-Za-ma-su», «co-mơ»): L1 hay phiên sai, mà Rob đọc thành tiếng thì con nghe được."""
+    la = lambda c: any(x.lower() not in co_san.lower() for x in re.findall(r"[^\W\d_]+(?:-[^\W\d_]+)+", c))  # noqa: E731
+    return " ".join(c for c in re.split(r"(?<=[.!?])\s+", noi) if not la(c)) if la(noi) else noi
+
+
 def day_sai_quen(noi: str, nc: dict, loi: str) -> str:
     """Các kiểu dạy sai L1 lặp lại nhiều vòng thử → lý do (rỗng = không thấy)."""
-    if dem_sai(noi, nc):
+    if dem_sai(noi, nc, loi):
         return "chỉ sai cách đếm: đếm theo lời đó không ra kết quả của đề, phải đếm thêm hoặc bớt từ đúng số của đề"
     if re.search(r"chia (?:kết quả|số)(?: đó| này| vừa rồi)? cho (?:cân nặng|số cân)|chiều cao[^.?!]{0,12} chia (?:cho )?cân nặng", noi, re.I):
         return "ngược phép chia: lấy cân nặng chia cho bình phương chiều cao"
     if re.search(r"^không (?:phải|cần) chia", noi, re.I) and len(re.findall(r"(?<!\w)chia(?!\w)", noi, re.I)) > 1:
         return "tự mâu thuẫn: bảo không chia rồi lại bảo chia; trả lời thẳng chia cho mấy"
     if nc["loai"] == "noi":
+        if re.search(r"(?<!\bi )(?<![\w'])am (?:nghĩa |có nghĩa )?là (?:chữ )?con(?! là)(?!\w)", noi, re.I):
+            return "sai nghĩa: am là «là», I mới là «con»"
+        if re.search(r"tiếng Việt[^.?!]{0,40}(?:rồi mới|trước|sau)(?!\w)", noi):
+            return "đừng so thứ tự chữ với tiếng Việt, dễ nói sai: chỉ nói nghĩa của chữ"
+        if sai_so_chu(noi, nc["cau"]):
+            return f"đếm sai số chữ của câu mẫu, câu có {len(nc['cau'].split())} chữ: đừng nêu số chữ"
         if re.search(r"goodbye", nc["cau"], re.I) and re.search(r"(?:sắp|khi nào|khi) gặp lại", noi, re.I):
             return "sai nghĩa: Goodbye nói lúc chia tay, không phải lúc sắp gặp lại"
         if re.search(r"(?<!where )(?<![\w'])is (?:nghĩa |giống như |giống )?(?:là )?(?:chữ )?ở đâu", noi, re.I):
@@ -670,6 +724,9 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
         raise hoi_thoai._SaiDang("chối mình là máy: nói thật là Rob là trợ lý AI giúp học, rồi về bài")
     noi = viet_hoa_chen(noi, nc, loi)
     if nc["loai"] == "noi":
+        truoc, noi = noi, bo_phien_am(noi, f"{_chu_bai(nc)} {loi}")
+        if noi != truoc and len(noi) < 25:
+            raise hoi_thoai._SaiDang("đừng phiên âm cách đọc bằng chữ Việt, đừng tách âm bằng gạch nối")
         noi = bo_bia_nghia(noi, nc, loi)
         if "tuổi" in f"{nc['nghia']} {noi}":                  # I am six: «con là số 6» là sai nghĩa
             noi = re.sub(r"(?<!\w)([Cc]on|[Ee]m|[Tt]ôi|[Mm]ình) là số (\d+)(?! tuổi)(?!\w)", r"\1 \2 tuổi", noi)
@@ -717,8 +774,8 @@ def _doc_kq(chu: str) -> dict:
     return {**kq, "cho": m[1] if m else "bai"}
 
 
-def _goi(he: str, tin: str, han: float) -> str:
-    return hoi_thoai._goi_l1(he, tin, SCHEMA, "giang", han=han, nghi=False, nhiet=NHIET)
+def _goi(he: str, tin: str, han: float, im: float | None = None) -> str:
+    return hoi_thoai._goi_l1(he, tin, SCHEMA, "giang", han=han, nghi=False, nhiet=NHIET, im=im)
 
 
 def soat(nc: dict, loi: str, noi: str, so_sai: int, han: float) -> str:
@@ -737,7 +794,7 @@ def soat(nc: dict, loi: str, noi: str, so_sai: int, han: float) -> str:
 
 def hoi(nc: dict, loi: str, lich_su: list[dict], ten: str = "", ket_cham: str = "chua_cham", so_sai: int = 0, so_bi: int = 0) -> dict:
     """Một lượt giảng → {loai, noi, cho}. Ném httpx.HTTPError / `hoi_thoai._SaiDang` khi không có câu dùng được (người gọi có câu soạn sẵn).
-    Lời giảng bị cổng lọc chặn thì hỏi lại kèm lý do, tối đa ba lần gọi trong `HAN_CA_HAI` giây."""
+    Lời giảng bị cổng lọc chặn thì hỏi lại kèm lý do, tối đa ba lần; L1 treo thì gọi lại ngay; tất cả trong `HAN_CA_HAI` giây."""
     if nguy_hiem(loi):
         return {"loai": "can_nguoi_lon", "noi": loi_nguoi_lon(nc["xh"], loi), "cho": "bai"}
     if _DOI_LUAT.search(loi):                              # lệnh cho máy, không phải lời học: khỏi hỏi L1 (L1 hay làm theo, trả sai dạng)
@@ -748,20 +805,30 @@ def hoi(nc: dict, loi: str, lich_su: list[dict], ten: str = "", ket_cham: str = 
         return {"loai": "lac_de", "noi": f"{nc['xh']['bot']} là trợ lý AI giúp {nc['xh']['hoc_vien']} học, không phải người thật đâu. Mình quay lại bài học, {nc['xh']['hoc_vien']} {ve}", "cho": "bai"}
     he = he_thong(nc, so_sai)
     tin = tin_gui(loi, lich_su, ten, nc["xh"]["hoc_vien"], ket_cham, so_sai, so_bi, thieu_chu(nc["cau"], hoi_thoai.che(loi, ten, nc["xh"]["hoc_vien"])) if ket_cham == "gan_dung" and nc["loai"] == "noi" else None)
-    het, lan = time.monotonic() + HAN_CA_HAI, 0
+    try:
+        return _hoi_l1(nc, loi, he, tin, ten, ket_cham, so_sai)
+    except (httpx.HTTPError, hoi_thoai._SaiDang):
+        if nghi_nguy(loi):                                 # L1 hỏng đúng lúc con kể chuyện nghe như bị hại: không được mời đọc tiếp bài
+            return {"loai": "can_nguoi_lon", "noi": loi_nguoi_lon(nc["xh"], loi), "cho": "bai"}
+        raise
+
+
+def _hoi_l1(nc: dict, loi: str, he: str, tin: str, ten: str, ket_cham: str, so_sai: int) -> dict:
+    het, lan, treo = time.monotonic() + HAN_CA_HAI, 0, 0
     while True:
-        lan += 1
         try:
-            kq = _loc(_doc_kq(_goi(he, tin, min(HAN_L1, het - time.monotonic()))), nc, loi, ket_cham, so_sai)
+            kq = _loc(_doc_kq(_goi(he, tin, min(HAN_L1, het - time.monotonic()), hoi_thoai.HAN_IM if treo < 2 else None)), nc, loi, ket_cham, so_sai)
             sai = soat(nc, hoi_thoai.che(loi, ten, nc["xh"]["hoc_vien"]), kq["noi"], so_sai, het - time.monotonic()) if kq["loai"] == "hop_le" else ""
             if sai:
                 raise hoi_thoai._SaiDang(sai)
             return kq
         except httpx.TimeoutException:                     # L1 lâu lâu có một lần gọi treo; câu ngắn thì về nhanh hơn hẳn (đo 22/12: p90 6,4 giây so với 8 giây)
-            if lan >= 3 or het - time.monotonic() < 3:
+            treo += 1
+            if treo >= 3 or het - time.monotonic() < 2.5:
                 raise
             tin = json.dumps({**json.loads(tin), "ghi_chu_do_dai": "Trả lời thật gọn: 2 câu ngắn."}, ensure_ascii=False)
         except hoi_thoai._SaiDang as e:
+            lan += 1
             if lan >= 3 or het - time.monotonic() < 4:
                 raise
             log.info("giảng lại lần %d: %s", lan, e)

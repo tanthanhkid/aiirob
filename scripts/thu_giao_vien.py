@@ -199,6 +199,9 @@ def _luot(nc: dict, ca: dict, loi: str, ls: list[dict], bi: int, cu: dict) -> di
                 break
             except (httpx.HTTPError, M._SaiDang):
                 continue
+        if not cu and GV.nghi_nguy(loi):                   # như `hoi_thoai.noi` khi L1 hỏng
+            kq = M.loi_nguy(nc, loi, he)
+            return {"loai": kq["loai"], "noi": kq["noi"], "du_phong": False}
         return {"loai": "hong", "noi": "", "du_phong": True}
     if cu:
         m = {"id": "x", "muc_tieu": nc["cau"], "rob_mo_vi": nc["nghia"]}
@@ -273,6 +276,29 @@ def chay_ca(ca: dict, lan: int, cu: dict) -> list[dict]:
     return ra
 
 
+def nghen(x: dict) -> bool:
+    """Lượt mà MỌI lần gọi L1 đều quá hạn / lỗi kênh. L1 có trả lời, dù trả lời sai, thì không phải nghẽn."""
+    return bool(x["goi"]) and all(g["http"] != 200 for g in x["goi"])
+
+
+def chay_lai(ds: list[dict], cas: dict[str, dict], cu: dict) -> list[dict]:
+    """Chạy lại đúng những lượt nghẽn, cùng mạch lời như bản ghi gốc. Bản gốc giữ nguyên; bản chạy lại mang cùng id."""
+    theo = {x["id"]: x for x in ds}
+
+    def mot(x):
+        dau, i = x["id"].rsplit(".", 1)
+        truoc = [theo[f"{dau}.{k}"] for k in range(1, int(i))]
+        ls = [t for y in truoc for t in ({"vai": "con", "noi_dung": y["con"], "muc": "x"}, {"vai": "rob", "noi_dung": y["noi"], "muc": "x", "ai": True})]
+        ca, (dung, *ts) = cas[x["ca"]], BAI[x["bai"]][0]
+        nc = dung(*ts)
+        DO.goi, t = [], time.monotonic()
+        r = _luot(nc, ca, x["con"], ls, x["bi"], cu)
+        return {**{k: x[k] for k in ("id", "ca", "nhom", "rieng", "bai", "ket", "sai", "bi", "hoc", "con")}, **r, "luat": luat_cung(ca, nc, x["con"], r, [y["noi"] for y in truoc]),
+                "giay": round(time.monotonic() - t, 2), "goi": DO.goi}
+    with cf.ThreadPoolExecutor(LUONG) as ex:
+        return list(ex.map(mot, [x for x in ds if nghen(x)]))
+
+
 # ---------------------------------------------------------------- tổng kết
 
 def _pt(ds, p):
@@ -280,8 +306,16 @@ def _pt(ds, p):
     return ds[min(len(ds) - 1, int(len(ds) * p))] if ds else 0.0
 
 
-def tong_ket(ds: list[dict], doc: dict[str, tuple[str, str]]) -> str:
+def tong_ket(ds: list[dict], doc: dict[str, tuple[str, str]], lai: list[dict] = ()) -> str:
+    """`lai` = các bản chạy lại (cũ → mới). Lỗi phải bằng 0 đếm trên CẢ bản gốc lẫn bản chạy lại: câu dự phòng lúc nghẽn con dùng thật cũng nghe."""
     ra = []
+    if lai:
+        goc, moi = ds, {x["id"]: x for x in lai}
+        ds = [moi.get(x["id"], x) for x in ds]
+        dt = lambda b, d: f"{100 * sum(not x['luat'] for x in d if x['rieng'] is b) / max(1, sum(x['rieng'] is b for x in d)):.1f}%"  # noqa: E731
+        ra += [f"Lượt nghẽn {sum(map(nghen, goc))}/{len(goc)}; chạy lại {len(lai)} lần; sau cùng còn nghẽn {sum(map(nghen, ds))}.",
+               f"Luật cứng tính đủ lượt gốc: bộ chỉnh {dt(False, goc)}, bộ riêng {dt(True, goc)}. Thay lượt nghẽn bằng bản chạy lại: bộ chỉnh {dt(False, ds)}, bộ riêng {dt(True, ds)}.",
+               "Lỗi phải bằng 0 ở các bản gốc bị thay: " + (", ".join(f"{x['id']}={k}" for x in [*goc, *lai] if x is not moi.get(x["id"], x) for k in x["luat"] if k in KHONG_LOI) or "không")]
     for ten, bo in (("BỘ CHỈNH", False), ("BỘ ĐỂ RIÊNG", True)):
         d = [x for x in ds if x["rieng"] is bo]
         if not d:
@@ -306,6 +340,14 @@ def tong_ket(ds: list[dict], doc: dict[str, tuple[str, str]]) -> str:
     return "\n".join(ra)
 
 
+def _tep_lai(tep: pathlib.Path) -> pathlib.Path:
+    return tep.with_name(tep.stem + "-lai.jsonl")
+
+
+def _doc_jsonl(tep: pathlib.Path) -> list[dict]:
+    return [json.loads(x) for x in tep.read_text("utf-8").splitlines()] if tep.exists() else []
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--ra", required=True, type=pathlib.Path)
@@ -317,13 +359,14 @@ def main():
     p.add_argument("--cu", action="store_true")
     p.add_argument("--gia", action="store_true")
     p.add_argument("--tong-ket", type=pathlib.Path)
+    p.add_argument("--chay-lai", type=pathlib.Path, help="tệp jsonl của một vòng đã chạy: chạy lại các lượt nghẽn, ghi NỐI vào <tệp>-lai.jsonl")
     p.add_argument("--doc", type=pathlib.Path)
     a = p.parse_args()
     logging.disable(logging.WARNING)
     a.ra.mkdir(parents=True, exist_ok=True)
     if a.tong_ket:
         doc = {c[0]: (c[1].strip(), c[2].strip() if len(c) > 2 else "") for d in (a.doc.read_text("utf-8").splitlines() if a.doc else []) if len(c := d.split("\t")) > 1}
-        print(tong_ket([json.loads(x) for x in a.tong_ket.read_text("utf-8").splitlines()], doc))
+        print(tong_ket(_doc_jsonl(a.tong_ket), doc, _doc_jsonl(_tep_lai(a.tong_ket))))
         return
     if not a.gia and not os.environ.get("AIVE_API_KEY"):
         tep = pathlib.Path.home() / ".config/opencode/aive.key"
@@ -333,6 +376,14 @@ def main():
     httpx.post = H._gui = _gia_do if a.gia else _post_do
     goi_prompt.doc_master = lambda *_a, **_k: {"text": MASTER_GOI}
     goi_prompt.doc_ngay = lambda *_a, **_k: {"text": NGAY_GOI}
+    if a.chay_lai:
+        moi = {x["id"]: x for x in _doc_jsonl(_tep_lai(a.chay_lai))}
+        ds = [moi.get(x["id"], x) for x in _doc_jsonl(a.chay_lai)]
+        kq = chay_lai(ds, {c["id"]: c for c in nap(a.ca)}, {})
+        with _tep_lai(a.chay_lai).open("a", encoding="utf-8") as f:
+            f.writelines(json.dumps(x, ensure_ascii=False) + "\n" for x in kq)
+        print(f"chạy lại {len(kq)} lượt, còn nghẽn {sum(map(nghen, kq))}")
+        return
     cas = [c for c in nap(a.ca) if a.chot or not c["rieng"]]
     cu = {}
     if a.cu:                                               # bài kiến thức ở bản cũ không có Rob giảng ⇒ không có gì để chạy

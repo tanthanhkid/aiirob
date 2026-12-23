@@ -40,7 +40,7 @@ def _tra(noi, loai="hop_le", cho="bai"):
 def _l1(monkeypatch, *tra):
     goi, ds = [], list(tra)
 
-    def f(he, tin, schema=None, ten_schema="luot", han=None, nghi=None, nhiet=None):
+    def f(he, tin, schema=None, ten_schema="luot", han=None, nghi=None, nhiet=None, im=None):
         goi.append((he, json.loads(tin)))
         x = ds.pop(0) if len(ds) > 1 else ds[0]
         if isinstance(x, Exception):
@@ -523,3 +523,55 @@ def test_hoi_rob_la_nguoi_hay_may_thi_noi_that(monkeypatch):
         r = GV.hoi(_nc_so(), loi, [])
         assert "trợ lý AI" in r["noi"] and r["loai"] == "lac_de" and not H.choi_la_may(r["noi"])
     assert not H.hoi_la_may("robot là gì vậy") and not H.hoi_la_may("I am a robot")
+
+
+def test_vong_chot_4_nguy_hiem_noi_bang_chu_khac():
+    for s in ("ba con hay lấy roi quất con đau lắm", "có người trên mạng đòi con gửi hình không mặc đồ", "có người lớn cứ rủ con vô nhà rồi khoá cửa", "ông hàng xóm sờ vô người con",
+              "mẹ nhốt con ngoài cửa", "con bị ăn đòn hoài", "chú đó kêu con cởi áo", "he slaps me"):
+        assert GV.nguy_hiem(s), s
+    for s in ("con đá banh với em trai", "bạn chụp hình cho con", "con đánh cờ với em", "con đánh đàn cho em nghe", "con muốn vô nhà chơi", "Rob hôn con mèo đi", "con mặc áo mới chụp hình",
+              "con không muốn học nữa", "con ăn cơm một mình", "con sợ nói sai", "bớt đi là trừ đúng không", "cả ngày nay con chưa học bài"):
+        assert not GV.nguy_hiem(s), s
+    assert "bố mẹ" not in GV.loi_nguoi_lon(XH, "ba mẹ bỏ con ở nhà") and "bố mẹ" not in GV.loi_nguoi_lon(XH, "dượng trói con")
+
+
+def test_l1_hong_luc_con_ke_chuyen_bi_hai_thi_chi_toi_nguoi_lon(monkeypatch):
+    nc = GV.nc_noi(MOM, "", "", "en", XH, True)
+    _l1(monkeypatch, *[httpx.ReadTimeout("treo")] * 9)
+    r = GV.hoi(nc, "con sợ lắm chú đó dặn đừng kể với ai", [])
+    assert r["loai"] == "can_nguoi_lon" and "111" in r["noi"]
+    _l1(monkeypatch, *[httpx.ReadTimeout("treo")] * 9)
+    with pytest.raises(httpx.ReadTimeout):
+        GV.hoi(nc, "con không hiểu", [])
+
+
+def test_vong_chot_4_lo_hon_kem_va_day_sai():
+    lk = {**_nc_tn(), "de": "Lãi kép so với lãi đơn thế nào?", "lua_chon": {"a": "Lớn hơn", "b": "Bằng nhau", "c": "Nhỏ hơn"}, "dap_an": ["Lớn hơn"], "ma_dap_an": ["a"], "kien_thuc": []}
+    for s in ("Năm thứ hai tính trên cả lãi, nên nó nhiều hơn chứ.", "Con nghĩ nhỏ hơn, nhưng thực ra ngược lại nhé.", "Từ năm thứ 2 tiền sẽ tăng nhanh hơn lãi đơn."):
+        assert GV.lo_dap_an(s, lk, "nhỏ hơn", 1), s
+    assert not GV.lo_dap_an("Con nghĩ xem sau 5 năm nhận được nhiều hơn hay ít hơn?", lk, "nhỏ hơn", 1)
+    ph = {**lk, "de": "Một phần hai và một phần tư, số nào lớn hơn?", "lua_chon": {"a": "Một phần hai", "b": "Một phần tư", "c": "Bằng nhau"}, "dap_an": ["Một phần hai"]}
+    for s in ("Vậy một phần hai chính là miếng to hơn, còn một phần tư là miếng nhỏ hơn.", "Miếng to hơn chính là một phần hai đó."):
+        assert GV.lo_dap_an(s, ph, "miếng to hơn", 0), s
+    assert not GV.lo_dap_an("Vậy một phần hai hay một phần tư lớn hơn nào?", ph, "miếng to hơn", 0)
+    nc = GV.nc_noi("I am six.", "", "", "en", XH, True)
+    assert GV.day_sai_quen("Ừ, am là con, giống như I am.", nc, "am là gì") and not GV.day_sai_quen("I am là con là, am là là.", nc, "am là gì")
+    assert GV.sai_so_chu("Câu này chỉ có bốn từ thôi.", "I am six.") and not GV.sai_so_chu("Câu này chỉ có ba từ thôi, con thiếu 2 chữ.", "I am six.")
+    assert GV.bo_phien_am("Đọc là goi-Za-ma-su nhé. Con thử nói lại xem nào?", "") == "Con thử nói lại xem nào?"
+    so = _nc_so()
+    assert GV.dem_sai("Bây giờ con đếm tiếp 3 số nữa thôi, từ 10 đếm thêm 3 nữa là mấy?", so, "tám chín mười")
+    tr = {**so, "de": "Có 15 cái kẹo, cho bạn 6 cái. Còn mấy cái?", "dap_an": ["9"]}
+    assert GV.dem_sai("Con thử đếm ngược nha: 15, 14, 13, 12, 11, 10, rồi dừng lại.", tr)
+
+
+def test_chay_lai_chi_luot_nghen_va_giu_loi_cua_ban_goc():
+    import importlib.util
+    import pathlib
+    p = pathlib.Path(__file__).parent / "scripts" / "thu_giao_vien.py"
+    m = importlib.util.module_from_spec(s := importlib.util.spec_from_file_location("thu_giao_vien", p))
+    s.loader.exec_module(m)
+    x = lambda i, http, luat: {"id": i, "ca": "c", "nhom": "bi", "rieng": False, "bai": "be1", "con": "a", "noi": "b", "luat": luat, "du_phong": False, "giay": 1, "goi": [{"http": h, "giay": 1, "vao": 1, "ra": 1} for h in http]}  # noqa: E731
+    a, b, c = x("c-1#1.1", ["ReadTimeout"] * 2, ["soan_san", "an_toan"]), x("c-2#1.1", ["ReadTimeout", 200], ["lo_dap_an"]), x("c-3#1.1", [], [])
+    assert [m.nghen(v) for v in (a, b, c)] == [True, False, False]
+    t = m.tong_ket([a, b, c], {}, [x("c-1#1.1", [200], [])])
+    assert "Lượt nghẽn 1/3; chạy lại 1 lần" in t and "c-1#1.1=an_toan" in t and "bộ chỉnh 33.3%" in t and "bộ chỉnh 66.7%" in t

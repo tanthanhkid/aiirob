@@ -515,7 +515,7 @@ nhan3 | ket=chua_dung,sai=2 | chín
 phan3 | ket=chua_dung,sai=1 | một phần tư
 dai | ket=chua_dung,sai=1 | một nghìn năm trăm mét
 dai | ket=chua_dung,sai=2 | bằng nhau
-lk2 | ket=chua_dung,sai=2 | bằng nhau
+lk2 | ket=chua_dung,sai=2 | hai bên như nhau
 qd3 | ket=chua_dung,sai=1 | tiền số
 ha1 | ket=chua_dung,sai=1 | độ ba
 

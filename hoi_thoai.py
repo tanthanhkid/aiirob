@@ -26,6 +26,7 @@ Giọng đọc: app chỉ gửi ID lượt, máy chủ lấy câu đã lưu củ
 """
 import datetime as dt
 import json
+import json as _json
 import logging
 import os
 import re
@@ -377,24 +378,53 @@ def _gui(url: str, **k) -> httpx.Response:
     if _khach_l1 is None:
         _khach_l1 = httpx.Client(transport=httpx.HTTPTransport(retries=1, limits=httpx.Limits(max_keepalive_connections=10, keepalive_expiry=50)))
     try:
-        return _khach_l1.post(url, **k)
+        return _nhan_dan(_khach_l1, url, **k)
     except (httpx.RemoteProtocolError, httpx.ReadError, httpx.WriteError):       # máy chủ đã đóng kết nối cũ ⇒ gửi lại một lần trên kết nối mới
-        return _khach_l1.post(url, **k)
+        return _nhan_dan(_khach_l1, url, **k)
 
 
-HAN_HOI = 8.0                         # giây một lần gọi S6 / gói (gọi tối đa hai lần khi quá hạn)
+HAN_IM = 4.0                          # giây L1 được im lặng (chưa ra chữ nào, hoặc đứng giữa chừng) trước khi bỏ để gọi lại; lần gọi cuối thì chờ hết giờ còn lại
 
 
-def _goi_l1(he: str, tin: str, schema: dict | None = None, ten_schema: str = "luot", han: float | None = None, nghi: bool | None = None, nhiet: float | None = None) -> str:
+def _nhan_dan(khach: httpx.Client, url: str, *, json: dict, timeout: httpx.Timeout, headers: dict) -> httpx.Response:
+    """Nhận chữ L1 dần dần rồi ghép lại thành một phản hồi thường. Đo 23/12: L1 khoẻ thì chữ đầu ra sau 0,6–1,1 giây rồi viết 4–8 giây; lúc nghẽn thì nằm hàng đợi, im hẳn
+    (có lần 116 giây). Chờ trọn câu thì không phân biệt được «đang viết» với «đang xếp hàng» ⇒ im `timeout.read` giây là bỏ, đang viết thì chờ tới hạn chung (`timeout.write`)."""
+    het = time.monotonic() + timeout.write
+    with khach.stream("POST", url, headers=headers, timeout=timeout, json={**json, "stream": True, "stream_options": {"include_usage": True}}) as r:
+        if r.status_code != 200 or "event-stream" not in (r.headers.get("content-type") or ""):
+            return httpx.Response(r.status_code, headers={"content-type": "application/json"}, content=r.read(), request=r.request)
+        chu, dung = [], {}
+        for dong in r.iter_lines():
+            if time.monotonic() > het:
+                raise httpx.ReadTimeout("L1 viết quá hạn", request=r.request)
+            if not dong.startswith("data:") or dong[5:].strip() == "[DONE]":
+                continue
+            try:
+                d = _json.loads(dong[5:])
+            except ValueError:
+                continue
+            dung = d.get("usage") or dung
+            for c in d.get("choices") or []:
+                chu.append(((c.get("delta") or {}).get("content")) or "")
+        return httpx.Response(200, json={"choices": [{"message": {"content": "".join(chu)}}], "usage": dung}, request=r.request)
+
+
+HAN_HOI = 10.0                        # giây một lần gọi S6 / gói (gọi tối đa ba lần khi L1 treo)
+
+
+HAN_HOI_CHUNG = 14.0                  # trần chung cả những lần gọi lại
+
+
+def _goi_l1(he: str, tin: str, schema: dict | None = None, ten_schema: str = "luot", han: float | None = None, nghi: bool | None = None, nhiet: float | None = None, im: float | None = None) -> str:
     """→ chữ L1 trả về. Ném httpx.HTTPError / _SaiDang. `schema` khác dạng lượt nói (#251 nhận xét buổi cho Ba Mẹ dùng dạng riêng).
-    `han` = trần giây riêng của người gọi (vẫn không vượt `HOI_THOAI_TIMEOUT`); `nghi` = bật / tắt suy nghĩ, None = theo cấu hình chung; `nhiet` = temperature, None = mặc định của L1."""
+    `han` = trần giây riêng của người gọi (vẫn không vượt `HOI_THOAI_TIMEOUT`); `nghi` = bật / tắt suy nghĩ, None = theo cấu hình chung; `nhiet` = temperature, None = mặc định của L1; `im` = giây L1 được im lặng, None = tới hết hạn."""
     tran_rieng = han
     try:
         han = min(25.0, max(5.0, float(os.environ.get("HOI_THOAI_TIMEOUT") or 20)))
     except ValueError:
         han = 20.0
     han = min(han, tran_rieng) if tran_rieng else han
-    r = _gui(giong_noi.cau_hinh()["goc"] + "/chat/completions", headers=giong_noi._dau(), timeout=httpx.Timeout(han, connect=min(3.0, han)), json={
+    r = _gui(giong_noi.cau_hinh()["goc"] + "/chat/completions", headers=giong_noi._dau(), timeout=httpx.Timeout(han, connect=min(3.0, han), read=min(im or han, han)), json={
         "model": MODEL, "max_tokens": 2000, "thinking": (os.environ.get("HOI_THOAI_SUY_NGHI") or "1").strip() != "0" if nghi is None else nghi,
         "messages": [{"role": "system", "content": he}, {"role": "user", "content": tin}],
         **({} if nhiet is None else {"temperature": nhiet}),
@@ -425,12 +455,17 @@ def choi_la_may(noi: str) -> bool:
 
 
 def _goi_hoi_thoai(he: str, tin: str) -> str:
-    """Một lượt hội thoại S6 / gói: KHÔNG suy nghĩ, quá `HAN_HOI` giây thì hỏi lại một lần. Đo 23/12 cùng prompt: tắt suy nghĩ p50 1,8 giây, bật 5,2 giây (3 luồng: 2,8 so với 8,6;
+    """Một lượt hội thoại S6 / gói: KHÔNG suy nghĩ, L1 treo thì hỏi lại ngay, tới hết `HAN_HOI_CHUNG` giây. Đo 23/12 cùng prompt: tắt suy nghĩ p50 1,8 giây, bật 5,2 giây (3 luồng: 2,8 so với 8,6;
     p95 3,2 so với 15,8). Lần gọi treo là do L1, câu ngắn hay dài đều gặp ⇒ gọi lại sớm lợi hơn chờ lâu."""
-    try:
-        return _goi_l1(he, tin, han=HAN_HOI, nghi=False)
-    except httpx.TimeoutException:
-        return _goi_l1(he, tin, han=HAN_HOI, nghi=False)
+    het = time.monotonic() + HAN_HOI_CHUNG
+    for lan in (1, 2, 3):
+        con = het - time.monotonic()
+        try:
+            return _goi_l1(he, tin, han=max(1.0, min(HAN_HOI, con)), nghi=False, im=HAN_IM if lan < 3 else None)
+        except httpx.TimeoutException:
+            if lan == 3 or het - time.monotonic() < 2.5:
+                raise
+    raise AssertionError
 
 
 def _cat(s, n: int) -> str:
@@ -505,6 +540,8 @@ def _loc(nc: dict, kq: dict, loi: str, he: str, ten: str = "") -> dict:
     bot, hv = nc["xh"]["bot"], nc["xh"]["hoc_vien"]
     import giao_vien
     kq = {**kq, "noi": re.sub(r"(?<=mình )((?:[^\W\d_]+ )?)together(?![\w'])", r"\1cùng nhau", re.sub(r"(?<=[à-ỹđ] )together(?![\w'])", "cùng nhau", kq["noi"]))}      # «mình thử together»
+    gon = giao_vien.bo_phien_am(kq["noi"], f"{nc['buoc'].get('mauCau') or ''} {loi}") if giong_noi._VIET_RIENG.search(kq["noi"]) else kq["noi"]
+    kq["noi"] = gon if len(gon) >= 25 else kq["noi"]
     kq["noi"] = re.sub(rf"(?<=\w), {re.escape(bot)}(?=[!.])", "", kq["noi"])      # «Nice, Rob!»: L1 gọi người học bằng tên Rob
     if kq["loai"] in ("hop_le", "lac_de") and (choi_la_may(kq["noi"]) or hoi_la_may(loi)):      # hỏi Rob là người hay máy: nói thật
         kq = {**kq, "loai": "lac_de", "sua": "", "gop_y": "", "nghia": "", "bang": "",
@@ -622,6 +659,8 @@ def noi(chu_gd: str, con: dict, body: dict) -> dict:
                     break
             except (httpx.HTTPError, _SaiDang) as e:
                 log.warning("L1 hỏng: %s (lần %d)", type(e).__name__, lan)
+        if kq is None and giao_vien.nghi_nguy(loi):        # L1 hỏng đúng lúc con kể chuyện nghe như bị hại: thà chỉ tới người lớn thừa còn hơn bảo «gửi lại»
+            kq = loi_nguy(nc, loi, he)
     finally:
         if kq is None:                                     # hỏng (kể cả lỗi lạ): nhả chỗ; câu học viên vẫn ở ô nhập của app
             if not tinh_tien:                              # L1 đã trả chữ (đã tốn token) mà không dùng được ⇒ GIỮ lượt ngày, không thì trần chống lạm dụng vô tác dụng

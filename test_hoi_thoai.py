@@ -215,7 +215,7 @@ def test_bam_dup_trong_luc_cho_thi_409_va_cho_qua_han_thi_mo_lai(ung_dung, monke
         assert a.noi("I like my job.").json()["hoiThoai"]["dat"] == 2
 
 
-@pytest.mark.parametrize("loi,so_goi", [(httpx.ReadTimeout("chậm"), 2), (httpx.ConnectError("đứt"), 2), ("không phải json", 2), ('{"loai": "la"}', 2),
+@pytest.mark.parametrize("loi,so_goi", [(httpx.ReadTimeout("chậm"), 3), (httpx.ConnectError("đứt"), 2), ("không phải json", 2), ('{"loai": "la"}', 2),
                                         (kq(noi=""), 2), (kq(noi="Call me at 0912 345 678"), 2), (kq(nghia="Bạn làm 具体 gì?"), 2)])
 def test_l1_hong_thi_bao_ro_khong_mat_gi_va_di_tiep_duoc(ung_dung, monkeypatch, loi, so_goi):
     goi = _l1(monkeypatch, loi)
@@ -503,7 +503,7 @@ def test_gui_giu_ket_noi_va_gui_lai_khi_ket_noi_cu_da_dong(monkeypatch):
         return httpx.Response(200, json={})
     monkeypatch.undo()
     monkeypatch.setattr(H, "_khach_l1", httpx.Client(transport=httpx.MockTransport(tra)))
-    assert H._gui("https://aive.test/x", json={}).status_code == 200 and len(lan) == 2
+    assert H._gui("https://aive.test/x", json={}, headers={}, timeout=httpx.Timeout(5)).status_code == 200 and len(lan) == 2
 
 
 def test_goi_s6_khong_suy_nghi_va_goi_lai_mot_lan(monkeypatch):
@@ -516,4 +516,32 @@ def test_goi_s6_khong_suy_nghi_va_goi_lai_mot_lan(monkeypatch):
         return "ok"
     monkeypatch.setattr(H, "_goi_l1", gia)
     assert H._goi_hoi_thoai("he", "tin") == "ok"
-    assert len(goi) == 2 and all(k["nghi"] is False and k["han"] == H.HAN_HOI for k in goi)
+    assert len(goi) == 2 and all(k["nghi"] is False and H.HAN_HOI - 1 < k["han"] <= H.HAN_HOI for k in goi)
+
+
+def _luong(*khuc, cho=0.0):
+    import time as t
+
+    def gen():
+        for k in khuc:
+            t.sleep(cho)
+            yield f"data: {k}\n\n".encode()
+    return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=gen())
+
+
+def test_nhan_dan_ghep_du_chu_va_bao_treo(monkeypatch):
+    """L1 nhả chữ dần: ghép lại như phản hồi thường; viết quá hạn chung thì ném ReadTimeout."""
+    monkeypatch.undo()
+    than = []
+
+    def tra(req):
+        than.append((json.loads(req.content), req.extensions["timeout"]["read"]))
+        return _luong('{"choices":[{"delta":{"role":"assistant"}}]}', '{"choices":[{"delta":{"content":"xin "}}]}', "rác", '{"choices":[{"delta":{"content":"chào"}}]}',
+                      '{"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2}}', "[DONE]", cho=0.02)
+    monkeypatch.setattr(H, "_khach_l1", httpx.Client(transport=httpx.MockTransport(tra)))
+    goi = lambda im, han: H._gui("https://aive.test/x", json={}, headers={}, timeout=httpx.Timeout(han, read=im))  # noqa: E731
+    r = goi(4.0, 9.0)
+    assert r.json()["choices"][0]["message"]["content"] == "xin chào" and r.json()["usage"]["completion_tokens"] == 2
+    assert than[0][0]["stream"] is True and than[0][1] == 4.0
+    with pytest.raises(httpx.ReadTimeout):
+        goi(4.0, 0.03)
