@@ -504,3 +504,16 @@ def test_gui_giu_ket_noi_va_gui_lai_khi_ket_noi_cu_da_dong(monkeypatch):
     monkeypatch.undo()
     monkeypatch.setattr(H, "_khach_l1", httpx.Client(transport=httpx.MockTransport(tra)))
     assert H._gui("https://aive.test/x", json={}).status_code == 200 and len(lan) == 2
+
+
+def test_goi_s6_khong_suy_nghi_va_goi_lai_mot_lan(monkeypatch):
+    goi = []
+
+    def gia(he, tin, **k):
+        goi.append(k)
+        if len(goi) == 1:
+            raise httpx.ReadTimeout("chậm")
+        return "ok"
+    monkeypatch.setattr(H, "_goi_l1", gia)
+    assert H._goi_hoi_thoai("he", "tin") == "ok"
+    assert len(goi) == 2 and all(k["nghi"] is False and k["han"] == H.HAN_HOI for k in goi)

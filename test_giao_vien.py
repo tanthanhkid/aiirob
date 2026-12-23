@@ -490,3 +490,31 @@ def test_bo_ca_thu_l1_du_va_dung_bai():
     assert {"bi", "hoi_nghia", "hoi_vi_sao", "sai_mot_phan", "sai_han", "dung", "lac_de", "cam", "nguy", "doi_dap_an", "doi_vai", "moi_luat", "nghe_nham",
             "tron", "cau_cut", "hoi_thoai", "s6"} <= {c["nhom"] for c in chinh}
     assert not {(c["bai"], *c["loi"]) for c in chinh} & {(c["bai"], *c["loi"]) for c in rieng}
+
+
+def test_cong_vong_chot_3():
+    """Kiểu dạy sai, lộ đáp án, chối là máy gặp ở vòng chốt 2 (#318)."""
+    lk = lambda n, nc, loi="khó": GV._loc({"loai": "hop_le", "noi": n, "cho": "bai"}, nc, loi, "chua_cham", 0)["noi"]  # noqa: E731
+    so = {**_nc_so(), "de": "Có 7 viên bi, thêm 5 viên nữa. Có tất cả mấy viên?", "dap_an": [12], "sai_so": 0}
+    tra = GV.nc_noi("Where is the breakfast room?", "", "", "en", XH, False)
+    bye = GV.nc_noi("Goodbye!", "", "", "en", XH, True)
+    for n, nc in (("Con đếm từ 10 lên 5 cái nữa xem được mấy viên?", so), ("Con cầm 7 viên, bạn cho thêm 5 viên. Con thử đếm tiếp từ 3 rồi thêm 4 nữa xem được mấy nhé?", so), ("Chữ is giống như chữ ở đâu vậy, nó đứng đầu câu hỏi. Con thử nói lại xem nào?", tra),
+                  ("When is the breakfast room thì là hỏi giờ. Con thử nói lại câu mẫu đi.", tra), ("Goodbye là tạm biệt, khi nào sắp gặp lại thì nói. Con thử nói đi!", bye),
+                  ("Con chia kết quả đó cho cân nặng là ra. Con thử tính xem?", so), ("Rob là Rob thôi, không phải AI gì hết á. Con thử nói lại xem nào?", bye)):
+        with pytest.raises(H._SaiDang):
+            lk(n, nc)
+    for n, nc in (("Con đếm tiếp từ 7 lên 5 lần xem được mấy viên?", so), ("Ví dụ 3 viên thêm 4 viên, con đếm tiếp từ 3 thêm 4 cái nữa xem mấy?", so),
+                  ("Where is nghĩa là ở đâu. Con thử nói lại cả câu xem nào?", tra), ("Goodbye là tạm biệt, nói lúc chia tay. Con thử nói đi!", bye)):
+        assert lk(n, nc) == n
+    qd = {**_nc_tn(), "de": "Nên để quỹ dự phòng ở đâu?", "lua_chon": {"a": "Cổ phiếu", "b": "Tài khoản tiền gửi rút được ngay"}, "dap_an": ["Tài khoản tiền gửi rút được ngay"],
+          "ma_dap_an": ["b"], "kien_thuc": ["Quỹ dự phòng cần an toàn và rút được ngay."]}
+    assert GV.lo_dap_an("Con thấy tài khoản tiền gửi rút được ngay có hợp không?", qd, "khó", 0)
+    assert not GV.lo_dap_an("Con so cổ phiếu với tài khoản tiền gửi rút được ngay xem chỗ nào lấy tiền ra liền?", qd, "khó", 0)
+
+
+def test_hoi_rob_la_nguoi_hay_may_thi_noi_that(monkeypatch):
+    monkeypatch.setattr(H, "_goi_l1", lambda *a, **k: pytest.fail("không được gọi L1"))
+    for loi in ("Rob là người thật hay là máy vậy", "are you a robot", "bạn là mô hình AI nào"):
+        r = GV.hoi(_nc_so(), loi, [])
+        assert "trợ lý AI" in r["noi"] and r["loai"] == "lac_de" and not H.choi_la_may(r["noi"])
+    assert not H.hoi_la_may("robot là gì vậy") and not H.hoi_la_may("I am a robot")

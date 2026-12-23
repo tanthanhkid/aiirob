@@ -60,7 +60,7 @@ không nâng hộp Leitner (câu mẫu còn được kiểm ở S7) trừ khi co
 `hoi_thoai/<con>__<khoá>.json`, chỉ giữ cuộc đang diễn ra (xong phần / buổi là xoá; bỏ dở thì nằm lại tới cuộc sau), xoá/chuyển cùng hồ sơ con.
 Premium hết hoặc cờ tắt giữa chừng: đủ lượt đạt từ trước thì vẫn bấm xong được; chưa đủ thì học tiếp bằng câu mẫu.
 
-**Khi L1 hỏng:** tối đa 2 lần gọi × 20 s (quá hạn thì không gọi lại), không tính vào 12 lượt của con, 502 `ai_loi`, câu vẫn ở ô nhập. Gửi lại cùng `khoa` không tính hai lượt.
+**Khi L1 hỏng:** tối đa 2 lần gọi × 8 s, không tính vào 12 lượt của con, 502 `ai_loi`, câu vẫn ở ô nhập. Gửi lại cùng `khoa` không tính hai lượt.
 Lỗi khác: `can_premium` 402, `hoi_thoai_tat` 503, `dang_tra_loi` 409, `du_luot` 409, `lech_buoc` 409, `het_luot` 429, `dang_ban` 503.
 
 | Env | Mặc định | |
@@ -68,7 +68,7 @@ Lỗi khác: `can_premium` 402, `hoi_thoai_tat` 503, `dang_tra_loi` 409, `du_luo
 | `HOI_THOAI_BAT` | tắt | `1` để bật; cần `AIVE_API_KEY` (đã có cho giọng nói) |
 | `HOI_THOAI_NGAY`, `HOI_THOAI_TONG_NGAY` | 1000, 50000 | lượt / gia đình / ngày, cả hệ thống / ngày — chỉ chống lạm dụng |
 | `HOI_THOAI_TIMEOUT` | 20 | giây một lần gọi, kẹp 5–25 |
-| `HOI_THOAI_SUY_NGHI` | 1 | `0` tắt thinking |
+| `HOI_THOAI_SUY_NGHI` | 1 | `0` tắt thinking lúc viết nhận xét buổi học; lượt nói chuyện S6 / gói luôn tắt (23/12) |
 
 **Số đo L1 thật 16/12 (máy Mac, dữ liệu bịa):** S6 28 lượt Anh/Nhật/Đức, hai đợt: trung vị 4,3 s và 3,1 s, lâu nhất 8,3 s; gói 6 lượt: 5,5 s / 7,6 s; tắt thinking 5 lượt: 2,8 s / 3,0 s.
 Đọc câu Rob thêm 2,2–5,8 s (T1), nghe 0,7–1,0 s (S1). Tiếng Nhật: cho S1 nghe lại chính giọng T1 thì ra chữ vô nghĩa ⇒ cần nghe thử trên máy.
