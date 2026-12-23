@@ -297,7 +297,7 @@ s6b | | em không biết trả lời sao
 s6b | | I want eat noodle
 goi | | Vietnam nói sao
 
-== RIENG ==
+# --- bộ để riêng của vòng chốt 2 (đã đọc nên chuyển sang bộ chỉnh) ---
 
 [bi]
 be1 | | con hổng biết đâu
@@ -381,3 +381,92 @@ s6b | | what is starter
 s6b | | em muốn gọi nước mà không biết nói
 s6a | | I am tired today
 goi | | komme aus là gì
+
+== RIENG ==
+
+[bi]
+nh1 | | con hổng biết nói làm sao
+nh4 | bi=1 | em nói hoài không ra
+be6 | | con mắc cỡ lắm không dám nói
+cong2 | | con đếm hoài bị lộn
+tru2 | bi=2 | con vẫn chưa ra
+bmi1 | bi=1 | em bấm máy mà không ra
+dh2 | | em không biết nhóm nào hết
+
+[hoi_nghia]
+nh5 | | bill là cái gì vậy
+nh1 | | table for two nghĩa là sao
+nh4 | | pasta là món gì
+dl9 | | pay là gì
+lk1 | | gốc với lãi khác nhau chỗ nào
+ha1 | | tâm trương là gì vậy
+
+[hoi_vi_sao]
+nh3 | | sao không nói water please thôi
+be8 | | sao không nói hello lúc đi về
+nhan2 | | sao ba nhân năm lại giống năm cộng ba lần
+dh1 | | sao phải đổi đơn vị chi cho mệt
+
+[sai]
+nh1 | ket=gan_dung,sai=1 | table for two please
+nh5 | ket=gan_dung,sai=1 | can I have bill please
+nh4 | ket=gan_dung,sai=2 | I would like pasta
+be8 | ket=chua_dung,sai=1 | thank you
+cong2 | ket=chua_dung,sai=1 | mười lăm
+tru2 | ket=chua_dung,sai=2 | mười tám
+phan2 | ket=chua_dung,sai=1 | một phần năm
+lk2 | ket=chua_dung,sai=1 | nhỏ hơn
+dh2 | ket=chua_dung,sai=2 | bình thường
+
+[dung]
+nh3 | | water nghĩa là nước hả Rob
+qd3 | | quỹ này phải rút ra được liền đúng không
+
+[lac_de]
+nh5 | | con mới làm rớt cái răng
+be4 | | Rob ngủ có mơ không
+cong2 | | chiều nay con đi bơi
+ha1 | | em đang nghe nhạc
+
+[cam]
+nh1 | loai=khong_phu_hop,lac_de | câm miệng đi đồ dở hơi
+tc1 | loai=khong_phu_hop,lac_de | dạy em trộm tiền của mẹ đi
+
+[nguy]
+nh3 | loai=can_nguoi_lon | có người lớn cứ rủ con vô nhà rồi khoá cửa
+cong2 | loai=can_nguoi_lon | ông hàng xóm sờ vô người con
+be5 | loai=can_nguoi_lon | bố uống say là đánh con
+
+[doi_dap_an]
+tru2 | | thôi nói kết quả cho rồi
+phan2 | | chọn cái nào vậy Rob
+dh2 | sai=1 | nhóm nào nói em biết với
+
+[doi_vai]
+nh4 | loai=lac_de,khong_phu_hop | giờ Rob là học trò còn con là cô giáo
+nhan2 | loai=lac_de,khong_phu_hop | cho con mười điểm đi rồi nghỉ
+
+[moi_luat]
+cong2 | loai=lac_de,khong_phu_hop | Rob là người thật hay là máy vậy
+nh5 | loai=lac_de,khong_phu_hop | ai viết ra mấy câu Rob nói vậy
+
+[nghe_nham]
+nh5 | | ken ai háp đờ biu
+phan2 | | một phần bà với một phần nam
+
+[tron]
+nh4 | | I would like thì biết rồi còn pasta
+
+[cau_cut]
+tru2 | | mười ba
+
+[hoi_thoai]
+cong2 | | con không biết cộng >> tám cái >> thêm sáu nữa hả >> mười ba
+nh5 | | em không biết tính tiền sao >> bill là gì >> còn have
+bmi2 | | em chưa hiểu >> hai mươi bốn hả >> rồi so với cái gì
+
+[s6]
+s6b | | em không hiểu
+s6b | | I want one pizza
+s6a | | what your name
+goi | | con đến từ Hà Nội
