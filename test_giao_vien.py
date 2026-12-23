@@ -654,3 +654,10 @@ def test_lo_dap_an_xep_to_nho_khong_co_chu_hon():
         assert GV.lo_dap_an(s, nc, "miếng to hơn", 0), s
     for s in ("Một phần tư là chia cái bánh ra 4 phần rồi lấy 1 phần. Con thấy phần nào to hơn?", "Một phần tư là miếng to hay miếng nhỏ hả con?", "Một phần tư là một trong bốn phần bằng nhau."):
         assert not GV.lo_dap_an(s, nc, "con không biết", 0), s
+
+
+def test_ohayou_la_loi_chao():
+    nc = GV.nc_noi("おはようございます。", "Buổi sáng gặp cô giáo, chào lễ phép", "Buổi sáng ở lớp", "ja", XH, True)
+    loc = lambda s: GV._loc({"loai": "hop_le", "noi": s, "cho": "bai"}, nc, "khó", "chua_cham", 0)["noi"]  # noqa: E731
+    assert "nghĩa là chào buổi sáng" in loc("Mình chia nhỏ nhé: おはよう đọc là ohayou, nghĩa là buổi sáng. Con thử nói おはよう trước nào.")
+    assert "chào chào" not in loc("Câu おはようございます nghĩa là chào buổi sáng đó con. Con thử nói theo Rob nhé.")

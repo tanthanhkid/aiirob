@@ -746,6 +746,7 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
         if noi != truoc and len(noi) < 25:
             raise hoi_thoai._SaiDang("đừng phiên âm cách đọc bằng chữ Việt, đừng tách âm bằng gạch nối")
         noi = bo_bia_nghia(noi, nc, loi)
+        noi = re.sub(r"(おはよう[^.?!。]{0,40}?(?:nghĩa|tức) là )(?=buổi sáng)", r"\1chào ", noi)      # おはよう là lời chào, «buổi sáng» là 朝
         if "tuổi" in f"{nc['nghia']} {noi}":                  # I am six: «con là số 6» là sai nghĩa
             noi = re.sub(r"(?<!\w)([Cc]on|[Ee]m|[Tt]ôi|[Mm]ình) là số (\d+)(?! tuổi)(?!\w)", r"\1 \2 tuổi", noi)
         if re.search(r"I'm (?:nghĩa |tức )?là (?:con |em )?(?:ổn|khoẻ|khỏe)", noi, re.I):
