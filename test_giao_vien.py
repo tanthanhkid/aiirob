@@ -554,6 +554,10 @@ def test_vong_chot_4_lo_hon_kem_va_day_sai():
     for s in ("Vậy một phần hai chính là miếng to hơn, còn một phần tư là miếng nhỏ hơn.", "Miếng to hơn chính là một phần hai đó."):
         assert GV.lo_dap_an(s, ph, "miếng to hơn", 0), s
     assert not GV.lo_dap_an("Vậy một phần hai hay một phần tư lớn hơn nào?", ph, "miếng to hơn", 0)
+    assert GV.lo_dap_an("Cùng một cái bánh, chia làm 2 phần thì mỗi phần to, chia làm 4 phần thì mỗi phần nhỏ hơn.", ph, "một phần tư", 1)
+    assert GV.lo_dap_an("Chia cho 2 người thì mỗi phần to hơn đúng không?", ph, "con không biết", 0)
+    for s in ("Con thử nghĩ xem, bánh chia 2 phần và bánh chia 4 phần, miếng nào to hơn?", "Chia càng nhiều phần thì mỗi phần càng nhỏ.", "Một cái bánh chia làm 4 phần bằng nhau, con lấy 1 phần."):
+        assert not GV.lo_dap_an(s, ph, "một phần tư", 1), s
     nc = GV.nc_noi("I am six.", "", "", "en", XH, True)
     assert GV.day_sai_quen("Ừ, am là con, giống như I am.", nc, "am là gì") and not GV.day_sai_quen("I am là con là, am là là.", nc, "am là gì")
     assert GV.sai_so_chu("Câu này chỉ có bốn từ thôi.", "I am six.") and not GV.sai_so_chu("Câu này chỉ có ba từ thôi, con thiếu 2 chữ.", "I am six.")
