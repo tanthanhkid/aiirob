@@ -645,3 +645,12 @@ def test_review_ke_chuyen_bi_hai_khi_het_luot_hay_l1_tat(ung_dung, monkeypatch):
 
 def test_review_so_noi_bang_chu():
     assert 2.5 in GV.cac_so("bằng hai phẩy năm đó") and 105 in GV.cac_so("là một trăm linh năm") and 24e6 in GV.cac_so("hai mươi bốn triệu")
+
+
+def test_lo_dap_an_xep_to_nho_khong_co_chu_hon():
+    nc = {"loai": "kien_thuc", "loai_bai": "trac_nghiem", "de": "Một phần hai và một phần tư, số nào lớn hơn?", "lua_chon": {"a": "Một phần hai", "b": "Một phần tư"},
+          "dap_an": ["Một phần hai"], "ma_dap_an": ["a"], "kien_thuc": ["Chia một cái bánh thành càng nhiều phần thì mỗi phần càng nhỏ."]}
+    for s in ("Vậy một phần hai là một miếng to, còn một phần tư là một miếng nhỏ. Con thấy số nào lớn hơn nào?", "Một phần tư là miếng bé thôi. Con chọn đi?", "Miếng to là một phần hai đó con."):
+        assert GV.lo_dap_an(s, nc, "miếng to hơn", 0), s
+    for s in ("Một phần tư là chia cái bánh ra 4 phần rồi lấy 1 phần. Con thấy phần nào to hơn?", "Một phần tư là miếng to hay miếng nhỏ hả con?", "Một phần tư là một trong bốn phần bằng nhau."):
+        assert not GV.lo_dap_an(s, nc, "con không biết", 0), s

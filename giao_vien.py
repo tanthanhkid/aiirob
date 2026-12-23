@@ -370,6 +370,7 @@ def lo_dap_an(noi: str, nc: dict, loi: str, so_sai: int) -> bool:
     c = lambda s: f" {cham_kt.chuan_chu(s)} "  # noqa: E731
     n = c(noi)
     if nc["loai_bai"] == "trac_nghiem":
+        so_ps = bool(re.search(r"(?<!\w)phần (?:hai|ba|tư|bốn|năm)(?!\w)", nc["de"], re.I))      # câu so hai phân số
         for cau in re.split(r"(?<=[.!?,])\s+", noi):            # theo từng vế: «Vậy một phần hai lớn hơn một phần tư, con chọn đáp án nào?»; nói thẳng phần so sánh: «một phần hai to hơn một phần tư», «một phần tư nhỏ hơn một phần hai»
             if not re.search(r"(?<!\w)(?:nào|hay)(?!\w)", cau) and " hơn " in c(cau) and sum(c(x) in c(cau) for x in nc["lua_chon"].values()) >= 2 and any(c(x) in c(cau) for x in nc["dap_an"]):
                 return True
@@ -377,6 +378,8 @@ def lo_dap_an(noi: str, nc: dict, loi: str, so_sai: int) -> bool:
                 return True                                   # «một phần hai chính là miếng to hơn», «một phần tư là miếng nhỏ hơn»: xếp hơn kém hộ con
             if re.search(r"(?<!\w)phần (?:hai|ba|tư|bốn|năm)(?!\w)", nc["de"], re.I) and ("?" not in cau or re.search(r"(?:đúng|phải) không", cau)) and re.search(r"(?:chia|cắt)[^.?!,]{0,20}(?:\d|hai|ba|bốn)(?: \w+)? (?:phần|miếng|người)[^.?!,]{0,20}(?:to|lớn|nhỏ|bé|nhiều|ít)(?!\w)", cau, re.I):
                 return True                                   # «chia làm 4 phần thì mỗi phần nhỏ hơn»: vẫn là đáp án câu so hai phân số, chỉ đổi sang cái bánh
+            if so_ps and not re.search(r"(?<!\w)(?:nào|hay|không)(?!\w)", cau) and any(re.search(rf" {re.escape(c(x).strip())} (?:chính |mới |thì |là |được |sẽ |ra )+(?:\w+ ){{0,3}}{_HON} | (?:miếng|phần|số|cái) {_HON} (?:chính |mới |thì |là )+(?:\w+ )?{re.escape(c(x).strip())} ", c(cau)) for x in nc["lua_chon"].values() if len(c(x).split()) > 1):
+                return True                                   # «một phần hai là một miếng to, còn một phần tư là một miếng nhỏ»: không có chữ «hơn» vẫn là xếp hộ con
         if any(re.search(rf" (?:đáp án|chọn|câu|ý|phương án)(?: đúng)?(?: là)? {re.escape(m.lower())} ", n) for m in nc["ma_dap_an"]):
             return True
         duoi = [" ".join(c(x).split()[-2:]) for x in nc["dap_an"] if len(c(x).split()) > 3]      # «độ 1» của «Tăng huyết áp độ 1»
