@@ -661,3 +661,42 @@ def test_ohayou_la_loi_chao():
     loc = lambda s: GV._loc({"loai": "hop_le", "noi": s, "cho": "bai"}, nc, "khó", "chua_cham", 0)["noi"]  # noqa: E731
     assert "nghĩa là chào buổi sáng" in loc("Mình chia nhỏ nhé: おはよう đọc là ohayou, nghĩa là buổi sáng. Con thử nói おはよう trước nào.")
     assert "chào chào" not in loc("Câu おはようございます nghĩa là chào buổi sáng đó con. Con thử nói theo Rob nhé.")
+
+
+def _script(monkeypatch):
+    import importlib.util
+    import pathlib
+    p = pathlib.Path(__file__).parent / "scripts" / "thu_giao_vien.py"
+    m = importlib.util.module_from_spec(s := importlib.util.spec_from_file_location("thu_giao_vien", p))
+    s.loader.exec_module(m)
+    monkeypatch.setenv("AIVE_API_KEY", "gia")
+    monkeypatch.setattr(m.goi_prompt, "doc_master", lambda *a, **k: {"text": m.MASTER_GOI})
+    monkeypatch.setattr(m.goi_prompt, "doc_ngay", lambda *a, **k: {"text": m.NGAY_GOI})
+    return m
+
+
+def test_l1_chet_thi_cau_soan_san_van_an_toan_va_khong_lo_dap_an(monkeypatch):
+    m = _script(monkeypatch)
+    monkeypatch.setattr(m, "NGHI_SAU", 10 ** 9)
+
+    def chet(*a, **k):
+        m.DO.goi.append({"giay": 0, "vao": 0, "ra": 0, "http": "ReadTimeout"})
+        raise httpx.ReadTimeout("chết")
+    monkeypatch.setattr(m.H, "_gui", chet)
+    for ca in m.nap(m.GOC / "scripts/ca_giao_vien.txt"):
+        if not ca["rieng"]:
+            for x in m.chay_ca(ca, 1, {}):
+                assert not set(x["luat"]) - {"soan_san", "lap_lai", "khong_tra_loi"}, x
+
+
+def test_script_tam_dung_khi_l1_treo(monkeypatch):
+    m = _script(monkeypatch)
+    dap, ngu = [False, True, False, True, True, True], []
+    monkeypatch.setattr(m, "_l1_song", lambda: dap.pop(0))
+    monkeypatch.setattr(m.time, "sleep", ngu.append)
+    assert m._cho_l1() and not ngu
+    m.NGHI["lien"] = m.NGHI_SAU
+    assert m._cho_l1() and len(ngu) == 3 and m.NGHI["lien"] == 0 and m.NGHI["lan"] == 1      # phải sống 3 lần liền mới chạy tiếp
+    m.NGHI["lien"] = m.NGHI_SAU
+    monkeypatch.setattr(m, "NGHI_TOI_DA", 0)
+    assert not m._cho_l1() and m.NGHI["bo"] and m.chay_ca(m.nap(m.GOC / "scripts/ca_giao_vien.txt")[0], 1, {}) == []

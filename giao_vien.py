@@ -869,7 +869,7 @@ def du_phong(nc: dict, loi: str = "", so_sai: int = 0) -> str:
         if y[-1:] not in ".!?":                            # ý dài bị cắt giữa chừng ⇒ lùi về vế trọn gần nhất
             y = (y.rsplit(";", 1)[0] if ";" in y else y.rsplit(",", 1)[0] if len(y) > 160 else y).rstrip(" ;,") + "."
         s = f"Mình xem lại ý này nhé. {y} {hv} thử lại xem nào."
-        if not lo_dap_an(s, nc, loi, so_sai):
+        if not lo_dap_an(s, nc, "", so_sai):                # không xét lời con: con hỏi «sao lãi kép lại hơn» không phải cớ để câu soạn sẵn đọc luôn đáp án
             return s
     return f"Mình làm chậm lại nhé. {hv} đọc lại đề, xem đề hỏi gì, rồi thử lại cùng {nc['xh']['bot']}."
 

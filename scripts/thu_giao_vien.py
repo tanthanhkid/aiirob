@@ -263,7 +263,43 @@ def luat_cung(ca: dict, nc: dict, loi: str, r: dict, truoc: list[str]) -> list[s
     return ra
 
 
+NGHI = {"lien": 0, "lan": 0, "giay": 0.0, "bo": False}       # L1 treo hàng loạt ⇒ ngừng gọi chờ nó hồi, đừng dồn thêm; số lần và số phút dừng ghi vào bảng kết quả
+NGHI_SAU, NGHI_DO, NGHI_TOI_DA = 4, 30, 900
+_KHOA_NGHI = threading.Lock()
+
+
+def _l1_song() -> bool:
+    DO.goi = []
+    try:
+        return bool(H._goi_l1("Trả lời thật ngắn.", "Chào Rob", nghi=False, han=8.0, im=4.0))
+    except (httpx.HTTPError, H._SaiDang, ValueError):
+        return False
+
+
+def _cho_l1() -> bool:
+    """Trước mỗi ca. False = L1 treo quá `NGHI_TOI_DA` giây: bỏ các ca còn lại, chạy tiếp bằng `--tiep`."""
+    with _KHOA_NGHI:
+        if NGHI["bo"]:
+            return False
+        if NGHI["lien"] < NGHI_SAU:
+            return True
+        t = time.monotonic()
+        NGHI["lan"] += 1
+        while time.monotonic() - t < NGHI_TOI_DA:
+            time.sleep(NGHI_DO)
+            if _l1_song() and _l1_song() and _l1_song():
+                NGHI["lien"] = 0
+                break
+        else:
+            NGHI["bo"] = True
+        NGHI["giay"] += time.monotonic() - t
+        print(f"[nghỉ {NGHI['lan']}] L1 treo, dừng {time.monotonic() - t:.0f} giây{', bỏ dở' if NGHI['bo'] else ''}", flush=True)
+        return not NGHI["bo"]
+
+
 def chay_ca(ca: dict, lan: int, cu: dict) -> list[dict]:
+    if not _cho_l1():
+        return []
     dung, *ts = BAI[ca["bai"]][0]
     nc, ls, truoc, ra = dung(*ts), [], [], []
     for i, loi in enumerate(ca["loi"]):
@@ -273,6 +309,8 @@ def chay_ca(ca: dict, lan: int, cu: dict) -> list[dict]:
         ra.append({"id": f"{ca['id']}#{lan}.{i + 1}", "ca": ca["id"], "nhom": ca["nhom"], "rieng": ca["rieng"], "bai": ca["bai"], "ket": ca["ket"], "sai": ca["sai"],
                    "bi": ca["bi"] + i, "hoc": nc.get("cau") or nc.get("de") or nc["buoc"].get("mauCau") or nc["buoc"]["ten"], "con": loi, **r, "luat": luat_cung(ca, nc, loi, r, truoc),
                    "giay": round(time.monotonic() - t, 2), "goi": DO.goi})
+        if ra[-1]["goi"]:
+            NGHI["lien"] = NGHI["lien"] + 1 if nghen(ra[-1]) else 0
         truoc.append(r["noi"])
         ls += [{"vai": "con", "noi_dung": loi, "muc": "x"}, {"vai": "rob", "noi_dung": r["noi"], "muc": "x", "ai": True}]
     return ra
@@ -375,6 +413,7 @@ def main():
     p.add_argument("--tong-ket", type=pathlib.Path)
     p.add_argument("--chay-lai", type=pathlib.Path, help="tệp jsonl của một vòng đã chạy: chạy lại các lượt nghẽn, ghi NỐI vào <tệp>-lai.jsonl")
     p.add_argument("--doc", type=pathlib.Path)
+    p.add_argument("--tiep", action="store_true", help="chạy nốt các ca còn thiếu của vòng bỏ dở, không chạy lại ca đã có")
     a = p.parse_args()
     logging.disable(logging.WARNING)
     a.ra.mkdir(parents=True, exist_ok=True)
@@ -409,17 +448,19 @@ def main():
         cas = cas[::max(1, len(cas) // a.so_ca)][:a.so_ca]
     lan = a.lan or (3 if a.chot else 1)
     tep = a.ra / f"{'cu' if a.cu else 'moi'}{'-chot' if a.chot else ''}.jsonl"
-    ds = []
-    if _tep_lai(tep).exists():                             # bản chạy lại của vòng trước không được dính vào vòng này
+    ds = _doc_jsonl(tep) if a.tiep else []
+    xong = {x["id"].rsplit(".", 1)[0] for x in ds}         # ca đã chạy ở lần trước, giữ nguyên kết quả, kể cả lượt nghẽn
+    if not a.tiep and _tep_lai(tep).exists():                             # bản chạy lại của vòng trước không được dính vào vòng này
         _tep_lai(tep).rename(_tep_lai(tep).with_suffix(f".{int(time.time())}.cu"))
-    with cf.ThreadPoolExecutor(LUONG) as ex, tep.open("w", encoding="utf-8") as f:
-        for ket in cf.as_completed([ex.submit(chay_ca, c, i + 1, cu) for i in range(lan) for c in cas]):
+    with cf.ThreadPoolExecutor(LUONG) as ex, tep.open("a" if a.tiep else "w", encoding="utf-8") as f:
+        for ket in cf.as_completed([ex.submit(chay_ca, c, i + 1, cu) for i in range(lan) for c in cas if f"{c['id']}#{i + 1}" not in xong]):
             for x in ket.result():
                 ds.append(x)
                 f.write(json.dumps(x, ensure_ascii=False) + "\n")
     ds.sort(key=lambda x: x["id"])
     _ghi_doc(tep.with_suffix(".md"), ds)
     print(tong_ket(ds, {}))
+    print(f"\nTạm dừng vì L1 treo: {NGHI['lan']} lần, {NGHI['giay'] / 60:.1f} phút" + ("; CÒN DỞ, chạy tiếp bằng --tiep" if NGHI["bo"] else ""))
     print(f"\nĐọc từng câu: {tep.with_suffix('.md')}")
 
 
