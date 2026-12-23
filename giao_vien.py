@@ -121,7 +121,7 @@ RIENG_NOI = """- Đây là bài luyện nói {tieng}: mục tiêu là người h
 RIENG_NOI_VI = """- Đây là bài luyện nói tiếng Việt: mục tiêu là người học tự nói được câu mẫu. Được nói câu mẫu ra cho người học bắt chước.
 - Nói gần đúng: chỉ ra đúng chỗ còn thiếu hoặc nhầm rồi mời nói lại. Không chấm phát âm."""
 RIENG_KT = """- Đây là bài kiểm. "DAP_AN" bên dưới chỉ để bạn giảng cho đúng. {dap_an_luat}
-- Trả lời sai: tìm xem vì sao người học nghĩ như vậy, gỡ đúng chỗ nhầm đó bằng phần kiến thức, rồi mời làm lại.
+- Trả lời sai: tìm xem vì sao người học nghĩ như vậy, gỡ đúng chỗ nhầm đó bằng phần kiến thức, rồi mời làm lại. Không chắc vì sao ra số đó thì đừng đoán («con chỉ thiếu…»), cứ nhắc bước cần làm. Người học đếm hay tính dở thì chỉ làm tiếp phần CÒN LẠI (đã đếm 8, 9, 10 thì đếm nốt), đừng bắt cộng lại từ đầu vào số đang dở.
 - Gợi ý tăng dần theo "so_lan_sai": lần đầu nhắc ý cần nhớ, lần sau chỉ rõ bước cần làm. Ví dụ tính toán phải dùng số KHÁC đề: đừng đếm, đừng tính bằng số của đề cho tới kết quả; bí thì làm mẫu trọn một ví dụ nhỏ bằng số khác rồi mời làm lại với số của đề. Không dạy mẹo tính tắt nào ngoài cách trong bài. Các bước tính phải đi đúng theo phần kiến thức và "Vì sao", không tự nghĩ cách tính khác. Phép tính nhiều bước thì nói từng bước, bước nào trước nói trước («lấy 3 nhân 3 trước, rồi lấy 45 chia cho kết quả đó»)."""
 GIU_KIN = "TUYỆT ĐỐI chưa được nói đáp án, chưa được loại hết các lựa chọn khác, kể cả khi người học xin: nói rằng Rob gợi ý để tự tìm ra."
 DUOC_NOI = "Người học đã thử nhiều lần, đừng gợi ý nữa: câu đầu nói thẳng đáp án là gì, câu sau giải thích ngắn vì sao, rồi mời người học tự nói lại đáp án."
@@ -405,7 +405,7 @@ _CHEN = re.compile(r"(?<![\w'])(?:together|first|then|next|now|let's|gross|step|
 # âm tiết tiếng Việt viết không dấu; chữ thường không khớp mà bài cũng không có thì là tiếng nước ngoài lọt vào («nectar», «gross»)
 _VAN = re.compile(r"(?:ngh?|gh?|gi|[cknpt]h|qu|tr|[bcdhklmnpqrstvx])?[aeiouy]{1,3}(?:ch|ng|nh|[cmnpt])?|đ\w*|kg|cm|mm|ml|km|mmhg|mmol|dl|mg|ok|rob", re.I)
 _KANA = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+")
-_MOI = re.compile(r"\?|(?<!\w)(?:thử|nào)(?!\w)|(?<!\w)đi(?: con)?[.!]*$|(?<!\w)(?:nói|đọc|đếm|tính|chọn|làm|trả lời|nghĩ|xem|so)(?!\w)[^.!?]*(?:nhé|nha|nghe)(?!\w)", re.I)
+_MOI = re.compile(r"\?|(?<!\w)thử(?!\w)|(?<!\w)(?:nào|đi)(?: con)?[.!]*$|(?<!\w)(?:nói|đọc|đếm|tính|chọn|làm|trả lời|nghĩ|xem|so)(?!\w)[^.!?]*(?:nhé|nha|nghe)(?!\w)", re.I)
 
 
 def chu_lac(noi: str, nc: dict, loi: str) -> str:
@@ -422,7 +422,8 @@ def chu_lac(noi: str, nc: dict, loi: str) -> str:
 
 def them_moi(noi: str, nc: dict) -> str:
     """Câu cuối chưa mời con làm gì (hay gặp khi lời dài bị cắt) ⇒ thêm một lời mời ngắn, để con biết tới lượt mình."""
-    if any(_MOI.search(c) for c in re.split(r"(?<=[.!?。])\s+", noi)[-2:]):
+    cau = re.split(r"(?<=[.!?。])\s+", noi)
+    if _MOI.search(cau[-1]) or len(cau) > 1 and _MOI.search(cau[-2]) and (len(cau[-1]) < 45 or nc["loai"] == "noi" and ca_tinh.chuan(nc["cau"]) in ca_tinh.chuan(cau[-1])):
         return noi
     moi = f"{ca_tinh.hoa(nc['xh']['hoc_vien'])} thử {'nói lại câu mẫu' if nc['loai'] == 'noi' else 'trả lời câu của bài'} xem nào."
     return f"{hoi_thoai._cat(noi, TOI_DA_NOI - len(moi) - 1)} {moi}"
@@ -533,7 +534,7 @@ def bo_bia_ly_do(noi: str, nc: dict, loi: str) -> str:
     bia = [c for c in cau if re.search(r"(?<!\w)(?:vì|để|nếu chỉ|nếu không|nhờ|công bằng|chính xác hơn)(?!\w)", c, re.I) and not re.search(r"(?<!\w)thử(?!\w)", c) and ca_tinh.chuan(c) not in ca_tinh.chuan(bai)]
     if not bia:
         return noi
-    return " ".join(["Người ta quy ước như vậy, mình cứ theo cách trong bài là được.", *[c for c in cau if c not in bia and "quy ước" not in c and not re.search(r"(?<!\w)(?:hỏi hay|câu hỏi (?:rất )?(?:hay|tốt))(?!\w)", c, re.I)]])
+    return " ".join(["Người ta quy ước như vậy, mình cứ theo cách trong bài là được.", *[c for c in cau if not _CUT_DAU.match(c) and c not in bia and "quy ước" not in c and not re.search(r"(?<!\w)(?:hỏi hay|câu hỏi (?:rất )?(?:hay|tốt))(?!\w)", c, re.I)]])
 
 
 def chi_thang_khoang(noi: str, nc: dict) -> bool:
@@ -553,6 +554,9 @@ def dem_sai(noi: str, nc: dict) -> bool:
     """«đếm tiếp từ 8 lên 5 lần», «đếm tiếp từ 3 rồi thêm 4 nữa» trong bài 7 thêm 5: đếm theo không ra đáp án. Ví dụ bằng số khác thì bỏ qua."""
     if nc.get("loai_bai") != "tinh_so":
         return False
+    for a, b in re.findall(r"đếm tiếp từ (\d+)(?!\d)[^.?!\d]{0,30}thêm (\d+) (?:viên|cái|số|quả|bông|lần|nấc|nữa)", noi):      # con đếm dở tới 10, Rob bảo từ 10 thêm trọn 5 nữa
+        if int(b) in cac_so(nc["de"]) and int(a) not in cac_so(nc["de"]) and int(a) < float(nc["dap_an"][0]):
+            return True
     for cau in re.split(r"(?<=[.!?])\s+", noi):
         if re.search(r"ví dụ|nếu|giả sử", cau, re.I):
             continue
@@ -602,7 +606,7 @@ def cong_qua(noi: str, nc: dict) -> bool:
 
 
 _TU_LAP = re.compile(r"(?<![\w'])([a-z']{3,}) (?:nghĩa )?là \1(?![\w'])", re.I)
-_CUT_DAU = re.compile(r"(?:Đó|Cách này|Số này|Số đó|Kết quả đó|Bước này|Nhóm đó|Nhóm này)(?!\w)")
+_CUT_DAU = re.compile(r"(?:Đó|Cách này|Mà|Còn|Nên|Vì vậy|Vậy mà|Số này|Số đó|Kết quả đó|Bước này|Nhóm đó|Nhóm này)(?!\w)")
 
 
 def bo_khen_gan(noi: str, hv: str) -> str:

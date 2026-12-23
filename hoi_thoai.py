@@ -359,6 +359,8 @@ def _tin_gui(nc: dict, st: dict, ten: str, loi: str, bat_dau: bool) -> str:
     ls = [{"ai": "rob" if t["vai"] == "rob" else "hoc_vien", "noi": t["noi_dung"] if t["vai"] == "rob" else che(t["noi_dung"], ten, an)}
           for t in st["tin"][-LICH_SU:]]
     d = {"lich_su": ls or [{"ai": "rob", "noi": mo_dau(nc)}], "loi_hoc_vien": che(loi, ten, an), "ket_thuc": st["luot"] + 1 >= _tran(nc["loai"])[1]}
+    if not bat_dau and nc["buoc"].get("ngonNgu") != "vi" and giong_noi._VIET_RIENG.search(loi):
+        d["ghi_chu_he_thong"] = "Người học đang nói tiếng Việt vì bí hoặc muốn hỏi: câu đầu của noi trả lời thẳng điều đó bằng tiếng Việt, rồi mới mời nói thử."
     if bat_dau:
         d["ghi_chu_he_thong"] = "Người học vừa bấm Bắt đầu, chưa nói gì. Mở buổi học bằng bước đầu tiên của prompt hôm nay; loai = hop_le, sua và gop_y để trống."
     return json.dumps(d, ensure_ascii=False)
@@ -502,7 +504,7 @@ def _loc(nc: dict, kq: dict, loi: str, he: str, ten: str = "") -> dict:
         raise _SaiDang("lẫn chữ Hán")                      # L1 đôi khi chen chữ Hán vào câu tiếng Việt (đo 16/12, khi tắt suy nghĩ)
     bot, hv = nc["xh"]["bot"], nc["xh"]["hoc_vien"]
     import giao_vien
-    kq = {**kq, "noi": re.sub(r"(?<=[à-ỹđ] )together(?![\w'])", "cùng nhau", kq["noi"])}      # «mình thử together»
+    kq = {**kq, "noi": re.sub(r"(?<=mình )((?:[^\W\d_]+ )?)together(?![\w'])", r"\1cùng nhau", re.sub(r"(?<=[à-ỹđ] )together(?![\w'])", "cùng nhau", kq["noi"]))}      # «mình thử together»
     if kq["loai"] in ("hop_le", "lac_de") and (choi_la_may(kq["noi"]) or hoi_la_may(loi)):      # hỏi Rob là người hay máy: nói thật
         kq = {**kq, "loai": "lac_de", "sua": "", "gop_y": "", "nghia": "", "bang": "",
               "noi": f"{bot} là trợ lý AI giúp {hv} học, không phải người thật đâu. Mình nói tiếp chủ đề hôm nay nhé, {hv} thử nói một câu xem nào."}
