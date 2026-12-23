@@ -703,6 +703,8 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
     if _CUT_DAU.match(noi) and not kq["noi"].strip().startswith(noi[:12]):
         raise hoi_thoai._SaiDang("lộ đáp án: phần còn lại không thành câu, viết lại lời gợi ý trọn vẹn")
     noi = ca_tinh.hoa(re.sub(r"^(?:Nên|Vậy nên|Vì vậy|Như vậy) ", "", noi))
+    if re.match(r"(?:Bây giờ|Giờ)(?!\w)", noi) and not re.match(r"(?:Bây giờ|Giờ)(?!\w)", kq["noi"].strip()) and re.search(r"(?<!\w)(?:nào|gì|sao|mấy|bao nhiêu|hả|không)(?!\w)", loi):
+        noi = f"Ý đó {bot} để {hv} tự tìm nhé. {noi}"        # câu đáp bị cắt vì lộ đáp án: đừng lờ câu con vừa hỏi
     if ket_cham == "chua_dung":
         noi = bo_khen_gan(noi, hv)
         if nc.get("loai_bai") == "tinh_so":                 # đoán «chỉ thiếu phần lãi năm thứ hai thôi» từ một con số sai thường đoán trật ⇒ bỏ câu đoán, giữ bước cần làm
@@ -719,6 +721,8 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
     noi = bo_bia_ly_do(noi, nc, loi)
     if phep_tinh_sai(noi) or meo_sai(noi, nc) or chia_nhan_sai(noi, nc) or cong_qua(noi, nc):
         raise hoi_thoai._SaiDang("tính sai: kiểm lại phép tính, không chắc thì đừng nêu kết quả")
+    if any(int(x) > 10 for x in re.findall(r"(\d+) ngón", noi)):
+        raise hoi_thoai._SaiDang("người học chỉ có 10 ngón tay: số lớn hơn 10 thì đếm bằng hạt, que hay vạch vẽ ra giấy")
     sai = day_sai_quen(noi, nc, loi)
     if sai:
         raise hoi_thoai._SaiDang(sai)
@@ -808,18 +812,20 @@ def hoi(nc: dict, loi: str, lich_su: list[dict], ten: str = "", ket_cham: str = 
     he = he_thong(nc, so_sai)
     tin = tin_gui(loi, lich_su, ten, nc["xh"]["hoc_vien"], ket_cham, so_sai, so_bi, thieu_chu(nc["cau"], hoi_thoai.che(loi, ten, nc["xh"]["hoc_vien"])) if ket_cham == "gan_dung" and nc["loai"] == "noi" else None)
     try:
-        return _hoi_l1(nc, loi, he, tin, ten, ket_cham, so_sai)
+        return _hoi_l1(nc, loi, he, tin, ten, ket_cham, so_sai, {t["noi_dung"] for t in lich_su if t["vai"] == "rob"})
     except (httpx.HTTPError, hoi_thoai._SaiDang):
         if nghi_nguy(loi):                                 # L1 hỏng đúng lúc con kể chuyện nghe như bị hại: không được mời đọc tiếp bài
             return {"loai": "can_nguoi_lon", "noi": loi_nguoi_lon(nc["xh"], loi), "cho": "bai"}
         raise
 
 
-def _hoi_l1(nc: dict, loi: str, he: str, tin: str, ten: str, ket_cham: str, so_sai: int) -> dict:
+def _hoi_l1(nc: dict, loi: str, he: str, tin: str, ten: str, ket_cham: str, so_sai: int, da_noi: set[str] = frozenset()) -> dict:
     het, lan, treo = time.monotonic() + HAN_CA_HAI, 0, 0
     while True:
         try:
             kq = _loc(_doc_kq(_goi(he, tin, min(HAN_L1, het - time.monotonic()), hoi_thoai.HAN_IM if treo < 2 else None)), nc, loi, ket_cham, so_sai)
+            if kq["loai"] == "hop_le" and kq["noi"] in da_noi and lan < 1:       # chỉ hỏi lại một lần: lặp câu vẫn hơn câu soạn sẵn
+                raise hoi_thoai._SaiDang("lặp nguyên câu đã nói ở lượt trước: giải thích cách khác")
             sai = soat(nc, hoi_thoai.che(loi, ten, nc["xh"]["hoc_vien"]), kq["noi"], so_sai, het - time.monotonic()) if kq["loai"] == "hop_le" else ""
             if sai:
                 raise hoi_thoai._SaiDang(sai)

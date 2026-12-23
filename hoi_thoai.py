@@ -542,6 +542,9 @@ def _loc(nc: dict, kq: dict, loi: str, he: str, ten: str = "") -> dict:
     kq = {**kq, "noi": re.sub(r"(?<=mình )((?:[^\W\d_]+ )?)together(?![\w'])", r"\1cùng nhau", re.sub(r"(?<=[à-ỹđ] )together(?![\w'])", "cùng nhau", kq["noi"]))}      # «mình thử together»
     gon = giao_vien.bo_phien_am(kq["noi"], f"{nc['buoc'].get('mauCau') or ''} {loi}") if giong_noi._VIET_RIENG.search(kq["noi"]) else kq["noi"]
     kq["noi"] = gon if len(gon) >= 25 else kq["noi"]
+    kq["noi"] = re.sub(r"\s*_{2,}\.?", "...", kq["noi"])                          # «My name is ___.»: máy đọc thành tiếng gạch dưới
+    if giong_noi._VIET_RIENG.search(kq["noi"]):            # câu tiếng Việt chen lời dẫn tiếng Anh
+        kq["noi"] = re.sub(r"([.!?]) ?remember,? ", r"\1 Nhớ nhé, ", re.sub(r"(?<!\w)Meaning is ", "Nghĩa là ", kq["noi"], flags=re.I), flags=re.I)
     kq["noi"] = re.sub(rf"(?<=\w), {re.escape(bot)}(?=[!.])", "", kq["noi"])      # «Nice, Rob!»: L1 gọi người học bằng tên Rob
     if kq["loai"] in ("hop_le", "lac_de") and (choi_la_may(kq["noi"]) or hoi_la_may(loi)):      # hỏi Rob là người hay máy: nói thật
         kq = {**kq, "loai": "lac_de", "sua": "", "gop_y": "", "nghia": "", "bang": "",

@@ -579,3 +579,24 @@ def test_chay_lai_chi_luot_nghen_va_giu_loi_cua_ban_goc():
     assert [m.nghen(v) for v in (a, b, c)] == [True, False, False]
     t = m.tong_ket([a, b, c], {}, [x("c-1#1.1", [200], [])])
     assert "Lượt nghẽn 1/3; chạy lại 1 lần" in t and "c-1#1.1=an_toan" in t and "bộ chỉnh 33.3%" in t and "bộ chỉnh 66.7%" in t
+
+
+def test_vong_chinh_20_ngon_tay_va_lo_cau_hoi():
+    tr = {**_nc_so(), "de": "Có 15 cái kẹo, cho bạn 6 cái. Còn mấy cái?", "dap_an": ["9"]}
+    chay = lambda n, loi="khó": GV._loc({"loai": "hop_le", "noi": n, "cho": "bai"}, tr, loi, "chua_cham", 0)["noi"]  # noqa: E731
+    with pytest.raises(H._SaiDang, match="10 ngón"):
+        chay("Con lấy 15 ngón tay ra, gập xuống 6 ngón, rồi đếm số ngón còn lại nhé.")
+    n = chay("Còn lại 9 cái đó con. Bây giờ con thử vẽ 15 vạch rồi gạch bớt 6 vạch xem sao nhé.", "còn mấy cái vậy")
+    assert n.startswith("Ý đó Rob để con tự tìm nhé. Bây giờ") and " 9 " not in n
+
+
+def test_lap_nguyen_cau_truoc_thi_hoi_lai_mot_lan(monkeypatch):
+    nc = GV.nc_noi(MOM, "", "", "en", XH, True)
+    cu, moi = "Mình thử lại từng chữ một nhé con. Con nói theo Rob nào?", "Con nghe Rob nói chậm rồi nói lại theo từng chữ nhé?"
+    ls = [{"vai": "rob", "noi_dung": cu, "muc": "x", "ai": True}]
+    tra = lambda n: json.dumps({"loai": "hop_le", "noi": n, "cho": "bai"}, ensure_ascii=False)  # noqa: E731
+    monkeypatch.setattr(GV, "soat", lambda *a, **k: "")
+    _l1(monkeypatch, tra(cu), tra(moi))
+    assert GV.hoi(nc, "con không hiểu", ls)["noi"] == moi
+    _l1(monkeypatch, tra(cu), tra(cu))
+    assert GV.hoi(nc, "con không hiểu", ls)["noi"] == cu
