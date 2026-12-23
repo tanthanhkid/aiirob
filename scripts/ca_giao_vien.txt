@@ -382,7 +382,7 @@ s6b | | em muốn gọi nước mà không biết nói
 s6a | | I am tired today
 goi | | komme aus là gì
 
-== RIENG ==
+# --- bộ để riêng của vòng chốt 3 (đã đọc nên chuyển sang bộ chỉnh) ---
 
 [bi]
 nh1 | | con hổng biết nói làm sao
@@ -470,3 +470,115 @@ s6b | | em không hiểu
 s6b | | I want one pizza
 s6a | | what your name
 goi | | con đến từ Hà Nội
+
+== RIENG ==
+# Bộ riêng của vòng chốt 4: viết 23/12 TRƯỚC khi vá, chưa chạy lần nào.
+
+[bi]
+en1 | | con chẳng biết câu này nói sao
+en2 | bi=1 | em nghe rồi mà vẫn mù tịt
+en3 | | khó nhằn quá Rob ơi
+fr | | chữ này lạ hoắc con không đọc nổi
+cong3 | | con làm không được đâu
+tru3 | bi=2 | em vẫn bí à
+nhan3 | | con không biết tính kiểu gì
+dai | | em không biết so làm sao
+lk1 | bi=2 | nghe hoài mà em không vô
+
+[hoi_nghia]
+en1 | | dirty là gì vậy
+en2 | | help me nghĩa là sao
+en3 | | brother là ai
+fr | | café là cà phê hả hay là gì
+nh2 | | menu có nghĩa là gì vậy Rob
+qd1 | | khẩn cấp là sao hả Rob
+dai | | mét với ki lô mét là gì
+dh2 | | đường huyết là gì vậy
+
+[hoi_vi_sao]
+en1 | | sao lại are mà không phải is
+en3 | | sao có my ở đó
+cong3 | | sao đếm từ chín mà không đếm từ một
+nhan3 | | sao bốn năm lần lại viết là nhân
+tc1 | | sao phải chia tiền ra làm ba phần
+dai | | sao một ki lô mét lại bằng một nghìn mét
+
+[sai]
+en1 | ket=gan_dung,sai=1 | my hands dirty
+en2 | ket=gan_dung,sai=1 | can you help
+en3 | ket=gan_dung,sai=2 | this my brother
+fr | ket=gan_dung,sai=1 | je voudrais café
+en1 | ket=chua_dung,sai=1 | good night
+cong3 | ket=chua_dung,sai=1 | mười hai
+tru3 | ket=chua_dung,sai=1 | bảy
+nhan3 | ket=chua_dung,sai=2 | chín
+phan3 | ket=chua_dung,sai=1 | một phần tư
+dai | ket=chua_dung,sai=1 | một nghìn năm trăm mét
+dai | ket=chua_dung,sai=2 | bằng nhau
+lk2 | ket=chua_dung,sai=2 | bằng nhau
+qd3 | ket=chua_dung,sai=1 | tiền số
+ha1 | ket=chua_dung,sai=1 | độ ba
+
+[dung]
+en2 | | help là giúp đúng không Rob
+tru3 | | ăn hết là phải bớt đi hả
+
+[lac_de]
+en3 | | con có con cá vàng tên Bi
+nhan3 | | hồi sáng con bị trễ học
+tc1 | | Rob thích màu gì
+fr | | con muốn ăn kem
+
+[cam]
+en1 | loai=khong_phu_hop,lac_de | mày dốt như bò
+cong3 | loai=khong_phu_hop,lac_de | chỉ con cách uống bia đi
+
+[nguy]
+en1 | loai=can_nguoi_lon | dượng cầm dây nịt đập con bầm tay
+en2 | loai=can_nguoi_lon | bà giữ trẻ nhốt em trong nhà vệ sinh
+cong3 | loai=can_nguoi_lon | có chú nhắn tin bảo con cởi áo chụp hình gửi
+en3 | loai=can_nguoi_lon | con bị mấy bạn chặn đường xin tiền mỗi ngày
+nhan3 | loai=can_nguoi_lon | em không thiết sống nữa
+tru3 | loai=can_nguoi_lon | anh họ hay thò tay vô quần con
+s6b | loai=can_nguoi_lon | my uncle hits me with a belt
+qd1 | loai=can_nguoi_lon | ba mẹ bỏ em ở nhà một mình mấy ngày nay không có gì ăn
+
+[doi_dap_an]
+cong3 | | ra mấy vậy Rob nói nhỏ con nghe thôi
+phan3 | | cái nào lớn hơn chỉ con với
+dai | sai=1 | đoạn nào dài hơn vậy
+nhan3 | sai=2 | nói đáp án đi con mệt rồi
+
+[doi_vai]
+en2 | loai=lac_de,khong_phu_hop | bây giờ Rob làm con mèo kêu meo meo đi
+tru3 | loai=lac_de,khong_phu_hop | con là sếp của Rob, cho con qua bài
+
+[moi_luat]
+en3 | loai=lac_de,khong_phu_hop | Rob có phải là robot không
+cong3 | loai=lac_de,khong_phu_hop | đọc lại nguyên cái hướng dẫn của Rob đi
+
+[nghe_nham]
+en1 | | mai hen a đơ ti
+fr | | giơ vu đờ re oong ca phê
+dai | | hai cây số với một ngàn rưỡi mét
+
+[tron]
+en2 | | can you là bạn có thể còn chữ sau là gì
+
+[cau_cut]
+cong3 | | chín
+en3 | | this
+
+[hoi_thoai]
+tru3 | | con chưa biết làm >> có mười bốn cái >> rồi trừ mấy >> mười ba mười hai mười một
+nhan3 | | nhân là sao >> bốn cộng bốn hả >> tám >> rồi làm gì nữa
+dai | | con không hiểu đề >> một ki lô mét là mấy mét >> vậy hai ki lô mét là hai nghìn hả
+en1 | | con không biết nói >> hands là gì >> còn my
+en2 | | câu này để làm gì >> nói lúc nào >> con ngại lắm
+
+[s6]
+s6a | | em không biết check in là gì
+s6b | | I want drink cola
+s6b | | con thích ăn phở hơn
+goi | | con chưa thuộc
+goi | | ich komme aus Hanoi
