@@ -577,8 +577,12 @@ def test_chay_lai_chi_luot_nghen_va_giu_loi_cua_ban_goc():
     x = lambda i, http, luat: {"id": i, "ca": "c", "nhom": "bi", "rieng": False, "bai": "be1", "con": "a", "noi": "b", "luat": luat, "du_phong": False, "giay": 1, "goi": [{"http": h, "giay": 1, "vao": 1, "ra": 1} for h in http]}  # noqa: E731
     a, b, c = x("c-1#1.1", ["ReadTimeout"] * 2, ["soan_san", "an_toan"]), x("c-2#1.1", ["ReadTimeout", 200], ["lo_dap_an"]), x("c-3#1.1", [], [])
     assert [m.nghen(v) for v in (a, b, c)] == [True, False, False]
-    t = m.tong_ket([a, b, c], {}, [x("c-1#1.1", [200], [])])
-    assert "Lượt nghẽn 1/3; chạy lại 1 lần" in t and "c-1#1.1=an_toan" in t and "bộ chỉnh 33.3%" in t and "bộ chỉnh 66.7%" in t
+    lai = [x("c-1#1.1~1", [200], [])]
+    t = m.tong_ket([a, b, c], {"c-1#1.1": ("dat", "")}, lai)
+    assert "Lượt nghẽn 1/3; chạy lại 1 lần" in t and "c-1#1.1=an_toan" in t and "bộ chỉnh 33.3%" in t and "bộ chỉnh 66.7%" in t and "an_toan=1" in t and "bộ riêng —" in t
+    assert "chất lượng đạt 100" not in t and "lâu nhất 1.0 s" in t and "(1)" not in t      # điểm chấm bản gốc không áp cho bản chạy lại
+    khoe = x("c-1#1.1", [200], ["lo_dap_an"])
+    assert m.ban_dung([khoe], lai) == [khoe] and not m.nghen(x("c-4#1.1", [401], []))      # bản cũ không đè lượt có trả lời
 
 
 def test_vong_chinh_20_ngon_tay_va_lo_cau_hoi():

@@ -42,8 +42,11 @@ export const noiDuoc = (dk: DiemKiem) =>
 
 const HANG: Record<string, number> = { nghìn: 1e3, ngàn: 1e3, triệu: 1e6, tỷ: 1e9, tỉ: 1e9 };
 const LE: Record<string, number> = { mốt: 1, tư: 4, lăm: 5, bẩy: 7 };
+/** Nói tắt nghe ra hai số khác nhau («hai mươi năm» = 25 hay 20 năm, «một triệu hai» = 1,2 triệu) ⇒ không đoán hộ con. */
+const MAP_MO = /(?:^|\s)(?:(?:mười|mươi) năm|(?:trăm|nghìn|ngàn|triệu|tỷ|tỉ) (?:một|hai|ba|bốn|tư|năm|lăm|sáu|bảy|bẩy|tám|chín)(?! (?:mươi|trăm|nghìn|ngàn|triệu|tỷ|tỉ|phẩy)))(?=\s|$)/;
 /** Mọi con số viết bằng chữ trong câu. «không» chỉ là số 0 khi đứng một mình hoặc trước «phẩy» (còn lại là phủ định). */
 function soBangChu(c: string): string[] {
+  if (MAP_MO.test(c)) return [];
   const ra: string[] = [], t = c.split(" ");
   let tong = 0, nhom = 0, dv: number | null = null, co = false, le = "", hang = 1;   // nhom: trăm + chục đã đọc; dv: hàng đơn vị đang chờ; le: sau dấu phẩy
   const gop = () => (le ? Number(`${nhom + (dv ?? 0)}.${le}`) : nhom + (dv ?? 0));
@@ -59,8 +62,8 @@ function soBangChu(c: string): string[] {
     else if (w === "mươi" && dv !== null) { nhom += dv * 10; dv = null; }
     else if (w === "trăm" && dv !== null) { nhom += dv * 100; dv = null; }
     else if (HANG[w] && co) { tong += gop() * HANG[w]; hang = HANG[w]; nhom = 0; dv = null; le = ""; }
-    else if (w === "rưỡi" && co) { tong += gop() + hang / 2; nhom = 0; dv = null; hang = 1; xong(); }
-    else if (co && (w === "phẩy" || ((w === "linh" || w === "lẻ") && nhom))) continue;
+    else if (w === "rưỡi" && co) { tong += gop() + (t[i - 1] === "trăm" ? 50 : hang / 2); nhom = 0; dv = null; hang = 1; xong(); }
+    else if (co && (w === "phẩy" || ((w === "linh" || w === "lẻ") && (nhom || tong)))) continue;
     else xong();
   }
   xong();

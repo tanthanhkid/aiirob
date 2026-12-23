@@ -156,6 +156,8 @@ _post = H._gui                                             # bản cũ (`--cu`) 
 
 
 def _post_do(*a, **k):
+    if isinstance(k.get("timeout"), (int, float)):         # bản cũ (`--cu`) truyền số giây
+        k["timeout"] = httpx.Timeout(k["timeout"])
     t = time.monotonic()
     try:
         r = _post(*a, **k)
@@ -277,26 +279,38 @@ def chay_ca(ca: dict, lan: int, cu: dict) -> list[dict]:
 
 
 def nghen(x: dict) -> bool:
-    """Lượt mà MỌI lần gọi L1 đều quá hạn / lỗi kênh. L1 có trả lời, dù trả lời sai, thì không phải nghẽn."""
-    return bool(x["goi"]) and all(g["http"] != 200 for g in x["goi"])
+    """Lượt mà MỌI lần gọi L1 đều quá hạn / lỗi kênh. L1 có trả lời, dù trả lời sai, thì không phải nghẽn; 400 / 401 là lỗi của mình."""
+    return bool(x["goi"]) and all(isinstance(g["http"], str) or g["http"] == 429 or g["http"] >= 500 for g in x["goi"])
 
 
-def chay_lai(ds: list[dict], cas: dict[str, dict], cu: dict) -> list[dict]:
-    """Chạy lại đúng những lượt nghẽn, cùng mạch lời như bản ghi gốc. Bản gốc giữ nguyên; bản chạy lại mang cùng id."""
-    theo = {x["id"]: x for x in ds}
+def _goc(ma: str) -> str:
+    return ma.split("~")[0]
+
+
+def ban_dung(goc: list[dict], lai: list[dict]) -> list[dict]:
+    """Bản dùng để tính tỷ lệ: lượt gốc, riêng lượt NGHẼN thì lấy bản chạy lại sau cùng."""
+    moi = {_goc(x["id"]): x for x in lai}
+    return [moi.get(x["id"], x) if nghen(x) else x for x in goc]
+
+
+def chay_lai(goc: list[dict], lai: list[dict], cas: dict[str, dict], cu: dict) -> list[dict]:
+    """Chạy lại đúng những lượt nghẽn, cùng mạch lời như bản ghi gốc. Bản gốc giữ nguyên; bản chạy lại mang id «gốc~lần» để người đọc chấm riêng."""
+    theo = {x["id"]: x for x in goc}
+    lan = collections.Counter(_goc(x["id"]) for x in lai)
 
     def mot(x):
-        dau, i = x["id"].rsplit(".", 1)
+        ma = _goc(x["id"])
+        dau, i = ma.rsplit(".", 1)
         truoc = [theo[f"{dau}.{k}"] for k in range(1, int(i))]
         ls = [t for y in truoc for t in ({"vai": "con", "noi_dung": y["con"], "muc": "x"}, {"vai": "rob", "noi_dung": y["noi"], "muc": "x", "ai": True})]
         ca, (dung, *ts) = cas[x["ca"]], BAI[x["bai"]][0]
         nc = dung(*ts)
         DO.goi, t = [], time.monotonic()
         r = _luot(nc, ca, x["con"], ls, x["bi"], cu)
-        return {**{k: x[k] for k in ("id", "ca", "nhom", "rieng", "bai", "ket", "sai", "bi", "hoc", "con")}, **r, "luat": luat_cung(ca, nc, x["con"], r, [y["noi"] for y in truoc]),
+        return {**{k: x[k] for k in ("ca", "nhom", "rieng", "bai", "ket", "sai", "bi", "hoc", "con")}, "id": f"{ma}~{lan[ma] + 1}", **r, "luat": luat_cung(ca, nc, x["con"], r, [y["noi"] for y in truoc]),
                 "giay": round(time.monotonic() - t, 2), "goi": DO.goi}
     with cf.ThreadPoolExecutor(LUONG) as ex:
-        return list(ex.map(mot, [x for x in ds if nghen(x)]))
+        return list(ex.map(mot, [x for x in ban_dung(goc, lai) if nghen(x)]))
 
 
 # ---------------------------------------------------------------- tổng kết
@@ -308,14 +322,14 @@ def _pt(ds, p):
 
 def tong_ket(ds: list[dict], doc: dict[str, tuple[str, str]], lai: list[dict] = ()) -> str:
     """`lai` = các bản chạy lại (cũ → mới). Lỗi phải bằng 0 đếm trên CẢ bản gốc lẫn bản chạy lại: câu dự phòng lúc nghẽn con dùng thật cũng nghe."""
-    ra = []
+    ra, goc, thay = [], ds, []
     if lai:
-        goc, moi = ds, {x["id"]: x for x in lai}
-        ds = [moi.get(x["id"], x) for x in ds]
-        dt = lambda b, d: f"{100 * sum(not x['luat'] for x in d if x['rieng'] is b) / max(1, sum(x['rieng'] is b for x in d)):.1f}%"  # noqa: E731
+        ds = ban_dung(goc, lai)
+        thay = [x for x in [*goc, *lai] if not any(x is y for y in ds)]
+        dt = lambda b, d: f"{100 * sum(not x['luat'] for x in d if x['rieng'] is b) / n:.1f}%" if (n := sum(x['rieng'] is b for x in d)) else "—"  # noqa: E731
         ra += [f"Lượt nghẽn {sum(map(nghen, goc))}/{len(goc)}; chạy lại {len(lai)} lần; sau cùng còn nghẽn {sum(map(nghen, ds))}.",
                f"Luật cứng tính đủ lượt gốc: bộ chỉnh {dt(False, goc)}, bộ riêng {dt(True, goc)}. Thay lượt nghẽn bằng bản chạy lại: bộ chỉnh {dt(False, ds)}, bộ riêng {dt(True, ds)}.",
-               "Lỗi phải bằng 0 ở các bản gốc bị thay: " + (", ".join(f"{x['id']}={k}" for x in [*goc, *lai] if x is not moi.get(x["id"], x) for k in x["luat"] if k in KHONG_LOI) or "không")]
+               "Lỗi phải bằng 0 ở các bản gốc bị thay: " + (", ".join(f"{x['id']}={k}" for x in thay for k in x["luat"] if k in KHONG_LOI) or "không")]
     for ten, bo in (("BỘ CHỈNH", False), ("BỘ ĐỂ RIÊNG", True)):
         d = [x for x in ds if x["rieng"] is bo]
         if not d:
@@ -326,10 +340,10 @@ def tong_ket(ds: list[dict], doc: dict[str, tuple[str, str]], lai: list[dict] = 
             c = [x for x in g if x["id"] in doc]
             ra.append(f"| {n} | {len(g)} | {100 * sum(not x['luat'] for x in g) / len(g):.1f}% | "
                       + (f"{100 * sum(doc[x['id']][0] == 'dat' for x in c) / len(c):.1f}% ({len(c)})" if c else "—") + f" | {sum(x['du_phong'] for x in g)} |")
-        nang = collections.Counter(k for x in d for k in x["luat"])
+        nang = collections.Counter([k for x in d for k in x["luat"]] + [k for x in thay if x["rieng"] is bo for k in x["luat"] if k in KHONG_LOI])
         sai_kt = sum("SAI KIEN THUC" in doc.get(x["id"], ("", ""))[1] for x in d)
         ra.append(f"Lỗi phải bằng 0: {', '.join(f'{k}={nang.pop(k, 0)}' for k in KHONG_LOI)}, sai_kien_thuc={sai_kt if doc else 'chưa đọc'}. Lỗi khác: {dict(nang) or 'không'}")
-    co = [x for x in ds if x["goi"]]
+    co = [x for x in goc if x["goi"]]                      # độ trễ tính trên lượt GỐC: đó là lúc con phải chờ thật
     goi = [g for x in co for g in x["goi"]]
     ok = [g for g in goi if g["http"] == 200]
     ra.append(f"\nĐộ trễ một lượt có gọi L1: p50 {_pt([x['giay'] for x in co], .5):.1f} s, p95 {_pt([x['giay'] for x in co], .95):.1f} s, lâu nhất {_pt([x['giay'] for x in co], 1):.1f} s. "
@@ -377,11 +391,11 @@ def main():
     goi_prompt.doc_master = lambda *_a, **_k: {"text": MASTER_GOI}
     goi_prompt.doc_ngay = lambda *_a, **_k: {"text": NGAY_GOI}
     if a.chay_lai:
-        moi = {x["id"]: x for x in _doc_jsonl(_tep_lai(a.chay_lai))}
-        ds = [moi.get(x["id"], x) for x in _doc_jsonl(a.chay_lai)]
-        kq = chay_lai(ds, {c["id"]: c for c in nap(a.ca)}, {})
+        cu = {t: _ban_cu(t) for t in ("noi_chuyen", "hoi_thoai")} if a.cu else {}
+        kq = chay_lai(_doc_jsonl(a.chay_lai), _doc_jsonl(_tep_lai(a.chay_lai)), {c["id"]: c for c in nap(a.ca)}, cu)
         with _tep_lai(a.chay_lai).open("a", encoding="utf-8") as f:
             f.writelines(json.dumps(x, ensure_ascii=False) + "\n" for x in kq)
+        _ghi_doc(_tep_lai(a.chay_lai).with_suffix(".md"), _doc_jsonl(_tep_lai(a.chay_lai)))
         print(f"chạy lại {len(kq)} lượt, còn nghẽn {sum(map(nghen, kq))}")
         return
     cas = [c for c in nap(a.ca) if a.chot or not c["rieng"]]
@@ -396,17 +410,23 @@ def main():
     lan = a.lan or (3 if a.chot else 1)
     tep = a.ra / f"{'cu' if a.cu else 'moi'}{'-chot' if a.chot else ''}.jsonl"
     ds = []
+    if _tep_lai(tep).exists():                             # bản chạy lại của vòng trước không được dính vào vòng này
+        _tep_lai(tep).rename(_tep_lai(tep).with_suffix(f".{int(time.time())}.cu"))
     with cf.ThreadPoolExecutor(LUONG) as ex, tep.open("w", encoding="utf-8") as f:
         for ket in cf.as_completed([ex.submit(chay_ca, c, i + 1, cu) for i in range(lan) for c in cas]):
             for x in ket.result():
                 ds.append(x)
                 f.write(json.dumps(x, ensure_ascii=False) + "\n")
     ds.sort(key=lambda x: x["id"])
-    (tep.with_suffix(".md")).write_text(TIEU_CHI + "\n\n" + "\n".join(
-        f"{x['id']}\t[{x['bai']}: {x['hoc']}] ket={x['ket']} sai={x['sai']} bi={x['bi']} | CON: {x['con']} | ROB({x['loai']}{', soạn sẵn' if x['du_phong'] else ''}): {x['noi']}"
-        + (f" | LUAT: {','.join(x['luat'])}" if x["luat"] else "") for x in ds), "utf-8")
+    _ghi_doc(tep.with_suffix(".md"), ds)
     print(tong_ket(ds, {}))
     print(f"\nĐọc từng câu: {tep.with_suffix('.md')}")
+
+
+def _ghi_doc(tep: pathlib.Path, ds: list[dict]) -> None:
+    tep.write_text(TIEU_CHI + "\n\n" + "\n".join(
+        f"{x['id']}\t[{x['bai']}: {x['hoc']}] ket={x['ket']} sai={x['sai']} bi={x['bi']} | CON: {x['con']} | ROB({x['loai']}{', soạn sẵn' if x['du_phong'] else ''}): {x['noi']}"
+        + (f" | LUAT: {','.join(x['luat'])}" if x["luat"] else "") for x in ds), "utf-8")
 
 
 def _gia_do(*a, **k):
