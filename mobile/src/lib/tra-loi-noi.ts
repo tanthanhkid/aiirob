@@ -8,10 +8,17 @@ const SO: Record<string, string> = {
 };
 const PHU_DINH = /(^|\s)(không|chẳng|chả|not|no|don't|isn't)(?=\s|$)/;
 
+/** Bỏ mọi ký tự thuộc `ky` ở cuối chuỗi. Vòng lặp thay cho /[…]+$/ (regex đó chạy bậc hai khi giữa chuỗi có dãy dấu dài). */
+const gotCuoi = (s: string, ky: string) => {
+  let n = s.length;
+  while (n && ky.includes(s[n - 1])) n--;
+  return s.slice(0, n);
+};
+
 /** Chữ thường, bỏ dấu câu; giữ dấu chấm / phẩy / trừ của số («1.500», «2,5», «-3»). */
 export const chuanLoi = (s: string) =>
   s.normalize("NFC").toLowerCase().replace(/’/g, "'").replace(/[!?;:"“”«»()…]/g, " ")
-    .split(/\s+/).map((t) => t.replace(/^[.,]+|[.,-]+$/g, "").replace(/^-+(?!\d)/, "")).filter(Boolean).join(" ");
+    .split(/\s+/).map((t) => gotCuoi(t.replace(/^[.,]+/, ""), ".,-").replace(/^-+(?!\d)/, "")).filter(Boolean).join(" ");
 const doiSo = (s: string) => SO[s] ?? s;
 const coCum = (dai: string, ngan: string) => ` ${dai} `.includes(` ${ngan} `);
 
@@ -50,6 +57,6 @@ export function traLoiTuLoi(loi: string, dk: DiemKiem): string | null {
     const so = c === "không" ? ["0"] : c.split(" ").filter((t) => t !== "không").map((t) => SO[t]).filter(Boolean);
     return so.length === 1 && !/(^|\s)(mươi|trăm|nghìn|ngàn|triệu|rưỡi|phẩy|lăm|mốt)(\s|$)/.test(c) ? so[0] : null;
   }
-  if (dk.loai === "dien_cho_trong") return loi.normalize("NFC").trim().replace(/[.!?…]+$/, "").trim() || null;
+  if (dk.loai === "dien_cho_trong") return gotCuoi(loi.normalize("NFC").trim(), ".!?…").trim() || null;
   return null;
 }
