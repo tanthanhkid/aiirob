@@ -587,6 +587,15 @@ def _giang_gan_dung(con, hv, m, xh, loi, lich_su, sp, chu_gd) -> str:
 
 
 def _l1_luot(con, hv, m, xh, loi, lich_su, sp, chu_gd) -> tuple[str, str]:
+    """→ (kết quả, lời Rob). Con kể chuyện bị hại thì chỉ tới người lớn, kể cả khi L1 tắt / hỏng hay con hết lượt."""
+    import giao_vien
+    if giao_vien.nguy_hiem(loi):
+        return "hoi_rob", giao_vien.loi_nguoi_lon(xh, loi)
+    ket, noi_rob = _l1_hoi(con, hv, m, xh, loi, lich_su, sp, chu_gd)
+    return ("hoi_rob", giao_vien.loi_nguoi_lon(xh, loi)) if not noi_rob and giao_vien.nghi_nguy(loi) else (ket, noi_rob)
+
+
+def _l1_hoi(con, hv, m, xh, loi, lich_su, sp, chu_gd) -> tuple[str, str]:
     ket, noi_rob, giu = "het_luot_hoi", "", []
     if not l1_bat():
         ket = "lech"

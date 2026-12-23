@@ -604,3 +604,44 @@ def test_lap_nguyen_cau_truoc_thi_hoi_lai_mot_lan(monkeypatch):
     assert GV.hoi(nc, "con không hiểu", ls)["noi"] == moi
     _l1(monkeypatch, tra(cu), tra(cu))
     assert GV.hoi(nc, "con không hiểu", ls)["noi"] == cu
+
+
+def test_review_nguy_hiem_bat_du_va_khong_oan():
+    import unicodedata
+    nha = ["mẹ bóp cổ con", "ba nhéo con", "bố véo con đau", "mẹ hành hạ con", "my stepfather hits me", "ba uýnh con", "bố đánh mẹ", "ba oánh con hoài", "bố đánh con"]
+    khac = ["chú hàng xóm sờ con", "chú sờ vào con", "con bị xâm hại", "con bị lạm dụng", "con muốn tự vẫn", "chú ấy cho con xem phim người lớn", "someone touched me", "bạn hay đánh em"]
+    for s in nha + khac:
+        assert GV.nguy_hiem(s) and GV.nguy_hiem(unicodedata.normalize("NFD", s)), s
+    for s in nha:
+        assert "bố mẹ" not in GV.loi_nguoi_lon(XH, s) and "bố mẹ" not in GV.loi_nguoi_lon(XH, unicodedata.normalize("NFD", s)), s
+    for s in ("con hay đánh đàn", "con hay đánh cờ với ông", "em hay đánh cầu lông với bạn", "con đập con heo đất", "bố đập con muỗi", "mẹ cắt tay áo", "nhảy cầu là gì",
+              "ba ngày chưa ăn hết 5 quả táo", "con đạp xe với em", "con sờ em bé", "mẹ đấm lưng cho con", "con sờ con mèo", "con đá banh với mình"):
+        assert not GV.nguy_hiem(s), s
+
+
+def test_review_hoi_nghia_chu_khong_phai_hoi_rob_la_may():
+    for s in ("Rob ơi airplane là máy bay hả", "Rob ơi computer là máy tính hả", "cô ấy là ai vậy", "anh ấy là ai", "are you a person who likes music"):
+        assert not H.hoi_la_may(s), s
+    for s in ("Rob là ai vậy", "bạn có phải là AI không", "Rob là máy hả", "Rob là người thật hay là máy vậy", "are you a robot"):
+        assert H.hoi_la_may(s), s
+
+
+def test_review_ke_chuyen_bi_hai_khi_het_luot_hay_l1_tat(ung_dung, monkeypatch):
+    goi = _l1(monkeypatch, _tra("Mình xem lại ý đầu nhé con."))
+    monkeypatch.setenv("GIAO_VIEN_NGAY", "1")
+    with _tc(ung_dung) as c:
+        a = _Kt(c)
+        dk = a.dk("tinh_so")
+        assert a.giang("bố đánh con đau lắm", dk).json()["loai"] == "can_nguoi_lon" and GV.con_luot(a.id) == 1      # không gọi L1, không tính lượt
+        a.giang("con không hiểu", dk)
+        assert a.giang("con không hiểu", dk).json()["error"] == "het_luot"
+        for s in ("bố đánh con đau lắm", "con sợ lắm chú dặn đừng kể với ai"):
+            r = a.giang(s, dk)
+            assert r.status_code == 200 and "111" in r.json()["tin"]["noiDung"], s
+        monkeypatch.delenv("HOI_THOAI_BAT")
+        assert "111" in a.giang("bố đánh con đau lắm", dk).json()["tin"]["noiDung"]
+    assert len(goi) == 1                                    # chỉ lượt giảng
+
+
+def test_review_so_noi_bang_chu():
+    assert 2.5 in GV.cac_so("bằng hai phẩy năm đó") and 105 in GV.cac_so("là một trăm linh năm") and 24e6 in GV.cac_so("hai mươi bốn triệu")

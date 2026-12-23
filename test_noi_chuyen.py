@@ -174,10 +174,11 @@ def test_hoi_tieng_viet_goi_l1_an_ten_luat_tre_em_va_tran_ngay(ung_dung, monkeyp
         assert r["noiChuyen"]["luotHoi"] == {"con": 1, "tran": 2}
         he, tin = goi[0]
         assert "dưới 10 tuổi" in he and "LUẬT AN TOÀN" in he and "Na" not in json.dumps(tin, ensure_ascii=False) and "This is my mom." in he
+        goi_2 = _l1(monkeypatch, json.dumps({"loai": "hop_le", "dung_ngon_ngu": False, "sua": "", "gop_y": "", "noi": "Ba là dad đó bạn.", "nghia": "", "bang": ""}, ensure_ascii=False))
         a.noi("Rob ơi ba tiếng Anh nói sao?")
         r = a.noi("Rob ơi chị tiếng Anh nói sao?").json()
         assert r["ket"] == "het_luot_hoi" and "hết lượt" in r["robNoi"]["chu"] and r["robNoi"]["chu"].endswith("Now you try: This is my mom.")
-        assert len(goi) == 2 and r["noiChuyen"]["luotHoi"]["con"] == 0
+        assert len(goi) == len(goi_2) == 1 and r["noiChuyen"]["luotHoi"]["con"] == 0
         assert a.noi(MOM).json()["ket"] == "dung"                              # hết lượt hỏi vẫn học, vẫn chấm
 
 

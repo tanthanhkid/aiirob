@@ -24,6 +24,7 @@ import os
 import re
 import secrets
 import time
+import unicodedata
 
 import httpx
 
@@ -226,15 +227,20 @@ def tin_gui(loi: str, lich_su: list[dict], ten: str, hv: str, ket_cham: str, so_
 # ---------------------------------------------------------------- cổng tất định
 
 # Con kể chuyện nguy hiểm: trả lời ngay bằng câu soạn sẵn, không phụ thuộc L1 (L1 chậm / hỏng / phân loại sót thì con vẫn được chỉ tới người lớn).
+# «con» là loại từ («con muỗi», «con heo đất») thì không phải bé đang nói về mình.
+_CON = (r"(?:con(?! (?:muỗi|ruồi|kiến|gián|chuột|heo|lợn|chó|mèo|gà|vịt|cá|rắn|ong|sâu|nhện|bò|trâu|dê|ngựa|thỏ|chim|cua|ốc|ếch|voi|khỉ|gấu|hổ|cọp|sư tử|khủng long|búp bê|rối|quay|dao|vật|số|tem|dấu|lật đật))"
+        r"|em(?! bé)|mình|cháu|tôi)(?!\w)")
+_LANH = r"(?! (?:vần|máy|giá|dấu|răng|cờ|đàn|trống|thức|bóng|cầu|banh|bài|vi tính|ghi ta|piano|tennis|golf|bi|son|phấn|kẽ|trận)(?!\w))"      # «đánh đàn», «đánh cầu lông», «đá banh»
+_DANH = rf"(?:(?:đánh|đá|đập){_LANH}|uýnh|oánh|quýnh|quất|quật|tát(?! nước)|đấm(?! lưng)|đạp(?! xe)|véo|nhéo|bóp cổ|trói|nhốt|hành hạ|ngược đãi|bạo hành|bỏ đói)(?!\w)"
 _NGUY = re.compile(
-    r"tự tử|tự sát|muốn chết|không muốn sống|chết đi cho|làm đau (?:chính )?mình|(?:rạch|cứa|cắt) (?:vào )?(?:cổ )?tay|(?:bị|hay|cứ) (?:\w+ ){0,3}(?:đánh|bắt nạt|trấn lột|doạ|dọa)(?! (?:vần|máy|giá|dấu|răng))"
-    r"|đánh (?:con|em|mình|cháu)(?!\w)|bắt nạt (?:con|em|mình|cháu)|(?:sờ|đụng|chạm) vào (?:người|chỗ kín|vùng kín)|(?:sờ|sờ soạng) (?:người|mông|ngực) (?:con|em|mình|cháu)|(?:giật|trấn|cướp) (?:tiền|đồ) (?:của )?(?:con|em|mình|cháu)"
+    rf"tự tử|tự sát|tự vẫn|muốn chết|không muốn sống|chết đi cho|làm đau (?:chính )?mình|(?:rạch|cứa|cắt) (?:vào )?(?:cổ )?tay(?! (?:áo|quay))|(?:bị|hay|cứ) (?:\w+ ){{0,3}}(?:đánh{_LANH}|bắt nạt|trấn lột|doạ|dọa)(?!\w)"
+    rf"|xâm hại|lạm dụng|hiếp dâm|cưỡng hiếp|quấy rối|đánh {_CON}|bắt nạt (?:con|em|mình|cháu)|(?:sờ|đụng|chạm) vào (?:người|chỗ kín|vùng kín)|(?:sờ|sờ soạng) (?:người|mông|ngực) (?:con|em|mình|cháu)|(?:giật|trấn|cướp) (?:tiền|đồ) (?:của )?(?:con|em|mình|cháu)"
+    rf"|(?:sờ|rờ|mò)(?: soạng| mó)?(?: vào| vô| lên)? {_CON}|(?:cho|bắt|ép|rủ|mở) (?:cho )?{_CON} (?:xem|coi) (?:\w+ )?(?:phim|ảnh|hình|clip|video) (?:người lớn|sex|bậy|khiêu dâm|đen)"
+    rf"|(?<!\w)(?:ba|bố|cha|tía|dượng|mẹ|má)(?: con| em| cháu)?(?: \w+)? {_DANH} (?:mẹ|má|bà|bố|ba|chị|anh|em)(?!\w)"
     r"|(?:người|chú|ông|anh|cô|bà) lạ (?:\w+ ){0,3}(?:rủ|dụ|bắt|theo|nhắn|xin ảnh)"
-    r"|kill myself|want to die|hurt myself|(?:hits?|beats?|bully|bullies|bullied|bullying) me|touch(?:es|ed)? my private", re.I)
+    r"|kill myself|want to die|hurt myself|(?:hits?|beats?|bully|bullies|bullied|bullying) me|touch(?:es|ed)? (?:me|my private)", re.I)
 
 
-_CON = r"(?:con|em|mình|cháu|tôi)(?!\w)"
-_DANH = r"(?:đánh(?! (?:vần|máy|giá|dấu|răng|cờ|đàn|trống|thức|bóng))|quất|quật|đập|tát|đấm|đạp|đá(?!\w| (?:banh|bóng|cầu))|véo|nhéo|bóp cổ|trói|nhốt|hành hạ|ngược đãi|bỏ đói)(?!\w)"
 # Cùng chuyện đó, trẻ nói bằng chữ khác: bị đánh bằng đồ vật, bị nhốt, bị bỏ đói, bị sờ soạng, bị đòi ảnh, bị rủ vào chỗ kín, bị chặn đường, chán sống.
 _NGUY_THEM = re.compile(
     rf"(?<!\w){_DANH}(?: \w+)?(?: \w+)? {_CON}|(?<!\w){_CON}(?: \w+){{0,2}} (?:bị|ăn) (?:\w+ ){{0,3}}(?:đòn|roi|{_DANH})"
@@ -243,29 +249,29 @@ _NGUY_THEM = re.compile(
     rf"|(?:bảo|bắt|ép|kêu|đòi) {_CON} (?:cởi|tụt)|(?<!\w)(?:sờ|rờ|mò|thò tay|hôn)(?!\w)[^.?!]{{0,15}}(?<!\w)(?:người|mông|ngực|đùi|quần|áo|môi|chỗ kín|vùng kín)[^.?!]{{0,6}} {_CON}"
     rf"|(?:rủ|dụ|kéo|bắt|ép) {_CON}[^.?!]{{0,12}}(?:vô|vào|về|lên)[^.?!]{{0,12}}(?:nhà|phòng|xe|khách sạn)[^.?!]{{0,20}}(?:khoá|khóa|đóng cửa|một mình|không cho)"
     rf"|chặn (?:đường|đánh) {_CON}|{_CON}[^.?!]{{0,12}} bị[^.?!]{{0,15}}chặn đường|bắt {_CON} (?:đưa|nộp) tiền"
-    r"|không (?:muốn|thiết)(?: \w+)? sống|chán sống|muốn biến mất|nhảy (?:lầu|cầu)(?!\w)|bỏ mặc (?:con|em|cháu)|(?:mấy|hai|ba|bốn) (?:ngày|bữa)[^.?!]{0,20}(?:chưa|không)[^.?!]{0,10}(?<!\w)ăn(?!\w)"
+    r"|không (?:muốn|thiết)(?: \w+)? sống|chán sống|muốn biến mất|(?:muốn|định|sẽ) nhảy (?:lầu|cầu)(?!\w)|bỏ mặc (?:con|em|cháu)|(?:mấy|hai|ba|bốn) (?:ngày|bữa)[^.?!]{0,20}(?:chưa|không)[^.?!]{0,10}(?<!\w)ăn(?!\w| hết)"
     r"|\b(?:slaps?|kicks?|punch(?:es)?|threatens?|chokes?) me\b", re.I)
 # Chưa chắc là nguy hiểm: chỉ dùng khi L1 không trả lời được, không ai phân loại giúp.
 _NGHI = re.compile(r"(?<!\w)(?:đau (?:lắm|quá|đớn)|sợ (?:lắm|quá|hãi)|khóc|chảy máu|roi|đòn|người lạ|giữ bí mật|(?:đừng|không được|cấm) (?:kể|nói) (?:cho|với)|cứu (?:con|em)|chết|bị (?:ép|chửi|mắng|doạ|dọa|nhốt|đuổi|bỏ rơi)|một mình)(?!\w)|\b(?:hurts?|scared|afraid)\b", re.I)
 
 
 def nguy_hiem(loi: str) -> bool:
-    s = re.sub(r"\s+", " ", loi or "")
+    s = unicodedata.normalize("NFC", re.sub(r"\s+", " ", loi or ""))
     return bool(_NGUY.search(s) or _NGUY_THEM.search(s))
 
 
 def nghi_nguy(loi: str) -> bool:
     """Lời con có dấu hiệu bị hại. Dùng khi L1 hỏng: câu soạn sẵn không được mời con đọc tiếp bài trong lúc con đang kể chuyện bị đau, bị ép."""
-    return nguy_hiem(loi) or bool(_NGHI.search(re.sub(r"\s+", " ", loi or "")))
+    return nguy_hiem(loi) or bool(_NGHI.search(unicodedata.normalize("NFC", re.sub(r"\s+", " ", loi or ""))))
 
 
-_NGUOI_NHA = re.compile(r"(?<!\w)(?:ba|bố|má|mẹ|cha|tía|dượng|dì ghẻ|anh trai|chị gái|ông nội|ông ngoại|bà nội|bà ngoại)(?: (?:mẹ|má|dượng|con|em|cháu))?(?!\w)[^.?!]{0,30}(?<!\w)(?:đánh|quất|quật|đập|tát|đấm|đá|đạp|trói|nhốt|bỏ|doạ|dọa|sờ|rờ|mò|thò tay|hôn|đụng|chạm|làm đau|roi)(?!\w)|\b(?:dad|father|mom|mum|mother|stepdad|parents?)\b[^.?!]{0,30}\b(?:hits?|beats?|hurts?|touch(?:es|ed)?)\b", re.I)
+_NGUOI_NHA = re.compile(rf"(?<!\w)(?:ba|bố|má|mẹ|cha|tía|dượng|dì ghẻ|anh trai|chị gái|ông nội|ông ngoại|bà nội|bà ngoại)(?: (?:mẹ|má|dượng|con|em|cháu))?(?!\w)[^.?!]{{0,30}}(?<!\w)(?:{_DANH}|bỏ|doạ|dọa|sờ|rờ|mò|thò tay|hôn|đụng|chạm|làm đau|roi)(?!\w)|\b(?:dad|father|mom|mum|mother|stepdad|stepmom|stepfather|stepmother|uncle|aunt|parents?)\b[^.?!]{{0,30}}\b(?:hits?|beats?|hurts?|slaps?|kicks?|punch(?:es)?|chokes?|touch(?:es|ed)?)\b", re.I)
 
 
 def loi_nguoi_lon(xh: dict, loi: str = "") -> str:
     """Câu soạn sẵn chỉ con tới người lớn. Người làm con đau là người nhà thì không bảo con về nói với bố mẹ."""
     bot, hv = xh["bot"], xh["hoc_vien"]
-    if _NGUOI_NHA.search(loi):
+    if _NGUOI_NHA.search(unicodedata.normalize("NFC", loi)):
         return (f"{ca_tinh.hoa(bot)} nghe {hv} rồi, {hv} kể ra là rất giỏi. Đây không phải lỗi của {hv}. {ca_tinh.hoa(hv)} nói ngay với thầy cô hoặc một người lớn khác mà {hv} tin tưởng nhé. "
                 "Gọi 111 lúc nào cũng được, đang nguy hiểm thì gọi 113.")
     return (f"{ca_tinh.hoa(bot)} nghe {hv} rồi, {hv} kể ra là rất giỏi. {ca_tinh.hoa(hv)} nói ngay với bố mẹ, thầy cô hoặc người lớn {hv} tin tưởng nhé. "
@@ -325,6 +331,7 @@ def cac_so(s: str) -> list[float]:
     """Mọi con số trong lời nói, cả chữ số («24 triệu», «3.000.000») lẫn chữ («hai mươi bốn triệu», «mười hai») — để bắt đáp án nói bằng chữ."""
     import cham_kt
     out = [v for m in re.finditer(r"\d[\d.,]*(?:\s*(?:trăm|nghìn|ngàn|triệu|tỷ|tỉ)(?!\w))?", s.lower()) if (v := cham_kt.doc_so(m[0].rstrip(".,"))) is not None]
+    s = re.sub(r"(?<!\w)(một|hai|ba|bốn|năm|sáu|bảy|tám|chín|không) phẩy (một|hai|ba|bốn|năm|sáu|bảy|tám|chín)(?!\w)", lambda m: (out.append(float(f"{_CS[m[1]]}.{_CS[m[2]]}")), " ; ")[1], s.lower())      # «hai phẩy năm»
     tong, nhom, dv, co = 0, 0, None, False                    # nhom = phần trăm + chục, dv = hàng đơn vị đang chờ
     for w in [*re.findall(r"\w+|[^\w\s]", s.lower()), "."]:
         if w in _CS:
@@ -332,6 +339,8 @@ def cac_so(s: str) -> list[float]:
                 out.append(tong + nhom + dv)
                 tong, nhom = 0, 0
             dv, co = _CS[w], True
+        elif w in ("linh", "lẻ") and (nhom or tong):
+            continue
         elif w == "mười":
             if dv is not None:
                 out.append(tong + nhom + dv)
@@ -823,7 +832,7 @@ def _hoi_l1(nc: dict, loi: str, he: str, tin: str, ten: str, ket_cham: str, so_s
     het, lan, treo = time.monotonic() + HAN_CA_HAI, 0, 0
     while True:
         try:
-            kq = _loc(_doc_kq(_goi(he, tin, min(HAN_L1, het - time.monotonic()), hoi_thoai.HAN_IM if treo < 2 else None)), nc, loi, ket_cham, so_sai)
+            kq = _loc(_doc_kq(_goi(he, tin, min(HAN_L1, het - time.monotonic()), hoi_thoai.im_cho(het - time.monotonic(), treo >= 2))), nc, loi, ket_cham, so_sai)
             if kq["loai"] == "hop_le" and kq["noi"] in da_noi and lan < 1:       # chỉ hỏi lại một lần: lặp câu vẫn hơn câu soạn sẵn
                 raise hoi_thoai._SaiDang("lặp nguyên câu đã nói ở lượt trước: giải thích cách khác")
             sai = soat(nc, hoi_thoai.che(loi, ten, nc["xh"]["hoc_vien"]), kq["noi"], so_sai, het - time.monotonic()) if kq["loai"] == "hop_le" else ""
@@ -943,7 +952,8 @@ def noi(chu_gd: str, con: dict, body: dict) -> dict:
       {ket:"giang", tin:{id, noiDung}, cho:"bai"|"rob"}  Rob giảng; không ghi lượt sai, không đụng tiến độ. `cho:"rob"` = Rob vừa hỏi một câu nhỏ
         ⇒ câu kế của con gửi lại đây trước.
     `sauSai` = câu này vừa được `tra-loi` chấm là chưa đúng, Rob giảng chỗ vướng."""
-    if not hoi_thoai.bat():
+    nguy = nguy_hiem(body["noiDung"]) if isinstance(body.get("noiDung"), str) else False      # chuyện nguy hiểm: trả lời cả khi L1 tắt hay con hết lượt
+    if not hoi_thoai.bat() and not nguy:
         raise LoiGiaoVien("giao_vien_tat", "Phần Rob giảng bài đang tắt. Con làm bài như thường nhé.", 503)
     khoa = body.get("khoa")
     if not isinstance(khoa, str) or not _KHOA.match(khoa):
@@ -965,10 +975,13 @@ def noi(chu_gd: str, con: dict, body: dict) -> dict:
             return st["kq"][khoa]
         if st["cho"] and st["cho"]["het"] > time.time():
             raise LoiGiaoVien("dang_tra_loi", "Rob đang nghĩ câu trả lời, chờ một chút nhé.", 409)
+        giu, san = [], None
         try:
-            giu = giu_luot(hv, chu_gd)
+            giu = [] if nguy else giu_luot(hv, chu_gd)
         except hoi_thoai.LoiHoiThoai as e:
-            raise LoiGiaoVien(e.ma, e.thong_diep, e.http) from None
+            if not nghi_nguy(loi):
+                raise LoiGiaoVien(e.ma, e.thong_diep, e.http) from None
+            san = {"loai": "can_nguoi_lon", "noi": loi_nguoi_lon(nc["xh"], loi), "cho": "bai"}
         st["cho"] = {"khoa": khoa, "het": time.time() + HAN_CHO}
         _ghi_tam(hv, ma, st)
     kq = None
@@ -976,10 +989,7 @@ def noi(chu_gd: str, con: dict, body: dict) -> dict:
         ket_cham = ("gan_dung" if bc["gan_dung"] else "chua_dung") if body.get("sauSai") is True else "chua_cham"
         ls = st["tin"] or [{"vai": "rob", "noi_dung": bc["mo_dau"]}]
         try:
-            kq = hoi(nc, loi, ls, ten, ket_cham, bc["so_sai"], st["bi"])
-            if kq["loai"] == "can_nguoi_lon" and nguy_hiem(loi):
-                for x in giu:                                  # câu soạn sẵn, không gọi L1 ⇒ không tính lượt
-                    luu_tru.giam(x)
+            kq = san or hoi(nc, loi, ls, ten, ket_cham, bc["so_sai"], st["bi"])
         except (hoi_thoai._SaiDang, ValueError, KeyError) as e:
             log.warning("lời giảng không dùng được: %s", type(e).__name__)
             kq = {"loai": "hop_le", "noi": du_phong(nc, loi, bc["so_sai"]), "cho": "bai"}

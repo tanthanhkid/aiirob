@@ -545,3 +545,25 @@ def test_nhan_dan_ghep_du_chu_va_bao_treo(monkeypatch):
     assert than[0][0]["stream"] is True and than[0][1] == 4.0
     with pytest.raises(httpx.ReadTimeout):
         goi(4.0, 0.03)
+
+
+def test_nhan_dan_loi_giua_luong_va_han_chung(monkeypatch):
+    import time as t
+    monkeypatch.undo()
+    goi = lambda han, im: H._gui("https://aive.test/x", json={}, headers={}, timeout=httpx.Timeout(han, read=im))  # noqa: E731
+    khach = lambda tra: monkeypatch.setattr(H, "_khach_l1", httpx.Client(transport=httpx.MockTransport(tra)))  # noqa: E731
+    khach(lambda q: _luong("null", '{"error":{"code":503}}'))
+    with pytest.raises(httpx.HTTPStatusError):
+        goi(5.0, 4.0)
+    khach(lambda q: _luong('{"choices":[{"delta":{"content":"a\u2028b"}}]}', "[DONE]"))
+    assert goi(5.0, 4.0).json()["choices"][0]["message"]["content"] == "a\u2028b"
+    lan = []
+
+    def dut(q):
+        lan.append(1)
+        t.sleep(0.05)
+        raise httpx.RemoteProtocolError("đứt")
+    khach(dut)
+    with pytest.raises(httpx.RemoteProtocolError):          # gần hết hạn chung thì không gửi lại
+        goi(1.0, 1.0)
+    assert len(lan) == 1 and H.im_cho(10, True) == 6 and H.im_cho(10, False) == H.HAN_IM == H.im_cho(3, True)

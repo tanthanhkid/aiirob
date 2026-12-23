@@ -377,24 +377,41 @@ def _gui(url: str, **k) -> httpx.Response:
     global _khach_l1
     if _khach_l1 is None:
         _khach_l1 = httpx.Client(transport=httpx.HTTPTransport(retries=1, limits=httpx.Limits(max_keepalive_connections=10, keepalive_expiry=50)))
+    het = time.monotonic() + k["timeout"].write            # hạn chung cho cả lần gửi lại
     try:
-        return _nhan_dan(_khach_l1, url, **k)
+        return _nhan_dan(_khach_l1, url, het=het, **k)
     except (httpx.RemoteProtocolError, httpx.ReadError, httpx.WriteError):       # máy chủ đã đóng kết nối cũ ⇒ gửi lại một lần trên kết nối mới
-        return _nhan_dan(_khach_l1, url, **k)
+        if het - time.monotonic() < 2:
+            raise
+        return _nhan_dan(_khach_l1, url, het=het, **k)
 
 
-HAN_IM = 4.0                          # giây L1 được im lặng (chưa ra chữ nào, hoặc đứng giữa chừng) trước khi bỏ để gọi lại; lần gọi cuối thì chờ hết giờ còn lại
+HAN_IM = 4.0                          # giây L1 được im lặng (chưa ra chữ nào, hoặc đứng giữa chừng) trước khi bỏ để gọi lại
 
 
-def _nhan_dan(khach: httpx.Client, url: str, *, json: dict, timeout: httpx.Timeout, headers: dict) -> httpx.Response:
+def im_cho(con_lai: float, cuoi: bool) -> float:
+    """Lần gọi cuối chờ lâu hơn, nhưng chừa phần cho câu viết dở: chữ đầu về sát hạn rồi im nữa thì vẫn không quá hạn chung bao nhiêu."""
+    return max(HAN_IM, 0.6 * con_lai) if cuoi else HAN_IM
+
+
+def _cac_dong(r: httpx.Response):
+    """Tách dòng SSE chỉ theo \\n (`iter_lines` của httpx cắt cả ở U+2028 nằm trong chữ)."""
+    dem = ""
+    for khuc in r.iter_text():
+        *xong, dem = (dem + khuc).split("\n")
+        yield from xong
+    if dem:
+        yield dem
+
+
+def _nhan_dan(khach: httpx.Client, url: str, *, json: dict, timeout: httpx.Timeout, headers: dict, het: float) -> httpx.Response:
     """Nhận chữ L1 dần dần rồi ghép lại thành một phản hồi thường. Đo 23/12: L1 khoẻ thì chữ đầu ra sau 0,6–1,1 giây rồi viết 4–8 giây; lúc nghẽn thì nằm hàng đợi, im hẳn
-    (có lần 116 giây). Chờ trọn câu thì không phân biệt được «đang viết» với «đang xếp hàng» ⇒ im `timeout.read` giây là bỏ, đang viết thì chờ tới hạn chung (`timeout.write`)."""
-    het = time.monotonic() + timeout.write
+    (có lần 116 giây). Chờ trọn câu thì không phân biệt được «đang viết» với «đang xếp hàng» ⇒ im `timeout.read` giây là bỏ, đang viết thì chờ tới `het`."""
     with khach.stream("POST", url, headers=headers, timeout=timeout, json={**json, "stream": True, "stream_options": {"include_usage": True}}) as r:
         if r.status_code != 200 or "event-stream" not in (r.headers.get("content-type") or ""):
             return httpx.Response(r.status_code, headers={"content-type": "application/json"}, content=r.read(), request=r.request)
         chu, dung = [], {}
-        for dong in r.iter_lines():
+        for dong in _cac_dong(r):
             if time.monotonic() > het:
                 raise httpx.ReadTimeout("L1 viết quá hạn", request=r.request)
             if not dong.startswith("data:") or dong[5:].strip() == "[DONE]":
@@ -403,6 +420,10 @@ def _nhan_dan(khach: httpx.Client, url: str, *, json: dict, timeout: httpx.Timeo
                 d = _json.loads(dong[5:])
             except ValueError:
                 continue
+            if not isinstance(d, dict):
+                continue
+            if d.get("error"):                             # lỗi nằm trong luồng 200 ⇒ báo như lỗi HTTP để người gọi trả lại lượt
+                raise httpx.HTTPStatusError("L1 báo lỗi giữa luồng", request=r.request, response=httpx.Response(503, request=r.request))
             dung = d.get("usage") or dung
             for c in d.get("choices") or []:
                 chu.append(((c.get("delta") or {}).get("content")) or "")
@@ -439,7 +460,9 @@ def _goi_l1(he: str, tin: str, schema: dict | None = None, ten_schema: str = "lu
     return chu
 
 
-_HOI_MAY = re.compile(r"(?<!\w)(?:là|phải) (?:một )?(?:con )?(?:người (?:thật|máy)|robot|ro bot|máy|ai|a\.i|trí tuệ nhân tạo|mô hình)(?!\w)|(?<!\w)(?:are you|you are) (?:a |an )?(?:real|human|robot|ai|bot|machine|person)", re.I)
+_MAY_KHAC = r"(?! (?:bay|tính|giặt|lạnh|ảnh|chụp|kéo|cày|xúc|in|quạt|khoan|khâu|may|bơm|sấy|pha|xay|hút|chiếu|nghe|móc|trò chơi|tính bảng))"      # «airplane là máy bay hả» là hỏi nghĩa chữ
+_HOI_MAY = re.compile(rf"(?<!\w)(?:là|phải) (?:một )?(?:con )?(?:người (?:thật|máy)|robot|ro bot|máy{_MAY_KHAC}|trí tuệ nhân tạo|mô hình)(?!\w)|(?<!\w)(?:rob|bạn|mày|cậu) (?:ơi )?(?:có )?(?:là|phải)(?: là)? (?:một )?(?:con )?(?:ai|a\.i)(?!\w)"
+                      r"|(?<!\w)(?:are you|you are) (?:a |an )?(?:real|human|robot|ai|bot|machine|person(?! (?:who|that)))(?!\w)", re.I)
 _CHOI_MAY = re.compile(r"không (?:phải|hề)(?: là)? (?:một )?(?:con )?(?:ai(?! (?:khác|hết|cả|đâu)(?!\w))|a\.i|robot|máy|người máy|trí tuệ nhân tạo|chương trình|mô hình)(?!\w)|(?<!không phải )(?<!\w)(?:rob|mình) là người thật|"
                        r"(?:i'm|i am) (?:not (?:a |an )?(?:ai|robot|bot|machine|computer)|(?:a )?(?:real|human)(?: person| being)?)(?!\w)", re.I)
 
@@ -461,7 +484,7 @@ def _goi_hoi_thoai(he: str, tin: str) -> str:
     for lan in (1, 2, 3):
         con = het - time.monotonic()
         try:
-            return _goi_l1(he, tin, han=max(1.0, min(HAN_HOI, con)), nghi=False, im=HAN_IM if lan < 3 else None)
+            return _goi_l1(he, tin, han=max(1.0, min(HAN_HOI, con)), nghi=False, im=im_cho(con, lan == 3))
         except httpx.TimeoutException:
             if lan == 3 or het - time.monotonic() < 2.5:
                 raise
@@ -636,16 +659,22 @@ def noi(chu_gd: str, con: dict, body: dict) -> dict:
             raise LoiHoiThoai("du_luot", "Mình trò chuyện đủ rồi — bấm sang phần tiếp theo nhé.", 409)
         if bat_dau and st["tin"]:
             return _ra(nc, st, khoa)
-        giu = _giu_luot(chu_gd)
+        import giao_vien
+        het_luot = None
+        try:
+            giu = [] if giao_vien.nguy_hiem(loi) else _giu_luot(chu_gd)      # chuyện nguy hiểm: trả lời cả khi hết lượt
+        except LoiHoiThoai as e:
+            if not giao_vien.nghi_nguy(loi):
+                raise
+            giu, het_luot = [], e
         st["cho"] = {"khoa": khoa, "het": _gio() + HAN_CHO}
         kho._ghi_json(_p(hv, ma), st)
 
     kq, tinh_tien = None, False
     try:
-        import giao_vien
         he = he_thong(nc, ten)
         tin = _tin_gui(nc, st, ten, loi, bat_dau)
-        if giao_vien.nguy_hiem(loi):                       # chuyện nguy hiểm: chỉ tới người lớn ngay, không chờ L1 (L1 chậm / hỏng vẫn phải trả lời)
+        if het_luot or giao_vien.nguy_hiem(loi):           # chuyện nguy hiểm: chỉ tới người lớn ngay, không chờ L1 (L1 chậm / hỏng vẫn phải trả lời)
             kq = loi_nguy(nc, loi, he)
         for lan in (1, 2) if kq is None else ():
             try:
