@@ -519,6 +519,7 @@ _CHINH_NO = re.compile(r"chia (?:cho )?(?:\()?(chiều cao|\d+(?:[.,]\d+)?)(?:\)
 
 def ro_binh_phuong(noi: str) -> str:
     """«cân nặng chia cho chiều cao nhân chính nó», «64 chia 1,6 nhân 1,6» nghe ra hai cách tính ⇒ «chia cho bình phương …»."""
+    noi = re.sub(r"chia (\d[\d.,]*) cho (\d+(?:[.,]\d+)?) nhân (?:với )?\2(?![\w.,]*\d)", r"lấy \1 chia cho bình phương của \2", noi)      # «thử chia 64 cho 1,6 nhân 1,6»
     return _CHINH_NO.sub(lambda m: f"chia cho bình phương {'chiều cao' if m[1].lower() == 'chiều cao' else 'của ' + m[1]}", noi)
 
 
@@ -555,6 +556,9 @@ def dem_sai(noi: str, nc: dict) -> bool:
     if nc.get("loai_bai") != "tinh_so":
         return False
     for a, b in re.findall(r"đếm tiếp từ (\d+)(?!\d)[^.?!\d]{0,30}thêm (\d+) (?:viên|cái|số|quả|bông|lần|nấc|nữa)", noi):      # con đếm dở tới 10, Rob bảo từ 10 thêm trọn 5 nữa
+        if int(b) in cac_so(nc["de"]) and int(a) not in cac_so(nc["de"]) and int(a) < float(nc["dap_an"][0]):
+            return True
+    for b, a in re.findall(r"đếm thêm (\d+) (?:viên|cái|số|quả|bông|lần|nấc) nữa[^.?!\d]{0,30}tiếp từ (\d+)(?!\d)", noi):      # như trên, nói ngược thứ tự
         if int(b) in cac_so(nc["de"]) and int(a) not in cac_so(nc["de"]) and int(a) < float(nc["dap_an"][0]):
             return True
     for cau in re.split(r"(?<=[.!?])\s+", noi):
@@ -645,6 +649,9 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
     noi = ca_tinh.hoa(re.sub(r"^(?:Nên|Vậy nên|Vì vậy|Như vậy) ", "", noi))
     if ket_cham == "chua_dung":
         noi = bo_khen_gan(noi, hv)
+        if nc.get("loai_bai") == "tinh_so":                 # đoán «chỉ thiếu phần lãi năm thứ hai thôi» từ một con số sai thường đoán trật ⇒ bỏ câu đoán, giữ bước cần làm
+            con = " ".join(c for c in re.split(r"(?<=[.!?])\s+", noi) if not re.match(r"(?:con )?chỉ (?:còn |bị )?thiếu(?!\w)", c, re.I))
+            noi = con if len(con) >= 40 else noi
     if chi_thang_khoang(noi, nc) and not duoc_noi_dap_an(so_sai):
         raise hoi_thoai._SaiDang("lộ đáp án: đừng tự xếp số của đề vào khoảng rồi gọi tên nhóm, hỏi người học số đó nằm ở đâu")
     noi = re.sub(r"(?<=\d) n (?=lần(?!\w))", " ", noi)

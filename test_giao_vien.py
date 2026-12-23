@@ -498,7 +498,8 @@ def test_cong_vong_chot_3():
     so = {**_nc_so(), "de": "Có 7 viên bi, thêm 5 viên nữa. Có tất cả mấy viên?", "dap_an": [12], "sai_so": 0}
     tra = GV.nc_noi("Where is the breakfast room?", "", "", "en", XH, False)
     bye = GV.nc_noi("Goodbye!", "", "", "en", XH, True)
-    for n, nc in (("Con đếm từ 10 lên 5 cái nữa xem được mấy viên?", so), ("Con cầm 7 viên, bạn cho thêm 5 viên. Con thử đếm tiếp từ 3 rồi thêm 4 nữa xem được mấy nhé?", so), ("Chữ is giống như chữ ở đâu vậy, nó đứng đầu câu hỏi. Con thử nói lại xem nào?", tra),
+    for n, nc in (("Con đếm từ 10 lên 5 cái nữa xem được mấy viên?", so), ("Con đếm được tới 10 rồi. Nhưng con đếm thêm 5 viên nữa chứ, tức là đếm tiếp từ 10 nữa. Con thử đếm xem?", so),
+                  ("Giờ con thử đếm tiếp từ 10 nữa xem, thêm 5 viên nữa thì được mấy nhé?", so), ("Con cầm 7 viên, bạn cho thêm 5 viên. Con thử đếm tiếp từ 3 rồi thêm 4 nữa xem được mấy nhé?", so), ("Chữ is giống như chữ ở đâu vậy, nó đứng đầu câu hỏi. Con thử nói lại xem nào?", tra),
                   ("When is the breakfast room thì là hỏi giờ. Con thử nói lại câu mẫu đi.", tra), ("Goodbye là tạm biệt, khi nào sắp gặp lại thì nói. Con thử nói đi!", bye),
                   ("Con chia kết quả đó cho cân nặng là ra. Con thử tính xem?", so), ("Rob là Rob thôi, không phải AI gì hết á. Con thử nói lại xem nào?", bye)):
         with pytest.raises(H._SaiDang):
@@ -506,6 +507,10 @@ def test_cong_vong_chot_3():
     for n, nc in (("Con đếm tiếp từ 7 lên 5 lần xem được mấy viên?", so), ("Ví dụ 3 viên thêm 4 viên, con đếm tiếp từ 3 thêm 4 cái nữa xem mấy?", so),
                   ("Where is nghĩa là ở đâu. Con thử nói lại cả câu xem nào?", tra), ("Goodbye là tạm biệt, nói lúc chia tay. Con thử nói đi!", bye)):
         assert lk(n, nc) == n
+    assert "bình phương của 1,6" in GV.ro_binh_phuong("con thử chia 64 cho 1,6 nhân 1,6 xem được bao nhiêu nhé?")
+    bo = GV._loc({"loai": "hop_le", "noi": "Chưa đúng rồi con. Chỉ thiếu phần lãi năm thứ hai thôi. Con thử tính bước đầu tiên xem được bao nhiêu nhé?", "cho": "bai"}, so, "mười", "chua_dung", 1)["noi"]
+    assert "Chỉ thiếu" not in bo and "bước đầu" in bo
+    assert GV.them_moi("Ví dụ mỗi năm lãi 10 nghìn, năm nào cũng vậy thôi.", so).endswith("xem nào.")
     qd = {**_nc_tn(), "de": "Nên để quỹ dự phòng ở đâu?", "lua_chon": {"a": "Cổ phiếu", "b": "Tài khoản tiền gửi rút được ngay"}, "dap_an": ["Tài khoản tiền gửi rút được ngay"],
           "ma_dap_an": ["b"], "kien_thuc": ["Quỹ dự phòng cần an toàn và rút được ngay."]}
     assert GV.lo_dap_an("Con thấy tài khoản tiền gửi rút được ngay có hợp không?", qd, "khó", 0)
