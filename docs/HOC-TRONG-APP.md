@@ -126,15 +126,15 @@ Chưa làm được: S6 / khoá gói tiếng Anh mà con nói tiếng Việt th�
 
 ## Nói chuyện với Rob — `noi_chuyen.py` (#246 phần chạy; màn #250, luật chấm #247, lỗi #248, xong buổi #249, nhận xét #251)
 
-Quyết định 18/12: MỌI gói dùng được; trẻ dưới 13 tuổi dùng L1 (luật an toàn trẻ em trong prompt `noi_chuyen.LUAT`); KHÔNG lưu ghi âm (máy chủ chỉ nhận chữ).
+Quyết định 18/12: MỌI gói dùng được; không chặn L1 theo tuổi người học (luật an toàn trẻ em nằm trong prompt, xem đầu `noi_chuyen.py`); KHÔNG lưu ghi âm (máy chủ chỉ nhận chữ).
 Nói theo lượt, rảnh tay như app AIVE: Rob đọc câu soạn sẵn (TTS cache theo câu) → app mở micro, bé ngừng ~1 s thì tự gửi (VAD theo `metering`,
 `mobile/src/lib/noi-chuyen.tsx`) → `giong/nghe` (S1) → `POST con/:id/hoc/noi-chuyen` chấm khớp chuỗi `mcp_hoc.cham` → Rob nói câu kế. Chạm Rob ⇒ Rob im, chuyển sang nghe.
 
 | Đường | Vào | Ra |
 |---|---|---|
-| `GET con/:id/hoc/noi-chuyen` | — | `{buoi:{so,tong}, mucTieu:[{id,cau,goiY,tinhHuong,on,xong}], dang, robNoi:{id,chu,nghia,doan?}, diemBuoi, luotHoi:{con,tran}, hoiRob, ngonNgu, xongKhoa}` |
+| `GET con/:id/hoc/noi-chuyen` | — | `{buoi:{so,tong,chuDe}, mucTieu:[{id,cau,goiY,tinhHuong,on,xong}], dang, robNoi:{id,chu,nghia,doan?}, diemBuoi, luotHoi:{con,tran}, hoiRob, ngonNgu, xongKhoa}` |
 | `POST con/:id/hoc/noi-chuyen` | `{noiDung, khoa, mucTieu?, coAm?, noiDungVi?}` | `{ket, robNoi, mucXong, diemCong, ganDung, xongBuoi, xongKhoa, diemThuong:{cong,tong}, noiChuyen}` — hoặc `{ket:"nghe_lai_vi", ngheLai:"vi"}` (không ghi gì, xem dưới) |
-| `POST giong/doc` | `{conId, nguon:"noi_chuyen", tinId}` | đọc câu Rob đã lưu của đúng con (tên thật → «con») |
+| `POST giong/doc` | `{conId, nguon:"noi_chuyen", tinId}` | đọc câu Rob đã lưu của đúng con (tên thật → «con»); `tinId: "mau:<id mục tiêu>"` = câu mẫu của mục tiêu trong buổi (nút «Nghe mẫu», #257) — máy chủ lấy chữ từ giáo trình, không nhận chữ từ app |
 
 `ket`: `dung` (+10, mỗi mục tiêu một lần — mã đã cộng ở `td.noi_chuyen_cong`, không mất khi dựng lại buổi) · `gan_dung` (câu `gan_dung` soạn sẵn) · `chua_ro`
 (không chữ / < 2 từ với câu ≥ 3 từ ⇒ «Sorry, can you say it again?») · `hoi_rob` (lệch kịch bản / hỏi tiếng Việt ⇒ L1, trả lời ngắn tiếng Việt rồi kéo về câu đang học)

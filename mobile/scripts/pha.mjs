@@ -74,6 +74,8 @@ let so = 0; const cho = {};
 ws.onmessage = async (e) => {
   const m = JSON.parse(e.data);
   if (m.id && cho[m.id]) { cho[m.id](m.result ?? m.error); delete cho[m.id]; return; }
+  // màn chặn rời giữa chừng (`usePreventRemove`) ⇒ trình duyệt hỏi «Rời trang?» khi `di()` sang màn khác: đồng ý, không thì cả lượt pha đứng chờ
+  if (m.method === "Page.javascriptDialogOpening") { if (m.params.type === "beforeunload") void goi("Page.handleJavaScriptDialog", { accept: true }); return; }
   if (m.method !== "Fetch.requestPaused") return;
   const { requestId, request } = m.params;
   const u = new URL(request.url);
@@ -499,6 +501,56 @@ await kichBan("Vượt bậc gói App Store: màn Gói và lúc thêm con nhắc
   await sleep(200);
   await bam("Lưu hồ sơ của Bo");
   xet(await doi("cần nâng bậc gói") && await doi("Xem gói") && await doi("Để sau"), "thêm con vượt bậc: ở lại báo cần nâng bậc + Xem gói");
+});
+
+/** Gõ `v` vào ô nhập đầu tiên của màn (đặt giá trị + sự kiện input cho React). */
+const goO = (v) => js(`(() => { const o = document.querySelector("input"); const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+  s.call(o, ${JSON.stringify(v)}); o.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+
+await kichBan("Hồ sơ của con: câu «ở bước sau» ghép tên đang gõ (#282); ô tên có biểu tượng bút (#284)", async () => {
+  await di("/them-con");
+  xet(await doi("Phụ huynh chọn khoá học cho con ở bước sau."), "chưa gõ tên ⇒ «cho con»");
+  await goO("Na");
+  xet(await doi("Phụ huynh chọn khoá học cho Na ở bước sau."), "gõ «Na» ⇒ «cho Na»");
+  await goO("  Nguyễn   Hoàng Minh Khôi An Nhiên Thảo ");
+  xet(await doi("cho Nguyễn Hoàng Minh Khôi An Nhiên Thảo ở bước sau."), "tên dài ⇒ ghép đủ tên, gọn dấu cách");
+  await chup("them-con-ten-dai");
+  await di("/tre/c1/sua");
+  await doi("Tên hiển thị của con");
+  const b = await js(`(() => { const o = document.querySelector("input"), v = o.parentElement.querySelector("svg"); if (!v) return null; const a = o.getBoundingClientRect(), c = v.getBoundingClientRect();
+    return { trong: c.left > a.left && c.right <= a.right && c.top >= a.top && c.bottom <= a.bottom, dem: parseFloat(getComputedStyle(o).paddingRight) >= a.right - c.left, cham: document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2) === o }; })()`);
+  xet(b?.trong && b.dem && b.cham, `bút nằm trong ô, chữ không chạy dưới bút, chạm bút = chạm ô (${JSON.stringify(b)})`);
+  await chup("sua-ho-so");
+});
+
+/** Buổi nói chuyện giả: 2 mục tiêu, buổi 2 có tên chủ đề. */
+const ncGia = (x = {}) => ({ xongKhoa: false, buoi: { so: 2, tong: 6, chuDe: "Gia đình của con" }, dang: "b2-1", robNoi: { id: "r1", chu: "Who do you live with?", nghia: "Con sống cùng ai?" }, diemBuoi: 0,
+  luotHoi: { con: 20, tran: 20 }, hoiRob: true, ngonNgu: "en",
+  mucTieu: [{ id: "b2-1", cau: "I live with my mom and dad.", goiY: "I live with my ___.", tinhHuong: "Rob hỏi con sống cùng ai", on: false, xong: false },
+    { id: "b2-2", cau: "I have one sister.", goiY: "I have ___.", tinhHuong: "Rob hỏi con có anh chị em không", on: false, xong: false }], ...x });
+const docGui = () => nhatKy.filter((x) => x.m === "POST" && x.d === "giong/doc").map((x) => x.body);
+
+await kichBan("Nói chuyện với Rob: tên chủ đề buổi + «Nghe mẫu» trên thẻ gợi ý (#257)", async () => {
+  kb["GET cau-hinh"] = { ...coBan["GET cau-hinh"], giongNoi: { bat: true } };
+  kb["GET con/c1/hoc/noi-chuyen"] = ncGia();
+  kb["POST giong/doc"] = { url: `${GOC}/khong-co.mp3`, cache: true };
+  await di("/tre/c1/noi-chuyen");
+  xet(await doi("Buổi 2/6 · Gia đình của con"), "màn vào buổi có tên chủ đề");
+  await bam("Máy không có micro? Gõ câu trả lời");
+  xet(await doi("Buổi 2/6 · Gia đình của con · 0/2 mục tiêu"), "đang nói chuyện vẫn có tên chủ đề");
+  await js(`document.querySelector('[role=button][aria-label="Gợi ý"]').scrollIntoView()`);
+  const g = await js(`(() => { const b = document.querySelector('[role=button][aria-label="Gợi ý"]').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+  for (const type of ["mousePressed", "mouseReleased"]) await goi("Input.dispatchMouseEvent", { type, ...g, button: "left", clickCount: 1 });
+  xet(await doi("Nghe mẫu") && await doi("Rob nói lại"), "thẻ gợi ý có «Nghe mẫu» và «Rob nói lại»");
+  await chup("goi-y-nghe-mau");
+  await bam("Nghe mẫu");
+  await sleep(400);
+  const d = docGui().at(-1);
+  xet(d?.nguon === "noi_chuyen" && d.tinId === "mau:b2-1" && !("chu" in d), `«Nghe mẫu» gửi id mục tiêu, không gửi chữ (${JSON.stringify(d)})`);
+  xet((await chu()).includes("I live with my mom and dad."), "nghe mẫu xong câu mẫu vẫn còn trên màn");
+  kb["GET con/c1/hoc/noi-chuyen"] = ncGia({ buoi: { so: 2, tong: 6 } });
+  await di("/tre/c1/noi-chuyen");
+  xet(await doi("Buổi 2/6") && !(await chu()).includes("Buổi 2/6 ·"), "máy chủ chưa gửi tên chủ đề ⇒ chỉ «Buổi 2/6»");
 });
 
 await kichBan("Gói đã hết hạn có ngày cụ thể", async () => {

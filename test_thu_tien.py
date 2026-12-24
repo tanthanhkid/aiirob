@@ -23,6 +23,8 @@ def app_tt(ung_dung, monkeypatch):
     monkeypatch.setenv("SEPAY_TEN_TK", "CONG TY AIILAB")
     dong_ho = {"t": NGAY0}
     monkeypatch.setattr(tt, "bay_gio", lambda: dong_ho["t"])
+    # hồ sơ ghi `tao_luc` bằng đồng hồ của kho: phải cùng đồng hồ giả, không thì chạy test sau NGAY0 là nhà «tạo sau ngày bật thu» và hạn dùng thử dài ra
+    monkeypatch.setattr(kho, "bay_gio", lambda: dong_ho["t"].strftime("%Y-%m-%d %H:%M:%S"))
     ung_dung.dong_ho = dong_ho
     return ung_dung
 

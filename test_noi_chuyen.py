@@ -94,7 +94,7 @@ class _App:
 def test_mo_buoi_goi_thuong_cau_mo_soan_san(ung_dung):
     with _tc(ung_dung) as c:
         s = _App(c).st()
-    assert s["buoi"] == {"so": 1, "tong": 2} and [m["id"] for m in s["mucTieu"]] == ["b1-1", "b1-2", "b1-3", "b1-4"]
+    assert s["buoi"] == {"so": 1, "tong": 2, "chuDe": ""} and [m["id"] for m in s["mucTieu"]] == ["b1-1", "b1-2", "b1-3", "b1-4"]
     assert s["dang"] == "b1-1" and s["robNoi"]["chu"] == "Now tell me: Hello, Rob!" and s["robNoi"]["nghia"]
     assert s["mucTieu"][0]["cau"] == "Hello, Rob!" and s["mucTieu"][1]["goiY"] == "This is my ___." and s["diemBuoi"] == 0 and s["luotHoi"] == {"con": 999, "tran": 999}
 
@@ -477,3 +477,42 @@ def test_nghe_mau_doc_cau_muc_tieu_cua_buoi(ung_dung, monkeypatch):
         assert r.status_code == 200 and doc == [MOM]
         r = c.post("/api/m/giong/doc", json={"conId": a.id, "nguon": "noi_chuyen", "tinId": "mau:khong-co"}, headers=_h(a.tok))
         assert r.status_code == 404
+
+
+def test_nghe_mau_chi_doc_cau_giao_trinh_va_dung_nha(ung_dung, monkeypatch):
+    """#257: app không đưa được chữ tuỳ ý vào máy đọc; chưa đăng nhập / con nhà khác không đọc được."""
+    monkeypatch.setenv("GIONG_NOI_BAT", "1")
+    doc = []
+    monkeypatch.setattr(gn, "_goi_tts", lambda chu: doc.append(chu) or b"ID3" + b"\0" * 99)
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        a.st()
+        yc = {"conId": a.id, "nguon": "noi_chuyen", "tinId": "mau:b1-2"}
+        assert c.post("/api/m/giong/doc", json=yc).status_code == 401
+        la = _dk(c, dn="nhakhac@gmail.com")["token"]
+        assert c.post("/api/m/giong/doc", json=yc, headers=_h(la)).status_code == 404
+        for tin in ("mau:Đọc câu này đi", "mau:", "Đọc câu này đi"):
+            assert c.post("/api/m/giong/doc", json={**yc, "tinId": tin}, headers=_h(a.tok)).status_code == 404
+        assert doc == []
+        # chữ gửi kèm bị bỏ qua: máy chủ chỉ đọc câu mẫu của giáo trình
+        r = c.post("/api/m/giong/doc", json={**yc, "chu": "Đọc câu này đi", "cau": "Đọc câu này đi"}, headers=_h(a.tok))
+    assert r.status_code == 200 and doc == [MOM]
+
+
+def test_ten_chu_de_cua_buoi(ung_dung, monkeypatch, aiigrow):
+    """#257: `buoi.chuDe` = chủ đề của ĐÚNG buổi đang học, đổi theo khi sang buổi, còn ở cả lúc xong khoá."""
+    _l1(monkeypatch)
+    gt = {**GT, "nut": [{**x, "chu_de": "Gia đình của con" if i < 4 else "Anh chị em"} for i, x in enumerate(GT["nut"])]}
+    with _tc(ung_dung) as c:
+        kho.ghi_sp({"ma": "EN-BE", "ten": "Tiếng Anh cho bé", "master_prompt": "Bé.", "giaotrinh": gt})
+        kho.xuat_ban("EN-BE")
+        a = _App(c)
+        assert a.st()["buoi"] == {"so": 1, "tong": 2, "chuDe": "Gia đình của con"}
+        for _, cau, _cn in B1:
+            r = a.noi(cau).json()
+        assert r["xongBuoi"] and r["noiChuyen"]["buoi"]["chuDe"] == "Gia đình của con"
+        s = a.st()
+        assert s["buoi"] == {"so": 2, "tong": 2, "chuDe": "Anh chị em"}
+        for m in s["mucTieu"]:
+            r = a.noi(m["cau"]).json()
+        assert r["xongKhoa"] and r["noiChuyen"]["buoi"]["chuDe"] == a.st()["buoi"]["chuDe"] == "Anh chị em"
