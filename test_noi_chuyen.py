@@ -157,8 +157,9 @@ def test_gan_dung_het_luot_giang_va_chua_ro_dung_cau_soan_san(ung_dung, monkeypa
         assert (r["ket"], r["robNoi"]["chu"], r["ganDung"]) == ("gan_dung", "Almost! Say: This is my mom.", True)
         r = a.noi("").json()
         assert (r["ket"], r["robNoi"]["chu"]) == ("chua_ro", NC.KHONG_RO)
-        r = a.noi("mom").json()
-        assert r["ket"] == "chua_ro"
+        assert a.noi("noise").json()["ket"] == "chua_ro"
+        r = a.noi("mom").json()                                # #244: một chữ mà là chữ của câu đang học ⇒ có nghĩa, không phải «nghe không rõ»
+        assert (r["ket"], r["robNoi"]["chu"]) == ("ngan", "Mom! Can you say the whole sentence? Start with: This is my…")
         assert a.noi(MOM).json()["diemThuong"]["cong"] == 10
     assert not goi
 
@@ -307,7 +308,7 @@ def test_o_bien_man_hinh_ten_that_giong_doc_vi_du(ung_dung, monkeypatch):
         c.post("/api/m/giong/doc", json={"conId": a.id, "nguon": "noi_chuyen", "tinId": s["robNoi"]["id"]}, headers=_h(a.tok))
         assert doc == ["Hi! I'm Rob. Say: I'm con."] or doc == ["Hi! I'm Rob. Say: I'm Na."]
         r = a.noi("I'm Na. I'm 8 years old.").json()
-        assert r["ket"] == "dung" and r["robNoi"]["chu"].startswith("Great, Na!")
+        assert r["ket"] == "dung" and r["robNoi"]["chu"].startswith("Eight! Great, Na!")
 
 
 # ---------------------------------------------------------------- #247: tô chữ thiếu, câu soạn sẵn ngẫu nhiên, hỏi tiếng Việt khi khoá tiếng Anh
@@ -369,7 +370,7 @@ def test_hoi_tieng_viet_khi_khoa_tieng_anh_nghe_lai_bang_tieng_viet(ung_dung, mo
         a.noi("Hello Rob", coAm=True)
         r = a.noi("This is mom.", coAm=True).json()
         assert r["ket"] == "gan_dung"                                                    # gần đúng: không nghe lại
-        assert a.noi("mom", coAm=True).json()["ket"] == "chua_ro"                        # chưa rõ: không nghe lại (không có trần riêng)
+        assert a.noi("mom", coAm=True).json()["ket"] == "ngan"                           # một chữ: không nghe lại (không có trần riêng)
         truoc = kho.doc_td(a.id, "EN-BE")["noi_chuyen"]
         r = a.noi("Rob oi ba tiny and noisy sow", khoa="khoa-hoi-viet-1", coAm=True)
         assert r.status_code == 200 and r.json() == {"ket": "nghe_lai_vi", "ngheLai": "vi"} and not goi

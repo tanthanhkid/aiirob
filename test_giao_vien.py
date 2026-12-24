@@ -449,7 +449,7 @@ def test_noi_chuyen_gan_dung_duoc_giang_va_tu_ngan_la_dap_lai_rob(ung_dung, monk
     with _tc(ung_dung) as c:
         a = _App(c)
         a.noi("Hello Rob")
-        assert a.noi("mom").json()["ket"] == "chua_ro" and not goi                      # chưa ai giảng gì: một chữ là nghe chưa rõ
+        assert a.noi("mom").json()["ket"] == "ngan" and not goi                         # chưa ai giảng gì: một chữ của câu đang học ⇒ mời nói cả câu (#244), không gọi L1
         r = a.noi("This is mom.").json()
         assert r["ket"] == "gan_dung" and "thiếu chữ my" in r["robNoi"]["chu"] and goi[-1][1]["ket_cham"] == "gan_dung"
         assert [x["chu"] for x in r["robNoi"]["doan"] if x["thieu"]] == ["my"]           # vẫn tô chữ thiếu

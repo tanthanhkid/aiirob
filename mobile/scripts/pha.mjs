@@ -548,6 +548,16 @@ await kichBan("Nói chuyện với Rob: tên chủ đề buổi + «Nghe mẫu»
   const d = docGui().at(-1);
   xet(d?.nguon === "noi_chuyen" && d.tinId === "mau:b2-1" && !("chu" in d), `«Nghe mẫu» gửi id mục tiêu, không gửi chữ (${JSON.stringify(d)})`);
   xet((await chu()).includes("I live with my mom and dad."), "nghe mẫu xong câu mẫu vẫn còn trên màn");
+  // #244: con đáp cụt có nghĩa ⇒ Rob nhận lời rồi mời nói cả câu, không thẻ «chưa nghe rõ» / «đang bận»
+  const rn = { id: "r2", chu: "Your grandma! Can you say the whole sentence? Start with: I live with my…", nghia: "Con nói cả câu nhé, bắt đầu bằng «I live with my…»." };
+  kb["POST con/c1/hoc/noi-chuyen"] = { ket: "ngan", robNoi: rn, mucXong: null, diemCong: 0, ganDung: false, xongBuoi: false, xongKhoa: false, beNoi: "my grandma", diemThuong: { cong: 0, tong: 120 }, noiChuyen: ncGia({ robNoi: rn }) };
+  await goO("my grandma");
+  await js(`(() => { const b = document.querySelector('[role=button][aria-label="Gửi câu trả lời"]').getBoundingClientRect(); window.__g = { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+  const n = await js("window.__g");
+  for (const type of ["mousePressed", "mouseReleased"]) await goi("Input.dispatchMouseEvent", { type, ...n, button: "left", clickCount: 1 });
+  xet(await doi(rn.chu) && await doi(rn.nghia), "đáp «my grandma» ⇒ Rob nhắc lại rồi mời nói cả câu, có dòng nghĩa (#244)");
+  xet(!/chưa nghe rõ|đang bận/i.test(await chu()), "đáp cụt có nghĩa: không báo lỗi");
+  await chup("dap-cut");
   kb["GET con/c1/hoc/noi-chuyen"] = ncGia({ buoi: { so: 2, tong: 6 } });
   await di("/tre/c1/noi-chuyen");
   xet(await doi("Buổi 2/6") && !(await chu()).includes("Buổi 2/6 ·"), "máy chủ chưa gửi tên chủ đề ⇒ chỉ «Buổi 2/6»");
