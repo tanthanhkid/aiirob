@@ -1,8 +1,8 @@
 // #329 Ôn lại đúng những câu con nói sai, mở từ Báo cáo học tập (nút «Ôn N câu này»). Cùng thẻ câu mẫu, ô trả lời, phản hồi với luyện từng câu;
 // lượt ôn đứng riêng ở máy chủ (on_cau.py): không đụng buổi đang học, không cộng điểm. Xong hoặc thoát thì về Báo cáo (tự tải lại danh sách).
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, View } from "react-native";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { goi, LoiApi, type BuocOn, type KetQuaOn } from "@/lib/api";
 import { BaiNoi, PhanHoi } from "@/lib/bai-noi";
 import { NutTo, OGo } from "@/lib/bai-tap";
@@ -27,7 +27,11 @@ export default function OnCau() {
   const { lam, loi: loiGui, matMang: mmGui, dangChay, setLoi } = useLam();
   const coGiong = useGiongBat();
 
-  const ve = () => { dungDoc(); if (router.canGoBack()) router.back(); else router.replace(`/tre/${id}/bao-cao`); };
+  // rời màn (nút lùi, vuốt) ⇒ Rob im; câu trả lời về sau đó, hay lần bấm thứ hai, không đọc và không lùi thêm một màn
+  const oMan = useRef(false);
+  useFocusEffect(useCallback(() => { oMan.current = true; return () => { oMan.current = false; dungDoc(); }; }, []));
+
+  const ve = () => { if (!oMan.current) return; dungDoc(); if (router.canGoBack()) router.back(); else router.replace(`/tre/${id}/bao-cao`); };
   if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} matMang={matMang} /> : <DangTai />}</Man>;
   const b = d[i];
   if (!b) return <Man><TrongRong chu="Các câu này không còn trong khoá con đang học."><Nut chu="Về báo cáo" bam={ve} /></TrongRong></Man>;
@@ -49,7 +53,7 @@ export default function OnCau() {
         luot.current = null;
         setKq(r);
         if (r.dung) setChu(""); else setSai((x) => x + 1);
-        if (coGiong) void (r.dung ? docNgay(id, "phan_hoi") : docNgay(id, "on_mau", { checkpointId: on }));
+        if (coGiong && oMan.current) void (r.dung ? docNgay(id, "phan_hoi") : docNgay(id, "on_mau", { checkpointId: on }));
       } catch (e) {
         if (e instanceof LoiApi && e.ma === "khong_con_cau") return tiep();      // khoá vừa ngừng / câu vừa bị bỏ: sang câu khác
         throw e;

@@ -448,3 +448,22 @@ def test_cau_on_tong_ket_cu_khong_co_id():
     cu = {"cauCon": [{"cau": "Hi.", "xong": True, "noiLai": 3}]}
     moi = {"cauCon": [{"id": "c1", "cau": "Hi.", "xong": True, "noiLai": 0}]}
     assert [x["noiLai"] for x in bao_cao.cau_on([(cu, "EN")], "Na")] == [3] and bao_cao.cau_on([(cu, "EN"), (moi, "EN")], "Na") == []
+
+
+def test_noi_chuyen_giua_chung_roi_luyen_not_khong_mat_cau_sai(ung_dung, aiigrow):
+    """#334: đang còn câu ôn thì nói chuyện vài câu, rồi quay lại luyện nốt ⇒ màn Xong buổi và báo cáo vẫn giữ câu sai, điểm của lần luyện."""
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        u, cong = f"/api/m/con/{a.id}/hoc", 0
+        for _ in range(20):
+            b = c.get(u, headers=_h(a.tok)).json()["buoc"]
+            if b["vai"] in ("mo", "kiem", "tong_ket") and not a.n:
+                assert a.noi("Hello Rob").json()["ket"] == "dung"
+            for cau in (["xyz"] * 3 if b["vai"] == "moi" and b["mauCauGoc"] == "Hello, Rob!" else []) + [b["mauCau"]]:
+                r = c.post(f"{u}/tra-loi", json={"nodeId": b["nodeId"], "traLoi": cau}, headers=_h(a.tok)).json()
+                cong += r["diemThuong"]["cong"]
+            if r["xongBuoi"]:
+                break
+        t, bc = r["tomBuoi"], _bc(a).json()["tuan"]
+        assert a.n == 1 and (t["dungLanDau"], t["diem"], [x["cau"] for x in t["cauOn"]]) == (3, cong, ["Hello, Rob!"])
+        assert (bc["dungLanDau"], bc["diem"], [x["id"] for x in bc["cauOn"]]) == (3, cong, ["b1-1"])

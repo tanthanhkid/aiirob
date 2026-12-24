@@ -259,9 +259,10 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
   };
   // #334: rời màn kết quả buổi. Về trang học = thẻ buổi kế (khoá có phần nói chuyện với Rob), không có / mất mạng thì lùi về màn trước.
   const hocTiep = () => { setXemTom(false); setCachCu(true); tiep(); };
-  const veTrangHoc = () => lam(async () => {
+  const veTrangHoc = () => dangChay ? undefined : lam(async () => {      // nút X không tự khoá khi đang tải
     dungDoc();
     const moi = d?.noiChuyen ? await goi<Hoc>(`con/${id}/hoc`).catch(() => null) : null;
+    if (!oMan.current) return;                              // con đã tự lùi trong lúc chờ ⇒ không lùi thêm một màn
     if (!moi?.noiChuyenBuoi) { if (router.canGoBack()) router.back(); else router.replace(`/tre/${id}`); return; }
     tiep();
     setD(moi);

@@ -116,15 +116,11 @@ def buoi_luyen(ma: str, td: dict) -> list[dict]:
     if loai == "kien_thuc":
         return _buoi_kien_thuc(gt, td, ban, lan)
     da_noi = {x.get("buoi") for x in td.get("noi_chuyen_xong") or [] if (x.get("ban") or 0) == ban and int(x.get("lan") or 0) == lan}
-    # buổi đã nói đủ câu mới mà còn câu ôn: màn nói chuyện cũng mở buổi này (#326). Lượt nói chuyện thuộc tổng kết của nó, không đè số liệu luyện
-    dang = khuon_buoi.buoi_dang_do(td, ban)
-    dang = int((dang["gt"].get("buoi") or {}).get("so") or 0) if dang else 0
-    td_luyen = {**td, "luot": [{**l, "luc": ""} if l.get("cach") == "app-noi-chuyen" else l for l in td.get("luot") or []]} if dang else td
     out = []
     for k, (_, den) in enumerate(khuon_buoi.chia_buoi(gt)):
         if k + 1 in da_noi or not (td.get("xong") or int(td.get("nut_i") or 0) >= den):
             continue
-        if b := mot_buoi_luyen(gt, td_luyen if k + 1 == dang else td, ban, lan, k):
+        if b := mot_buoi_luyen(gt, td, ban, lan, k):
             out.append(b)
     return out
 
@@ -153,6 +149,9 @@ def mot_buoi_luyen(gt: dict, td: dict, ban: int, lan: int, k: int, luc: str = ""
     # chỉ lượt của lần học này: sau «Học lại từ đầu», và sau lần trước của chính buổi này (buổi có câu bỏ qua thì học lại cả buổi)
     tu_luot = max(int(td.get("luot_tu") or 0), int((td.get("luyen_tu") or {}).get(khoa) or 0))
     luot = [l for l in (td.get("luot") or [])[tu_luot:] if (l.get("ban") or 0) == ban and l.get("luc") and l.get("cach") != "app-on"]   # bỏ lượt ôn riêng (#329)
+    # câu đã luyện đúng thì lượt nói chuyện của nó thuộc tổng kết nói chuyện, không đè số liệu luyện: buổi còn câu ôn thì hai màn cùng mở buổi này (#326)
+    da_luyen = {l.get("nut") for l in luot if l.get("nhan") == "dung" and not l.get("on_tap") and l.get("cach") != "app-noi-chuyen"}
+    luot = [l for l in luot if l.get("cach") != "app-noi-chuyen" or l.get("nut") not in da_luyen]
     theo: dict[str, list[int]] = {}
     for i, l in enumerate(luot):
         if not l.get("on_tap"):

@@ -151,3 +151,15 @@ def test_doc_to_dung_cau_dang_on(ung_dung):
                 raise AssertionError(ck)
             except giong_noi.LoiGiong as e:
                 assert e.ma == "khong_co_bai"
+
+
+def test_het_han_thi_khong_moi_on(ung_dung, monkeypatch):
+    import api_m
+    with _tc(ung_dung) as c:
+        _khoa("EN-A", "a", 4)
+        n = _Nha(c, "EN-A")
+        _het_buoi(c, n.tok, n.id, {"a0": 1})
+        monkeypatch.setattr(api_m, "_het_han", lambda id_: True)
+        t = n.tuan()
+        assert t["onDuoc"] is False and [x["id"] for x in t["cauOn"]] == ["a0"]
+        assert n.goi("on-cau", {"cau": [{"ma": "EN-A", "id": "a0"}]}).status_code == 402

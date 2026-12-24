@@ -344,6 +344,7 @@ def _bao_cao(id_: str) -> dict:
     """#285 `GET con/:id/bao-cao` — báo cáo tuần cho Ba Mẹ (bao_cao.py), chỉ đọc, không gọi AI."""
     import bao_cao
     x = bao_cao.bao_cao(_con_cua(id_))
+    x["tuan"]["onDuoc"] = not _het_han(id_)                          # hết hạn thì `on-cau` từ chối ⇒ app không hiện nút ôn (#329)
     return {**x, "khoa": [{**_khoa(k["d"]), "buoiCuaKhoa": k["buoiCuaKhoa"]} for k in x["khoa"]]}
 
 
