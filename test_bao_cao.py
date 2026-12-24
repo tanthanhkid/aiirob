@@ -418,3 +418,33 @@ def test_hoc_lai_khoa_khong_lan_luot_lan_truoc(ung_dung, aiigrow):
         _mot_luot(a, {}, bo_qua=("This is my mom.",))
         t = _bc(a).json()["tuan"]
         assert (t["soBuoi"], t["soXong"], t["dungLanDau"], [x["id"] for x in t["cauOn"]]) == (2, 7, 7, ["b1-2"])
+
+
+def test_con_cau_on_ma_sang_noi_chuyen_thi_so_lieu_luyen_khong_mat(ung_dung, aiigrow):
+    """#326: nói đủ câu mới buổi 1 (còn câu ôn) thì màn nói chuyện cũng mở buổi 1. Nói chuyện xong buổi đó không xoá lần luyện khỏi báo cáo."""
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        u = f"/api/m/con/{a.id}/hoc"
+        while (b := c.get(u, headers=_h(a.tok)).json()["buoc"])["vai"] not in ("mo", "kiem", "tong_ket"):
+            for cau in (["xyz"] * 3 if b["vai"] == "moi" and b["mauCauGoc"] == "This is my mom." else []) + [b["mauCau"]]:
+                c.post(f"{u}/tra-loi", json={"nodeId": b["nodeId"], "traLoi": cau}, headers=_h(a.tok))
+        x = _bc(a).json()
+        luyen, k = x["tuan"], x["khoa"][0]
+        assert (luyen["soBuoi"], luyen["dungLanDau"], luyen["diem"]) == (1, 3, luyen["diemTong"]) and luyen["diem"] > 0
+        assert (k["ngay"], [b["trangThai"] for b in k["buoiCuaKhoa"]]) == (1, ["sap-hoc", "chua-mo"])      # cùng số buổi với thẻ khoá
+        a.noi("Hello Rob")
+        t = _bc(a).json()["tuan"]
+        assert (t["soBuoi"], t["dungLanDau"], t["diem"], t["cauOn"]) == (1, 3, luyen["diem"], luyen["cauOn"])
+        for cau in ("This is my mom.", "This is my father.", "I love my family."):
+            r = a.noi(cau).json()
+        assert r["xongBuoi"]
+        x = _bc(a).json()
+        t = x["tuan"]
+        assert (t["soBuoi"], t["soXong"], t["dungLanDau"], t["diem"], t["cauOn"]) == (2, 8, 7, t["diemTong"], [])
+        assert [b["trangThai"] for b in x["khoa"][0]["buoiCuaKhoa"]] == ["xong", "sap-hoc"]
+
+
+def test_cau_on_tong_ket_cu_khong_co_id():
+    cu = {"cauCon": [{"cau": "Hi.", "xong": True, "noiLai": 3}]}
+    moi = {"cauCon": [{"id": "c1", "cau": "Hi.", "xong": True, "noiLai": 0}]}
+    assert [x["noiLai"] for x in bao_cao.cau_on([(cu, "EN")], "Na")] == [3] and bao_cao.cau_on([(cu, "EN"), (moi, "EN")], "Na") == []

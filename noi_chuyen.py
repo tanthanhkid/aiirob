@@ -325,6 +325,10 @@ def _ghi_st(hv: str, ma: str, st: dict | None, them_luot: dict | None = None, nu
             kho._ap_hoc(d, them_luot["nut"], them_luot["nhan"])
         if cong:
             d["noi_chuyen_cong"] = ((d.get("noi_chuyen_cong") or []) + [cong])[-TOI_DA_CONG:]
+        if tong_ket:                                      # buổi này đã luyện đủ câu mới từ trước ⇒ chốt số liệu luyện, tổng kết nói chuyện không thay nó (#326)
+            import bao_cao
+            if luyen := [x for x in bao_cao.buoi_luyen(ma, d) if x["buoi"] == tong_ket.get("buoi")]:
+                d["luyen_xong"] = ((d.get("luyen_xong") or []) + luyen)[-60:]
         if nut_i is not None:
             d["nut_i"] = nut_i
             d.pop("buoi_dang", None)                      # buổi S1–S8 cũ dựng theo nut_i cũ ⇒ bỏ, lần sau tự dựng lại
