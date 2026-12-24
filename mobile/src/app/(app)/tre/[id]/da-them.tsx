@@ -25,7 +25,7 @@ export default function DaThemKhoa() {
         </Chu>
       </View>
       {k ? (
-        <The style={{ gap: 4, backgroundColor: M.chinhSoft, borderColor: M.chinhSoft }}>
+        <The style={{ paddingVertical: 16, gap: 4, backgroundColor: M.chinhSoft, borderColor: M.chinhSoft }}>
           <Chu kieu="sb" co={12} mau={M.chinhDam} style={{ textTransform: "uppercase", letterSpacing: 0.4 }}>Khoá vừa thêm</Chu>
           <Chu kieu="b" co={20} dong={2}>{k.ten}</Chu>
           <Chu co={14} mau={M.chu2} style={{ fontVariant: ["tabular-nums"] }}>{tienDo(k)} · học cùng Rob</Chu>

@@ -519,7 +519,7 @@ function TrangBuoi({ id, ten, diem, nb, tai, dangTai, tieu, cachCu }: {
       </View>
     }>
       <Stack.Screen options={{ title: tieu }} />
-      <The style={{ gap: 4 }}>
+      <The style={{ paddingVertical: 16, gap: 4 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <View style={{ flex: 1 }}><Nhom tieu="Khoá đang học" /></View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, minHeight: 32, borderRadius: 16,
