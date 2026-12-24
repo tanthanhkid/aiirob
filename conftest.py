@@ -20,3 +20,11 @@ def _kho_ai_sach():
         kho._AI.set(None)
 
 os.environ.setdefault("GIAO_VIEN_SOAT", "0")            # #318: L1 giả của các bộ test chỉ đáp câu giảng; lượt soát thử riêng ở test_giao_vien.py
+
+
+@pytest.fixture(autouse=True)
+def _khong_nap_khoa_noi_mau(monkeypatch, tmp_path):
+    """Máy chủ khởi động là nạp khoá soạn sẵn ở `mau_noi/` (#342): các bộ test đếm khoá trong kho giả không tính khoá đó.
+    `test_khoa_noi_mau.py` trỏ lại thư mục thật."""
+    import kho
+    monkeypatch.setattr(kho, "MAU_NOI", tmp_path / "_khong_co_mau_noi")

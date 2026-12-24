@@ -2141,7 +2141,8 @@ def seed():
     if not _co(co_lop) and luu_tru.ghi_neu_chua(co_lop, DU_LIEU, json.dumps({"luc": bay_gio(), "dang_chay": True})):
         _ghi_json(co_lop, {"luc": bay_gio(), "lop": doi_soat_cho_lop()})
     seed_kien_thuc()
-    if any(p.stem not in ("TC-CB", "YT-01") for p in _ds(SAN_PHAM, "*.json")):
+    seed_khoa_noi()
+    if any(p.stem not in ("TC-CB", "YT-01", "EN-GT") for p in _ds(SAN_PHAM, "*.json")):
         return
     goc = HERE / "giaotrinh.json"          # tệp gói trong repo: luôn đọc từ đĩa, kể cả khi kho ở Redis
     if not goc.exists():
@@ -2215,6 +2216,24 @@ def seed_kien_thuc():
         ghi_sp(d)
         xuat_ban(d["ma"])
     _ghi_json(DU_LIEU / "_seed_kt.json", {"luc": bay_gio()})
+
+
+MAU_NOI = HERE / "mau_noi"
+
+
+def seed_khoa_noi():
+    """Khoá luyện nói soạn sẵn trong repo (EN-GT, #342) — nạp và xuất bản ĐÚNG MỘT LẦN mỗi mã (cờ `_seed_noi_<mã>.json`, SET NX vì nhiều
+    function Vercel khởi động lạnh cùng lúc). Quản trị sửa, gỡ xuất bản hoặc xoá khoá thì lần khởi động sau không đè, không mọc lại."""
+    for p in sorted(MAU_NOI.glob("*.json")):
+        d = json.loads(p.read_text(encoding="utf-8"))
+        co = DU_LIEU / f"_seed_noi_{an_toan(d['ma'])}.json"
+        if _co(co) or not luu_tru.ghi_neu_chua(co, DU_LIEU, json.dumps({"luc": bay_gio()})):
+            continue
+        if doc_sp(d["ma"]):
+            continue
+        d["so_nut"] = len(d["giaotrinh"]["nut"])
+        ghi_sp(d)
+        xuat_ban(d["ma"])
 
 
 # ---------------------------------------------------------------- trang ChatGPT dựng (kịch bản kiến thức)
