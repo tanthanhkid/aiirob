@@ -48,7 +48,7 @@ def test_chua_hoc_roi_hoc_that_mot_buoi(ung_dung, aiigrow):
         a = _App(c)
         x = _bc(a).json()
         assert x["tuan"] | {"tu": "", "den": ""} == {"tu": "", "den": "", "soBuoi": 0, "buoi": None, "diem": 0, "diemTong": 0, "soXong": 0, "soMuc": 0,
-                                                     "phut": 0, "buoiThieuPhut": 0, "buoiThieuDiem": 0, "tuTin": None, "dungLanDau": 0, "cauOn": []}
+                                                     "phut": 0, "buoiThieuPhut": 0, "buoiThieuDiem": 0, "tuTin": None, "dungLanDau": 0, "cauOn": [], "onDuoc": True}
         assert x["nhanXet"] is None and [b["trangThai"] for b in x["khoa"][0]["buoiCuaKhoa"]] == ["sap-hoc", "chua-mo"]
         for cau in ("Hello Rob", "this is my", "This is my mom.", "This is my father.", "I love my family."):
             r = a.noi(cau).json()
@@ -330,8 +330,10 @@ def _tuan_9(monkeypatch, td):
     gt = {"nut": [{"id": f"c{i}", "muc_tieu": f"Câu {i}."} for i in range(9)]}
     sp = {"ma": "EN-9", "ten": "Chín câu", "ban": 1, "giaotrinh": gt}
     monkeypatch.setattr(tph, "tien_do_con", lambda con: {"ds": [{"ma": "EN-9", "da_hoc": True}], "chon": None})
-    for ten, f in {"doc_dang_hoc": lambda hv: [], "doc_sp": lambda ma: sp, "doc_ban": lambda ma, ban: sp, "doc_td": lambda hv, ma: td}.items():
+    for ten, f in {"doc_dang_hoc": lambda hv: ["EN-9"], "doc_sp": lambda ma: sp, "doc_ban": lambda ma, ban: sp, "doc_td": lambda hv, ma: td}.items():
         monkeypatch.setattr(kho, ten, f)
+    monkeypatch.setattr(kho, "giao_trinh_cho", lambda hv, ma: (gt, 1, False))
+    monkeypatch.setattr(kho, "co_dang_hoc", lambda hv: True)
     return bao_cao.bao_cao({"id": "na", "ten": "Na"}, T4)["tuan"]
 
 
@@ -446,3 +448,22 @@ def test_cau_on_tong_ket_cu_khong_co_id():
     cu = {"cauCon": [{"cau": "Hi.", "xong": True, "noiLai": 3}]}
     moi = {"cauCon": [{"id": "c1", "cau": "Hi.", "xong": True, "noiLai": 0}]}
     assert [x["noiLai"] for x in bao_cao.cau_on([(cu, "EN")], "Na")] == [3] and bao_cao.cau_on([(cu, "EN"), (moi, "EN")], "Na") == []
+
+
+def test_noi_chuyen_giua_chung_roi_luyen_not_khong_mat_cau_sai(ung_dung, aiigrow):
+    """#334: đang còn câu ôn thì nói chuyện vài câu, rồi quay lại luyện nốt ⇒ màn Xong buổi và báo cáo vẫn giữ câu sai, điểm của lần luyện."""
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        u, cong = f"/api/m/con/{a.id}/hoc", 0
+        for _ in range(20):
+            b = c.get(u, headers=_h(a.tok)).json()["buoc"]
+            if b["vai"] in ("mo", "kiem", "tong_ket") and not a.n:
+                assert a.noi("Hello Rob").json()["ket"] == "dung"
+            for cau in (["xyz"] * 3 if b["vai"] == "moi" and b["mauCauGoc"] == "Hello, Rob!" else []) + [b["mauCau"]]:
+                r = c.post(f"{u}/tra-loi", json={"nodeId": b["nodeId"], "traLoi": cau}, headers=_h(a.tok)).json()
+                cong += r["diemThuong"]["cong"]
+            if r["xongBuoi"]:
+                break
+        t, bc = r["tomBuoi"], _bc(a).json()["tuan"]
+        assert a.n == 1 and (t["dungLanDau"], t["diem"], [x["cau"] for x in t["cauOn"]]) == (3, cong, ["Hello, Rob!"])
+        assert (bc["dungLanDau"], bc["diem"], [x["id"] for x in bc["cauOn"]]) == (3, cong, ["b1-1"])

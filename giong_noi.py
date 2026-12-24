@@ -261,6 +261,12 @@ def chu_cua_bai(con: dict, nguon: str, ck: str = "") -> str:
     if nguon == "giao_vien":                      # Rob giảng bài ở trang học rảnh tay (#318)
         import giao_vien
         return giao_vien.cau_rob(con, ck)
+    if nguon == "on_mau":                         # ôn câu nói sai (#329): `ck` = «<mã khoá>|<id câu>», không theo bước đang học
+        import on_cau
+        try:
+            return on_cau.cau_doc(con, ck)
+        except hoc_app.LoiHoc as e:
+            raise LoiGiong("khong_co_bai", e.thong_diep, e.http) from None
     if nguon == "phan_hoi":
         return luu_tru.doc_tam(k_phan_hoi(con["id"])) or ""
     _, b, _ = hoc_app.buoc_hien_tai(con)

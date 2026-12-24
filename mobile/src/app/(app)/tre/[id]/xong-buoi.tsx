@@ -4,11 +4,12 @@
 //   - Xong cả khoá (sau buổi cuối): tổng buổi / mục tiêu / điểm, Rob nhận xét cả khoá, «Chọn khoá tiếp theo».
 // Trang học tự mở màn này MỘT lần khi có tổng kết chưa xem (`xongBuoiMoi`); mở là đánh dấu đã xem. Nhận xét cho Ba Mẹ (AI) ở #251: màn này nhờ máy chủ viết sẵn, Ba Mẹ xem ở Hồ sơ con → buổi.
 import { useEffect, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { goi, type XongBuoi } from "@/lib/api";
 import { NutTo } from "@/lib/bai-tap";
-import { Chu, DangTai, Icon, LoiThuLai, M, Man, Nhom, Rob, The, useTai } from "@/lib/ui";
+import { Chu, DangTai, LoiThuLai, M, Man, Nhom, Rob, The, useTai } from "@/lib/ui";
+import { DongBuoiSau, NutDong, So, TheKhen } from "@/lib/xong-buoi-manh";
 
 export default function ManXongBuoi() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -29,12 +30,7 @@ export default function ManXongBuoi() {
   }, [tk, id]);
 
   const ve = () => (router.canGoBack() ? router.back() : router.replace(`/tre/${id}/hoc`));
-  const dong = (
-    <Pressable onPress={ve} accessibilityRole="button" accessibilityLabel="Đóng, về trang học" hitSlop={8}
-      style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
-      <Icon ten="x" mau={M.chu} co={24} />
-    </Pressable>
-  );
+  const dong = <NutDong bam={ve} />;
 
   if (!d || !tk) {
     return (
@@ -80,19 +76,15 @@ export default function ManXongBuoi() {
   return (
     <Man day={
       <View style={{ gap: 8 }}>
-        {sau ? <Chu co={14} mau={M.chu3} style={{ textAlign: "center" }}>Buổi sau: Buổi {sau.so}{sau.chuDe ? ` · ${sau.chuDe}` : ""}</Chu> : null}
+        {sau ? <DongBuoiSau sau={sau} /> : null}
         {d.khoa ? <NutTo chu="Xem cả khoá" ic="phai" bam={() => setXemKhoa(true)} /> : <NutTo chu="Về trang học" ic="phai" bam={ve} />}
       </View>
     }>
       <Stack.Screen options={{ title: `Xong buổi ${tk.buoi} rồi!`, headerLeft: () => dong }} />
       {tk.chuDe ? <Chu co={14} mau={M.chu3}>{tk.chuDe}</Chu> : null}
-      <The style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Rob ten="sao" co={80} />
-        <View style={{ flex: 1, gap: 4 }}>
-          <Chu kieu="b" co={24}>Giỏi quá!</Chu>
-          <Chu co={16} mau={M.chu2}>Hôm nay con được <Chu kieu="b" co={16}>+{tk.diem} điểm</Chu></Chu>
-        </View>
-      </The>
+      <TheKhen tieu="Giỏi quá!">
+        <Chu co={16} mau={M.chu2}>Hôm nay con được <Chu kieu="b" co={16}>+{tk.diem} điểm</Chu></Chu>
+      </TheKhen>
       <View style={{ flexDirection: "row", gap: 8 }}>
         <So so={`${tk.soXong}/${tk.soMuc}`} nhan="mục tiêu" />
         <So so={`${tk.phut} phút`} nhan="nói chuyện" />
@@ -110,17 +102,5 @@ export default function ManXongBuoi() {
         </The>
       ) : null}
     </Man>
-  );
-}
-
-/** Ô số liệu: số to + nhãn nhỏ. Ba ô chia đều hàng; máy 320 thì chữ số tự co (không cắt). */
-function So({ so, nhan }: { so: number | string; nhan: string }) {
-  return (
-    <The style={{ flex: 1, alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 12 }}>
-      <View accessible accessibilityLabel={`${so} ${nhan}`} style={{ alignItems: "center", gap: 4 }}>
-        <Chu kieu="b" co={24} style={{ fontVariant: ["tabular-nums"], textAlign: "center" }}>{so}</Chu>
-        <Chu co={14} mau={M.chu2} style={{ textAlign: "center" }}>{nhan}</Chu>
-      </View>
-    </The>
   );
 }

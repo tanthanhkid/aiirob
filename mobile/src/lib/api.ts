@@ -209,21 +209,34 @@ export type BuoiNoi = BuoiNoiTom & {
   baMeThu: string; khongGhiAm: string;
 };
 /** #285 GET con/:id/bao-cao: số liệu tuần này (T2–CN giờ VN, cộng mọi khoá), Rob nhận xét buổi gần nhất trong tuần, từng buổi của các khoá đang học. */
+/** #329 một câu trong lượt ôn (`POST con/:id/on-cau`), và kết quả chấm (`…/on-cau/tra-loi`) — không điểm thưởng, không đụng buổi đang học. */
+export type BuocOn = BuocNoi & { ma: string; id: string };
+export type KetQuaOn = Pick<KetQua, "dung" | "diem" | "ganDung" | "goiY" | "moiNoiLai" | "khen" | "giaiThich">;
+export type CauOn = { cau: string; noiLai: number; ma: string; id: string };
 export type BaoCao = {
   tuan: {
     tu: string; den: string; soBuoi: number; /** số buổi khi tuần chỉ có một buổi. */ buoi: number | null; diem: number; diemTong: number;
     soXong: number; soMuc: number; phut: number; tuTin: string | null;
     /** #307: số buổi xong bằng luyện từng câu, không đo được phút / chưa ghi điểm (máy chủ cũ không trả). */ buoiThieuPhut?: number; buoiThieuDiem?: number;
+    /** #324 số câu nói đúng ngay lần đầu. Máy chủ cũ không trả, null = tuần có buổi cũ không ghi từng câu ⇒ giữ ô «Đúng câu mẫu». */ dungLanDau?: number | null;
+    /** #324 câu nên ôn, sai nhiều đứng trước. `noiLai` 0 = con cần gợi ý hoặc chưa nói được. */ cauOn?: CauOn[];
+    /** #329 máy chủ có đường ôn các câu này ⇒ hiện nút «Ôn N câu này». */ onDuoc?: boolean;
   };
   nhanXet: { khoa: string; buoi: number; chu: string; diemTot: string[]; canRen: string[]; baMeThu: string } | null;
   /** Mã khoá học gần nhất. */ chon: string | null;
   /** `buoiCuaKhoa` null = khoá không chia buổi nói chuyện ⇒ chỉ hiện «Buổi x/y». */
   khoa: (Khoa & { buoiCuaKhoa: { so: number; chuDe: string; trangThai: "xong" | "sap-hoc" | "chua-mo"; diem: number | null }[] | null })[];
 };
+/** #334 tổng kết buổi luyện từng câu (cùng số với báo cáo tuần). `buoiSau.so` = `buoi` khi còn câu bỏ qua (học lại buổi đó); null khi xong khoá. */
+export type TomBuoi = {
+  buoi: number; chuDe: string; buoiSau: BuoiSau | null; diem: number | null; soXong: number; soMuc: number; dungLanDau: number;
+  cauOn: { cau: string; noiLai: number }[]; phut: number | null;
+};
 export type KetQua = {
   dung: boolean; diem: number; ganDung: boolean; goiY: string | null; moiNoiLai: string | null; khen: string | null;
   giaiThich: string | null; xongBuoi: boolean; xongKhoa: boolean; ket: string | null; boQuaDuoc: boolean;
   diemThuong: { cong: number; tong: number; khoa?: number }; nutKe: Buoc | null; khoa: KhoaHoc | null;
+  /** #334 chỉ ở câu cuối buổi luyện từng câu. Máy chủ cũ không trả ⇒ giữ nút «Sang phần tiếp». */ tomBuoi?: TomBuoi | null;
 };
 /** Một lượt Rob giảng bài khi học rảnh tay (giao_vien.py, #318). `cham` = con nói đúng đáp án rồi ⇒ gửi `tra-loi` như thường. */
 export type LuotGiang = { ket: "cham" } | { ket: "giang"; tin: { id: string; noiDung: string }; /** "rob" = Rob vừa hỏi một câu nhỏ */ cho: "bai" | "rob"; loai: string };

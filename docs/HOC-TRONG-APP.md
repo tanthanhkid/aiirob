@@ -22,6 +22,10 @@ học tiếp (và ngược lại) vẫn đúng chỗ; buổi trong app lệch `n
 
 Đáp án **không bao giờ rời máy chủ**: bước gửi app chỉ có đề + lựa chọn (test `test_khoa_kien_thuc_khong_lo_dap_an_cham_va_diem`).
 
+**Ôn câu nói sai (#329, `on_cau.py`, màn `tre/[id]/on-cau`)**: mở từ thẻ «Câu con nên ôn». Đứng riêng với buổi học: không đụng `buoi_dang`, `nut_i`, `sua_luc`, không điểm; lượt ghi
+`on_tap:true, cach:"app-on"` + Leitner. Câu ôn đúng ngay lần đầu (`td.da_on`) rời danh sách cho tới khi con vướng lại ở buổi sau. Khoá đã ngừng / câu không còn trong giáo trình thì bỏ
+câu đó; khoá con không được học ⇒ 403 `khong_duoc_hoc`. Đọc to: `giong/doc {nguon:"on_mau", checkpointId:"<mã khoá>|<id câu>"}`.
+
 **Điểm thưởng** (`diem_thuong/<con>.json`): +10 câu đúng ngay lần đầu, +5 đúng sau khi sai, +50 xong buổi/phần/ngày. Hiện ở trang
 học (đếm lên + "+N" bật ra), thẻ con, tab Học; API `gia-dinh` có `diemThuong`.
 
@@ -34,6 +38,8 @@ học (đếm lên + "+N" bật ra), thẻ con, tab Học; API `gia-dinh` có `d
 | `POST con/:id/hoc/hoi` | `{noiDung}` (≤500 ký tự) | `{traLoi, luotCon, luotThang, giaLap, tin}` |
 | `GET con/:id/hoc/hoi` | — | `{tin:[{vai:"con"\|"rob", noiDung, luc, giaLap}], luotCon, luotThang, premium, giaLap}` |
 | `POST con/:id/hoc/hoi-thoai` (Premium) | `{nodeId, noiDung, khoa}` · gói: `{nodeId, batDau:true, khoa}` | `{tinMoi, hoiThoai}` (xem mục Trò chuyện AI) |
+| `POST con/:id/on-cau` (#329) | `{cau:[{ma, id}]}` (1–5 câu, lấy từ `cauOn` của báo cáo) | `{cau:[bước luyện nói + {ma, id}]}` |
+| `POST con/:id/on-cau/tra-loi` | `{ma, id, traLoi, khoa?}` | `{dung, diem, ganDung, goiY, moiNoiLai, khen, giaiThich}` |
 | `GET cau-hinh` | — | thêm `giaSu:{bat:true, giaLap}` |
 
 Lỗi: `chua_chon_khoa` 409, `lech_buoc` 409 (app đang ở bước cũ), `chua_bo_qua_duoc` 409, `chua_hoc` 409 (gói: chưa hỏi Rob),
@@ -41,6 +47,10 @@ Lỗi: `chua_chon_khoa` 409, `lech_buoc` 409 (app đang ở bước cũ), `chua_
 
 Định dạng `traLoi` kiến thức (theo `cham_kt.cham`): trắc nghiệm = id hoặc `[id]`; tính số/điền chữ = chuỗi; xếp thứ tự = `[id…]`;
 ghép cặp = `{idTrái: idPhải}`.
+
+**Xong buổi luyện từng câu (#334):** câu cuối buổi, `tra-loi` trả thêm `tomBuoi {buoi, chuDe, buoiSau:{so,chuDe}|null, diem|null, soXong, soMuc, dungLanDau, cauOn:[{cau,noiLai}] (≤ 2), phut|null}`,
+dựng bằng `bao_cao.mot_buoi_luyen` nên khớp báo cáo tuần. App: nút «Xem kết quả buổi» → `lib/xong-luyen.tsx` (mảnh chung với màn Xong buổi nói chuyện ở `lib/xong-buoi-manh.tsx`).
+Buổi còn câu bỏ qua: `buoiSau.so` là chính buổi đó (học lại cả buổi). Xong khoá: vẫn màn «Xong khoá!» cũ. Không có `tomBuoi` (máy chủ cũ) ⇒ nút «Sang phần tiếp».
 
 ## Trò chuyện AI ở «Giao tiếp tự do» (S6) và khoá gói — `hoi_thoai.py` (#235, chỉ Premium)
 

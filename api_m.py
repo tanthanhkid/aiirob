@@ -344,6 +344,7 @@ def _bao_cao(id_: str) -> dict:
     """#285 `GET con/:id/bao-cao` — báo cáo tuần cho Ba Mẹ (bao_cao.py), chỉ đọc, không gọi AI."""
     import bao_cao
     x = bao_cao.bao_cao(_con_cua(id_))
+    x["tuan"]["onDuoc"] = not _het_han(id_)                          # hết hạn thì `on-cau` từ chối ⇒ app không hiện nút ôn (#329)
     return {**x, "khoa": [{**_khoa(k["d"]), "buoiCuaKhoa": k["buoiCuaKhoa"]} for k in x["khoa"]]}
 
 
@@ -415,6 +416,23 @@ def _hoc_tra_loi(ai: dict, id_: str, b: dict) -> dict:
     except luu_tru.LoiLuu:
         raise
     except RuntimeError:                           # kho.khoa_td (#254): lượt khác của con này đang ghi tiến độ
+        raise Loi("dang_ban", "Rob đang bận một chút, gửi lại sau vài giây nhé.", 503) from None
+
+
+def _on_cau(id_: str, b: dict, tra_loi: bool) -> dict:
+    """#329 ôn lại các câu con nói sai (on_cau.py): mở lượt ôn / chấm một câu. Không đụng buổi đang học."""
+    import hoc_app
+    import on_cau
+    con = _con_cua(id_, ghi=True)
+    if _het_han(id_):
+        raise Loi("het_han", "Gói học đã hết hạn — tiến độ vẫn giữ nguyên. Xem gói ở mục Cài đặt.", 402)
+    try:
+        return on_cau.tra_loi(con, b) if tra_loi else on_cau.mo(con, b)
+    except hoc_app.LoiHoc as e:
+        raise Loi(e.ma, e.thong_diep, e.http) from None
+    except luu_tru.LoiLuu:
+        raise
+    except RuntimeError:                           # kho.khoa_td (#254)
         raise Loi("dang_ban", "Rob đang bận một chút, gửi lại sau vài giây nhé.", 503) from None
 
 
@@ -726,6 +744,8 @@ async def api(req: Request):
                 return await _duong_hoc(req, ai, p, get, post, b0)
         if len(p) == 3 and p[0] == "con" and get and p[2] == "bao-cao":
             return _json(await asyncio.to_thread(_bao_cao, p[1]))
+        if p[:1] == ["con"] and p[2:] in (["on-cau"], ["on-cau", "tra-loi"]) and post:
+            return _json(await asyncio.to_thread(_on_cau, p[1], await _body(req), len(p) == 4))
         if len(p) == 3 and p[0] == "con" and p[2] == "danh-gia":
             return _json(await _danh_gia(ai, p[1], post and bool((await _body(req)).get("lamMoi"))))
         if len(p) == 3 and p[0] == "con" and p[2] == "aiigrow":      # liên kết AiiGrow (aiigrow_webhook.py)

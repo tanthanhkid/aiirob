@@ -6,11 +6,12 @@
 // (Bàn ph-trang-hoc). Khoá của màn được nhớ ở `datKhoaHoc` ⇒ các màn con (nói chuyện, xong buổi, hỏi Rob, đọc to) tự gửi đúng khoá.
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
-import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
+import Animated, { ZoomIn } from "react-native-reanimated";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { dangHocCua, datKhoaHoc, goi, quenKhoaHoc, goiTho, LoiApi, tienDo, type Buoc, type BuocKienThuc, type BuocNoi, type Con, type Hoc, type HoiThoaiAi, type KetQua, type KhoaDangHoc, type LuotGiang, type NoiChuyenBuoi } from "@/lib/api";
+import { dangHocCua, datKhoaHoc, goi, quenKhoaHoc, goiTho, LoiApi, tienDo, type Buoc, type BuocKienThuc, type Con, type Hoc, type HoiThoaiAi, type KetQua, type KhoaDangHoc, type LuotGiang, type NoiChuyenBuoi } from "@/lib/api";
 import { ChuTat, MAN_RONG, NhanMoi, OThem, ThanhTienDo } from "@/lib/the-khoa";
 import { docNhanHoc, nhanHoc } from "@/lib/nhan-hoc";
+import { BaiNoi, PhanHoi } from "@/lib/bai-noi";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { docNgay, dungDoc, NutNghe, NutNoi, NutTuDoc, ngonNguCua, useGiongBat } from "@/lib/giong";
 import { RanhTay, type CauDoc, type LuotRanhTay } from "@/lib/ranh-tay";
@@ -19,6 +20,7 @@ import { tieuPhanHoi } from "@/lib/tieu-phan-hoi";
 import { TroChuyen } from "@/lib/tro-chuyen";
 import { hoiXacNhan } from "@/lib/hoi";
 import { khiVui } from "@/lib/ho-tro";
+import { XongLuyen } from "@/lib/xong-luyen";
 import { BaoLoi, Canh, Chu, DangTai, Icon, M, Man, Nhan, Nhom, Nut, The, useDemLen, useLam, LoiThuLai, useTai, type LinhVat, moc } from "@/lib/ui";
 
 const cung = (a: Buoc | null, b: Buoc | null) => !!a && !!b && a.nodeId === b.nodeId && a.viTri === b.viTri;
@@ -119,6 +121,7 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
     daMoXong.current = ma;
     router.push(`/tre/${id}/xong-buoi`);
   }, [xbm, id]);
+  const [xemTom, setXemTom] = useState(false);              // #334: đang xem kết quả buổi luyện từng câu (số ở `ke.tomBuoi`)
   const [cachCu, setCachCu] = useState(false);              // #249: lối phụ «Luyện từng câu mẫu» (trang học cũ, từng câu một)
   // #238: trả lời xong ở bước luyện nói ⇒ cuộn để thấy cả ĐẦU thẻ câu mẫu lẫn ĐÁY phản hồi; màn thấp không đủ chỗ
   // cho cả hai thì ưu tiên phản hồi (lời Rob + «Nghe lại câu mẫu»). Không cuộn thẳng xuống đáy làm khuất câu mẫu.
@@ -254,6 +257,18 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
     setChu("");
     setLoi(null);
   };
+  // #334: rời màn kết quả buổi. Về trang học = thẻ buổi kế (khoá có phần nói chuyện với Rob), không có / mất mạng thì lùi về màn trước.
+  const hocTiep = () => { setXemTom(false); setCachCu(true); tiep(); };
+  const veTrangHoc = () => dangChay ? undefined : lam(async () => {      // nút X không tự khoá khi đang tải
+    dungDoc();
+    const moi = d?.noiChuyen ? await goi<Hoc>(`con/${id}/hoc`).catch(() => null) : null;
+    if (!oMan.current) return;                              // con đã tự lùi trong lúc chờ ⇒ không lùi thêm một màn
+    if (!moi?.noiChuyenBuoi) { if (router.canGoBack()) router.back(); else router.replace(`/tre/${id}`); return; }
+    tiep();
+    setD(moi);
+    setCachCu(false);
+    setXemTom(false);
+  });
   // Học lại từ đầu không có API hoàn tác → hỏi rõ trước, nói rõ cái gì mất / cái gì giữ.
   const hocLaiThat = () => lam(async () => {
     await goi(`con/${id}/hoc/tra-loi`, { hocLai: true });
@@ -302,6 +317,10 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
   if (d.noiChuyen && d.noiChuyenBuoi && buoc?.loai === "noi" && !cachCu && !kq && !ke && !d.xongKhoa) {
     return <TrangBuoi id={id} ten={d.khoa.ten} diem={d.diemKhoa ?? d.diemThuong} nb={d.noiChuyenBuoi} tai={tai} dangTai={dangTai} tieu={tieu}
       cachCu={() => { dungDoc(); setCachCu(true); }} />;
+  }
+
+  if (xemTom && ke?.tomBuoi) {
+    return <XongLuyen t={ke.tomBuoi} ten={d.con.ten} diemTong={d.diemThuong} ve={veTrangHoc} dangVe={dangChay} hocTiep={hocTiep} />;
   }
 
   const hoiRob = () => router.push(`/tre/${id}/gia-su`);
@@ -366,7 +385,9 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
   if (d.xongKhoa && !ke) {
     day = <NutTo chu="Học lại từ đầu" dangChay={dangChay} bam={hocLai} />;
   } else if (ke) {
-    day = <NutTo chu={ke.xongKhoa ? "Xem kết quả" : ke.xongBuoi ? "Sang phần tiếp" : "Câu tiếp theo"} ic="phai" bam={tiep} />;
+    day = ke.tomBuoi && !ke.xongKhoa
+      ? <NutTo chu="Xem kết quả buổi" ic="phai" bam={() => { dungDoc(); setRanhTay(false); setXemTom(true); }} />
+      : <NutTo chu={ke.xongKhoa ? "Xem kết quả" : ke.xongBuoi ? "Sang phần tiếp" : "Câu tiếp theo"} ic="phai" bam={tiep} />;
   } else if (laAi && ht && buoc && buoc.loai !== "kien_thuc") {
     const goTay = !dangRt;                                  // rảnh tay ⇒ ẩn ô gõ + nút Nói (một micro một lúc), giữ nút sang phần
     const gg = () => noiVoiRob(chu);
@@ -597,45 +618,6 @@ function DiemThuong({ tong, cong, lan }: { tong: number; cong: number; lan: KetQ
         </Animated.View>
       ) : null}
     </View>
-  );
-}
-
-function PhanHoi({ kq }: { kq: KetQua }) {
-  const ok = kq.dung;
-  return (
-    <Animated.View entering={FadeInDown.duration(200)}
-      style={{ borderRadius: 16, borderLeftWidth: 4, borderLeftColor: ok ? M.ok : M.loi, backgroundColor: ok ? M.okSoft : M.loiSoft, padding: 12, gap: 4 }}
-      accessibilityLiveRegion="polite" accessibilityRole="alert">
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Icon ten={ok ? "tick" : "x"} mau={ok ? M.ok : M.loi} co={20} />
-        <Chu kieu="b" co={16} mau={M.chu}>{ok ? "Đúng rồi" : kq.ganDung ? "Gần đúng rồi" : "Chưa đúng"}</Chu>
-      </View>
-      {kq.giaiThich ? <Chu co={14} mau={M.chu2}>{kq.giaiThich}</Chu> : null}
-    </Animated.View>
-  );
-}
-
-function BaiNoi({ b, conId }: { b: BuocNoi; conId: string }) {
-  return (
-    <The style={{ paddingVertical: 16, gap: 12 }}>
-      {b.tenGiaiDoan ? <Nhan chu={b.tenGiaiDoan} loai="xam" /> : null}
-      {b.tinhHuong ? <Chu co={16} style={{ lineHeight: 24 }}>{b.tinhHuong}</Chu> : null}
-      {b.mauCau ? (
-        <View style={{ backgroundColor: M.chinhSoft, borderRadius: 12, padding: 12, gap: 4 }}>
-          <Chu co={12} mau={M.chinhDam}>Câu mẫu</Chu>
-          <Chu kieu="b" co={20} mau={M.chu} style={{ lineHeight: 28 }}>{b.mauCau}</Chu>
-          <NutNghe chu={b.mauCau} conId={conId} nguon="mau" nhan="Nghe câu mẫu" />
-        </View>
-      ) : null}
-      {b.tuMoi.length ? (
-        <View style={{ gap: 4 }}>
-          <Chu co={12} mau={M.chu3}>Từ mới</Chu>
-          {b.tuMoi.map((t) => (
-            <Chu key={t.noiDung} co={14}><Chu kieu="sb" co={14}>{t.noiDung}</Chu>{t.nghia ? ` — ${t.nghia}` : ""}</Chu>
-          ))}
-        </View>
-      ) : null}
-    </The>
   );
 }
 

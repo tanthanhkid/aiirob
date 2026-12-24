@@ -116,15 +116,11 @@ def buoi_luyen(ma: str, td: dict) -> list[dict]:
     if loai == "kien_thuc":
         return _buoi_kien_thuc(gt, td, ban, lan)
     da_noi = {x.get("buoi") for x in td.get("noi_chuyen_xong") or [] if (x.get("ban") or 0) == ban and int(x.get("lan") or 0) == lan}
-    # buổi đã nói đủ câu mới mà còn câu ôn: màn nói chuyện cũng mở buổi này (#326). Lượt nói chuyện thuộc tổng kết của nó, không đè số liệu luyện
-    dang = khuon_buoi.buoi_dang_do(td, ban)
-    dang = int((dang["gt"].get("buoi") or {}).get("so") or 0) if dang else 0
-    td_luyen = {**td, "luot": [{**l, "luc": ""} if l.get("cach") == "app-noi-chuyen" else l for l in td.get("luot") or []]} if dang else td
     out = []
     for k, (_, den) in enumerate(khuon_buoi.chia_buoi(gt)):
         if k + 1 in da_noi or not (td.get("xong") or int(td.get("nut_i") or 0) >= den):
             continue
-        if b := mot_buoi_luyen(gt, td_luyen if k + 1 == dang else td, ban, lan, k):
+        if b := mot_buoi_luyen(gt, td, ban, lan, k):
             out.append(b)
     return out
 
@@ -152,7 +148,10 @@ def mot_buoi_luyen(gt: dict, td: dict, ban: int, lan: int, k: int, luc: str = ""
     khoa = khoa_diem(ban, lan, k + 1)
     # chỉ lượt của lần học này: sau «Học lại từ đầu», và sau lần trước của chính buổi này (buổi có câu bỏ qua thì học lại cả buổi)
     tu_luot = max(int(td.get("luot_tu") or 0), int((td.get("luyen_tu") or {}).get(khoa) or 0))
-    luot = [l for l in (td.get("luot") or [])[tu_luot:] if (l.get("ban") or 0) == ban and l.get("luc")]
+    luot = [l for l in (td.get("luot") or [])[tu_luot:] if (l.get("ban") or 0) == ban and l.get("luc") and l.get("cach") != "app-on"]   # bỏ lượt ôn riêng (#329)
+    # câu đã luyện đúng thì lượt nói chuyện của nó thuộc tổng kết nói chuyện, không đè số liệu luyện: buổi còn câu ôn thì hai màn cùng mở buổi này (#326)
+    da_luyen = {l.get("nut") for l in luot if l.get("nhan") == "dung" and not l.get("on_tap") and l.get("cach") != "app-noi-chuyen"}
+    luot = [l for l in luot if l.get("cach") != "app-noi-chuyen" or l.get("nut") not in da_luyen]
     theo: dict[str, list[int]] = {}
     for i, l in enumerate(luot):
         if not l.get("on_tap"):
@@ -183,17 +182,17 @@ def dung_lan_dau(cc: list[dict]) -> int:
     return sum(1 for c in cc if not _vuong(c))
 
 
-def cau_on(ds: list[tuple[dict, str]], ten: str, toi_da: int = TOI_DA_ON) -> list[dict]:
+def cau_on(ds: list[tuple[dict, str]], ten: str, toi_da: int = TOI_DA_ON, con_on=None) -> list[dict]:
     """Câu con nên ôn từ các buổi `ds` = [(tổng kết, mã khoá)] xếp cũ → mới. Một câu gặp ở nhiều buổi thì lấy lần gần nhất: đã nói đúng ngay thì thôi.
-    Sai nhiều đứng trước."""
+    Sai nhiều đứng trước. `con_on(mã khoá, id câu, giờ xong buổi)` = câu còn ôn được và chưa ôn xong từ sau buổi đó (#329)."""
     gan: dict[tuple, dict] = {}
     for tk, ma in ds:
         for c in _cau_con(tk):
             id_ = (c.get("id") or "").split("~", 1)[0]     # câu ôn đầu buổi nói chuyện mang id «<gốc>~on»
             if c.get("cau"):
                 gan.pop((ma, c["cau"]), None)              # tổng kết luyện ghi trước #324 không có id: cùng câu thì bản mới thay
-                gan[(ma, id_ or c["cau"])] = {**c, "id": id_, "ma": ma}
-    on = sorted((c for c in gan.values() if _vuong(c)), key=lambda c: -int(c.get("noiLai") or 0))
+                gan[(ma, id_ or c["cau"])] = {**c, "id": id_, "ma": ma, "luc": tk.get("luc") or ""}
+    on = sorted((c for c in gan.values() if _vuong(c) and (con_on is None or con_on(ma=c["ma"], id_=c["id"], luc=c["luc"]))), key=lambda c: -int(c.get("noiLai") or 0))
     return [{"cau": nc.dien(c["cau"], ten), "noiLai": int(c.get("noiLai") or 0), "ma": c["ma"], "id": c["id"]} for c in on[:toi_da]]
 
 
@@ -225,17 +224,33 @@ def _buoi_cua_khoa(con: dict, sp: dict, td: dict) -> list[dict] | None:
     return out
 
 
+def _loc_on(con: dict, td_cua: dict[str, dict]):
+    """Bộ lọc câu nên ôn: khoá con còn học, câu còn trong giáo trình, chưa ôn đúng ngay lần đầu kể từ buổi con vướng."""
+    import on_cau
+    dang = on_cau.khoa_on_duoc(con["id"])
+    ids: dict[str, set] = {}
+
+    def con_on(ma: str, id_: str, luc: str) -> bool:
+        if dang is not None and ma not in dang:
+            return False
+        if ma not in ids:
+            ids[ma] = {x["id"] for x in (kho.giao_trinh_cho(con["id"], ma)[0] or {}).get("nut") or []}
+        return id_ in ids[ma] and ((td_cua[ma].get("da_on") or {}).get(id_) or "") < luc
+    return con_on
+
+
 def bao_cao(con: dict, luc: dt.datetime | None = None) -> dict:
     import trang_phu_huynh as tph
     tu, sau = tuan_nay(luc)
     ten = loi_day.ten_goi(con.get("ten") or "")
     x = tph.tien_do_con(con)
     dang = kho.doc_dang_hoc(con["id"])
-    trong_tuan, khoa = [], {}
+    trong_tuan, khoa, td_cua = [], {}, {}
     for d in x["ds"]:
         if not d.get("da_hoc") and d["ma"] not in dang:
             continue
         sp, td = kho.doc_sp(d["ma"]) or {}, kho.doc_td(con["id"], d["ma"])
+        td_cua[d["ma"]] = td
         trong_tuan += [(tk, sp) for tk in [*(td.get("luyen_xong") or []), *(td.get("noi_chuyen_xong") or []), *buoi_luyen(d["ma"], td)]
                        if tu <= (tk.get("luc") or "")[:10] < sau]
         if sp and d["ma"] in dang:
@@ -252,7 +267,8 @@ def bao_cao(con: dict, luc: dt.datetime | None = None) -> dict:
                  "soXong": so_xong, "soMuc": so_muc, "phut": sum(b["phut"] for b, (tk, _) in zip(tom, trong_tuan) if not tk.get("luyen") or tk.get("giay") is not None),
                  "buoiThieuPhut": thieu("giay"), "buoiThieuDiem": thieu("diem"),
                  "dungLanDau": sum(dung_lan_dau(_cau_con(tk)) for tk, _ in trong_tuan) if co_cau else None,
-                 "cauOn": cau_on([(tk, sp.get("ma") or "") for tk, sp in trong_tuan], ten),
+                 "cauOn": cau_on([(tk, sp.get("ma") or "") for tk, sp in trong_tuan], ten, con_on=_loc_on(con, td_cua)),
+                 "onDuoc": True,                                              # #329: máy chủ có đường ôn câu ⇒ app hiện nút «Ôn N câu này»
                  "tuTin": tu_tin(so_xong, so_muc, sum(1 for tk, _ in trong_tuan for c in _cau_con(tk) if _vuong(c)))},
         "nhanXet": _nhan_xet(con, noi[-1][1], noi[-1][0], ten) if noi else None,
         "chon": x["chon"], "khoa": [khoa[m] for m in dang if m in khoa]}
