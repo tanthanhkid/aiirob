@@ -1,12 +1,13 @@
 // Khóa của <con> (#276, Bàn them-xxk2z464): một con học NHIỀU khoá cùng lúc. Hai phần — «<con> đang học · N khóa» (tiến độ + «Ngừng học»)
-// và «Thêm khóa khác» (nút «+ Thêm»). Ngừng học hỏi lại một câu, tiến độ giữ nguyên (máy chủ #275). Danh sách chỉ đổi khi máy chủ trả OK.
+// và «Thêm khóa khác» (lọc theo môn, độ tuổi · số buổi · phút mỗi buổi, nút «+ Thêm» — #332). Ngừng học hỏi lại một câu, tiến độ giữ nguyên (máy chủ #275). Danh sách chỉ đổi khi máy chủ trả OK.
 import { useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { ActivityIndicator, Pressable, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { buoiCua, dangHocCua, goi, quenKhoaHoc, tienDo, type Con } from "@/lib/api";
+import { buoiCua, dangHocCua, goi, quenKhoaHoc, type Con } from "@/lib/api";
 import { hoiXacNhan } from "@/lib/hoi";
 import { khiVui } from "@/lib/ho-tro";
-import { DongKhoa } from "@/lib/the-khoa";
+import { dsMon, moTaKhoa } from "@/lib/mo-ta-khoa";
+import { DongKhoa, LocMon } from "@/lib/the-khoa";
 import { BaoLoi, Chu, DangTai, LoiThuLai, M, Man, Nhom, Nut, The, useLam, useTai } from "@/lib/ui";
 
 function hoiNgung(ten: string, con: string, lam: () => void) {
@@ -18,11 +19,18 @@ export default function KhoaCuaCon() {
   const { d, loi, matMang, tai } = useTai(() => goi<{ con: Con[] }>("gia-dinh"));
   const { lam, loi: loiGhi, matMang: mmGhi, dangChay } = useLam();
   const [dangGhi, setDangGhi] = useState<string | null>(null);   // khoá đang lưu — vòng quay ở đúng dòng đó
+  // Từ máy 375 nút «+ Thêm» đứng bên phải; máy hẹp hơn hoặc chữ hệ thống lớn thì ở dòng phụ, tên khoá giữ hết bề ngang (#290)
+  const benTu = 375 * Math.max(1, useWindowDimensions().fontScale);
+  const [monChon, setMonChon] = useState<string | null>(null);   // môn đang lọc ở «Thêm khóa khác»; null = tất cả
   if (!d) return <Man>{loi ? <LoiThuLai loi={loi} tai={tai} matMang={matMang} /> : <DangTai />}</Man>;
   const c = d.con.find((x) => x.id === id);
   if (!c) return <Man><BaoLoi loi="Không thấy hồ sơ này." /></Man>;
   const dang = dangHocCua(c);
   const khac = c.khoa.filter((k) => !dang.some((x) => x.ma === k.ma));
+  const mon = dsMon(khac), coLoc = mon.length > 1;
+  // Môn đang lọc hết khoá để thêm (vừa thêm khoá cuối cùng của môn đó) ⇒ về «Tất cả», không để danh sách trống
+  if (monChon && !(coLoc && mon.some((m) => m.ma === monChon))) setMonChon(null);
+  const hienKhac = monChon ? khac.filter((k) => k.mon?.ma === monChon) : khac;
   const them = (ma: string) => {
     setDangGhi(ma);
     void lam(async () => {
@@ -63,11 +71,12 @@ export default function KhoaCuaCon() {
       {khac.length ? (
         <>
           <Nhom tieu="Thêm khóa khác" />
-          {khac.map((k, i) => (
+          {coLoc ? <LocMon ds={mon} chon={monChon} doi={setMonChon} /> : null}
+          {hienKhac.map((k, i) => (
             <The key={k.ma} thu={dang.length + i} style={{ paddingVertical: 16 }}>
-              <DongKhoa k={k} phu={tienDo(k)} khongThanh phai={
+              <DongKhoa k={k} phu={moTaKhoa(k)} khongThanh benTu={benTu} phai={
                 dangChay && dangGhi === k.ma ? <ActivityIndicator color={M.chinh} />
-                  : <Nut loai="vien" chu="+ Thêm" nhanDoc={`Thêm khoá ${k.ten} cho ${c.ten}`} tat={dangChay} bam={() => them(k.ma)} />} />
+                  : <Nut gon loai="vienTim" chu="+ Thêm" nhanDoc={`Thêm khoá ${k.ten} cho ${c.ten}`} tat={dangChay} bam={() => them(k.ma)} />} />
             </The>
           ))}
         </>

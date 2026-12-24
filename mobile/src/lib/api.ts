@@ -108,7 +108,10 @@ export type CauHinh = {
 /** AI nhận xét tuần (chỉ Premium, máy chủ gọi AI — ai_danh_gia.py). */
 export type DanhGia = { tuan: string; vanBan: string; model: string; luc: string; luotCon: number; luotThang?: number; lamMoi?: string; moi: boolean };
 export type Khoa = { ma: string; ten: string; ngay: number; soNgay: number; daHoc: boolean; xong: boolean; lanCuoi: string;
-  /** #292 số buổi (ngày) đã xong; máy chủ cũ không gửi ⇒ suy từ `ngay`. */ ngayXong?: number };
+  /** #292 số buổi (ngày) đã xong; máy chủ cũ không gửi ⇒ suy từ `ngay`. */ ngayXong?: number;
+  /** #331 môn, độ tuổi, số phút mỗi buổi — tuỳ chọn; máy chủ cũ không gửi. */
+  mon?: Mon | null; tuoiTu?: number | null; tuoiDen?: number | null; phutBuoi?: number | null };
+export type Mon = { ma: string; ten: string };
 /** #275 một khoá con đang học: điểm thưởng của khoá + buổi hiện tại (bài nói; null với khoá khác / đã xong). */
 export type KhoaDangHoc = Khoa & { diem: number; buoi: { so: number; tong: number; chuDe: string; cauMau: string } | null };
 export type Con = {
