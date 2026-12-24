@@ -385,7 +385,7 @@ def trang_thai(con: dict) -> dict:
 
 
 def cau_rob(con: dict, tin_id: str) -> str:
-    """Câu Rob có id `tin_id` của buổi đang dở (đọc to — `giong_noi.chu_cua_bai` nguon «noi_chuyen»). Tên thật đã đổi thành «con».
+    """Câu Rob có id `tin_id` của buổi đang dở (đọc to — `giong_noi.chu_cua_bai` nguon «noi_chuyen»). Tên thật trong lời Rob đã đổi thành «con».
     `mau:<id mục tiêu>` («Nghe mẫu»: khi Rob lỗi #248, trên thẻ gợi ý #257) = câu mẫu của mục tiêu đó trong buổi, ô biến điền ví dụ trung tính như lời Rob."""
     import hoc_app
     k = hoc_app.khoa_cua(con["id"])
@@ -393,7 +393,7 @@ def cau_rob(con: dict, tin_id: str) -> str:
     if tin_id.startswith("mau:"):
         for m in (st or {}).get("muc") or []:
             if m["id"] == tin_id[4:]:
-                return giong_noi.an_ten(_doc_to(m["muc_tieu"]), con.get("ten") or "")
+                return _doc_to(m["muc_tieu"])         # chữ giáo trình, chưa có tên thật ⇒ KHÔNG qua an_ten: bé tên «Na» sẽ nghe «I'm con»
         raise giong_noi.LoiGiong("khong_co_bai", "Câu mẫu này không còn trong buổi nói chuyện.", 404)
     for t in (st or {}).get("tin") or []:
         if t["vai"] == "rob" and t["id"] == tin_id:

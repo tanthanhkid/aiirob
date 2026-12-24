@@ -516,3 +516,18 @@ def test_ten_chu_de_cua_buoi(ung_dung, monkeypatch, aiigrow):
         for m in s["mucTieu"]:
             r = a.noi(m["cau"]).json()
         assert r["xongKhoa"] and r["noiChuyen"]["buoi"]["chuDe"] == a.st()["buoi"]["chuDe"] == "Anh chị em"
+
+
+def test_nghe_mau_be_ten_na_van_doc_dung_cau(ung_dung, monkeypatch):
+    """#257: câu mẫu có ô {ten} đọc bằng ví dụ «Na»; bé tên thật trùng «Na» cũng nghe đúng câu, không thành «I'm con»."""
+    monkeypatch.setenv("GIONG_NOI_BAT", "1")
+    doc = []
+    monkeypatch.setattr(gn, "_goi_tts", lambda chu: doc.append(chu) or b"ID3" + b"\0" * 99)
+    gt = {**GT, "nut": [{**GT["nut"][0], "muc_tieu": "I'm {ten}.", "chap_nhan": []}, *GT["nut"][1:]]}
+    with _tc(ung_dung) as c:
+        kho.ghi_sp({"ma": "EN-BE", "ten": "Tiếng Anh cho bé", "master_prompt": "Bé.", "giaotrinh": gt})
+        kho.xuat_ban("EN-BE")
+        a = _App(c)
+        assert a.st()["mucTieu"][0]["cau"] == "I'm Na."
+        r = c.post("/api/m/giong/doc", json={"conId": a.id, "nguon": "noi_chuyen", "tinId": "mau:b1-1"}, headers=_h(a.tok))
+    assert r.status_code == 200 and doc == ["I'm Na."]

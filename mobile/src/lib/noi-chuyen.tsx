@@ -388,9 +388,11 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
 
   /** «Nghe mẫu» (thẻ Rob lỗi #248, thẻ gợi ý #257): Rob đọc câu mẫu của mục tiêu đang làm rồi mở micro để bé nói theo (vẫn chấm, vẫn +10). */
   const ngheMau = async (mucId: string) => {
-    await dung();
+    const p = dung(), t = the.current;                // chốt lượt NGAY: bấm hai lần liền thì lần trước tự bỏ, không đọc chồng hai lượt
+    await p;
+    if (t !== the.current) return;
     dungDoc();
-    await robNoi({ id: `mau:${mucId}`, chu: "", nghia: "" }, the.current);
+    await robNoi({ id: `mau:${mucId}`, chu: "", nghia: "" }, t);
   };
 
   /** «Bỏ qua câu này» khi Rob lỗi (#248): không điểm, sang câu kế. Máy chủ chỉ cho khi Rob đã lỗi ở câu này. */
