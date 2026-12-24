@@ -11,7 +11,7 @@ import { Chu, F, Icon, M, type TenIcon } from "./ui";
 export function NutTo({
   chu, bam, loai = "chinh", tat, dangChay, ic, nhan, style, children,
 }: {
-  chu?: string; bam: () => void; loai?: "chinh" | "vien" | "chon" | "ok" | "sai"; tat?: boolean; dangChay?: boolean; ic?: TenIcon;
+  chu?: string; bam: () => void; loai?: "chinh" | "vien" | "vienTim" | "chon" | "ok" | "sai"; tat?: boolean; dangChay?: boolean; ic?: TenIcon;
   nhan?: string; style?: ViewStyle; children?: ReactNode;
 }) {
   const giam = useReducedMotion();
@@ -19,7 +19,7 @@ export function NutTo({
   const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
   const nay = (v: number) => { if (!giam) sc.set(withSpring(v, { damping: 15, stiffness: 400 })); };
   const [nen, chuMau, vien] = {
-    chinh: [M.chinh, M.tren, M.chinh], vien: [M.the, M.chu, M.vien2], chon: [M.chinhSoft, M.chinhDam, M.chinh],
+    chinh: [M.chinh, M.tren, M.chinh], vien: [M.the, M.chu, M.vien2], vienTim: [M.the, M.chinhDam, M.chinh], chon: [M.chinhSoft, M.chinhDam, M.chinh],
     ok: [M.okSoft, M.chu, M.ok], sai: [M.loiSoft, M.chu, M.loi],
   }[loai];
   return (
