@@ -198,6 +198,7 @@ def test_cau_tron_khong_bi_coi_la_do(loi, m):
     ("I like", "playing football with my friends", "I like playing football with my friends"), ("I like...", "phở", "I like phở"),
     ("I have", "one brother and two sisters", "I have one brother and two sisters"), ("I have", "2 brothers", "I have 2 brothers"),
     ("I have", "no brothers", "I have no brothers"),
+    ("I like", "pizza because it's good", "I like pizza because it's good"), ("I like", "I don't know", ""),
     ("I like", "what is that", ""), ("I like", "no", ""), ("I like", "no pizza", ""), ("I like", "my mom is a teacher", ""), ("I like", "Rob", ""),
     ("I like", "how are you", ""), ("I like", "thank you", ""), ("I like", "con không biết", ""), ("I like", "um", ""), ("I like", "", "")])
 def test_noi_tiep(truoc, loi, ghep):
@@ -213,7 +214,7 @@ def test_chi_tiet_loi_xau_so_rieng(loi, m, ct):
 
 
 @pytest.mark.parametrize("loi, m, y", [
-    ("6", DAY, "six"), ("6 o'clock", DAY, "six"), ("six thirty", DAY, "six thirty"), ("2 brothers", ANH_EM, "2 brothers"), ("twenty one", TUOI, "twenty one"),
+    ("6", DAY, "six"), ("6 o'clock", DAY, "six"), ("six thirty", DAY, "six thirty"), ("6:30.", DAY, "6:30"), ("2 brothers", ANH_EM, "2 brothers"), ("twenty one", TUOI, "twenty one"),
     ("shit", AN, ""), ("8", AN, ""), ("0912345678", DAY, "")])
 def test_tra_loi_ngan_so(loi, m, y):
     assert T.tra_loi_ngan(loi, m) == y

@@ -107,6 +107,7 @@ def noi_tiep(truoc: str, loi: str) -> str:
     n = next((n for n in range(min(len(wa), len(wb)), 0, -1) if wa[-n:] == wb[:n]), 0)
     b, wb = b[n:], wb[n:]
     xet = wb[1:] if wb[:1] == ["no"] and wa[-1:] == ["have"] else wb           # «I have» … «no brothers»
+    xet = xet[:next((i for i, w in enumerate(xet) if w in _CAT), len(xet))]    # «pizza because it's good»: chỉ xét phần trước mệnh đề sau
     if not xet or len(wb) > 10 or any(w in _SANG_CAU for w in xet) or all(w in _CHUC_NANG for w in xet) or xin_giup(loi):
         return ""
     if sum(1 for g, _ in b if not g.isascii()) > 2:
@@ -163,7 +164,7 @@ def tra_loi_ngan(loi: str, m: dict) -> str:
         if any(len(w) > 2 and w.isdigit() for w in y) or sum(1 for w in y if w.isdigit()) > 2:
             return ""                                     # số điện thoại, năm sinh…
         if any("{so}" in x for x in _mau(m)):             # «6», «six thirty» cho câu hỏi mấy giờ
-            return _so_chu(t) or " ".join(g for g, _ in t)
+            return _so_chu(t) or loi.strip(" .,!?…")      # nguyên chữ con nói: «6:30», không «6 30»
         if all(_la_so(w) for w in y) or any(w[0].isdigit() for w in y[1:]):
             return ""
     co = {w for x in _mau(m) for w in ca_tinh.chuan(o_bien.bo_bien(x)).split()} - _CHUC_NANG
