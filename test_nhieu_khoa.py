@@ -263,3 +263,43 @@ def test_diem_cu_truoc_275_duoc_chia_ve_khoa_tong_khong_doi(ung_dung):
     assert hoc_app.diem_khoa("be-cu") == {"EN-KS": 10, "EN-T": 50}
     kho._ghi_json(p, {"tong": 30, "gan_day": []})                          # không biết khoá nào ⇒ không đoán
     assert hoc_app.diem_khoa("be-cu") == {} and hoc_app.diem_thuong("be-cu") == 30
+
+
+def test_trang_hoc_ghi_dung_buoi_dang_hoc_do(ung_dung):
+    """#326: hết câu mới của buổi 1 (còn câu ôn, chào cuối buổi) thì mọi chỗ vẫn ghi buổi 1; trả lời xong câu cuối mới sang buổi 2."""
+    nut = [{"id": f"p{i}", "bot": f"Nói câu {i}.", "muc_tieu": f"Sentence number {i}.", "chap_nhan": [], "loi_thuong_gap": []} for i in range(6)]
+    kho.ghi_sp({"ma": "EN-HAIB", "ten": "Hai buổi", "master_prompt": "Bé.", "giaotrinh": {"ten": "Hai buổi", "nut": nut}})
+    kho.xuat_ban("EN-HAIB")
+    with _tc(ung_dung) as c:
+        tok = _dk(c)["token"]
+        na = _con(c, tok)
+        _them(c, tok, na, "EN-HAIB")
+        u = f"/api/m/con/{na}/hoc?khoa=EN-HAIB"
+
+        def so():
+            k = _the(c, tok, na)["dangHoc"][0]
+            return k["buoi"]["so"], k["buoi"]["cauMau"], k["ngay"], k["ngayXong"]
+        assert so() == (1, "Sentence number 0.", 1, 0)                              # con mới
+        b = c.get(u, headers=_h(tok)).json()["buoc"]
+        while b["viTri"] < b["tong"] - 1:
+            b = _dung(c, tok, na, "EN-HAIB", b)
+            assert so() == (1, "Sentence number 0.", 1, 0), b
+        td = kho.doc_td(na, "EN-HAIB")
+        assert td["nut_i"] == 4                                                     # vị trí đã là câu đầu buổi 2
+        _the(c, tok, na)
+        assert kho.doc_td(na, "EN-HAIB") == td                                      # mở Trang học không ghi gì
+        j = c.get(u, headers=_h(tok)).json()
+        assert (j["khoa"]["ngay"], j["buoc"]["buoi"]["so"], j["noiChuyenBuoi"]["buoi"]["so"], j["mucTieuBuoi"]["buoi"]["so"]) == (1, 1, 1, 1)
+        assert [m["cau"] for m in j["noiChuyenBuoi"]["mucTieu"]] == [f"Sentence number {i}." for i in range(4)]
+        # đổi bản giáo trình: buổi dở của bản khác không tính nữa
+        kho._ghi_json(kho._p_td(na, "EN-HAIB"), {**td, "ban": 0, "nut_i": 0})
+        assert so()[0] == 1
+        kho._ghi_json(kho._p_td(na, "EN-HAIB"), {**td, "buoi_dang": {**td["buoi_dang"], "ban": 99}})
+        assert so()[0] == 2
+        kho._ghi_json(kho._p_td(na, "EN-HAIB"), td)
+        b = _dung(c, tok, na, "EN-HAIB", b)
+        assert b["buoi"]["so"] == 2 and so() == (2, "Sentence number 4.", 2, 1)
+        while b:
+            b = _dung(c, tok, na, "EN-HAIB", b)
+        k = _the(c, tok, na)["dangHoc"][0]
+        assert k["buoi"] is None and k["xong"] is True and (k["ngay"], k["ngayXong"]) == (2, 2)

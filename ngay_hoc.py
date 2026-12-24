@@ -35,7 +35,7 @@ def ngay_cua(sp: dict | None, td: dict | None, gt: dict | None = None) -> tuple[
     tong = len(khuon_buoi.chia_buoi(gt))
     if td.get("xong"):
         return tong, tong
-    return khuon_buoi.buoi_cua(gt, nut_i) + 1, tong
+    return khuon_buoi.so_buoi_dang(gt, td, td.get("ban") or 0, nut_i), tong
 
 
 def ngay_xong(td: dict | None, ngay: int, tong: int) -> int:

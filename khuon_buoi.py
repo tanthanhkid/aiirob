@@ -74,12 +74,31 @@ def buoi_cua(gt: dict, nut_i: int) -> int:
     return max(0, len(ds) - 1)
 
 
+def buoi_dang_do(td: dict, ban: int = 0) -> dict | None:
+    """Buổi luyện từng câu đang dở trong app (`td["buoi_dang"]`) nếu còn dùng được: đúng bản giáo trình `ban`, vị trí học chưa bị đường khác
+    đổi, chưa hết câu. Không thì None ⇒ người gọi tính theo `nut_i` / dựng buổi mới. CHỈ ĐỌC (#326)."""
+    b = td.get("buoi_dang")
+    if (isinstance(b, dict) and b.get("app") and (b.get("ban") or 0) == (ban or 0) and b.get("nut_i") == td.get("nut_i", 0)
+            and isinstance(b.get("gt"), dict) and b["gt"].get("nut") and 0 <= int(b.get("i") or 0) < len(b["gt"]["nut"])):
+        return b
+    return None
+
+
+def so_buoi_dang(gt: dict, td: dict, ban: int, nut_i: int) -> int:
+    """Buổi (1-based) con đang học trong app: theo buổi đang dở, không có thì theo vị trí `nut_i`. Qua hết câu mới thì `nut_i` đã là câu đầu
+    buổi sau trong khi buổi còn câu ôn (S6–S8), nên không suy từ `nut_i` khi còn buổi dở (#326)."""
+    b = buoi_dang_do(td, ban)
+    so = int((b["gt"].get("buoi") or {}).get("so") or 0) if b else 0
+    return so if 1 <= so <= len(chia_buoi(gt)) else buoi_cua(gt, max(0, nut_i)) + 1
+
+
 def buoi_hien_tai(gt: dict, td: dict, ban: int = 0) -> int:
     """Buổi (1-based) học viên sẽ học / đang học theo tiến độ `td`; 0 = chưa học. MỘT chỗ cho web (`ds_hoc`)
     và chat (`list_lessons`) để hai nơi đọc ra cùng số. `ban` = bản giáo trình học viên sẽ nhận.
 
     «Đã học» = có lượt nói (mở phiên mà chưa nói gì chưa tính). Xong khoá → buổi cuối. Tiến độ ghim bản khác
-    bản sẽ nhận → học lại từ đầu → buổi 1 (cùng luật `server._dung_buoi`)."""
+    bản sẽ nhận → học lại từ đầu → buổi 1 (cùng luật `server._dung_buoi`).
+    Cố ý KHÔNG xem buổi đang dở trong app (`so_buoi_dang`): học tiếp trong chat dựng buổi theo `nut_i`, không mở lại `buoi_dang`."""
     tong = len(chia_buoi(gt))
     if not tong or not td.get("luot"):
         return 0

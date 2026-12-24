@@ -179,9 +179,7 @@ def _xh(sp: dict) -> tuple[dict, bool]:
 def _buoi_noi(con: dict, sp: dict, gt: dict, ban: int, td: dict) -> dict:
     """Buổi đang dở trong app (dựng mới khi chưa có, khi tiến độ đã đổi bên ChatGPT, hoặc khác bản)."""
     import mcp_hoc
-    b = td.get("buoi_dang")
-    if (isinstance(b, dict) and b.get("app") and (b.get("ban") or 0) == (ban or 0) and b.get("nut_i") == td.get("nut_i", 0)
-            and isinstance(b.get("gt"), dict) and b["gt"].get("nut") and 0 <= int(b.get("i") or 0) < len(b["gt"]["nut"])):
+    if b := khuon_buoi.buoi_dang_do(td, ban):
         return b
     i0, _ = mcp_hoc._vi_tri(td, ban, len(gt["nut"]))
     xh, tre = _xh(sp)

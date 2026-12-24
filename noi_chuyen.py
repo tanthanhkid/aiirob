@@ -293,7 +293,7 @@ def _st(con: dict, sp: dict, gt: dict, ban: int, td: dict) -> dict | None:
     nut_i = td.get("nut_i", 0) if (td.get("ban") or 0) == (ban or 0) else 0
     if nut_i >= n:
         return None
-    so = khuon_buoi.buoi_cua(gt, nut_i) + 1
+    so = khuon_buoi.so_buoi_dang(gt, td, ban, nut_i)      # luyện từng câu còn dở buổi 1 (chỉ còn câu ôn) ⇒ nói chuyện cũng là buổi 1 (#326)
     st = td.get("noi_chuyen")
     if (isinstance(st, dict) and st.get("buoi") == so and (st.get("ban") or 0) == (ban or 0) and st.get("muc")
             and _dang(st) is not None):                # buổi đã xong mà vẫn ở buổi đó (Học lại từ đầu) ⇒ dựng buổi mới
@@ -303,7 +303,7 @@ def _st(con: dict, sp: dict, gt: dict, ban: int, td: dict) -> dict | None:
     bd, i_on = td.get("buoi_dang"), None
     if isinstance(bd, dict) and "on_noi" in bd and int(((bd.get("gt") or {}).get("buoi") or {}).get("so") or 0) == so:
         i_on = next((j for j, x in enumerate(gt["nut"]) if x["id"] == bd["on_noi"]), -1)
-    st = {"buoi": so, "ban": ban, "nut_i": nut_i, "muc": muc_tieu(gt, nut_i, kho.den_han_on(con["id"], sp["ma"]), i_on),
+    st = {"buoi": so, "ban": ban, "nut_i": nut_i, "muc": muc_tieu(gt, khuon_buoi.chia_buoi(gt)[so - 1][0], kho.den_han_on(con["id"], sp["ma"]), i_on),
           "xong": [], "sai": {}, "tin": [], "kq": {}, "luc": kho.bay_gio(), "giay": 0, "cuoi": time.time(),
           "diem": 0, "hoi": 0, "hay": {"chu": "", "n": 0}}
     if st["muc"]:
@@ -886,7 +886,7 @@ def tom_buoi_khoa(con: dict, ma: str) -> dict | None:
             return None
         ds = khuon_buoi.chia_buoi(gt)
         i0, _ = mcp_hoc._vi_tri(td, ban, len(gt["nut"]))
-        k = khuon_buoi.buoi_cua(gt, max(0, i0))
+        k = khuon_buoi.so_buoi_dang(gt, td, ban, i0) - 1          # còn câu ôn của buổi 1 thì vẫn là buổi 1 (#326)
         cau = gt["nut"][ds[k][0]].get("muc_tieu")
         return {"so": k + 1, "tong": len(ds), "chuDe": _chu_de(gt, k),
                 "cauMau": dien(cau, loi_day.ten_goi(con.get("ten") or "")) if isinstance(cau, str) else ""}
