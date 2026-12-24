@@ -23,7 +23,7 @@ Hình dạng trả về:
 - `dang-nhap`, `dang-ky`, `oauth/doi` → `{token, moi, ph:{id, ten, tenGoi, tenDangNhap}}` (`moi` = tài khoản vừa tạo).
 - `toi` → `{ph, ketNoi:{daKetNoi, client}, soCon}`. `ketNoi` = đã nối trợ lý AI chưa (như màn onboard).
 - `gia-dinh` → `{con:[{id, ten, lop:[{ma,ten}], chon, hien, khoa:[KHOA], lanCuoi, cauHoc, goi}]}`;
-  KHOA = `{ma, ten, ngay, soNgay, ngayXong, daHoc, xong, lanCuoi}` (`daHoc` = con đã trả lời ít nhất một câu, trong app hay qua trợ lý AI; `ngayXong` = số buổi đã xong, dùng cho thanh tiến độ — #292); `hien` = KHOA đang chọn hoặc null; `cauHoc` = câu dán vào trợ lý AI
+  KHOA = `{ma, ten, ngay, soNgay, ngayXong, daHoc, xong, lanCuoi, mon:{ma,ten}|null, tuoiTu, tuoiDen, phutBuoi}` (`mon` = nhóm của khoá; ba số tuổi / phút do AiiLab nhập ở `/admin` › Thông tin, chưa nhập = `null`, không suy từ `doi_tuong` — #331; `daHoc` = con đã trả lời ít nhất một câu, trong app hay qua trợ lý AI; `ngayXong` = số buổi đã xong, dùng cho thanh tiến độ — #292); `hien` = KHOA đang chọn hoặc null; `cauHoc` = câu dán vào trợ lý AI
   (null khi chưa chọn khoá); `goi` = `{trangThai, han, den, conNgay, mien}` khi đang thu tiền, không thì null.
 - `con` → `{moi:[{id,ten}], loi:[str]}` (nhập «Na, Bin» được; trùng tên/quá 6 hồ sơ nằm ở `loi`). Chỉ 400 khi không thêm được ai.
 - `con/:id/khoa` → `{ok, bao, ma, dangHoc:[mã]}`. #275: **thêm** khoá vào danh sách khoá đang học của đúng con đó (đã có thì thôi, không lỗi; không đổi con đang học trong trợ lý). Mặc định cũng đặt làm khoá học gần nhất (app bản cũ dùng đường này để «đổi khoá»); `chiThem: true` = chỉ thêm.
@@ -123,7 +123,7 @@ Google/Facebook qua `/dang-nhap/{nha}?ve=app` + PKCE). Scheme `aiirob`, bundle/p
 | Màn | Đường | Gọi API |
 |---|---|---|
 | Chào, đăng nhập, đăng ký, nhập mã | `(khach)/*` | `dang-nhap`, `dang-ky/gui-ma`, `dang-ky/xac-nhan`, `oauth/doi` |
-| Các con (tab) | `/` | `gia-dinh` — thẻ mỗi con: khoá đang học, ngày x/y, điểm thưởng, CTA chính «… học ngay» |
+| Các con (tab) | `/` | `gia-dinh` — thẻ mỗi con: số khoá đang học, lần học cuối, điểm thưởng; tối đa 2 khoá, mỗi khoá một nút «Học tiếp» / «Bắt đầu» / «Ôn lại» (khoá gần nhất đứng đầu, nút tím), nhiều hơn thì «Xem thêm» (#330) |
 | Học (tab) | `/hoc` | `gia-dinh` — mỗi con một thẻ «Khoá đang học» + «Học ngay» (khoá học gần nhất) / «Chọn khoá»; chạm tên con → hồ sơ con (#281) |
 | Hồ sơ các con | `/ho-so-cac-con` | `gia-dinh` — mở từ Cài đặt: điểm thưởng, khoá, tiến độ từng con, «Thêm con mới» (#283) |
 | Trang học | `/tre/:id/hoc` | `con/:id/hoc`, `con/:id/hoc/tra-loi` — bài nói / kiến thức / gói, mascot theo trạng thái, điểm thưởng |
@@ -131,7 +131,9 @@ Google/Facebook qua `/dang-nhap/{nha}?ve=app` + PKCE). Scheme `aiirob`, bundle/p
 | Học cùng ChatGPT/Claude (phụ) | `/ket-noi` | `toi` — mở từ Cài đặt / hồ sơ con; các bước ChatGPT/Claude cùng câu chữ `trang_onboard.CONG_CU` |
 | Cài đặt (tab) | `/cai-dat` | `toi` |
 | Hồ sơ con | `/tre/:id` | vòng ngày x/y, nút Học ngay, câu học ChatGPT/Claude (gập, tuỳ chọn), đã học, nhập mã lớp → `con/:id/lop` |
-| Chọn khoá | `/tre/:id/khoa` | `con/:id/khoa` |
+| Khóa của con | `/tre/:id/khoa` | `gia-dinh`, `con/:id/khoa`, `con/:id/khoa/ngung` — «Thêm khóa khác» lọc theo môn khi có từ 2 môn (#332) |
+| Đã thêm khoá | `/tre/:id/da-them?ma=` | `gia-dinh` — «Học ngay» vào khoá vừa thêm, quay lại là về hồ sơ con (#333) |
+| Không tìm thấy trang | đường dẫn lạ (`+not-found.tsx`) | — (#335) |
 | Hồ sơ của con (thêm con) | `/them-con` | `con` — app gửi MỘT tên mỗi lần (#282); máy chủ vẫn nhận "Na, Bin" của app cũ |
 | Ôn câu nói sai (#329) | `/tre/:id/on-cau?cau=<JSON [{ma,id}]>` | `con/:id/on-cau`, `con/:id/on-cau/tra-loi` |
 | Báo cáo học tập | `/tre/:id/bao-cao` | `con/:id/bao-cao` + `gia-dinh`; #328: ô «Đúng lần đầu» + thẻ «Câu con nên ôn» thay thẻ nhận xét của Rob (máy chủ chưa trả `dungLanDau` thì giữ như cũ); cuối màn là «AI nhận xét tuần» (Premium, `con/:id/danh-gia`) chuyển từ hồ sơ con sang |
