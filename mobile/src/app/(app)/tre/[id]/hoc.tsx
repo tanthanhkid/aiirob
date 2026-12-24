@@ -15,6 +15,7 @@ import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { docNgay, dungDoc, NutNghe, NutNoi, NutTuDoc, ngonNguCua, useGiongBat } from "@/lib/giong";
 import { RanhTay, type CauDoc, type LuotRanhTay } from "@/lib/ranh-tay";
 import { giongMau, laCauViet, laHoi, noiDuoc, traLoiTuLoi } from "@/lib/tra-loi-noi";
+import { tieuPhanHoi } from "@/lib/tieu-phan-hoi";
 import { TroChuyen } from "@/lib/tro-chuyen";
 import { hoiXacNhan } from "@/lib/hoi";
 import { khiVui } from "@/lib/ho-tro";
@@ -467,7 +468,7 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
 
         {/* mascot + lời Rob */}
         {laAi ? null : <Canh key={lv} canh={kq ? undefined : "canh-hoc"} tuThe={lv} gon={laNoi}
-          tieu={giangDang && !ke ? "Rob giảng nè!" : kq ? (kq.dung ? "Đúng rồi!" : "Gần được rồi!") : ke ? "Giỏi lắm!" : "Rob nè!"} loi={giangDang && !ke ? giangDang.noiDung : loiRob(d, buoc, kq, ke)}>
+          tieu={giangDang && !ke ? "Rob giảng nè!" : kq ? tieuPhanHoi(kq, !!ke) : ke ? "Giỏi lắm!" : "Rob nè!"} loi={giangDang && !ke ? giangDang.noiDung : loiRob(d, buoc, kq, ke)}>
           {/* lời dạy của bước (máy chủ đọc đúng câu này từ bài); lời khen/gợi ý sau khi trả lời không đọc */}
           {coGiong && buoc && !kq && !ke && !d.xongKhoa ? (
             giangDang ? <NutNghe chu={giangDang.noiDung} conId={d.con.id} nguon="giao_vien" tinId={giangDang.id} nhan="Nghe Rob nói" />
