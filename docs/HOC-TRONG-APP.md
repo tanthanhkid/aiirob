@@ -137,10 +137,21 @@ Nói theo lượt, rảnh tay như app AIVE: Rob đọc câu soạn sẵn (TTS c
 | `POST giong/doc` | `{conId, nguon:"noi_chuyen", tinId}` | đọc câu Rob đã lưu của đúng con (tên thật → «con»); `tinId: "mau:<id mục tiêu>"` = câu mẫu của mục tiêu trong buổi (nút «Nghe mẫu», #257) — máy chủ lấy chữ từ giáo trình, không nhận chữ từ app |
 
 `ket`: `dung` (+10, mỗi mục tiêu một lần — mã đã cộng ở `td.noi_chuyen_cong`, không mất khi dựng lại buổi) · `gan_dung` (câu `gan_dung` soạn sẵn) · `chua_ro`
-(không chữ / < 2 từ với câu ≥ 3 từ ⇒ «Sorry, can you say it again?») · `hoi_rob` (lệch kịch bản / hỏi tiếng Việt ⇒ L1, trả lời ngắn tiếng Việt rồi kéo về câu đang học)
+(không chữ / < 2 từ với câu ≥ 3 từ mà không phải câu ngắn có nghĩa ⇒ «Sorry, can you say it again?») · `ngan` / `do_dang` (#244, xem dưới) · `hoi_rob` (lệch kịch bản / hỏi tiếng Việt ⇒ L1, trả lời ngắn tiếng Việt rồi kéo về câu đang học)
 · `het_luot_hoi` (lời bé không chung chữ nào với câu đang học ⇒ «hôm nay hết lượt trả lời câu hỏi rồi» + mời nói câu đang học; có chung chữ ⇒ câu
 «gần đúng» + tô chữ thiếu; app hiện màn Hết lượt hỏi; `beNoi` = chữ lời bé máy chủ đã dùng) · `rob_loi` (L1 hỏng, không trừ lượt) · `lech` (L1 tắt).
 Mọi nhánh không phải `dung` vẫn học tiếp được bằng câu mẫu.
+
+**Rob tiếp lời con #244** (`tiep_loi.py`, hàm thuần, chỉ câu tiếng Anh, KHÔNG gọi L1). *Khung mở* = câu trong `chap_nhan` / `muc_tieu` dừng ở chỗ còn thiếu ý
+(«I like», «My favorite drink is»): giáo trình nhận mọi thứ con nói tiếp.
+- **Nhắc lại**: con nói đúng theo khung mở hoặc ô `{so}` ⇒ Rob mở lời bằng điều con vừa kể: «Fried chicken! Yummy! …» («my mom» → «Your mom»). Chỉ khi rút ra được cụm ≤ 5 từ, không số dài,
+  không có lời nghi ngại (`giao_vien.nghi_nguy`), lời tục / chất cấm, email hay nhiều số (`tiep_loi._KHONG_NHAC`). **Chỉ hiện trên màn**: `tin.doc` (chữ gửi TTS) không có phần này, vì đọc chữ tự do của con là mỗi lượt một lần sinh giọng mới.
+- **`ngan`**: đáp cụt mà có nghĩa («Pizza», «mom») ⇒ «Pizza! Can you say the whole sentence? Start with: I like…». Không điểm, không tính sai. Lần thứ hai ở cùng câu ⇒ câu `gan_dung` soạn sẵn.
+  Lời ≥ 2 từ từ giọng nói vẫn qua bước nghe lại tiếng Việt trước. Rob vừa giảng (L1) thì lời ngắn vẫn là đáp lại Rob như #318.
+- **`do_dang`**: con mới nói «I like» rồi ngừng ⇒ chưa đạt, «Go on, I'm listening! I like…». Lượt kế nối tiếp («pizza», «playing football with my friends») được ghép lại và chấm cả câu, không qua bước nghe lại tiếng Việt; `beNoi` = câu đã ghép, chữ lặp ở chỗ nối thì bỏ. Câu hỏi, lời chào, câu khác thì không ghép (`tiep_loi.noi_tiep`). Ghép ra lời nguy hiểm ⇒ chỉ tới người lớn.
+- Có lượt `ngan` / `do_dang` trong buổi thì nhận xét không ghi «ngay lần đầu» (vẫn không tính sai).
+- **Con bí khi L1 tắt / hết lượt hỏi** («con không biết», «I don't know») ⇒ gợi ý soạn sẵn (`rob_mo_vi` + đầu câu của `goi_y_trong`), không tính sai.
+- Luyện từng câu, ôn câu sai và đường MCP vẫn chấm bằng `mcp_hoc.cham` như cũ.
 
 **Luật chấm #247** (không chấm phát âm — chỉ khớp chữ máy nghe với câu mẫu + `chap_nhan`):
 - **Câu soạn sẵn chọn ngẫu nhiên**: `khen` (danh sách) và `gan_dung` (chuỗi hoặc danh sách — `soan.kiem` nhận cả hai), tránh câu Rob vừa nói. Trang học cũ
