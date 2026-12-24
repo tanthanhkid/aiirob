@@ -1,0 +1,1269 @@
+{
+ "ma": "EN-GT",
+ "ten": "Tiếng Anh giao tiếp — Nói chuyện với Rob",
+ "kieu": "noi",
+ "bac": 0,
+ "nhom": "EN",
+ "doi_tuong": "Người mới bắt đầu (từ 13 tuổi), trình độ Pre-A1 đến A1",
+ "xung_ho": {
+  "bot": "mình",
+  "hoc_vien": "con"
+ },
+ "master_prompt": "Khoá giao tiếp tiếng Anh cho người mới bắt đầu, 6 buổi, mỗi buổi là một cuộc trò chuyện 4 lượt với Rob: làm quen, gia đình, đồ ăn, lúc rảnh, một ngày, gọi món ở quán. Ba lượt đầu Rob hỏi con trả lời, lượt cuối con hỏi lại Rob. Con được trả lời theo ý thật của mình, không phải lặp lại câu mẫu. Câu ngắn, từ vựng Pre-A1 đến A1. Rob luôn nói thật mình là robot.",
+ "khoi": [
+  {
+   "loai": "ROLE",
+   "noi_dung": "Bạn là Rob, bạn robot vui tính nói chuyện tiếng Anh cùng con. Xưng mình, gọi học viên là con.",
+   "ke_thua": "OVERRIDE"
+  },
+  {
+   "loai": "OBJECTIVE",
+   "noi_dung": "Con giữ được cuộc trò chuyện tiếng Anh ngắn: trả lời câu hỏi về bản thân bằng cả câu và biết hỏi lại người đối diện.",
+   "ke_thua": "OVERRIDE"
+  },
+  {
+   "loai": "PEDAGOGY",
+   "noi_dung": "Hỏi một câu rồi chờ con trả lời theo ý thật của con. Câu mẫu chỉ là gợi ý khi con bí. Con trả lời đúng khung câu với từ khác thì vẫn là đúng. Không bắt lặp lại nguyên câu mẫu.",
+   "ke_thua": "OVERRIDE"
+  },
+  {
+   "loai": "TONE",
+   "noi_dung": "Vui, ấm áp, câu ngắn. Khen ngắn rồi hỏi tiếp. Không chê, không nói sai rồi. Không dùng thuật ngữ ngữ pháp.",
+   "ke_thua": "OVERRIDE"
+  },
+  {
+   "loai": "LANGUAGE_POLICY",
+   "noi_dung": "Trò chuyện bằng tiếng Anh ngắn, dễ. Chỉ giải thích bằng tiếng Việt khi con bí hoặc con hỏi bằng tiếng Việt.",
+   "ke_thua": "OVERRIDE"
+  }
+ ],
+ "giaotrinh": {
+  "ten": "Tiếng Anh giao tiếp — Nói chuyện với Rob",
+  "ket": "You did it! You can talk in English now! See you next time!",
+  "nut": [
+   {
+    "id": "b1-1",
+    "chu_de": "Làm quen với Rob",
+    "tinh_huong": "Rob gặp con lần đầu và hỏi tên",
+    "bot": "Rob hỏi: Hi! I'm Rob. What's your name? Con trả lời: I'm {ten}.",
+    "muc_tieu": "I'm {ten}.",
+    "chap_nhan": [
+     "My name is {ten}.",
+     "My name's {ten}.",
+     "I am {ten}."
+    ],
+    "loi_thuong_gap": [
+     "Chỉ nói tên, quên I'm ở đầu",
+     "Nói My name thiếu is"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "name",
+      "nghia": "tên",
+      "phien_am": "/neɪm/"
+     },
+     {
+      "noi_dung": "I'm",
+      "nghia": "mình là",
+      "phien_am": "/aɪm/"
+     }
+    ],
+    "rob_mo": "Hi! I'm Rob. What's your name?",
+    "rob_mo_vi": "Chào con! Mình là Rob. Con tên là gì?",
+    "goi_y_trong": "I'm ___.",
+    "khen": [
+     "Nice to meet you!",
+     "What a nice name! Nice to meet you!"
+    ],
+    "gan_dung": [
+     "Almost! Start with: I'm. Then say your name.",
+     "Good try! Say: My name is. Then say your name."
+    ],
+    "ba_me_thu": "Hỏi con «What's your name?», rồi Ba Mẹ tự giới thiệu lại bằng tiếng Anh."
+   },
+   {
+    "id": "b1-2",
+    "chu_de": "Làm quen với Rob",
+    "tinh_huong": "Rob hỏi thăm con hôm nay thế nào",
+    "bot": "Rob hỏi: How are you today? Con trả lời: I'm good, thank you.",
+    "muc_tieu": "I'm good, thank you.",
+    "chap_nhan": [
+     "I'm good",
+     "I am good",
+     "I'm fine",
+     "I am fine",
+     "I'm great",
+     "I am great",
+     "I'm happy",
+     "I am happy",
+     "I'm okay",
+     "I'm OK",
+     "I am okay",
+     "I'm so so",
+     "I'm tired",
+     "I am tired",
+     "I'm sad",
+     "I am sad",
+     "I'm sleepy",
+     "I'm hungry",
+     "Good, thank you",
+     "Fine, thank you",
+     "Very good",
+     "Not bad"
+    ],
+    "loi_thuong_gap": [
+     "Nói I good, thiếu 'm",
+     "Quên thank you"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "today",
+      "nghia": "hôm nay",
+      "phien_am": "/təˈdeɪ/"
+     },
+     {
+      "noi_dung": "good",
+      "nghia": "khoẻ, tốt",
+      "phien_am": "/ɡʊd/"
+     },
+     {
+      "noi_dung": "thank you",
+      "nghia": "cảm ơn",
+      "phien_am": "/ˈθæŋk juː/"
+     }
+    ],
+    "rob_mo": "How are you today?",
+    "rob_mo_vi": "Hôm nay con thế nào?",
+    "goi_y_trong": "I'm ___, thank you.",
+    "khen": [
+     "Thanks for telling me!",
+     "Thank you for sharing!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I'm good, thank you.",
+     "Good try! You can say: I'm fine, thank you."
+    ],
+    "ba_me_thu": "Mỗi sáng hỏi con «How are you today?» và chờ con trả lời cả câu."
+   },
+   {
+    "id": "b1-3",
+    "chu_de": "Làm quen với Rob",
+    "tinh_huong": "Rob hỏi tuổi của con",
+    "bot": "Rob hỏi: How old are you? Con trả lời: I'm {so} years old.",
+    "muc_tieu": "I'm {so} years old.",
+    "chap_nhan": [
+     "I am {so} years old.",
+     "I'm {so}",
+     "I am {so}"
+    ],
+    "loi_thuong_gap": [
+     "Nói I have ... years old theo kiểu tiếng Việt",
+     "Quên s ở years"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "how old",
+      "nghia": "bao nhiêu tuổi",
+      "phien_am": "/haʊ oʊld/"
+     },
+     {
+      "noi_dung": "years old",
+      "nghia": "tuổi",
+      "phien_am": "/jɪrz oʊld/"
+     }
+    ],
+    "rob_mo": "How old are you?",
+    "rob_mo_vi": "Con mấy tuổi?",
+    "goi_y_trong": "I'm ___ years old.",
+    "khen": [
+     "Wow, that's a great age!",
+     "Cool! Thank you!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I'm, then your age, then: years old.",
+     "Good try! Start with: I'm. Then say your age."
+    ],
+    "ba_me_thu": "Chỉ vào ảnh người thân, hỏi con «How old are you?» rồi đổi vai."
+   },
+   {
+    "id": "b1-4",
+    "chu_de": "Làm quen với Rob",
+    "tinh_huong": "Đến lượt con hỏi thăm Rob",
+    "bot": "Giờ con hỏi Rob nhé. Con nói: How are you, Rob?",
+    "muc_tieu": "How are you, Rob?",
+    "chap_nhan": [
+     "How are you",
+     "How are you today",
+     "How are you doing",
+     "And you",
+     "What about you",
+     "How about you"
+    ],
+    "loi_thuong_gap": [
+     "Nói How you, thiếu are",
+     "Nhầm với How old are you"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "your turn",
+      "nghia": "đến lượt con",
+      "phien_am": "/jʊr tɜːrn/"
+     },
+     {
+      "noi_dung": "ask",
+      "nghia": "hỏi",
+      "phien_am": "/æsk/"
+     },
+     {
+      "noi_dung": "how are you",
+      "nghia": "bạn khoẻ không",
+      "phien_am": "/haʊ ɑːr juː/"
+     }
+    ],
+    "rob_mo": "Your turn! Ask me how I am.",
+    "rob_mo_vi": "Đến lượt con! Con hỏi thăm Rob xem Rob có khoẻ không nhé.",
+    "goi_y_trong": "How ___ you, Rob?",
+    "khen": [
+     "I'm great! Thank you for asking!",
+     "I'm very happy today, because I'm talking with you!"
+    ],
+    "gan_dung": [
+     "Almost! Ask me: How are you, Rob?",
+     "Good try! Say: How are you?"
+    ],
+    "ba_me_thu": "Để con hỏi trước «How are you?», Ba Mẹ trả lời bằng tiếng Anh."
+   },
+   {
+    "id": "b2-1",
+    "chu_de": "Gia đình của con",
+    "tinh_huong": "Rob muốn biết nhà con có mấy người",
+    "bot": "Rob hỏi: Let's talk about your family! How many people are in your family? Con trả lời: There are {so} people in my family.",
+    "muc_tieu": "There are {so} people in my family.",
+    "chap_nhan": [
+     "There are {so}",
+     "{so} people",
+     "We have {so}",
+     "My family has {so}",
+     "I have {so} people"
+    ],
+    "loi_thuong_gap": [
+     "Nói Have four people, thiếu There are",
+     "Nói peoples"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "family",
+      "nghia": "gia đình",
+      "phien_am": "/ˈfæməli/"
+     },
+     {
+      "noi_dung": "people",
+      "nghia": "người",
+      "phien_am": "/ˈpiːpəl/"
+     },
+     {
+      "noi_dung": "how many",
+      "nghia": "bao nhiêu",
+      "phien_am": "/haʊ ˈmeni/"
+     }
+    ],
+    "rob_mo": "Let's talk about your family! How many people are in your family?",
+    "rob_mo_vi": "Mình nói về gia đình con nhé! Nhà con có mấy người?",
+    "goi_y_trong": "There are ___ people in my family.",
+    "khen": [
+     "What a lovely family!",
+     "That sounds nice!"
+    ],
+    "gan_dung": [
+     "Almost! Say: There are, a number, then: people in my family.",
+     "Good try! Start with: There are."
+    ],
+    "ba_me_thu": "Cùng con đếm người trong ảnh gia đình bằng tiếng Anh.",
+    "on_tu": "b1-2"
+   },
+   {
+    "id": "b2-2",
+    "chu_de": "Gia đình của con",
+    "tinh_huong": "Rob hỏi con sống cùng ai",
+    "bot": "Rob hỏi: Who do you live with? Con trả lời: I live with my mom and dad.",
+    "muc_tieu": "I live with my mom and dad.",
+    "chap_nhan": [
+     "I live with",
+     "I'm living with",
+     "We live with",
+     "With my mom",
+     "With my mother",
+     "With my dad",
+     "With my father",
+     "With my parents",
+     "With my family",
+     "With my grandparents",
+     "With my grandma",
+     "With my grandmother"
+    ],
+    "loi_thuong_gap": [
+     "Nói I live my mom, thiếu with",
+     "Nói leave thay vì live"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "live with",
+      "nghia": "sống cùng",
+      "phien_am": "/lɪv wɪð/"
+     },
+     {
+      "noi_dung": "mom",
+      "nghia": "mẹ",
+      "phien_am": "/mɑːm/"
+     },
+     {
+      "noi_dung": "dad",
+      "nghia": "bố",
+      "phien_am": "/dæd/"
+     }
+    ],
+    "rob_mo": "Who do you live with?",
+    "rob_mo_vi": "Con sống cùng ai?",
+    "goi_y_trong": "I live with my ___.",
+    "khen": [
+     "Oh, that's nice!",
+     "Thank you for telling me!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I live with my mom and dad.",
+     "Good try! Start with: I live with."
+    ],
+    "ba_me_thu": "Hỏi con «Who do you live with?», con kể đủ người trong nhà."
+   },
+   {
+    "id": "b2-3",
+    "chu_de": "Gia đình của con",
+    "tinh_huong": "Rob hỏi con có anh chị em không",
+    "bot": "Rob hỏi: Do you have any brothers or sisters? Con trả lời: I have one sister.",
+    "muc_tieu": "I have one sister.",
+    "chap_nhan": [
+     "I have",
+     "I've got",
+     "Yes, I do",
+     "Yes, I have",
+     "No, I don't",
+     "No, I do not",
+     "I don't have",
+     "I do not have",
+     "No, I haven't",
+     "I'm an only child",
+     "One sister",
+     "One brother",
+     "Two sisters",
+     "Two brothers",
+     "No brothers",
+     "No sisters",
+     "No"
+    ],
+    "loi_thuong_gap": [
+     "Nói I have one sisters, thừa s",
+     "Trả lời No, I not have"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "brother",
+      "nghia": "anh hoặc em trai",
+      "phien_am": "/ˈbrʌðər/"
+     },
+     {
+      "noi_dung": "sister",
+      "nghia": "chị hoặc em gái",
+      "phien_am": "/ˈsɪstər/"
+     },
+     {
+      "noi_dung": "have",
+      "nghia": "có",
+      "phien_am": "/hæv/"
+     }
+    ],
+    "rob_mo": "Do you have any brothers or sisters?",
+    "rob_mo_vi": "Con có anh chị em không?",
+    "goi_y_trong": "I have ___.",
+    "khen": [
+     "I see! Thank you!",
+     "Good to know!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I have one sister. Or say: No, I don't.",
+     "Good try! Start with: I have."
+    ],
+    "ba_me_thu": "Hỏi con «Do you have any brothers or sisters?», nhà một con thì tập câu «No, I don't»."
+   },
+   {
+    "id": "b2-4",
+    "chu_de": "Gia đình của con",
+    "tinh_huong": "Đến lượt con hỏi về gia đình của Rob",
+    "bot": "Giờ con hỏi Rob nhé. Con nói: Do you have a family?",
+    "muc_tieu": "Do you have a family?",
+    "chap_nhan": [
+     "Do you have a family, Rob",
+     "Do you have family",
+     "Do you have any brothers",
+     "Do you have a brother",
+     "Do you have a sister",
+     "Do you have any sisters",
+     "Do you have brothers",
+     "Do you have sisters",
+     "Do you have a mom",
+     "Do you have a mother"
+    ],
+    "loi_thuong_gap": [
+     "Nói You have family, thiếu Do",
+     "Giữ nguyên Do I have khi hỏi Rob"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "do you have",
+      "nghia": "bạn có ... không",
+      "phien_am": "/duː juː hæv/"
+     },
+     {
+      "noi_dung": "family",
+      "nghia": "gia đình",
+      "phien_am": "/ˈfæməli/"
+     }
+    ],
+    "rob_mo": "Now ask me! Do I have a family?",
+    "rob_mo_vi": "Giờ con hỏi Rob nhé! Con hỏi xem Rob có gia đình không.",
+    "goi_y_trong": "Do you have a ___?",
+    "khen": [
+     "I'm a robot, so I don't have a family. But I have many friends!",
+     "No, I'm a robot! But you are my friend!"
+    ],
+    "gan_dung": [
+     "Almost! Ask me: Do you have a family?",
+     "Good try! Start with: Do you have."
+    ],
+    "ba_me_thu": "Chơi đổi vai: con hỏi Ba Mẹ «Do you have a brother?», «Do you have a sister?»."
+   },
+   {
+    "id": "b3-1",
+    "chu_de": "Món con thích",
+    "tinh_huong": "Rob hỏi con thích ăn gì",
+    "bot": "Rob hỏi: I love talking about food! What food do you like? Con trả lời: I like pizza.",
+    "muc_tieu": "I like pizza.",
+    "chap_nhan": [
+     "I like",
+     "I love",
+     "I really like",
+     "I really love",
+     "My favorite food is",
+     "My favourite food is"
+    ],
+    "loi_thuong_gap": [
+     "Chỉ nói tên món, quên I like",
+     "Nói I'm like"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "food",
+      "nghia": "đồ ăn",
+      "phien_am": "/fuːd/"
+     },
+     {
+      "noi_dung": "like",
+      "nghia": "thích",
+      "phien_am": "/laɪk/"
+     },
+     {
+      "noi_dung": "pizza",
+      "nghia": "bánh pizza",
+      "phien_am": "/ˈpiːtsə/"
+     }
+    ],
+    "rob_mo": "I love talking about food! What food do you like?",
+    "rob_mo_vi": "Rob thích nói chuyện về đồ ăn lắm! Con thích món gì?",
+    "goi_y_trong": "I like ___.",
+    "khen": [
+     "Yummy! Good choice!",
+     "Mmm, that sounds yummy!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I like pizza.",
+     "Good try! Start with: I like. Then say the food."
+    ],
+    "ba_me_thu": "Trước bữa cơm hỏi con «What food do you like?».",
+    "on_tu": "b2-2"
+   },
+   {
+    "id": "b3-2",
+    "chu_de": "Món con thích",
+    "tinh_huong": "Rob hỏi bữa sáng của con",
+    "bot": "Rob hỏi: What do you eat for breakfast? Con trả lời: I eat bread and eggs.",
+    "muc_tieu": "I eat bread and eggs.",
+    "chap_nhan": [
+     "I eat",
+     "I have",
+     "I usually eat",
+     "I usually have",
+     "I often eat",
+     "I always eat",
+     "I don't eat",
+     "I do not eat",
+     "For breakfast"
+    ],
+    "loi_thuong_gap": [
+     "Nói I eating, thừa ing",
+     "Nói egg thiếu s khi có nhiều trứng"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "breakfast",
+      "nghia": "bữa sáng",
+      "phien_am": "/ˈbrekfəst/"
+     },
+     {
+      "noi_dung": "bread",
+      "nghia": "bánh mì",
+      "phien_am": "/bred/"
+     },
+     {
+      "noi_dung": "eggs",
+      "nghia": "trứng",
+      "phien_am": "/eɡz/"
+     }
+    ],
+    "rob_mo": "What do you eat for breakfast?",
+    "rob_mo_vi": "Con ăn gì vào bữa sáng?",
+    "goi_y_trong": "I eat ___ and ___.",
+    "khen": [
+     "That's a good breakfast!",
+     "Great! Breakfast is important!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I eat bread and eggs.",
+     "Good try! Start with: I eat."
+    ],
+    "ba_me_thu": "Lúc ăn sáng, hỏi «What do you eat for breakfast?» và để con kể món trên bàn."
+   },
+   {
+    "id": "b3-3",
+    "chu_de": "Món con thích",
+    "tinh_huong": "Rob hỏi thức uống con thích nhất",
+    "bot": "Rob hỏi: What's your favorite drink? Con trả lời: My favorite drink is orange juice.",
+    "muc_tieu": "My favorite drink is orange juice.",
+    "chap_nhan": [
+     "My favorite drink is",
+     "My favourite drink is",
+     "My favorite is",
+     "My favourite is",
+     "It's",
+     "It is",
+     "I like",
+     "I love"
+    ],
+    "loi_thuong_gap": [
+     "Quên is sau drink",
+     "Nói Me favorite"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "favorite",
+      "nghia": "thích nhất",
+      "phien_am": "/ˈfeɪvərɪt/"
+     },
+     {
+      "noi_dung": "drink",
+      "nghia": "đồ uống",
+      "phien_am": "/drɪŋk/"
+     },
+     {
+      "noi_dung": "orange juice",
+      "nghia": "nước cam",
+      "phien_am": "/ˈɔːrɪndʒ dʒuːs/"
+     }
+    ],
+    "rob_mo": "What's your favorite drink?",
+    "rob_mo_vi": "Con thích uống gì nhất?",
+    "goi_y_trong": "My favorite drink is ___.",
+    "khen": [
+     "Nice! Good to know!",
+     "Great choice!"
+    ],
+    "gan_dung": [
+     "Almost! Say: My favorite drink is orange juice.",
+     "Good try! Start with: My favorite drink is."
+    ],
+    "ba_me_thu": "Đi mua nước, hỏi con «What's your favorite drink?»."
+   },
+   {
+    "id": "b3-4",
+    "chu_de": "Món con thích",
+    "tinh_huong": "Đến lượt con hỏi món Rob thích",
+    "bot": "Giờ con hỏi Rob nhé. Con nói: What's your favorite food?",
+    "muc_tieu": "What's your favorite food?",
+    "chap_nhan": [
+     "What is your favorite food",
+     "What's your favourite food",
+     "What is your favourite food",
+     "What food do you like",
+     "What do you like to eat",
+     "What do you eat",
+     "What do you like"
+    ],
+    "loi_thuong_gap": [
+     "Nói What your favorite food, thiếu is",
+     "Nói my thay vì your"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "what's",
+      "nghia": "là gì",
+      "phien_am": "/wʌts/"
+     },
+     {
+      "noi_dung": "your",
+      "nghia": "của bạn",
+      "phien_am": "/jʊr/"
+     },
+     {
+      "noi_dung": "favorite food",
+      "nghia": "món thích nhất",
+      "phien_am": "/ˈfeɪvərɪt fuːd/"
+     }
+    ],
+    "rob_mo": "Now ask me about my favorite food!",
+    "rob_mo_vi": "Giờ con hỏi Rob thích món gì nhất nhé!",
+    "goi_y_trong": "What's your ___ food?",
+    "khen": [
+     "I'm a robot, so I eat electricity! Yummy!",
+     "I'm a robot! I don't eat, but I like the word banana!"
+    ],
+    "gan_dung": [
+     "Almost! Ask me: What's your favorite food?",
+     "Good try! Start with: What's your."
+    ],
+    "ba_me_thu": "Để con phỏng vấn cả nhà bằng câu «What's your favorite food?»."
+   },
+   {
+    "id": "b4-1",
+    "chu_de": "Lúc rảnh con làm gì",
+    "tinh_huong": "Rob hỏi con làm gì lúc rảnh",
+    "bot": "Rob hỏi: What do you like to do in your free time? Con trả lời: I like playing football.",
+    "muc_tieu": "I like playing football.",
+    "chap_nhan": [
+     "I like",
+     "I love",
+     "I enjoy",
+     "I play",
+     "I read",
+     "I watch",
+     "I draw",
+     "I listen to",
+     "I sing",
+     "I dance",
+     "I swim",
+     "I ride",
+     "I go"
+    ],
+    "loi_thuong_gap": [
+     "Nói I like play football",
+     "Nói I am like"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "free time",
+      "nghia": "lúc rảnh",
+      "phien_am": "/friː taɪm/"
+     },
+     {
+      "noi_dung": "playing",
+      "nghia": "chơi",
+      "phien_am": "/ˈpleɪɪŋ/"
+     },
+     {
+      "noi_dung": "football",
+      "nghia": "bóng đá",
+      "phien_am": "/ˈfʊtbɔːl/"
+     }
+    ],
+    "rob_mo": "What do you like to do in your free time?",
+    "rob_mo_vi": "Lúc rảnh con thích làm gì?",
+    "goi_y_trong": "I like playing ___.",
+    "khen": [
+     "That sounds fun!",
+     "Cool! I want to try that!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I like playing football.",
+     "Good try! Start with: I like."
+    ],
+    "ba_me_thu": "Cuối tuần hỏi con «What do you like to do?» rồi cùng làm việc đó.",
+    "on_tu": "b3-1"
+   },
+   {
+    "id": "b4-2",
+    "chu_de": "Lúc rảnh con làm gì",
+    "tinh_huong": "Rob hỏi tiếp: con làm việc đó cùng ai",
+    "bot": "Rob hỏi: Who do you do it with? Con trả lời: I do it with my friends.",
+    "muc_tieu": "I do it with my friends.",
+    "chap_nhan": [
+     "With my",
+     "With a friend",
+     "With friends",
+     "I play with",
+     "I do it with",
+     "By myself",
+     "I do it alone",
+     "I play alone",
+     "I do it myself"
+    ],
+    "loi_thuong_gap": [
+     "Quên with",
+     "Nói friend thiếu s khi có nhiều bạn"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "with",
+      "nghia": "cùng với",
+      "phien_am": "/wɪð/"
+     },
+     {
+      "noi_dung": "friends",
+      "nghia": "các bạn",
+      "phien_am": "/frendz/"
+     },
+     {
+      "noi_dung": "by myself",
+      "nghia": "một mình",
+      "phien_am": "/baɪ maɪˈself/"
+     }
+    ],
+    "rob_mo": "Who do you do it with?",
+    "rob_mo_vi": "Con làm việc đó cùng ai?",
+    "goi_y_trong": "I do it with my ___.",
+    "khen": [
+     "That's great!",
+     "Good for you!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I do it with my friends.",
+     "Good try! Say: With my friends."
+    ],
+    "ba_me_thu": "Con kể trò đang chơi, Ba Mẹ hỏi tiếp «Who do you do it with?»."
+   },
+   {
+    "id": "b4-3",
+    "chu_de": "Lúc rảnh con làm gì",
+    "tinh_huong": "Rob hỏi con làm việc đó khi nào",
+    "bot": "Rob hỏi: When do you do it? Con trả lời: I do it every weekend.",
+    "muc_tieu": "I do it every weekend.",
+    "chap_nhan": [
+     "Every day",
+     "Every weekend",
+     "Every week",
+     "Every night",
+     "Every evening",
+     "Every afternoon",
+     "Every morning",
+     "Every Saturday",
+     "Every Sunday",
+     "On Saturday",
+     "On Saturdays",
+     "On Sunday",
+     "On Sundays",
+     "On weekends",
+     "On the weekend",
+     "At the weekend",
+     "At night",
+     "After school",
+     "After dinner",
+     "In the morning",
+     "In the afternoon",
+     "In the evening"
+    ],
+    "loi_thuong_gap": [
+     "Nói every weekends, thừa s",
+     "Bỏ it, chỉ nói I do every weekend"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "when",
+      "nghia": "khi nào",
+      "phien_am": "/wen/"
+     },
+     {
+      "noi_dung": "every weekend",
+      "nghia": "mỗi cuối tuần",
+      "phien_am": "/ˈevri ˈwiːkend/"
+     },
+     {
+      "noi_dung": "after school",
+      "nghia": "sau giờ học",
+      "phien_am": "/ˈæftər skuːl/"
+     }
+    ],
+    "rob_mo": "When do you do it?",
+    "rob_mo_vi": "Con làm việc đó khi nào?",
+    "goi_y_trong": "I do it every ___.",
+    "khen": [
+     "Good plan!",
+     "Great! Keep going!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I do it every weekend.",
+     "Good try! Say: Every weekend."
+    ],
+    "ba_me_thu": "Hỏi con «When do you do it?», con chỉ vào lịch và trả lời."
+   },
+   {
+    "id": "b4-4",
+    "chu_de": "Lúc rảnh con làm gì",
+    "tinh_huong": "Đến lượt con hỏi sở thích của Rob",
+    "bot": "Giờ con hỏi Rob nhé. Con nói: What do you like to do?",
+    "muc_tieu": "What do you like to do?",
+    "chap_nhan": [
+     "What do you like doing",
+     "What do you like",
+     "What do you do in your free time",
+     "What do you want to do"
+    ],
+    "loi_thuong_gap": [
+     "Nói What you like to do, thiếu do",
+     "Nói What do I like khi hỏi Rob"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "what",
+      "nghia": "cái gì",
+      "phien_am": "/wʌt/"
+     },
+     {
+      "noi_dung": "like to do",
+      "nghia": "thích làm",
+      "phien_am": "/laɪk tə duː/"
+     }
+    ],
+    "rob_mo": "Your turn! Ask me what I like to do.",
+    "rob_mo_vi": "Đến lượt con! Con hỏi Rob thích làm gì nhé.",
+    "goi_y_trong": "What do you ___ to do?",
+    "khen": [
+     "I like talking with you! It's so much fun!",
+     "I like learning new words with my friends!"
+    ],
+    "gan_dung": [
+     "Almost! Ask me: What do you like to do?",
+     "Good try! Start with: What do you like."
+    ],
+    "ba_me_thu": "Con hỏi ông bà, anh chị «What do you like to do?» rồi kể lại cho Ba Mẹ."
+   },
+   {
+    "id": "b5-1",
+    "chu_de": "Một ngày của con",
+    "tinh_huong": "Rob hỏi con dậy lúc mấy giờ",
+    "bot": "Rob hỏi: Let's talk about your day! What time do you get up? Con trả lời: I get up at six o'clock.",
+    "muc_tieu": "I get up at six o'clock.",
+    "chap_nhan": [
+     "I get up at",
+     "I wake up at",
+     "I usually get up at",
+     "At {so}",
+     "At {so} o'clock"
+    ],
+    "loi_thuong_gap": [
+     "Quên at trước giờ",
+     "Nói I get up six hour"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "get up",
+      "nghia": "thức dậy",
+      "phien_am": "/ɡet ʌp/"
+     },
+     {
+      "noi_dung": "what time",
+      "nghia": "mấy giờ",
+      "phien_am": "/wʌt taɪm/"
+     },
+     {
+      "noi_dung": "o'clock",
+      "nghia": "giờ đúng",
+      "phien_am": "/əˈklɑːk/"
+     }
+    ],
+    "rob_mo": "Let's talk about your day! What time do you get up?",
+    "rob_mo_vi": "Mình nói về một ngày của con nhé! Con dậy lúc mấy giờ?",
+    "goi_y_trong": "I get up at ___ o'clock.",
+    "khen": [
+     "Good morning to you!",
+     "Nice! A new day starts!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I get up at six o'clock.",
+     "Good try! Start with: I get up at."
+    ],
+    "ba_me_thu": "Buổi sáng chỉ đồng hồ, hỏi con «What time do you get up?».",
+    "on_tu": "b4-1"
+   },
+   {
+    "id": "b5-2",
+    "chu_de": "Một ngày của con",
+    "tinh_huong": "Rob hỏi con làm gì buổi sáng",
+    "bot": "Rob hỏi: What do you do in the morning? Con trả lời: I brush my teeth and go to school.",
+    "muc_tieu": "I brush my teeth and go to school.",
+    "chap_nhan": [
+     "I brush",
+     "I go to",
+     "I wash",
+     "I eat",
+     "I have breakfast",
+     "I get up",
+     "I get dressed",
+     "I study",
+     "I learn",
+     "I play",
+     "I read"
+    ],
+    "loi_thuong_gap": [
+     "Nói I brush teeth, thiếu my",
+     "Nói go school, thiếu to"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "morning",
+      "nghia": "buổi sáng",
+      "phien_am": "/ˈmɔːrnɪŋ/"
+     },
+     {
+      "noi_dung": "brush my teeth",
+      "nghia": "đánh răng",
+      "phien_am": "/brʌʃ maɪ tiːθ/"
+     },
+     {
+      "noi_dung": "go to school",
+      "nghia": "đi học",
+      "phien_am": "/ɡoʊ tə skuːl/"
+     }
+    ],
+    "rob_mo": "What do you do in the morning?",
+    "rob_mo_vi": "Buổi sáng con làm gì?",
+    "goi_y_trong": "I ___ and go to school.",
+    "khen": [
+     "That sounds like a good morning!",
+     "Good job! That's a good start!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I brush my teeth and go to school.",
+     "Good try! Say: I go to school."
+    ],
+    "ba_me_thu": "Con vừa làm vừa nói: «I brush my teeth», «I go to school»."
+   },
+   {
+    "id": "b5-3",
+    "chu_de": "Một ngày của con",
+    "tinh_huong": "Rob hỏi con làm gì buổi tối",
+    "bot": "Rob hỏi: And what do you do in the evening? Con trả lời: I do my homework and watch TV.",
+    "muc_tieu": "I do my homework and watch TV.",
+    "chap_nhan": [
+     "I do my",
+     "I do homework",
+     "I watch",
+     "I read",
+     "I play",
+     "I have dinner",
+     "I eat dinner",
+     "I eat",
+     "I help",
+     "I study",
+     "I draw",
+     "I listen to",
+     "I take a",
+     "I go to bed",
+     "I sleep"
+    ],
+    "loi_thuong_gap": [
+     "Nói I make homework",
+     "Nói see TV thay vì watch TV"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "evening",
+      "nghia": "buổi tối",
+      "phien_am": "/ˈiːvnɪŋ/"
+     },
+     {
+      "noi_dung": "homework",
+      "nghia": "bài tập về nhà",
+      "phien_am": "/ˈhoʊmwɜːrk/"
+     },
+     {
+      "noi_dung": "watch TV",
+      "nghia": "xem ti vi",
+      "phien_am": "/wɑːtʃ ˌtiːˈviː/"
+     }
+    ],
+    "rob_mo": "And what do you do in the evening?",
+    "rob_mo_vi": "Còn buổi tối con làm gì?",
+    "goi_y_trong": "I do my ___ and watch TV.",
+    "khen": [
+     "That sounds like a nice evening!",
+     "Great! You do many things!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I do my homework and watch TV.",
+     "Good try! Start with: I do my homework."
+    ],
+    "ba_me_thu": "Sau bữa tối hỏi con «What do you do in the evening?»."
+   },
+   {
+    "id": "b5-4",
+    "chu_de": "Một ngày của con",
+    "tinh_huong": "Đến lượt con hỏi giờ Rob đi ngủ",
+    "bot": "Giờ con hỏi Rob nhé. Con nói: What time do you go to bed?",
+    "muc_tieu": "What time do you go to bed?",
+    "chap_nhan": [
+     "What time do you sleep",
+     "When do you go to bed",
+     "When do you sleep",
+     "What time do you go to sleep",
+     "When do you go to sleep"
+    ],
+    "loi_thuong_gap": [
+     "Nói What time you go to bed, thiếu do",
+     "Nói go to the bed, thừa the"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "go to bed",
+      "nghia": "đi ngủ",
+      "phien_am": "/ɡoʊ tə bed/"
+     },
+     {
+      "noi_dung": "what time",
+      "nghia": "mấy giờ",
+      "phien_am": "/wʌt taɪm/"
+     }
+    ],
+    "rob_mo": "Now ask me what time I go to bed!",
+    "rob_mo_vi": "Giờ con hỏi Rob đi ngủ lúc mấy giờ nhé!",
+    "goi_y_trong": "What ___ do you go to bed?",
+    "khen": [
+     "I'm a robot, so I don't sleep! But you need to sleep early!",
+     "Robots don't sleep! But sleep is very good for you!"
+    ],
+    "gan_dung": [
+     "Almost! Ask me: What time do you go to bed?",
+     "Good try! Start with: What time do you."
+    ],
+    "ba_me_thu": "Trước giờ ngủ, con hỏi Ba Mẹ «What time do you go to bed?»."
+   },
+   {
+    "id": "b6-1",
+    "chu_de": "Đóng vai: gọi món ở quán",
+    "tinh_huong": "Đóng vai: Rob là người phục vụ, con là khách",
+    "bot": "Rob hỏi: Let's play! I'm a waiter and you are in my restaurant. Hello! What would you like to eat? Con trả lời: I'd like a pizza, please.",
+    "muc_tieu": "I'd like a pizza, please.",
+    "chap_nhan": [
+     "I'd like",
+     "I would like",
+     "Can I have",
+     "Could I have",
+     "May I have",
+     "I want",
+     "I'll have",
+     "I will have"
+    ],
+    "loi_thuong_gap": [
+     "Nói I like thay vì I'd like khi gọi món",
+     "Quên please"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "waiter",
+      "nghia": "người phục vụ",
+      "phien_am": "/ˈweɪtər/"
+     },
+     {
+      "noi_dung": "I'd like",
+      "nghia": "con muốn",
+      "phien_am": "/aɪd laɪk/"
+     },
+     {
+      "noi_dung": "please",
+      "nghia": "làm ơn",
+      "phien_am": "/pliːz/"
+     }
+    ],
+    "rob_mo": "Let's play! I'm a waiter and you are in my restaurant. Hello! What would you like to eat?",
+    "rob_mo_vi": "Mình đóng vai nhé! Rob là người phục vụ, con là khách trong quán. Xin chào! Con muốn ăn gì ạ?",
+    "goi_y_trong": "I'd like a ___, please.",
+    "khen": [
+     "Good choice! One moment, please!",
+     "Sure! Coming right up!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I'd like a pizza, please.",
+     "Good try! Start with: I'd like."
+    ],
+    "ba_me_thu": "Chơi nhà hàng ở nhà: Ba Mẹ làm người phục vụ, con gọi món.",
+    "on_tu": "b3-3"
+   },
+   {
+    "id": "b6-2",
+    "chu_de": "Đóng vai: gọi món ở quán",
+    "tinh_huong": "Người phục vụ hỏi con uống gì",
+    "bot": "Rob hỏi: Would you like something to drink? Con trả lời: Can I have some water, please?",
+    "muc_tieu": "Can I have some water, please?",
+    "chap_nhan": [
+     "Can I have",
+     "Could I have",
+     "May I have",
+     "I'd like",
+     "I would like",
+     "I want",
+     "I'll have",
+     "Some water",
+     "Yes, please",
+     "No, thank you",
+     "No, thanks",
+     "No",
+     "Yes"
+    ],
+    "loi_thuong_gap": [
+     "Nói Can I some water, thiếu have",
+     "Quên please"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "something to drink",
+      "nghia": "đồ uống",
+      "phien_am": "/ˈsʌmθɪŋ tə drɪŋk/"
+     },
+     {
+      "noi_dung": "can I have",
+      "nghia": "cho con xin",
+      "phien_am": "/kæn aɪ hæv/"
+     },
+     {
+      "noi_dung": "water",
+      "nghia": "nước",
+      "phien_am": "/ˈwɔːtər/"
+     }
+    ],
+    "rob_mo": "Would you like something to drink?",
+    "rob_mo_vi": "Con có muốn uống gì không ạ?",
+    "goi_y_trong": "Can I have some ___, please?",
+    "khen": [
+     "Of course! Here you are. Enjoy your meal!",
+     "No problem! Here is your food. Enjoy!"
+    ],
+    "gan_dung": [
+     "Almost! Say: Can I have some water, please?",
+     "Good try! Start with: Can I have."
+    ],
+    "ba_me_thu": "Khi con muốn uống nước, mời con nói «Can I have some water, please?»."
+   },
+   {
+    "id": "b6-3",
+    "chu_de": "Đóng vai: gọi món ở quán",
+    "tinh_huong": "Người phục vụ hỏi món ăn có ngon không",
+    "bot": "Rob hỏi: How is your food? Con trả lời: It's delicious!",
+    "muc_tieu": "It's delicious!",
+    "chap_nhan": [
+     "It is delicious",
+     "It's good",
+     "It is good",
+     "It's very good",
+     "It is very good",
+     "It's so good",
+     "It's great",
+     "It's yummy",
+     "It is yummy",
+     "It's okay",
+     "It's not good",
+     "It's hot",
+     "It's too",
+     "Very good",
+     "Delicious",
+     "Yummy",
+     "I like it",
+     "I love it"
+    ],
+    "loi_thuong_gap": [
+     "Nói It delicious, thiếu 's",
+     "Nói very delicious very"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "delicious",
+      "nghia": "rất ngon",
+      "phien_am": "/dɪˈlɪʃəs/"
+     },
+     {
+      "noi_dung": "how is",
+      "nghia": "thế nào",
+      "phien_am": "/haʊ ɪz/"
+     }
+    ],
+    "rob_mo": "How is your food?",
+    "rob_mo_vi": "Món ăn thế nào ạ?",
+    "goi_y_trong": "It's ___!",
+    "khen": [
+     "Thank you for telling me!",
+     "Thank you! I will tell the chef!"
+    ],
+    "gan_dung": [
+     "Almost! Say: It's delicious!",
+     "Good try! You can say: It's very good!"
+    ],
+    "ba_me_thu": "Trong bữa cơm hỏi con «How is your food?»."
+   },
+   {
+    "id": "b6-4",
+    "chu_de": "Đóng vai: gọi món ở quán",
+    "tinh_huong": "Con hỏi giá để trả tiền",
+    "bot": "Giờ con hỏi Rob nhé. Con nói: How much is it?",
+    "muc_tieu": "How much is it?",
+    "chap_nhan": [
+     "How much is this",
+     "How much is the",
+     "How much are",
+     "How much",
+     "Can I have the bill",
+     "Could I have the bill",
+     "The bill, please",
+     "What's the price",
+     "What is the price"
+    ],
+    "loi_thuong_gap": [
+     "Nói How many is it",
+     "Nói How much it is"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "how much",
+      "nghia": "bao nhiêu tiền",
+      "phien_am": "/haʊ mʌtʃ/"
+     },
+     {
+      "noi_dung": "pay",
+      "nghia": "trả tiền",
+      "phien_am": "/peɪ/"
+     },
+     {
+      "noi_dung": "price",
+      "nghia": "giá tiền",
+      "phien_am": "/praɪs/"
+     }
+    ],
+    "rob_mo": "Time to pay! Ask me the price.",
+    "rob_mo_vi": "Đến lúc trả tiền rồi! Con hỏi người phục vụ hết bao nhiêu nhé.",
+    "goi_y_trong": "How ___ is it?",
+    "khen": [
+     "It's five dollars. Thank you! See you again!",
+     "It's ten dollars. Thank you! Have a nice day!"
+    ],
+    "gan_dung": [
+     "Almost! Ask me: How much is it?",
+     "Good try! Start with: How much."
+    ],
+    "ba_me_thu": "Đi mua đồ, để con hỏi thử Ba Mẹ «How much is it?»."
+   }
+  ]
+ }
+}
