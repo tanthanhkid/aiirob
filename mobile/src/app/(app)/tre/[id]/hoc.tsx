@@ -6,11 +6,12 @@
 // (Bàn ph-trang-hoc). Khoá của màn được nhớ ở `datKhoaHoc` ⇒ các màn con (nói chuyện, xong buổi, hỏi Rob, đọc to) tự gửi đúng khoá.
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
-import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
+import Animated, { ZoomIn } from "react-native-reanimated";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { dangHocCua, datKhoaHoc, goi, quenKhoaHoc, goiTho, LoiApi, tienDo, type Buoc, type BuocKienThuc, type BuocNoi, type Con, type Hoc, type HoiThoaiAi, type KetQua, type KhoaDangHoc, type LuotGiang, type NoiChuyenBuoi } from "@/lib/api";
+import { dangHocCua, datKhoaHoc, goi, quenKhoaHoc, goiTho, LoiApi, tienDo, type Buoc, type BuocKienThuc, type Con, type Hoc, type HoiThoaiAi, type KetQua, type KhoaDangHoc, type LuotGiang, type NoiChuyenBuoi } from "@/lib/api";
 import { ChuTat, MAN_RONG, NhanMoi, OThem, ThanhTienDo } from "@/lib/the-khoa";
 import { docNhanHoc, nhanHoc } from "@/lib/nhan-hoc";
+import { BaiNoi, PhanHoi } from "@/lib/bai-noi";
 import { DiemKiemO, NutTo, OGo } from "@/lib/bai-tap";
 import { docNgay, dungDoc, NutNghe, NutNoi, NutTuDoc, ngonNguCua, useGiongBat } from "@/lib/giong";
 import { RanhTay, type CauDoc, type LuotRanhTay } from "@/lib/ranh-tay";
@@ -616,45 +617,6 @@ function DiemThuong({ tong, cong, lan }: { tong: number; cong: number; lan: KetQ
         </Animated.View>
       ) : null}
     </View>
-  );
-}
-
-function PhanHoi({ kq }: { kq: KetQua }) {
-  const ok = kq.dung;
-  return (
-    <Animated.View entering={FadeInDown.duration(200)}
-      style={{ borderRadius: 16, borderLeftWidth: 4, borderLeftColor: ok ? M.ok : M.loi, backgroundColor: ok ? M.okSoft : M.loiSoft, padding: 12, gap: 4 }}
-      accessibilityLiveRegion="polite" accessibilityRole="alert">
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Icon ten={ok ? "tick" : "x"} mau={ok ? M.ok : M.loi} co={20} />
-        <Chu kieu="b" co={16} mau={M.chu}>{ok ? "Đúng rồi" : kq.ganDung ? "Gần đúng rồi" : "Chưa đúng"}</Chu>
-      </View>
-      {kq.giaiThich ? <Chu co={14} mau={M.chu2}>{kq.giaiThich}</Chu> : null}
-    </Animated.View>
-  );
-}
-
-function BaiNoi({ b, conId }: { b: BuocNoi; conId: string }) {
-  return (
-    <The style={{ paddingVertical: 16, gap: 12 }}>
-      {b.tenGiaiDoan ? <Nhan chu={b.tenGiaiDoan} loai="xam" /> : null}
-      {b.tinhHuong ? <Chu co={16} style={{ lineHeight: 24 }}>{b.tinhHuong}</Chu> : null}
-      {b.mauCau ? (
-        <View style={{ backgroundColor: M.chinhSoft, borderRadius: 12, padding: 12, gap: 4 }}>
-          <Chu co={12} mau={M.chinhDam}>Câu mẫu</Chu>
-          <Chu kieu="b" co={20} mau={M.chu} style={{ lineHeight: 28 }}>{b.mauCau}</Chu>
-          <NutNghe chu={b.mauCau} conId={conId} nguon="mau" nhan="Nghe câu mẫu" />
-        </View>
-      ) : null}
-      {b.tuMoi.length ? (
-        <View style={{ gap: 4 }}>
-          <Chu co={12} mau={M.chu3}>Từ mới</Chu>
-          {b.tuMoi.map((t) => (
-            <Chu key={t.noiDung} co={14}><Chu kieu="sb" co={14}>{t.noiDung}</Chu>{t.nghia ? ` — ${t.nghia}` : ""}</Chu>
-          ))}
-        </View>
-      ) : null}
-    </The>
   );
 }
 

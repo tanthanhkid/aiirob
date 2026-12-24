@@ -57,7 +57,7 @@ function OSo({ so, donVi, nhan, phu, mauPhu = M.chu3 }: { so: string; donVi?: st
 }
 
 /** #328 Câu con nên ôn trong tuần: câu dài thì xuống dòng, nhãn «sai N lần» luôn nằm trọn ở bên phải. */
-function CauNenOn({ ds }: { ds: CauOn[] }) {
+function CauNenOn({ ds, on }: { ds: CauOn[]; /** Mở lượt ôn; không có = máy chủ chưa có đường ôn, không hiện nút. */ on?: () => void }) {
   return (
     <The thu={1} style={{ paddingVertical: 16 }}>
       <Chu kieu="b" co={16}>Câu con nên ôn</Chu>
@@ -71,6 +71,7 @@ function CauNenOn({ ds }: { ds: CauOn[] }) {
           </View>
         );
       })}
+      {on ? <View style={{ marginTop: 8 }}><Nut loai="vienTim" chu={`Ôn ${ds.length} câu này`} bam={on} /></View> : null}
     </The>
   );
 }
@@ -139,7 +140,8 @@ export default function BaoCaoHocTap() {
         ) : <OSo so={t.soMuc ? `${Math.round((t.soXong / t.soMuc) * 100)}%` : "–"} nhan="Đúng câu mẫu" phu={t.tuTin ?? "Chưa có"} />}
         <OSo so={khongPhut ? "—" : `${t.phut}`} donVi={khongPhut ? undefined : "phút"} nhan="Thời gian học" phu={t.buoi ? `Buổi ${t.buoi}` : `${t.soBuoi} buổi`} />
       </View>
-      {moi && on.length ? <CauNenOn ds={on} /> : moi && t.soMuc && t.dungLanDau === t.soMuc ? (
+      {moi && on.length ? <CauNenOn ds={on} on={t.onDuoc
+        ? () => router.push({ pathname: "/tre/[id]/on-cau", params: { id, cau: JSON.stringify(on.map(({ ma, id: cau }) => ({ ma, id: cau }))) } }) : undefined} /> : moi && t.soMuc && t.dungLanDau === t.soMuc ? (
         <The thu={1} style={{ paddingVertical: 16 }}><Chu>Tuần này con nói đúng hết ngay lần đầu.</Chu></The>
       ) : nx && !moi ? (
         <The thu={1} style={{ paddingVertical: 16, gap: 8 }}>

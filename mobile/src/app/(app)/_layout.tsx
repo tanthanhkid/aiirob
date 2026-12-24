@@ -24,6 +24,7 @@ export default function App() {
       <Stack.Screen name="tre/[id]/khoa" options={{ title: "" }} />
       <Stack.Screen name="tre/[id]/da-them" options={{ title: "", headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="tre/[id]/hoc" options={{ title: "" }} />
+      <Stack.Screen name="tre/[id]/on-cau" options={{ title: "Ôn câu", headerBackTitle: "Báo cáo", headerBackButtonDisplayMode: "default" }} />
       <Stack.Screen name="tre/[id]/gia-su" options={{ title: "Hỏi Rob" }} />
       <Stack.Screen name="ket-noi" options={{ title: "" }} />
       <Stack.Screen name="goi" options={{ title: "Gói học AiiRob", headerBackTitle: "Cài đặt", headerBackButtonDisplayMode: "default" }} />

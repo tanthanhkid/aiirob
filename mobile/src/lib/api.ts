@@ -209,6 +209,9 @@ export type BuoiNoi = BuoiNoiTom & {
   baMeThu: string; khongGhiAm: string;
 };
 /** #285 GET con/:id/bao-cao: số liệu tuần này (T2–CN giờ VN, cộng mọi khoá), Rob nhận xét buổi gần nhất trong tuần, từng buổi của các khoá đang học. */
+/** #329 một câu trong lượt ôn (`POST con/:id/on-cau`), và kết quả chấm (`…/on-cau/tra-loi`) — không điểm thưởng, không đụng buổi đang học. */
+export type BuocOn = BuocNoi & { ma: string; id: string };
+export type KetQuaOn = Pick<KetQua, "dung" | "diem" | "ganDung" | "goiY" | "moiNoiLai" | "khen" | "giaiThich">;
 export type CauOn = { cau: string; noiLai: number; ma: string; id: string };
 export type BaoCao = {
   tuan: {
@@ -217,6 +220,7 @@ export type BaoCao = {
     /** #307: số buổi xong bằng luyện từng câu, không đo được phút / chưa ghi điểm (máy chủ cũ không trả). */ buoiThieuPhut?: number; buoiThieuDiem?: number;
     /** #324 số câu nói đúng ngay lần đầu. Máy chủ cũ không trả, null = tuần có buổi cũ không ghi từng câu ⇒ giữ ô «Đúng câu mẫu». */ dungLanDau?: number | null;
     /** #324 câu nên ôn, sai nhiều đứng trước. `noiLai` 0 = con cần gợi ý hoặc chưa nói được. */ cauOn?: CauOn[];
+    /** #329 máy chủ có đường ôn các câu này ⇒ hiện nút «Ôn N câu này». */ onDuoc?: boolean;
   };
   nhanXet: { khoa: string; buoi: number; chu: string; diemTot: string[]; canRen: string[]; baMeThu: string } | null;
   /** Mã khoá học gần nhất. */ chon: string | null;
