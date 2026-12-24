@@ -516,9 +516,9 @@ def noi(con: dict, body: dict, chu_gd: str = "") -> dict:
         anh = _ngon_ngu(sp, m) == "en"
         if anh and (loai == "dung" or loai != "lech" and not _dang_giang(st, m)):
             loai, loi, c = _tiep_loi(st, m, loi, loai, c)
-        elif anh and vi is None and _dang_do(st, m):       # phần nối tiếp của câu dở: ghép được thì khỏi tốn một lượt nghe lại tiếng Việt
+        elif anh and vi is None and (_dang_do(st, m) or tiep_loi.la_gio(loi, m)):   # nối tiếp câu dở, hay một giờ («6:30 am»): khỏi tốn một lượt nghe lại tiếng Việt
             ket_noi = _tiep_loi(st, m, loi, loai, c)
-            if ket_noi[1] != loi:
+            if ket_noi[1] != loi or ket_noi[0] == "ngan" and tiep_loi.la_gio(loi, m) and not _dang_giang(st, m):
                 loai, loi, c = ket_noi
         if loai == "chua_ro" and _so_tu(loi) and _dang_giang(st, m):
             loai = "lech"

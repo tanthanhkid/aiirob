@@ -261,3 +261,42 @@ def test_nhan_xet_khong_noi_ngay_lan_dau_khi_rob_phai_moi(ung_dung, monkeypatch,
         a.noi("I like pizza")
         tk = kho.doc_td(a.id, "EN-BE")["noi_chuyen_xong"][-1]
         assert "ngay lần đầu" not in tk["nhanXet"] and "nói được cả 1 câu" in tk["nhanXet"]
+
+
+# ---------------------------------------------------------------- giờ con nói (góp ý người thử trên #344)
+
+@pytest.mark.parametrize("noi, gio", [
+    ("6:30", "6:30"), ("6:30 am", "6:30 am"), ("6.30", "6.30"), ("6h30", "6h30"), ("6 30", "6:30"), ("10 p.m.", "10 p.m."), ("six thirty", "six thirty"),
+    ("half past six", "half past six"), ("quarter to seven", "quarter to seven"), ("a quarter to seven", "a quarter to seven"), ("ten to six", "ten to six")])
+def test_gio_nhac_dung_ca_cum(noi, gio):
+    assert T.chi_tiet(f"I get up at {noi}", DAY) == gio
+    assert T.tra_loi_ngan(noi, DAY) == gio and T.tra_loi_ngan(f"At {noi}", DAY) == gio
+    ghep = T.noi_tiep("I get up at", noi)
+    assert ghep == f"I get up at {noi}" and T.chi_tiet(ghep, DAY) == gio and T.do_dang(ghep, DAY) is None
+    assert T.noi_tiep("I get up at", f"at {noi}") == ghep                                # lặp «at» thì bỏ, giờ giữ nguyên chữ
+
+
+@pytest.mark.parametrize("loi, ct", [
+    ("I get up at 6", "6"), ("At 6", "6"), ("I get up at 6 o'clock", "6 o'clock"), ("I get up at 6:30 every day", "6:30"), ("I get up at 6:30 or 7:00", ""),
+    ("I get up at 6 and go to school at 7", ""), ("I get up at six and a half", "six and a half"), ("I get up at 0912345678", "")])
+def test_gio_ca_cau(loi, ct):
+    assert T.chi_tiet(loi, DAY) == ct
+
+
+@pytest.mark.parametrize("loi, m, y", [
+    ("2 brothers", ANH_EM, "2 brothers"), ("10", ANH_EM, ""), ("10", AN, ""), ("10", TUOI, "ten"), ("6:30", AN, ""), ("10 pm", HOI_ROB, ""), ("before seven", DAY, "before seven")])
+def test_so_khong_phai_gio_nhu_cu(loi, m, y):
+    assert T.tra_loi_ngan(loi, m) == y
+
+
+def test_gio_qua_api_khong_nghe_lai_khong_doc_chu_con(ung_dung, monkeypatch, bao):
+    monkeypatch.setenv("GIONG_NOI_BAT", "1")
+    goi = _l1(monkeypatch)
+    with _tc(ung_dung) as c:
+        a = _app(c, {**GT, "nut": [DAY, AN]})
+        r = a.noi("6:30 am", coAm=True).json()
+        assert (r["ket"], r["robNoi"]["chu"]) == ("ngan", "6:30 am! Can you say the whole sentence? Start with: I get up at…")
+        r = a.noi("I get up at 6:30 am", coAm=True).json()
+        assert (r["ket"], r["robNoi"]["chu"]) == ("dung", "6:30 am! Early! What food do you like?")
+        assert all("6:30" not in t["doc"] for t in kho.doc_td(a.id, "EN-BE")["noi_chuyen"]["tin"] if t["vai"] == "rob")
+    assert not goi
