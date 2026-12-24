@@ -147,6 +147,11 @@ if (process.argv.includes("--giao-dien")) {
       { id: "h1", vai: "ph", noiDung: "Con nhà mình học khoá khách sạn bị kẹt ở câu 3, nhờ AiiLab xem giúp.", kichHoat: null, luc: new Date(Date.now() - 3600000).toISOString() },
       { id: "h2", vai: "admin", noiDung: "Chào chị, AiiLab đã mở lại bài cho bé. Chị bấm «Mở lại bài» trong màn học giúp em nhé.", kichHoat: null, luc: new Date().toISOString() }] },
   };
+  // con học 3 khoá, còn 3 môn để thêm, có tuổi / phút (#330 #332 #333)
+  const kn = (ma, ten, m, x = {}) => ({ ma, ten, ngay: 1, soNgay: 4, ngayXong: 0, daHoc: false, xong: false, lanCuoi: "", mon: { ma: m, ten: { EN: "Tiếng Anh", TO: "Toán", TV: "Tiếng Việt" }[m] }, tuoiTu: 6, tuoiDen: 8, phutBuoi: 10, ...x });
+  const hoc3 = [kn("EN-1", "Tiếng Anh, chào bạn mới", "EN", { daHoc: true }), kn("TO-2", "Toán tư duy lớp 2 cộng trừ có nhớ", "TO"), kn("TV-2", "Tiếng Việt tập đọc", "TV")];
+  const NHIEU = { "GET gia-dinh": { con: [{ ...con0(), chon: "EN-1", hien: hoc3[0], dangHoc: hoc3.map((k) => ({ ...k, diem: 0, buoi: null })),
+    khoa: [...hoc3, kn("EN-9", "Tiếng Anh du lịch cho cả nhà", "EN"), kn("TO-9", "Toán hình", "TO"), kn("TV-9", "Tiếng Việt, kể chuyện theo tranh", "TV")] }] } };
   const M = (ten, duong, cho, tc = {}) => ({ ten, duong, cho, ...tc });
   const dsMan = [
     M("Chào (chưa đăng nhập)", "/", "Đăng", { token: null }),
@@ -161,6 +166,10 @@ if (process.argv.includes("--giao-dien")) {
     M("Hồ sơ con (AiiGrow chưa liên kết)", "/tre/c1", "Dán mã liên kết"),
     M("Hồ sơ con (AiiGrow đã liên kết)", "/tre/c1", MA_AIIGROW, { kb: { "GET con/c1/aiigrow": { ma: MA_AIIGROW } } }),
     M("Chọn khoá", "/tre/c1/khoa", "Bài thử"),
+    M("Các con, nhiều khoá", "/", "Xem thêm", { kb: NHIEU }),
+    M("Khóa của con, lọc môn", "/tre/c1/khoa", "Tất cả", { kb: NHIEU }),
+    M("Đã thêm khoá", "/tre/c1/da-them?ma=TO-2", "Để sau", { kb: NHIEU }),
+    M("Không tìm thấy trang", "/khong-co-trang-nay", "Không tìm thấy trang này"),
     M("Học bài", "/tre/c1/hoc", "reservation"),
     M("Hỏi Rob", "/tre/c1/gia-su", "Rob"),
     M("Thêm con", "/them-con", "Tên con"),
@@ -236,7 +245,7 @@ await kichBan("Lần đầu dùng: con chưa chọn khoá / chưa có khoá / ch
   await di("/ho-so-cac-con");
   xet(await doi("Chưa chọn khoá học") && await doi("Chọn khoá để con bắt đầu học") && await doi("120 điểm thưởng") && await doi("Thêm con mới"), "Hồ sơ các con (#283): thẻ từng con + Thêm con mới");
   await di("/");
-  xet(await doi("Chọn khoá cho Na") && await doi("Nhập mã lớp cho Bin") && await doi("Học ngay") && await doi("Khoá"), "Gia đình: mỗi con một bước tiếp, con có khoá thêm nút «＋ Khoá» (#279)");
+  xet(await doi("Chọn khoá cho Na") && await doi("Nhập mã lớp cho Bin") && await doi("Học tiếp") && await doi("Khoá"), "Gia đình: mỗi con một bước tiếp, con có khoá thêm nút «＋ Khoá» (#279)");
 });
 
 await kichBan("Mất mạng giữa luồng", async () => {
@@ -309,6 +318,158 @@ await kichBan("Nhiều khoá: Trang học, thêm khoá, ngừng khoá (#276)", a
   xet(ng.at(-1) === "EN-KS", `Ngừng học gửi đúng khoá (gửi: ${ng.join(", ")})`);
 });
 
+// Khoá có môn / tuổi / phút (#331) cho các kịch bản #330 #332 #333
+const mon = (ma, ten) => ({ ma, ten });
+const kh = (ma, ten, x = {}) => ({ ma, ten, ngay: 1, soNgay: 2, ngayXong: 0, daHoc: false, xong: false, lanCuoi: "", ...x });
+const EN2 = kh("EN-CB", "Tiếng Anh, chào bạn mới", { mon: mon("EN", "Tiếng Anh"), tuoiTu: 6, tuoiDen: 8, phutBuoi: 10 });
+const TO1 = kh("TO-2", "Toán tư duy lớp 2 — cộng trừ có nhớ trong phạm vi 100 và giải toán có lời văn", { mon: mon("TO", "Toán"), soNgay: 4 });
+const TV1 = kh("TV-1", "Tiếng Việt, kể chuyện theo tranh", { mon: mon("TV", "Tiếng Việt"), soNgay: 3, tuoiTu: 5, tuoiDen: 7, phutBuoi: 10 });
+const KM1 = kh("KM-1", "Khoá không môn", { mon: null, tuoiTu: 13, tuoiDen: null, phutBuoi: null });
+const CU1 = kh("EN-CU", "Tiếng Anh đã ngừng", { mon: mon("EN", "Tiếng Anh"), daHoc: true, ngay: 2, soNgay: 3 });
+const dh = (k, x = {}) => ({ ...k, diem: 0, buoi: null, ...x });
+const conK = (dang, hien, tat = [EN2, TO1, TV1, KM1, CU1]) => ({ ...con0(), chon: hien?.ma ?? null, hien, khoa: tat, dangHoc: dang });
+const co = async (t) => ((await chu()) ?? "").replaceAll("\u00a0", " ").toLowerCase().includes(t.toLowerCase());
+const duong = () => js("location.pathname + location.search");
+/** Bấm phần tử có nhãn đọc màn hình `nhan` (đầu tiên đang hiện). `lan` = số lần bấm liền nhau. */
+const bamNhan = async (nhan, lan = 1) => {
+  const r = await js(`(() => { const el = [...document.querySelectorAll('[aria-label=' + ${JSON.stringify(JSON.stringify(nhan))} + ']')].filter((e) => e.getBoundingClientRect().width).pop();
+    if (!el) return null; el.scrollIntoView({ block: "center" }); const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, h: b.height, phai: b.right }; })()`);
+  if (!r) return null;
+  for (let i = 0; i < lan; i++) for (const type of ["mousePressed", "mouseReleased"]) await goi("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "left", clickCount: 1 });
+  await sleep(700);
+  return r;
+};
+/** Nền của nút theo nhãn (nút đặc tím hay viền). */
+const nenNut = (nhan) => js(`(() => { const el = document.querySelector('[aria-label=' + ${JSON.stringify(JSON.stringify(nhan))} + ']'); return el ? getComputedStyle(el).backgroundColor : null; })()`);
+const TIM = "rgb(108, 92, 231)", TRANG = "rgb(255, 255, 255)";
+
+await kichBan("Các con: mỗi khoá một nút (#330)", async () => {
+  const daHoc = dh({ ...EN2, daHoc: true }, { buoi: { so: 1, tong: 2, chuDe: "", cauMau: "" } });
+  const mo = async (...con) => { kb["GET gia-dinh"] = { con }; await di("/"); await doi("Chào"); await sleep(500); };
+  await mo(conK([daHoc], daHoc));
+  xet(await doi("Đang học 1 khoá") && await co("Đang học · buổi 1/2") && await nenNut("Na học tiếp " + EN2.ten) === TIM && !(await co("Xem thêm")), "1 khoá: một dòng, nút tím");
+  xet(!(await co("học ngay")), "không còn chữ «học ngay»");
+  // khoá mới thêm đứng SAU khoá đang học dù thứ tự thêm ngược lại
+  await mo(conK([dh(TO1), daHoc], daHoc));
+  await chup("cac-con-2-khoa");
+  const c = await chu();
+  xet(c.indexOf(EN2.ten) < c.indexOf("Toán tư duy") && c.includes("Mới thêm · 4 buổi") && await nenNut("Na học tiếp " + EN2.ten) === TIM
+    && await nenNut("Na bắt đầu " + TO1.ten) === TRANG, "2 khoá: khoá gần nhất đứng đầu, nút tím duy nhất");
+  const r = await bamNhan("Na bắt đầu " + TO1.ten);
+  xet(r && r.phai <= RONG - 16 && r.h >= 44 && await duong() === "/tre/c1/hoc?khoa=TO-2", `bấm «Bắt đầu» mở đúng khoá đó (${await duong()})`);
+  await di("/"); await doi("Đang học 2 khoá");
+  await bamNhan("Na học tiếp " + EN2.ten);
+  xet(await duong() === "/tre/c1/hoc?khoa=EN-CB", "bấm «Học tiếp» mở đúng khoá đó");
+  await mo(conK([daHoc, dh(TO1), dh({ ...TV1, daHoc: true, xong: true }), dh(KM1)], daHoc), { ...con0(), id: "c2", ten: "Bin", dangHoc: undefined });
+  xet(await doi("Xem thêm 2 khoá") && !(await co(TV1.ten)), "4 khoá: hiện 2 + «Xem thêm 2 khoá»");
+  xet(await co("Đang học · buổi 3/20"), "máy chủ cũ không trả dangHoc: một khoá từ hien");
+  await js("document.querySelectorAll('*').forEach((e) => { if (e.scrollHeight > e.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) e.scrollTop = e.scrollHeight; })");
+  await sleep(300); await chup("cac-con-cuoi-trang");
+  const de = await js(`(() => { const n = document.querySelector('[role=button][aria-label="Hỗ trợ"]').getBoundingClientRect(), t = document.querySelector('[aria-label="Thêm con"]').getBoundingClientRect(); return t.bottom > n.top && t.right > n.left && n.bottom > t.top; })()`);
+  xet(de === false, "cuộn hết trang: nút Rob không che «Thêm con»");
+  await bamNhan("Xem thêm 2 khoá của Na");
+  xet(await duong() === "/tre/c1/khoa", "«Xem thêm» mở màn Khóa của con");
+  await mo(conK([dh({ ...TV1, daHoc: true, xong: true })], TV1));
+  xet(await doi("Đã xong") && await co("Ôn lại"), "khoá đã xong: «Đã xong» + «Ôn lại»");
+});
+
+await kichBan("Khóa của con: lọc theo môn (#332)", async () => {
+  kb["GET gia-dinh"] = { con: [conK([dh(kh("EN-X", "Khoá đang học", { mon: mon("EN", "Tiếng Anh") }))], null, [kh("EN-X", "Khoá đang học"), EN2, TO1, TV1, KM1, CU1])] };
+  await di("/tre/c1/khoa");
+  await doi("Thêm khóa khác"); await sleep(500);
+  const loc = () => js(`[...document.querySelectorAll("[role=radio]")].map((e) => { const b = e.getBoundingClientRect(); return { t: e.innerText.trim(), chon: e.getAttribute("aria-checked"), cao: b.height }; })`);
+  const bamLoc = async (t) => { const r = await js(`(() => { const e = [...document.querySelectorAll("[role=radio]")].find((e) => e.innerText.trim() === ${JSON.stringify(t)}); if (!e) return null; e.scrollIntoView({ block: "center", inline: "center" }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+    if (r) for (const type of ["mousePressed", "mouseReleased"]) await goi("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "left", clickCount: 1 }); await sleep(300); };
+  let l = await loc();
+  await chup("khoa-loc-mon");
+  xet(l.map((x) => x.t).join("|") === "Tất cả|Tiếng Anh|Toán|Tiếng Việt" && l[0].chon === "true" && l.every((x) => x.cao >= 44), `3 môn: 4 nút lọc cao ≥ 44, «Tất cả» đang chọn (${JSON.stringify(l)})`);
+  xet(await co("5–7 tuổi · 3 buổi · 10 phút/buổi") && await co("từ 13 tuổi · 2 buổi") && await co("Buổi 2/3"), "dòng phụ: đủ / thiếu phần / khoá đã ngừng giữ «Buổi 2/3»");
+  await bamLoc("Tiếng Anh");
+  l = await loc();
+  xet(l[1].chon === "true" && l[0].chon === "false" && await co(EN2.ten) && await co(CU1.ten) && !(await co(TV1.ten)) && !(await co(KM1.ten)) && await co("Khoá đang học"), "lọc Tiếng Anh: đúng khoá môn đó, phần đang học giữ nguyên");
+  await bamLoc("Toán");
+  const nut = await js(`(() => { const e = document.querySelector('[aria-label^="Thêm khoá Toán"]').getBoundingClientRect(); return { phai: e.right, h: e.height }; })()`);
+  xet(nut.phai <= RONG - 16 && nut.h >= 44, "tên khoá dài: «+ Thêm» không bị cắt");
+  // thêm khoá Toán cuối cùng ⇒ Đã thêm khoá ⇒ quay lại: về «Tất cả»
+  kb["POST con/c1/khoa"] = { ok: true, bao: "", ma: "TO-2", dangHoc: ["EN-X", "TO-2"] };
+  kb["GET gia-dinh"] = { con: [conK([dh(kh("EN-X", "Khoá đang học")), dh(TO1)], null, [kh("EN-X", "Khoá đang học"), EN2, TO1, TV1, KM1])] };
+  await bamNhan(`Thêm khoá ${TO1.ten} cho Na`);
+  xet(await doi("Đã thêm khoá cho Na"), "thêm khoá ⇒ màn Đã thêm khoá");
+  await js("history.back()"); await sleep(1200);
+  l = await loc();
+  xet(await duong() === "/tre/c1/khoa" && l.map((x) => x.t).join("|") === "Tất cả|Tiếng Anh|Tiếng Việt" && l[0].chon === "true" && await co(TV1.ten), "hết khoá môn đang lọc ⇒ về «Tất cả»");
+  kb["GET gia-dinh"] = { con: [conK([], null, [EN2, CU1, KM1])] };
+  await di("/tre/c1/khoa"); await doi("Thêm khóa khác"); await sleep(300);
+  xet(!(await loc()).length && await co(KM1.ten), "chỉ một môn: ẩn hàng lọc");
+  kb["GET gia-dinh"] = { con: [con0(null)] };
+  await di("/tre/c1/khoa"); await doi("Thêm khóa khác"); await sleep(300);
+  xet(!(await loc()).length && await co("+ Thêm"), "máy chủ cũ chưa trả môn: không có hàng lọc");
+});
+
+await kichBan("Đã thêm khoá: «Học ngay» (#333)", async () => {
+  const ten = "Nguyễn Hoàng Bảo Ngọc";
+  await di("/"); await js(`localStorage.setItem("ht_y_kien", String(Date.now()))`);   // «hỏi ý kiến» mở chat giữa chừng là việc khác
+  const hs = (t = "Na") => ({ con: [{ ...conK([dh({ ...EN2, daHoc: true }), dh(TO1)], EN2, [EN2, TO1, TV1]), ten: t }] });
+  kb["GET gia-dinh"] = hs();
+  kb["GET con/c1/hoc"] = { con: { id: "c1", ten: "Na" }, khoa: null, buoc: null, xongKhoa: false, hetHan: false, diemThuong: 40, giaSu: luot() };
+  kb["GET con/c1/buoi-noi"] = { khoa: null, buoi: [] };
+  kb["POST con/c1/khoa"] = { ok: true, bao: "", ma: "TV-1", dangHoc: [] };
+  /** Đi thật từ `dau` tới màn Đã thêm khoá bằng các nút. */
+  const toi = async (dau, nut) => { await di(dau); await doi("Na"); await sleep(600); for (const n of nut) { await bamNhan(n); await sleep(500); } await doi("Đã thêm khoá cho"); await sleep(400); };
+  const them = `Thêm khoá ${TV1.ten} cho Na`;
+  const hoc = `Na học ngay ${TV1.ten}`;
+  for (const [noi, dau, nut] of [["hồ sơ con", "/tre/c1", ["+ Thêm khoá học"]], ["tab Các con", "/", ["Thêm khoá cho Na"]], ["Trang học", "/tre/c1/hoc", ["+ Thêm khóa cho Na"]]]) {
+    kb["GET gia-dinh"] = hs();
+    await di(dau); await doi("Na"); await sleep(800);
+    for (const n of nut) if (!(await bamNhan(n))) await bam(n);
+    await doi("Thêm khóa khác"); await sleep(500);
+    await bamNhan(them); await doi("Đã thêm khoá cho Na"); await sleep(500);
+    if (noi === "hồ sơ con") await chup("da-them-khoa");
+    const truoc = await js("history.length"); nhatKy.length = 0;
+    await bamNhan(hoc, 2); await sleep(700);
+    xet(await duong() === "/tre/c1/hoc?khoa=TV-1", `từ ${noi}: «Học ngay» (bấm nhanh hai lần) mở đúng khoá vừa thêm (${await duong()})`);
+    xet(await js("history.length") <= truoc && nhatKy.filter((x) => x.d === "con/c1/hoc").length === 1, "chỉ mở một màn học");
+    await js("history.back()"); await sleep(1200);
+    xet(await duong() === "/tre/c1" && !(await co("Đã thêm khoá cho")), `quay lại ⇒ hồ sơ con (${await duong()})`);
+  }
+  await toi("/tre/c1/khoa", []); nhatKy.length = 0;
+  await bamNhan(them); await doi("Đã thêm khoá cho"); await sleep(400);
+  await bamNhan("Để sau, về hồ sơ Na");
+  xet(await duong() === "/tre/c1" && !nhatKy.some((x) => x.m === "POST" && x.d === "con/c1/khoa" && x.body?.chiThem !== true), "«Để sau» ⇒ hồ sơ con, không đổi khoá gần nhất");
+  await di("/tre/c1/da-them?ma=SAI-MA"); await doi("Đã thêm khoá cho Na"); await sleep(300);
+  xet(!(await co("Học ngay")) && await co("Về hồ sơ Na"), "mã khoá sai: chỉ còn nút về hồ sơ");
+  kb["GET gia-dinh"] = hs(ten);
+  await di("/tre/c1/da-them?ma=TV-1"); await doi("Để sau"); await sleep(500);
+  await chup("da-them-ten-dai");
+  const cat = await js(`[...document.querySelectorAll("[role=button]")].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || e.getBoundingClientRect().right > innerWidth).map((e) => e.innerText)`);
+  xet(!cat.length, `tên con dài: chữ trong nút không bị cắt ${cat.join("|")}`);
+  const dem = await js(`(() => { let e = [...document.querySelectorAll("div[dir=auto]")].find((e) => /^khoá vừa thêm$/i.test(e.innerText.trim())).parentElement; const c = getComputedStyle(e); return c.paddingTop + " " + c.paddingBottom; })()`);
+  xet(dem === "16px 16px", `thẻ «Khoá vừa thêm» đệm trên dưới 16 (${dem}) (#327)`);
+});
+
+await kichBan("Đường dẫn sai: màn tiếng Việt (#335)", async () => {
+  const anh = async () => !(await co("Unmatched")) && !(await co("sitemap"));
+  await di("/khong-co-trang-nay");
+  xet(await doi("Không tìm thấy trang này") && await co("Về Các con") && !(await co("Quay lại")) && await anh(), "đã đăng nhập: màn mới, mở thẳng thì không có «Quay lại»");
+  await chup("khong-thay-trang");
+  await bam("Về Các con");
+  xet(await doi("Đang học 1 khoá") && await duong() === "/", "«Về Các con» chạy");
+  await di("/khong-co-trang-nay", null);
+  xet(await doi("Không tìm thấy trang này") && await co("Về trang đăng nhập") && await anh(), "chưa đăng nhập: màn mới");
+  await bam("Về trang đăng nhập");
+  xet(await doi("Mật khẩu") && await duong() === "/dang-nhap", "«Về trang đăng nhập» chạy");
+  await di("/_sitemap");
+  xet(await doi("Không tìm thấy trang này"), "/_sitemap cũng là màn mới");
+  await di("/tre/c1/khong-co");
+  xet(await doi("Không tìm thấy trang này"), "đường dẫn con sai");
+  await di("/oauth?ma=x");
+  xet(await doi("Đang học 1 khoá"), "/oauth khi đã đăng nhập vẫn về Các con");
+  await di("/oauth?ma=x", null);
+  xet(await doi("Tôi đã có tài khoản") && !(await co("Không tìm thấy")), "/oauth khi chưa đăng nhập vẫn về màn Chào");
+  await di("/tre/c1/khoa", null);
+  xet(await doi("Tôi đã có tài khoản") && !(await co("Không tìm thấy")), "đường dẫn đúng nhưng chưa đăng nhập: vẫn về màn Chào");
+});
+
 await kichBan("Thanh toán lỗi (web/Android: máy chủ chưa mở IAP)", async () => {
   kb["GET goi"] = { thuTien: true, giaApp: { thang: 59000, nam: 590000 }, gd: { trangThai: "dung_thu", han: null, den: "2026-10-27", conNgay: 6, mien: false },
     con: [{ id: "c1", ten: "Na" }], phuThu: { tuCon: 6, giaCon: 25000, soConThem: 0, tienThang: 0 }, goi: [], iapIos: false, sanPham: { thang: null, nam: null } };
@@ -365,7 +526,7 @@ await kichBan("Các con: tên dài không vỡ thẻ (#304), chào cùng tên v�
   await di("/");
   xet(await doi("Chào Mẹ Lan!"), "Các con chào «Chào Mẹ Lan!»");
   await sleep(700);
-  const cao = () => js(`[...document.querySelectorAll('[role=button][aria-label$=" học ngay"]')].map((e) => { let k = e; while (k && getComputedStyle(k).borderTopLeftRadius !== "24px") k = k.parentElement; return Math.round(k.getBoundingClientRect().height); })`);
+  const cao = () => js(`[...document.querySelectorAll('[role=button][aria-label^="Thêm khoá cho "]')].map((e) => { let k = e; while (k && getComputedStyle(k).borderTopLeftRadius !== "24px") k = k.parentElement; return Math.round(k.getBoundingClientRect().height); })`);
   const kiem = async (nhan) => {
     const t = await doChu(TEN_DAI), c = await cao();
     xet(t && t.dong <= 2 && !t.be, `${nhan}: tên ≤ 2 dòng, không bẻ giữa chữ (${JSON.stringify(t)})`);
@@ -374,7 +535,7 @@ await kichBan("Các con: tên dài không vỡ thẻ (#304), chào cùng tên v�
   };
   const c = await kiem("chữ thường");
   xet(c[0] <= c[1] * 1.3, `thẻ tên dài ≤ 1,3 lần thẻ «Na» (${c[0]} / ${c[1]})`);
-  await js(`[...document.querySelectorAll('[role=button][aria-label$=" học ngay"]')][0].scrollIntoView({ block: "center" })`);
+  await js(`[...document.querySelectorAll('[role=button][aria-label^="Thêm khoá cho "]')][0].scrollIntoView({ block: "center" })`);
   await chup("cac-con-ten-dai");
   await phongChu(); await sleep(300);
   await kiem("chữ 1,6×");

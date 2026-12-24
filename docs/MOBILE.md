@@ -120,7 +120,7 @@ Google/Facebook qua `/dang-nhap/{nha}?ve=app` + PKCE). Scheme `aiirob`, bundle/p
 | Màn | Đường | Gọi API |
 |---|---|---|
 | Chào, đăng nhập, đăng ký, nhập mã | `(khach)/*` | `dang-nhap`, `dang-ky/gui-ma`, `dang-ky/xac-nhan`, `oauth/doi` |
-| Các con (tab) | `/` | `gia-dinh` — thẻ mỗi con: khoá đang học, ngày x/y, điểm thưởng, CTA chính «… học ngay» |
+| Các con (tab) | `/` | `gia-dinh` — thẻ mỗi con: số khoá đang học, lần học cuối, điểm thưởng; tối đa 2 khoá, mỗi khoá một nút «Học tiếp» / «Bắt đầu» / «Ôn lại» (khoá gần nhất đứng đầu, nút tím), nhiều hơn thì «Xem thêm» (#330) |
 | Học (tab) | `/hoc` | `gia-dinh` — mỗi con một thẻ «Khoá đang học» + «Học ngay» (khoá học gần nhất) / «Chọn khoá»; chạm tên con → hồ sơ con (#281) |
 | Hồ sơ các con | `/ho-so-cac-con` | `gia-dinh` — mở từ Cài đặt: điểm thưởng, khoá, tiến độ từng con, «Thêm con mới» (#283) |
 | Trang học | `/tre/:id/hoc` | `con/:id/hoc`, `con/:id/hoc/tra-loi` — bài nói / kiến thức / gói, mascot theo trạng thái, điểm thưởng |
@@ -128,7 +128,9 @@ Google/Facebook qua `/dang-nhap/{nha}?ve=app` + PKCE). Scheme `aiirob`, bundle/p
 | Học cùng ChatGPT/Claude (phụ) | `/ket-noi` | `toi` — mở từ Cài đặt / hồ sơ con; các bước ChatGPT/Claude cùng câu chữ `trang_onboard.CONG_CU` |
 | Cài đặt (tab) | `/cai-dat` | `toi` |
 | Hồ sơ con | `/tre/:id` | vòng ngày x/y, nút Học ngay, câu học ChatGPT/Claude (gập, tuỳ chọn), đã học, nhập mã lớp → `con/:id/lop` |
-| Chọn khoá | `/tre/:id/khoa` | `con/:id/khoa` |
+| Khóa của con | `/tre/:id/khoa` | `gia-dinh`, `con/:id/khoa`, `con/:id/khoa/ngung` — «Thêm khóa khác» lọc theo môn khi có từ 2 môn (#332) |
+| Đã thêm khoá | `/tre/:id/da-them?ma=` | `gia-dinh` — «Học ngay» vào khoá vừa thêm, quay lại là về hồ sơ con (#333) |
+| Không tìm thấy trang | đường dẫn lạ (`+not-found.tsx`) | — (#335) |
 | Hồ sơ của con (thêm con) | `/them-con` | `con` — app gửi MỘT tên mỗi lần (#282); máy chủ vẫn nhận "Na, Bin" của app cũ |
 | Báo cáo học tập | `/tre/:id/bao-cao` | `con/:id/bao-cao` + `gia-dinh`; cuối màn là «AI nhận xét tuần» (Premium, `con/:id/danh-gia`) chuyển từ hồ sơ con sang |
 | Sửa hồ sơ con | `/tre/:id/sua` | `con/:id/ho-so` — hình đại diện + tên hiển thị (#284) |

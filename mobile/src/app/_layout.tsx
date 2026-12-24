@@ -39,6 +39,7 @@ function Nhanh() {
         <Stack.Screen name="(app)" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Screen name="oauth" options={{ headerShown: false }} />
+      <Stack.Screen name="+not-found" options={{ title: "", headerBackVisible: false }} />
     </Stack>
   );
 }
