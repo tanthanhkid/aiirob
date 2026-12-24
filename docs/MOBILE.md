@@ -133,7 +133,7 @@ Google/Facebook qua `/dang-nhap/{nha}?ve=app` + PKCE). Scheme `aiirob`, bundle/p
 | Hồ sơ con | `/tre/:id` | vòng ngày x/y, nút Học ngay, câu học ChatGPT/Claude (gập, tuỳ chọn), đã học, nhập mã lớp → `con/:id/lop` |
 | Chọn khoá | `/tre/:id/khoa` | `con/:id/khoa` |
 | Hồ sơ của con (thêm con) | `/them-con` | `con` — app gửi MỘT tên mỗi lần (#282); máy chủ vẫn nhận "Na, Bin" của app cũ |
-| Báo cáo học tập | `/tre/:id/bao-cao` | `con/:id/bao-cao` + `gia-dinh`; cuối màn là «AI nhận xét tuần» (Premium, `con/:id/danh-gia`) chuyển từ hồ sơ con sang |
+| Báo cáo học tập | `/tre/:id/bao-cao` | `con/:id/bao-cao` + `gia-dinh`; #328: ô «Đúng lần đầu» + thẻ «Câu con nên ôn» thay thẻ nhận xét của Rob (máy chủ chưa trả `dungLanDau` thì giữ như cũ); cuối màn là «AI nhận xét tuần» (Premium, `con/:id/danh-gia`) chuyển từ hồ sơ con sang |
 | Sửa hồ sơ con | `/tre/:id/sua` | `con/:id/ho-so` — hình đại diện + tên hiển thị (#284) |
 | Gói | `/goi` | `goi`; chưa thu tiền thì chỉ báo miễn phí. Apple 3.1.1: trong app không link ra web trả tiền |
 | Xoá tài khoản | `/xoa-tai-khoan` | `xoa-tai-khoan` |

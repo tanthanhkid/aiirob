@@ -209,11 +209,14 @@ export type BuoiNoi = BuoiNoiTom & {
   baMeThu: string; khongGhiAm: string;
 };
 /** #285 GET con/:id/bao-cao: số liệu tuần này (T2–CN giờ VN, cộng mọi khoá), Rob nhận xét buổi gần nhất trong tuần, từng buổi của các khoá đang học. */
+export type CauOn = { cau: string; noiLai: number; ma: string; id: string };
 export type BaoCao = {
   tuan: {
     tu: string; den: string; soBuoi: number; /** số buổi khi tuần chỉ có một buổi. */ buoi: number | null; diem: number; diemTong: number;
     soXong: number; soMuc: number; phut: number; tuTin: string | null;
     /** #307: số buổi xong bằng luyện từng câu, không đo được phút / chưa ghi điểm (máy chủ cũ không trả). */ buoiThieuPhut?: number; buoiThieuDiem?: number;
+    /** #324 số câu nói đúng ngay lần đầu. Máy chủ cũ không trả, null = tuần có buổi cũ không ghi từng câu ⇒ giữ ô «Đúng câu mẫu». */ dungLanDau?: number | null;
+    /** #324 câu nên ôn, sai nhiều đứng trước. `noiLai` 0 = con cần gợi ý hoặc chưa nói được. */ cauOn?: CauOn[];
   };
   nhanXet: { khoa: string; buoi: number; chu: string; diemTot: string[]; canRen: string[]; baMeThu: string } | null;
   /** Mã khoá học gần nhất. */ chon: string | null;

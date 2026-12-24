@@ -1,12 +1,12 @@
-// Báo cáo học tập tuần của một con (#285, Bàn them-5pz70dea): số buổi, ba ô số, Rob nhận xét buổi gần nhất, từng buổi của mỗi khoá đang học,
+// Báo cáo học tập tuần của một con (#285, #328, Bàn them-5pz70dea): số buổi, ba ô số, câu con nên ôn, từng buổi của mỗi khoá đang học,
 // AI nhận xét tuần (Premium), nút học tiếp. Số liệu do máy chủ cộng (bao_cao.py), không gọi AI, mọi nhà xem được.
 import { useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { goi, LoiApi, tiLe, tienDo, type BaoCao, type Con, type DanhGia } from "@/lib/api";
+import { goi, LoiApi, tiLe, tienDo, type BaoCao, type CauOn, type Con, type DanhGia } from "@/lib/api";
 import { usePhien } from "@/lib/phien";
 import { ThanhTienDo } from "@/lib/the-khoa";
-import { BaoLoi, Chu, DangTai, dauThangSau, Icon, LoiThuLai, M, Man, moc, Nhom, Nut, The, TinhTrang, TrongRong, useLam, useTai } from "@/lib/ui";
+import { BaoLoi, Chu, DangTai, dauThangSau, Icon, LoiThuLai, M, Man, moc, Nhan, Nhom, Nut, The, TinhTrang, TrongRong, useLam, useTai } from "@/lib/ui";
 
 /** Chỉ gọi khi phụ huynh bấm (mỗi lần tạo mới tốn một lượt/tháng); trong tuần bấm lại trả bản đã lưu. */
 function AiNhanXet({ id, ten }: { id: string; ten: string }) {
@@ -44,14 +44,33 @@ function AiNhanXet({ id, ten }: { id: string; ten: string }) {
   );
 }
 
-function OSo({ so, donVi, nhan, phu }: { so: string; donVi?: string; nhan: string; phu: string }) {
+function OSo({ so, donVi, nhan, phu, mauPhu = M.chu3 }: { so: string; donVi?: string; nhan: string; phu: string; mauPhu?: string }) {
   return (
     <The style={{ flex: 1, minWidth: 0, paddingHorizontal: 8, paddingVertical: 12, alignItems: "center", gap: 2 }}>
       <View accessible accessibilityLabel={`${nhan}: ${so}${donVi ? ` ${donVi}` : ""}${phu ? `, ${phu}` : ""}`} style={{ alignItems: "center", gap: 2, alignSelf: "stretch" }}>
         <Chu kieu="b" co={20} dong={1} mau={M.chinhDam} style={{ fontVariant: ["tabular-nums"] }}>{so}{donVi ? <Chu kieu="sb" co={12} mau={M.chinhDam}> {donVi}</Chu> : null}</Chu>
         <Chu co={12} style={{ textAlign: "center" }}>{nhan}</Chu>
-        {phu ? <Chu co={12} mau={M.chu3} style={{ textAlign: "center", fontVariant: ["tabular-nums"] }}>{phu}</Chu> : null}
+        {phu ? <Chu co={12} mau={mauPhu} style={{ textAlign: "center", fontVariant: ["tabular-nums"] }}>{phu}</Chu> : null}
       </View>
+    </The>
+  );
+}
+
+/** #328 Câu con nên ôn trong tuần: câu dài thì xuống dòng, nhãn «sai N lần» luôn nằm trọn ở bên phải. */
+function CauNenOn({ ds }: { ds: CauOn[] }) {
+  return (
+    <The thu={1} style={{ paddingVertical: 16 }}>
+      <Chu kieu="b" co={16}>Câu con nên ôn</Chu>
+      {ds.map((c, i) => {
+        const nhan = c.noiLai ? `sai ${c.noiLai} lần` : "cần ôn thêm";
+        return (
+          <View key={`${c.ma}|${c.id}|${i}`} accessible accessibilityLabel={`${c.cau} ${nhan}`}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: M.vien }}>
+            <Chu style={{ flex: 1, minWidth: 0 }}>{c.cau}</Chu>
+            <View style={{ flexShrink: 0 }}><Nhan chu={nhan} loai="canh" /></View>
+          </View>
+        );
+      })}
     </The>
   );
 }
@@ -95,6 +114,7 @@ export default function BaoCaoHocTap() {
   if (!con) return <Man><BaoLoi loi="Không thấy hồ sơ này." /></Man>;
   const t = bc.tuan, nx = bc.nhanXet;
   const khongPhut = t.soBuoi > 0 && t.buoiThieuPhut === t.soBuoi, khongDiem = t.soBuoi > 0 && t.buoiThieuDiem === t.soBuoi;   // #307: không đo được ≠ 0
+  const moi = t.dungLanDau != null, on = t.cauOn ?? [];                             // #328; máy chủ cũ: giữ ô «Đúng câu mẫu» và thẻ nhận xét
   const gan = bc.khoa.find((k) => k.ma === bc.chon) ?? bc.khoa[0];
   const ke = gan?.buoiCuaKhoa?.find((b) => b.trangThai === "sap-hoc");
   const xong = !!gan && (gan.buoiCuaKhoa ? !ke : gan.xong);
@@ -113,10 +133,15 @@ export default function BaoCaoHocTap() {
       </View>
       <View style={{ flexDirection: "row", gap: 8, alignItems: "stretch" }}>
         <OSo so={`${t.diemTong}`} nhan="Điểm thưởng" phu={khongDiem ? "Tuần này: —" : `+${t.diem} tuần này`} />
-        <OSo so={t.soMuc ? `${Math.round((t.soXong / t.soMuc) * 100)}%` : "–"} nhan="Đúng câu mẫu" phu={t.tuTin ?? "Chưa có"} />
+        {moi ? (
+          <OSo so={t.soMuc ? `${t.dungLanDau}/${t.soMuc}` : "–"} nhan="Đúng lần đầu" phu={on.length ? `Cần ôn ${on.length} câu` : t.tuTin ?? "Chưa có"}
+            mauPhu={on.length ? M.canh : t.tuTin ? M.ok : undefined} />
+        ) : <OSo so={t.soMuc ? `${Math.round((t.soXong / t.soMuc) * 100)}%` : "–"} nhan="Đúng câu mẫu" phu={t.tuTin ?? "Chưa có"} />}
         <OSo so={khongPhut ? "—" : `${t.phut}`} donVi={khongPhut ? undefined : "phút"} nhan="Thời gian học" phu={t.buoi ? `Buổi ${t.buoi}` : `${t.soBuoi} buổi`} />
       </View>
-      {nx ? (
+      {moi && on.length ? <CauNenOn ds={on} /> : moi && t.soMuc && t.dungLanDau === t.soMuc ? (
+        <The thu={1} style={{ paddingVertical: 16 }}><Chu>Tuần này con nói đúng hết ngay lần đầu.</Chu></The>
+      ) : nx && !moi ? (
         <The thu={1} style={{ paddingVertical: 16, gap: 8 }}>
           <Chu kieu="b" co={16}>Nhận xét từ Rob · Sau Buổi {nx.buoi}{bc.khoa.length > 1 ? ` · ${nx.khoa}` : ""}</Chu>
           <Chu co={16} style={{ lineHeight: 22 }}>“{nx.chu}”</Chu>
