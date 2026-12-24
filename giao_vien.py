@@ -478,10 +478,10 @@ _TI_LE = re.compile(r"chia (?:cho )?(\d+)(?: rồi|,| và)? (?:lấy kết quả
 
 def meo_sai(noi: str, nc: dict) -> bool:
     """Mẹo tính phần trăm sai: «chia 5 rồi nhân 2» trong bài 20 phần trăm (là 40), «chia đôi rồi chia đôi nữa». Tỉ lệ phải là một phần trăm có trong bài."""
-    chia_doi = re.search(r"(\S+(?: mươi)?) phần trăm[^.?!]{0,25}chia đôi", noi, re.I)
+    chia_doi = re.search(r"(?<!\S)(\S+(?: mươi)?) phần trăm[^.?!]{0,25}chia đôi", noi, re.I)
     if re.search(r"chia đôi[^.?!]{0,20}chia đôi", noi) or (chia_doi and chia_doi[1].lower() not in ("50", "năm mươi")):
         return True
-    ty = {float(a.replace(",", ".")) / 100 for a in re.findall(r"(\d+(?:,\d+)?)\s*(?:%|phần trăm)", f"{_chu_bai(nc)} {noi}")}
+    ty = {float(a.replace(",", ".")) / 100 for a in re.findall(r"(?<!\d)(\d+(?:,\d+)?)\s*(?:%|phần trăm)", f"{_chu_bai(nc)} {noi}")}
     return bool(ty) and any(int(a) and all(abs(int(b) / int(a) - t) > 1e-9 for t in ty) for a, b in _TI_LE.findall(noi))
 
 
@@ -604,7 +604,7 @@ def dem_sai(noi: str, nc: dict, loi: str = "") -> bool:
     for b, a in re.findall(r"đếm thêm (\d+) (?:viên|cái|số|quả|bông|lần|nấc) nữa[^.?!\d]{0,30}tiếp từ (\d+)(?!\d)", noi):      # như trên, nói ngược thứ tự
         if int(b) in cac_so(nc["de"]) and int(a) not in cac_so(nc["de"]) and int(a) < float(nc["dap_an"][0]):
             return True
-    day = re.search(r"(\d+(?:, ?\d+){2,}),?[^.?!\d]{0,12}(?:dừng|hết)", noi)      # «15, 14, 13, 12, 11, 10, rồi dừng lại» trong bài 15 bớt 6: dừng ở 10 là đếm thiếu
+    day = re.search(r"(?<!\d)(?<!\d,)(?<!\d, )(\d+(?:, ?\d+){2,}),?[^.?!\d]{0,12}(?:dừng|hết)", noi)      # «15, 14, 13, 12, 11, 10, rồi dừng lại» trong bài 15 bớt 6: dừng ở 10 là đếm thiếu
     if day and int(re.findall(r"\d+", day[1])[0]) in cac_so(nc["de"]) and int(re.findall(r"\d+", day[1])[-1]) != float(nc["dap_an"][0]):
         return True
     for cau in re.split(r"(?<=[.!?])\s+", noi):
@@ -632,7 +632,7 @@ def sai_so_chu(noi: str, cau: str) -> bool:
 
 def bo_phien_am(noi: str, co_san: str) -> str:
     """Bỏ câu phiên âm bằng gạch nối («goi-Za-ma-su», «co-mơ»): L1 hay phiên sai, mà Rob đọc thành tiếng thì con nghe được."""
-    la = lambda c: any(x.lower() not in co_san.lower() for x in re.findall(r"[^\W\d_]+(?:-[^\W\d_]+)+", c))  # noqa: E731
+    la = lambda c: any(x.lower() not in co_san.lower() for x in re.findall(r"(?<![^\W\d_])[^\W\d_]+(?:-[^\W\d_]+)+", c))  # noqa: E731
     return " ".join(c for c in re.split(r"(?<=[.!?])\s+", noi) if not la(c)) if la(noi) else noi
 
 
@@ -733,7 +733,7 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
     noi = bo_bia_ly_do(noi, nc, loi)
     if phep_tinh_sai(noi) or meo_sai(noi, nc) or chia_nhan_sai(noi, nc) or cong_qua(noi, nc):
         raise hoi_thoai._SaiDang("tính sai: kiểm lại phép tính, không chắc thì đừng nêu kết quả")
-    if any(int(x) > 10 for x in re.findall(r"(\d+) ngón", noi)):
+    if any(int(x) > 10 for x in re.findall(r"(?<!\d)(\d+) ngón", noi)):
         raise hoi_thoai._SaiDang("người học chỉ có 10 ngón tay: số lớn hơn 10 thì đếm bằng hạt, que hay vạch vẽ ra giấy")
     sai = day_sai_quen(noi, nc, loi)
     if sai:
@@ -766,8 +766,8 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
         raise hoi_thoai._SaiDang("phép tính nói mập mờ: nói bước nhân trước, rồi mới chia cho kết quả đó")
     if ket_cham == "chua_dung" and re.search(r"gần (?:đúng|được|rồi)", noi, re.I):
         raise hoi_thoai._SaiDang("người học còn sai, đừng nói «gần đúng»")
-    cap = re.findall(r"\d+/\d+(?:/\d+)*", noi)              # «142/80» trong bài 142/88 là chép sai; «120/80» là ví dụ khác hẳn thì được
-    so_bai = {s for x in re.findall(r"\d+/\d+(?:/\d+)*", nc.get("de") or "") for s in x.split("/")}
+    cap = re.findall(r"(?<!\d)\d+/\d+(?:/\d+)*", noi)              # «142/80» trong bài 142/88 là chép sai; «120/80» là ví dụ khác hẳn thì được
+    so_bai = {s for x in re.findall(r"(?<!\d)\d+/\d+(?:/\d+)*", nc.get("de") or "") for s in x.split("/")}
     if any(x not in _chu_bai(nc) and x not in loi and so_bai & set(x.split("/")) for x in cap):
         raise hoi_thoai._SaiDang("chép sai con số của bài")
     if ket_cham != "dung" and tu_nhan_dung(noi) and not hoi_xac_nhan(nc, loi):

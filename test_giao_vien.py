@@ -3,6 +3,7 @@
 Bắt buộc: câu hỏi / «con không hiểu» không tính là một lần sai; lời giảng không lộ đáp án khi chưa thử đủ, không tự nhận đúng, không lộ luật;
 chuyện nguy hiểm trả lời ngay cả khi L1 chết; đọc to theo id, không nhận chữ từ app; gửi lại cùng `khoa` không gọi L1 hai lần."""
 import json
+import time
 
 import httpx
 import pytest
@@ -700,3 +701,14 @@ def test_script_tam_dung_khi_l1_treo(monkeypatch):
     m.NGHI["lien"] = m.NGHI_SAU
     monkeypatch.setattr(m, "NGHI_TOI_DA", 0)
     assert not m._cho_l1() and m.NGHI["bo"] and m.chay_ca(m.nap(m.GOC / "scripts/ca_giao_vien.txt")[0], 1, {}) == []
+
+
+def test_chu_dai_khong_chay_bac_hai():
+    """Đề bài do người soạn nhập, máy chủ không chặn độ dài: dãy số / chữ liền rất dài phải quét xong ngay (mã cũ: hàng chục giây)."""
+    so, chu = "1" * 60000, "a" * 60000
+    nc = {"loai": "kien_thuc", "loai_bai": "tinh_so", "de": so, "dap_an": ["1"], "sai_so": 0}
+    t = time.perf_counter()
+    assert not GV.meo_sai("Con lấy 10 chia cho 5 rồi nhân 2 xem.", nc)
+    assert not GV.meo_sai(chu, {**nc, "de": ""})
+    assert GV.bo_phien_am(f"{chu} nhé.", "") == f"{chu} nhé."
+    assert time.perf_counter() - t < 5
