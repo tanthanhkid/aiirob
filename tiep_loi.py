@@ -33,6 +33,14 @@ _KHONG_NHAC = re.compile(r"(?<!\w)(?:\w*fuck\w*|(?:bull)?shit\w*|bitch\w*|bastar
                          r"naked|nudes?|nigg\w*|fag\w*|rap(?:e|es|ed|ist)|kill\w*|murder\w*|suicide|die|dead|guns?|bombs?|drugs?|cocaine|heroin|weed|beers?|wines?|vodka|whisk(?:e)?y|alcohol|"
                          r"cigar\w*|vap(?:e|es|ing)|smoking|địt|đụ|đéo|đĩ|lồn|buồi|cặc|cứt|đái|ỉa|vcl|vkl|dcm|đcm|đmm|dkm|clgt|chó đẻ|con mẹ mày|rượu|bia|thuốc lá|ma tuý|ma túy)(?!\w)|@|https?:|www\.|\.com", re.I)
 _SO = re.compile(o_bien._MAU_BIEN["so"] + "$")
+# Giờ con nói, giữ nguyên cách viết của máy nghe: 6:30 · 6.30 · 6h30 · 6 30 · 10 p.m. · six thirty · half past six · quarter to seven · 6 o'clock · 6
+_G = r"(?:2[0-4]|1[0-9]|0?[0-9]|twelve|eleven|ten|nine|eight|seven|six|five|four|three|two|one)"
+_P = (r"(?:(?:oh|o) (?:one|two|three|four|five|six|seven|eight|nine)|(?:twenty|thirty|forty|fifty)(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?|"
+      r"ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)")
+_GIO = re.compile(rf"(?:(?P<kem>(?:an? )?(?:half|quarter|(?:{_P}|five|[1-5]?[0-9])(?: minutes?)?) (?:past|to|after|till) {_G}(?: o'?clock)?)"
+                  rf"|(?P<phut>{_G}(?: ?[:.h] ?| )[0-5][0-9]|{_G} {_P}|[0-9]{{1,2}}h)|(?P<tron>{_G}(?: o'?clock)?))(?P<buoi> ?[ap](?:\.? ?m\b\.?))?(?![\w:]|\.\d)", re.I)
+_CON_SO = re.compile(r"\d|\b(?:half|quarter|past|to|till|or|minutes?|" + "|".join([*o_bien._SO_CHU, *sorted(_SO_LON)]) + r")\b", re.I)
+_DAU_GIO = re.compile(r"(?:(?:um|uh|ah|oh|er|erm|hmm|uhm|well|so|at|about|around|maybe)\b[ ,.…]*)+", re.I)
 
 
 def _tach(s: str) -> list[tuple[str, str]]:
@@ -80,6 +88,28 @@ def _sau_khung(tu: list[str], khung: list[str]) -> int | None:
     return next((i + n for i in range(len(tu) - n + 1) if tu[i:i + n] == khung), None)
 
 
+def _hoi_gio(m: dict) -> bool:
+    """Câu đang hỏi con MẤY GIỜ («I get up at six o'clock») — không phải lượt con hỏi giờ của Rob."""
+    return any("clock" in x.lower() for x in _mau(m)) or "what time" in (m.get("rob_mo") or "").lower() and any(k[-1] == "at" for k in khung_mo(m))
+
+
+def _gio(s: str) -> tuple[str, bool, str]:
+    """`s` mở đầu bằng một giờ → (giờ nguyên chữ con nói, có phút / am / pm không, phần còn lại); không phải thì ("", False, s)."""
+    s = " ".join(s.replace("’", "'").split())
+    d = _DAU_GIO.match(s)
+    s = s[d.end():] if d else s
+    g = _GIO.match(s)
+    if not g:
+        return "", False, s
+    return re.sub(r"^(\d{1,2}) (\d\d)(?!\w)", r"\1:\2", g[0]).strip(), not g["tron"] or bool(g["buoi"]), s[g.end():]
+
+
+def la_gio(loi: str, m: dict) -> str:
+    """Cả lời con chỉ là một giờ có phút / buổi («6:30 am», «half past six») khi câu đang hỏi giờ → giờ đó; "" khi không phải."""
+    g, ro, con = _gio(loi) if _hoi_gio(m) else ("", False, "")
+    return g if ro and not re.search(r"\w", re.sub(r"\bplease\b", "", con, flags=re.I)) else ""
+
+
 def do_dang(loi: str, m: dict) -> list[str] | None:
     """Con nói tới khung mở rồi ngừng («I like», «um I live with my») → các từ của khung; None khi lời con đã có ý."""
     tu = [w for _, w in _tach(loi)]
@@ -107,13 +137,14 @@ def noi_tiep(truoc: str, loi: str) -> str:
     n = next((n for n in range(min(len(wa), len(wb)), 0, -1) if wa[-n:] == wb[:n]), 0)
     b, wb = b[n:], wb[n:]
     xet = wb[1:] if wb[:1] == ["no"] and wa[-1:] == ["have"] else wb           # «I have» … «no brothers»
+    xet = [w for i, w in enumerate(xet) if not (w == "am" and i and (_la_so(xet[i - 1]) or xet[i - 1][0].isdigit() or xet[i - 1] == "o'clock"))]   # «6:30 am»
     xet = xet[:next((i for i, w in enumerate(xet) if w in _CAT), len(xet))]    # «pizza because it's good»: chỉ xét phần trước mệnh đề sau
     if not xet or len(wb) > 10 or any(w in _SANG_CAU for w in xet) or all(w in _CHUC_NANG for w in xet) or xin_giup(loi):
         return ""
     if sum(1 for g, _ in b if not g.isascii()) > 2:
         return ""
-    if n:
-        loi = " ".join(g for g, _ in b)
+    if n:                                                  # cắt trên chữ gốc: «at 6:30» → «6:30», không «6 30»
+        loi = loi[[x for x in _TU.finditer(loi) if ca_tinh.chuan(x.group())][n].start():]
     return f"{truoc.rstrip(' .…,!?')} {loi}"
 
 
@@ -125,6 +156,12 @@ def chi_tiet(loi: str, m: dict) -> str:
     tu = [w for _, w in t]
     if any("so" == b for b in re.findall(r"\{(\w+)\}", m.get("muc_tieu") or "")):
         return _so_chu(t)
+    if _hoi_gio(m):
+        goc = " ".join(loi.replace("’", "'").split())
+        k = next((x for k in khung_mo(m) if k[-1] == "at" and (x := re.search(rf"(?<!\w){re.escape(' '.join(k))}(?!\w)", goc, re.I))), None)
+        g, ro, con = _gio(goc[k.end():] if k else goc)
+        if g and not _CON_SO.search(con) and (ro or not k and not re.search(r"\w", con)):
+            return g
     for k in khung_mo(m):
         i = _sau_khung(tu, k)
         if i is None or k[-1] not in _LAP:
@@ -151,6 +188,8 @@ def tra_loi_ngan(loi: str, m: dict) -> str:
     VÀ câu này nhận trả lời tự do (có khung mở) hoặc từ đó nằm trong câu mẫu / cách nói khác của giáo trình, hoặc là số khi câu hỏi số."""
     if not loi.replace("’", "'").isascii() or _KHONG_NHAC.search(loi):
         return ""
+    if g := la_gio(loi, m):
+        return g
     t = _tach(loi)
     while t and t[0][1] in _DEM:
         t = t[1:]
@@ -164,7 +203,9 @@ def tra_loi_ngan(loi: str, m: dict) -> str:
         if any(len(w) > 2 and w.isdigit() for w in y) or sum(1 for w in y if w.isdigit()) > 2:
             return ""                                     # số điện thoại, năm sinh…
         if any("{so}" in x for x in _mau(m)):             # «6», «six thirty» cho câu hỏi mấy giờ
-            return _so_chu(t) or loi.strip(" .,!?…")      # nguyên chữ con nói: «6:30», không «6 30»
+            if _hoi_gio(m) and any(not _la_so(w) and w != "o'clock" for w in y):
+                return loi.strip(" .,!?…")                # «before seven» không phải «seven»
+            return _so_chu(t) or loi.strip(" .,!?…")
         if all(_la_so(w) for w in y) or any(w[0].isdigit() for w in y[1:]):
             return ""
     co = {w for x in _mau(m) for w in ca_tinh.chuan(o_bien.bo_bien(x)).split()} - _CHUC_NANG
