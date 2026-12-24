@@ -38,7 +38,7 @@ def test_tuan_gio_viet_nam(luc, tu):
     assert bao_cao.tuan_nay(luc)[0] == tu
 
 
-@pytest.mark.parametrize("x,nhan", [((0, 0, 0), None), ((4, 4, 1), "Rất tự tin"), ((4, 4, 2), "Tự tin"), ((3, 4, 1), "Tự tin"), ((6, 10, 9), "Tự tin"), ((1, 4, 3), "Cần luyện thêm")])
+@pytest.mark.parametrize("x,nhan", [((0, 0, 0), None), ((4, 4, 1), "Rất tự tin"), ((4, 4, 2), "Cần luyện thêm"), ((3, 4, 1), "Tự tin"), ((9, 9, 4), "Tự tin"), ((9, 9, 5), "Cần luyện thêm"), ((6, 10, 9), "Cần luyện thêm"), ((1, 4, 3), "Cần luyện thêm")])
 def test_muc_tu_tin(x, nhan):
     assert bao_cao.tu_tin(*x) == nhan
 
@@ -48,7 +48,7 @@ def test_chua_hoc_roi_hoc_that_mot_buoi(ung_dung, aiigrow):
         a = _App(c)
         x = _bc(a).json()
         assert x["tuan"] | {"tu": "", "den": ""} == {"tu": "", "den": "", "soBuoi": 0, "buoi": None, "diem": 0, "diemTong": 0, "soXong": 0, "soMuc": 0,
-                                                     "phut": 0, "buoiThieuPhut": 0, "buoiThieuDiem": 0, "tuTin": None}
+                                                     "phut": 0, "buoiThieuPhut": 0, "buoiThieuDiem": 0, "tuTin": None, "dungLanDau": 0, "cauOn": []}
         assert x["nhanXet"] is None and [b["trangThai"] for b in x["khoa"][0]["buoiCuaKhoa"]] == ["sap-hoc", "chua-mo"]
         for cau in ("Hello Rob", "this is my", "This is my mom.", "This is my father.", "I love my family."):
             r = a.noi(cau).json()
@@ -170,7 +170,7 @@ def test_noi_lech_roi_noi_lai_duoc_van_la_cau_noi_duoc(ung_dung, aiigrow):
         for cau in ("Hello Rob", "this is my", "This is my mom.", "this is my", "This is my father.", "I love my family."):
             a.noi(cau)
         x = _bc(a).json()
-        assert (x["tuan"]["soXong"], x["tuan"]["soMuc"], x["tuan"]["tuTin"]) == (4, 4, "Tự tin")
+        assert (x["tuan"]["soXong"], x["tuan"]["soMuc"], x["tuan"]["tuTin"]) == (4, 4, "Cần luyện thêm")      # 2/4 câu phải nói lại (#324)
         assert x["nhanXet"]["canRen"] == ["This is my mom.", "This is my dad."]
 
 
@@ -308,3 +308,111 @@ def test_khoa_khong_phai_bai_noi_khong_bi_chia_buoi(ung_dung, monkeypatch):
         assert len(bao_cao.buoi_luyen("EN-BE", td)) == 1
         monkeypatch.setattr(bao_cao.hoc_app, "loai_cua", lambda sp: "kien_thuc")
         assert bao_cao.buoi_luyen("EN-BE", td) == [] == bao_cao.buoi_luyen("KHONG-CO", td)
+
+
+# ---------------------------------------------------------------- #324: đúng ngay lần đầu, câu nên ôn, thời gian luyện
+
+def _td_9(sai, nghi=0, **k):
+    """Tiến độ một bài nói 9 câu (3 buổi) đã xong: câu thứ i sai `sai.get(i, 0)` lần rồi mới đúng, mỗi lượt cách nhau 20 giây; `nghi` = giây nghỉ thêm
+    trước câu thứ hai."""
+    luc, luot = dt.datetime(2026, 12, 22, 8, 0, 0), []
+    for i in range(9):
+        for nhan in ["sai"] * sai.get(i, 0) + ["dung"]:
+            luc += dt.timedelta(seconds=20 + (nghi if i == 1 and nhan == "dung" else 0))
+            luot.append(_luot(f"c{i}", str(luc)))
+            luot[-1]["nhan"] = nhan
+    return {"ban": 1, "xong": True, "luot": luot, **k}
+
+
+def _tuan_9(monkeypatch, td):
+    """Báo cáo tuần của con chỉ học khoá 9 câu đó."""
+    import trang_phu_huynh as tph
+    gt = {"nut": [{"id": f"c{i}", "muc_tieu": f"Câu {i}."} for i in range(9)]}
+    sp = {"ma": "EN-9", "ten": "Chín câu", "ban": 1, "giaotrinh": gt}
+    monkeypatch.setattr(tph, "tien_do_con", lambda con: {"ds": [{"ma": "EN-9", "da_hoc": True}], "chon": None})
+    for ten, f in {"doc_dang_hoc": lambda hv: [], "doc_sp": lambda ma: sp, "doc_ban": lambda ma, ban: sp, "doc_td": lambda hv, ma: td}.items():
+        monkeypatch.setattr(kho, ten, f)
+    return bao_cao.bao_cao({"id": "na", "ten": "Na"}, T4)["tuan"]
+
+
+def test_dung_ngay_ca_9_cau(ung_dung, monkeypatch):
+    t = _tuan_9(monkeypatch, _td_9({}))
+    assert (t["soMuc"], t["soXong"], t["dungLanDau"], t["cauOn"], t["tuTin"]) == (9, 9, 9, [], "Rất tự tin")
+
+
+def test_sai_4_trong_9_cau_xep_sai_nhieu_dung_dau(ung_dung, monkeypatch):
+    t = _tuan_9(monkeypatch, _td_9({1: 1, 3: 6, 5: 3, 8: 4}))
+    assert (t["dungLanDau"], t["tuTin"]) == (5, "Tự tin")
+    assert t["cauOn"] == [{"cau": f"Câu {i}.", "noiLai": n, "ma": "EN-9", "id": f"c{i}"} for i, n in ((3, 6), (8, 4), (5, 3), (1, 1))]
+
+
+def test_cau_nao_cung_sai_3_lan(ung_dung, monkeypatch):
+    t = _tuan_9(monkeypatch, _td_9({i: 3 for i in range(9)}))
+    assert (t["soXong"], t["dungLanDau"], len(t["cauOn"]), t["tuTin"]) == (9, 0, 5, "Cần luyện thêm")
+
+
+def test_nghi_mot_gio_khong_cong_vao_thoi_gian(ung_dung, monkeypatch):
+    # 3 buổi 4 + 4 + 1 câu: buổi 1 và 2 mỗi buổi 60 giây; buổi 3 chỉ một lượt ⇒ không đo được
+    t = _tuan_9(monkeypatch, _td_9({}))
+    assert (t["phut"], t["buoiThieuPhut"]) == (2, 1)
+    assert _tuan_9(monkeypatch, _td_9({}, nghi=3600))["phut"] == 2
+    gt = {"nut": [{"id": f"c{i}"} for i in range(9)]}
+    assert [bao_cao.mot_buoi_luyen(gt, _td_9({}, nghi=n), 1, 0, 0)["giay"] for n in (0, 280, 281, 3600)] == [60, 340, 40, 40]
+
+
+def test_tong_ket_cu_khong_ghi_tung_cau_thi_khong_doan(ung_dung):
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        _ghi(a.id, "EN-BE", _tk(1, "2026-12-22 08:00:00"))
+        t = bao_cao.bao_cao(kho.doc_hv(a.id), T4)["tuan"]
+        assert (t["soMuc"], t["dungLanDau"], t["cauOn"]) == (4, None, [])
+
+
+def _mot_luot(a, sai, bo_qua=()):
+    """Đi hết MỘT lượt buổi (dừng ở `xongBuoi`): câu mới trong `sai` nói lệch chừng đó lần; trong `bo_qua` thì bỏ qua sau 2 lần lệch."""
+    u, tong = f"/api/m/con/{a.id}/hoc", 0
+    gui = lambda **k: a.c.post(f"{u}/tra-loi", json=k, headers=_h(a.tok)).json()  # noqa: E731
+    for _ in range(40):
+        b = a.c.get(u, headers=_h(a.tok)).json()["buoc"]
+        moi, cau = b["vai"] == "moi", b["mauCauGoc"]
+        for _ in range((2 if cau in bo_qua else sai.get(cau, 0)) if moi else 0):
+            gui(nodeId=b["nodeId"], traLoi="xyz")
+        r = gui(nodeId=b["nodeId"], **({"boQua": True} if moi and cau in bo_qua else {"traLoi": b["mauCau"]}))
+        tong += r["diemThuong"]["cong"]
+        if r["xongBuoi"]:
+            return r, tong
+    raise AssertionError("không xong buổi")
+
+
+def test_luyen_that_sai_roi_dung(ung_dung, aiigrow):
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        _mot_luot(a, {"This is my mom.": 3, "This is my dad.": 1})
+        t = _bc(a).json()["tuan"]
+        assert (t["soBuoi"], t["soXong"], t["dungLanDau"], t["tuTin"]) == (1, 4, 2, "Cần luyện thêm")
+        assert [(x["cau"], x["noiLai"], x["ma"], x["id"]) for x in t["cauOn"]] == [("This is my mom.", 3, "EN-BE", "b1-2"), ("This is my dad.", 1, "EN-BE", "b1-3")]
+
+
+def test_bo_qua_mot_cau_roi_hoc_lai_buoi(ung_dung, aiigrow):
+    """Buổi có câu bỏ qua: con vẫn xong buổi (điểm đã cộng) nhưng vị trí đứng lại, lần sau học lại cả buổi ⇒ báo cáo tính cả hai lần, không lẫn số."""
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        _, diem1 = _mot_luot(a, {}, bo_qua=("This is my mom.",))
+        t = _bc(a).json()["tuan"]
+        assert (t["soBuoi"], t["soXong"], t["soMuc"], t["dungLanDau"], t["diem"]) == (1, 3, 4, 3, diem1) and t["diem"] == t["diemTong"]
+        assert [(x["id"], x["noiLai"]) for x in t["cauOn"]] == [("b1-2", 2)]
+        assert _bc(a).json()["khoa"][0]["buoiCuaKhoa"][0]["trangThai"] == "sap-hoc"
+        _, diem2 = _mot_luot(a, {})
+        t = _bc(a).json()["tuan"]
+        assert (t["soBuoi"], t["soXong"], t["soMuc"], t["dungLanDau"], t["diem"]) == (2, 7, 8, 7, diem1 + diem2) and t["diem"] == t["diemTong"]
+        assert t["cauOn"] == []                                                       # lần gần nhất đã nói đúng ngay
+
+
+def test_hoc_lai_khoa_khong_lan_luot_lan_truoc(ung_dung, aiigrow):
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        _mot_luot(a, {})
+        c.post(f"/api/m/con/{a.id}/hoc/tra-loi", json={"hocLai": True}, headers=_h(a.tok))
+        _mot_luot(a, {}, bo_qua=("This is my mom.",))
+        t = _bc(a).json()["tuan"]
+        assert (t["soBuoi"], t["soXong"], t["dungLanDau"], [x["id"] for x in t["cauOn"]]) == (2, 7, 7, ["b1-2"])
