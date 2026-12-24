@@ -179,9 +179,7 @@ def _xh(sp: dict) -> tuple[dict, bool]:
 def _buoi_noi(con: dict, sp: dict, gt: dict, ban: int, td: dict) -> dict:
     """Buổi đang dở trong app (dựng mới khi chưa có, khi tiến độ đã đổi bên ChatGPT, hoặc khác bản)."""
     import mcp_hoc
-    b = td.get("buoi_dang")
-    if (isinstance(b, dict) and b.get("app") and (b.get("ban") or 0) == (ban or 0) and b.get("nut_i") == td.get("nut_i", 0)
-            and isinstance(b.get("gt"), dict) and b["gt"].get("nut") and 0 <= int(b.get("i") or 0) < len(b["gt"]["nut"])):
+    if b := khuon_buoi.buoi_dang_do(td, ban):
         return b
     i0, _ = mcp_hoc._vi_tri(td, ban, len(gt["nut"]))
     xh, tre = _xh(sp)
@@ -267,9 +265,11 @@ def _buoc_noi(b: dict, ten_khoa: str = "", ma_khoa: str = "", ten: str = "") -> 
 
 @kho.khoa_theo_con
 def _ghi_noi(hv: str, ma: str, ban: int, luot: dict | None, nut_i: int, xong: bool, b: dict | None, leitner: bool = True,
-             diem: tuple[int, int, bool] | None = None):
+             diem: tuple[int, int, bool] | None = None, het_buoi: dict | None = None):
     """MỘT lần đọc–ghi: nối lượt (+ Leitner như `ghi_loat`, trừ `leitner=False`), vị trí, buổi đang dở (None = bỏ), điểm của buổi luyện:
-    `diem` = (buổi, điểm vừa cộng, đang ở bước đầu buổi). Chỉ mở sổ ở bước đầu — buổi đang dở từ trước #307 không có số đủ thì để trống."""
+    `diem` = (buổi, điểm vừa cộng, đang ở bước đầu buổi). Chỉ mở sổ ở bước đầu — buổi đang dở từ trước #307 không có số đủ thì để trống.
+    `het_buoi` = giáo trình gốc khi vừa hết buổi. Buổi còn câu bỏ qua thì vị trí không sang buổi sau (con học lại cả buổi) nên báo cáo không suy ra
+    được từ vị trí ⇒ cất tổng kết vào `luyen_xong`, lần học lại đếm lượt và điểm từ đầu (#324)."""
     d = kho.doc_td(hv, ma)
     if d.get("ban") != ban:
         d["ban"], d["xong"], d["nut_i"] = ban, False, 0
@@ -285,6 +285,14 @@ def _ghi_noi(hv: str, ma: str, ban: int, luot: dict | None, nut_i: int, xong: bo
             dl[k] = int(dl.get(k) or 0) + cong
             d["diem_luyen"] = dict(list(dl.items())[-60:])
     d["nut_i"], d["xong"], d["sua_luc"] = nut_i, xong, kho.bay_gio()
+    if het_buoi and diem:
+        import bao_cao
+        lan, so = int(d.get("lan_hoc") or 0), diem[0]
+        k = bao_cao.khoa_diem(ban, lan, so)
+        if not xong and nut_i < khuon_buoi.chia_buoi(het_buoi)[so - 1][1]:
+            d["luyen_xong"] = ((d.get("luyen_xong") or []) + [bao_cao.mot_buoi_luyen(het_buoi, d, ban, lan, so - 1, kho.bay_gio())])[-60:]
+            d["luyen_tu"] = dict([*{**(d.get("luyen_tu") or {}), k: len(d["luot"])}.items()][-60:])
+            d["diem_luyen"] = {**(d.get("diem_luyen") or {}), k: 0}
     if b is None:
         d.pop("buoi_dang", None)
     else:
@@ -337,7 +345,7 @@ def _tra_loi_noi(con, sp, gt, ban, b_td, node_id: str, tra_loi: str, bo_qua: boo
     luot = None
     if x.get("_id_goc") and not bo_qua:          # nút tổng hợp (chao, tu-moi, tong-ket) không ghi lượt — như save_progress
         luot = {"luc": kho.bay_gio(), "nut": khuon_buoi.id_ghi(x), "nguoi": tra_loi[:300], "nhan": c["ket_qua"], "ban": ban,
-                "cach": cach, "giong": c["diem"], **({"on_tap": True} if x.get("_vai") != "moi" else {})}
+                "cach": cach, "giong": c["diem"], "buoi": gb["buoi"]["so"], **({"on_tap": True} if x.get("_vai") != "moi" else {})}
     diem = 0
     if dung or bo_qua:
         if dung:
@@ -354,7 +362,7 @@ def _tra_loi_noi(con, sp, gt, ban, b_td, node_id: str, tra_loi: str, bo_qua: boo
     if het_buoi:
         diem += DIEM_XONG_BUOI
     _ghi_noi(hv, ma, ban, luot, min(nut_i, len(gt["nut"])), xong, None if het_buoi else b, leitner,
-             (gb["buoi"]["so"], diem, i == 0 and goc == gb["buoi"].get("tu")))
+             (gb["buoi"]["so"], diem, i == 0 and goc == gb["buoi"].get("tu")), gt if het_buoi else None)
     if x.get("giai_doan") == "S6" and (dung or bo_qua):
         import hoi_thoai
         hoi_thoai.xoa(hv, ma)                    # xong phần trò chuyện ⇒ không giữ lời con nói

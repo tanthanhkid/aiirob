@@ -816,6 +816,7 @@ def hoc_lai_tu_dau(hv: str, ma: str) -> dict:
     if (luyen := bao_cao.buoi_luyen(ma, d)):             # #307: buổi luyện đã xong suy từ vị trí học — chốt lại trước khi vị trí về đầu
         d["luyen_xong"] = ((d.get("luyen_xong") or []) + luyen)[-60:]
     d["nut_i"], d["xong"], d["sua_luc"] = 0, False, bay_gio()
+    d["luot_tu"] = len(d["luot"])                        # #324: lượt trước mốc này thuộc lần học khoá trước
     d["lan_hoc"] = int(d.get("lan_hoc") or 0) + 1      # #249: mốc lượt học khoá (tổng kết «Xong cả khoá» chỉ cộng lượt này)
     d.pop("buoi_dang", None)
     if d.get("kt"):
