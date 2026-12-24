@@ -47,7 +47,7 @@ function Form({ c, mau }: { c: Con; mau: string }) {
             );
           })}
         </View>
-        <ONhap nhan="Tên hiển thị của con" value={ten} onChangeText={(t) => { setTen(t); setLoi(null); }} maxLength={60} onSubmitEditing={luu} />
+        <ONhap nhan="Tên hiển thị của con" ic="but" value={ten} onChangeText={(t) => { setTen(t); setLoi(null); }} maxLength={60} onSubmitEditing={luu} />
         {gon ? <Chu co={14} mau={M.chu3}>Tên thân mật giúp Rob gọi con thân thiện trong từng buổi học.</Chu> : <BaoLoi loi="Cần nhập tên con." />}
         <BaoLoi loi={loi} matMang={matMang} />
       </Man>

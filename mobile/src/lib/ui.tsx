@@ -297,11 +297,15 @@ export function Nut({
   );
 }
 
-export function ONhap({ nhan, ...p }: TextInputProps & { nhan: string }) {
+export function ONhap({ nhan, ic, ...p }: TextInputProps & { nhan: string; /** Biểu tượng trang trí bên phải trong ô (#284: bút = sửa được); chạm vào vẫn là chạm ô. */ ic?: TenIcon }) {
   return (
     <View style={{ gap: 8 }}>
       <Chu kieu="m" co={14} mau={M.chu2}>{nhan}</Chu>
-      <TextInput placeholderTextColor={M.chu3} style={s.o} accessibilityLabel={nhan} {...p} />
+      <View style={{ justifyContent: "center" }}>
+        <TextInput placeholderTextColor={M.chu3} style={[s.o, ic && { paddingRight: 48 }]} accessibilityLabel={nhan} {...p} />
+        {ic ? <View style={{ position: "absolute", right: 16, pointerEvents: "none" }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Icon ten={ic} mau={M.chu2} co={20} /></View> : null}
+      </View>
     </View>
   );
 }

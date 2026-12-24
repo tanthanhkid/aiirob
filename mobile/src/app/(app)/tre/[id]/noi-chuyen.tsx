@@ -94,6 +94,7 @@ export default function NoiChuyenRob() {
   const xong = pha === "xong" || st.xongKhoa;
   // hết mục tiêu (dang = null) ⇒ Rob đang đọc lời kết buổi: không cho gõ / nói thêm (lượt lạc sẽ mở luôn buổi sau ở máy chủ)
   const hetBuoi = xong || !st.dang;
+  const tenBuoi = `Buổi ${st.buoi.so}/${st.buoi.tong}${st.buoi.chuDe ? ` · ${st.buoi.chuDe}` : ""}`;
   const dang = st.mucTieu.find((m) => m.id === st.dang) ?? null;
   const daXong = st.mucTieu.filter((m) => m.xong).length;
   const ketThuc = () => { lapLai.current = null; nc.dung(); setHoiDung(true); };
@@ -162,7 +163,7 @@ export default function NoiChuyenRob() {
         </View>
       }>
         {dau}
-        <Chu co={14} mau={M.chu3}>Buổi {st.buoi.so}/{st.buoi.tong}</Chu>
+        <Chu co={14} mau={M.chu3}>{tenBuoi}</Chu>
         <The style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <Rob ten="chao" co={nho ? 64 : 80} />
           <View style={{ flex: 1, gap: 4 }}>
@@ -292,7 +293,7 @@ export default function NoiChuyenRob() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}>
       <Man day={day} cuonRef={cuon}>
         {dau}
-        <Chu co={14} mau={M.chu3}>Buổi {st.buoi.so}/{st.buoi.tong} · {daXong}/{st.mucTieu.length} mục tiêu</Chu>
+        <Chu co={14} mau={M.chu3}>{tenBuoi} · {daXong}/{st.mucTieu.length} mục tiêu</Chu>
         <View style={{ gap: 8 }} accessibilityRole="list">
           {hang.map((h, j) => (
             <View key={j} style={{ flexDirection: "row", gap: 8 }}>
@@ -329,7 +330,7 @@ export default function NoiChuyenRob() {
         </View>
         {khongRo && !banMuc ? <Chu co={14} mau={M.chu2} style={{ textAlign: "center" }}>Mẹo: tắt TV, cầm máy gần miệng hơn</Chu> : null}
         {banMuc && !hetBuoi ? (
-          <The style={{ gap: 8, borderWidth: 1.5, borderColor: M.chinh }}>
+          <The style={{ gap: 8, paddingVertical: 16, borderWidth: 1.5, borderColor: M.chinh }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Icon ten="sach" mau={M.chinhDam} co={16} />
               <Chu kieu="sb" co={14} mau={M.chinhDam} style={{ flex: 1 }}>Câu mẫu · {nhanMuc(banMuc, st.mucTieu.indexOf(banMuc))}</Chu>
@@ -342,7 +343,7 @@ export default function NoiChuyenRob() {
           </The>
         ) : null}
         {goiY && dang && !hetBuoi && !banMuc ? (
-          <The style={{ gap: 8, borderWidth: 1.5, borderColor: M.chinhSang }}>
+          <The style={{ gap: 8, paddingVertical: 16, borderWidth: 1.5, borderColor: M.chinhSang }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Icon ten="lap_lanh" mau={M.chinhDam} co={16} />
               <Chu kieu="sb" co={14} mau={M.chinhDam}>Rob gợi ý · con có thể nói</Chu>
@@ -350,7 +351,8 @@ export default function NoiChuyenRob() {
             <Chu kieu="b" co={20}>{dang.cau}</Chu>
             {dang.goiY ? <Chu co={14} mau={M.chu2}>{dang.goiY}</Chu> : null}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {coGiong && pha !== "gui" ? <NutVien ic="loa" chu="Rob nói lại" bam={() => { setGoiY(false); void nc.batDau(); }} /> : null}
+              {coGiong ? <NutVien ic="loa" chu="Nghe mẫu" tat={pha === "gui"} bam={() => nc.ngheMau(dang.id)} /> : null}
+              {coGiong && pha !== "gui" ? <NutVien ic="lap" chu="Rob nói lại" bam={() => { setGoiY(false); void nc.batDau(); }} /> : null}
               <NutVien chu="Ẩn gợi ý" bam={() => setGoiY(false)} />
             </View>
           </The>

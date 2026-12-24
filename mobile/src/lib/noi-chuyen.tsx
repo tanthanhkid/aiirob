@@ -17,7 +17,7 @@ export type MucTieu = { id: string; cau: string; goiY: string | null; tinhHuong:
 export type DoanRob = { chu: string; thieu: boolean };
 export type RobNoi = { id: string; chu: string; nghia: string; doan?: DoanRob[] };
 export type NoiChuyen = {
-  xongKhoa: boolean; buoi: { so: number; tong: number }; mucTieu: MucTieu[]; dang: string | null; robNoi: RobNoi | null;
+  xongKhoa: boolean; buoi: { so: number; tong: number; /** tên chủ đề (#257); máy chủ cũ chưa gửi */ chuDe?: string }; mucTieu: MucTieu[]; dang: string | null; robNoi: RobNoi | null;
   diemBuoi: number; luotHoi: { con: number; tran: number }; hoiRob: boolean; ngonNgu?: string;
 };
 export type KetLuot = "dung" | "gan_dung" | "chua_ro" | "hoi_rob" | "het_luot_hoi" | "rob_loi" | "lech" | "nghe_lai_vi" | "bo_qua";
@@ -386,11 +386,13 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     return () => clearInterval(h);
   }, [tamDung]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** «Nghe mẫu» khi Rob lỗi (#248): Rob đọc câu mẫu của mục tiêu đang làm rồi mở micro để bé nói theo (vẫn chấm, vẫn +10). */
+  /** «Nghe mẫu» (thẻ Rob lỗi #248, thẻ gợi ý #257): Rob đọc câu mẫu của mục tiêu đang làm rồi mở micro để bé nói theo (vẫn chấm, vẫn +10). */
   const ngheMau = async (mucId: string) => {
-    await dung();
+    const p = dung(), t = the.current;                // chốt lượt NGAY: bấm hai lần liền thì lần trước tự bỏ, không đọc chồng hai lượt
+    await p;
+    if (t !== the.current) return;
     dungDoc();
-    await robNoi({ id: `mau:${mucId}`, chu: "", nghia: "" }, the.current);
+    await robNoi({ id: `mau:${mucId}`, chu: "", nghia: "" }, t);
   };
 
   /** «Bỏ qua câu này» khi Rob lỗi (#248): không điểm, sang câu kế. Máy chủ chỉ cho khi Rob đã lỗi ở câu này. */
