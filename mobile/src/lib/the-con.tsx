@@ -8,8 +8,8 @@ import { Avt, M } from "@/lib/ui";
 const MAU = [M.chinh, M.coral, M.teal, M.troi, M.vang, M.chinhSang];
 export const mauCon = (i: number) => MAU[i % MAU.length];
 
-/** Vào học đúng khoá học gần nhất (`hien`) — cùng khoá ở mọi thẻ của con. */
-export const vaoHoc = (c: Con) => router.push(c.hien ? `/tre/${c.id}/hoc?khoa=${encodeURIComponent(c.hien.ma)}` : `/tre/${c.id}/khoa`);
+/** Vào học khoá `ma`; không truyền thì khoá học gần nhất (`hien`). */
+export const vaoHoc = (c: Con, ma = c.hien?.ma) => router.push(ma ? `/tre/${c.id}/hoc?khoa=${encodeURIComponent(ma)}` : `/tre/${c.id}/khoa`);
 /** Con chưa chọn khoá: có khoá được cấp thì mở màn Khóa của con, chưa có khoá nào thì tới chỗ nhập mã lớp ở hồ sơ con. */
 export const chonKhoa = (c: Con) => router.push(c.khoa.length ? `/tre/${c.id}/khoa` : `/tre/${c.id}`);
 
