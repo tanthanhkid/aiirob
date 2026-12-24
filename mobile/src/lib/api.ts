@@ -223,10 +223,16 @@ export type BaoCao = {
   /** `buoiCuaKhoa` null = khoá không chia buổi nói chuyện ⇒ chỉ hiện «Buổi x/y». */
   khoa: (Khoa & { buoiCuaKhoa: { so: number; chuDe: string; trangThai: "xong" | "sap-hoc" | "chua-mo"; diem: number | null }[] | null })[];
 };
+/** #334 tổng kết buổi luyện từng câu (cùng số với báo cáo tuần). `buoiSau.so` = `buoi` khi còn câu bỏ qua (học lại buổi đó); null khi xong khoá. */
+export type TomBuoi = {
+  buoi: number; chuDe: string; buoiSau: BuoiSau | null; diem: number | null; soXong: number; soMuc: number; dungLanDau: number;
+  cauOn: { cau: string; noiLai: number }[]; phut: number | null;
+};
 export type KetQua = {
   dung: boolean; diem: number; ganDung: boolean; goiY: string | null; moiNoiLai: string | null; khen: string | null;
   giaiThich: string | null; xongBuoi: boolean; xongKhoa: boolean; ket: string | null; boQuaDuoc: boolean;
   diemThuong: { cong: number; tong: number; khoa?: number }; nutKe: Buoc | null; khoa: KhoaHoc | null;
+  /** #334 chỉ ở câu cuối buổi luyện từng câu. Máy chủ cũ không trả ⇒ giữ nút «Sang phần tiếp». */ tomBuoi?: TomBuoi | null;
 };
 /** Một lượt Rob giảng bài khi học rảnh tay (giao_vien.py, #318). `cham` = con nói đúng đáp án rồi ⇒ gửi `tra-loi` như thường. */
 export type LuotGiang = { ket: "cham" } | { ket: "giang"; tin: { id: string; noiDung: string }; /** "rob" = Rob vừa hỏi một câu nhỏ */ cho: "bai" | "rob"; loai: string };

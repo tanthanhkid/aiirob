@@ -295,3 +295,81 @@ def test_khoa_kien_thuc_di_het_bang_dinh_dang_cua_app(ung_dung):
             b = r["nutKe"]
         assert r["xongKhoa"] is True and c.get(u, headers=_h(tok)).json()["xongKhoa"] is True
     assert {"sap_xep", "ghep_cap", "trac_nghiem", "tinh_so"} <= loai
+
+
+# ---------------------------------------------------------------- #334: màn «Xong buổi» của luyện từng câu
+
+def _khoa_hai_buoi(c):
+    nut = [{"id": f"p{i}", "bot": f"Nói câu {i}.", "muc_tieu": f"Sentence number {i}.", "chap_nhan": [], "loi_thuong_gap": [],
+            "chu_de": "Chào bạn mới" if i < 4 else "Gia đình của con"} for i in range(6)]
+    kho.ghi_sp({"ma": "EN-HAIB", "ten": "Hai buổi", "master_prompt": "Bé.", "giaotrinh": {"ten": "Hai buổi", "nut": nut}})
+    kho.xuat_ban("EN-HAIB")
+    tok = _dk(c)["token"]
+    return tok, _con(c, tok, ma="EN-HAIB")
+
+
+def _het_buoi(c, tok, id_, sai=None, bo_qua=()):
+    """Luyện tới khi xong buổi → (kết quả câu cuối, tổng điểm đã cộng)."""
+    u, tong = f"/api/m/con/{id_}/hoc", 0
+    gui = lambda **k: c.post(f"{u}/tra-loi", json=k, headers=_h(tok)).json()  # noqa: E731
+    b = c.get(u, headers=_h(tok)).json()["buoc"]
+    for _ in range(40):
+        bo = b["nodeId"] in bo_qua
+        for _ in range(2 if bo else (sai or {}).get(b["nodeId"], 0)):
+            assert gui(nodeId=b["nodeId"], traLoi="asdf")["tomBuoi"] is None
+        r = gui(nodeId=b["nodeId"], **({"boQua": True} if bo else {"traLoi": b["mauCau"]}))
+        tong += r["diemThuong"]["cong"]
+        if r["xongBuoi"]:
+            return r, tong
+        assert r["tomBuoi"] is None
+        b = r["nutKe"]
+    raise AssertionError("không xong buổi")
+
+
+def test_tom_buoi_khop_bao_cao_va_diem_that(ung_dung):
+    with _tc(ung_dung) as c:
+        tok, id_ = _khoa_hai_buoi(c)
+        r, tong = _het_buoi(c, tok, id_, {"p0": 1, "p2": 3, "p3": 2})
+        t = r["tomBuoi"]
+        bc = c.get(f"/api/m/con/{id_}/bao-cao", headers=_h(tok)).json()["tuan"]
+        assert (t["buoi"], t["chuDe"], t["buoiSau"]) == (1, "Chào bạn mới", {"so": 2, "chuDe": "Gia đình của con"})
+        assert t["diem"] == tong == bc["diem"] == r["diemThuong"]["tong"] and t["phut"] is None
+        assert (t["soXong"], t["soMuc"], t["dungLanDau"]) == (4, 4, 1) == (bc["soXong"], bc["soMuc"], bc["dungLanDau"])
+        assert t["cauOn"] == [{"cau": "Sentence number 2.", "noiLai": 3}, {"cau": "Sentence number 3.", "noiLai": 2}]
+        assert r["nutKe"]["buoi"]["so"] == 2 and r["xongKhoa"] is False
+        # gửi lại câu cuối (app đóng giữa chừng): không cộng điểm lần hai, buổi 2 còn nguyên
+        assert c.post(f"/api/m/con/{id_}/hoc/tra-loi", json={"nodeId": "tong-ket", "traLoi": "Goodbye!"}, headers=_h(tok)).status_code == 409
+        j = c.get(f"/api/m/con/{id_}/hoc", headers=_h(tok)).json()
+        assert j["diemThuong"] == tong and j["buoc"]["buoi"]["so"] == 2 and j["buoc"]["viTri"] == 0
+        r, tong2 = _het_buoi(c, tok, id_)
+        t = r["tomBuoi"]
+        assert r["xongKhoa"] is True and t["buoiSau"] is None and t["cauOn"] == [] and (t["dungLanDau"], t["soMuc"], t["diem"]) == (2, 2, tong2)
+
+
+def test_tom_buoi_co_cau_bo_qua_thi_hoc_lai_buoi_do(ung_dung):
+    with _tc(ung_dung) as c:
+        tok, id_ = _khoa_hai_buoi(c)
+        r, tong = _het_buoi(c, tok, id_, bo_qua=("p1",))
+        t = r["tomBuoi"]
+        assert (t["soXong"], t["dungLanDau"], t["diem"], t["buoiSau"]["so"], r["nutKe"]["buoi"]["so"]) == (3, 3, tong, 1, 1)
+        assert t["cauOn"] == [{"cau": "Sentence number 1.", "noiLai": 2}]
+        r, tong = _het_buoi(c, tok, id_)
+        assert (r["tomBuoi"]["soXong"], r["tomBuoi"]["dungLanDau"], r["tomBuoi"]["diem"], r["tomBuoi"]["buoiSau"]["so"]) == (4, 4, tong, 2)
+        # bỏ qua hết câu mới vẫn ra tổng kết
+        _het_buoi(c, tok, id_, bo_qua=("p4", "p5"))
+        assert c.get(f"/api/m/con/{id_}/bao-cao", headers=_h(tok)).json()["tuan"]["soBuoi"] == 3
+
+
+def test_tom_buoi_phut_theo_gio_luot(ung_dung, monkeypatch):
+    import datetime as dt
+    gio = [dt.datetime(2026, 12, 23, 8, 0, 0)]
+
+    def bay_gio():
+        gio[0] += dt.timedelta(seconds=10)
+        return str(gio[0])
+    with _tc(ung_dung) as c:
+        tok, id_ = _khoa_hai_buoi(c)
+        monkeypatch.setattr(kho, "bay_gio", bay_gio)
+        r, _ = _het_buoi(c, tok, id_)
+        phut = r["tomBuoi"]["phut"]
+        assert phut and phut == max(1, round(__import__("bao_cao").buoi_luyen("EN-HAIB", kho.doc_td(id_, "EN-HAIB"))[0]["giay"] / 60))

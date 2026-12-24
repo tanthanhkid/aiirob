@@ -42,6 +42,10 @@ Lỗi: `chua_chon_khoa` 409, `lech_buoc` 409 (app đang ở bước cũ), `chua_
 Định dạng `traLoi` kiến thức (theo `cham_kt.cham`): trắc nghiệm = id hoặc `[id]`; tính số/điền chữ = chuỗi; xếp thứ tự = `[id…]`;
 ghép cặp = `{idTrái: idPhải}`.
 
+**Xong buổi luyện từng câu (#334):** câu cuối buổi, `tra-loi` trả thêm `tomBuoi {buoi, chuDe, buoiSau:{so,chuDe}|null, diem|null, soXong, soMuc, dungLanDau, cauOn:[{cau,noiLai}] (≤ 2), phut|null}`,
+dựng bằng `bao_cao.mot_buoi_luyen` nên khớp báo cáo tuần. App: nút «Xem kết quả buổi» → `lib/xong-luyen.tsx` (mảnh chung với màn Xong buổi nói chuyện ở `lib/xong-buoi-manh.tsx`).
+Buổi còn câu bỏ qua: `buoiSau.so` là chính buổi đó (học lại cả buổi). Xong khoá: vẫn màn «Xong khoá!» cũ. Không có `tomBuoi` (máy chủ cũ) ⇒ nút «Sang phần tiếp».
+
 ## Trò chuyện AI ở «Giao tiếp tự do» (S6) và khoá gói — `hoi_thoai.py` (#235, chỉ Premium)
 
 `buoc.hoiThoai` = `{tin:[{id, vai, noiDung, nghia?, bang?, dat?, sua?, gopY?}], dat, canDat, conLuot, xongDuoc, boQuaDuoc, canBatDau, toiDaChu}`; `null` khi
