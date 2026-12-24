@@ -145,10 +145,11 @@ Mọi nhánh không phải `dung` vẫn học tiếp được bằng câu mẫu.
 **Rob tiếp lời con #244** (`tiep_loi.py`, hàm thuần, chỉ câu tiếng Anh, KHÔNG gọi L1). *Khung mở* = câu trong `chap_nhan` / `muc_tieu` dừng ở chỗ còn thiếu ý
 («I like», «My favorite drink is»): giáo trình nhận mọi thứ con nói tiếp.
 - **Nhắc lại**: con nói đúng theo khung mở hoặc ô `{so}` ⇒ Rob mở lời bằng điều con vừa kể: «Fried chicken! Yummy! …» («my mom» → «Your mom»). Chỉ khi rút ra được cụm ≤ 5 từ, không số dài,
-  không có lời nghi ngại (`giao_vien.nghi_nguy`). **Chỉ hiện trên màn**: `tin.doc` (chữ gửi TTS) không có phần này, vì đọc chữ tự do của con là mỗi lượt một lần sinh giọng mới.
+  không có lời nghi ngại (`giao_vien.nghi_nguy`), lời tục / chất cấm, email hay nhiều số (`tiep_loi._KHONG_NHAC`). **Chỉ hiện trên màn**: `tin.doc` (chữ gửi TTS) không có phần này, vì đọc chữ tự do của con là mỗi lượt một lần sinh giọng mới.
 - **`ngan`**: đáp cụt mà có nghĩa («Pizza», «mom») ⇒ «Pizza! Can you say the whole sentence? Start with: I like…». Không điểm, không tính sai. Lần thứ hai ở cùng câu ⇒ câu `gan_dung` soạn sẵn.
   Lời ≥ 2 từ từ giọng nói vẫn qua bước nghe lại tiếng Việt trước. Rob vừa giảng (L1) thì lời ngắn vẫn là đáp lại Rob như #318.
-- **`do_dang`**: con mới nói «I like» rồi ngừng ⇒ chưa đạt, «Go on, I'm listening! I like…». Lượt kế nối tiếp («pizza») được ghép lại và chấm cả câu; `beNoi` = câu đã ghép.
+- **`do_dang`**: con mới nói «I like» rồi ngừng ⇒ chưa đạt, «Go on, I'm listening! I like…». Lượt kế nối tiếp («pizza», «playing football with my friends») được ghép lại và chấm cả câu, không qua bước nghe lại tiếng Việt; `beNoi` = câu đã ghép, chữ lặp ở chỗ nối thì bỏ. Câu hỏi, lời chào, câu khác thì không ghép (`tiep_loi.noi_tiep`). Ghép ra lời nguy hiểm ⇒ chỉ tới người lớn.
+- Có lượt `ngan` / `do_dang` trong buổi thì nhận xét không ghi «ngay lần đầu» (vẫn không tính sai).
 - **Con bí khi L1 tắt / hết lượt hỏi** («con không biết», «I don't know») ⇒ gợi ý soạn sẵn (`rob_mo_vi` + đầu câu của `goi_y_trong`), không tính sai.
 - Luyện từng câu, ôn câu sai và đường MCP vẫn chấm bằng `mcp_hoc.cham` như cũ.
 

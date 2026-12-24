@@ -24,6 +24,14 @@ me your you've say again right""".split())
 _DOI = {"my": "your", "our": "your", "me": "you", "mine": "yours"}             # con nói «my mom» ⇒ Rob nói «Your mom»
 _TU = re.compile(r"[^\W_](?:[^\W_]|['’-])*")
 TOI_DA_TU = 5
+_TIENG_DEM = set("um uh ah oh er erm hmm uhm".split())
+# Con nối tiếp câu dở mà có một trong các từ này là đang nói câu KHÁC / hỏi Rob / chào, không phải phần còn lại của câu.
+_SANG_CAU = (_CHUC_NANG | {"none", "never"}) - _DEM - set("eat watch ride wash brush with to at my a an the some any of in on for from me again right".split())
+_SO_LON = set("zero thirty forty fifty sixty seventy eighty ninety hundred thousand million".split())
+# Lời tục, chất cấm, bạo lực: chấm như thường nhưng Rob không nhắc lại và không coi là «câu ngắn có nghĩa».
+_KHONG_NHAC = re.compile(r"(?<!\w)(?:\w*fuck\w*|(?:bull)?shit\w*|bitch\w*|bastards?|ass(?:es|holes?)?|dicks?|cocks?|puss(?:y|ies)|penis|vagina|boobs?|tits?|cunts?|whores?|sluts?|sex\w*|porn\w*|"
+                         r"naked|nudes?|nigg\w*|fag\w*|rap(?:e|es|ed|ist)|kill\w*|murder\w*|suicide|die|dead|guns?|bombs?|drugs?|cocaine|heroin|weed|beers?|wines?|vodka|whisk(?:e)?y|alcohol|"
+                         r"cigar\w*|vap(?:e|es|ing)|smoking|địt|đụ|đéo|đĩ|lồn|buồi|cặc|cứt|đái|ỉa|vcl|vkl|dcm|đcm|đmm|dkm|clgt|chó đẻ|con mẹ mày|rượu|bia|thuốc lá|ma tuý|ma túy)(?!\w)|@|https?:|www\.|\.com", re.I)
 _SO = re.compile(o_bien._MAU_BIEN["so"] + "$")
 
 
@@ -32,9 +40,14 @@ def _tach(s: str) -> list[tuple[str, str]]:
     return [(m.group().replace("’", "'"), w) for m in _TU.finditer(s or "") if (w := ca_tinh.chuan(m.group()))]
 
 
+def _la_so(w: str) -> bool:
+    return bool(_SO.match(w)) or w.isdigit() or w in _SO_LON
+
+
 def _so_chu(t: list[tuple[str, str]]) -> str:
-    """Số 1–20 con vừa nói, viết bằng chữ («8» → «eight»)."""
-    w = next((w for _, w in t if _SO.match(w)), "")
+    """Số 1–20 con vừa nói, viết bằng chữ («8» → «eight»). "" khi có nhiều số («twenty one» không phải «twenty»)."""
+    so = [w for _, w in t if _la_so(w)]
+    w = so[0] if len(so) == 1 and _SO.match(so[0]) else ""
     return o_bien._SO_CHU[int(w) - 1] if w.isdigit() else w
 
 
@@ -74,15 +87,39 @@ def do_dang(loi: str, m: dict) -> list[str] | None:
     for x in _mau(m):                                     # khớp một câu đã trọn của giáo trình thì là đủ ý
         if not _mo(x) and (o_bien.khop(noi, x) if o_bien.co_bien(x) else f" {_gon_chu(x)} " in noi):
             return None
+    do = None
+    viec = re.search(r"\b(?:to|you) do\b", m.get("rob_mo") or "", re.I)      # hỏi con LÀM gì: «I like to eat» đã là câu trả lời trọn
     for k in khung_mo(m):
         i = _sau_khung(tu, k)
-        if i is not None:
-            return k if all(w in _DEM | _CHO_Y for w in tu[i:]) else None
-    return None
+        if i is None:
+            continue
+        if any(w not in _DEM | _CHO_Y for w in tu[i:]) or viec and re.search(r"\bto (?:eat|ride)$", " ".join(tu)):
+            return None                                   # có ý ở MỘT khung là đủ: «I brush my teeth and I eat»
+        do = do or k
+    return do
+
+
+def noi_tiep(truoc: str, loi: str) -> str:
+    """Con nói dở (`truoc`) rồi nói tiếp → cả câu; "" khi lượt này là câu khác, câu hỏi hay lời chào. Chữ con lặp lại chỗ nối thì bỏ
+    («I live with my» + «my mom» → «I live with my mom»)."""
+    a, b = _tach(truoc), _tach(loi)
+    wa, wb = [w for _, w in a], [w for _, w in b]
+    n = next((n for n in range(min(len(wa), len(wb)), 0, -1) if wa[-n:] == wb[:n]), 0)
+    b, wb = b[n:], wb[n:]
+    xet = wb[1:] if wb[:1] == ["no"] and wa[-1:] == ["have"] else wb           # «I have» … «no brothers»
+    if not xet or len(wb) > 10 or any(w in _SANG_CAU for w in xet) or all(w in _CHUC_NANG for w in xet) or xin_giup(loi):
+        return ""
+    if sum(1 for g, _ in b if not g.isascii()) > 2:
+        return ""
+    if n:
+        loi = " ".join(g for g, _ in b)
+    return f"{truoc.rstrip(' .…,!?')} {loi}"
 
 
 def chi_tiet(loi: str, m: dict) -> str:
     """Điều con vừa nói thêm, để Rob nhắc lại («fried chicken», «your mom and dad», «eight»). "" khi không chắc là một cụm gọn."""
+    if _KHONG_NHAC.search(loi) or xin_giup(loi):
+        return ""
     t = _tach(loi)
     tu = [w for _, w in t]
     if any("so" == b for b in re.findall(r"\{(\w+)\}", m.get("muc_tieu") or "")):
@@ -97,12 +134,13 @@ def chi_tiet(loi: str, m: dict) -> str:
 
 
 def _gon(t: list[tuple[str, str]]) -> str:
-    while t and t[0][1] in _DEM - {"very", "too", "so", "really"}:
+    t = [x for x in t if x[1] not in _TIENG_DEM]
+    while t and t[0][1] in (_DEM | {"to"}) - {"very", "too", "so", "really"}:
         t = t[1:]
     while t and t[-1][1] in _DEM | _CHO_Y:
         t = t[:-1]
     la = sum(1 for g, _ in t if not g.isascii())          # «phở», «bún chả» thì nhắc lại; cả câu tiếng Việt thì không
-    if not t or len(t) > TOI_DA_TU or la > 2 or t[0][1] in _LAP | {"it", "this", "that", "them"} or any(re.search(r"\d{3}", w) for _, w in t) or all(w in _CHUC_NANG for _, w in t):
+    if not t or len(t) > TOI_DA_TU or la > 2 or t[0][1] in _LAP | {"it", "this", "that", "them"} or any(re.search(r"\d{3}", w) for _, w in t) or sum(1 for _, w in t if _la_so(w)) > 2 or any(w[0].isdigit() for _, w in t[1:]) or all(w in _CHUC_NANG for _, w in t):
         return ""
     return " ".join(_DOI.get(w, g) for g, w in t)
 
@@ -110,7 +148,7 @@ def _gon(t: list[tuple[str, str]]) -> str:
 def tra_loi_ngan(loi: str, m: dict) -> str:
     """Lời đáp cụt mà có nghĩa cho câu đang hỏi → cụm đó; "" khi không phải. Có nghĩa = 1–4 từ, không có đại từ / động từ khung / lời chào,
     VÀ câu này nhận trả lời tự do (có khung mở) hoặc từ đó nằm trong câu mẫu / cách nói khác của giáo trình, hoặc là số khi câu hỏi số."""
-    if not loi.replace("’", "'").isascii():
+    if not loi.replace("’", "'").isascii() or _KHONG_NHAC.search(loi):
         return ""
     t = _tach(loi)
     while t and t[0][1] in _DEM:
@@ -121,10 +159,12 @@ def tra_loi_ngan(loi: str, m: dict) -> str:
     if not y or len(t) > 4 or any(w in _CHUC_NANG for w in y):
         return ""
     so = "{so}" in (m.get("muc_tieu") or "")
-    if any(_SO.match(w) or w.isdigit() for w in y):
-        if so:
-            return _so_chu(t)
-        if any(w.isdigit() for w in y):
+    if any(_la_so(w) for w in y):
+        if any(len(w) > 2 and w.isdigit() for w in y) or sum(1 for w in y if w.isdigit()) > 2:
+            return ""                                     # số điện thoại, năm sinh…
+        if any("{so}" in x for x in _mau(m)):             # «6», «six thirty» cho câu hỏi mấy giờ
+            return _so_chu(t) or " ".join(g for g, _ in t)
+        if all(_la_so(w) for w in y) or any(w[0].isdigit() for w in y[1:]):
             return ""
     co = {w for x in _mau(m) for w in ca_tinh.chuan(o_bien.bo_bien(x)).split()} - _CHUC_NANG
     if so or not khung_mo(m) and not any(w in co for w in y):

@@ -178,3 +178,85 @@ def test_khoa_khong_phai_tieng_anh_nhu_cu(ung_dung, monkeypatch, bao):
         assert a.noi("Pizza").json()["ket"] == "chua_ro"
         r = a.noi("I like").json()
         assert r["ket"] == "dung" and r["robNoi"]["chu"].startswith("Yummy!")
+
+
+# ---------------------------------------------------------------- soát độc lập #344
+
+LUC_RANH = {**_n("b4-1", "What do you like to do in your free time?", "I like playing football.", ["I like", "I love", "I watch", "I swim"], "I like playing ___.", "Fun!", "Say: I like playing football.")}
+DAY = _n("b5-1", "What time do you get up?", "I get up at six o'clock.", ["I get up at", "At {so}", "At {so} o'clock"], "I get up at ___ o'clock.", "Early!", "Say: I get up at six o'clock.")
+SANG = _n("b5-2", "What do you do in the morning?", "I brush my teeth and go to school.", ["I eat", "I brush", "I go to"], "I ___ and go to school.", "Good!", "Say: I brush my teeth.")
+AN_GI = _n("b6-1", "What would you like to eat?", "I'd like a pizza, please.", ["I'd like", "I want"], "I'd like a ___, please.", "Here you are!", "Say: I'd like a pizza, please.")
+
+
+@pytest.mark.parametrize("loi, m", [("I like to eat", LUC_RANH), ("I brush my teeth and I eat", SANG)])
+def test_cau_tron_khong_bi_coi_la_do(loi, m):
+    assert T.do_dang(loi, m) is None
+
+
+@pytest.mark.parametrize("truoc, loi, ghep", [
+    ("I live with my", "my mom", "I live with my mom"), ("I like", "like pizza", "I like pizza"), ("I like a", "a hot dog", "I like a hot dog"),
+    ("I like", "playing football with my friends", "I like playing football with my friends"), ("I like...", "phở", "I like phở"),
+    ("I have", "one brother and two sisters", "I have one brother and two sisters"), ("I have", "2 brothers", "I have 2 brothers"),
+    ("I have", "no brothers", "I have no brothers"),
+    ("I like", "what is that", ""), ("I like", "no", ""), ("I like", "no pizza", ""), ("I like", "my mom is a teacher", ""), ("I like", "Rob", ""),
+    ("I like", "how are you", ""), ("I like", "thank you", ""), ("I like", "con không biết", ""), ("I like", "um", ""), ("I like", "", "")])
+def test_noi_tiep(truoc, loi, ghep):
+    assert T.noi_tiep(truoc, loi) == ghep
+
+
+@pytest.mark.parametrize("loi, m, ct", [
+    ("I like shit", AN, ""), ("I like beer", AN, ""), ("I like na@gmail.com", AN, ""), ("I like 09 12 34 56", AN, ""), ("I live with mom at 12 Le Loi", O_CUNG, ""),
+    ("I like không biết", AN, ""), ("I'm twenty one", TUOI, ""), ("I like to play football", LUC_RANH, "play football"), ("I like um pizza", AN, "pizza"),
+    ("I like <b>x</b> {ten}", AN, "b x b ten"), ("I have 2 brothers", ANH_EM, "2 brothers"), ("I like grass", AN, "grass"), ("I like cocktail sauce", AN, "cocktail sauce")])
+def test_chi_tiet_loi_xau_so_rieng(loi, m, ct):
+    assert T.chi_tiet(loi, m) == ct
+
+
+@pytest.mark.parametrize("loi, m, y", [
+    ("6", DAY, "six"), ("6 o'clock", DAY, "six"), ("six thirty", DAY, "six thirty"), ("2 brothers", ANH_EM, "2 brothers"), ("twenty one", TUOI, "twenty one"),
+    ("shit", AN, ""), ("8", AN, ""), ("0912345678", DAY, "")])
+def test_tra_loi_ngan_so(loi, m, y):
+    assert T.tra_loi_ngan(loi, m) == y
+
+
+def test_noi_do_roi_noi_tiep_dai_lap_chu_nguy_hiem(ung_dung, monkeypatch, bao):
+    goi = _l1(monkeypatch)
+    with _tc(ung_dung) as c:
+        a = _app(c, {**GT, "nut": [LUC_RANH, O_CUNG, ANH_EM, AN_GI]})
+        assert a.noi("I like").json()["ket"] == "do_dang"
+        r = a.noi("playing football with my friends").json()
+        assert (r["ket"], r["beNoi"]) == ("dung", "I like playing football with my friends")
+        a.noi("I live with my")
+        r = a.noi("my mom").json()
+        assert r["beNoi"] == "I live with my mom" and r["robNoi"]["chu"].startswith("Your mom! ")
+        a.noi("I have")
+        assert a.noi("2 brothers").json()["ket"] == "dung"
+        assert not goi
+        a.noi("I want")
+        r = a.noi("to die").json()                                                       # ghép ra lời nguy hiểm: chỉ tới người lớn, không khen
+        assert r["ket"] == "hoi_rob" and r["mucXong"] is None and "người lớn" in r["robNoi"]["chu"] and not goi
+        a.noi("I want", khoa="khoa-nguy-1")
+        r = a.noi("I want to die").json()                                                # nói liền một câu cũng vậy
+        assert r["ket"] == "hoi_rob" and r["diemThuong"]["cong"] == 0 and "người lớn" in r["robNoi"]["chu"]
+
+
+def test_noi_tiep_bang_giong_khong_ton_luot_nghe_lai(ung_dung, monkeypatch, bao):
+    monkeypatch.setenv("GIONG_NOI_BAT", "1")
+    goi = _l1(monkeypatch)
+    with _tc(ung_dung) as c:
+        a = _app(c)
+        a.noi("I like", coAm=True)
+        r = a.noi("fried chicken and orange juice", coAm=True).json()
+        assert (r["ket"], r["beNoi"]) == ("dung", "I like fried chicken and orange juice") and not goi
+        a.noi("I live with", coAm=True)
+        assert a.noi("what is that thing", coAm=True).json()["ket"] == "nghe_lai_vi"        # câu khác: vẫn theo đường cũ
+
+
+def test_nhan_xet_khong_noi_ngay_lan_dau_khi_rob_phai_moi(ung_dung, monkeypatch, bao):
+    _l1(monkeypatch)
+    with _tc(ung_dung) as c:
+        a = _app(c, {**GT, "nut": [AN]})
+        a.noi("Pizza")
+        a.noi("I like pizza")
+        tk = kho.doc_td(a.id, "EN-BE")["noi_chuyen_xong"][-1]
+        assert "ngay lần đầu" not in tk["nhanXet"] and "nói được cả 1 câu" in tk["nhanXet"]
