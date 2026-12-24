@@ -336,7 +336,8 @@ def ds_bai(hv: str, gv: dict | None = None) -> list[dict]:
                     "da_hoc": kho.da_hoc(td), "sua_luc": td.get("sua_luc", ""), "ban_td": td.get("ban") or 0,
                     "xuat_ban": d.get("trang_thai") == kho.XUAT_BAN,
                     "kieu": d.get("kieu") or "noi", "linh_vuc": d.get("linh_vuc") or "",
-                    "ngon_ngu": d.get("ngon_ngu_ho_tro") or [], "tu_khoa": d.get("tu_khoa") or []})
+                    "ngon_ngu": d.get("ngon_ngu_ho_tro") or [], "tu_khoa": d.get("tu_khoa") or [],
+                    "nhom": d.get("nhom"), **{k: d.get(k) for k in kho.SO_KHOA}})       # #331: môn, tuổi, phút mỗi buổi
     out.sort(key=lambda x: x["sua_luc"], reverse=True)
     out.sort(key=lambda x: not x["da_hoc"])          # sort ổn định: đã học (mới nhất trước) rồi mới tới chưa học
     return out
