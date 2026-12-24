@@ -2142,7 +2142,13 @@ def seed():
         _ghi_json(co_lop, {"luc": bay_gio(), "lop": doi_soat_cho_lop()})
     seed_kien_thuc()
     seed_khoa_noi()
-    if any(p.stem not in ("TC-CB", "YT-01", "EN-GT") for p in _ds(SAN_PHAM, "*.json")):
+    # #347: EN-DL cũng nạp đúng MỘT lần. Kho đang có khoá khác khoá mẫu = đã qua lần nạp đầu ⇒ chỉ đặt cờ; nhờ vậy xoá hết khoá cũ
+    # (chỉ còn EN-GT) thì lần khởi động sau không tự nạp lại và tự xuất bản EN-DL.
+    co_dl = DU_LIEU / "_seed_en_dl.json"
+    if _co(co_dl):
+        return
+    co_khoa = any(p.stem not in ("TC-CB", "YT-01", "EN-GT") for p in _ds(SAN_PHAM, "*.json"))
+    if not luu_tru.ghi_neu_chua(co_dl, DU_LIEU, json.dumps({"luc": bay_gio(), "nap": not co_khoa})) or co_khoa:
         return
     goc = HERE / "giaotrinh.json"          # tệp gói trong repo: luôn đọc từ đĩa, kể cả khi kho ở Redis
     if not goc.exists():

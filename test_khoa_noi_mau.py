@@ -46,3 +46,27 @@ def test_khong_de_khoa_trung_ma(kho_tam):
     kho.ghi_sp({"ma": "EN-GT", "ten": "Khoá có sẵn"})
     kho.seed_khoa_noi()
     assert kho.doc_sp("EN-GT")["ten"] == "Khoá có sẵn"
+
+
+def _ma():
+    return sorted(p.stem for p in kho._ds(kho.SAN_PHAM, "*.json"))
+
+
+def test_xoa_het_khoa_cu_thi_seed_khong_nap_lai(kho_tam):          # #347
+    kho.ghi_sp({"ma": "EN-BE", "ten": "Khoá đang có"})               # kho đang chạy, chưa từng có cờ _seed_en_dl
+    kho.seed()
+    assert "EN-DL" not in _ma() and "EN-GT" in _ma()
+    for ma in _ma():
+        if ma != "EN-GT":
+            kho.xoa_sp(ma)
+    kho.seed()
+    kho.seed()
+    assert _ma() == ["EN-GT"]
+
+
+def test_kho_trong_nap_en_dl_mot_lan(kho_tam):
+    kho.seed()
+    assert "EN-DL" in _ma() and kho.doc_sp("EN-DL")["trang_thai"] == kho.XUAT_BAN
+    kho.xoa_sp("EN-DL")
+    kho.seed()
+    assert "EN-DL" not in _ma()
