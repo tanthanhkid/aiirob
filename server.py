@@ -192,10 +192,16 @@ class Admin:
                 sp["xung_ho"], loi = ca_tinh.chuan_xung_ho(sp["xung_ho"])
                 if loi:
                     return await self.gui({"type": "loi", "text": "\n".join(loi)})
+            so, loi = kho.chuan_so_khoa(sp, cu)       # #331: tuổi từ / đến, phút mỗi buổi — tuỳ chọn
+            if loi:
+                return await self.gui({"type": "loi", "text": loi})
+            sp.update(so)
+            if cu.get("kieu") == "goi_prompt":        # form /admin chỉ biết hai loại kia: lưu thông tin không được đổi loại của gói
+                sp.pop("kieu", None)
             cu.update({k: sp[k] for k in ("ma", "ten", "master_prompt", "so_nut", "bac",
                                           "nhom", "khoi", "kieu", "linh_vuc", "ngon_ngu_nguon",
                                           "phuong_phap_mac_dinh", "diem_kiem_chua_dich", "an_toan",
-                                          "doi_tuong", "tai_lieu", "xung_ho") if k in sp})
+                                          "doi_tuong", "tai_lieu", "xung_ho", *kho.SO_KHOA) if k in sp})
             if cu.get("kieu") == "kien_thuc":
                 if cu.get("linh_vuc") and cu["linh_vuc"] not in kien_thuc.LINH_VUC:
                     return await self.gui({"type": "loi", "text": f"Lĩnh vực: {', '.join(kien_thuc.LINH_VUC)}"})

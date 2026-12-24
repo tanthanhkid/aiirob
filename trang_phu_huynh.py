@@ -77,7 +77,9 @@ def tien_do_con(con: dict) -> dict:
     import ngay_hoc
     ds = mcp_hoc.ds_bai(con["id"])
     dang = set(kho.doc_dang_hoc(con["id"]))
+    mon = kho.mon_theo_nhom() if any(d.get("nhom") for d in ds) else {}      # #331: một lần đọc cho cả danh sách
     for d in ds:
+        d["mon"] = mon.get(d.get("nhom"))
         sp, td = kho.doc_sp(d["ma"]) or {}, kho.doc_td(con["id"], d["ma"])
         d["ngay"], d["so_ngay"] = ngay_hoc.ngay_cua(sp, td, mcp_hoc._gt_cua(sp, td))
         d["ngay_xong"] = ngay_hoc.ngay_xong(td, d["ngay"], d["so_ngay"])

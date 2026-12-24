@@ -23,7 +23,7 @@ Hình dạng trả về:
 - `dang-nhap`, `dang-ky`, `oauth/doi` → `{token, moi, ph:{id, ten, tenGoi, tenDangNhap}}` (`moi` = tài khoản vừa tạo).
 - `toi` → `{ph, ketNoi:{daKetNoi, client}, soCon}`. `ketNoi` = đã nối trợ lý AI chưa (như màn onboard).
 - `gia-dinh` → `{con:[{id, ten, lop:[{ma,ten}], chon, hien, khoa:[KHOA], lanCuoi, cauHoc, goi}]}`;
-  KHOA = `{ma, ten, ngay, soNgay, ngayXong, daHoc, xong, lanCuoi}` (`daHoc` = con đã trả lời ít nhất một câu, trong app hay qua trợ lý AI; `ngayXong` = số buổi đã xong, dùng cho thanh tiến độ — #292); `hien` = KHOA đang chọn hoặc null; `cauHoc` = câu dán vào trợ lý AI
+  KHOA = `{ma, ten, ngay, soNgay, ngayXong, daHoc, xong, lanCuoi, mon:{ma,ten}|null, tuoiTu, tuoiDen, phutBuoi}` (`mon` = nhóm của khoá; ba số tuổi / phút do AiiLab nhập ở `/admin` › Thông tin, chưa nhập = `null`, không suy từ `doi_tuong` — #331; `daHoc` = con đã trả lời ít nhất một câu, trong app hay qua trợ lý AI; `ngayXong` = số buổi đã xong, dùng cho thanh tiến độ — #292); `hien` = KHOA đang chọn hoặc null; `cauHoc` = câu dán vào trợ lý AI
   (null khi chưa chọn khoá); `goi` = `{trangThai, han, den, conNgay, mien}` khi đang thu tiền, không thì null.
 - `con` → `{moi:[{id,ten}], loi:[str]}` (nhập «Na, Bin» được; trùng tên/quá 6 hồ sơ nằm ở `loi`). Chỉ 400 khi không thêm được ai.
 - `con/:id/khoa` → `{ok, bao, ma, dangHoc:[mã]}`. #275: **thêm** khoá vào danh sách khoá đang học của đúng con đó (đã có thì thôi, không lỗi; không đổi con đang học trong trợ lý). Mặc định cũng đặt làm khoá học gần nhất (app bản cũ dùng đường này để «đổi khoá»); `chiThem: true` = chỉ thêm.

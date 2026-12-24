@@ -811,6 +811,12 @@
                     </select>
                     <div class="goi-y" id="fKieuGy"></div></div>
                 </div>
+                <div class="o4" style="margin-top:var(--s3)">
+                  <div><label for="fTuoiTu">Tuổi từ</label><input id="fTuoiTu" type="number" min="1" max="99" step="1" inputmode="numeric" aria-describedby="fTuoiGy"></div>
+                  <div><label for="fTuoiDen">Tuổi đến</label><input id="fTuoiDen" type="number" min="1" max="99" step="1" inputmode="numeric" aria-describedby="fTuoiGy"></div>
+                  <div><label for="fPhutBuoi">Phút mỗi buổi</label><input id="fPhutBuoi" type="number" min="1" max="240" step="1" inputmode="numeric" aria-describedby="fTuoiGy"></div>
+                </div>
+                <div class="goi-y" id="fTuoiGy">Ba Mẹ thấy khi chọn khoá trong app. Chưa có số thật thì để trống.</div>
               </div>
 
               <div class="the" id="theKt" hidden>
@@ -1541,6 +1547,8 @@
   // ---------- một sản phẩm ----------
   // ---- theo dõi «bẩn» của form Thông tin (giống kịch bản, #59/#106) ----
   var infoGoc = null, infoMa = "", infoCho = false;
+  /** Ba số tuỳ chọn cho Ba Mẹ chọn khoá (#331): ô, trường, tên, lớn nhất (nhỏ nhất là 1). */
+  var SO_KHOA = [["fTuoiTu", "tuoi_tu", "Tuổi từ", 99], ["fTuoiDen", "tuoi_den", "Tuổi đến", 99], ["fPhutBuoi", "phut_buoi", "Phút mỗi buổi", 240]];
   /** Giá trị đang gõ ở mục Thông tin. `an_toan` bỏ ra: nó thuộc trạng thái kịch bản (ktBan) và đã được theo dõi ở đó. */
   function infoSnap() { var d = spTuForm(); delete d.an_toan; return d; }
   function infoBan() {
@@ -1549,6 +1557,7 @@
   function infoDoi() { var e = $("infoBan"); if (e) e.hidden = !infoBan(); }
   /** Đặt lại các ô Thông tin từ bản nháp `d` (khi một lệnh khác làm vẽ lại form mà admin đang gõ dở). */
   function infoPhuc(d) {
+    SO_KHOA.forEach(function (x) { $(x[0]).value = d[x[1]] == null ? "" : d[x[1]]; });
     $("fTen").value = d.ten || ""; $("hdTen").textContent = d.ten || "(chưa đặt tên)";
     if (d.so_nut != null && !$("fSoNut").disabled) $("fSoNut").value = d.so_nut;
     $("fMp").value = d.master_prompt || ""; $("fNhom").value = d.nhom || "";
@@ -1573,6 +1582,7 @@
     veFormKt();
     $("fMa").value = sp.ma || ""; $("fTen").value = sp.ten || "";
     veSoNut();
+    SO_KHOA.forEach(function (x) { $(x[0]).value = sp[x[1]] == null ? "" : sp[x[1]]; });
     $("fMp").value = sp.master_prompt || "";
     veChonNhom();
     $("fNhom").value = sp.nhom || "";
@@ -2810,6 +2820,11 @@
       var n = Number($("fSoNut").value);
       if ($("fSoNut").value === "" || !Number.isFinite(n) || n % 1 !== 0 || n < 2 || n > 20) { $("fSoNut").focus(); return "Số câu / ngày dự kiến: số nguyên từ 2 đến 20."; }
     }
+    for (var i = 0; i < SO_KHOA.length; i++) {
+      var x = SO_KHOA[i], o = $(x[0]), v = d[x[1]];
+      if (o.validity.badInput || (v != null && (v % 1 !== 0 || v < 1 || v > x[3]))) { o.focus(); return x[2] + ": số nguyên từ 1 đến " + x[3] + ", hoặc để trống."; }
+    }
+    if (d.tuoi_tu != null && d.tuoi_den != null && d.tuoi_tu > d.tuoi_den) { $("fTuoiTu").focus(); return "Tuổi từ không được lớn hơn tuổi đến."; }
     return "";
   }
   /** Sản phẩm từ form. Khoá kiến thức gửi thêm các trường riêng; `an_toan` giữ nguyên các bản dịch đã có. */
@@ -2817,6 +2832,7 @@
     var d = { ma: $("fMa").value.trim(), ten: $("fTen").value.trim(), master_prompt: $("fMp").value,
               nhom: $("fNhom").value, khoi: thuKhoi($("spKhoi")) };
     if (!$("fSoNut").disabled) d.so_nut = Number($("fSoNut").value);
+    SO_KHOA.forEach(function (x) { var v = $(x[0]).value; d[x[1]] = v === "" ? null : Number(v); });
     if ($("fKieu").value === "kien_thuc") {
       var ng = $("fNguon").value.trim().toLowerCase() || "vi";
       var at = sao(kt.ma === (sp && sp.ma) && kt.nhap ? kt.anToan : (sp && sp.an_toan));
@@ -2829,7 +2845,7 @@
       d.an_toan = at; d.doi_tuong = $("fDoiTuong").value.trim(); d.tai_lieu = $("fTaiLieu").value;
     } else {
       d.xung_ho = { bot: $("fXhBot").value.trim(), hoc_vien: $("fXhHv").value.trim() };   // trống = mình / bạn (server điền)
-      if (sp && sp.kieu) d.kieu = "";      // đổi về luyện nói (chỉ được khi chưa có bài — ô chọn khoá lại)
+      if (sp && sp.kieu && sp.kieu !== "goi_prompt") d.kieu = "";      // đổi về luyện nói (chỉ được khi chưa có bài — ô chọn khoá lại)
     }
     return d;
   }

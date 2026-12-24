@@ -102,6 +102,31 @@ def _doc_het(thu_muc: pathlib.Path, mau: str = "*.json") -> list[tuple[pathlib.P
 
 # ---------------------------------------------------------------- sản phẩm
 
+# #331: ba số AiiLab nhập tay cho từng khoá ở /admin → (tên hiện ra, nhỏ nhất, lớn nhất). Tất cả tuỳ chọn.
+SO_KHOA = {"tuoi_tu": ("Tuổi từ", 1, 99), "tuoi_den": ("Tuổi đến", 1, 99), "phut_buoi": ("Phút mỗi buổi", 1, 240)}
+
+
+def chuan_so_khoa(sp: dict, cu: dict | None = None) -> tuple[dict, str]:
+    """Ba số của `SO_KHOA` có trong `sp` → ({trường: số | None}, lỗi). Trống (None, "") = xoá số đã nhập. `cu` = bản đang lưu,
+    để so tuổi từ / đến cả khi chỉ gửi một đầu."""
+    ra = {}
+    for k, (ten, nho, lon) in SO_KHOA.items():
+        if k not in sp:
+            continue
+        v = sp[k]
+        if v is None or v == "":
+            ra[k] = None
+        elif isinstance(v, bool) or not isinstance(v, int) or not nho <= v <= lon:
+            return {}, f"{ten}: số nguyên từ {nho} đến {lon}, hoặc để trống"
+        else:
+            ra[k] = v
+    if "tuoi_tu" in ra or "tuoi_den" in ra:
+        tu, den = ({**(cu or {}), **ra}.get(k) for k in ("tuoi_tu", "tuoi_den"))
+        if tu is not None and den is not None and tu > den:
+            return {}, "Tuổi từ không được lớn hơn tuổi đến"
+    return ra, ""
+
+
 def ds_san_pham(chi_xuat_ban=False) -> list[dict]:
     """Danh sách sản phẩm, KHÔNG kèm giáo trình (cho nhẹ). Mới sửa xếp trước."""
     _mkdir()
@@ -123,6 +148,8 @@ def ds_san_pham(chi_xuat_ban=False) -> list[dict]:
                     # bài luyện nói (kịch bản bản 1) hay kịch bản kiến thức: web giọng nói chỉ chạy được loại đầu
                     "kieu": "kien_thuc" if kien_thuc.la_kien_thuc(d) else ("goi_prompt" if d.get("kieu") == "goi_prompt" else "noi"),
                     "tu_khoa": d.get("tu_khoa") or [],      # gói giáo trình: «German», «tiếng Đức» → đúng khoá
+                    # #331: Ba Mẹ chọn khoá theo môn / độ tuổi / thời lượng — chưa nhập là None, không suy từ `doi_tuong`
+                    "nhom": d.get("nhom") or None, **{k: d.get(k) for k in SO_KHOA},
                     "linh_vuc": d.get("linh_vuc"), "ngon_ngu_nguon": d.get("ngon_ngu_nguon"),
                     "ngon_ngu_ho_tro": d.get("ngon_ngu_ho_tro") or [],
                     # #40: ai soạn, và lần thẩm định cuối (không kèm chi tiết cho nhẹ)
@@ -182,10 +209,16 @@ def ds_nhom() -> list[dict]:
         try:
             d = json.loads(chu)
         except Exception as e:
-            out.append({"ma": p.stem, "ten": f"⚠ FILE HỎNG — {e}", "so_khoi": 0})
+            out.append({"ma": p.stem, "ten": f"⚠ FILE HỎNG — {e}", "so_khoi": 0, "hong": True})
             continue
         out.append({"ma": d.get("ma"), "ten": d.get("ten"), "so_khoi": len(d.get("khoi") or [])})
     return sorted(out, key=lambda d: d.get("ma") or "")
+
+
+def mon_theo_nhom() -> dict[str, dict]:
+    """#331: {mã nhóm: {ma, ten}} — môn học hiện cho Ba Mẹ. Đọc MỘT lần cho cả danh sách khoá; nhóm hỏng / không tên thì không có."""
+    return {n["ma"]: {"ma": n["ma"], "ten": n["ten"]} for n in ds_nhom()
+            if n.get("ma") and n.get("ten") and not n.get("hong")}
 
 
 def doc_nhom(ma: str) -> dict | None:

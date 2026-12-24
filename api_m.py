@@ -103,7 +103,9 @@ def _goi_con(hv: str, c: dict | None = None) -> dict | None:
 def _khoa(d: dict) -> dict:
     return {"ma": d["ma"], "ten": d["ten"], "ngay": d.get("ngay") or 0, "soNgay": d.get("so_ngay") or 0,
             "ngayXong": d.get("ngay_xong") or 0,                 # #292: số ngày / buổi đã xong (thanh tiến độ)
-            "daHoc": bool(d.get("da_hoc")), "xong": bool(d.get("xong")), "lanCuoi": d.get("lan_cuoi") or ""}
+            "daHoc": bool(d.get("da_hoc")), "xong": bool(d.get("xong")), "lanCuoi": d.get("lan_cuoi") or "",
+            # #331: môn (nhóm của khoá), độ tuổi, số phút dự kiến mỗi buổi — AiiLab chưa nhập thì None
+            "mon": d.get("mon"), "tuoiTu": d.get("tuoi_tu"), "tuoiDen": d.get("tuoi_den"), "phutBuoi": d.get("phut_buoi")}
 
 
 def _dang_hoc(con: dict, ds: list[dict]) -> list[dict]:

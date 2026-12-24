@@ -69,7 +69,8 @@ def test_dang_ky_toi_them_con_gia_dinh_chon_khoa_lop(ung_dung):
         assert set(na) == {"id", "ten", "avatar", "lop", "chon", "hien", "khoa", "lanCuoi", "cauHoc", "goi", "diemThuong", "dangHoc"}
         assert na["hien"] is None and na["cauHoc"] is None and na["goi"] is None and na["lop"] == []
         assert {k["ma"] for k in na["khoa"]} >= {"EN-T", "EN-KS"}
-        assert set(na["khoa"][0]) == {"ma", "ten", "ngay", "soNgay", "daHoc", "xong", "lanCuoi", "ngayXong"}
+        assert set(na["khoa"][0]) == {"ma", "ten", "ngay", "soNgay", "daHoc", "xong", "lanCuoi", "ngayXong",
+                                         "mon", "tuoiTu", "tuoiDen", "phutBuoi"}
         # chọn khoá
         r = c.post(f"/api/m/con/{na['id']}/khoa", json={"ma": "EN-KS"}, headers=_h(tok))
         assert r.status_code == 200 and r.json()["ok"] is True and "Khách sạn" in r.json()["bao"]
