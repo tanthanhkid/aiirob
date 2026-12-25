@@ -52,6 +52,7 @@ import goi_prompt
 import ngay_hoc
 import o_bien
 import kho
+import kiem_tra
 import khuon_buoi
 import kien_thuc
 import loi_day
@@ -1786,7 +1787,7 @@ def save_progress(
                 xa_nhat = max(xa_nhat, i)
         # Con trỏ chỉ tiến, không lùi: model gửi lượt lộn thứ tự hay ôn lại câu cũ thì học viên
         # vẫn giữ chỗ xa nhất đã tới — cùng nghĩa với `nut_i` của bản web
-        nut_i = max(vi_tri, xa_nhat + 1)
+        nut_i = kiem_tra.giu_cong(gt, vi_tri, max(vi_tri, xa_nhat + 1))
         xong = nut_i >= len(gt["nut"])
         td, trung = kho.ghi_loat(n["hv"], sp["ma"], ban, luot, nut_i, xong, khoa=idempotency_key)
     tiep, xong = _vi_tri(td, ban, len(gt["nut"]))

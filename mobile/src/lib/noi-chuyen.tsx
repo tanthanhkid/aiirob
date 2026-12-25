@@ -19,10 +19,13 @@ export type RobNoi = { id: string; chu: string; nghia: string; doan?: DoanRob[] 
 export type NoiChuyen = {
   xongKhoa: boolean; buoi: { so: number; tong: number; /** tên chủ đề (#257); máy chủ cũ chưa gửi */ chuDe?: string }; mucTieu: MucTieu[]; dang: string | null; robNoi: RobNoi | null;
   diemBuoi: number; luotHoi: { con: number; tran: number }; hoiRob: boolean; ngonNgu?: string; troChuyenThem?: boolean;
+  /** cổng cuối buổi: hoi = không hiện câu mẫu / gợi ý · day = học lại câu chưa đạt */
+  kiemTra?: { vong: number; buoc: "hoi" | "day" };
 };
 export type KetLuot = "dung" | "gan_dung" | "chua_ro" | "hoi_rob" | "het_luot_hoi" | "rob_loi" | "lech" | "nghe_lai_vi" | "bo_qua"
   /** #244: ngan = con đáp cụt mà có nghĩa («Pizza») · do_dang = con mới nói «I like» rồi ngừng ⇒ Rob mời nói cả câu, không tính sai */
-  | "ngan" | "do_dang";
+  | "ngan" | "do_dang"
+  | "kt_nhac" | "kt_dung" | "kt_sai" | "kt_day" | "kt_dat";
 export type LuotNoi = {
   ket: KetLuot; robNoi: RobNoi; mucXong: string | null; diemCong: number; xongBuoi: boolean; xongKhoa: boolean; ganDung: boolean;
   diemThuong: { cong: number; tong: number }; noiChuyen: NoiChuyen;

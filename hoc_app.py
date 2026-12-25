@@ -18,6 +18,7 @@ import contextvars
 import threading
 
 import kho
+import kiem_tra
 import khuon_buoi
 import kien_thuc
 import loi_day
@@ -377,6 +378,7 @@ def _tra_loi_noi(con, sp, gt, ban, b_td, node_id: str, tra_loi: str, bo_qua: boo
     het_buoi = b["i"] >= len(gb["nut"])
     goc, _ = mcp_hoc._vi_tri(kho.doc_td(hv, ma), ban, len(gt["nut"]))
     nut_i = max(goc, khuon_buoi.vi_tri_goc(gb, set(b["da_qua"])) if b["da_qua"] else goc)
+    nut_i = kiem_tra.giu_cong(gt, goc, nut_i)
     xong = het_buoi and nut_i >= len(gt["nut"])
     if het_buoi:
         diem += DIEM_XONG_BUOI
