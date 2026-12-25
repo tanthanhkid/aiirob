@@ -17,6 +17,7 @@ import { router, Stack, useFocusEffect, useLocalSearchParams, usePreventRemove }
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
 import { useKeepAwake } from "expo-keep-awake";
 import { NutTo } from "@/lib/bai-tap";
+import { goi } from "@/lib/api";
 import { useGiongBat } from "@/lib/giong";
 import { CauRob, useNoiChuyen, type DoanRob, type MucTieu, type Pha, type RobNoi } from "@/lib/noi-chuyen";
 import { BaoLoi, Chu, DangTai, F, Icon, M, Man, Nhom, Nut, Rob, The, type TenIcon } from "@/lib/ui";
@@ -98,7 +99,10 @@ export default function NoiChuyenRob() {
   const dang = st.mucTieu.find((m) => m.id === st.dang) ?? null;
   const daXong = st.mucTieu.filter((m) => m.xong).length;
   const ketThuc = () => { lapLai.current = null; nc.dung(); setHoiDung(true); };
-  const dungHan = () => { setHoiDung(false); setRoi(true); };
+  const dungHan = () => {
+    if (st.troChuyenThem) goi(`con/${id}/hoc/noi-chuyen`, { khoa: `dung-${Date.now()}`, ketThucThem: true }).catch(() => {});
+    setHoiDung(false); setRoi(true);
+  };
   const hocTiep = () => { setHoiDung(false); lapLai.current = null; if (!tamDung && !go) void nc.batDau(); };   // đang có bảng tạm dừng thì bảng đó hiện lại
   const banMuc = robBan && robBan === st.dang ? dang : null;
   const khongRo = luot?.ket === "chua_ro" && pha !== "gui";
