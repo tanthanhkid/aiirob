@@ -181,3 +181,81 @@ def test_hoc_lai_giua_luc_kiem_tra_thi_mo_buoi_moi(ung_dung, monkeypatch, aiigro
         a, _ = _mo(c, monkeypatch)
         kho.hoc_lai_tu_dau(a.id, "EN-BE")
         assert "kiemTra" not in a.st() and a.st()["dang"] == "b1-1"
+
+# ------------------------------------------------------------ luyện mẫu ở tình huống mới
+def _b1():
+    import pathlib
+    p = pathlib.Path(r"D:\AiiCafe_AiiXX\AiiRob\mau_giao_trinh\EN-B1-GT20-cum1.json")
+    if not p.exists():
+        import pytest
+        pytest.skip("chưa có file B1 trên máy này")
+    return json.loads(p.read_text("utf-8"))
+
+
+def _mo_b1(c, monkeypatch):
+    monkeypatch.delenv("HOI_THOAI_BAT", raising=False)
+    sp = _b1()
+    assert not soan.kiem(sp["giaotrinh"])
+    kho.ghi_sp({**sp, "ma": "EN-BE"})
+    kho.xuat_ban("EN-BE")
+    a = _App(c)
+    a.st()
+    nut = sp["giaotrinh"]["nut"][:4]
+    for n in nut:
+        r = a.noi(n["muc_tieu"]).json()
+    return a, r, nut
+
+
+def test_b1_buoi_1_du_20_luot_roi_kiem_tra_tinh_huong_moi(ung_dung, monkeypatch, aiigrow):
+    with _tc(ung_dung) as c:
+        a, r, nut = _mo_b1(c, monkeypatch)
+        assert r["noiChuyen"]["luyen"] == {"i": 5, "tong": 20} and "sleep" not in json.dumps(r["noiChuyen"])
+        for i in range(4):
+            for n in nut:
+                assert "luyen" in r["noiChuyen"]
+                r = a.noi(n["luyen"][i]["mau"]).json()
+                assert r["ket"] == ("lt_xong" if (i, n) == (3, nut[3]) else "lt_dung")
+        assert r["noiChuyen"]["kiemTra"] == {"vong": 1, "buoc": "hoi"} and nut[0]["kiem_tra"][0]["vi"] in r["robNoi"]["chu"]
+        assert a.noi(nut[0]["muc_tieu"]).json()["ket"] == "kt_sai"                 # thuộc câu mẫu không còn đủ để qua
+        for n in nut[1:]:
+            r = a.noi(n["kiem_tra"][0]["mau"]).json()
+        assert r["xongBuoi"]
+        k = _td(a)["noi_chuyen_xong"][-1]["kiemTra"]
+        assert k["luyen"] == {"dung": 16, "tong": 16} and k["dung"] == 3
+
+
+def test_luyen_sai_phai_noi_dung_mau_do_khi_kiem_tra_va_vong_2_hoi_cau_khac(ung_dung, monkeypatch, aiigrow):
+    with _tc(ung_dung) as c:
+        a, r, nut = _mo_b1(c, monkeypatch)
+        r = a.noi("I aim sleep earlier").json()
+        assert r["ket"] == "lt_sai" and "I aim to sleep earlier." in r["robNoi"]["chu"]
+        assert a.st()["luyen"]["i"] == 5                                          # thoát ra vào lại vẫn đúng câu
+        assert a.noi("I aim sleep earlier").json()["ket"] == "lt_day"
+        assert a.noi("I aim to sleep earlier").json()["noiChuyen"]["luyen"]["i"] == 6
+        for i in range(4):
+            for n in nut[1 if i == 0 else 0:]:
+                a.noi(n["luyen"][i]["mau"])
+        a.noi(SAI)                                                                # trượt đúng mẫu «aim to»
+        for n in nut[1:]:
+            r = a.noi(n["kiem_tra"][0]["mau"]).json()
+        assert not r["xongBuoi"] and "3/4" in r["robNoi"]["chu"] and nut[0]["kiem_tra"][0]["mau"] in r["robNoi"]["chu"]
+        r = a.noi(nut[0]["kiem_tra"][0]["mau"]).json()
+        assert nut[0]["kiem_tra"][1]["vi"] in r["robNoi"]["chu"]
+        assert a.noi(nut[0]["kiem_tra"][1]["mau"]).json()["xongBuoi"]
+
+
+def test_b1_bat_loi_hay_gap():
+    nut = {n["id"]: n for n in _b1()["giaotrinh"]["nut"]}
+    for id_, i, sai, dung in [
+        ("b1-1", 0, "I aim to sleeping", "i aim to go to bed early"), ("b1-1", 2, "My sister aim to save money", "She aims to save more money"),
+        ("b1-1", 3, "What you aim to achieve this year", "What do you aim to do this year?"),
+        ("b1-2", 1, "Although I'm tired, but I make time to study English", "Even though I am tired I always make time to learn English"),
+        ("b1-2", 2, "Although my mom is busy, she make time to cook", "Though my mother is busy she always makes time to cook dinner"),
+        ("b1-3", 1, "My top priority this week is finish my project", "My top priority is to finish the project this week"),
+        ("b1-3", 3, "Last year my top priority is learning English", "My top priority last year was to learn English"),
+        ("b1-4", 2, "How do your sister stay productive", "How does your sister always stay productive at work"),
+        ("b1-4", 3, "How did you stayed organized at the class", "How did you keep everything organized in school"),
+    ]:
+        x = nut[id_]["luyen"][i]
+        assert not KT.dung(sai, x), sai
+        assert KT.dung(dung, x), dung
