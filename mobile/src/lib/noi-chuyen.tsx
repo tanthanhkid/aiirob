@@ -26,6 +26,8 @@ export type NoiChuyen = {
 export type KetLuot = "dung" | "gan_dung" | "chua_ro" | "hoi_rob" | "het_luot_hoi" | "rob_loi" | "lech" | "nghe_lai_vi" | "bo_qua"
   /** #244: ngan = con đáp cụt mà có nghĩa («Pizza») · do_dang = con mới nói «I like» rồi ngừng ⇒ Rob mời nói cả câu, không tính sai */
   | "ngan" | "do_dang"
+  /** hỏi nghĩa / không hiểu ⇒ Rob đáp bằng nghĩa soạn sẵn, không tính sai */
+  | "tro_giup"
   | "lt_nhac" | "lt_dung" | "lt_sai" | "lt_day" | "lt_xong" | "kt_nhac" | "kt_dung" | "kt_sai" | "kt_day" | "kt_dat";
 export type LuotNoi = {
   ket: KetLuot; robNoi: RobNoi; mucXong: string | null; diemCong: number; xongBuoi: boolean; xongKhoa: boolean; ganDung: boolean;

@@ -327,7 +327,7 @@ export default function NoiChuyenRob() {
           <TheBao loai="canh" tieu="Rob chưa nghe rõ" chu="Hình như chỗ con hơi ồn. Con lại gần máy, nói to hơn chút nha." />
         ) : null}
         {banMuc ? (
-          <TheBao loai="loi" tieu="Rob đang bận một chút" chu="Rob chưa trả lời được. Con luyện câu mẫu trước, lát Rob quay lại nha." />
+          <TheBao loai="loi" tieu="Rob chưa trả lời được câu này" chu="Con thử nói theo câu mẫu bên dưới nhé. Lượt vừa rồi không tính sai." />
         ) : null}
         <Pressable onPress={nc.chamRob} accessibilityRole="button" accessibilityLabel="Rob — chạm để Rob dừng lại"
           style={{ alignItems: "center", gap: 4, paddingVertical: 4 }}>
