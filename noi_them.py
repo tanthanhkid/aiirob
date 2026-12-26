@@ -9,7 +9,7 @@ import giong_noi
 import hoi_thoai
 
 log = logging.getLogger("noi_them")
-HAN = 18.0                           # m?t l?n g?i; h?t gi? th? k?t bu?i (app ch? t?i ?a 20 gi?y)
+HAN = 18.0                           # một lần gọi; hết giờ thì kết buổi (app chờ tối đa 20 giây)
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["noi", "nghia"],
           "properties": {"noi": {"type": "string"}, "nghia": {"type": "string"}}}
 LUAT = """Bạn là Rob, bạn trò chuyện luyện {tieng} trong ứng dụng học. Người học từ 13 tuổi; khi nói tiếng Việt, bạn tự xưng «{bot}» và gọi người học là «{hv}».
