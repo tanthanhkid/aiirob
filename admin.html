@@ -630,6 +630,18 @@
   .noi.loi { color: var(--err-ink); background: #FDECEC; border-color: transparent; }
   .noi.cho { color: var(--warn-ink); background: #FFF4E5; border-color: transparent; }
   .brand .logo { background: var(--sys-ink); }
+  #napNoi { width: min(560px, 94vw); max-height: 92dvh; margin: auto; padding: var(--s5);
+    border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); color: var(--ink); }
+  #napNoi::backdrop { background: rgb(15 23 42 / 45%); }
+  #napNoi > * + * { margin-top: var(--s3); }
+  #napNoi h2 { font-size: var(--fs-lg); }
+  #napNoi textarea { width: 100%; font: 13px/1.5 var(--mono); resize: vertical; }
+  #napNoi input { width: 100%; }
+  #napNoi .hang { justify-content: flex-end; }
+  #napKetQua { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3);
+    border-radius: var(--r-ctl); background: var(--surface-2); font-size: var(--fs-sm); }
+  #napKetQua:empty { display: none; }
+  #napKetQua.loi { color: var(--danger, #ac2634); }
 </style>
 </head>
 <body>
@@ -723,6 +735,20 @@
           <aside id="ds" class="ds-khung" aria-label="Danh sách sản phẩm">
             <div class="ds-dau">
               <button class="chinh lon" id="moi">+ Sản phẩm mới</button>
+              <button id="moNapNoi">Nạp JSON luyện nói</button>
+              <dialog id="napNoi" aria-labelledby="napTieuDe">
+                <h2 id="napTieuDe">Nạp giáo trình luyện nói</h2>
+                <p class="mo">Chọn tệp JSON tối đa 1 MB hoặc dán nội dung gồm ma, ten và giaotrinh. Chỉ tạo bản nháp mới, không ghi đè khóa đã có.</p>
+                <input type="file" id="napTep" accept=".json,application/json" aria-label="Chọn tệp JSON">
+                <label for="napChu">Nội dung JSON</label>
+                <textarea id="napChu" rows="7" spellcheck="false" placeholder='{"ma":"EN-01","ten":"Tiếng Anh","giaotrinh":{…}}'></textarea>
+                <div id="napKetQua" role="status" aria-live="polite"></div>
+                <div class="hang">
+                  <button id="napHuy">Hủy</button>
+                  <button id="napXem">Kiểm tra</button>
+                  <button id="napLuu" class="chinh" disabled>Lưu bản nháp</button>
+                </div>
+              </dialog>
               <div class="tim"><svg aria-hidden="true"><use href="#i-tim"/></svg>
                 <input id="timSp" type="search" placeholder="Tìm tên hoặc mã…" aria-label="Tìm sản phẩm"></div>
               <div class="loc" id="locTt" role="group" aria-label="Lọc theo trạng thái">
@@ -761,7 +787,7 @@
             <div id="trong" class="the trong-tt">
               <div class="ic"><svg aria-hidden="true"><use href="#i-sp"/></svg></div>
               <b>Chọn một sản phẩm để sửa</b>
-              <p>Chọn ở danh sách bên trái, hoặc bấm <b style="display:inline">+ Sản phẩm mới</b>. Ở đây chỉ xem và chỉnh tay: giáo viên soạn bài trong trợ lý AI của mình (ChatGPT, Claude…) rồi gửi lên Chờ duyệt; bạn soát từng ngày học → Xuất bản.</p>
+              <p>Chọn sản phẩm để sửa hoặc tạo sản phẩm mới. Nếu đã có tệp giáo trình luyện nói, chọn <b style="display:inline">Nạp JSON luyện nói</b> để kiểm tra và lưu nháp trước khi xuất bản.</p>
             </div>
 
             <div id="form" hidden>
@@ -789,7 +815,7 @@
                     <button id="bSoDo" title="Sức khoẻ từng câu và hàng chờ chấm oan của sản phẩm này">Số đo</button>
                   </div>
                   <div class="ghi-chu" id="gyChuaGt" hidden>Chưa có giáo trình nên chưa dùng được Số đo.</div>
-                  <div class="ghi-chu" id="gyLlm" hidden>Giáo viên soạn và dịch trong trợ lý AI của mình. Ở đây chỉ xem và chỉnh tay.</div>
+                  <div class="ghi-chu" id="gyLlm" hidden>Giáo viên có thể soạn và dịch trong trợ lý AI của mình. Bạn có thể xem và chỉnh sửa ở đây.</div>
                 </div>
               </div>
 
@@ -1230,6 +1256,7 @@
   }
 
   function matNoi() {
+    if ($("napNoi").open) napLoi("Mất kết nối. Kiểm tra danh sách sản phẩm trước khi thử lưu lại.");
     trangThaiNoi("chưa nối máy chủ — thử lại sau " + Math.round(treNoi / 1000) + " s", "loi");
     $("offline").hidden = false;
     if (!$("svUrl").value) { try { $("svUrl").value = localStorage.getItem("aiilab_server") || ""; } catch (e) {} }
@@ -1361,6 +1388,7 @@
   }
 
   function nhan(m) {
+    if (m.type === "nap_noi") { nhanNap(m); return; }
     if (m.type === "ds") {
       dsSp = m.ds;
       veDs(); veSkChon(); apDungLlm();
@@ -1641,7 +1669,7 @@
     if (!gt || !gt.nut) {
       $("gt").innerHTML = '<div class="the trong-tt"><div class="ic"><svg aria-hidden="true"><use href="#i-sao"/></svg></div>'
         + "<b>Chưa có giáo trình</b><p>" + (dungLlm ? "Viết Master Prompt rồi bấm <b style=\"display:inline\">Sinh bài từ Master Prompt</b>."
-          : "Giáo viên soạn bài trong trợ lý AI của mình; ở đây chỉ xem và chỉnh tay.") + "</p></div>";
+          : "Giáo viên soạn bài cho mã này trong trợ lý AI. Nếu đã có tệp JSON, hãy quay lại danh sách và nạp với mã mới.") + "</p></div>";
       return;
     }
     var mo = moNut[sp.ma] || (moNut[sp.ma] = {});
@@ -2060,6 +2088,68 @@
   // ---------- nút ----------
   // Tạo mới bằng thẻ trong trang (không dùng prompt()): server đòi có TÊN ngay lúc tạo, và loại
   // khoá phải chọn trước khi có bài — sau đó không đổi được nữa.
+  // Chỉ cho lưu đúng nội dung vừa được máy chủ kiểm tra.
+  var lanNap = 0, henNap;
+  function napBan(ban) {
+    ["napChu", "napTep", "napXem", "napHuy"].forEach(function (id) { $(id).disabled = ban; });
+    $("napLuu").disabled = true;
+  }
+  function napBao(chu, loi) {
+    $("napKetQua").classList.toggle("loi", !!loi);
+    $("napKetQua").textContent = chu;
+  }
+  function napLoi(chu) {
+    lanNap++; clearTimeout(henNap); napBan(false); napBao(chu, true);
+  }
+  $("moNapNoi").onclick = function () {
+    if (suaDoSp()) { bao("Hãy lưu hoặc hủy thay đổi đang sửa trước khi nạp.", "loi"); return; }
+    $("napNoi").showModal();
+  };
+  $("napNoi").oncancel = function (e) { if ($("napHuy").disabled) e.preventDefault(); };
+  $("napNoi").onclose = function () {
+    lanNap++; clearTimeout(henNap); napBan(false); napBao("");
+    $("napTep").value = ""; $("napChu").value = "";
+  };
+  $("napHuy").onclick = function () { $("napNoi").close(); };
+  $("napChu").oninput = function () {
+    lanNap++; $("napLuu").disabled = true; $("napTep").value = ""; napBao("");
+  };
+  $("napTep").onchange = async function () {
+    var tep = this.files[0];
+    if (!tep) return;
+    var lan = ++lanNap;
+    $("napChu").value = ""; $("napLuu").disabled = true;
+    if (tep.size > 1048576) { napLoi("Tệp vượt quá 1 MB."); return; }
+    try {
+      var chu = await tep.text();
+      if (lan !== lanNap) return;
+      $("napChu").value = chu; guiNap(false);
+    } catch (e) { if (lan === lanNap) napLoi("Không đọc được tệp JSON."); }
+  };
+  function guiNap(luu) {
+    var chu = $("napChu").value;
+    if (!chu.trim()) { napLoi("Chọn tệp hoặc dán nội dung JSON."); return; }
+    if (new Blob([chu]).size > 1048576) { napLoi("Nội dung vượt quá 1 MB."); return; }
+    if (!ws || ws.readyState !== 1) { napLoi("Chưa kết nối máy chủ."); return; }
+    napBan(true); napBao(luu ? "Đang lưu bản nháp…" : "Đang kiểm tra…");
+    henNap = setTimeout(function () { napLoi("Chưa nhận phản hồi. Kiểm tra danh sách trước khi thử lại."); }, 30000);
+    guiWs({ type: luu ? "nap_noi_luu" : "nap_noi_xem", json: chu, lan: ++lanNap });
+  }
+  $("napXem").onclick = function () { guiNap(false); };
+  $("napLuu").onclick = function () { guiNap(true); };
+  function nhanNap(m) {
+    if (m.lan !== lanNap || !$("napNoi").open) return;
+    clearTimeout(henNap); napBan(false);
+    if (m.loi) { napLoi(m.loi); return; }
+    var t = m.tom;
+    if (m.daLuu) {
+      $("napNoi").close(); guiWs({ type: "ds" }); moSpTuDs(t.ma);
+      bao("Đã lưu bản nháp " + t.ma + ". Khóa chưa xuất bản.", "ok"); return;
+    }
+    napBao(t.ten + " (" + t.ma + ")\nNhóm " + (t.nhom || "chưa chọn") + " · " + t.buoi +
+      " buổi · " + t.cau + " câu mẫu\n" + t.luyen + " tình huống luyện · " + t.kiem + " câu có kiểm tra");
+    $("napLuu").disabled = false;
+  }
   $("moi").onclick = function () {
     if (suaDoSp()) {
       xacNhan({ tieu: "Bỏ thay đổi chưa lưu?", noi: suaDoSp() + " đang sửa có thay đổi chưa lưu. Bỏ và tạo sản phẩm mới?", ok: "Bỏ và tạo mới", kieu: "nguy", huy: "Ở lại sửa" }, moiMo);

@@ -155,6 +155,14 @@ class Admin:
         elif loai == "doc":
             await self.gui({"type": "doc", "sp": kho.doc_sp(m["ma"])})
 
+        elif loai in ("nap_noi_xem", "nap_noi_luu"):
+            import admin_nap
+            try:
+                kq = admin_nap.nap(m.get("json"), luu=loai == "nap_noi_luu")
+            except (OSError, luu_tru.LoiLuu, ValueError):
+                kq = {"loi": "Không truy cập được kho. Kiểm tra danh sách sản phẩm trước khi thử lại."}
+            await self.gui({"type": "nap_noi", "lan": m.get("lan"), **kq})
+
         elif loai == "luu":
             sp = m["sp"]
             if not (sp.get("ma") or "").strip():
