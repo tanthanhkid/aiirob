@@ -35,7 +35,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
         with:
           node-version: '22'   # test_tra_loi_noi.py, test_ranh_tay.py chạy mã .ts bằng Node; thiếu Node thì chúng tự bỏ qua
-      - run: pip install --only-binary :all: -r requirements.txt pytest==9.2.0
+      - run: |
+          pip install --only-binary=:all: -r requirements.txt pytest==9.2.0
       # Test treo quá 2 phút: in chỗ đang kẹt rồi dừng, không đợi hết giờ của job
       - run: python -m pytest -q -ra -o faulthandler_timeout=120 -o faulthandler_exit_on_timeout=true
       - name: Biểu thức của widget khớp với máy chủ
