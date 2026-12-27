@@ -1036,8 +1036,27 @@ def _nhan_xet(st: dict, ten: str, cau_hay: str, sau: dict | None) -> str:
 
 
 def _chua_vung(st: dict) -> list[dict]:
-    """#349: câu «vững» = nói đúng mà không sai lần nào, không phải hỏi Rob, không bỏ qua."""
-    return [m for m in st["muc"] if m["id"] not in st["xong"] or st["sai"].get(m["id"]) or m["id"] in (st.get("da_hoi") or [])]
+    """#349: câu «vững» = nói đúng mà không sai lần nào, không phải hỏi Rob, không bỏ qua. `noiLai` = con thử nói chưa được đúng lúc hết lượt
+    hỏi / Rob lỗi: không vào `sai` nhưng báo cáo đã tính là chưa đúng ngay, nên kết luận cũng phải tính."""
+    tm = st.get("theo_muc") or {}
+    return [m for m in st["muc"] if m["id"] not in st["xong"] or st["sai"].get(m["id"]) or m["id"] in (st.get("da_hoi") or [])
+            or (tm.get(m["id"]) or {}).get("noiLai")]
+
+
+def ket_luan(tk: dict, ten: str = "") -> dict | None:
+    """#349 kết luận của buổi cho app, đọc từ tổng kết máy chủ đã lưu (AI không tham gia). Tổng kết cũ chưa có `ketQua` ⇒ None, không suy ngược.
+    `dung/tong`: câu đúng trong phần kiểm tra, buổi không có kiểm tra thì là câu nói vững."""
+    if tk.get("ketQua") not in ("dat", "can_on"):
+        return None
+    kt, can = tk.get("kiemTra"), tk.get("canOn") or []
+    tong = int((kt["tong"] if kt else tk.get("soMuc")) or 0)
+    cau = {(c.get("id") or "").split("~", 1)[0]: c.get("cau") or "" for c in tk.get("cauCon") or []}
+    return {"ketQua": tk["ketQua"], "kiemTra": bool(kt), "dung": int(kt["dung"]) if kt else max(0, tong - len(can)), "tong": tong,
+            "canOn": [dien(cau[i], ten) for i in can if cau.get(i)]}
+
+
+def _nhan_kq(kl: dict) -> str:
+    return "Cần ôn" if kl["ketQua"] == "can_on" else "Đạt"
 
 
 def tong_ket(st: dict, gt: dict, ten: str, xong_khoa: bool) -> dict:
@@ -1075,8 +1094,13 @@ def _tong_khoa(con: dict, sp: dict, td: dict, tk: dict) -> dict:
                        "Ba Mẹ hỏi con nói lại vài câu đã học để con nhớ lâu nha."}
 
 
-def _tk_app(tk: dict) -> dict:
-    return {k: tk.get(k) for k in ("buoi", "tong", "chuDe", "soMuc", "soXong", "diem", "hoiRob", "nhanXet", "buoiSau", "xongKhoa", "daXem")} | {
+def _tk_app(tk: dict, ten: str = "") -> dict:
+    kl = ket_luan(tk, ten)
+    nx = tk.get("nhanXet") or ""
+    if kl and not kl["kiemTra"]:                       # buổi có kiểm tra: `_nhan_xet` đã nói kết luận; ghép vào chữ để app bản cũ cũng thấy
+        nx = f"Kết quả buổi này: {_nhan_kq(kl)}. {nx}"
+    return {k: tk.get(k) for k in ("buoi", "tong", "chuDe", "soMuc", "soXong", "diem", "hoiRob", "buoiSau", "xongKhoa", "daXem")} | {
+        "nhanXet": nx, "ketLuan": kl,
         "phut": max(1, round(int(tk.get("giay") or 0) / 60)), "cauHay": tk.get("cauHay") or None, "ma": tk.get("id")}
 
 
@@ -1088,7 +1112,7 @@ def xong_buoi(con: dict) -> dict:
     if not ds:
         return {"tongKet": None}
     tk = ds[-1]
-    return {"tongKet": _tk_app(tk), "khoa": _tong_khoa(con, sp, td, tk) if tk.get("xongKhoa") else None}
+    return {"tongKet": _tk_app(tk, loi_day.ten_goi(con.get("ten") or "")), "khoa": _tong_khoa(con, sp, td, tk) if tk.get("xongKhoa") else None}
 
 
 def da_xem(con: dict, so) -> dict:
@@ -1199,7 +1223,8 @@ def cau_con(st: dict) -> list[dict]:
         noi_ = x.get("noi") or ""
         out.append({"id": m["id"], "cau": m.get("muc_tieu") or "", "tinhHuong": m.get("tinh_huong") or "", "on": bool(m.get("on")),
                     "onBuoi": m.get("on_buoi"), "xong": m["id"] in (st.get("xong") or []), "boQua": m["id"] in (st.get("bo_qua") or []),
-                    "noi": noi_[:TOI_DA_VAO], "noiLai": int(x.get("noiLai") or 0), "goiY": bool(x.get("goiY"))})
+                    "noi": noi_[:TOI_DA_VAO], "noiLai": int(x.get("noiLai") or 0), "goiY": bool(x.get("goiY")),
+                    "sai": bool((st.get("sai") or {}).get(m["id"]))})
     return out
 
 
@@ -1315,10 +1340,19 @@ def _nx_mau(tk: dict, ten: str) -> str:
     return f"{mot} {hai}"
 
 
-def _dong_kt(tk: dict) -> str:
-    k = tk.get("kiemTra")
-    loai = "Cần ôn" if tk.get("ketQua") == "can_on" else "Đạt"
-    return f"{loai} sau kiểm tra cuối buổi: {k['dung']}/{k['tong']} câu, {k['vong']} lần kiểm tra. " if k else ""
+def _dong_kq(tk: dict) -> str:
+    """Kết luận đứng TRƯỚC nhận xét cho Ba Mẹ, kể cả nhận xét AI. Tổng kết cũ chưa có kết luận ⇒ rỗng."""
+    kl = ket_luan(tk)
+    if not kl:
+        return ""
+    if kl["kiemTra"]:
+        return f"{_nhan_kq(kl)} sau kiểm tra cuối buổi: {kl['dung']}/{kl['tong']} câu, {tk['kiemTra']['vong']} lần kiểm tra. "
+    return f"{_nhan_kq(kl)}: con nói vững {kl['dung']}/{kl['tong']} câu. "
+
+
+def chu_nhan_xet(tk: dict, ten: str, ai: str | None) -> str:
+    """Nhận xét buổi cho Ba Mẹ = kết luận của máy chủ + lời Rob (`ai` = bản L1 còn ô {ten}, không có thì dựng sẵn)."""
+    return _dong_kq(tk) + (ai.replace("{ten}", ten or "con") if ai else _nx_mau(tk, ten))
 
 
 def _tim_tk(d: dict, ma: str) -> dict | None:
@@ -1389,7 +1423,8 @@ def _viet_nx(con: dict, sp: dict, tk: dict, chu_gd: str = "", goi_l1: bool = Tru
 def _tom_buoi(tk: dict) -> dict:
     return {"ma": tk["id"], "buoi": tk.get("buoi"), "tong": tk.get("tong"), "chuDe": tk.get("chuDe") or "", "luc": tk.get("luc") or "",
             "phut": max(1, round(int(tk.get("giay") or 0) / 60)), "diem": int(tk.get("diem") or 0),
-            "soXong": int(tk.get("soXong") or 0), "soMuc": int(tk.get("soMuc") or 0)}
+            "soXong": int(tk.get("soXong") or 0), "soMuc": int(tk.get("soMuc") or 0),
+            "ketQua": tk.get("ketQua")}
 
 
 def ds_buoi(con: dict) -> dict:
@@ -1416,10 +1451,10 @@ def chi_tiet_buoi(con: dict, ma_tk: str, chu_gd: str = "", goi_l1: bool = True) 
         raise LoiNoiChuyen("khong_thay", "Không thấy buổi học này.", 404)
     nx = _viet_nx(con, sp, tk, chu_gd, goi_l1)
     cc = tk.get("cauCon") if isinstance(tk.get("cauCon"), list) else []
-    return {**_tom_buoi(tk), "ten": ten,
+    return {**_tom_buoi(tk), "ten": ten, "ketLuan": ket_luan(tk, ten),
             "cauCon": [{"id": c["id"], "tieu": dien(c.get("tinhHuong") or c["cau"], ten), "cau": dien(c["cau"], ten), "noi": c.get("noi") or "",
                         "on": c.get("on"), "onBuoi": c.get("onBuoi"), "xong": c.get("xong"), "boQua": c.get("boQua"),
                         "noiLai": int(c.get("noiLai") or 0), "goiY": bool(c.get("goiY"))} for c in cc],
-            "nhanXet": {"chu": _dong_kt(tk) + (nx.replace("{ten}", ten or "con") if nx else _nx_mau(tk, ten)), "ai": bool(nx),
+            "nhanXet": {"chu": chu_nhan_xet(tk, ten, nx), "ai": bool(nx),
                         "dangViet": not nx and goi_l1 and float(_doc_nx_tep(con["id"], ma_tk).get("cho") or 0) > time.time()},
             "baMeThu": dien(tk.get("baMeThu") or "", ten), "khongGhiAm": KHONG_GHI_AM}

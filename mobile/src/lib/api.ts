@@ -188,6 +188,9 @@ export type Hoc = {
   xongBuoiMoi?: { buoi: number; xongKhoa: boolean; ma: string } | null;
 };
 export type BuoiSau = { so: number; chuDe: string };
+/** #349 kết luận của buổi do máy chủ tính (ngưỡng 70%). `dung/tong` = câu đúng phần kiểm tra, buổi không có kiểm tra (`kiemTra` false) thì là câu nói vững.
+ *  null / thiếu = buổi lưu trước khi có kết luận hoặc máy chủ cũ ⇒ ẩn. */
+export type KetLuan = { ketQua: "dat" | "can_on"; kiemTra: boolean; dung: number; tong: number; canOn: string[] };
 export type NoiChuyenBuoi = {
   buoi: { so: number; tong: number; chuDe: string }; buoiSau: BuoiSau | null; diemBuoi: number;
   mucTieu: { id: string; cau: string; tinhHuong: string; on: boolean; onBuoi: number | null; xong: boolean }[];
@@ -198,15 +201,15 @@ export type XongBuoi = {
     buoi: number; tong: number; chuDe: string; soMuc: number; soXong: number; diem: number; phut: number; hoiRob: number;
     nhanXet: string; cauHay: string | null; buoiSau: BuoiSau | null; xongKhoa: boolean; daXem: boolean;
     /** #251 mã tổng kết — trang buổi cho Ba Mẹ (`con/:id/buoi-noi/<ma>`). */
-    ma?: string | null;
+    ma?: string | null; ketLuan?: KetLuan | null;
   } | null;
   khoa?: { ten: string; buoi: number; mucTieu: number; diem: number; nhanXet: string } | null;
 };
 /** #251 Hồ sơ con: một buổi nói chuyện với Rob đã xong (GET con/:id/buoi-noi). */
-export type BuoiNoiTom = { ma: string; buoi: number; tong: number; chuDe: string; luc: string; phut: number; diem: number; soXong: number; soMuc: number };
+export type BuoiNoiTom = { ma: string; buoi: number; tong: number; chuDe: string; luc: string; phut: number; diem: number; soXong: number; soMuc: number; /** #349 */ ketQua?: KetLuan["ketQua"] | null };
 /** #251 GET con/:id/buoi-noi/<ma>: trang buổi cho Ba Mẹ — câu con nói, Rob nhận xét (L1 đọc bản chữ, không ghi âm), Ba Mẹ ở nhà thử. */
 export type BuoiNoi = BuoiNoiTom & {
-  ten: string;
+  ten: string; ketLuan?: KetLuan | null;
   cauCon: { id: string; tieu: string; cau: string; noi: string; on: boolean; onBuoi: number | null; xong: boolean; boQua: boolean; noiLai: number; goiY: boolean }[];
   nhanXet: { chu: string; ai: boolean; dangViet: boolean };
   baMeThu: string; khongGhiAm: string;
@@ -225,7 +228,7 @@ export type BaoCao = {
     /** #324 câu nên ôn, sai nhiều đứng trước. `noiLai` 0 = con cần gợi ý hoặc chưa nói được. */ cauOn?: CauOn[];
     /** #329 máy chủ có đường ôn các câu này ⇒ hiện nút «Ôn N câu này». */ onDuoc?: boolean;
   };
-  nhanXet: { khoa: string; buoi: number; chu: string; diemTot: string[]; canRen: string[]; baMeThu: string } | null;
+  nhanXet: { khoa: string; buoi: number; chu: string; diemTot: string[]; canRen: string[]; baMeThu: string; ketLuan?: KetLuan | null } | null;
   /** Mã khoá học gần nhất. */ chon: string | null;
   /** `buoiCuaKhoa` null = khoá không chia buổi nói chuyện ⇒ chỉ hiện «Buổi x/y». */
   khoa: (Khoa & { buoiCuaKhoa: { so: number; chuDe: string; trangThai: "xong" | "sap-hoc" | "chua-mo"; diem: number | null }[] | null })[];

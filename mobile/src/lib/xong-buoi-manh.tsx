@@ -1,8 +1,8 @@
 // Mảnh chung của hai màn Xong buổi: nói chuyện với Rob (tre/[id]/xong-buoi.tsx, #249) và luyện từng câu (lib/xong-luyen.tsx, #334).
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
-import type { BuoiSau } from "./api";
-import { Chu, Icon, M, Rob, The } from "./ui";
+import type { BuoiSau, KetLuan } from "./api";
+import { Chu, Icon, M, Nhan, Rob, The } from "./ui";
 
 /** Nút X ở đầu màn. */
 export function NutDong({ bam, nhan = "Đóng, về trang học" }: { bam: () => void; nhan?: string }) {
@@ -36,6 +36,21 @@ export function So({ so, nhan }: { so: number | string; nhan: string }) {
         <Chu co={14} mau={M.chu2} style={{ textAlign: "center" }}>{nhan}</Chu>
       </View>
     </The>
+  );
+}
+
+export const nhanKetQua = (k: KetLuan["ketQua"]) => (k === "dat" ? "Đạt" : "Cần ôn");
+
+/** #349 kết luận của buổi: nhãn Đạt / Cần ôn + số câu + câu nên ôn. Dùng chung màn Xong buổi, trang buổi và báo cáo của Ba Mẹ. */
+export function KetLuanBuoi({ kl }: { kl: KetLuan }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+        <Nhan chu={nhanKetQua(kl.ketQua)} loai={kl.ketQua === "dat" ? "ok" : "canh"} />
+        <Chu co={14} mau={M.chu2}>{kl.kiemTra ? "Kiểm tra đúng" : "Nói vững"} {kl.dung}/{kl.tong} câu</Chu>
+      </View>
+      {kl.canOn.length ? <Chu co={14} mau={M.chu2}>Nên ôn: {kl.canOn.map((c) => `«${c}»`).join(", ")}</Chu> : null}
+    </View>
   );
 }
 

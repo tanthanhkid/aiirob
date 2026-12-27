@@ -50,7 +50,7 @@ def _cau_con(tk: dict) -> list[dict]:
 
 
 def _vuong(c: dict) -> bool:
-    return bool(int(c.get("noiLai") or 0) or c.get("goiY") or c.get("boQua") or not c.get("xong"))
+    return bool(int(c.get("noiLai") or 0) or c.get("sai") or c.get("goiY") or c.get("boQua") or not c.get("xong"))
 
 
 def khoa_diem(ban, lan, buoi) -> str:
@@ -200,7 +200,7 @@ def _nhan_xet(con: dict, sp: dict, tk: dict, ten: str) -> dict:
     cc = _cau_con(tk)
     cau = lambda loc: [nc.dien(c.get("cau") or "", ten) for c in cc if c.get("cau") and loc(c)][:TOI_DA_DONG]  # noqa: E731
     ai = nc._doc_nx_tep(con["id"], tk["id"]).get("chu") if tk.get("id") else None        # bản L1 đã viết khi Ba Mẹ mở trang buổi; không gọi mới
-    return {"khoa": sp.get("ten") or "", "buoi": tk.get("buoi"), "chu": ai.replace("{ten}", ten or "con") if ai else nc._nx_mau(tk, ten),
+    return {"khoa": sp.get("ten") or "", "buoi": tk.get("buoi"), "chu": nc.chu_nhan_xet(tk, ten, ai), "ketLuan": nc.ket_luan(tk, ten),
             "diemTot": cau(lambda c: not _vuong(c)), "canRen": cau(_vuong), "baMeThu": nc.dien(tk.get("baMeThu") or "", ten)}
 
 

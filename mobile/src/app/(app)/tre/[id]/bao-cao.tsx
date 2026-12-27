@@ -7,6 +7,7 @@ import { goi, LoiApi, tiLe, tienDo, type BaoCao, type CauOn, type Con, type Danh
 import { usePhien } from "@/lib/phien";
 import { ThanhTienDo } from "@/lib/the-khoa";
 import { BaoLoi, Chu, DangTai, dauThangSau, Icon, LoiThuLai, M, Man, moc, Nhan, Nhom, Nut, The, TinhTrang, TrongRong, useLam, useTai } from "@/lib/ui";
+import { KetLuanBuoi } from "@/lib/xong-buoi-manh";
 
 /** Chỉ gọi khi phụ huynh bấm (mỗi lần tạo mới tốn một lượt/tháng); trong tuần bấm lại trả bản đã lưu. */
 function AiNhanXet({ id, ten }: { id: string; ten: string }) {
@@ -140,8 +141,14 @@ export default function BaoCaoHocTap() {
         ) : <OSo so={t.soMuc ? `${Math.round((t.soXong / t.soMuc) * 100)}%` : "–"} nhan="Đúng câu mẫu" phu={t.tuTin ?? "Chưa có"} />}
         <OSo so={khongPhut ? "—" : `${t.phut}`} donVi={khongPhut ? undefined : "phút"} nhan="Thời gian học" phu={t.buoi ? `Buổi ${t.buoi}` : `${t.soBuoi} buổi`} />
       </View>
+      {moi && nx?.ketLuan ? (
+        <The thu={1} style={{ paddingVertical: 16, gap: 8 }}>
+          <Chu kieu="b" co={16}>Nói chuyện với Rob · Buổi {nx.buoi}{bc.khoa.length > 1 ? ` · ${nx.khoa}` : ""}</Chu>
+          <KetLuanBuoi kl={nx.ketLuan} />
+        </The>
+      ) : null}
       {moi && on.length ? <CauNenOn ds={on} on={t.onDuoc
-        ? () => router.push({ pathname: "/tre/[id]/on-cau", params: { id, cau: JSON.stringify(on.map(({ ma, id: cau }) => ({ ma, id: cau }))) } }) : undefined} /> : moi && t.soMuc && t.dungLanDau === t.soMuc ? (
+        ? () => router.push({ pathname: "/tre/[id]/on-cau", params: { id, cau: JSON.stringify(on.map(({ ma, id: cau }) => ({ ma, id: cau }))) } }) : undefined} /> : moi && t.soMuc && t.dungLanDau === t.soMuc && nx?.ketLuan?.ketQua !== "can_on" ? (
         <The thu={1} style={{ paddingVertical: 16 }}><Chu>Tuần này con nói đúng hết ngay lần đầu.</Chu></The>
       ) : nx && !moi ? (
         <The thu={1} style={{ paddingVertical: 16, gap: 8 }}>
