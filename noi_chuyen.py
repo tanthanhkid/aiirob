@@ -833,7 +833,8 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
             _rob(st, f"{khen} {loi_ket}".strip(), "", ten, doc=_doc_to(f"{khen_doc} {loi_ket}".strip()))
     else:
         xin = ket in ("lech", "het_luot_hoi") and tiep_loi.xin_giup(loi) and bool(tiep_loi.dau_cau(m))   # L1 tắt / hết lượt mà con nói mình bí
-        if ket in ("gan_dung", "lech") and not xin:  # hỏi Rob, Rob lỗi, hết lượt hỏi không phải lỗi của bé
+        hoi = ket == "lech" and _dang_hoi(dien(m["muc_tieu"], ten), loi)   # L1 tắt mà con hỏi Rob: cũng không phải con nói sai
+        if ket in ("gan_dung", "lech") and not xin and not hoi:  # hỏi Rob, Rob lỗi, hết lượt hỏi không phải lỗi của bé
             st["sai"][m["id"]] = int(st["sai"].get(m["id"], 0)) + 1
         if ket == "chua_ro":
             vi = "Rob chưa nghe rõ, con nói lại nhé."
@@ -1037,7 +1038,8 @@ def _nhan_xet(st: dict, ten: str, cau_hay: str, sau: dict | None) -> str:
 
 def _chua_vung(st: dict) -> list[dict]:
     """#349: câu «vững» = nói đúng mà không sai lần nào, không phải hỏi Rob, không bỏ qua. `noiLai` = con thử nói chưa được đúng lúc hết lượt
-    hỏi / Rob lỗi: không vào `sai` nhưng báo cáo đã tính là chưa đúng ngay, nên kết luận cũng phải tính."""
+    hỏi / Rob lỗi: không vào `sai` nhưng báo cáo đã tính là chưa đúng ngay, nên kết luận cũng phải tính.
+    Con chỉ hỏi / xin giúp lúc đó thì không tính (`_dang_hoi`)."""
     tm = st.get("theo_muc") or {}
     return [m for m in st["muc"] if m["id"] not in st["xong"] or st["sai"].get(m["id"]) or m["id"] in (st.get("da_hoi") or [])
             or (tm.get(m["id"]) or {}).get("noiLai")]
@@ -1184,12 +1186,25 @@ def cho_trang_hoc(con: dict, k) -> dict:
 _NOI_LAI_L1 = ("lech", "het_luot_hoi", "hoi_rob", "rob_loi")   # lượt lệch kịch bản: tính «nói lại» khi lời con gần câu mẫu
 
 
+_TU_HOI = {"nghĩa", "gì", "sao", "nào", "hả", "nói", "hỏi", "gọi", "tiếng"}
+_HOI_EN = re.compile(r"\b(?:what (?:does|do|is|are)\b.*\bmeans?|how (?:do|can|to)\b.*\bsay)\b", re.I)
+
+
+def _dang_hoi(cau: str, loi: str) -> bool:
+    """Con đang HỎI về câu mẫu («This is my mom nghĩa là gì») hay xin giúp, không phải thử nói ⇒ Rob lỗi / hết lượt thì không tính là con sai."""
+    if tiep_loi.xin_giup(loi) and not tiep_loi.xin_giup(cau) or _HOI_EN.search(loi) and not _HOI_EN.search(cau):
+        return True
+    viet = [w for w in ca_tinh.chuan(loi).split() if w in _TU_VIET]
+    return not giong_noi._VIET_RIENG.search(cau) and len(viet) >= 2 and any(w in _TU_HOI for w in viet)
+
+
 def _la_noi_lai(m: dict, loi: str, ket: str, ten: str = "") -> bool:
     """Lượt con THỬ nói câu đang học mà chưa đạt ⇒ «nói lại». «Gần đúng» luôn tính; lượt lệch đi qua L1 (hỏi Rob / Rob lỗi / hết lượt hỏi / L1 tắt)
     chỉ tính khi lời con gần câu mẫu — để số lần không đổi theo việc còn lượt hỏi Rob hay không, và câu hỏi tiếng Việt không bị tính."""
     if ket == "gan_dung":
         return True
-    return ket in _NOI_LAI_L1 and _gan_cau(dien(m.get("muc_tieu") or "", ten), loi, ten)
+    cau = dien(m.get("muc_tieu") or "", ten)
+    return ket in _NOI_LAI_L1 and _gan_cau(cau, loi, ten) and not _dang_hoi(cau, loi)
 
 
 def _dem_muc(st: dict, m: dict, loi: str, ket: str, ten: str = "") -> None:
@@ -1335,6 +1350,8 @@ def _nx_mau(tk: dict, ten: str) -> str:
         hai = f"Câu «{dien(kho_nhat['cau'], ten)}» con phải nói lại {kho_nhat['noiLai']} lần, Ba Mẹ luyện thêm với con nhé."
     elif tk.get("canOn"):
         hai = f"Buổi này còn {len(tk['canOn'])} câu cần ôn, Ba Mẹ có thể luyện lại cùng con."
+    elif any(c.get("goiY") or c.get("sai") for c in cc):     # kiểm tra đúng hết nhưng lúc học còn vướng: không nói «đúng ngay lần đầu»
+        hai = "Có câu con cần luyện vài lượt mới nói được, Ba Mẹ khen con nhé."
     else:
         hai = "Con nói đúng ngay lần đầu cả buổi, Ba Mẹ khen con nhé."
     return f"{mot} {hai}"

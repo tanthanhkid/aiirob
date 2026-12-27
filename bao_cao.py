@@ -53,6 +53,11 @@ def _vuong(c: dict) -> bool:
     return bool(int(c.get("noiLai") or 0) or c.get("sai") or c.get("goiY") or c.get("boQua") or not c.get("xong"))
 
 
+def _can_on(tk: dict, c: dict) -> bool:
+    """Câu cần ôn: vướng lúc học, hoặc nằm trong `canOn` của kết luận buổi (câu sai ở phần kiểm tra, #349) — để danh sách ôn khớp kết luận."""
+    return _vuong(c) or (c.get("id") or "").split("~", 1)[0] in (tk.get("canOn") or [])
+
+
 def khoa_diem(ban, lan, buoi) -> str:
     """Khoá của `td["diem_luyen"]` (điểm con nhận trong một buổi luyện; ghi ở `hoc_app._ghi_noi`)."""
     return f"{ban or 0}|{int(lan or 0)}|{buoi}"
@@ -191,8 +196,8 @@ def cau_on(ds: list[tuple[dict, str]], ten: str, toi_da: int = TOI_DA_ON, con_on
             id_ = (c.get("id") or "").split("~", 1)[0]     # câu ôn đầu buổi nói chuyện mang id «<gốc>~on»
             if c.get("cau"):
                 gan.pop((ma, c["cau"]), None)              # tổng kết luyện ghi trước #324 không có id: cùng câu thì bản mới thay
-                gan[(ma, id_ or c["cau"])] = {**c, "id": id_, "ma": ma, "luc": tk.get("luc") or ""}
-    on = sorted((c for c in gan.values() if _vuong(c) and (con_on is None or con_on(ma=c["ma"], id_=c["id"], luc=c["luc"]))), key=lambda c: -int(c.get("noiLai") or 0))
+                gan[(ma, id_ or c["cau"])] = {**c, "id": id_, "ma": ma, "luc": tk.get("luc") or "", "canOn": _can_on(tk, c)}
+    on = sorted((c for c in gan.values() if c["canOn"] and (con_on is None or con_on(ma=c["ma"], id_=c["id"], luc=c["luc"]))), key=lambda c: -int(c.get("noiLai") or 0))
     return [{"cau": nc.dien(c["cau"], ten), "noiLai": int(c.get("noiLai") or 0), "ma": c["ma"], "id": c["id"]} for c in on[:toi_da]]
 
 
@@ -201,7 +206,7 @@ def _nhan_xet(con: dict, sp: dict, tk: dict, ten: str) -> dict:
     cau = lambda loc: [nc.dien(c.get("cau") or "", ten) for c in cc if c.get("cau") and loc(c)][:TOI_DA_DONG]  # noqa: E731
     ai = nc._doc_nx_tep(con["id"], tk["id"]).get("chu") if tk.get("id") else None        # bản L1 đã viết khi Ba Mẹ mở trang buổi; không gọi mới
     return {"khoa": sp.get("ten") or "", "buoi": tk.get("buoi"), "chu": nc.chu_nhan_xet(tk, ten, ai), "ketLuan": nc.ket_luan(tk, ten),
-            "diemTot": cau(lambda c: not _vuong(c)), "canRen": cau(_vuong), "baMeThu": nc.dien(tk.get("baMeThu") or "", ten)}
+            "diemTot": cau(lambda c: not _can_on(tk, c)), "canRen": cau(lambda c: _can_on(tk, c)), "baMeThu": nc.dien(tk.get("baMeThu") or "", ten)}
 
 
 def _buoi_cua_khoa(con: dict, sp: dict, td: dict) -> list[dict] | None:

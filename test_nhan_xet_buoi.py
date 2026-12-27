@@ -60,7 +60,7 @@ def test_nhan_xet_l1_trich_cau_con_noi_mot_lan_khong_ten_that(ung_dung, monkeypa
         r = _get(a, f"/{ds[0]['ma']}")
         assert r.status_code == 200, r.text
         x = r.json()
-        assert x["nhanXet"]["ai"] and "Na mạnh dạn" in x["nhanXet"]["chu"] and "{ten}" not in x["nhanXet"]["chu"]
+        assert x["nhanXet"]["ai"] and " câu. Na mạnh dạn" in x["nhanXet"]["chu"] and "{ten}" not in x["nhanXet"]["chu"]
         assert x["baMeThu"] == "Hỏi con «Who is this?»" and "không ghi âm" in x["khongGhiAm"]
         cc = {m["id"]: m for m in x["cauCon"]}
         assert cc["b1-2"]["noi"] == "this is my mom and she is very kind" and cc["b1-2"]["noiLai"] == 1 and cc["b1-2"]["goiY"]
@@ -84,7 +84,7 @@ def test_l1_khong_trich_dung_thi_dung_nhan_xet_dung_san(ung_dung, monkeypatch, a
         for _ in range(NC.NX_THU + 2):
             x = _get(a, f"/{ma}").json()
             assert not x["nhanXet"]["ai"]
-            assert "«This is my mom and she is very kind»" in x["nhanXet"]["chu"] and "Na " in x["nhanXet"]["chu"]
+            assert "«This is my mom and she is very kind»" in x["nhanXet"]["chu"] and " câu. Na " in x["nhanXet"]["chu"]
     assert len(goi) == NC.NX_THU                                                  # hỏng thì thử lại có trần
 
 

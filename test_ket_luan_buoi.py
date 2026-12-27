@@ -77,6 +77,8 @@ def test_co_kiem_tra_ket_luan_theo_diem_kiem_tra(ung_dung, monkeypatch, aiigrow,
         for x in (tk, buoi, bc["nhanXet"]):
             assert x["ketLuan"] == {"ketQua": ket_qua, "kiemTra": True, "dung": 4 - len(sai), "tong": 4, "canOn": [B1[i] for i in sai]}
         assert nhan.lower() in tk["nhanXet"].lower() and nhan in buoi["nhanXet"]["chu"] and nhan in bc["nhanXet"]["chu"]
+        yeu = [B1[i] for i in sai]                              # danh sách ôn của tuần và «Cần rèn thêm» khớp kết luận, không nằm ở «Điểm tốt»
+        assert [x["cau"] for x in bc["tuan"]["cauOn"]] == yeu == bc["nhanXet"]["canRen"] and not set(yeu) & set(bc["nhanXet"]["diemTot"])
         assert bc["tuan"]["dungLanDau"] == 4                    # câu kiểm tra sai không đổi số «đúng lần đầu» của phần học
 
 
@@ -139,3 +141,38 @@ def test_noi_sai_luc_het_luot_hoi_van_la_cau_can_on(ung_dung, monkeypatch, aiigr
         monkeypatch.delenv("HOI_THOAI_BAT")
         t = _man(a)[2]["tuan"]
         assert _tk_luu(a)["canOn"] == ["b1-2"] == [x["id"] for x in t["cauOn"]] and t["dungLanDau"] == 3
+
+
+@pytest.mark.parametrize("hong", ["het_luot", "rob_loi", "lech"])
+@pytest.mark.parametrize("loi,oan", [("Rob ơi this is my nghĩa là gì vậy bạn", True), ("I don't know what to say after this is my", True),
+                                     ("Hey Rob please tell me what does this is my mean", True), (None, False)])
+def test_rob_hong_con_chi_hoi_thi_khong_bi_can_on(ung_dung, monkeypatch, aiigrow, hong, loi, oan):
+    """Rob lỗi / hết lượt: con hỏi về câu mẫu thì không tính vào con; con thử nói mà sai thật thì vẫn tính."""
+    if hong == "het_luot":
+        monkeypatch.setenv("NOI_CHUYEN_HOI_NGAY", "0")
+    elif hong == "lech":                                         # L1 tắt
+        monkeypatch.delenv("HOI_THOAI_BAT")
+    else:
+        def _hong(*a, **k):
+            raise ValueError("L1 hỏng")
+        monkeypatch.setattr(NC, "_hoi_l1", _hong)
+    noi = {1: "This is my very big happy green mom today okay", 2: "This is my very big happy green dad today okay"}
+    with _tc(ung_dung) as c:
+        a = _App(c)
+        for i, cau in enumerate(B1):
+            if i in noi:
+                x = a.noi(loi or noi[i]).json()
+                assert x["ket"] == {"het_luot": "het_luot_hoi"}.get(hong, hong), x
+            a.noi(cau)
+        monkeypatch.delenv("HOI_THOAI_BAT", raising=False)
+        tk, buoi, bc = _man(a)
+        yeu = [] if oan else [B1[1], B1[2]]
+        assert tk["ketLuan"]["canOn"] == yeu and tk["ketLuan"]["ketQua"] == ("dat" if oan else "can_on")
+        assert bc["tuan"]["dungLanDau"] == 4 - len(yeu) and [x["cau"] for x in bc["tuan"]["cauOn"]] == yeu
+
+
+def test_kiem_tra_dung_het_nhung_luc_hoc_can_goi_y_khong_noi_dung_ngay(ung_dung):
+    cc = [{"id": "a", "cau": "Hi.", "noi": "hi", "xong": True, "noiLai": 0, "goiY": True}]
+    tk = {"cauCon": cc, "ketQua": "dat", "canOn": [], "soMuc": 1, "kiemTra": {"dung": 1, "tong": 1, "vong": 1}}
+    assert "ngay lần đầu" not in NC.chu_nhan_xet(tk, "Na", None)
+    assert "ngay lần đầu" in NC.chu_nhan_xet({**tk, "cauCon": [{**cc[0], "goiY": False}]}, "Na", None)

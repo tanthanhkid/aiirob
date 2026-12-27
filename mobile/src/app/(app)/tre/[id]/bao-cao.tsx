@@ -148,7 +148,7 @@ export default function BaoCaoHocTap() {
         </The>
       ) : null}
       {moi && on.length ? <CauNenOn ds={on} on={t.onDuoc
-        ? () => router.push({ pathname: "/tre/[id]/on-cau", params: { id, cau: JSON.stringify(on.map(({ ma, id: cau }) => ({ ma, id: cau }))) } }) : undefined} /> : moi && t.soMuc && t.dungLanDau === t.soMuc && nx?.ketLuan?.ketQua !== "can_on" ? (
+        ? () => router.push({ pathname: "/tre/[id]/on-cau", params: { id, cau: JSON.stringify(on.map(({ ma, id: cau }) => ({ ma, id: cau }))) } }) : undefined} /> : moi && t.soMuc && t.dungLanDau === t.soMuc && !nx?.ketLuan?.canOn.length ? (
         <The thu={1} style={{ paddingVertical: 16 }}><Chu>Tuần này con nói đúng hết ngay lần đầu.</Chu></The>
       ) : nx && !moi ? (
         <The thu={1} style={{ paddingVertical: 16, gap: 8 }}>
