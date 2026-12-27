@@ -17,7 +17,6 @@ import { router, Stack, useFocusEffect, useLocalSearchParams, usePreventRemove }
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
 import { useKeepAwake } from "expo-keep-awake";
 import { NutTo } from "@/lib/bai-tap";
-import { goi } from "@/lib/api";
 import { useGiongBat } from "@/lib/giong";
 import { CauRob, useNoiChuyen, type DoanRob, type MucTieu, type Pha, type RobNoi } from "@/lib/noi-chuyen";
 import { BaoLoi, Chu, DangTai, F, Icon, M, Man, Nhom, Nut, Rob, The, type TenIcon } from "@/lib/ui";
@@ -107,10 +106,7 @@ export default function NoiChuyenRob() {
   const dang = st.mucTieu.find((m) => m.id === st.dang) ?? null;
   const daXong = st.mucTieu.filter((m) => m.xong).length;
   const ketThuc = () => { lapLai.current = null; nc.dung(); setHoiDung(true); };
-  const dungHan = () => {
-    if (st.troChuyenThem) goi(`con/${id}/hoc/noi-chuyen`, { khoa: `dung-${Date.now()}`, ketThucThem: true }).catch(() => {});
-    setHoiDung(false); setRoi(true);
-  };
+  const dungHan = () => { setHoiDung(false); setRoi(true); };
   const hocTiep = () => { setHoiDung(false); lapLai.current = null; if (!tamDung && !go) void nc.batDau(); };   // đang có bảng tạm dừng thì bảng đó hiện lại
   const banMuc = robBan && robBan === st.dang ? dang : null;
   const khongRo = luot?.ket === "chua_ro" && pha !== "gui";
@@ -171,7 +167,6 @@ export default function NoiChuyenRob() {
           <Chu co={12} mau={M.chu3} style={{ textAlign: "center" }}>
             {coGiong ? "Con nói xong là Rob tự nghe, không cần bấm nút" : "Giọng nói đang tắt — con gõ câu trả lời, Rob vẫn chấm như khi nói"}
           </Chu>
-          {coGiong ? <LinkNho ic="chat" chu="Máy không có micro? Gõ câu trả lời" bam={moGo} /> : null}
         </View>
       }>
         {dau}
@@ -297,7 +292,6 @@ export default function NoiChuyenRob() {
         </View>
         <NutPhu ic="dung" chu="Kết thúc" nen={M.loiSoft} mau={M.loi} bam={ketThuc} />
       </View>
-      <LinkNho ic="chat" chu="Gõ câu trả lời" bam={moGo} />
     </View>
   );
 
@@ -557,7 +551,7 @@ function NdHoiDung({ daXong, tong, tiepTu, kiemTra, luyen, tiep, dung }: { daXon
     <>
       <Chu kieu="b" co={24} style={{ textAlign: "center" }}>Dừng buổi học nha?</Chu>
       <Chu mau={M.chu2} style={{ textAlign: "center" }}>
-        {kiemTra ? `Con chưa đạt kiểm tra cuối buổi (đúng ${daXong}/${tong} câu). Lần sau mình làm tiếp buổi này nha.`
+        {kiemTra ? `Con đang làm kiểm tra cuối buổi (đúng ${daXong}/${tong} câu). Lần sau mình làm tiếp buổi này nha.`
           : luyen ? `Con đang luyện tới câu ${luyen.i}/${luyen.tong}. Rob lưu lại, lần sau mình luyện tiếp từ đây nha.`
           : `Con đã xong ${daXong}/${tong} mục tiêu. Rob lưu lại hết${tiepTu ? `, lần sau mình học tiếp từ «${tiepTu}».` : "."}`}
       </Chu>

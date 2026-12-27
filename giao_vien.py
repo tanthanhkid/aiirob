@@ -545,10 +545,13 @@ def bao_thieu_sai(noi: str, nc: dict, loi: str) -> bool:
     return False
 
 
-def bo_bia_nghia(noi: str, nc: dict, loi: str) -> str:
+def bo_bia_nghia(noi: str, nc: dict, loi: str, rob_da_noi: tuple[str, ...] = ()) -> str:
     """Máy nghe nhầm («thao eo là cái chi» = towel) mà L1 giảng luôn nghĩa của tiếng nghe nhầm ⇒ bỏ câu đó, giữ phần kéo về câu mẫu."""
     m = re.match(r"\s*(.{2,30}?) (?:nghĩa )?là (?:cái )?(?:gì|chi|di|sao|răng)(?!\w)", loi, re.I)
     c = ca_tinh.chuan
+    # Từ đã xuất hiện trong lời Rob gần đây có thể được hỏi lại qua mic.
+    if m and any(f" {c(m[1])} " in f" {c(t)} " for t in rob_da_noi):
+        return noi
     if not m or f" {c(m[1])} " in f" {c(_chu_bai(nc))} " or re.search(r"(?:^|\s)(?:câu|chữ|từ|cái|bài)?\s*(?:này|đó|kia|ấy|nó)$", m[1], re.I):      # «câu này nghĩa là gì» là hỏi thật
         return noi
     con = " ".join(x for x in re.split(r"(?<=[.!?])\s+", noi) if not re.match(rf"(?:à,? |ừ,? )?{re.escape(m[1])} (?:nghĩa )?(?:là|có nghĩa)(?!\w)", x, re.I))
@@ -745,7 +748,7 @@ def _loc(kq: dict, nc: dict, loi: str, ket_cham: str, so_sai: int) -> dict:
         truoc, noi = noi, bo_phien_am(noi, f"{_chu_bai(nc)} {loi}")
         if noi != truoc and len(noi) < 25:
             raise hoi_thoai._SaiDang("đừng phiên âm cách đọc bằng chữ Việt, đừng tách âm bằng gạch nối")
-        noi = bo_bia_nghia(noi, nc, loi)
+        noi = bo_bia_nghia(noi, nc, loi, nc.get("rob_da_noi", ()))
         noi = re.sub(r"(おはよう[^.?!。]{0,40}?(?:nghĩa|tức) là )(?=buổi sáng)", r"\1chào ", noi)      # おはよう là lời chào, «buổi sáng» là 朝
         if "tuổi" in f"{nc['nghia']} {noi}":                  # I am six: «con là số 6» là sai nghĩa
             noi = re.sub(r"(?<!\w)([Cc]on|[Ee]m|[Tt]ôi|[Mm]ình) là số (\d+)(?! tuổi)(?!\w)", r"\1 \2 tuổi", noi)
@@ -823,6 +826,8 @@ def hoi(nc: dict, loi: str, lich_su: list[dict], ten: str = "", ket_cham: str = 
         ve = f"thử nói câu này nhé: {nc['cau']}" if nc["loai"] == "noi" else "đọc lại đề rồi thử trả lời xem nào."
         return {"loai": "lac_de", "noi": f"{nc['xh']['bot']} là trợ lý AI giúp {nc['xh']['hoc_vien']} học, không phải người thật đâu. Mình quay lại bài học, {nc['xh']['hoc_vien']} {ve}", "cho": "bai"}
     he = he_thong(nc, so_sai)
+    if nc["loai"] == "noi":
+        nc = {**nc, "rob_da_noi": tuple(t["noi_dung"] for t in lich_su[-LICH_SU:] if t["vai"] == "rob")}
     tin = tin_gui(loi, lich_su, ten, nc["xh"]["hoc_vien"], ket_cham, so_sai, so_bi, thieu_chu(nc["cau"], hoi_thoai.che(loi, ten, nc["xh"]["hoc_vien"])) if ket_cham == "gan_dung" and nc["loai"] == "noi" else None)
     try:
         return _hoi_l1(nc, loi, he, tin, ten, ket_cham, so_sai, {t["noi_dung"] for t in lich_su if t["vai"] == "rob"})

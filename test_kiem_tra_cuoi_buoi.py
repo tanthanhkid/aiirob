@@ -1,8 +1,8 @@
-"""Cổng cuối buổi nói chuyện (kiem_tra.py): không trợ giúp, chưa đạt thì học lại, không sang buổi sau. L1 giả lập."""
+"""Kiểm tra cuối buổi để chọn câu ôn, luôn được học tiếp. L1 giả lập."""
 import copy
 import json
 
-import httpx
+import pytest
 
 import kho
 import kiem_tra as KT
@@ -10,12 +10,11 @@ import noi_chuyen as NC
 import soan
 from test_api_m import _h, _tc
 from test_chatgpt import ung_dung  # noqa: F401
-from test_noi_chuyen import GT, _App, _env, _l1, aiigrow  # noqa: F401
+from test_noi_chuyen import GT, _App, _l1, aiigrow  # noqa: F401
 
 B1 = ["Hello Rob", "This is my mom.", "This is my dad.", "I love my family."]
 CAN = [[["hello", "hi"], ["rob"]], [["this is my"], ["mom", "mother"]], [["this is my"], ["dad", "father"]], [["i love"], ["family"]]]
 SAI = "The weather is very hot today"
-THEM = json.dumps({"noi": "Cool! And then?", "nghia": ""})
 
 
 def _khoa(luot=0, ca_buoi_2=False):
@@ -78,31 +77,29 @@ def test_dung_3_tren_4_van_dat_va_on_cau_sai(ung_dung, monkeypatch, aiigrow):
         assert _td(a)["noi_chuyen_xong"][-1]["canOn"] == ["b1-2"] and a.st()["mucTieu"][0]["id"] == "b1-2~on"
 
 
-def test_loi_cu_chua_sua_thi_3_tren_4_khong_dat(ung_dung, monkeypatch, aiigrow):
+def test_loi_cu_van_duoc_hoc_tiep_va_on_lai(ung_dung, monkeypatch, aiigrow):
     with _tc(ung_dung) as c:
         a, _ = _mo(c, monkeypatch, sai=(1,))
         a.noi(B1[0]), a.noi(SAI), a.noi(B1[2])
         r = a.noi(B1[3]).json()
-        assert not r["xongBuoi"] and "3/4" in r["robNoi"]["chu"] and r["noiChuyen"]["kiemTra"]["buoc"] == "day"
+        assert r["xongBuoi"] and r["ket"] == "kt_dat"
+        assert _td(a)["noi_chuyen_xong"][-1]["canOn"] == ["b1-2"]
 
 
-def test_truot_hoc_lai_kiem_lai_roi_dat(ung_dung, monkeypatch, aiigrow):
+def test_duoi_70_van_sang_buoi_sau_va_on_cau_sai(ung_dung, monkeypatch, aiigrow):
     with _tc(ung_dung) as c:
         a, _ = _mo(c, monkeypatch)
-        a.noi(B1[0]), a.noi("I don't know"), a.noi("không biết")
-        r = a.noi(B1[3]).json()
-        assert not r["xongBuoi"] and "2/4" in r["robNoi"]["chu"] and "This is my mom." in r["robNoi"]["chu"]
-        assert _td(a)["nut_i"] == 0 and a.st()["buoi"]["so"] == 1               # thoát ra vào lại vẫn ở buổi 1
-        assert a.noi(SAI).json()["ket"] == "kt_day"
-        a.noi(B1[1])
-        r = a.noi(B1[2]).json()
-        assert r["noiChuyen"]["kiemTra"] == {"vong": 2, "buoc": "hoi"} and "This is" not in r["robNoi"]["chu"]
-        a.noi(SAI)                                                             # vòng 2 đúng 1/2 ⇒ 3/4, không có lỗi cũ trong bài ⇒ đạt
-        assert a.noi(B1[2]).json()["xongBuoi"]
+        for x in (B1[0], SAI, SAI, B1[3]):
+            r = a.noi(x).json()
+        assert r["xongBuoi"] and r["ket"] == "kt_can_on"
         tk = _td(a)["noi_chuyen_xong"][-1]
-        assert tk["kiemTra"] == {"dung": 3, "tong": 4, "vong": 2} and tk["canOn"] == ["b1-2", "b1-3"]
+        assert tk["kiemTra"] == {"dung": 2, "tong": 4, "vong": 1}
+        assert tk["ketQua"] == "can_on" and tk["canOn"] == ["b1-2", "b1-3"]
         x = NC.chi_tiet_buoi({"id": a.id, "ten": "Na"}, tk["id"], goi_l1=False)["nhanXet"]["chu"]
-        assert "3/4 câu, 2 lần" in x and "cần ôn" in x and "ngay lần đầu" not in x
+        assert "2/4" in x and "Cần ôn" in x
+        st = a.st()
+        assert st["buoi"]["so"] == 2
+        assert [m["id"] for m in st["mucTieu"][:2]] == ["b1-2~on", "b1-3~on"]
 
 
 def test_xin_nhac_lai_va_im_lang_khong_tinh_sai(ung_dung, monkeypatch, aiigrow):
@@ -124,26 +121,15 @@ def test_gui_lai_cung_ma_khong_cham_hai_lan(ung_dung, monkeypatch, aiigrow):
         assert len(_td(a)["noi_chuyen_xong"]) == 1
 
 
-def test_noi_them_du_luot_moi_kiem_tra(ung_dung, monkeypatch, aiigrow):
-    _l1(monkeypatch, THEM)
+def test_khong_goi_ai_bu_luot_du_co_cau_hinh_cu(ung_dung, monkeypatch, aiigrow):
+    goi = _l1(monkeypatch)
     with _tc(ung_dung) as c:
-        a, r = _mo(c, monkeypatch, luot=7)
-        assert r["noiChuyen"]["troChuyenThem"] and "kiemTra" not in r["noiChuyen"]
-        assert c.post(a.u, json={"khoa": "dung-them-01", "ketThucThem": True}, headers=_h(a.tok)).status_code == 200
-        assert a.st()["troChuyenThem"] and a.st()["buoi"]["so"] == 1            # bấm Kết thúc không né được kiểm tra
-        r = [a.noi(f"I like it number {i}").json() for i in range(3)]
-        assert [bool(x["noiChuyen"].get("kiemTra")) for x in r] == [False, False, True] and not r[-1]["xongBuoi"]
+        a, r = _mo(c, monkeypatch, luot=20)
+        assert r["noiChuyen"]["kiemTra"]["buoc"] == "hoi"
+        assert not goi
 
 
-def test_ai_hong_van_noi_them_ba_lan_thi_vao_kiem_tra(ung_dung, monkeypatch, aiigrow):
-    _l1(monkeypatch, httpx.ReadTimeout("x"))
-    with _tc(ung_dung) as c:
-        a, _ = _mo(c, monkeypatch, luot=20)
-        r = [a.noi(f"I like it number {i}").json() for i in range(3)]
-        assert [bool(x["noiChuyen"].get("kiemTra")) for x in r] == [False, False, True] and r[0]["robNoi"]["chu"].endswith("?")
-
-
-def test_luyen_tung_cau_khong_di_vong_qua_cong(ung_dung, monkeypatch, aiigrow):
+def test_luyen_tung_cau_sang_buoi_ke_khong_can_kiem_tra_rob(ung_dung, monkeypatch, aiigrow):
     monkeypatch.delenv("HOI_THOAI_BAT", raising=False)
     with _tc(ung_dung) as c:
         _khoa()
@@ -154,11 +140,11 @@ def test_luyen_tung_cau_khong_di_vong_qua_cong(ung_dung, monkeypatch, aiigrow):
             r = c.post(f"{u}/tra-loi", json={"nodeId": b["nodeId"], "traLoi": b["mauCau"]}, headers=_h(a.tok)).json()
             if r["xongBuoi"]:
                 break
-        assert r["xongBuoi"] and _td(a)["nut_i"] == 3 and a.st()["buoi"]["so"] == 1
-        assert KT.giu_cong(kho.doc_sp("EN-BE")["giaotrinh"], 0, 8) == 3 and KT.giu_cong(kho.doc_sp("EN-BE")["giaotrinh"], 4, 8) == 8
+        assert r["xongBuoi"] and _td(a)["nut_i"] == 4 and a.st()["buoi"]["so"] == 2
 
 
-def test_buoi_cuoi_dat_thi_xong_khoa_roi_hoc_lai(ung_dung, monkeypatch, aiigrow):
+@pytest.mark.parametrize("can_on", [False, True])
+def test_buoi_cuoi_luon_xong_khoa_roi_hoc_lai(ung_dung, monkeypatch, aiigrow, can_on):
     with _tc(ung_dung) as c:
         a, _ = _mo(c, monkeypatch, ca_buoi_2=True)
         for x in B1:
@@ -167,10 +153,14 @@ def test_buoi_cuoi_dat_thi_xong_khoa_roi_hoc_lai(ung_dung, monkeypatch, aiigrow)
             s = a.st()
             m = next(m for m in s["mucTieu"] if m["id"] == s["dang"])
             cau = m["cau"] or next(n["muc_tieu"] for n in GT["nut"] if n["id"] == m["id"])
-            r = a.noi(cau).json()
+            r = a.noi(SAI if can_on and s.get("kiemTra") else cau).json()
             if r["xongBuoi"]:
                 break
         assert r["xongKhoa"] and _td(a)["xong"] and a.st()["xongKhoa"]
+        tk = _td(a)["noi_chuyen_xong"][-1]
+        assert tk["ketQua"] == ("can_on" if can_on else "dat")
+        if can_on:
+            assert tk["kiemTra"]["dung"] == 0
         kho.hoc_lai_tu_dau(a.id, "EN-BE")
         s = a.st()
         assert s["buoi"]["so"] == 1 and "kiemTra" not in s
@@ -184,11 +174,7 @@ def test_hoc_lai_giua_luc_kiem_tra_thi_mo_buoi_moi(ung_dung, monkeypatch, aiigro
 
 # ------------------------------------------------------------ luyện mẫu ở tình huống mới
 def _b1():
-    import pathlib
-    p = pathlib.Path(r"D:\AiiCafe_AiiXX\AiiRob\mau_giao_trinh\EN-B1-GT20-cum1.json")
-    if not p.exists():
-        import pytest
-        pytest.skip("chưa có file B1 trên máy này")
+    p = kho.HERE / "tests" / "fixtures" / "EN-B1-GT20-cum1.json"
     return json.loads(p.read_text("utf-8"))
 
 
@@ -224,7 +210,7 @@ def test_b1_buoi_1_du_20_luot_roi_kiem_tra_tinh_huong_moi(ung_dung, monkeypatch,
         assert k["luyen"] == {"dung": 16, "tong": 16} and k["dung"] == 3
 
 
-def test_luyen_sai_phai_noi_dung_mau_do_khi_kiem_tra_va_vong_2_hoi_cau_khac(ung_dung, monkeypatch, aiigrow):
+def test_luyen_sai_van_sang_buoi_moi_va_on_mau_do(ung_dung, monkeypatch, aiigrow):
     with _tc(ung_dung) as c:
         a, r, nut = _mo_b1(c, monkeypatch)
         r = a.noi("I aim sleep earlier").json()
@@ -238,10 +224,8 @@ def test_luyen_sai_phai_noi_dung_mau_do_khi_kiem_tra_va_vong_2_hoi_cau_khac(ung_
         a.noi(SAI)                                                                # trượt đúng mẫu «aim to»
         for n in nut[1:]:
             r = a.noi(n["kiem_tra"][0]["mau"]).json()
-        assert not r["xongBuoi"] and "3/4" in r["robNoi"]["chu"] and nut[0]["kiem_tra"][0]["mau"] in r["robNoi"]["chu"]
-        r = a.noi(nut[0]["kiem_tra"][0]["mau"]).json()
-        assert nut[0]["kiem_tra"][1]["vi"] in r["robNoi"]["chu"]
-        assert a.noi(nut[0]["kiem_tra"][1]["mau"]).json()["xongBuoi"]
+        assert r["xongBuoi"] and "3/4" in r["robNoi"]["chu"]
+        assert _td(a)["noi_chuyen_xong"][-1]["canOn"] == ["b1-1"]
 
 
 def test_b1_bat_loi_hay_gap():
@@ -259,3 +243,76 @@ def test_b1_bat_loi_hay_gap():
         x = nut[id_]["luyen"][i]
         assert not KT.dung(sai, x), sai
         assert KT.dung(dung, x), dung
+
+
+def test_nguong_70_phan_tram():
+    kt = {"cau": list(range(10)), "dat": list(range(7))}
+    assert KT.qua(kt)
+    kt["dat"].pop()
+    assert not KT.qua(kt)
+
+
+@pytest.mark.parametrize("ma,so_buoi", [("B1", 5), ("EN-GT", 6), ("EN-DL", 3)])
+def test_het_khoa_bang_loi_mau(ung_dung, monkeypatch, aiigrow, ma, so_buoi):
+    import khuon_buoi
+    monkeypatch.delenv("HOI_THOAI_BAT", raising=False)
+    if ma == "B1":
+        sp = _b1()
+    elif ma == "EN-GT":
+        sp = json.loads((kho.HERE / "mau_noi" / "EN-GT.json").read_text(encoding="utf-8"))
+    else:
+        gt = json.loads((kho.HERE / "giaotrinh.json").read_text(encoding="utf-8"))
+        sp = {"giaotrinh": gt, "ten": gt["ten"], "master_prompt": "Du lịch"}
+    gt = sp["giaotrinh"]
+    assert not soan.kiem(gt)
+    assert len(khuon_buoi.chia_buoi(gt)) == so_buoi
+    ds = {n["id"]: n for n in gt["nut"]}
+    with _tc(ung_dung) as c:
+        kho.ghi_sp({**sp, "ma": "EN-BE"})
+        kho.xuat_ban("EN-BE")
+        a = _App(c)
+        for buoi in range(1, so_buoi + 1):
+            st = a.st()
+            assert st["buoi"]["so"] == buoi
+            dem = {"mau": 0, "luyen": 0, "kt": 0}
+            for _ in range(40):
+                n = ds[st["dang"].split("~")[0]]
+                if st.get("luyen"):
+                    loai = "luyen"
+                    muc = n["luyen"][dem["luyen"] // 4]
+                    assert muc["vi"] in st["robNoi"]["chu"]
+                    if muc.get("khung"):
+                        assert next(m for m in st["mucTieu"] if m["id"] == st["dang"])["cau"] == muc["khung"]
+                    cau = muc["mau"]
+                    assert NC.cau_rob({"id": a.id}, "mau:" + st["dang"]) == cau
+                elif st.get("kiemTra"):
+                    loai = "kt"
+                    k = n["kiem_tra"]
+                    cau = (k[0] if isinstance(k, list) else k).get("mau") or n["muc_tieu"]
+                else:
+                    loai = "mau"
+                    cau = n["muc_tieu"].replace("{ten}", "Na").replace("{so}", "six")
+                dem[loai] += 1
+                r = a.noi(cau, coAm=True).json()
+                assert r["ket"] in ("dung", "lt_dung", "lt_xong", "kt_dung", "kt_dat"), (ma, buoi, cau, r["ket"])
+                if r["xongBuoi"]:
+                    break
+                st = r["noiChuyen"]
+            assert r["xongBuoi"] and bool(r["xongKhoa"]) == (buoi == so_buoi)
+            assert dem["kt"] == (4 if ma == "B1" else 0)
+            assert dem["luyen"] == ([16, 12, 12, 15, 12][buoi - 1] if ma == "B1" else 0)
+            print(ma, buoi, dem)
+        assert _td(a)["xong"]
+
+
+def test_b1_kiem_tra_2_den_5_can_van_dung():
+    ds = _b1()["giaotrinh"]["nut"][4:]
+    for n in ds:
+        k = n["kiem_tra"]
+        assert KT.dung(k["mau"], k)
+        assert not KT.dung(n["muc_tieu"], k)
+        assert not KT.dung("I don't " + k["mau"], k)
+    k = ds[0]["kiem_tra"]
+    assert KT.dung("I have been to Huế recently.", k)
+    assert not KT.dung("I've been to Japan.", k)
+    assert not KT.dung("I've never been to Hue.", k)

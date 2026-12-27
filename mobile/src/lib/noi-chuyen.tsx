@@ -18,7 +18,7 @@ export type DoanRob = { chu: string; thieu: boolean };
 export type RobNoi = { id: string; chu: string; nghia: string; doan?: DoanRob[] };
 export type NoiChuyen = {
   xongKhoa: boolean; buoi: { so: number; tong: number; /** tên chủ đề (#257); máy chủ cũ chưa gửi */ chuDe?: string }; mucTieu: MucTieu[]; dang: string | null; robNoi: RobNoi | null;
-  diemBuoi: number; luotHoi: { con: number; tran: number }; hoiRob: boolean; ngonNgu?: string; troChuyenThem?: boolean;
+  diemBuoi: number; luotHoi: { con: number; tran: number }; hoiRob: boolean; ngonNgu?: string;
   luyen?: { i: number; tong: number };
   /** cổng cuối buổi: hoi = không hiện câu mẫu / gợi ý · day = học lại câu chưa đạt */
   kiemTra?: { vong: number; buoc: "hoi" | "day" };
@@ -26,7 +26,7 @@ export type NoiChuyen = {
 export type KetLuot = "dung" | "gan_dung" | "chua_ro" | "hoi_rob" | "het_luot_hoi" | "rob_loi" | "lech" | "nghe_lai_vi" | "bo_qua"
   /** #244: ngan = con đáp cụt mà có nghĩa («Pizza») · do_dang = con mới nói «I like» rồi ngừng ⇒ Rob mời nói cả câu, không tính sai */
   | "ngan" | "do_dang"
-  | "lt_nhac" | "lt_dung" | "lt_sai" | "lt_day" | "lt_xong" | "kt_nhac" | "kt_dung" | "kt_sai" | "kt_day" | "kt_dat";
+  | "lt_nhac" | "lt_dung" | "lt_sai" | "lt_day" | "lt_xong" | "kt_nhac" | "kt_dung" | "kt_sai" | "kt_day" | "kt_dat" | "kt_can_on";
 export type LuotNoi = {
   ket: KetLuot; robNoi: RobNoi; mucXong: string | null; diemCong: number; xongBuoi: boolean; xongKhoa: boolean; ganDung: boolean;
   diemThuong: { cong: number; tong: number }; noiChuyen: NoiChuyen;
@@ -297,7 +297,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
       if (t !== the.current) return;
       if (sau !== "nghe") datPha(sau);
       else if (go.current) datPha("nghi");
-      else nghe(t).catch(() => { if (t === the.current) datPha("nghi"); });
+      else nghe(t).catch(() => { if (t === the.current) { datPha("nghi"); datTamDung("mic_chan"); } });
     };
     if (!rn || !coGiong) { tiep(); return; }
     datPha("rob");
@@ -416,7 +416,7 @@ export function useNoiChuyen(conId: string, coGiong: boolean) {
     imRob();
     if (sauRob.current !== "nghe" || go.current) { datPha(sauRob.current === "xong" ? "xong" : "nghi"); return; }   // lời kết / chế độ gõ: chạm Rob chỉ để Rob im
     const t = the.current;
-    nghe(t).catch(() => { if (t === the.current) datPha("nghi"); });
+    nghe(t).catch(() => { if (t === the.current) { datPha("nghi"); datTamDung("mic_chan"); } });
   };
 
   /** Bật/tắt chế độ gõ (#250). Bật ⇒ tắt micro / Rob đang nói; các câu Rob sau vẫn đọc nhưng đọc xong chờ bé gõ. */

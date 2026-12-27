@@ -1,14 +1,13 @@
-"""Cổng cuối buổi nói chuyện: kiểm tra không trợ giúp, chưa đạt thì dạy lại câu sai rồi kiểm tra lại. Không gọi AI.
+"""Kiểm tra cuối buổi để đánh giá và chọn câu ôn, không chặn tiến độ. Không gọi AI.
 
-Câu của buổi khai `kiem_tra` (bắt buộc để có cổng) và `luyen` (tuỳ chọn, luyện mẫu ở tình huống mới trước khi kiểm tra), mỗi mục là
-{"vi": tình huống tiếng Việt, "can": [[cụm, cụm thay thế], …], "cam"?: [cụm không được có], "mau"?: câu đáp mẫu, "tu"?: từ gợi ý}.
-Lời đạt khi mỗi nhóm `can` có ít nhất một cụm và không có cụm `cam`. `kiem_tra` là một mục hoặc danh sách: mỗi vòng kiểm tra dùng một mục khác."""
-import math
+Câu của buổi khai `kiem_tra` và `luyen` (tuỳ chọn, luyện mẫu ở tình huống mới trước khi kiểm tra), mỗi mục là
+{"vi": tình huống tiếng Việt, "can": [[cụm, cụm thay thế], …], "cam"?: [cụm không được có], "mau"?: câu đáp mẫu, "tu"?: từ gợi ý, "khung"?: khung câu riêng khi luyện}.
+Lời đạt khi mỗi nhóm `can` có ít nhất một cụm và không có cụm `cam`. `kiem_tra` là một mục hoặc danh sách: danh sách có thể chứa nhiều đề."""
 import re
 
 import ca_tinh
 
-NGUONG = 0.75
+NGUONG_DAT = 70  # phần trăm, dùng chung với tổng kết buổi không có kiểm tra
 _NOI_LAI = re.compile(r"(?<!\w)(?:nhắc lại|nói lại|đọc lại|nghe không rõ|repeat|say (?:it|that) again|pardon)(?!\w)", re.I)
 
 
@@ -43,21 +42,12 @@ def loi_khai(nut: dict) -> str:
         for x in v if isinstance(v, list) and v else [v]:
             if not (isinstance(x, dict) and isinstance(x.get("vi"), str) and x["vi"].strip() and isinstance(x.get("can"), list) and x["can"]
                     and all(n and _nhom_chu(n) for n in x["can"]) and _nhom_chu(x.get("cam") or [])
-                    and all(isinstance(x.get(t) or "", str) for t in ("mau", "tu"))):
+                    and all(isinstance(x.get(t) or "", str) for t in ("mau", "tu", "khung"))):
                 return f"mỗi mục `{k}` phải có `vi` và `can` (danh sách nhóm cụm từ)"
             mau = x.get("mau") or nut.get("muc_tieu") or ""
             if not dung(mau, x):
                 return f"`{k}`: câu đáp mẫu «{mau}» không đạt chính luật chấm của nó"
     return ""
-
-
-def giu_cong(gt: dict, tu: int, den: int) -> int:
-    """Đường học khác (luyện từng câu, chat) không được đẩy vị trí từ `tu` qua hết một buổi có kiểm tra."""
-    import khuon_buoi
-    for a, b in khuon_buoi.chia_buoi(gt):
-        if b > tu and den >= b and any(cua(x) for x in gt["nut"][a:b]):
-            return max(tu, b - 1)
-    return den
 
 
 def _moi(gt: dict, m: dict) -> dict | None:
@@ -70,7 +60,7 @@ def mo_luyen(gt: dict, st: dict) -> dict | None:
     ds = [(m, _ds(n, "luyen")) for m, n in nut if n]
     if not any(cua(n) for _, n in nut if n) or not any(x for _, x in ds):
         return None
-    cau = [{**x[i], "id": m["id"], "khung": m["goi_y_trong"] or m["muc_tieu"]} for i in range(max(len(x) for _, x in ds)) for m, x in ds if i < len(x)]
+    cau = [{**x[i], "id": m["id"], "khung": x[i].get("khung") or m["goi_y_trong"] or m["muc_tieu"]} for i in range(max(len(x) for _, x in ds)) for m, x in ds if i < len(x)]
     return {"cau": cau, "i": 0, "buoc": "hoi", "lan": 0, "dung": 0, "sai": []}
 
 
@@ -115,8 +105,7 @@ def mo(gt: dict, st: dict) -> dict | None:
             cau.append({"id": m["id"], "id_goc": m["id_goc"], "ds": k, "cau": m["muc_tieu"], "ten": m["tinh_huong"]})
     if not cau:
         return None
-    return {"cau": cau, "vong": 1, "buoc": "hoi", "cho": [c["id"] for c in cau], "dat": [], "hong": [], "lan": 0,
-            "phai": [c["id"] for c in cau if c["id"] in sai]}
+    return {"cau": cau, "vong": 1, "buoc": "hoi", "cho": [c["id"] for c in cau], "dat": [], "hong": [], "lan": 0}
 
 
 def dang(kt: dict) -> dict:
@@ -126,23 +115,23 @@ def dang(kt: dict) -> dict:
 
 def hoi(kt: dict) -> str:
     c = dang(kt)
-    if kt["buoc"] == "day":
+    if kt["buoc"] == "day":  # tương thích buổi đang học lại từ bản cũ
         return f"Nói theo mẫu: {c['mau']}"
     return f"Câu {[x['id'] for x in kt['cau']].index(c['id']) + 1}: {c['vi']}"
 
 
 def qua(kt: dict) -> bool:
-    return len(kt["dat"]) >= math.ceil(NGUONG * len(kt["cau"])) and set(kt["phai"]) <= set(kt["dat"])
+    return 100 * len(kt["dat"]) >= NGUONG_DAT * len(kt["cau"])
 
 
 def luot(kt: dict, loi: str, xh: dict) -> tuple[str, str]:
-    """Một lượt → (kết quả, lời Rob); sửa `kt` tại chỗ. Kết quả: kt_nhac | kt_dung | kt_sai | kt_day | kt_dat."""
-    bot, hv = xh["bot"], xh["hoc_vien"]
+    """Một lượt → (kết quả, lời Rob); sửa `kt` tại chỗ. Kết quả: kt_nhac | kt_dung | kt_sai | kt_day | kt_dat | kt_can_on."""
+    hv = xh["hoc_vien"]
     if not _tron(loi).strip() or _NOI_LAI.search(loi):
         return "kt_nhac", hoi(kt)
     c = dang(kt)
     ok = dung(loi, c)
-    if kt["buoc"] == "day":
+    if kt["buoc"] == "day":  # tương thích buổi đang học lại từ bản cũ
         if not ok and kt["lan"] < 1:
             kt["lan"] += 1
             return "kt_day", f"Chưa đúng mẫu, {hv} nói lại nhé: {c['mau']}"
@@ -160,8 +149,4 @@ def luot(kt: dict, loi: str, xh: dict) -> tuple[str, str]:
     ket, dau = ("kt_dung", "Đúng rồi!") if ok else ("kt_sai", "Câu này chưa đúng.")
     if kt["cho"]:
         return ket, f"{dau} {hoi(kt)}"
-    if qua(kt):
-        return "kt_dat", dau
-    kt.update(buoc="day", lan=0, cho=[x["id"] for x in kt["cau"] if x["id"] not in kt["dat"]])
-    return ket, (f"{dau} {hv.capitalize()} đúng {len(kt['dat'])}/{len(kt['cau'])} câu, chưa đạt. "
-                 f"Mình học lại {len(kt['cho'])} câu rồi kiểm tra lại nhé. {hoi(kt)}")
+    return ("kt_dat" if qua(kt) else "kt_can_on"), dau

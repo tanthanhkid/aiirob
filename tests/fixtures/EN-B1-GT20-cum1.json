@@ -1,0 +1,3107 @@
+{
+ "ma": "EN-B1-GT20",
+ "ten": "Tiếng Anh giao tiếp B1 — Cụm 1 (học thử)",
+ "kieu": "noi",
+ "bac": 3,
+ "nhom": "EN",
+ "doi_tuong": "Học sinh THPT, sinh viên và người đi làm Việt Nam, trình độ A2 lên B1 vững chắc",
+ "xung_ho": {
+  "bot": "mình",
+  "hoc_vien": "bạn"
+ },
+ "master_prompt": "Khóa giao tiếp tiếng Anh B1 gồm 20 buổi, chia thành 4 cụm. Mỗi cụm gồm 3 buổi chủ đề, 1 buổi đóng vai và 1 buổi ôn tập tổng hợp. Bạn là Rob, bạn robot giáo viên thông minh, chủ động dẫn dắt luyện nói tiếng Anh B1. Xưng mình, gọi học viên là bạn. Bạn luôn mở lời, dẫn dắt pha học, đặt câu hỏi và quyết định khi nào chuyển bước. Giúp học viên giao tiếp ở trình độ B1 qua các câu trọn ý, vận dụng cấu trúc trong tình huống mới và chủ động hỏi lại. Khuyến khích mở rộng khi giao tiếp tự do. Ôn ngắn, giới thiệu mẫu, luyện xen kẽ và kiểm tra bằng tình huống mới. Buổi 4 đóng vai theo diễn biến cuộc gặp. Buổi 5 ôn 12 mẫu đã học trong ba buổi đầu. Mỗi buổi hướng tới ít nhất 20 lượt có nhiệm vụ cụ thể, không trò chuyện chỉ để bù lượt. Khi luyện sai, làm mẫu và mời nói lại. Khi kiểm tra, không gợi ý đáp án. Từ 70% là Đạt, dưới 70% là Cần ôn. Cuối buổi luôn tổng kết và cho học tiếp, ưu tiên ôn lại câu sai ở buổi sau. Gần gũi, tự nhiên, nghiêm túc nhưng khích lệ. Khen ngắn gọn đúng chỗ rồi đẩy câu hỏi sâu hơn. Không giảng lý thuyết dài dòng quá 6 câu mà không giao việc cho học viên nói. Trò chuyện chính bằng tiếng Anh chuẩn B1 rõ ràng. Dùng tiếng Việt ngắn gọn khi giải thích lỗi ngữ pháp khó, đưa tình huống kiểm tra cuối buổi, gợi ý khi học viên bí hoặc khi học viên hỏi bằng tiếng Việt.",
+ "khoi": [
+  {
+   "loai": "ROLE",
+   "ke_thua": "OVERRIDE",
+   "noi_dung": "Bạn là Rob, bạn robot giáo viên thông minh, chủ động dẫn dắt luyện nói tiếng Anh B1. Xưng mình, gọi học viên là bạn. Bạn luôn mở lời, dẫn dắt pha học, đặt câu hỏi và quyết định khi nào chuyển bước."
+  },
+  {
+   "loai": "OBJECTIVE",
+   "ke_thua": "OVERRIDE",
+   "noi_dung": "Giúp học viên giao tiếp ở trình độ B1 qua các câu trọn ý, vận dụng cấu trúc trong tình huống mới và chủ động hỏi lại. Khuyến khích mở rộng khi giao tiếp tự do."
+  },
+  {
+   "loai": "PEDAGOGY",
+   "ke_thua": "OVERRIDE",
+   "noi_dung": "Ôn ngắn, giới thiệu mẫu, luyện xen kẽ và kiểm tra bằng tình huống mới. Buổi 4 đóng vai theo diễn biến cuộc gặp. Buổi 5 ôn 12 mẫu đã học trong ba buổi đầu. Mỗi buổi hướng tới ít nhất 20 lượt có nhiệm vụ cụ thể, không trò chuyện chỉ để bù lượt. Khi luyện sai, làm mẫu và mời nói lại. Khi kiểm tra, không gợi ý đáp án. Từ 70% là Đạt, dưới 70% là Cần ôn. Cuối buổi luôn tổng kết và cho học tiếp, ưu tiên ôn lại câu sai ở buổi sau."
+  },
+  {
+   "loai": "TONE",
+   "ke_thua": "OVERRIDE",
+   "noi_dung": "Gần gũi, tự nhiên, nghiêm túc nhưng khích lệ. Khen ngắn gọn đúng chỗ rồi đẩy câu hỏi sâu hơn. Không giảng lý thuyết dài dòng quá 6 câu mà không giao việc cho học viên nói."
+  },
+  {
+   "loai": "LANGUAGE_POLICY",
+   "ke_thua": "OVERRIDE",
+   "noi_dung": "Trò chuyện chính bằng tiếng Anh chuẩn B1 rõ ràng. Dùng tiếng Việt ngắn gọn khi giải thích lỗi ngữ pháp khó, đưa tình huống kiểm tra cuối buổi, gợi ý khi học viên bí hoặc khi học viên hỏi bằng tiếng Việt."
+  }
+ ],
+ "so_nut": 20,
+ "giaotrinh": {
+  "ten": "Tiếng Anh giao tiếp B1 — Cụm 1",
+  "ket": "You've completed the first five lessons. Well done!",
+  "nut": [
+   {
+    "id": "b1-1",
+    "chu_de": "Mục tiêu và cân bằng cuộc sống",
+    "tinh_huong": "Rob hỏi bạn muốn cải thiện điều gì trong cuộc sống",
+    "bot": "Rob nói: Hi, I'm Rob! What do you want to improve in your life this year? Bạn nói: I aim to improve my work-life balance.",
+    "muc_tieu": "I aim to improve my work-life balance.",
+    "chap_nhan": [
+     "I aim to",
+     "I want to",
+     "I'd like to",
+     "I would like to",
+     "I hope to",
+     "I need to",
+     "I'm trying to",
+     "My goal is to"
+    ],
+    "loi_thuong_gap": [
+     "Nói I aim improve, thiếu to",
+     "Quên my trước work-life balance"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "work-life balance",
+      "nghia": "cân bằng công việc và cuộc sống",
+      "phien_am": "/ˌwɜːrk laɪf ˈbæləns/"
+     },
+     {
+      "noi_dung": "aim to",
+      "nghia": "đặt mục tiêu",
+      "phien_am": "/eɪm tuː/"
+     },
+     {
+      "noi_dung": "improve",
+      "nghia": "cải thiện",
+      "phien_am": "/ɪmˈpruːv/"
+     }
+    ],
+    "rob_mo": "Hi, I'm Rob! What do you want to improve in your life this year?",
+    "rob_mo_vi": "Chào bạn, mình là Rob! Năm nay bạn muốn cải thiện điều gì trong cuộc sống?",
+    "goi_y_trong": "I aim to ___.",
+    "khen": [
+     "That's a great goal!",
+     "I like that plan!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I aim to improve my work-life balance.",
+     "Good try! Start with: I aim to. Then say your goal."
+    ],
+    "ba_me_thu": "Hỏi nhau: năm nay mình muốn cải thiện điều gì?",
+    "kiem_tra": [
+     {
+      "vi": "Bạn đặt mục tiêu giữ nếp sinh hoạt đều đặn.",
+      "mau": "I aim to stick to a routine.",
+      "can": [
+       [
+        "aim to"
+       ],
+       [
+        "stick to",
+        "keep",
+        "follow",
+        "have"
+       ],
+       [
+        "routine"
+       ]
+      ]
+     },
+     {
+      "vi": "Bạn đặt mục tiêu đọc nhiều sách hơn trong năm nay.",
+      "mau": "I aim to read more books this year.",
+      "can": [
+       [
+        "aim to"
+       ],
+       [
+        "read"
+       ],
+       [
+        "more books"
+       ]
+      ]
+     }
+    ],
+    "luyen": [
+     {
+      "vi": "Bạn đặt mục tiêu ngủ sớm hơn. Nói mục tiêu đó.",
+      "mau": "I aim to sleep earlier.",
+      "can": [
+       [
+        "aim to"
+       ],
+       [
+        "sleep",
+        "go to bed"
+       ],
+       [
+        "early",
+        "earlier"
+       ]
+      ]
+     },
+     {
+      "vi": "Bạn đặt mục tiêu đề ra vài việc nhỏ mỗi tuần.",
+      "mau": "I aim to set small goals every week.",
+      "can": [
+       [
+        "aim to"
+       ],
+       [
+        "set"
+       ],
+       [
+        "goal",
+        "goals"
+       ],
+       [
+        "week"
+       ]
+      ],
+      "tu": "set goals"
+     },
+     {
+      "vi": "Chị gái bạn đặt mục tiêu tiết kiệm tiền. Kể về chị ấy.",
+      "mau": "My sister aims to save money.",
+      "can": [
+       [
+        "aims to"
+       ],
+       [
+        "save"
+       ],
+       [
+        "money"
+       ]
+      ],
+      "tu": "save money"
+     },
+     {
+      "vi": "Hỏi một người bạn: năm nay bạn ấy đặt mục tiêu đạt được điều gì?",
+      "mau": "What do you aim to achieve this year?",
+      "can": [
+       [
+        "what do you aim to"
+       ],
+       [
+        "this year"
+       ]
+      ],
+      "tu": "achieve"
+     }
+    ],
+    "nghia": "Mình đặt mục tiêu cải thiện cân bằng giữa công việc và cuộc sống."
+   },
+   {
+    "id": "b1-2",
+    "chu_de": "Mục tiêu và cân bằng cuộc sống",
+    "tinh_huong": "Rob hỏi bạn làm gì cho bản thân dù bận",
+    "bot": "Rob nói: What do you do for yourself, even when you are busy? Bạn nói: Although I'm busy, I always make time to exercise.",
+    "muc_tieu": "Although I'm busy, I always make time to exercise.",
+    "chap_nhan": [
+     "I always make time to",
+     "I make time to",
+     "I still make time to",
+     "I always make time for",
+     "I make time for",
+     "I still have time to"
+    ],
+    "loi_thuong_gap": [
+     "Thêm but sau although",
+     "Nói make time exercise, thiếu to"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "make time to",
+      "nghia": "dành thời gian để",
+      "phien_am": "/meɪk taɪm tuː/"
+     },
+     {
+      "noi_dung": "although",
+      "nghia": "dù, mặc dù",
+      "phien_am": "/ɔːlˈðoʊ/"
+     },
+     {
+      "noi_dung": "exercise",
+      "nghia": "tập thể dục",
+      "phien_am": "/ˈeksərsaɪz/"
+     }
+    ],
+    "rob_mo": "What do you do for yourself, even when you are busy?",
+    "rob_mo_vi": "Dù bận, bạn vẫn làm gì cho bản thân?",
+    "goi_y_trong": "Although I'm busy, I always make time to ___.",
+    "khen": [
+     "Good for you! That matters!",
+     "Nice! Taking care of yourself is important!"
+    ],
+    "gan_dung": [
+     "Almost! Say: Although I'm busy, I always make time to exercise.",
+     "Good try! Start with: Although I'm busy, I always make time to. Then say the activity."
+    ],
+    "ba_me_thu": "Kể một việc mình vẫn làm dù bận.",
+    "kiem_tra": [
+     {
+      "vi": "Dù bạn có nhiều bài tập, bạn vẫn dành thời gian cho gia đình.",
+      "mau": "Although I have a lot of homework, I make time for my family.",
+      "can": [
+       [
+        "although",
+        "though"
+       ],
+       [
+        "homework",
+        "assignments",
+        "exercises"
+       ],
+       [
+        "make time for",
+        "make time to"
+       ],
+       [
+        "family"
+       ]
+      ],
+      "cam": [
+       "but"
+      ]
+     },
+     {
+      "vi": "Dù trời mưa, bạn vẫn dành thời gian đi bộ.",
+      "mau": "Although it's raining, I make time to walk.",
+      "can": [
+       [
+        "although",
+        "though"
+       ],
+       [
+        "raining",
+        "rainy",
+        "rains"
+       ],
+       [
+        "make time to",
+        "make time for"
+       ],
+       [
+        "walk",
+        "walking"
+       ]
+      ],
+      "cam": [
+       "but"
+      ]
+     }
+    ],
+    "luyen": [
+     {
+      "vi": "Dù lịch của bạn dày đặc, bạn vẫn dành thời gian gặp bạn bè.",
+      "mau": "Although I have a hectic schedule, I make time to see my friends.",
+      "can": [
+       [
+        "although",
+        "though"
+       ],
+       [
+        "hectic",
+        "busy"
+       ],
+       [
+        "make time to",
+        "make time for"
+       ],
+       [
+        "friends"
+       ]
+      ],
+      "tu": "hectic schedule",
+      "cam": [
+       "but"
+      ]
+     },
+     {
+      "vi": "Dù bạn mệt, bạn vẫn dành thời gian học tiếng Anh.",
+      "mau": "Although I'm tired, I make time to study English.",
+      "can": [
+       [
+        "although",
+        "though"
+       ],
+       [
+        "tired"
+       ],
+       [
+        "make time to",
+        "make time for"
+       ],
+       [
+        "english"
+       ]
+      ],
+      "cam": [
+       "but"
+      ]
+     },
+     {
+      "vi": "Dù mẹ bạn bận, mẹ luôn dành thời gian nấu ăn.",
+      "mau": "Although my mom is busy, she always makes time to cook.",
+      "can": [
+       [
+        "although",
+        "though"
+       ],
+       [
+        "is busy",
+        "mom's busy",
+        "mother's busy"
+       ],
+       [
+        "makes time to",
+        "makes time for"
+       ],
+       [
+        "cook",
+        "cooking"
+       ]
+      ],
+      "cam": [
+       "but"
+      ]
+     },
+     {
+      "vi": "Dù hôm qua bạn bận, bạn vẫn dành thời gian tập thể dục.",
+      "mau": "Although I was busy yesterday, I made time to exercise.",
+      "can": [
+       [
+        "although",
+        "though"
+       ],
+       [
+        "was busy"
+       ],
+       [
+        "made time to",
+        "made time for"
+       ],
+       [
+        "exercise",
+        "work out"
+       ]
+      ],
+      "cam": [
+       "but"
+      ]
+     }
+    ],
+    "nghia": "Dù bận, mình luôn dành thời gian tập thể dục."
+   },
+   {
+    "id": "b1-3",
+    "chu_de": "Mục tiêu và cân bằng cuộc sống",
+    "tinh_huong": "Rob hỏi ưu tiên lớn nhất hiện tại",
+    "bot": "Rob nói: What is your top priority right now? Bạn nói: My top priority is managing my time better.",
+    "muc_tieu": "My top priority is managing my time better.",
+    "chap_nhan": [
+     "My top priority is",
+     "My main priority is",
+     "My priority is",
+     "My top priority right now is",
+     "My priority right now is",
+     "The most important thing is",
+     "The most important thing for me is"
+    ],
+    "loi_thuong_gap": [
+     "Nói priority is manage, thiếu ing",
+     "Quên is sau priority"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "top priority",
+      "nghia": "ưu tiên hàng đầu",
+      "phien_am": "/tɑːp praɪˈɔːrəti/"
+     },
+     {
+      "noi_dung": "manage",
+      "nghia": "quản lý",
+      "phien_am": "/ˈmænɪdʒ/"
+     }
+    ],
+    "rob_mo": "What is your top priority right now?",
+    "rob_mo_vi": "Ưu tiên lớn nhất của bạn lúc này là gì?",
+    "goi_y_trong": "My top priority is ___.",
+    "khen": [
+     "That makes sense!",
+     "I can see why!"
+    ],
+    "gan_dung": [
+     "Almost! Say: My top priority is managing my time better.",
+     "Good try! Start with: My top priority is. Then say what matters most."
+    ],
+    "ba_me_thu": "Mỗi người nói một ưu tiên trong tuần.",
+    "kiem_tra": [
+     {
+      "vi": "Ưu tiên hàng đầu của bạn là dành thời gian cho gia đình.",
+      "mau": "My top priority is spending time with my family.",
+      "can": [
+       [
+        "my top priority"
+       ],
+       [
+        "is spending",
+        "is to spend",
+        "is making",
+        "is to make"
+       ],
+       [
+        "family"
+       ]
+      ]
+     },
+     {
+      "vi": "Ưu tiên hàng đầu của bạn lúc này là ngủ đủ giấc.",
+      "mau": "My top priority right now is getting enough sleep.",
+      "can": [
+       [
+        "my top priority"
+       ],
+       [
+        "is getting",
+        "is to get",
+        "is sleeping",
+        "is to sleep",
+        "is having",
+        "is to have"
+       ],
+       [
+        "enough"
+       ]
+      ]
+     }
+    ],
+    "luyen": [
+     {
+      "vi": "Ưu tiên hàng đầu của bạn là giữ sức khoẻ.",
+      "mau": "My top priority is staying healthy.",
+      "can": [
+       [
+        "my top priority"
+       ],
+       [
+        "is"
+       ],
+       [
+        "staying healthy",
+        "keeping healthy",
+        "to stay healthy",
+        "my health",
+        "staying fit"
+       ]
+      ],
+      "tu": "stay healthy"
+     },
+     {
+      "vi": "Tuần này, ưu tiên hàng đầu của bạn là hoàn thành dự án.",
+      "mau": "My top priority this week is finishing my project.",
+      "can": [
+       [
+        "my top priority"
+       ],
+       [
+        "is finishing",
+        "is to finish",
+        "is completing",
+        "is to complete"
+       ],
+       [
+        "project"
+       ]
+      ],
+      "tu": "finish my project"
+     },
+     {
+      "vi": "Ưu tiên hàng đầu của anh trai bạn là tìm việc mới.",
+      "mau": "My brother's top priority is finding a new job.",
+      "can": [
+       [
+        "brother's top priority",
+        "brothers top priority",
+        "his top priority"
+       ],
+       [
+        "is finding",
+        "is to find",
+        "is getting",
+        "is to get"
+       ],
+       [
+        "job"
+       ]
+      ],
+      "tu": "find a new job"
+     },
+     {
+      "vi": "Năm ngoái, ưu tiên hàng đầu của bạn là học tiếng Anh.",
+      "mau": "Last year, my top priority was learning English.",
+      "can": [
+       [
+        "my top priority"
+       ],
+       [
+        "was"
+       ],
+       [
+        "learning",
+        "to learn",
+        "studying",
+        "to study"
+       ],
+       [
+        "english"
+       ]
+      ],
+      "tu": "last year"
+     }
+    ],
+    "nghia": "Ưu tiên hàng đầu của mình là quản lý thời gian tốt hơn."
+   },
+   {
+    "id": "b1-4",
+    "chu_de": "Mục tiêu và cân bằng cuộc sống",
+    "tinh_huong": "Bạn hỏi Rob cách sắp xếp công việc",
+    "bot": "Rob nói: Your turn! I never forget a task. Ask me about it! Bạn nói: How do you stay organized every day?",
+    "muc_tieu": "How do you stay organized every day?",
+    "chap_nhan": [
+     "How do you stay organized",
+     "How do you stay organised",
+     "How do you organize your day",
+     "How do you manage your time",
+     "How do you remember everything",
+     "What do you do to stay organized",
+     "How can I stay organized",
+     "How do you never forget a task"
+    ],
+    "loi_thuong_gap": [
+     "Quên do sau how",
+     "Nói stay organize, thiếu d"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "stay organized",
+      "nghia": "sắp xếp ngăn nắp",
+      "phien_am": "/steɪ ˈɔːrɡənaɪzd/"
+     }
+    ],
+    "rob_mo": "Your turn! I never forget a task. Ask me about it!",
+    "rob_mo_vi": "Đến lượt bạn! Mình không bao giờ quên việc. Hỏi mình cách sắp xếp đi!",
+    "goi_y_trong": "How do you ___ every day?",
+    "khen": [
+     "I'm a robot, so I make a list for everything! Try three tasks a day!",
+     "I check my list every morning! Short lists work best!"
+    ],
+    "gan_dung": [
+     "Almost! Say: How do you stay organized every day?",
+     "Good try! Start with: How do you. Then say: stay organized every day?"
+    ],
+    "ba_me_thu": "Hỏi nhau cách nhớ việc cần làm.",
+    "kiem_tra": [
+     {
+      "vi": "Hỏi một người bạn: bạn ấy thư giãn thế nào sau giờ làm?",
+      "mau": "How do you relax after work?",
+      "can": [
+       [
+        "how do you"
+       ],
+       [
+        "relax",
+        "unwind"
+       ],
+       [
+        "after work"
+       ]
+      ]
+     },
+     {
+      "vi": "Hỏi bạn ấy làm sao ngủ sớm mỗi ngày.",
+      "mau": "How do you sleep early every day?",
+      "can": [
+       [
+        "how do you"
+       ],
+       [
+        "sleep",
+        "go to bed"
+       ],
+       [
+        "early",
+        "earlier"
+       ],
+       [
+        "every day",
+        "every night"
+       ]
+      ]
+     }
+    ],
+    "luyen": [
+     {
+      "vi": "Hỏi một người bạn: bạn ấy quản lý thời gian thế nào?",
+      "mau": "How do you manage your time?",
+      "can": [
+       [
+        "how do you"
+       ],
+       [
+        "manage your time"
+       ]
+      ],
+      "tu": "manage your time"
+     },
+     {
+      "vi": "Hỏi bạn ấy làm sao giữ được nếp sinh hoạt đều đặn.",
+      "mau": "How do you stick to a routine?",
+      "can": [
+       [
+        "how do you"
+       ],
+       [
+        "stick to",
+        "keep",
+        "follow"
+       ],
+       [
+        "routine"
+       ]
+      ],
+      "tu": "stick to a routine"
+     },
+     {
+      "vi": "Hỏi bạn ấy: chị gái bạn ấy làm sao luôn làm việc hiệu quả?",
+      "mau": "How does your sister stay productive?",
+      "can": [
+       [
+        "how does your sister"
+       ],
+       [
+        "productive",
+        "productively"
+       ]
+      ],
+      "tu": "stay productive"
+     },
+     {
+      "vi": "Hỏi bạn ấy: hồi còn đi học, bạn ấy sắp xếp mọi việc ngăn nắp bằng cách nào?",
+      "mau": "How did you stay organized at school?",
+      "can": [
+       [
+        "how did you"
+       ],
+       [
+        "organized",
+        "organised"
+       ],
+       [
+        "school"
+       ]
+      ],
+      "tu": "stay organized"
+     }
+    ],
+    "nghia": "Bạn làm sao để sắp xếp mọi việc ngăn nắp mỗi ngày?"
+   },
+   {
+    "id": "b2-1",
+    "chu_de": "Trải nghiệm và bài học đáng nhớ",
+    "tinh_huong": "Rob hỏi bạn đã đến nơi nào đáng nhớ",
+    "bot": "Rob nói: Let's talk about travel. Where have you been recently? Bạn nói: I've recently been to Da Lat.",
+    "muc_tieu": "I've recently been to Da Lat.",
+    "chap_nhan": [
+     "I've been to",
+     "I have been to",
+     "I've recently been to",
+     "I have recently been to",
+     "I went to",
+     "I've visited",
+     "I have visited",
+     "I visited",
+     "I traveled to",
+     "I travelled to",
+     "I really liked"
+    ],
+    "loi_thuong_gap": [
+     "Nói I have been Da Lat, thiếu to",
+     "Quên have trước been"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "have been to",
+      "nghia": "đã từng đến",
+      "phien_am": "/hæv bɪn tuː/"
+     },
+     {
+      "noi_dung": "recently",
+      "nghia": "gần đây",
+      "phien_am": "/ˈriːsntli/"
+     }
+    ],
+    "rob_mo": "Let's talk about travel. Where have you been recently?",
+    "rob_mo_vi": "Mình nói về du lịch nhé. Gần đây bạn đã đến đâu?",
+    "goi_y_trong": "I've recently been to ___.",
+    "khen": [
+     "That sounds amazing!",
+     "What a great place to go!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I've recently been to Da Lat.",
+     "Good try! Start with: I've recently been to. Then say the place."
+    ],
+    "ba_me_thu": "Kể nhau nghe một nơi mình từng đến.",
+    "on_tu": "b1-2",
+    "kiem_tra": {
+     "vi": "Một người bạn hỏi về chuyến đi gần đây. Dùng hiện tại hoàn thành để nói bạn đã đến Huế.",
+     "mau": "I've recently been to Hue.",
+     "can": [
+      [
+       "i've",
+       "i have"
+      ],
+      [
+       "been to"
+      ],
+      [
+       "hue",
+       "huế"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't",
+      "haven't",
+      "have went",
+      "have been go",
+      "been to to"
+     ]
+    },
+    "nghia": "Gần đây mình đã đến Đà Lạt.",
+    "luyen": [
+     {
+      "vi": "Bạn vừa về từ Hội An. Kể với Rob nơi gần đây bạn đã đến, dùng hiện tại hoàn thành.",
+      "mau": "I've recently been to Hoi An.",
+      "can": [
+       [
+        "i've",
+        "i have"
+       ],
+       [
+        "been to"
+       ],
+       [
+        "hoi an",
+        "hoian"
+       ]
+      ],
+      "tu": "recently",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "haven't",
+       "have went",
+       "have been go",
+       "been to to"
+      ]
+     },
+     {
+      "vi": "Cả lớp đang bàn về lịch sử. Kể rằng gần đây bạn đã đến một bảo tàng.",
+      "mau": "I've recently been to a museum.",
+      "can": [
+       [
+        "i've",
+        "i have"
+       ],
+       [
+        "been to"
+       ],
+       [
+        "museum"
+       ]
+      ],
+      "tu": "a museum",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "haven't",
+       "have went",
+       "have been go",
+       "been to to"
+      ]
+     },
+     {
+      "vi": "Bạn đang giới thiệu địa điểm nghỉ hè. Nói rằng gần đây bạn đã đến một thành phố ven biển.",
+      "mau": "I've recently been to a coastal city.",
+      "can": [
+       [
+        "i've",
+        "i have"
+       ],
+       [
+        "been to"
+       ],
+       [
+        "coastal city",
+        "city by the sea",
+        "seaside city"
+       ]
+      ],
+      "tu": "coastal",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "haven't",
+       "have went",
+       "have been go",
+       "been to to"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b2-2",
+    "chu_de": "Trải nghiệm và bài học đáng nhớ",
+    "tinh_huong": "Rob hỏi chuyện gì xảy ra trong chuyến đi",
+    "bot": "Rob nói: What happened while you were there? Bạn nói: While I was walking around, I met some locals.",
+    "muc_tieu": "While I was walking around, I met some locals.",
+    "chap_nhan": [
+     "While I was",
+     "While we were",
+     "I met some",
+     "I met a",
+     "I met my",
+     "I met an",
+     "I saw my",
+     "I saw an",
+     "I saw a",
+     "I saw some",
+     "I got lost",
+     "I tried some",
+     "I tried the",
+     "I ate a",
+     "I ate some",
+     "I had a",
+     "I took a",
+     "I took some",
+     "We had a"
+    ],
+    "loi_thuong_gap": [
+     "Nói While I walking, thiếu was",
+     "Dùng meet thay vì met"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "locals",
+      "nghia": "người địa phương",
+      "phien_am": "/ˈloʊklz/"
+     },
+     {
+      "noi_dung": "while",
+      "nghia": "trong lúc",
+      "phien_am": "/waɪl/"
+     },
+     {
+      "noi_dung": "walk around",
+      "nghia": "đi dạo quanh",
+      "phien_am": "/wɔːk əˈraʊnd/"
+     }
+    ],
+    "rob_mo": "What happened while you were there?",
+    "rob_mo_vi": "Chuyện gì đã xảy ra khi bạn ở đó?",
+    "goi_y_trong": "While I was walking around, I ___.",
+    "khen": [
+     "Wow, what a story!",
+     "I wish I could see that!"
+    ],
+    "gan_dung": [
+     "Almost! Say: While I was walking around, I met some locals.",
+     "Good try! Start with: While I was. Then say what happened."
+    ],
+    "ba_me_thu": "Kể một chuyện bất ngờ khi đi chơi.",
+    "kiem_tra": {
+     "vi": "Trong lúc bạn đang chờ tàu, bạn gặp một giáo viên. Dùng While để kể lại.",
+     "mau": "While I was waiting for the train, I met a teacher.",
+     "can": [
+      [
+       "while i was waiting for the train",
+       "while i was waiting for a train"
+      ],
+      [
+       "met",
+       "ran into"
+      ],
+      [
+       "teacher"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't",
+      "didn't"
+     ]
+    },
+    "nghia": "Trong lúc đi dạo, mình đã gặp vài người địa phương.",
+    "luyen": [
+     {
+      "vi": "Trong lúc đang đi dạo, bạn gặp một người bạn cũ. Kể lại, bắt đầu bằng While.",
+      "mau": "While I was walking, I met an old friend.",
+      "can": [
+       [
+        "while i was walking",
+        "while i was taking a walk"
+       ],
+       [
+        "met",
+        "ran into"
+       ],
+       [
+        "an old friend",
+        "a friend from school"
+       ]
+      ],
+      "tu": "an old friend",
+      "khung": "While I was ___, ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "didn't"
+      ]
+     },
+     {
+      "vi": "Bạn đánh mất điện thoại trong lúc mua sắm. Kể lại với While.",
+      "mau": "While I was shopping, I lost my phone.",
+      "can": [
+       [
+        "while i was shopping"
+       ],
+       [
+        "lost my phone",
+        "lost my cellphone",
+        "lost my mobile phone"
+       ]
+      ],
+      "tu": "lost my phone",
+      "khung": "While I was ___, ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "didn't"
+      ]
+     },
+     {
+      "vi": "Trời bắt đầu mưa lúc bạn đang chụp ảnh. Kể lại với While.",
+      "mau": "While I was taking photos, it started to rain.",
+      "can": [
+       [
+        "while i was taking photos",
+        "while i was taking pictures"
+       ],
+       [
+        "started to rain",
+        "started raining",
+        "began to rain",
+        "began raining"
+       ]
+      ],
+      "tu": "take photos",
+      "khung": "While I was ___, ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "didn't"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b2-3",
+    "chu_de": "Trải nghiệm và bài học đáng nhớ",
+    "tinh_huong": "Rob hỏi bài học rút ra",
+    "bot": "Rob nói: What did that trip teach you? Bạn nói: That trip taught me to be more independent.",
+    "muc_tieu": "That trip taught me to be more independent.",
+    "chap_nhan": [
+     "That trip taught me to",
+     "The trip taught me to",
+     "It taught me to",
+     "That experience taught me to",
+     "I learned to",
+     "I learnt to",
+     "I learned how to",
+     "I learned that",
+     "I learned a",
+     "It taught me a"
+    ],
+    "loi_thuong_gap": [
+     "Dùng teached thay vì taught",
+     "Nói taught me be, thiếu to"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "independent",
+      "nghia": "tự lập",
+      "phien_am": "/ˌɪndɪˈpendənt/"
+     },
+     {
+      "noi_dung": "taught",
+      "nghia": "đã dạy",
+      "phien_am": "/tɔːt/"
+     }
+    ],
+    "rob_mo": "What did that trip teach you?",
+    "rob_mo_vi": "Chuyến đi đó dạy bạn điều gì?",
+    "goi_y_trong": "That trip taught me to ___.",
+    "khen": [
+     "That's a valuable lesson!",
+     "You really grew from that!"
+    ],
+    "gan_dung": [
+     "Almost! Say: That trip taught me to be more independent.",
+     "Good try! Start with: That trip taught me to. Then say the lesson."
+    ],
+    "ba_me_thu": "Hỏi nhau: chuyến đi nào dạy mình nhiều nhất?",
+    "kiem_tra": {
+     "vi": "Dùng taught me to để nói trải nghiệm đó dạy bạn lên kế hoạch trước.",
+     "mau": "That experience taught me to plan ahead.",
+     "can": [
+      [
+       "taught me to plan ahead",
+       "taught me to plan in advance"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't"
+     ]
+    },
+    "nghia": "Chuyến đi đó dạy mình tự lập hơn.",
+    "luyen": [
+     {
+      "vi": "Chuyến đi dạy bạn cách quản lý tiền. Nói điều bạn học được với taught me to.",
+      "mau": "That trip taught me to manage my money.",
+      "can": [
+       [
+        "taught me to manage",
+        "taught me to budget"
+       ],
+       [
+        "money",
+        "finances"
+       ]
+      ],
+      "tu": "manage my money",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Chuyến đi dạy bạn cách đọc bản đồ. Dùng taught me to.",
+      "mau": "The trip taught me to read a map.",
+      "can": [
+       [
+        "taught me to read",
+        "taught me how to read"
+       ],
+       [
+        "map",
+        "maps"
+       ]
+      ],
+      "tu": "read a map",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Chuyến đi dạy bạn kiên nhẫn hơn. Dùng taught me to.",
+      "mau": "That trip taught me to be more patient.",
+      "can": [
+       [
+        "taught me to be",
+        "taught me to become"
+       ],
+       [
+        "more patient"
+       ]
+      ],
+      "tu": "patient",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b2-4",
+    "chu_de": "Trải nghiệm và bài học đáng nhớ",
+    "tinh_huong": "Bạn hỏi Rob về một chuyến đi",
+    "bot": "Rob nói: Your turn! Ask me if a trip has ever changed me. Bạn nói: Have you ever had a trip that changed you?",
+    "muc_tieu": "Have you ever had a trip that changed you?",
+    "chap_nhan": [
+     "Have you ever had a trip",
+     "Have you ever had a special trip",
+     "Have you ever been on a trip",
+     "Have you ever been on a special trip",
+     "Have you ever traveled",
+     "Have you ever travelled",
+     "Have you ever been to",
+     "Did you have a special trip",
+     "Do you travel",
+     "Do robots travel",
+     "What was your special trip"
+    ],
+    "loi_thuong_gap": [
+     "Dùng Did you ever had",
+     "Quên ever"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "ever",
+      "nghia": "đã từng",
+      "phien_am": "/ˈevər/"
+     },
+     {
+      "noi_dung": "trip",
+      "nghia": "chuyến đi",
+      "phien_am": "/trɪp/"
+     },
+     {
+      "noi_dung": "change",
+      "nghia": "thay đổi",
+      "phien_am": "/tʃeɪndʒ/"
+     }
+    ],
+    "rob_mo": "Your turn! Ask me if a trip has ever changed me.",
+    "rob_mo_vi": "Đến lượt bạn! Hỏi mình đã bao giờ có chuyến đi làm mình thay đổi chưa.",
+    "goi_y_trong": "Have you ever had ___?",
+    "khen": [
+     "I'm a robot, so I travel through your stories! Thank you for yours!",
+     "Not yet! I live in this app, but I love hearing about your trips!"
+    ],
+    "gan_dung": [
+     "Almost! Say: Have you ever had a trip that changed you?",
+     "Good try! Start with: Have you ever had. Then say: a trip that changed you?"
+    ],
+    "ba_me_thu": "Hỏi nhau câu «Have you ever …?».",
+    "kiem_tra": {
+     "vi": "Hỏi một người bạn đã bao giờ đi tàu đêm chưa.",
+     "mau": "Have you ever taken a night train?",
+     "can": [
+      [
+       "have you ever"
+      ],
+      [
+       "taken",
+       "been on",
+       "traveled on",
+       "travelled on",
+       "caught",
+       "ridden"
+      ],
+      [
+       "night train",
+       "overnight train"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't"
+     ]
+    },
+    "nghia": "Bạn đã bao giờ có một chuyến đi làm bạn thay đổi chưa?",
+    "luyen": [
+     {
+      "vi": "Hỏi Rob đã bao giờ đi du lịch một mình chưa.",
+      "mau": "Have you ever traveled alone?",
+      "can": [
+       [
+        "have you ever"
+       ],
+       [
+        "traveled",
+        "travelled",
+        "gone on a trip",
+        "taken a trip"
+       ],
+       [
+        "alone",
+        "solo",
+        "by yourself",
+        "on your own"
+       ]
+      ],
+      "tu": "alone",
+      "khung": "Have you ever ___?",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Hỏi Rob đã bao giờ bị lạc ở một thành phố mới chưa.",
+      "mau": "Have you ever got lost in a new city?",
+      "can": [
+       [
+        "have you ever"
+       ],
+       [
+        "got lost",
+        "gotten lost",
+        "been lost"
+       ],
+       [
+        "new city",
+        "unfamiliar city"
+       ]
+      ],
+      "tu": "get lost",
+      "khung": "Have you ever ___?",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Hỏi Rob đã bao giờ thử món ăn đường phố chưa.",
+      "mau": "Have you ever tried street food?",
+      "can": [
+       [
+        "have you ever"
+       ],
+       [
+        "tried",
+        "eaten",
+        "had"
+       ],
+       [
+        "street food"
+       ]
+      ],
+      "tu": "street food",
+      "khung": "Have you ever ___?",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b3-1",
+    "chu_de": "Áp lực và sức khỏe tinh thần",
+    "tinh_huong": "Rob hỏi khi nào bạn thấy quá tải",
+    "bot": "Rob nói: Let's talk about stress. When do you feel overwhelmed? Bạn nói: I feel overwhelmed when deadlines pile up.",
+    "muc_tieu": "I feel overwhelmed when deadlines pile up.",
+    "chap_nhan": [
+     "I feel overwhelmed when",
+     "I get overwhelmed when",
+     "I feel stressed when",
+     "I get stressed when",
+     "I'm stressed when",
+     "I feel overwhelmed before",
+     "I feel stressed before",
+     "When I have",
+     "When deadlines pile up",
+     "I rarely feel",
+     "I never feel",
+     "I don't feel"
+    ],
+    "loi_thuong_gap": [
+     "Dùng overwhelming thay vì overwhelmed",
+     "Quên when"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "overwhelmed",
+      "nghia": "quá tải",
+      "phien_am": "/ˌoʊvərˈwelmd/"
+     },
+     {
+      "noi_dung": "pile up",
+      "nghia": "dồn đống",
+      "phien_am": "/paɪl ʌp/"
+     },
+     {
+      "noi_dung": "deadline",
+      "nghia": "hạn chót",
+      "phien_am": "/ˈdedlaɪn/"
+     }
+    ],
+    "rob_mo": "Let's talk about stress. When do you feel overwhelmed?",
+    "rob_mo_vi": "Mình nói về áp lực nhé. Khi nào bạn thấy quá tải?",
+    "goi_y_trong": "I feel overwhelmed when ___.",
+    "khen": [
+     "Thanks for telling me.",
+     "I understand. Many people feel that way."
+    ],
+    "gan_dung": [
+     "Almost! Say: I feel overwhelmed when deadlines pile up.",
+     "Good try! Start with: I feel overwhelmed when. Then say the reason."
+    ],
+    "ba_me_thu": "Hỏi nhau tuần này có gì căng thẳng không.",
+    "on_tu": "b2-3",
+    "kiem_tra": {
+     "vi": "Nói bạn thấy quá tải khi các cuộc họp kéo dài cả ngày.",
+     "mau": "I feel overwhelmed when meetings last all day.",
+     "can": [
+      [
+       "i feel overwhelmed when",
+       "i get overwhelmed when",
+       "i'm overwhelmed when",
+       "i am overwhelmed when"
+      ],
+      [
+       "meetings"
+      ],
+      [
+       "all day",
+       "the whole day"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't"
+     ]
+    },
+    "nghia": "Mình thấy quá tải khi các hạn chót dồn lại.",
+    "luyen": [
+     {
+      "vi": "Bạn thấy quá tải khi có quá nhiều bài tập về nhà. Nói khi nào bạn có cảm giác đó.",
+      "mau": "I feel overwhelmed when I have too much homework.",
+      "can": [
+       [
+        "i feel overwhelmed when",
+        "i get overwhelmed when",
+        "i'm overwhelmed when",
+        "i am overwhelmed when"
+       ],
+       [
+        "too much homework",
+        "a lot of homework",
+        "loads of homework"
+       ]
+      ],
+      "tu": "homework",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Bạn thấy quá tải khi nhiều kỳ thi diễn ra cùng lúc. Diễn tả cảm giác đó.",
+      "mau": "I feel overwhelmed when I have several exams at once.",
+      "can": [
+       [
+        "i feel overwhelmed when",
+        "i get overwhelmed when",
+        "i'm overwhelmed when",
+        "i am overwhelmed when"
+       ],
+       [
+        "exams",
+        "tests"
+       ],
+       [
+        "at once",
+        "at the same time",
+        "all together"
+       ]
+      ],
+      "tu": "at once",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Bạn cảm thấy quá tải khi hộp thư đầy. Nói rõ nguyên nhân.",
+      "mau": "I feel overwhelmed when my inbox is full.",
+      "can": [
+       [
+        "i feel overwhelmed when",
+        "i get overwhelmed when",
+        "i'm overwhelmed when",
+        "i am overwhelmed when"
+       ],
+       [
+        "my inbox is full",
+        "my inbox fills up"
+       ]
+      ],
+      "tu": "inbox",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b3-2",
+    "chu_de": "Áp lực và sức khỏe tinh thần",
+    "tinh_huong": "Rob hỏi điều gì giúp bạn nạp lại năng lượng",
+    "bot": "Rob nói: What helps you recharge? Bạn nói: Taking short breaks helps me recharge.",
+    "muc_tieu": "Taking short breaks helps me recharge.",
+    "chap_nhan": [
+     "helps me",
+     "help me",
+     "I usually listen to",
+     "I listen to",
+     "I go for a walk",
+     "I watch a",
+     "I talk to"
+    ],
+    "loi_thuong_gap": [
+     "Nói Take breaks helps, thiếu ing",
+     "Quên s trong helps"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "recharge",
+      "nghia": "nạp lại năng lượng",
+      "phien_am": "/ˌriːˈtʃɑːrdʒ/"
+     },
+     {
+      "noi_dung": "short break",
+      "nghia": "nghỉ ngắn",
+      "phien_am": "/ʃɔːrt breɪk/"
+     }
+    ],
+    "rob_mo": "What helps you recharge?",
+    "rob_mo_vi": "Điều gì giúp bạn nạp lại năng lượng?",
+    "goi_y_trong": "___ helps me recharge.",
+    "khen": [
+     "That's a healthy habit!",
+     "Good idea! Keep doing it!"
+    ],
+    "gan_dung": [
+     "Almost! Say: Taking short breaks helps me recharge.",
+     "Good try! Start with: Taking short breaks. Then say: helps me recharge."
+    ],
+    "ba_me_thu": "Cả nhà chọn một cách thư giãn tối nay.",
+    "kiem_tra": {
+     "vi": "Nói rằng viết nhật ký giúp bạn thư giãn. Bắt đầu câu bằng hoạt động viết nhật ký.",
+     "mau": "Keeping a journal helps me relax.",
+     "can": [
+      [
+       "keeping a journal",
+       "writing in a journal",
+       "journaling",
+       "keeping a diary",
+       "writing in my diary",
+       "writing in my journal"
+      ],
+      [
+       "helps me relax",
+       "helps me unwind",
+       "helps me to relax"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't",
+      "doesn't"
+     ]
+    },
+    "nghia": "Nghỉ ngắn giúp mình nạp lại năng lượng.",
+    "luyen": [
+     {
+      "vi": "Nói rằng nghe nhạc giúp bạn thư giãn. Bắt đầu bằng hoạt động đó.",
+      "mau": "Listening to music helps me relax.",
+      "can": [
+       [
+        "listening to music"
+       ],
+       [
+        "helps me relax",
+        "helps me to relax",
+        "helps me unwind"
+       ]
+      ],
+      "tu": "listen to music",
+      "khung": "___ helps me ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "doesn't"
+      ]
+     },
+     {
+      "vi": "Nói rằng đi bộ giúp bạn đầu óc thư thái hơn. Bắt đầu bằng hoạt động đi bộ.",
+      "mau": "Going for a walk helps me clear my mind.",
+      "can": [
+       [
+        "going for a walk",
+        "walking",
+        "taking a walk"
+       ],
+       [
+        "helps me clear my mind",
+        "helps me clear my head",
+        "helps me relax"
+       ]
+      ],
+      "tu": "clear my mind",
+      "khung": "___ helps me ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "doesn't"
+      ]
+     },
+     {
+      "vi": "Nói rằng đọc sách giúp bạn nạp lại năng lượng. Bắt đầu bằng hoạt động đọc.",
+      "mau": "Reading books helps me recharge.",
+      "can": [
+       [
+        "reading books",
+        "reading a book",
+        "reading"
+       ],
+       [
+        "helps me recharge",
+        "helps me to recharge",
+        "helps me regain my energy"
+       ]
+      ],
+      "tu": "recharge",
+      "khung": "___ helps me ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "doesn't"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b3-3",
+    "chu_de": "Áp lực và sức khỏe tinh thần",
+    "tinh_huong": "Rob hỏi trước đây bạn đối mặt với áp lực thế nào",
+    "bot": "Rob nói: How did you deal with stress in the past? Bạn nói: I used to ignore my stress.",
+    "muc_tieu": "I used to ignore my stress.",
+    "chap_nhan": [
+     "I used to",
+     "I didn't use to",
+     "I never used to",
+     "I tried to",
+     "I talked to",
+     "I listened to"
+    ],
+    "loi_thuong_gap": [
+     "Nói I use to, thiếu d",
+     "Nói used to ignored"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "used to",
+      "nghia": "trước đây hay",
+      "phien_am": "/ˈjuːst tuː/"
+     },
+     {
+      "noi_dung": "ignore",
+      "nghia": "phớt lờ",
+      "phien_am": "/ɪɡˈnɔːr/"
+     }
+    ],
+    "rob_mo": "How did you deal with stress in the past?",
+    "rob_mo_vi": "Trước đây bạn đối mặt với áp lực thế nào?",
+    "goi_y_trong": "I used to ___.",
+    "khen": [
+     "Thanks for being honest!",
+     "It's great to look back and learn!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I used to ignore my stress.",
+     "Good try! Start with: I used to. Then say what you did before."
+    ],
+    "ba_me_thu": "Kể một thói quen cũ mình đã bỏ.",
+    "kiem_tra": {
+     "vi": "Dùng cấu trúc thói quen cũ để kể trước đây bạn hay lo lắng quá nhiều.",
+     "mau": "I used to worry too much.",
+     "can": [
+      [
+       "i used to worry too much",
+       "i used to worry a lot",
+       "i used to worry excessively"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't",
+      "am used to",
+      "i'm used to"
+     ]
+    },
+    "nghia": "Trước đây mình hay phớt lờ áp lực của mình.",
+    "luyen": [
+     {
+      "vi": "Kể rằng trước đây bạn hay thức khuya. Dùng used to.",
+      "mau": "I used to stay up late.",
+      "can": [
+       [
+        "i used to stay up late",
+        "i used to go to bed late"
+       ]
+      ],
+      "tu": "stay up late",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "am used to",
+       "i'm used to"
+      ]
+     },
+     {
+      "vi": "Trước đây bạn thường trì hoãn mọi việc. Kể lại thói quen cũ.",
+      "mau": "I used to put things off.",
+      "can": [
+       [
+        "i used to put things off",
+        "i used to procrastinate",
+        "i used to delay things"
+       ]
+      ],
+      "tu": "put things off",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "am used to",
+       "i'm used to"
+      ]
+     },
+     {
+      "vi": "Trước đây bạn thường bỏ bữa sáng. Nói về thói quen đã thay đổi này.",
+      "mau": "I used to skip breakfast.",
+      "can": [
+       [
+        "i used to skip breakfast",
+        "i used to miss breakfast"
+       ]
+      ],
+      "tu": "skip breakfast",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "am used to",
+       "i'm used to"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b3-4",
+    "chu_de": "Áp lực và sức khỏe tinh thần",
+    "tinh_huong": "Bạn xin Rob lời khuyên giảm áp lực",
+    "bot": "Rob nói: Ask me what helps people reduce stress. Bạn nói: What helps people reduce stress?",
+    "muc_tieu": "What helps people reduce stress?",
+    "chap_nhan": [
+     "What helps people reduce stress",
+     "What helps reduce stress",
+     "How can I reduce stress",
+     "How can people reduce stress",
+     "How do I reduce stress",
+     "What can I do to reduce stress",
+     "What's the best way to reduce stress",
+     "How can I deal with stress",
+     "How do you deal with stress",
+     "What should I do when I'm stressed",
+     "Can you give me some advice",
+     "Can you give me advice",
+     "Do you have any advice"
+    ],
+    "loi_thuong_gap": [
+     "Nói What help people, thiếu s",
+     "Thêm do: What does helps"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "reduce stress",
+      "nghia": "giảm áp lực",
+      "phien_am": "/rɪˈduːs stres/"
+     }
+    ],
+    "rob_mo": "Ask me what helps people reduce stress.",
+    "rob_mo_vi": "Hãy hỏi mình điều gì giúp mọi người giảm áp lực.",
+    "goi_y_trong": "What helps people ___?",
+    "khen": [
+     "Sleep well, move a little, and talk to someone you trust!",
+     "Take slow breaths and go for a short walk!"
+    ],
+    "gan_dung": [
+     "Almost! Say: What helps people reduce stress?",
+     "Good try! Start with: What helps people. Then say: reduce stress?"
+    ],
+    "ba_me_thu": "Hỏi nhau một mẹo giảm căng thẳng.",
+    "kiem_tra": {
+     "vi": "Hỏi điều gì giúp mọi người lấy lại năng lượng sau giờ làm.",
+     "mau": "What helps people recharge after work?",
+     "can": [
+      [
+       "what helps people"
+      ],
+      [
+       "recharge",
+       "get their energy back",
+       "regain their energy"
+      ],
+      [
+       "after work",
+       "after a day at work"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't",
+      "doesn't"
+     ]
+    },
+    "nghia": "Điều gì giúp mọi người giảm áp lực?",
+    "luyen": [
+     {
+      "vi": "Hỏi Rob điều gì giúp mọi người giữ tập trung.",
+      "mau": "What helps people stay focused?",
+      "can": [
+       [
+        "what helps people"
+       ],
+       [
+        "stay focused",
+        "stay focussed",
+        "concentrate",
+        "focus"
+       ]
+      ],
+      "tu": "stay focused",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "doesn't"
+      ]
+     },
+     {
+      "vi": "Hỏi Rob điều gì giúp mọi người ngủ ngon hơn.",
+      "mau": "What helps people sleep better?",
+      "can": [
+       [
+        "what helps people"
+       ],
+       [
+        "sleep better",
+        "get better sleep",
+        "sleep more soundly"
+       ]
+      ],
+      "tu": "sleep better",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "doesn't"
+      ]
+     },
+     {
+      "vi": "Hỏi Rob điều gì giúp mọi người bình tĩnh trước kỳ thi.",
+      "mau": "What helps people stay calm before exams?",
+      "can": [
+       [
+        "what helps people"
+       ],
+       [
+        "stay calm",
+        "keep calm",
+        "relax"
+       ],
+       [
+        "before exams",
+        "before an exam",
+        "before a test",
+        "before tests"
+       ]
+      ],
+      "tu": "stay calm",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "doesn't"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b4-1",
+    "chu_de": "Đóng vai: Trò chuyện cùng bạn cũ",
+    "tinh_huong": "Gặp lại bạn cũ, bạn ấy hỏi dạo này bạn làm gì",
+    "bot": "Rob nói: Let's warm up for a role-play. I'm an old friend. What have you been doing lately? Bạn nói: I've been focusing on my personal growth.",
+    "muc_tieu": "I've been focusing on my personal growth.",
+    "chap_nhan": [
+     "I've been",
+     "I have been",
+     "I've just been",
+     "I've just started",
+     "I just started",
+     "I'm working on",
+     "I am working on",
+     "I started to"
+    ],
+    "loi_thuong_gap": [
+     "Nói I've been focus, thiếu ing",
+     "Quên been"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "personal growth",
+      "nghia": "phát triển bản thân",
+      "phien_am": "/ˈpɜːrsənl ɡroʊθ/"
+     },
+     {
+      "noi_dung": "focus on",
+      "nghia": "tập trung vào",
+      "phien_am": "/ˈfoʊkəs ɑːn/"
+     }
+    ],
+    "rob_mo": "Let's warm up for a role-play. I'm an old friend. What have you been doing lately?",
+    "rob_mo_vi": "Mình tập trước khi đóng vai nhé. Mình là bạn cũ của bạn. Dạo này bạn làm gì?",
+    "goi_y_trong": "I've been ___.",
+    "khen": [
+     "Wow, good for you!",
+     "That's so good to hear!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I've been focusing on my personal growth.",
+     "Good try! Start with: I've been focusing on. Then say what."
+    ],
+    "ba_me_thu": "Hỏi nhau: dạo này bạn làm gì?",
+    "on_tu": "b3-1",
+    "kiem_tra": {
+     "vi": "Một bạn cùng lớp hỏi gần đây bạn làm gì. Nói bạn đang tập trung vào kỹ năng thuyết trình.",
+     "mau": "I've been focusing on my presentation skills.",
+     "can": [
+      [
+       "i've been focusing on",
+       "i have been focusing on"
+      ],
+      [
+       "presentation skills",
+       "public speaking"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't"
+     ]
+    },
+    "nghia": "Dạo này mình đang tập trung phát triển bản thân.",
+    "luyen": [
+     {
+      "vi": "Rob: “Long time no see! How have you been?” Nói bạn vẫn khỏe và hỏi thăm lại.",
+      "mau": "I've been doing well. How about you?",
+      "can": [
+       [
+        "i've been doing well",
+        "i have been doing well",
+        "i've been well",
+        "i'm good",
+        "i'm doing well"
+       ],
+       [
+        "how about you",
+        "what about you",
+        "how have you been",
+        "how are you",
+        "and you"
+       ]
+      ],
+      "khung": "I've been ___. How ___?",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Rob: “Have you used English on a trip?” Kể gần đây bạn đã đến Đà Nẵng.",
+      "mau": "I've recently been to Da Nang.",
+      "can": [
+       [
+        "i've",
+        "i have"
+       ],
+       [
+        "been to"
+       ],
+       [
+        "da nang",
+        "danang",
+        "đà nẵng"
+       ]
+      ],
+      "khung": "I've recently been to ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "haven't",
+       "have went",
+       "have been go",
+       "been to to"
+      ]
+     },
+     {
+      "vi": "Rob: “I have news. I'm moving to another city for a new job!” Nói bạn nghĩ đó là quyết định dũng cảm.",
+      "mau": "I think that's a brave decision.",
+      "can": [
+       [
+        "i think that's",
+        "i think that is",
+        "i think it's",
+        "i think it is"
+       ],
+       [
+        "brave decision",
+        "bold decision",
+        "courageous decision"
+       ]
+      ],
+      "khung": "I think that's ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Rob: “Thanks! What about your English practice?” Hỏi bạn ấy có lời khuyên gì cho bạn.",
+      "mau": "What advice would you give me about practicing English?",
+      "can": [
+       [
+        "what advice would you give me",
+        "what advice can you give me"
+       ],
+       [
+        "english"
+       ]
+      ],
+      "khung": "What advice would you give me ___?",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b4-2",
+    "chu_de": "Đóng vai: Trò chuyện cùng bạn cũ",
+    "tinh_huong": "Bạn cũ hỏi công việc hoặc việc học ra sao",
+    "bot": "Rob nói: And how is work or school going? Bạn nói: Even though it's tough, I'm coping well.",
+    "muc_tieu": "Even though it's tough, I'm coping well.",
+    "chap_nhan": [
+     "Even though it's",
+     "Although it's",
+     "Even though work is",
+     "Even though school is",
+     "It's going",
+     "It is going",
+     "It's tough",
+     "It's hard",
+     "It's busy",
+     "It's good",
+     "It's great",
+     "It's okay",
+     "It's fine",
+     "It's not bad",
+     "Not bad",
+     "Not so good",
+     "Work is",
+     "School is",
+     "I'm coping",
+     "I'm doing well",
+     "I'm doing okay"
+    ],
+    "loi_thuong_gap": [
+     "Thêm but sau even though",
+     "Nói I cope well thay vì I'm coping well"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "cope",
+      "nghia": "xoay xở được",
+      "phien_am": "/koʊp/"
+     },
+     {
+      "noi_dung": "tough",
+      "nghia": "vất vả",
+      "phien_am": "/tʌf/"
+     },
+     {
+      "noi_dung": "even though",
+      "nghia": "dù, mặc dù",
+      "phien_am": "/ˈiːvn ðoʊ/"
+     }
+    ],
+    "rob_mo": "And how is work or school going?",
+    "rob_mo_vi": "Thế công việc hay việc học thế nào rồi?",
+    "goi_y_trong": "Even though it's ___, I'm coping well.",
+    "khen": [
+     "I hear you! Life is busy!",
+     "Thanks for sharing that with me!"
+    ],
+    "gan_dung": [
+     "Almost! Say: Even though it's tough, I'm coping well.",
+     "Good try! Start with: Even though it's tough. Then say: I'm coping well."
+    ],
+    "ba_me_thu": "Kể một việc khó mà mình vẫn làm được.",
+    "kiem_tra": {
+     "vi": "Một người bạn hỏi về khóa học mới. Nói dù khóa học khó, bạn vẫn thích học.",
+     "mau": "Even though the course is difficult, I'm enjoying it.",
+     "can": [
+      [
+       "even though",
+       "although"
+      ],
+      [
+       "course",
+       "class"
+      ],
+      [
+       "difficult",
+       "hard",
+       "tough",
+       "challenging"
+      ],
+      [
+       "i'm enjoying it",
+       "i am enjoying it",
+       "i enjoy it",
+       "i like it"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't"
+     ]
+    },
+    "nghia": "Dù vất vả, mình vẫn đang xoay xở tốt.",
+    "luyen": [
+     {
+      "vi": "Rob: “I'm great! What have you been working on?” Kể dạo này bạn đang tập trung vào tiếng Anh.",
+      "mau": "I've been focusing on my English.",
+      "can": [
+       [
+        "i've been focusing on",
+        "i have been focusing on",
+        "i've been working on",
+        "i have been working on"
+       ],
+       [
+        "english"
+       ]
+      ],
+      "khung": "I've been focusing on ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Rob: “Did you meet anyone there?” Kể bạn gặp hai du khách khi đang đi bộ trên bãi biển.",
+      "mau": "While I was walking on the beach, I met two tourists.",
+      "can": [
+       [
+        "while i was walking"
+       ],
+       [
+        "beach"
+       ],
+       [
+        "met two tourists",
+        "met 2 tourists",
+        "met two travelers",
+        "met two travellers"
+       ]
+      ],
+      "khung": "While I was ___, I met ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "didn't"
+      ]
+     },
+     {
+      "vi": "Rob: “I start on Monday.” Hỏi bạn ấy đã tìm được chỗ ở chưa.",
+      "mau": "Have you found a place to live yet?",
+      "can": [
+       [
+        "have you found",
+        "have you already found"
+       ],
+       [
+        "a place to live",
+        "somewhere to live",
+        "a place to stay",
+        "an apartment",
+        "a flat"
+       ]
+      ],
+      "khung": "Have you found ___?",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Rob: “Try calling me in English!” Rủ bạn gọi video vào tối thứ Sáu.",
+      "mau": "Can we have a video call on Friday evening?",
+      "can": [
+       [
+        "can we",
+        "could we",
+        "shall we",
+        "how about"
+       ],
+       [
+        "video call",
+        "video chat"
+       ],
+       [
+        "friday evening",
+        "friday night"
+       ]
+      ],
+      "khung": "Can we ___ on ___?",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b4-3",
+    "chu_de": "Đóng vai: Trò chuyện cùng bạn cũ",
+    "tinh_huong": "Bạn cũ quyết định chuyển đi xa để nhận việc mới",
+    "bot": "Rob nói: I've decided to move away for a new job. What do you think? Bạn nói: I think it's a brave decision.",
+    "muc_tieu": "I think it's a brave decision.",
+    "chap_nhan": [
+     "I think it's",
+     "I think it is",
+     "I think that's",
+     "I think you should",
+     "I think you are",
+     "I think you're",
+     "That's a",
+     "It's a",
+     "That sounds",
+     "I'm happy for you",
+     "I'm so happy for you",
+     "I'll miss you",
+     "I will miss you",
+     "Good luck",
+     "Are you sure",
+     "Why are you"
+    ],
+    "loi_thuong_gap": [
+     "Quên it's sau I think",
+     "Quên a trước brave decision"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "brave decision",
+      "nghia": "quyết định dũng cảm",
+      "phien_am": "/breɪv dɪˈsɪʒn/"
+     }
+    ],
+    "rob_mo": "I've decided to move away for a new job. What do you think?",
+    "rob_mo_vi": "Mình quyết định chuyển đi xa để nhận việc mới. Bạn nghĩ sao?",
+    "goi_y_trong": "I think it's ___.",
+    "khen": [
+     "Thanks, that means a lot to me!",
+     "Thank you for being honest with me!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I think it's a brave decision.",
+     "Good try! Start with: I think it's. Then say your opinion."
+    ],
+    "ba_me_thu": "Đóng vai báo tin bất ngờ và nêu ý kiến.",
+    "kiem_tra": {
+     "vi": "Bạn của bạn vừa tự mở quán cà phê. Nói bạn nghĩ đó là một bước đi táo bạo.",
+     "mau": "I think that's a bold move.",
+     "can": [
+      [
+       "i think that's",
+       "i think that is",
+       "i think it's",
+       "i think it is"
+      ],
+      [
+       "bold move",
+       "brave move",
+       "courageous move"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't"
+     ]
+    },
+    "nghia": "Mình nghĩ đó là một quyết định dũng cảm.",
+    "luyen": [
+     {
+      "vi": "Rob: “What's your goal?” Nói bạn đặt mục tiêu nói tự tin hơn.",
+      "mau": "I aim to speak more confidently.",
+      "can": [
+       [
+        "i aim to speak",
+        "i aim to talk"
+       ],
+       [
+        "more confidently",
+        "with more confidence"
+       ]
+      ],
+      "khung": "I aim to ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Rob: “What did you learn?” Nói chuyến đi dạy bạn cách bắt chuyện.",
+      "mau": "That trip taught me to start a conversation.",
+      "can": [
+       [
+        "taught me to start",
+        "taught me how to start"
+       ],
+       [
+        "conversation",
+        "conversations"
+       ]
+      ],
+      "khung": "That trip taught me to ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Rob: “My apartment won't be ready until Friday!” Gợi ý ở khách sạn vài đêm.",
+      "mau": "You could stay at a hotel for a few nights.",
+      "can": [
+       [
+        "you could stay",
+        "you can stay",
+        "why don't you stay",
+        "you should stay"
+       ],
+       [
+        "hotel"
+       ],
+       [
+        "a few nights",
+        "several nights"
+       ]
+      ],
+      "khung": "You could stay ___.",
+      "cam": [
+       "not",
+       "never"
+      ]
+     },
+     {
+      "vi": "Rob: “Friday at seven works for me.” Xác nhận bảy giờ rồi chào tạm biệt.",
+      "mau": "Seven sounds good. See you then!",
+      "can": [
+       [
+        "seven",
+        "7"
+       ],
+       [
+        "see you then",
+        "see you on friday",
+        "see you later",
+        "talk to you then",
+        "bye"
+       ]
+      ],
+      "khung": "___ sounds good. See ___!",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b4-4",
+    "chu_de": "Đóng vai: Trò chuyện cùng bạn cũ",
+    "tinh_huong": "Trước khi chia tay, bạn xin bạn cũ một lời khuyên",
+    "bot": "Rob nói: Now ask me for advice about your own plans. Bạn nói: What advice would you give me?",
+    "muc_tieu": "What advice would you give me?",
+    "chap_nhan": [
+     "What advice would you give",
+     "What advice do you have",
+     "What's your advice",
+     "What is your advice",
+     "Can you give me some advice",
+     "Can you give me one last piece of advice",
+     "Could you give me some advice",
+     "Can you give me advice",
+     "Do you have any advice",
+     "What should I do"
+    ],
+    "loi_thuong_gap": [
+     "Nói advices, thừa s",
+     "Nói What advice you would give"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "advice",
+      "nghia": "lời khuyên",
+      "phien_am": "/ədˈvaɪs/"
+     }
+    ],
+    "rob_mo": "Now ask me for advice about your own plans.",
+    "rob_mo_vi": "Giờ bạn hãy xin mình lời khuyên về kế hoạch của bạn.",
+    "goi_y_trong": "What advice ___?",
+    "khen": [
+     "Start small and give yourself time. Let's try the whole conversation now!",
+     "Make a simple plan. Now let's play the scene from the start!"
+    ],
+    "gan_dung": [
+     "Almost! Say: What advice would you give me?",
+     "Good try! Start with: What advice. Then say: would you give me?"
+    ],
+    "ba_me_thu": "Xin nhau một lời khuyên bằng tiếng Anh.",
+    "kiem_tra": {
+     "vi": "Hỏi người bạn ấy sẽ cho bạn lời khuyên gì về việc khởi nghiệp.",
+     "mau": "What advice would you give me about starting a business?",
+     "can": [
+      [
+       "what advice would you give me",
+       "what advice can you give me"
+      ],
+      [
+       "starting a business",
+       "starting my own business",
+       "starting a company",
+       "starting my business"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't"
+     ]
+    },
+    "nghia": "Bạn sẽ cho mình lời khuyên gì?",
+    "luyen": [
+     {
+      "vi": "Rob: “How do you find the time?” Nói dù bận bạn vẫn dành thời gian luyện mỗi ngày.",
+      "mau": "Although I'm busy, I make time to practice every day.",
+      "can": [
+       [
+        "although",
+        "even though"
+       ],
+       [
+        "i'm busy",
+        "i am busy"
+       ],
+       [
+        "make time"
+       ],
+       [
+        "practice",
+        "practise"
+       ],
+       [
+        "every day",
+        "daily"
+       ]
+      ],
+      "khung": "Although ___, I make time to ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Rob: “Was it hard to talk to them?” Nói dù hồi hộp, bạn vẫn tiếp tục trò chuyện.",
+      "mau": "Even though I was nervous, I kept talking.",
+      "can": [
+       [
+        "even though",
+        "although"
+       ],
+       [
+        "i was nervous"
+       ],
+       [
+        "kept talking",
+        "kept speaking",
+        "kept the conversation going"
+       ]
+      ],
+      "khung": "Even though ___, I ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Rob: “Good idea. I'm worried about the first week.” Khuyên bạn nghỉ ngắn để nạp lại năng lượng.",
+      "mau": "Taking short breaks can help you recharge.",
+      "can": [
+       [
+        "taking short breaks",
+        "taking breaks",
+        "short breaks"
+       ],
+       [
+        "help you recharge",
+        "helps you recharge",
+        "recharge your batteries"
+       ]
+      ],
+      "khung": "Taking ___ can help you ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b5-1",
+    "chu_de": "Ôn tập tổng hợp — Mục tiêu, trải nghiệm và áp lực",
+    "tinh_huong": "Nhìn lại: Rob hỏi thành tựu lớn nhất",
+    "bot": "Rob nói: Let's look back! What is your biggest achievement this month? Bạn nói: My biggest achievement is building better habits.",
+    "muc_tieu": "My biggest achievement is building better habits.",
+    "chap_nhan": [
+     "My biggest achievement is",
+     "My biggest achievement this month is",
+     "My achievement is",
+     "My greatest achievement is",
+     "I'm proud of",
+     "I'm proud that",
+     "I managed to",
+     "I was able to",
+     "I've learned to",
+     "I learned to",
+     "I finished my",
+     "I finished a"
+    ],
+    "loi_thuong_gap": [
+     "Nói is build, thiếu ing",
+     "Quên biggest hoặc my"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "achievement",
+      "nghia": "thành tựu",
+      "phien_am": "/əˈtʃiːvmənt/"
+     },
+     {
+      "noi_dung": "habit",
+      "nghia": "thói quen",
+      "phien_am": "/ˈhæbɪt/"
+     }
+    ],
+    "rob_mo": "Let's look back! What is your biggest achievement this month?",
+    "rob_mo_vi": "Mình cùng nhìn lại nhé! Thành tựu lớn nhất tháng này của bạn là gì?",
+    "goi_y_trong": "My biggest achievement is ___.",
+    "khen": [
+     "You should be proud!",
+     "That's a real achievement!"
+    ],
+    "gan_dung": [
+     "Almost! Say: My biggest achievement is building better habits.",
+     "Good try! Start with: My biggest achievement is. Then say what you did."
+    ],
+    "ba_me_thu": "Mỗi người kể một điều mình tự hào.",
+    "on_tu": "b4-1",
+    "kiem_tra": {
+     "vi": "Bạn sắp thi. Dùng aim to để nói mục tiêu của bạn là ôn bài mỗi sáng.",
+     "mau": "I aim to revise every morning.",
+     "can": [
+      [
+       "i aim to revise",
+       "i aim to review",
+       "i aim to study"
+      ],
+      [
+       "every morning",
+       "each morning"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't"
+     ]
+    },
+    "nghia": "Thành tựu lớn nhất của mình là xây dựng những thói quen tốt hơn.",
+    "luyen": [
+     {
+      "vi": "Ôn mục tiêu. Nói bạn đặt mục tiêu cải thiện kỹ năng giao tiếp.",
+      "mau": "I aim to improve my communication skills.",
+      "can": [
+       [
+        "i aim to improve",
+        "i aim to develop"
+       ],
+       [
+        "communication skills"
+       ]
+      ],
+      "khung": "I aim to ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Ôn trải nghiệm. Kể gần đây bạn đã đến một làng chài.",
+      "mau": "I've recently been to a fishing village.",
+      "can": [
+       [
+        "i've",
+        "i have"
+       ],
+       [
+        "been to"
+       ],
+       [
+        "fishing village"
+       ]
+      ],
+      "khung": "I've recently been to ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "haven't",
+       "have went",
+       "have been go",
+       "been to to"
+      ]
+     },
+     {
+      "vi": "Ôn cách nói về áp lực. Bạn thấy quá tải khi các tin nhắn cứ dồn lại.",
+      "mau": "I feel overwhelmed when messages pile up.",
+      "can": [
+       [
+        "i feel overwhelmed when",
+        "i'm overwhelmed when",
+        "i am overwhelmed when",
+        "i get overwhelmed when"
+       ],
+       [
+        "messages"
+       ],
+       [
+        "pile up",
+        "keep piling up",
+        "build up"
+       ]
+      ],
+      "khung": "I feel overwhelmed when ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b5-2",
+    "chu_de": "Ôn tập tổng hợp — Mục tiêu, trải nghiệm và áp lực",
+    "tinh_huong": "Rob hỏi giờ bạn xử lý áp lực thế nào so với trước",
+    "bot": "Rob nói: How do you handle pressure now, compared to before? Bạn nói: Looking back, I handle pressure much better now.",
+    "muc_tieu": "Looking back, I handle pressure much better now.",
+    "chap_nhan": [
+     "Looking back I",
+     "I handle pressure better",
+     "I handle pressure much better",
+     "I handle it better",
+     "I handle it much better",
+     "I'm calmer",
+     "I am calmer",
+     "I feel calmer",
+     "I'm much calmer",
+     "I stay calm",
+     "I used to",
+     "I try to",
+     "I still need to",
+     "It's still",
+     "It's the same"
+    ],
+    "loi_thuong_gap": [
+     "Nói more better",
+     "Nói Look back, thiếu ing"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "handle pressure",
+      "nghia": "xử lý áp lực",
+      "phien_am": "/ˈhændl ˈpreʃər/"
+     },
+     {
+      "noi_dung": "looking back",
+      "nghia": "nhìn lại",
+      "phien_am": "/ˈlʊkɪŋ bæk/"
+     }
+    ],
+    "rob_mo": "How do you handle pressure now, compared to before?",
+    "rob_mo_vi": "So với trước, giờ bạn xử lý áp lực thế nào?",
+    "goi_y_trong": "Looking back, I ___ now.",
+    "khen": [
+     "Thanks for looking back with me!",
+     "It takes time, and you are learning!"
+    ],
+    "gan_dung": [
+     "Almost! Say: Looking back, I handle pressure much better now.",
+     "Good try! Start with: Looking back. Then say: I handle pressure much better now."
+    ],
+    "ba_me_thu": "So sánh mình bây giờ với một năm trước.",
+    "kiem_tra": {
+     "vi": "Kể rằng trong lúc đang tìm nhà ga, bạn gặp một hướng dẫn viên.",
+     "mau": "While I was looking for the station, I met a guide.",
+     "can": [
+      [
+       "while i was looking for",
+       "while i was searching for"
+      ],
+      [
+       "station"
+      ],
+      [
+       "met a guide",
+       "met a tour guide",
+       "met a local guide"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't",
+      "didn't"
+     ]
+    },
+    "nghia": "Nhìn lại, giờ mình xử lý áp lực tốt hơn nhiều.",
+    "luyen": [
+     {
+      "vi": "Ôn cách nói tương phản. Dù bận bạn vẫn dành thời gian đọc sách.",
+      "mau": "Although I'm busy, I make time to read.",
+      "can": [
+       [
+        "although",
+        "even though"
+       ],
+       [
+        "i'm busy",
+        "i am busy"
+       ],
+       [
+        "make time to read",
+        "make time for reading"
+       ]
+      ],
+      "khung": "Although ___, I make time ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Ôn chuyện xảy ra giữa chừng. Khi bạn đang đạp xe thì trời bắt đầu mưa.",
+      "mau": "While I was cycling, it started to rain.",
+      "can": [
+       [
+        "while i was cycling",
+        "while i was riding my bike",
+        "while i was biking"
+       ],
+       [
+        "started to rain",
+        "started raining",
+        "began to rain",
+        "began raining"
+       ]
+      ],
+      "khung": "While I was ___, ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "didn't"
+      ]
+     },
+     {
+      "vi": "Nói rằng bơi lội giúp bạn nạp lại năng lượng.",
+      "mau": "Swimming helps me recharge.",
+      "can": [
+       [
+        "swimming"
+       ],
+       [
+        "helps me recharge",
+        "helps me regain my energy",
+        "helps me to recharge"
+       ]
+      ],
+      "khung": "___ helps me recharge.",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "doesn't"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b5-3",
+    "chu_de": "Ôn tập tổng hợp — Mục tiêu, trải nghiệm và áp lực",
+    "tinh_huong": "Rob hỏi bạn còn cần cải thiện gì",
+    "bot": "Rob nói: What do you still need to work on? Bạn nói: I still need to improve my consistency.",
+    "muc_tieu": "I still need to improve my consistency.",
+    "chap_nhan": [
+     "I still need to",
+     "I need to",
+     "I have to",
+     "I still have to",
+     "I want to",
+     "I still need to work on",
+     "I need to work on",
+     "I should work on",
+     "I still struggle with",
+     "I need more"
+    ],
+    "loi_thuong_gap": [
+     "Nói need improve, thiếu to",
+     "Dùng consistent thay vì consistency"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "consistency",
+      "nghia": "sự đều đặn",
+      "phien_am": "/kənˈsɪstənsi/"
+     },
+     {
+      "noi_dung": "improve",
+      "nghia": "cải thiện",
+      "phien_am": "/ɪmˈpruːv/"
+     }
+    ],
+    "rob_mo": "What do you still need to work on?",
+    "rob_mo_vi": "Bạn vẫn cần rèn thêm điều gì?",
+    "goi_y_trong": "I still need to ___.",
+    "khen": [
+     "Good, now you know your next step!",
+     "One small step a day is enough!"
+    ],
+    "gan_dung": [
+     "Almost! Say: I still need to improve my consistency.",
+     "Good try! Start with: I still need to. Then say what to improve."
+    ],
+    "ba_me_thu": "Chọn một điều cả nhà cùng rèn tuần này.",
+    "kiem_tra": {
+     "vi": "Nói rằng trò chuyện với bạn bè giúp bạn giảm căng thẳng. Bắt đầu bằng hoạt động đó.",
+     "mau": "Talking to friends helps me reduce stress.",
+     "can": [
+      [
+       "talking to friends",
+       "talking with friends",
+       "talking to my friends",
+       "chatting with friends",
+       "talking with my friends"
+      ],
+      [
+       "helps me reduce stress",
+       "helps me relieve stress",
+       "helps me feel less stressed",
+       "helps me relax"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't",
+      "doesn't"
+     ]
+    },
+    "nghia": "Mình vẫn cần cải thiện sự đều đặn.",
+    "luyen": [
+     {
+      "vi": "Ôn cách nói về ưu tiên. Ưu tiên hàng đầu của bạn là ngủ đủ giấc.",
+      "mau": "My top priority is getting enough sleep.",
+      "can": [
+       [
+        "my top priority is",
+        "my main priority is"
+       ],
+       [
+        "getting enough sleep",
+        "sleeping enough"
+       ]
+      ],
+      "khung": "My top priority is ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Kể chuyến đi đã dạy bạn tự tin hơn.",
+      "mau": "The trip taught me to be more confident.",
+      "can": [
+       [
+        "taught me to be",
+        "taught me to become"
+       ],
+       [
+        "more confident"
+       ]
+      ],
+      "khung": "The trip taught me to ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Kể trước đây bạn hay kiểm tra điện thoại trước khi ngủ.",
+      "mau": "I used to check my phone before bed.",
+      "can": [
+       [
+        "i used to check my phone",
+        "i used to look at my phone"
+       ],
+       [
+        "before bed",
+        "before going to bed",
+        "before sleeping",
+        "before i went to sleep"
+       ]
+      ],
+      "khung": "I used to ___.",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "am used to",
+       "i'm used to"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b5-4",
+    "chu_de": "Ôn tập tổng hợp — Mục tiêu, trải nghiệm và áp lực",
+    "tinh_huong": "Bạn hỏi Rob nên luyện gì tiếp theo",
+    "bot": "Rob nói: We've talked about goals, travel and stress. Ask me what to practice next. Bạn nói: What should I practice next?",
+    "muc_tieu": "What should I practice next?",
+    "chap_nhan": [
+     "What should I practice next",
+     "What should I practice",
+     "What should I do next",
+     "What should I learn next",
+     "What should I study next",
+     "What should I work on next",
+     "What's my next step",
+     "What is my next step",
+     "What's the next step",
+     "What is the next step",
+     "What do I need to practice"
+    ],
+    "loi_thuong_gap": [
+     "Nói What I should practice",
+     "Quên should"
+    ],
+    "ngu_lieu": [
+     {
+      "noi_dung": "next step",
+      "nghia": "bước tiếp theo",
+      "phien_am": "/nekst step/"
+     },
+     {
+      "noi_dung": "practice",
+      "nghia": "luyện tập",
+      "phien_am": "/ˈpræktɪs/"
+     }
+    ],
+    "rob_mo": "We've talked about goals, travel and stress. Ask me what to practice next.",
+    "rob_mo_vi": "Mình đã nói về mục tiêu, du lịch và áp lực. Hãy hỏi mình nên luyện gì tiếp theo.",
+    "goi_y_trong": "What should I ___?",
+    "khen": [
+     "Let's put those three topics together in some new situations!",
+     "Let's practice using what you've learned in new situations."
+    ],
+    "gan_dung": [
+     "Almost! Say: What should I practice next?",
+     "Good try! Start with: What should I. Then say: practice next?"
+    ],
+    "ba_me_thu": "Hỏi nhau: tuần sau mình nên luyện gì?",
+    "kiem_tra": {
+     "vi": "Bạn chuẩn bị thuyết trình. Hỏi Rob đã bao giờ nói trước đám đông chưa.",
+     "mau": "Have you ever spoken in public?",
+     "can": [
+      [
+       "have you ever"
+      ],
+      [
+       "spoken in public",
+       "spoken to a crowd",
+       "spoken in front of a crowd",
+       "given a public speech",
+       "spoken in front of an audience"
+      ]
+     ],
+     "cam": [
+      "not",
+      "never",
+      "don't"
+     ]
+    },
+    "nghia": "Tiếp theo mình nên luyện gì?",
+    "luyen": [
+     {
+      "vi": "Hỏi Rob cách duy trì động lực mỗi tuần.",
+      "mau": "How do you stay motivated every week?",
+      "can": [
+       [
+        "how do you"
+       ],
+       [
+        "stay motivated",
+        "keep yourself motivated",
+        "keep motivated"
+       ],
+       [
+        "every week",
+        "each week",
+        "week after week"
+       ]
+      ],
+      "khung": "How do you ___?",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Hỏi Rob đã bao giờ cắm trại trên núi chưa.",
+      "mau": "Have you ever camped in the mountains?",
+      "can": [
+       [
+        "have you ever"
+       ],
+       [
+        "camped",
+        "been camping",
+        "gone camping"
+       ],
+       [
+        "mountains",
+        "mountain"
+       ]
+      ],
+      "khung": "Have you ever ___?",
+      "cam": [
+       "not",
+       "never",
+       "don't"
+      ]
+     },
+     {
+      "vi": "Hỏi Rob điều gì giúp mọi người thư giãn sau một ngày dài.",
+      "mau": "What helps people unwind after a long day?",
+      "can": [
+       [
+        "what helps people"
+       ],
+       [
+        "unwind",
+        "relax"
+       ],
+       [
+        "after a long day"
+       ]
+      ],
+      "khung": "What helps people ___?",
+      "cam": [
+       "not",
+       "never",
+       "don't",
+       "doesn't"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}
