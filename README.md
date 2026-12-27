@@ -42,12 +42,12 @@ Redis mà không có `ADMIN_MAT_KHAU` thì `/admin` đóng hẳn.
 ## Test
 
 ```sh
-.venv/bin/python -m pytest -q        # ~400 test, ~3 s, KHÔNG gọi API nào
+.venv/bin/python -m pytest -q        # chưa tới 1 phút, KHÔNG gọi API nào
 node widget/test_bieu_thuc.mjs       # ngữ pháp biểu thức của widget, so chéo với bieu_thuc.py
 ```
 
 Các file test (`test_chatgpt.py`, `test_soan_mcp.py`, `test_kien_thuc.py`, `test_lop_admin_kt.py`, …)
-đi qua MCP / ws-admin thật bằng client của SDK, với kho đặt sang thư mục tạm.
+đi qua MCP / ws-admin thật bằng client của SDK, với kho đặt sang thư mục tạm. CI chạy ở mọi PR: [docs/CI.md](docs/CI.md).
 
 ## Ba vai
 
