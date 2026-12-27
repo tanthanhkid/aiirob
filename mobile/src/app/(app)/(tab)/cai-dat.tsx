@@ -28,7 +28,7 @@ export default function CaiDat() {
       </The>
       <Nhom tieu="Gia đình & tùy chọn học" />
       <The thu={1}>
-        <Dong ic="nguoi" chuBieu={ten.slice(0, 2).map((t) => t.trim().charAt(0).toUpperCase()).join("")} tieu="Hồ sơ các con" phu="Quản lý tên, ảnh của con" bam={() => router.push("/ho-so-cac-con")} />
+        <Dong ic="nguoi" chuBieu={ten.slice(0, 2).map((t) => t.trim().charAt(0).toUpperCase()).join("")} tieu="Hồ sơ các con" phu="Quản lý tên, hình đại diện của con" bam={() => router.push("/ho-so-cac-con")} />
         <Dong ic="lap_lanh" tieu="Học cùng ChatGPT/Claude" phu="Tuỳ chọn, học trên máy tính" bam={() => router.push("/ket-noi")} cuoi />
       </The>
       <Nhom tieu="Trợ giúp" />

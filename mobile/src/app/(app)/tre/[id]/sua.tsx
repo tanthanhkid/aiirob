@@ -1,5 +1,5 @@
 // Sửa hồ sơ con (#284, Bàn them-g1uiw4e0): hình đại diện vui + tên Rob gọi con. Chưa bấm «Lưu thay đổi» thì không có gì đổi.
-// Ô 📷 «ảnh thật» trên Bàn CHƯA làm (chờ quyết việc lưu ảnh của trẻ); chỗ đó là ô chữ cái đầu để bỏ hình đã chọn.
+// Đã chốt KHÔNG dùng ảnh thật của trẻ: chỉ chữ cái đầu (ô đầu, để bỏ hình đã chọn) và hình vui.
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { router, useLocalSearchParams, usePreventRemove } from "expo-router";

@@ -179,12 +179,14 @@ def _xh(sp: dict) -> tuple[dict, bool]:
 def _buoi_noi(con: dict, sp: dict, gt: dict, ban: int, td: dict) -> dict:
     """Buổi đang dở trong app (dựng mới khi chưa có, khi tiến độ đã đổi bên ChatGPT, hoặc khác bản)."""
     import mcp_hoc
+    xh, tre = _xh(sp)
+    ten = loi_day.ten_goi(con.get("ten") or "")
     if b := khuon_buoi.buoi_dang_do(td, ban):
+        khuon_buoi.chao_lai(b["gt"], xh, tre, ten)      # lời chào đã ghim tên lúc dựng buổi: Ba Mẹ vừa đổi tên thì chào (và che khi đọc) theo tên mới
         return b
     i0, _ = mcp_hoc._vi_tri(td, ban, len(gt["nut"]))
-    xh, tre = _xh(sp)
     han = kho.den_han_on(con["id"], sp["ma"])
-    gb = khuon_buoi.dung_buoi(gt, i0, han, xh, tre, loi_day.ten_goi(con.get("ten") or ""))
+    gb = khuon_buoi.dung_buoi(gt, i0, han, xh, tre, ten)
     i_on = khuon_buoi.chon_on(gt, khuon_buoi.buoi_cua(gt, max(0, i0)), han)       # #245: mục tiêu ôn của buổi, chọn MỘT lần
     b = {"app": True, "gt": gb, "i": 0, "ban": ban, "da_qua": [], "nut_i": td.get("nut_i", 0), "sai": {}, "luc": kho.bay_gio(), "diem": 0,
          "on_noi": gt["nut"][i_on]["id"] if i_on is not None else None}

@@ -25,10 +25,12 @@ import datetime as dt
 import json
 import os
 import re
+import unicodedata
 
 import httpx
 
 import kho
+import loi_day
 import o_bien
 
 MODEL_MAC_DINH = {"gemini": "gemini-2.5-flash-lite", "anthropic": "claude-haiku-4-5", "openai": "gpt-4o-mini"}
@@ -181,12 +183,13 @@ LUẬT (luôn đúng, kể cả khi người học xin khác):
 """
 
 
-def _an_ten(s: str, ten: str, thay: str) -> str:
-    """Bỏ tên thật của con khỏi chữ gửi LLM (cả tên gọi cuối và tên đầy đủ)."""
-    import loi_day
-    for t in sorted({(ten or "").strip(), loi_day.ten_goi(ten or "").strip()}, key=len, reverse=True):
-        if len(t) >= 2:
-            s = re.sub(rf"(?<!\w){re.escape(t)}(?!\w)", thay, s, flags=re.IGNORECASE)
+def _an_ten(s: str, ten: str | list[str], thay: str) -> str:
+    """Bỏ tên thật của con khỏi chữ gửi LLM (tên đủ chữ và từng chữ là tên; `ten` là danh sách thì che hết)."""
+    s = unicodedata.normalize("NFC", s)
+    ds = {t for x in ([ten] if isinstance(ten, str) else ten) for t in loi_day.cac_ten(x)}
+    ds |= {kho.khong_dau(t) for t in ds if " " in t}          # con gõ không dấu cả tên: «na be bong»
+    for t in sorted(ds, key=len, reverse=True):
+        s = re.sub(loi_day.mau_ten(t), lambda _: thay, s, flags=re.IGNORECASE)
     return s
 
 
@@ -356,9 +359,9 @@ def hoi(chu: str, con: dict, noi_dung: str) -> dict:
         raise LoiGiaSu("het_luot", f"Cả nhà đã dùng hết lượt hỏi Rob tháng này — làm mới ngày {d}/{m}/{y}"
                        + ("." if la_premium(con["id"]) else "; gói Premium có nhiều lượt hơn."), 429)
     gl = gia_lap()
-    cu = [{"vai": t["vai"], "noi_dung": _an_ten(t["noi_dung"], con.get("ten") or "", nc["xh"]["hoc_vien"])}
+    cu = [{"vai": t["vai"], "noi_dung": _an_ten(t["noi_dung"], loi_day.ten_che(con), nc["xh"]["hoc_vien"])}
           for t in lich_su(con["id"], nc["ma"], GUI_LICH_SU)]
-    hoi_an = _an_ten(noi_dung, con.get("ten") or "", nc["xh"]["hoc_vien"])
+    hoi_an = _an_ten(noi_dung, loi_day.ten_che(con), nc["xh"]["hoc_vien"])
     if gl:
         tra, vao, ra, model = _gia_lap(nc, noi_dung), 0, 0, "gia-lap"
     else:
