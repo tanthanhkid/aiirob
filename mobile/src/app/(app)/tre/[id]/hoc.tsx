@@ -17,7 +17,7 @@ import { docNgay, dungDoc, NutNghe, NutNoi, NutTuDoc, ngonNguCua, useGiongBat } 
 import { RanhTay, type CauDoc, type LuotRanhTay } from "@/lib/ranh-tay";
 import { giongMau, laCauViet, laHoi, noiDuoc, traLoiTuLoi } from "@/lib/tra-loi-noi";
 import { tieuPhanHoi } from "@/lib/tieu-phan-hoi";
-import { TroChuyen } from "@/lib/tro-chuyen";
+import { ChonTinhHuong, TroChuyen } from "@/lib/tro-chuyen";
 import { hoiXacNhan } from "@/lib/hoi";
 import { khiVui } from "@/lib/ho-tro";
 import { XongLuyen } from "@/lib/xong-luyen";
@@ -185,6 +185,26 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
       }
     });
   };
+  // #244 S6 đóng vai: nhờ Rob gợi ý tình huống khác / chọn tình huống. Không phải lượt nói; hỏng thì vẫn nói theo tình huống của bài.
+  const [dangGoiY, setDangGoiY] = useState(false);
+  const doiTinhHuong = (viec: string) => {
+    if (!buoc || !d || dangChay) return;
+    dungDoc();
+    setDangGoiY(viec === "goi_y");
+    lam(async () => {
+      try {
+        const r = await goiTho<{ tinMoi: string | null; hoiThoai: HoiThoaiAi }>(`con/${id}/hoc/hoi-thoai`,
+          JSON.stringify({ nodeId: buoc.nodeId, tinhHuong: viec, khoa: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}` }), "application/json", 30000);
+        datHt(() => r.hoiThoai);
+        if (coGiong && r.tinMoi) tuDoc(d.con.id, "hoi_thoai", { tinId: r.tinMoi });     // Rob đọc vai và bối cảnh vừa chọn
+      } catch (e) {
+        if (e instanceof LoiApi && ["khong_goi_y", "het_goi_y", "het_luot"].includes(e.ma)) datHt((x) => (x.tinhHuong ? { ...x, tinhHuong: { ...x.tinhHuong, goiYDuoc: false } } : x));
+        throw e;
+      } finally {
+        setDangGoiY(false);
+      }
+    });
+  };
   const soTin = ht?.tin.length ?? 0;
   useEffect(() => {
     if (soTin < 2 && dangNoi === null) return;
@@ -341,7 +361,7 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
     if (laAi && ht) {
       if (ht.canBatDau) return { khoa: `mo|${buoc.nodeId}`, doc: [], sau: "tiep", ngonNgu };
       const rob = ht.tin.filter((t) => t.vai === "rob").pop();
-      return { khoa: `ai|${buoc.nodeId}|${rob?.id}|${ht.tin.length}`, doc: rob ? [{ nguon: "hoi_thoai", tinId: rob.id }] : [], sau: ht.conLuot > 0 ? "nghe" : "nghi", ngonNgu };
+      return { khoa: `ai|${buoc.nodeId}|${rob?.id}|${ht.tin.length}|${ht.tinhHuong?.chon ?? ""}`, doc: rob ? [{ nguon: "hoi_thoai", tinId: rob.id }] : [], sau: ht.conLuot > 0 ? "nghe" : "nghi", ngonNgu };
     }
     const sai = docLai || (!!kq && !kq.dung);
     if (giangDang) return { khoa: `gv|${giangDang.id}`, doc: [{ nguon: "giao_vien", tinId: giangDang.id }], sau: ckDang && !noiDuoc(ckDang) ? "cham" : "nghe", ngonNgu, sai: giangDang.sai };
@@ -483,6 +503,7 @@ function HocNgay({ id, khoa }: { id: string; khoa?: string }) {
         {laAi && ht && buoc ? (
           <>
             {buoc.loai === "noi" ? <Nhan chu={buoc.tenGiaiDoan} loai="xam" /> : <Chu kieu="b" co={20}>{buoc.ten}</Chu>}
+            {ht.tinhHuong?.doiDuoc && dangNoi === null ? <ChonTinhHuong th={ht.tinhHuong} tat={dangChay} dangGoiY={dangGoiY} chon={doiTinhHuong} goiY={() => doiTinhHuong("goi_y")} /> : null}
             <TroChuyen ht={ht} conId={d.con.id} dangGui={dangNoi} />
           </>
         ) : null}

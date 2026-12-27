@@ -56,6 +56,8 @@ nhà cung cấp. **S1–S5, S7–S8 vẫn khớp chuỗi + Leitner; đường MC
 - Giọng đọc chỉ theo `tinId` đã lưu của đúng con — đừng thêm đường nhận chữ từ app.
 - #318: `giao_vien.py` (Rob giảng khi con bí / hỏi / sai, mọi gói) cũng gọi `L1`, chung khoá và cờ. Rob giảng chứ không chấm; cổng tất định sau L1 không được bỏ;
   đổi prompt thì chạy lại `scripts/thu_giao_vien.py` với L1 thật.
+- #244: `hoi_tiep.py` (Rob hỏi thêm theo ý con trong «Nói chuyện với Rob», mọi gói) và `dong_vai.py` (gợi ý tình huống S6, Premium) cũng gọi `L1`, chung khoá, cờ và trần.
+  Lượt của con phải được ghi xong TRƯỚC khi gọi; hỏng thì câu soạn sẵn / tình huống của bài đứng nguyên, không gọi lại.
 - Giữ `thinking` bật: tắt thì nhanh gần gấp đôi nhưng từng chen chữ Hán vào câu tiếng Việt. Chi tiết, số đo: `docs/HOC-TRONG-APP.md`.
 
 ## Đây là super MVP chứng minh MỘT concept

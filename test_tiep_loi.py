@@ -1,5 +1,5 @@
 """Rob tiếp lời con (#244, tiep_loi.py + noi_chuyen._tiep_loi): nhắc lại điều con vừa kể, câu ngắn có nghĩa, câu nói dở, con bí khi L1 tắt.
-Không gọi mạng; các việc này không gọi L1 và không đưa chữ của con ra máy đọc."""
+Không gọi mạng; các việc này không gọi L1 (Rob hỏi thêm bằng L1: test_hoi_tiep.py). Phần nhắc lại được đọc to cùng câu."""
 import json
 
 import pytest
@@ -71,7 +71,7 @@ def test_tra_loi_ngan(loi, m, y):
 # ---------------------------------------------------------------- qua API
 
 def test_hai_be_tra_loi_khac_nhau_rob_nhac_dung_dieu_be_noi(ung_dung, monkeypatch, bao):
-    """Hai câu trả lời khác nhau cho cùng câu hỏi ⇒ Rob nhắc đúng điều vừa nghe rồi hỏi tiếp; máy đọc không nhận chữ của con."""
+    """Hai câu trả lời khác nhau cho cùng câu hỏi ⇒ Rob nhắc đúng điều vừa nghe rồi hỏi tiếp, máy đọc đọc cả phần nhắc."""
     monkeypatch.setenv("GIONG_NOI_BAT", "1")
     doc, goi = [], _l1(monkeypatch)
     monkeypatch.setattr(gn, "_goi_tts", lambda chu: doc.append(chu) or b"ID3" + b"\0" * 99)
@@ -80,7 +80,7 @@ def test_hai_be_tra_loi_khac_nhau_rob_nhac_dung_dieu_be_noi(ung_dung, monkeypatc
         r = a.noi("I like fried chicken").json()
         assert (r["ket"], r["robNoi"]["chu"], r["diemThuong"]["cong"]) == ("dung", "Fried chicken! Yummy! Who do you live with?", 10)
         c.post("/api/m/giong/doc", json={"conId": a.id, "nguon": "noi_chuyen", "tinId": r["robNoi"]["id"]}, headers=_h(a.tok))
-        assert doc == ["Yummy! Who do you live with?"]
+        assert doc == ["Fried chicken! Yummy! Who do you live with?"]
         b = _App(c, "Bin", dn="bin@gmail.com")
         assert b.noi("I like ice cream").json()["robNoi"]["chu"].startswith("Ice cream! Yummy! ")
         assert a.noi("I live with my grandma").json()["robNoi"]["chu"].startswith("Your grandma! That's nice! ")
@@ -97,7 +97,7 @@ def test_dap_cut_co_nghia_khong_bao_sai_khong_cong_diem(ung_dung, monkeypatch, b
         assert (r["ket"], r["robNoi"]["chu"]) == ("ngan", "Pizza! Can you say the whole sentence? Start with: I like…")
         assert r["robNoi"]["nghia"] and r["mucXong"] is None and r["diemThuong"] == {"cong": 0, "tong": 0} and not r["ganDung"]
         c.post("/api/m/giong/doc", json={"conId": a.id, "nguon": "noi_chuyen", "tinId": r["robNoi"]["id"]}, headers=_h(a.tok))
-        assert doc == ["Can you say the whole sentence? Start with: I like…"]
+        assert doc == ["Pizza! Can you say the whole sentence? Start with: I like…"]
         assert not kho.doc_td(a.id, "EN-BE")["noi_chuyen"]["sai"]                          # không tính là câu sai
         assert a.noi("fried chicken").json()["robNoi"]["chu"] == "Fried chicken! Almost! Say: I like pizza."     # lần hai: có câu mẫu
         r = a.noi("I like pizza").json()
@@ -289,7 +289,7 @@ def test_so_khong_phai_gio_nhu_cu(loi, m, y):
     assert T.tra_loi_ngan(loi, m) == y
 
 
-def test_gio_qua_api_khong_nghe_lai_khong_doc_chu_con(ung_dung, monkeypatch, bao):
+def test_gio_qua_api_khong_nghe_lai(ung_dung, monkeypatch, bao):
     monkeypatch.setenv("GIONG_NOI_BAT", "1")
     goi = _l1(monkeypatch)
     with _tc(ung_dung) as c:
@@ -298,5 +298,4 @@ def test_gio_qua_api_khong_nghe_lai_khong_doc_chu_con(ung_dung, monkeypatch, bao
         assert (r["ket"], r["robNoi"]["chu"]) == ("ngan", "6:30 am! Can you say the whole sentence? Start with: I get up at…")
         r = a.noi("I get up at 6:30 am", coAm=True).json()
         assert (r["ket"], r["robNoi"]["chu"]) == ("dung", "6:30 am! Early! What food do you like?")
-        assert all("6:30" not in t["doc"] for t in kho.doc_td(a.id, "EN-BE")["noi_chuyen"]["tin"] if t["vai"] == "rob")
     assert not goi

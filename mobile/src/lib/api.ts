@@ -162,6 +162,12 @@ export type TinHoiThoai = {
 };
 export type HoiThoaiAi = {
   tin: TinHoiThoai[]; dat: number; canDat: number; conLuot: number; xongDuoc: boolean; boQuaDuoc: boolean; canBatDau: boolean; toiDaChu: number;
+  /** #244 S6 đóng vai: tình huống của bài («goc») và các biến thể AI gợi ý; chỉ đổi được trước câu nói đầu tiên. Khoá gói / máy chủ cũ không có. */
+  tinhHuong?: TinhHuongDongVai | null;
+};
+export type TinhHuongDongVai = {
+  chon: string; doiDuoc: boolean; goiYDuoc: boolean;
+  ds: { id: string; ten: string; vaiRob: string | null; vaiCon: string | null; boiCanh: string }[];
 };
 export type BuocNoi = {
   loai: "noi"; nodeId: string; viTri: number; tong: number; giaiDoan: string; tenGiaiDoan: string; vai: string;

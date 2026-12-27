@@ -656,7 +656,11 @@ async def _giong(req: Request, ai: dict, p: list[str]) -> JSONResponse:
             async with _voi_khoa(con["id"], _ma_khoa_yc(req, b)):     # #275: câu của đúng khoá con đang học trên màn này
                 chu = await asyncio.to_thread(gn.chu_cua_bai, con, _s(b, "nguon"),
                                               _s(b, "tinId" if ht or _s(b, "nguon") == "noi_chuyen" else "checkpointId"))
-            r = await asyncio.to_thread(gn.doc, ai["hv"], chu, oauth.ip_cua(req), gn.CACHE_TTL_HT if ht else gn.CACHE_TTL)
+                san = None if _s(b, "nguon") != "noi_chuyen" else await asyncio.to_thread(gn.phan_san, con, _s(b, "tinId"))
+            if san is not None:                                       # #244: câu có chữ con vừa nói
+                r = await asyncio.to_thread(gn.doc_rieng, ai["hv"], chu, san, oauth.ip_cua(req))
+            else:
+                r = await asyncio.to_thread(gn.doc, ai["hv"], chu, oauth.ip_cua(req), gn.CACHE_TTL_HT if ht else gn.CACHE_TTL)
             return _json({"url": f"{oauth.goc()}/api/m/giong/am/{r['hash']}.mp3", "cache": r["cache"]})
         if p == ["giong", "nghe"] and req.method == "POST":
             gn._kiem_bat()                       # tắt thì khỏi đọc thân
