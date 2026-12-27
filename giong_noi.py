@@ -294,6 +294,24 @@ def chu_cua_bai(con: dict, nguon: str, ck: str = "") -> str:
     raise LoiGiong("nguon_sai", "Không có câu này để đọc.")
 
 
+def phan_san(con: dict, tin_id: str) -> str | None:
+    """Lời Rob `tin_id` của buổi nói chuyện có chữ riêng của con (#244) → phần soạn sẵn trong câu đó ("" khi không có); câu soạn sẵn hẳn ⇒ None."""
+    import noi_chuyen
+    return noi_chuyen.phan_san(con, tin_id)
+
+
+def doc_rieng(chu_gd: str, chu: str, san: str, ip: str = "") -> dict:
+    """Câu có chữ con vừa nói (#244): gần như không lặp ⇒ nhớ đệm ngắn. Hết lượt / máy đọc hỏng thì lùi về phần soạn sẵn `san` ĐÃ có trong đệm
+    (không gọi máy đọc lần nữa); chưa có thì ném lỗi như thường, app vẫn hiện chữ và cho con nói tiếp."""
+    try:
+        return doc(chu_gd, chu, ip, CACHE_TTL_HT)
+    except LoiGiong:
+        h = bam(chuan_chu(san))
+        if san and luu_tru.doc_tam(_k_cache(h)):
+            return {"hash": h, "cache": True}
+        raise
+
+
 def doc(chu_gd: str, chu: str, ip: str = "", ttl: int = CACHE_TTL) -> dict:
     """`chu` = câu máy chủ đã lấy từ bài (`chu_cua_bai`) → {hash, cache}. Câu đã có trong cache: không gọi AIVE, không trừ lượt."""
     _kiem_bat()

@@ -4,7 +4,9 @@ Bé nói theo LƯỢT, rảnh tay (giống app AIVE): app nghe, bé ngừng ~1 g
 SOẠN SẴN (giáo trình #245: `rob_mo`, `khen`, `gan_dung`…) ⇒ giọng đọc lấy cache TTS theo câu, đường nóng chỉ còn STT + khớp chuỗi.
 L1 (AIVE) CHỈ được gọi khi bé nói lệch kịch bản / hỏi bằng tiếng Việt, có trần lượt hỏi Rob mỗi con mỗi ngày (cấu hình ở máy chủ).
 
-#244 (`tiep_loi.py`, tiếng Anh, không gọi AI): Rob nhắc lại điều con vừa kể trước khi hỏi tiếp; con đáp cụt có nghĩa / nói dở thì mời nói cả câu.
+#244 (tiếng Anh): `tiep_loi.py` không gọi AI: Rob nhắc lại điều con vừa kể (chữ và giọng) trước khi hỏi tiếp; con đáp cụt có nghĩa / nói dở thì mời
+nói cả câu. `hoi_tiep.py` gọi L1 TỐI ĐA MỘT LẦN mỗi mục tiêu để Rob hỏi thêm một câu theo đúng ý con; lượt và câu soạn sẵn đã lưu xong rồi mới gọi, L1 hỏng /
+hết lượt / lệch thì câu soạn sẵn đứng nguyên. Câu trả lời cho câu hỏi thêm không tính điểm, không tính sai, không gọi L1 (trừ khi con hỏi ngược lại Rob).
 
 Quyết định chủ dự án 18/12/2026:
   · MỌI gói dùng được (không kiểm Premium); trẻ dưới 13 tuổi được dùng L1 — luật an toàn trẻ em nằm trong prompt `LUAT`.
@@ -20,7 +22,8 @@ Mục tiêu của buổi: `khuon_buoi.muc_tieu_buoi` (#245: mục ôn đứng đ
 từ `khuon_buoi.chia_buoi` + ôn câu đến hạn / câu đầu buổi trước. Danh sách CHỐT lúc mở buổi (lưu trong tiến độ) — mở lại hôm sau không đổi mục ôn.
 
 Lưu trong tiến độ `td["noi_chuyen"]` (cùng tệp `td/<con>__<khoá>.json` với app + MCP):
-  {buoi, ban, nut_i, muc:[mục tiêu], xong:[id], sai:{id:n}, tin:[{id, vai, noi_dung, nghia?, muc?, ket?}], kq:{khoa: kết quả}, luc}
+  {buoi, ban, nut_i, muc:[mục tiêu], xong:[id], sai:{id:n}, tin:[{id, vai, noi_dung, nghia?, muc?, ket?}], kq:{khoa: kết quả}, luc,
+   tiep?: {muc, kieu, hoi, nghia, mau, hong} = câu Rob hỏi thêm đang chờ con đáp, da_tiep?: [id mục tiêu đã hỏi thêm]}
 `td["noi_chuyen_cong"]` = các mã «<buổi>:<id mục tiêu>» đã cộng 10 điểm (không reset khi sang buổi ⇒ cộng đúng một lần).
 
 Env:
@@ -42,6 +45,7 @@ import httpx
 
 import ca_tinh
 import giong_noi
+import hoi_tiep
 import kho
 import khuon_buoi
 import kiem_tra
@@ -54,6 +58,7 @@ TOI_DA_VAO = 300
 TOI_DA_TIN = 200                 # bản chữ một buổi (~10 phút) — đủ cho nhận xét #251
 TOI_DA_KQ = 8                    # số kết quả gần nhất giữ theo `khoa` (gửi lại cùng mã không chấm hai lần)
 TOI_DA_CONG = 2000
+HAN_CHO_TIEP = 12                # #244 giữ chỗ lúc L1 viết câu hỏi thêm (> hoi_tiep.HAN); hàm chết thì con chỉ chờ chừng này
 HAN_CHO = 60                     # giây giữ chỗ một lượt đang chờ L1 (> 2 × timeout); quá thì coi như hàm đã chết
 NGHI_TOI_DA = 90                 # #249 thời gian nói: khoảng giữa hai lượt tính tối đa chừng này giây (bé bỏ đi chơi giữa buổi không cộng)
 TOI_DA_TONG_KET = 60             # số tổng kết buổi giữ trong tiến độ (màn Xong buổi)
@@ -285,6 +290,16 @@ def _rob(st: dict, chu: str, nghia: str = "", ten: str = "", **them) -> dict:
     return t
 
 
+def _rob_nhac(con: dict, st: dict, nhac: str, chu: str, nghia: str = "", ten: str = "", **them) -> dict:
+    """Lời Rob mở đầu bằng điều con vừa kể (`nhac`, «Fried chicken!»). Đọc to cả phần nhắc; trùng tên thật của con hoặc quá dài cho một lần đọc
+    thì chỉ đọc phần soạn sẵn. `doc_san` = phần soạn sẵn, máy đọc lùi về đó khi không sinh được giọng cho cả câu."""
+    t = _rob(st, f"{nhac} {chu}".strip(), nghia, ten, **{"doc": _doc_to(chu), **them})
+    ca = f"{nhac} {t['doc']}".strip()
+    if nhac and len(ca) <= 300 and all(giong_noi.an_ten(nhac, x) == nhac for x in loi_day.ten_che(con)):
+        t["doc_san"], t["doc"] = t["doc"], ca
+    return t
+
+
 def _rn(t: dict) -> dict:
     """Lời Rob cho app: chữ, nghĩa, và (#247) `doan` — lời Rob cắt đoạn, chữ bé nói thiếu có `thieu: true` (tô vàng + gạch chân)."""
     return {"id": t["id"], "chu": t["noi_dung"], "nghia": t.get("nghia") or "", **({"doan": t["doan"]} if t.get("doan") else {})}
@@ -391,11 +406,13 @@ def cho_app(con: dict, st: dict | None, sp: dict, gt: dict, xh: dict | None = No
                 "robNoi": _rn(rob) if rob else None,
                 "diemBuoi": DIEM_MUC_TIEU * len(st["xong"]), "luotHoi": luot_hoi(con["id"]), "hoiRob": l1_bat()}
     rob = next((t for t in reversed(st["tin"]) if t["vai"] == "rob"), None)
+    tiep = st.get("tiep") or {}                        # #244: Rob đang hỏi thêm ⇒ gợi ý và «Nghe mẫu» là của câu đó
     return {"xongKhoa": False, "buoi": buoi,
-            "mucTieu": [{"id": m["id"], "cau": dien(m["muc_tieu"], ten), "goiY": dien(m["goi_y_trong"], ten) or None,
+            "mucTieu": [{"id": m["id"], "cau": tiep["mau"] if m["id"] == tiep.get("muc") else dien(m["muc_tieu"], ten),
+                         "goiY": f"{hoi_tiep.dau_mau(tiep['mau'])}…" if m["id"] == tiep.get("muc") else dien(m["goi_y_trong"], ten) or None,
                          "tinhHuong": m["tinh_huong"], "on": m["on"], "xong": m["id"] in st["xong"],
                          "boQua": m["id"] in (st.get("bo_qua") or [])} for m in st["muc"]],
-            "dang": d["id"] if d else None,
+            "dang": tiep.get("muc") or (d["id"] if d else None),
             "robNoi": _rn(rob) if rob else None,
             "diemBuoi": DIEM_MUC_TIEU * sum(1 for m in st["muc"] if m["id"] in st["xong"]),
             "luotHoi": luot_hoi(con["id"]), "hoiRob": l1_bat(), "ngonNgu": giong_noi.ngon_ngu_cau(sp.get("ten") or "", d["muc_tieu"] if d else "", sp["ma"])}
@@ -457,6 +474,8 @@ def cau_rob(con: dict, tin_id: str) -> str:
             dang = kiem_tra.dang_luyen(lt)
             if dang["id"] == tin_id[4:]:
                 return _doc_to(dang["mau"])
+        if ((st or {}).get("tiep") or {}).get("muc") == tin_id[4:]:
+            return st["tiep"]["mau"]                      # #244 đang trả lời câu Rob hỏi thêm ⇒ nghe câu trả lời mẫu của câu đó
         for m in (st or {}).get("muc") or []:
             if m["id"] == tin_id[4:]:
                 return _doc_to(m["muc_tieu"])         # chữ giáo trình, chưa có tên thật ⇒ KHÔNG qua an_ten: bé tên «Na» sẽ nghe «I'm con»
@@ -467,6 +486,16 @@ def cau_rob(con: dict, tin_id: str) -> str:
                 return t["doc"]
             return giong_noi.an_ten(t.get("doc") or t["noi_dung"], con.get("ten") or "")
     raise giong_noi.LoiGiong("khong_co_bai", "Câu này không còn trong buổi nói chuyện.", 404)
+
+
+def phan_san(con: dict, tin_id: str) -> str | None:
+    """Xem `giong_noi.phan_san`."""
+    import hoc_app
+    k = hoc_app.khoa_cua(con["id"])
+    st = kho.doc_td(con["id"], k[0]["ma"]).get("noi_chuyen") if k else None
+    if tin_id.startswith("mau:"):
+        return "" if ((st or {}).get("tiep") or {}).get("muc") == tin_id[4:] else None
+    return next((t.get("doc_san") for t in (st or {}).get("tin") or [] if t["vai"] == "rob" and t["id"] == tin_id), None)
 
 
 # ---------------------------------------------------------------- L1: chỉ cho câu lệch kịch bản / hỏi tiếng Việt
@@ -562,6 +591,9 @@ def noi(con: dict, body: dict, chu_gd: str = "") -> dict:
         td = kho.doc_td(hv, ma)
         cu = td.get("noi_chuyen")
         if isinstance(cu, dict) and khoa in (cu.get("kq") or {}):   # trước `_st`: lượt vừa làm xong buổi / khoá thì `_st` đã sang buổi kế
+            if (cu.get("cho") or {}).get("khoa") == khoa:   # #244: app mất mạng gửi lại lúc L1 đang viết câu hỏi thêm ⇒ dùng luôn câu soạn sẵn, bỏ câu đang tới
+                cu["cho"] = None
+                _ghi_st(hv, ma, cu)
             return _lai(con, cu, sp, gt, khoa)
         st = _st(con, sp, gt, ban, td)
         if st is None:
@@ -571,40 +603,67 @@ def noi(con: dict, body: dict, chu_gd: str = "") -> dict:
         m = _dang(st)
         if m is None:
             raise LoiNoiChuyen("xong_buoi", "Buổi này xong rồi.", 409)
-        if isinstance(body.get("mucTieu"), str) and body["mucTieu"] and body["mucTieu"] != m["id"]:
+        muc_gui = body.get("mucTieu") if isinstance(body.get("mucTieu"), str) else ""
+        if muc_gui and muc_gui not in (m["id"], (st.get("tiep") or {}).get("muc")):
             raise LoiNoiChuyen("lech_buoc", "Mục tiêu này đã qua rồi — mở lại để học tiếp nhé.", 409)
         if st.get("cho") and st["cho"].get("het", 0) > time.time():
             raise LoiNoiChuyen("dang_tra_loi", "Rob đang nghĩ câu trả lời, chờ một chút nhé.", 409)
-        if body.get("boQua") is True:                  # #248: Rob lỗi ⇒ bé được bỏ qua câu này (không điểm), chỉ khi Rob đã lỗi ở câu này
-            if not any(t["vai"] == "con" and t.get("muc") == m["id"] and t.get("ket") == "rob_loi" for t in st["tin"]):
-                raise LoiNoiChuyen("chua_bo_qua_duoc", "Câu này chưa bỏ qua được — con thử nói theo câu mẫu nhé.", 409)
-            return _ghi_luot(con, sp, gt, st, m, "", "bo_qua", {"ket_qua": "bo_qua", "diem": 0.0, "gan_dung": False}, khoa, xh, ten)
-        loai, c = _phan_loai(loi, m)
-        anh = _ngon_ngu(sp, m) == "en"
-        if anh and (loai == "dung" or loai != "lech" and not _dang_giang(st, m)):
-            loai, loi, c = _tiep_loi(st, m, loi, loai, c)
-        elif anh and vi is None and (_dang_do(st, m) or tiep_loi.la_gio(loi, m)):   # nối tiếp câu dở, hay một giờ («6:30 am»): khỏi tốn một lượt nghe lại tiếng Việt
-            ket_noi = _tiep_loi(st, m, loi, loai, c)
-            if ket_noi[1] != loi or ket_noi[0] == "ngan" and tiep_loi.la_gio(loi, m) and not _dang_giang(st, m):
-                loai, loi, c = ket_noi
-        if loai == "chua_ro" and _so_tu(loi) and _dang_giang(st, m):
-            loai = "lech"
-        if loai == "lech" and vi and _co_dau_viet(vi):
-            loi = vi                                   # nghe lại bằng tiếng Việt ra câu tiếng Việt ⇒ bé hỏi Rob bằng tiếng Việt
-        elif loai == "lech" and vi is None and body.get("coAm") is True and _nghe_lai_vi(sp, m, hv, loi, chu_gd):
-            if luu_tru.dem(_k_nghe_lai(hv), giong_noi.DEM_TTL) <= tran_hoi():   # trần RIÊNG cho lần nghe lại (L1 hỏng thì lượt hỏi được trả)
+        tiep = st.get("tiep")
+        if tiep and (body.get("boQua") is True or muc_gui and muc_gui != tiep["muc"]):
+            st.pop("tiep")                             # app còn giữ câu soạn sẵn (mất mạng lúc câu hỏi thêm về) ⇒ con đang nói mục kế, chấm như thường
+            tiep = None
+        if tiep:
+            viec, loi, c = _xet_tiep(sp, st, m, loi, vi, body.get("coAm") is True, hv, chu_gd)
+            if viec == "nghe_lai_vi":
                 return {"ket": "nghe_lai_vi", "ngheLai": "vi"}
-            luu_tru.giam(_k_nghe_lai(hv))
-        if anh and loai == "lech" and not _dang_giang(st, m):     # sau bước nghe lại: «fried chicken» có thể là câu tiếng Việt máy nghe lệch
-            loai, loi, c = _tiep_loi(st, m, loi, loai, c)
-        import giao_vien
-        # khung mở («I want») nhận mọi chữ theo sau ⇒ «đạt» không loại được lời nguy hiểm; chỉ bỏ qua khi chính câu của giáo trình có chữ đó
-        nguy = giao_vien.nguy_hiem(loi) and (loai != "dung" or not any(giao_vien.nguy_hiem(x) for x in [m["muc_tieu"], *m["chap_nhan"]]))
-        if loai != "lech" and not nguy and not (loai == "gan_dung" and l1_bat() and giao_vien.con_luot(hv) > 0):
-            return _ghi_luot(con, sp, gt, st, m, loi, loai, c, khoa, xh, ten)
-        lich_su = list(st["tin"])
-        st["cho"] = {"khoa": khoa, "het": time.time() + HAN_CHO}     # giữ chỗ trong lúc chờ L1 (gửi lại / lượt khác ⇒ 409, không gọi L1 hai lần)
-        _ghi_st(hv, ma, st)
+            if viec == "dung":                         # con nói luôn cả câu đang học ⇒ lượt thường, có điểm
+                st.pop("tiep")
+                return _ghi_luot(con, sp, gt, st, m, loi, "dung", c, khoa, xh, ten)
+            if viec != "hoi":
+                return _ghi_tiep(con, sp, gt, st, m, loi, viec, khoa, xh, ten)
+            lich_su = list(st["tin"])
+            st["cho"] = {"khoa": khoa, "het": time.time() + HAN_CHO}
+            _ghi_st(hv, ma, st)
+        else:
+            if body.get("boQua") is True:                  # #248: Rob lỗi ⇒ bé được bỏ qua câu này (không điểm), chỉ khi Rob đã lỗi ở câu này
+                if not any(t["vai"] == "con" and t.get("muc") == m["id"] and t.get("ket") == "rob_loi" for t in st["tin"]):
+                    raise LoiNoiChuyen("chua_bo_qua_duoc", "Câu này chưa bỏ qua được — con thử nói theo câu mẫu nhé.", 409)
+                return _ghi_luot(con, sp, gt, st, m, "", "bo_qua", {"ket_qua": "bo_qua", "diem": 0.0, "gan_dung": False}, khoa, xh, ten)
+            loai, c = _phan_loai(loi, m)
+            anh = _ngon_ngu(sp, m) == "en"
+            if anh and (loai == "dung" or loai != "lech" and not _dang_giang(st, m)):
+                loai, loi, c = _tiep_loi(st, m, loi, loai, c)
+            elif anh and vi is None and (_dang_do(st, m) or tiep_loi.la_gio(loi, m)):   # nối tiếp câu dở, hay một giờ («6:30 am»): khỏi tốn một lượt nghe lại tiếng Việt
+                ket_noi = _tiep_loi(st, m, loi, loai, c)
+                if ket_noi[1] != loi or ket_noi[0] == "ngan" and tiep_loi.la_gio(loi, m) and not _dang_giang(st, m):
+                    loai, loi, c = ket_noi
+            if loai == "chua_ro" and _so_tu(loi) and _dang_giang(st, m):
+                loai = "lech"
+            if loai == "lech" and vi and _co_dau_viet(vi):
+                loi = vi                                   # nghe lại bằng tiếng Việt ra câu tiếng Việt ⇒ bé hỏi Rob bằng tiếng Việt
+            elif loai == "lech" and vi is None and body.get("coAm") is True and _nghe_lai_vi(sp, m, hv, loi, chu_gd):
+                if luu_tru.dem(_k_nghe_lai(hv), giong_noi.DEM_TTL) <= tran_hoi():   # trần RIÊNG cho lần nghe lại (L1 hỏng thì lượt hỏi được trả)
+                    return {"ket": "nghe_lai_vi", "ngheLai": "vi"}
+                luu_tru.giam(_k_nghe_lai(hv))
+            if anh and loai == "lech" and not _dang_giang(st, m):     # sau bước nghe lại: «fried chicken» có thể là câu tiếng Việt máy nghe lệch
+                loai, loi, c = _tiep_loi(st, m, loi, loai, c)
+            import giao_vien
+            # khung mở («I want») nhận mọi chữ theo sau ⇒ «đạt» không loại được lời nguy hiểm; chỉ bỏ qua khi chính câu của giáo trình có chữ đó
+            nguy = giao_vien.nguy_hiem(loi) and (loai != "dung" or not any(giao_vien.nguy_hiem(x) for x in [m["muc_tieu"], *m["chap_nhan"]]))
+            hoi_them = None
+            if loai != "lech" and not nguy and not (loai == "gan_dung" and l1_bat() and giao_vien.con_luot(hv) > 0):
+                if _nen_hoi_tiep(con, sp, st, m, loi, loai):
+                    hoi_them = _ghi_luot(con, sp, gt, st, m, loi, loai, c, khoa, xh, ten, cho_tiep=True)
+                else:
+                    return _ghi_luot(con, sp, gt, st, m, loi, loai, c, khoa, xh, ten)
+            lich_su = list(st["tin"])
+            if not hoi_them:
+                st["cho"] = {"khoa": khoa, "het": time.time() + HAN_CHO}     # giữ chỗ trong lúc chờ L1 (gửi lại / lượt khác ⇒ 409, không gọi L1 hai lần)
+                _ghi_st(hv, ma, st)
+    if tiep:
+        return _tiep_hoi_rob(con, sp, gt, ban, hv, ma, tiep, loi, khoa, xh, ten, lich_su, chu_gd)
+    if hoi_them:
+        return _hoi_them(con, sp, gt, hv, ma, m, st["muc"], loi, loai, khoa, xh, ten, chu_gd, hoi_them)
 
     # lệch kịch bản / hỏi tiếng Việt / gần đúng ⇒ L1 giảng (ngoài khoá tệp: L1 có thể mất vài giây). Lỗi lạ ⇒ nhả chỗ giữ, không bắt bé chờ 60 s.
     try:
@@ -758,9 +817,9 @@ def _nhac_lai(sp: dict, m: dict, loi: str) -> str:
     return f"{ca_tinh.hoa(ct)}!" if ct else ""
 
 
-def _moi_noi_tiep(st: dict, m: dict, loi: str, ket: str, ten: str) -> None:
+def _moi_noi_tiep(con: dict, st: dict, m: dict, loi: str, ket: str, ten: str) -> str:
     """#244 lời Rob khi con nói dở («I like») hoặc đáp cụt có nghĩa («Pizza»): nhận lời con rồi mời nói cả câu, không báo sai. Lần thứ hai ở
-    cùng câu ⇒ câu «gần đúng» soạn sẵn (có câu mẫu). Phần đọc to không chứa chữ của con."""
+    cùng câu ⇒ câu «gần đúng» soạn sẵn (có câu mẫu). → phần nhắc lại («Pizza!»), rỗng khi không nhắc."""
     lan = sum(1 for t in st["tin"] if t["vai"] == "con" and t.get("muc") == m["id"] and t.get("ket") in ("ngan", "do_dang"))   # gồm lượt này
     dau = tiep_loi.dau_cau(m)
     ngan = tiep_loi.tra_loi_ngan(loi, m) if ket == "ngan" else ""
@@ -772,7 +831,9 @@ def _moi_noi_tiep(st: dict, m: dict, loi: str, ket: str, ten: str) -> None:
         moi, nghia = f"Go on, I'm listening! {dau}…", "Con nói tiếp nhé, Rob đang nghe."
     else:
         moi, nghia = f"Can you say the whole sentence? Start with: {dau}…", f"Con nói cả câu nhé, bắt đầu bằng «{dau}…»."
-    _rob(st, f"{ca_tinh.hoa(ngan)}! {moi}" if ngan else moi, nghia, ten, muc=m["id"], doc=_doc_to(moi))
+    nhac = f"{ca_tinh.hoa(ngan)}!" if ngan else ""
+    _rob_nhac(con, st, nhac, moi, nghia, ten, muc=m["id"])
+    return nhac
 
 
 def _cong_giay(st: dict) -> None:
@@ -781,8 +842,8 @@ def _cong_giay(st: dict) -> None:
     st["cuoi"] = bay
 
 
-def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "") -> dict:
-    """Ghi lượt vào tiến độ NGAY (trong khoá tệp) rồi mới trả lời app."""
+def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "", cho_tiep: bool = False) -> dict:
+    """Ghi lượt vào tiến độ NGAY (trong khoá tệp) rồi mới trả lời app. `cho_tiep` (#244): giữ chỗ để `_hoi_them` thay câu cuối bằng câu hỏi theo ý con."""
     import hoc_app
     hv, ma = con["id"], sp["ma"]
     _gieo_dem(st, ten)                                 # buổi mở trước #249: dựng bộ đếm từ bản chữ TRƯỚC khi cộng lượt này
@@ -810,11 +871,10 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
             st["diem"] = int(st.get("diem") or 0) + diem      # #249: điểm THẬT của buổi (học lại khoá: mục đã cộng không cộng lần hai)
         ke = _dang(st)
         khen = _khen(m, ten, len(st["xong"]), xh, st) if ket == "dung" else ""
-        nhac = _nhac_lai(sp, m, loi) if ket == "dung" else ""        # #244: «Fried chicken!» trước câu khen — chỉ hiện, không đọc to
-        khen_doc, khen = khen, f"{nhac} {khen}".strip()
+        nhac = _nhac_lai(sp, m, loi) if ket == "dung" else ""        # #244: «Fried chicken!» trước câu khen
         if ke:
             chu, nghia = _mo(ke, ten)
-            _rob(st, f"{khen} {chu}".strip(), nghia, ten, muc=ke["id"], doc=_doc_to(f"{khen_doc} {chu}".strip()))
+            _rob_nhac(con, st, nhac, f"{khen} {chu}".strip(), nghia, ten, muc=ke["id"])
         else:
             xong_buoi = True
             ds = khuon_buoi.chia_buoi(gt)
@@ -832,7 +892,7 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
                 else:
                     st["kt"] = kt
                     loi_ket = _moi_kt(kt)
-            _rob(st, f"{khen} {loi_ket}".strip(), "", ten, doc=_doc_to(f"{khen_doc} {loi_ket}".strip()))
+            _rob_nhac(con, st, nhac, f"{khen} {loi_ket}".strip(), "", ten)
     else:
         xin = ket in ("lech", "het_luot_hoi") and tiep_loi.xin_giup(loi) and bool(tiep_loi.dau_cau(m))   # L1 tắt / hết lượt mà con nói mình bí
         hoi = ket == "lech" and _dang_hoi(dien(m["muc_tieu"], ten), loi)   # L1 tắt mà con hỏi Rob: cũng không phải con nói sai
@@ -843,7 +903,7 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
             _rob(st, KHONG_RO if _ngon_ngu(sp, m) == "en" else vi, vi if _ngon_ngu(sp, m) == "en" else "", muc=m["id"])
         elif ket in ("ngan", "do_dang"):
             st["moi_noi"] = int(st.get("moi_noi") or 0) + 1
-            _moi_noi_tiep(st, m, loi, ket, ten)
+            nhac, khen = _moi_noi_tiep(con, st, m, loi, ket, ten), ""
         elif xin:
             dau = tiep_loi.dau_cau(m)
             _rob(st, f"Không sao! {m['rob_mo_vi']}".strip() + f" Con thử bắt đầu bằng: {dau}…", "", ten, muc=m["id"])
@@ -863,6 +923,9 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
           "mucXong": m["id"] if ket == "dung" else None, "diemCong": diem, "xongBuoi": xong_buoi, "xongKhoa": xong_khoa,
           "ganDung": bool(c.get("gan_dung")) or ket == "gan_dung", "beNoi": loi[:TOI_DA_VAO]}   # chữ máy chủ đã dùng (nghe lại tiếng Việt có thể đổi)
     st["kq"] = dict(list(st["kq"].items())[-(TOI_DA_KQ - 1):] + [(khoa, kq)])
+    if cho_tiep:
+        st.setdefault("da_tiep", []).append(m["id"])
+        st["cho"] = {"khoa": khoa, "het": time.time() + HAN_CHO_TIEP, "nhac": nhac, "khen": khen}
     _ghi_st(hv, ma, st, luot, nut_i, cong, xong_khoa, tk)     # buổi xong vẫn GIỮ bản chữ + lời kết (đọc to, nhận xét #251) tới khi mở buổi kế
     tong = hoc_app.cong_diem(hv, diem, f"{ma}:{m['id']}") if diem else hoc_app.diem_thuong(hv)
     if tk:                                             # KHÔNG +50; AiiGrow vẫn được báo xong buổi
@@ -870,6 +933,154 @@ def _ghi_luot(con, sp, gt, st, m, loi, ket, c, khoa, xh, ten, noi_rob: str = "")
         hoc_app._bao_aiigrow(hv, sp, f"buoi-{st['buoi']}", f"buổi {st['buoi']}", round(100 * dung_ngay / max(1, len(st["muc"]))))
     kq["diemThuong"] = {"cong": diem, "tong": tong}
     return {**kq, "noiChuyen": cho_app(con, st, sp, gt)}
+
+
+# ---------------------------------------------------------------- #244: Rob hỏi thêm một câu theo đúng ý con
+
+_NHAN = ("I see!", "Thank you for telling me!", "Oh, I see! Thank you!")
+_HOI_LAI = tiep_loi._HOI | {"can", "could", "would", "will"}
+
+
+def _nen_hoi_tiep(con: dict, sp: dict, st: dict, m: dict, loi: str, loai: str) -> bool:
+    """Lượt này có đáng một lần gọi L1 để Rob hỏi theo ý con không. Mỗi mục tiêu một lần; câu con hỏi Rob, câu xưng tên / tuổi, lời không có chữ mang nghĩa
+    và câu cuối buổi (sau đó là tổng kết hoặc kiểm tra) thì không."""
+    import giao_vien
+    if loai not in ("dung", "ngan") or _ngon_ngu(sp, m) != "en" or m["id"] in (st.get("da_tiep") or []):
+        return False
+    if m["muc_tieu"].rstrip().endswith("?") or "{" in m["muc_tieu"] or not tiep_loi.dang_ke(loi):
+        return False
+    if loai == "ngan" and not tiep_loi.khung_mo(m):    # «mom» cho câu tập nói «This is my mom.» là câu mẫu nói thiếu, chưa phải ý riêng của con
+        return False
+    bo = [*st["xong"], *(st.get("bo_qua") or [])]
+    if loai == "dung" and all(x["id"] == m["id"] or x["id"] in bo for x in st["muc"]):
+        return False
+    return l1_bat() and not giao_vien.nghi_nguy(loi) and giao_vien.con_luot(con["id"]) > 0
+
+
+def _hoi_them(con, sp, gt, hv, ma, m, muc, loi, loai, khoa, xh, ten, chu_gd, ra) -> dict:
+    """Lượt đã ghi (`ra` = kết quả với câu soạn sẵn). Gọi L1 một lần ngoài khoá tệp; dùng được thì thay câu Rob vừa nói bằng câu hỏi theo ý con."""
+    import giao_vien
+    import hoi_thoai
+    giu, hoi = [], None
+    try:
+        giu = giao_vien.giu_luot(hv, chu_gd)
+        hoi = hoi_tiep.hoi(m, loi, m["rob_mo"], loi_day.ten_che(con), muc)
+    except hoi_thoai.LoiHoiThoai:
+        pass
+    except hoi_thoai._SaiDang as e:                    # L1 đã viết (đã tốn tiền) mà không dùng được ⇒ giữ lượt ngày
+        log.info("câu hỏi thêm không dùng được: %s", e)
+    except Exception as e:                             # mạng, hết giờ, lỗi lạ: lượt của con đã lưu, không được làm hỏng câu trả lời
+        log.warning("L1 hỏi thêm hỏng: %s", type(e).__name__)
+        for x in giu:
+            luu_tru.giam(x)
+    with _khoa_tep(hv, ma):
+        st = kho.doc_td(hv, ma).get("noi_chuyen")
+        if not isinstance(st, dict) or (st.get("cho") or {}).get("khoa") != khoa:      # chỗ giữ đã hết hạn và con đã nói tiếp
+            return ra
+        cho, st["cho"] = st["cho"], None
+        if hoi:
+            cu = st["tin"].pop()
+            if hoi["loai"] == "can_nguoi_lon":
+                t = _rob(st, giao_vien.loi_nguoi_lon(xh, loi), "", muc=cu.get("muc"))
+            else:
+                st["tiep"] = {"muc": m["id"], "kieu": loai, "hoi": hoi["hoi"], "nghia": hoi["nghia"], "mau": hoi["mau"], "hong": 0}
+                t = _rob_nhac(con, st, cho["nhac"], f"{cho['khen']} {hoi['hoi']}".strip(), hoi["nghia"], ten, muc=m["id"])
+                t["doc_san"] = ""                      # câu L1 viết: nhớ đệm ngắn, không có bản soạn sẵn để lùi về
+            st["kq"][khoa]["robNoi"] = _rn(t)
+        _ghi_st(hv, ma, st)
+        return {**ra, "robNoi": st["kq"][khoa]["robNoi"], "noiChuyen": cho_app(con, st, sp, gt)}
+
+
+def _muc_tiep(tiep: dict) -> dict:
+    """Câu Rob hỏi thêm, viết theo dạng một mục tiêu để dùng lại `tiep_loi` và lời giảng L1."""
+    return {"id": tiep["muc"], "muc_tieu": tiep["mau"], "chap_nhan": ["It's", "I like", "I love", "I have", "I want"], "rob_mo": tiep["hoi"],
+            "rob_mo_vi": tiep["nghia"], "tinh_huong": f"Rob hỏi thêm: {tiep['hoi']}", "goi_y_trong": f"{hoi_tiep.dau_mau(tiep['mau'])} ___."}
+
+
+def _xet_tiep(sp, st, m, loi, vi, co_am, hv, chu_gd) -> tuple[str, str, dict]:
+    """Con đáp câu Rob hỏi thêm → (việc, lời, kết quả chấm). việc: hoi (con hỏi lại Rob, hoặc lời nghe nguy hiểm) | bi | chua_ro | tiep | dung | nghe_lai_vi."""
+    import giao_vien
+    tiep, tu = st["tiep"], ca_tinh.chuan(loi).split()
+    if giao_vien.nghi_nguy(loi) or vi and giao_vien.nghi_nguy(vi):
+        return "hoi", loi if giao_vien.nghi_nguy(loi) else vi, {}
+    if tiep["kieu"] == "ngan" and tu:
+        l2, loi2, c = _tiep_loi(st, m, loi, *_phan_loai(loi, m))
+        if l2 == "dung":
+            return "dung", loi2, c
+    if vi and _co_dau_viet(vi):
+        loi = vi
+    if not ca_tinh.chuan(loi).split():
+        return "chua_ro", loi, {}
+    if tiep_loi.xin_giup(loi):
+        return "bi", loi, {}
+    if _co_dau_viet(loi) or len(tu) > 1 and loi.rstrip().endswith("?") or tu[:1] and tu[0] in _HOI_LAI or _HOI_EN.search(loi):
+        return "hoi", loi, {}
+    quen = tiep_loi._CHUC_NANG | set(ca_tinh.chuan(f"{tiep['hoi']} {tiep['mau']}").split())
+    if co_am and vi is None and len(tu) >= 3 and not quen & set(tu) and _nghe_lai_vi(sp, m, hv, loi, chu_gd):
+        if luu_tru.dem(_k_nghe_lai(hv), giong_noi.DEM_TTL) <= tran_hoi():
+            return "nghe_lai_vi", loi, {}
+        luu_tru.giam(_k_nghe_lai(hv))
+    return "tiep", loi, {}
+
+
+def _tiep_hoi_rob(con, sp, gt, ban, hv, ma, tiep, loi, khoa, xh, ten, lich_su, chu_gd) -> dict:
+    """Con hỏi lại Rob giữa câu hỏi thêm: L1 trả lời (đúng đường và trần «hỏi Rob»), rồi con vẫn ở câu hỏi thêm đó."""
+    import giao_vien
+    ket = ""
+    try:
+        ket, noi_rob = _l1_luot(con, hv, _muc_tiep(tiep), xh, loi, lich_su, sp, chu_gd)
+        with _khoa_tep(hv, ma):
+            td = kho.doc_td(hv, ma)
+            cu = td.get("noi_chuyen")
+            if isinstance(cu, dict) and khoa in (cu.get("kq") or {}):
+                return _lai(con, cu, sp, gt, khoa)
+            st = _st(con, sp, gt, ban, td)
+            if st is None or (st.get("tiep") or {}).get("hoi") != tiep["hoi"] or (st.get("cho") or {}).get("khoa") != khoa:
+                raise LoiNoiChuyen("lech_buoc", "Mục tiêu này đã qua rồi — mở lại để học tiếp nhé.", 409)
+            st["cho"] = None
+            return _ghi_tiep(con, sp, gt, st, _dang(st), loi, "hoi", khoa, xh, ten, noi_rob)
+    except BaseException:
+        _nha_cho(hv, ma, khoa)
+        if ket == "hoi_rob" and not giao_vien.nguy_hiem(loi):
+            luu_tru.giam(_k_hoi(hv))
+        raise
+
+
+def _ghi_tiep(con, sp, gt, st, m, loi, viec, khoa, xh, ten, noi_rob: str = "") -> dict:
+    """Ghi lượt con đáp câu Rob hỏi thêm: không điểm, không tính sai, không đụng Leitner. `m` = mục tiêu đang chờ sau câu hỏi thêm."""
+    import hoc_app
+    hv, ma, tiep = con["id"], sp["ma"], st["tiep"]
+    mt = _muc_tiep(tiep)
+    ket = "hoi_rob" if noi_rob else viec if viec == "chua_ro" else "tiep"
+    _gieo_dem(st, ten)
+    _cong_giay(st)
+    if loi:
+        st["tin"].append({"id": secrets.token_hex(6), "vai": "con", "noi_dung": loi[:TOI_DA_VAO], "muc": tiep["muc"], "ket": ket})
+    if noi_rob:
+        st["hoi"] = int(st.get("hoi") or 0) + 1
+        t = _rob(st, noi_rob, "", muc=tiep["muc"], ai=True)
+    else:
+        if viec != "tiep":
+            tiep["hong"] += 1
+        if viec == "chua_ro" and tiep["hong"] < 2:
+            t = _rob(st, KHONG_RO, "Rob chưa nghe rõ, con nói lại nhé.", muc=tiep["muc"])
+        elif viec != "tiep" and tiep["hong"] < 2:      # bí: nghĩa + đầu câu, không bắt nhắc nguyên câu
+            t = _rob(st, f"Không sao! {tiep['nghia']}".strip() + f" Con thử bắt đầu bằng: {hoi_tiep.dau_mau(tiep['mau'])}…", muc=tiep["muc"], doc_san="")
+        else:                                          # con đã đáp, hoặc bí lần nữa: nhận lời rồi trở lại mục tiêu của buổi
+            st.pop("tiep")
+            y = (tiep_loi.chi_tiet(loi, mt) or tiep_loi.tra_loi_ngan(loi, mt)) if viec == "tiep" else ""
+            nhac = f"{ca_tinh.hoa(y)}!" if y else ""
+            nhan = _chon(list(_NHAN), _vua_noi(st, 1)) if viec == "tiep" else "That's okay!"
+            dau = tiep_loi.dau_cau(m)
+            if tiep["kieu"] == "ngan" and dau:         # lúc nãy con mới đáp cụt câu của buổi ⇒ mời nói cả câu, chỉ cho đầu câu
+                chu, nghia = f"Now tell me again in a whole sentence. Start with: {dau}…", f"Giờ con nói lại câu lúc nãy cho đủ nhé, bắt đầu bằng «{dau}…»."
+            else:
+                chu, nghia = _mo(m, ten)
+            t = _rob_nhac(con, st, nhac, f"{nhan} {chu}", nghia, ten, muc=m["id"])
+    kq = {"ket": ket, "robNoi": _rn(t), "mucXong": None, "diemCong": 0, "xongBuoi": False, "xongKhoa": False, "ganDung": False, "beNoi": loi[:TOI_DA_VAO]}
+    st["kq"] = dict(list(st["kq"].items())[-(TOI_DA_KQ - 1):] + [(khoa, kq)])
+    _ghi_st(hv, ma, st)
+    return {**kq, "diemThuong": {"cong": 0, "tong": hoc_app.diem_thuong(hv)}, "noiChuyen": cho_app(con, st, sp, gt)}
 
 
 def _moi_kt(kt: dict) -> str:
@@ -1254,7 +1465,7 @@ def _ba_me_thu(st: dict) -> str:
 def ban_chu_buoi(st: dict) -> list[dict]:
     """Bản CHỮ lời con nói trong buổi (không âm thanh) — chỉ để L1 viết nhận xét; có nhận xét rồi thì bỏ."""
     muc = {m["id"]: m.get("muc_tieu") or "" for m in st.get("muc") or []}
-    return [{"muc": muc.get(t.get("muc"), ""), "chu": t["noi_dung"][:200], "ket": t.get("ket") or ""}
+    return [{"muc": "" if t.get("ket") == "tiep" else muc.get(t.get("muc"), ""), "chu": t["noi_dung"][:200], "ket": t.get("ket") or ""}
             for t in st.get("tin") or [] if t.get("vai") == "con" and t.get("noi_dung") and t.get("ket") != "chua_ro"][-TOI_DA_BAN_CHU:]
 
 

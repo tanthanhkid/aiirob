@@ -37,7 +37,7 @@ học (đếm lên + "+N" bật ra), thẻ con, tab Học; API `gia-dinh` có `d
 | `POST con/:id/hoc/tra-loi` | `{nodeId, checkpointId?, traLoi}` · `{nodeId, boQua:true}` · `{nodeId, xongNgay:true}` · `{hocLai:true}` | `{dung, diem, ganDung, goiY, khen, giaiThich, xongBuoi, xongKhoa, boQuaDuoc, diemThuong:{cong,tong}, nutKe, khoa}` |
 | `POST con/:id/hoc/hoi` | `{noiDung}` (≤500 ký tự) | `{traLoi, luotCon, luotThang, giaLap, tin}` |
 | `GET con/:id/hoc/hoi` | — | `{tin:[{vai:"con"\|"rob", noiDung, luc, giaLap}], luotCon, luotThang, premium, giaLap}` |
-| `POST con/:id/hoc/hoi-thoai` (Premium) | `{nodeId, noiDung, khoa}` · gói: `{nodeId, batDau:true, khoa}` | `{tinMoi, hoiThoai}` (xem mục Trò chuyện AI) |
+| `POST con/:id/hoc/hoi-thoai` (Premium) | `{nodeId, noiDung, khoa}` · gói: `{nodeId, batDau:true, khoa}` · S6 chọn tình huống: `{nodeId, tinhHuong:"goi_y"\|"goc"\|<id>, khoa}` | `{tinMoi, hoiThoai}` (xem mục Trò chuyện AI) |
 | `POST con/:id/on-cau` (#329) | `{cau:[{ma, id}]}` (1–5 câu, lấy từ `cauOn` của báo cáo) | `{cau:[bước luyện nói + {ma, id}]}` |
 | `POST con/:id/on-cau/tra-loi` | `{ma, id, traLoi, khoa?}` | `{dung, diem, ganDung, goiY, moiNoiLai, khen, giaiThich}` |
 | `GET cau-hinh` | — | thêm `giaSu:{bat:true, giaLap}` |
@@ -64,6 +64,15 @@ không Premium, cờ tắt hoặc thiếu khoá ⇒ app (và bản app cũ) họ
 | Xong | 3 lượt đạt → nút «Sang phần ôn lại» (`tra-loi {xongHoiThoai:true}`) → S7 | 5 lượt đạt → «Xong buổi hôm nay» (`xongNgay`), thẻ ghi số lượt + câu đã sửa |
 | Trần một cuộc | 12 lượt | 60 lượt |
 | Chưa đạt | «Luyện câu mẫu» lúc nào cũng được; «Bỏ qua» khi L1 lỗi hoặc đã nói 6 lượt (không điểm, không ghi lượt) | «Hỏi Rob» (gia sư) như cũ |
+
+**Đóng vai ở S6 (#244, `dong_vai.py`):** con giữ tình huống của bài (mặc định, không bấm gì vẫn nói được ngay) hoặc bấm «Gợi ý tình huống khác»: L1 viết tối đa 2 biến thể
+cùng mục tiêu và độ khó. Rob mở lời nói rõ vai và bối cảnh, giữ vai đó tới hết cuộc.
+- `hoiThoai.tinhHuong` = `{chon, doiDuoc, goiYDuoc, ds:[{id, ten, vaiRob, vaiCon, boiCanh}]}`, khoá gói thì `null`. App cũ không đọc trường này nên học theo tình huống của bài.
+- Chỉ đổi được trước câu nói đầu tiên (sau đó `409 da_bat_dau`). Lựa chọn nằm trong tệp cuộc trò chuyện theo `phien` của đúng con: vào lại không phải chọn lại, không đụng giáo trình,
+  lịch sử hay điểm.
+- Gửi L1 chỉ có chữ giáo trình. Cổng `dong_vai._loc`: đủ trường, ngắn, tiếng Việt, không lời xấu / liên hệ, không lộ câu mẫu hay câu S7, không trùng tình huống gốc. Không cái nào qua ⇒
+  `502 khong_goi_y`, học tiếp bằng tình huống của bài, không mở «Bỏ qua».
+- Lượt gọi: 0 khi không bấm, 1 khi bấm (tối đa 2 một phiên nếu lần đầu hỏng), tính vào `HOI_THOAI_NGAY` + trần hệ thống. Cùng quyền Premium với S6.
 
 **Tiến độ:** S6 xong ghi một lượt `{nut: id câu gốc, nhan:"dung", cach:"app-hoi-thoai"}`, cùng dạng lượt cũ nên MCP, /admin và số liệu đọc được. Bản sao S6
 không nâng hộp Leitner (câu mẫu còn được kiểm ở S7) trừ khi con có nói đúng câu mẫu; S6 soạn sẵn thì tính đã đạt. Cuộc trò chuyện ở
@@ -142,10 +151,18 @@ Nói theo lượt, rảnh tay như app AIVE: Rob đọc câu soạn sẵn (TTS c
 «gần đúng» + tô chữ thiếu; app hiện màn Hết lượt hỏi; `beNoi` = chữ lời bé máy chủ đã dùng) · `rob_loi` (L1 hỏng, không trừ lượt) · `lech` (L1 tắt).
 Mọi nhánh không phải `dung` vẫn học tiếp được bằng câu mẫu.
 
-**Rob tiếp lời con #244** (`tiep_loi.py`, hàm thuần, chỉ câu tiếng Anh, KHÔNG gọi L1). *Khung mở* = câu trong `chap_nhan` / `muc_tieu` dừng ở chỗ còn thiếu ý
+**Rob tiếp lời con #244** (`tiep_loi.py`, hàm thuần, chỉ câu tiếng Anh, KHÔNG gọi L1; phần gọi L1 là «Rob hỏi thêm» bên dưới). *Khung mở* = câu trong `chap_nhan` / `muc_tieu` dừng ở chỗ còn thiếu ý
 («I like», «My favorite drink is»): giáo trình nhận mọi thứ con nói tiếp.
 - **Nhắc lại**: con nói đúng theo khung mở hoặc ô `{so}` ⇒ Rob mở lời bằng điều con vừa kể: «Fried chicken! Yummy! …» («my mom» → «Your mom»). Chỉ khi rút ra được cụm ≤ 5 từ, không số dài,
-  không có lời nghi ngại (`giao_vien.nghi_nguy`), lời tục / chất cấm, email hay nhiều số (`tiep_loi._KHONG_NHAC`). **Chỉ hiện trên màn**: `tin.doc` (chữ gửi TTS) không có phần này, vì đọc chữ tự do của con là mỗi lượt một lần sinh giọng mới.
+  không có lời nghi ngại (`giao_vien.nghi_nguy`), lời tục / chất cấm, email hay nhiều số (`tiep_loi._KHONG_NHAC`). Rob **đọc to cả phần nhắc**: mỗi cụm mới là một lần
+  sinh giọng (trong trần `GIONG_NOI_DOC_NGAY`, nhớ đệm 6 giờ). Trùng tên thật của con thì chỉ đọc phần soạn sẵn. Máy đọc hỏng / hết lượt ⇒ lùi về phần soạn sẵn nếu đã có trong đệm, không thì chỉ còn chữ và con vẫn nói tiếp.
+- **Rob hỏi thêm** (`hoi_tiep.py`, L1): con đáp đúng, hoặc đáp cụt câu có khung mở, mà có nội dung («A dog») ⇒ Rob hỏi MỘT câu về đúng điều đó («Is the dog big or small?») rồi mới về mục tiêu kế. Mỗi mục tiêu tối đa một lần;
+  không hỏi ở câu con hỏi Rob, câu xưng tên / tuổi và câu cuối buổi (sau đó là tổng kết / kiểm tra). Lượt của con (điểm, Leitner, câu soạn sẵn) được ghi TRƯỚC, rồi mới gọi L1 ngoài khoá tệp, một lần, tối đa 6 giây.
+  - Cổng `hoi_tiep._loc`: đúng một câu hỏi ≤ 10 từ, nói tới từ con vừa nói, không trùng câu của mục tiêu sau, không hỏi chuyện riêng, không lời xấu. Hỏng / rỗng / lệch / hết lượt / cờ tắt ⇒ câu soạn sẵn đứng nguyên.
+  - Trong lúc đó `dang` = mục tiêu vừa đáp, `cau` / `goiY` / `mau:<id>` của mục đó là câu trả lời mẫu của câu hỏi thêm. Con đáp ⇒ `ket:"tiep"`: không điểm, không tính sai, không gọi L1.
+    Đáp cụt lúc đầu thì Rob mời nói lại cả câu bằng đầu câu, không đưa nguyên câu mẫu. Bí ⇒ nghĩa + đầu câu; bí lần nữa thì đi tiếp. Con hỏi lại Rob ⇒ `hoi_rob` như thường rồi quay lại đúng câu đó.
+  - App gửi `mucTieu` là mục kế (chưa kịp thấy câu hỏi thêm) ⇒ bỏ câu hỏi thêm, chấm mục kế như thường.
+  - Trần: `GIAO_VIEN_NGAY` (chung với lượt giảng) + trần gia đình và hệ thống của `hoi_thoai`.
 - **Giờ**: câu hỏi mấy giờ (câu mẫu có «o'clock») thì Rob nhắc nguyên cả cụm con nói: «6:30 am!», «Half past six!». Đáp cụt một giờ thì mời nói cả câu, không qua bước nghe lại tiếng Việt (`tiep_loi._gio`).
 - **`ngan`**: đáp cụt mà có nghĩa («Pizza», «mom») ⇒ «Pizza! Can you say the whole sentence? Start with: I like…». Không điểm, không tính sai. Lần thứ hai ở cùng câu ⇒ câu `gan_dung` soạn sẵn.
   Lời ≥ 2 từ từ giọng nói vẫn qua bước nghe lại tiếng Việt trước. Rob vừa giảng (L1) thì lời ngắn vẫn là đáp lại Rob như #318.

@@ -5,7 +5,7 @@ con nói tiếp. Từ khung đó suy ra ba việc:
   · `chi_tiet`  — điều con vừa nói thêm («I like fried chicken» → «fried chicken») để Rob nhắc lại trước khi hỏi tiếp;
   · `do_dang`   — con mới nói «I like» rồi ngừng: chưa có ý, Rob mời nói tiếp thay vì tính đúng;
   · `tra_loi_ngan` — con đáp cụt mà có nghĩa («Pizza»): Rob nhận ý đó rồi mời nói cả câu, không báo «nghe không rõ».
-Lời nhắc lại chỉ HIỆN trên màn, không đọc to: đọc chữ tự do của con là mỗi lượt một lần sinh giọng mới (tốn tiền), và máy đọc chỉ đọc chữ của bài.
+Lời nhắc lại vừa hiện vừa đọc to (`noi_chuyen._rob_nhac`): cụm đã lọc lời xấu, dãy số, tên thật của con thì không đọc; mỗi cụm mới là một lần sinh giọng.
 """
 import re
 
@@ -212,6 +212,13 @@ def tra_loi_ngan(loi: str, m: dict) -> str:
     if so or not khung_mo(m) and not any(w in co for w in y):
         return ""
     return " ".join(_DOI.get(w, g) for g, w in t)
+
+
+def dang_ke(loi: str) -> bool:
+    """Lời con có chữ mang nghĩa để hỏi tiếp («A dog», «I like cats»), không phải chào, xin giúp, tiếng Việt hay lời không nên nhắc."""
+    if not loi.replace("’", "'").isascii() or _KHONG_NHAC.search(loi) or xin_giup(loi):
+        return False
+    return any(w not in _CHUC_NANG and not _la_so(w) and len(w) > 1 for _, w in _tach(loi))
 
 
 def dau_cau(m: dict) -> str:
