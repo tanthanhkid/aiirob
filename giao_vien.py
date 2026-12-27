@@ -32,6 +32,7 @@ import ca_tinh
 import giong_noi
 import hoi_thoai
 import kho
+import loi_day
 import luu_tru
 
 TOI_DA_VAO = 300
@@ -976,7 +977,7 @@ def noi(chu_gd: str, con: dict, body: dict) -> dict:
     if bc["dung"] and body.get("sauSai") is not True:
         return {"ket": "cham"}
     hv, ma, nc = con["id"], bc["ma"], bc["nc"]
-    ten = con.get("ten") or ""
+    ten = loi_day.ten_che(con)
     khoa_tep = lambda: luu_tru.khoa(_k_tam(hv, ma))  # noqa: E731
     with khoa_tep():
         st = _doc_tam(hv, ma, bc["phien"])

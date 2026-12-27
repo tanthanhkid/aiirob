@@ -463,7 +463,7 @@ def cau_rob(con: dict, tin_id: str) -> str:
         raise giong_noi.LoiGiong("khong_co_bai", "Câu mẫu này không còn trong buổi nói chuyện.", 404)
     for t in (st or {}).get("tin") or []:
         if t["vai"] == "rob" and t["id"] == tin_id:
-            if t.get("doc") and t["doc"] != t["noi_dung"] and not t.get("ai"):   # câu soạn sẵn đã điền ví dụ thay tên ⇒ không có tên thật; che nữa thì con tên «Na…» nghe «I'm con»
+            if t.get("doc") and not t.get("ai"):       # câu soạn sẵn đã điền ví dụ thay tên ⇒ không có tên thật; che nữa thì con tên «Na» nghe «I'm con», tên «My» nghe «con mom»
                 return t["doc"]
             return giong_noi.an_ten(t.get("doc") or t["noi_dung"], con.get("ten") or "")
     raise giong_noi.LoiGiong("khong_co_bai", "Câu này không còn trong buổi nói chuyện.", 404)
@@ -482,7 +482,7 @@ def _hoi_l1(con: dict, m: dict, xh: dict, loi: str, lich_su: list[dict], ng: str
     cung = [t for t in lich_su if t.get("muc") == m["id"]]                  # mạch của ĐÚNG câu đang học
     bi = sum(1 for t in cung if t["vai"] == "rob" and t.get("ai"))
     sai = sum(1 for t in cung if t["vai"] == "con" and t.get("ket") in ("gan_dung", "lech"))
-    return giao_vien.hoi(nc, loi, cung or lich_su[-2:], con.get("ten") or "", ket_cham, sai, bi)
+    return giao_vien.hoi(nc, loi, cung or lich_su[-2:], loi_day.ten_che(con), ket_cham, sai, bi)
 
 
 # ---------------------------------------------------------------- một lượt
@@ -1318,7 +1318,7 @@ def _doc_nx(chu: str, ds_loi: list[str], ng: str) -> str:
 def _hoi_nx(con: dict, tk: dict, ng: str) -> str:
     """Gọi L1 viết nhận xét (tên thật đã ẩn thành «{ten}»). → nhận xét còn ô {ten} (điền lúc hiện). Ném lỗi khi không dùng được."""
     import hoi_thoai
-    ten = con.get("ten") or ""
+    ten = loi_day.ten_che(con)
     an = lambda x: hoi_thoai.che(x, ten, "{ten}")  # noqa: E731
     ban = [{"muc": _doc_to(b.get("muc") or ""), "chu": an(b.get("chu") or ""), "ket": b.get("ket") or ""} for b in tk.get("banChu") or []]
     muc = [{"cau": _doc_to(c["cau"]), "noi_duoc": c["xong"], "noi_lai": c["noiLai"], "hoi_rob": c["goiY"]} for c in tk.get("cauCon") or []]

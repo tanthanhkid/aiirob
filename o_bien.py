@@ -28,9 +28,9 @@ thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty
 """.split())
 # Từ thông dụng hay nằm TRONG tên thân mật (#284; máy nghe ghi «bé» thành «be»): được đi kèm một chữ là tên, đứng một mình thì vẫn không phải tên.
 _KEM_TEN = {"be", "baby", "little", "big", "small", "boy", "girl"}
-_TU = r"[^\W\d_]+"
+_TU = r"[^\W\d_]+\d{0,3}"          # «na2» là một chữ của tên
 _TEN_DAI = 10
-_MAU_TEN = rf"(?:(?:{'|'.join(sorted(_KEM_TEN))}) )*{_TU}(?: {_TU}){{0,{_TEN_DAI - 1}}}?"      # lười: «my name is na and i…» thử «na» trước
+_MAU_TEN = rf"(?:(?:{'|'.join(sorted(_KEM_TEN))}) ){{0,3}}{_TU}(?: (?:{_TU}|\d{{1,3}})){{0,{_TEN_DAI - 1}}}?"      # lười: «my name is na and i…» thử «na» trước
 _MAU_BIEN = {
     "ten": f"(?P<ten>{_MAU_TEN})",
     "so": r"(?:20|1[0-9]|[1-9]|" + "|".join(sorted(_SO_CHU, key=len, reverse=True)) + ")",
@@ -72,7 +72,12 @@ def _regex(mau: str, bo_nhay: bool = False) -> re.Pattern | None:
 
 def _ten_hop_le(m: re.Match) -> bool:
     ten = m.groupdict().get("ten")
-    return not ten or not any(w in _KHONG_TEN for w in _bo_kem(ten.split()))
+    if not ten:
+        return True
+    tu = [w for w in ten.split() if not w.isdigit()]          # «Na 2»: số đi SAU một chữ là tên thì được, đứng một mình thì không
+    while len(tu) > 1 and tu[-1] in _SO_CHU:                  # máy nghe ghi «na two»
+        tu.pop()
+    return not any(w in _KHONG_TEN for w in _bo_kem(tu))
 
 
 def _bo_kem(tu: list[str]) -> list[str]:
@@ -116,8 +121,8 @@ def dien_theo_loi(mau: str, noi: str, ten: str = "") -> str:
     so_re = re.compile(_MAU_BIEN["so"] + "$")
     # đoán tên ở đây chặt hơn `khop`: «an», «my» là tên Việt nhưng cũng là từ tiếng Anh («This is my mom» ≠ «This is {ten}'s mom»)
     la_ten = [w not in co_dinh and w not in _KHONG_TEN and w not in ("an", "my") and not so_re.match(w)
-              and not any(ch.isdigit() for ch in w) for w in noi_t]
-    ten_noi = ""
+              and not w[:1].isdigit() for w in noi_t]
+    ten_noi, con_lai = "", noi_t
     if True in la_ten:                           # cả cụm tên liền nhau («nguyễn thị ngọc anh», «be na», «na be bong»)
         i = la_ten.index(True)
         j = i
@@ -126,8 +131,13 @@ def dien_theo_loi(mau: str, noi: str, ten: str = "") -> str:
             i -= 1
         while j < len(noi_t) and j - i < _TEN_DAI and (la_ten[j] or noi_t[j] in kem):
             j += 1
-        ten_noi = " ".join(noi_t[i:j])
-    so_noi = next((w for w in noi_t if so_re.match(w)), "")
+        k = j
+        while k < len(noi_t) and so_re.match(noi_t[k]):
+            k += 1
+        if "{so}" not in mau or any(so_re.match(w) for w in noi_t[k:]):      # «na 2 i'm eight»: 2 thuộc tên vì sau đó còn số tuổi
+            j = k
+        ten_noi, con_lai = " ".join(noi_t[i:j]), noi_t[:i] + noi_t[j:]
+    so_noi = next((w for w in con_lai if so_re.match(w)), "")
     return dien(mau, ten_noi or ten, so_noi)
 
 

@@ -37,10 +37,21 @@ _HO_HAY_TEN = set("dương lý đào lâm mai tô hà cao thái châu vương du
 _XUNG = {"bé", "be", "con", "em", "bạn", "cu", "cậu", "cô", "chị", "anh"}
 
 
+def tach_chu(ten: str) -> list[str]:
+    """Các chữ của tên, bỏ dấu câu / hình dính vào («Na✨», «Na-Na», «Na.») và số đứng riêng («Na 2» → Na: «I am 2» không phải tên)."""
+    phan = re.split(r"[^\w'’]+|_+", unicodedata.normalize("NFC", ten_goi(ten)))
+    return [p.strip("'’") for p in phan if any(c.isalpha() for c in p)]
+
+
+def ten_che(con: dict) -> list[str]:
+    """Mọi tên cần che của một con: tên đang dùng và các tên cũ (`ten_cu`) — bản chữ đã lưu trước khi Ba Mẹ đổi tên vẫn gọi tên cũ."""
+    return sorted({t for t in [con.get("ten") or "", *(con.get("ten_cu") or [])] if t}, key=len, reverse=True)
+
+
 def tu_ten(ten: str) -> list[str]:
     """Các chữ mà đứng MỘT MÌNH vẫn là tên con, để che trước khi gửi ra ngoài: họ tên thì chữ cuối («Nguyễn Văn An» → An), tên thân mật thì
     mọi chữ viết hoa trừ xưng hô («Na bé bỏng» → Na, «Bé Na» → Na); không chữ nào viết hoa thì lấy hết («na bé bỏng» → na, bỏng)."""
-    phan = unicodedata.normalize("NFC", ten_goi(ten)).split()
+    phan = [re.sub(r"\d+$", "", p) or p for p in tach_chu(ten)]
     if not phan:
         return []
     if len(phan) >= 2 and phan[0].lower() in (_HO | _HO_HAY_TEN if len(phan) >= 3 else _HO) and phan[-1][:1].isupper() >= phan[0][:1].isupper():
@@ -51,7 +62,8 @@ def tu_ten(ten: str) -> list[str]:
 
 def cac_ten(ten: str) -> list[str]:
     """Mọi dạng tên cần che trong lời Rob / chữ gửi LLM, dài trước: tên hiển thị đủ chữ, bản bỏ «(…)», rồi từng chữ là tên."""
-    ds = {" ".join((ten or "").split()), ten_goi(ten), *tu_ten(ten)}
+    ten = unicodedata.normalize("NFC", ten or "")
+    ds = {" ".join(ten.split()), ten_goi(ten), *tu_ten(ten)}
     return sorted((t for t in ds if len(t) >= 2), key=len, reverse=True)
 
 

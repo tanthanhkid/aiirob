@@ -265,30 +265,37 @@ def _bo_dau(s: str) -> str:
     return unicodedata.normalize("NFC", "".join(c for c in t if not unicodedata.combining(c)))
 
 
-def che(s: str, ten: str, thay: str) -> str:
+def che(s: str, ten: str | list[str], thay: str) -> str:
     """Bỏ tên thật, số điện thoại, email, đường dẫn. `gia_su._an_ten` không phân biệt hoa thường nên chỉ dùng được cho chữ tiếng Việt: tên «An»,
     «Long», «My» sẽ phá câu tiếng Anh («an office»). Ở đây khớp cả dạng KHÔNG DẤU (máy nghe tiếng Anh ghi «Đức» thành «Duc»):
       · sau lời xưng tên («my name is an») — luôn che; sau «I am» — khi hết ý ngay sau đó;
       · từ hai chữ của họ tên đứng liền nhau («Tran Van An», «An Tran»);
       · tên gọi viết hoa — trừ từ hay đứng đầu câu; viết thường — khi câu không phải tiếng Việt và tên không trùng từ thường.
     Còn lọt: tên trùng từ thường, viết thường giữa câu, không có lời xưng tên («yesterday an went home») — không phân biệt được bằng luật."""
+    if not isinstance(ten, str):                           # tên đang dùng + tên cũ (`loi_day.ten_che`)
+        for t in ten:
+            s = che(s, t, thay)
+        return s if ten else che(s, "", thay)
     s = _LIEN_HE.sub(lambda m: m[0] if _la_dem(m[0]) else "[đã ẩn]", unicodedata.normalize("NFC", s))
-    phan = unicodedata.normalize("NFC", loi_day.ten_goi(ten)).split()
+    phan = loi_day.tach_chu(ten)
     if not phan:
         return s
     dang = lambda p: {p.lower(), _bo_dau(p).lower()}  # noqa: E731
     mot = "(?:" + "|".join(re.escape(x) for x in sorted(set().union(*map(dang, phan)), key=len, reverse=True)) + ")"
     day = rf"{mot}(?:[\s-]+{mot})*(?!\w)"
     s = re.sub(rf"(?<!\w)({_XUNG_TEN}\s+){day}", lambda m: m[1] + thay, s, flags=re.I)
-    s = re.sub(rf"(?<!\w)({_LA}\s+){day}{_HET_Y}", lambda m: m[1] + thay, s, flags=re.I)
+    s = re.sub(rf"(?<!\w)({_LA}\s+)({day}){_HET_Y}",      # «I'm happy» của con tên «Bé Happy» là câu thường
+               lambda m: m[0] if all(t in o_bien._KHONG_TEN for t in re.split(r"[\s-]+", m[2])) else m[1] + thay, s, flags=re.I)
 
     def ho_ten(m):
+        if m[0] == "be an":                                # con tên «Bé An»: «I want to be an engineer»
+            return m[0]
         tu = re.split(r"[\s-]+", m[0])
         hoa = sum(t[:1].isupper() for t in tu) >= 2
         du = len(phan) > 1 and [t.lower() for t in tu] == [p.lower() for p in phan]      # «Na Na»: đủ tên dù chỉ một chữ lặp
         return thay if du or len({t.lower() for t in tu}) >= 2 and (hoa or len(tu) >= len(phan)) else m[0]
     s = re.sub(rf"(?<!\w){day}", ho_ten, s, flags=re.I)
-    rieng = [p for p in loi_day.tu_ten(ten) if len(p) >= 2]      # «Na bé bỏng»: con tự gọi «Na» cũng che
+    rieng = [p for p in {*loi_day.tu_ten(ten), *(p for p in phan if p[-1].isdigit())} if len(p) >= 2]      # «Na bé bỏng»: con tự gọi «Na» cũng che
     if not rieng:
         return s
     goi = "(?:" + "|".join(re.escape(x) for x in sorted(set().union(*map(dang, rieng)), key=len, reverse=True)) + ")"
@@ -651,7 +658,7 @@ def noi(chu_gd: str, con: dict, body: dict) -> dict:
         raise LoiHoiThoai("thieu_tra_loi", "Nói hoặc gõ một câu trước đã nhé.")
     if len(loi) > TOI_DA_VAO[nc["loai"]]:
         raise LoiHoiThoai("qua_dai", f"Câu dài quá — tối đa {TOI_DA_VAO[nc['loai']]} ký tự nhé.")
-    hv, ma, ten = con["id"], nc["ma"], con.get("ten") or ""
+    hv, ma, ten = con["id"], nc["ma"], loi_day.ten_che(con)
 
     with _khoa_tep(hv, ma):
         st = _doc(hv, ma, nc["phien"])

@@ -31,6 +31,7 @@ import hmac
 import logging
 import os
 import re
+import unicodedata
 
 import httpx
 
@@ -231,6 +232,7 @@ def an_ten(chu: str, ten: str) -> str:
     """Thay tên thật của con bằng «con» — CHỈ dùng cho lời Rob (câu mẫu / đề là chữ bài học, không đụng). Khớp nguyên từ, PHÂN BIỆT
     hoa thường (tên viết hoa; «an toàn» không bị đổi), tên đủ chữ trước rồi từng chữ là tên (`loi_day.cac_ten`)."""
     import loi_day
+    chu = unicodedata.normalize("NFC", chu)
     for t in loi_day.cac_ten(ten):
         chu = re.sub(loi_day.mau_ten(t), "con", chu)
     return chu
@@ -238,10 +240,13 @@ def an_ten(chu: str, ten: str) -> str:
 
 def _rob_doc(b: dict, ten: str) -> str:
     """Lời Rob để đọc to: câu có ô biến {ten}/{so} đọc bản gốc với ví dụ trung tính (#245) — không gửi tên thật ra TTS. Câu đó không có tên thật
-    nên không che nữa: con tên «Na…» trùng ví dụ sẽ nghe «I'm con»."""
+    nên không che nữa: con tên «Na…» trùng ví dụ sẽ nghe «I'm con». Lời soạn sẵn cũng vậy (con tên «My» sẽ nghe «con mom»): tên thật chỉ có ở
+    lời chào do máy chủ dựng (`khuon_buoi._chao`)."""
     import o_bien
     goc = b.get("loiRobGoc") or ""
-    return o_bien.doc_to(goc) if o_bien.co_bien(goc) else an_ten(b.get("loiRob") or "", ten)
+    if o_bien.co_bien(goc):
+        return o_bien.doc_to(goc)
+    return an_ten(b.get("loiRob") or "", ten) if b.get("vai") == "chao" else b.get("loiRob") or ""
 
 
 def k_phan_hoi(hv: str) -> str:
@@ -275,7 +280,7 @@ def chu_cua_bai(con: dict, nguon: str, ck: str = "") -> str:
     if nguon == "rob":
         ten = con.get("ten") or ""
         if b["loai"] == "kien_thuc":
-            return an_ten(f"Phần này mình học: {b['mucTieuHoc']}", ten) if b.get("mucTieuHoc") else ""
+            return f"Phần này mình học: {b['mucTieuHoc']}" if b.get("mucTieuHoc") else ""
         return _rob_doc(b, ten)
     if nguon == "mau" and b["loai"] == "noi":
         import o_bien

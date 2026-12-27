@@ -1277,6 +1277,12 @@ def tao_hv(ten: str, ghi_chu: str = "", hv_id: str | None = None) -> dict:
     return _cap_ma(d)
 
 
+def _nho_ten_cu(d: dict, moi: str):
+    """Giữ các tên cũ (tối đa 10) để che khỏi bản chữ đã lưu trước khi gửi AI (`loi_day.ten_che`). Không trả ra app."""
+    if d.get("ten") and d["ten"] != moi:
+        d["ten_cu"] = [t for t in dict.fromkeys([d["ten"], *(d.get("ten_cu") or [])]) if t != moi][:10]
+
+
 def sua_hv(hv: str, ten: str | None = None, ghi_chu: str | None = None) -> dict | None:
     d = doc_hv(hv)
     if not d:
@@ -1284,6 +1290,7 @@ def sua_hv(hv: str, ten: str | None = None, ghi_chu: str | None = None) -> dict 
     if ten is not None:
         if not _gon(ten):
             raise ValueError("Tên không được để trống")
+        _nho_ten_cu(d, _gon(ten)[:60])
         d["ten"] = _gon(ten)[:60]
     if ghi_chu is not None:
         d["ghi_chu"] = _gon(ghi_chu)[:200]
@@ -1423,6 +1430,7 @@ def sua_ho_so(hv_id: str, ten: str | None = None, avatar: str | None = None) -> 
         so = khong_dau if chuan_ten_con(ten) == chuan_ten_con(d.get("ten", "")) else chuan_ten_con
         if trung := _con_trung_ten([h for h in ds_ho_so(d["chu"]) if h["id"] != hv_id], ten, so):
             raise ValueError(f"Đã có hồ sơ «{trung['ten']}»")
+        _nho_ten_cu(d, ten)
         d["ten"] = ten
     if avatar is not None:
         if avatar and avatar not in AVATAR_CON:
