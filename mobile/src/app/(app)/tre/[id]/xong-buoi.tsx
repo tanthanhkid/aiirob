@@ -9,7 +9,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { goi, type XongBuoi } from "@/lib/api";
 import { NutTo } from "@/lib/bai-tap";
 import { Chu, DangTai, LoiThuLai, M, Man, Nhom, Rob, The, useTai } from "@/lib/ui";
-import { DongBuoiSau, NutDong, So, TheKhen } from "@/lib/xong-buoi-manh";
+import { DongBuoiSau, KetLuanBuoi, NutDong, So, TheKhen } from "@/lib/xong-buoi-manh";
 
 export default function ManXongBuoi() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -82,7 +82,7 @@ export default function ManXongBuoi() {
     }>
       <Stack.Screen options={{ title: `Xong buổi ${tk.buoi} rồi!`, headerLeft: () => dong }} />
       {tk.chuDe ? <Chu co={14} mau={M.chu3}>{tk.chuDe}</Chu> : null}
-      <TheKhen tieu="Giỏi quá!">
+      <TheKhen tieu={tk.ketLuan?.ketQua === "can_on" ? "Con cố gắng lắm!" : "Giỏi quá!"}>
         <Chu co={16} mau={M.chu2}>Hôm nay con được <Chu kieu="b" co={16}>+{tk.diem} điểm</Chu></Chu>
       </TheKhen>
       <View style={{ flexDirection: "row", gap: 8 }}>
@@ -92,6 +92,7 @@ export default function ManXongBuoi() {
       </View>
       <The style={{ gap: 8 }}>
         <Nhom tieu="Rob nhận xét" />
+        {tk.ketLuan ? <KetLuanBuoi kl={tk.ketLuan} /> : null}
         <Chu co={16} style={{ lineHeight: 24 }}>{tk.nhanXet}</Chu>
       </The>
       {tk.cauHay ? (

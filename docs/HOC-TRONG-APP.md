@@ -202,7 +202,11 @@ Mọi nhánh không phải `dung` vẫn học tiếp được bằng câu mẫu.
     Đoạn trích phải nằm trong «…» và khớp câu con THỬ nói (không tính câu con hỏi Rob). Một buổi gọi L1 tối đa `NX_THU` = 3 lần (giữ chỗ chống
     gọi trùng, tính vào trần `HOI_THOAI_NGAY`/`HOI_THOAI_TONG_NGAY`, hết lượt không tính lần thử); có rồi thì không gọi lại. L1 tắt / hỏng ⇒ nhận xét dựng sẵn (`_nx_mau`) vẫn trích câu con nói thật.
   - ≤ 1 phút: màn Xong buổi của con gọi trước `buoi-noi/<mã>` (không chờ) ⇒ nhận xét viết ngay khi xong buổi; Ba Mẹ mở sau thì đọc bản đã lưu.
-  - Thử: `.venv/bin/python -m pytest test_nhan_xet_buoi.py`.
+  - **Kết luận Đạt / Cần ôn** (#349): `ket_luan` đọc `ketQua` / `canOn` máy chủ đã lưu → `ketLuan: {ketQua, kiemTra, dung, tong, canOn[]}` ở `hoc/xong-buoi`,
+    `buoi-noi/<mã>` và `nhanXet` của `bao-cao`; `buoi-noi` có `ketQua` từng buổi. Kết luận cũng đứng đầu chữ nhận xét (kể cả nhận xét AI) để app bản cũ thấy.
+    Tổng kết cũ chưa có `ketQua` ⇒ `ketLuan: null`, không suy ngược. Câu con thử nói chưa đúng lúc hết lượt hỏi / Rob lỗi cũng là câu cần ôn. Con chỉ hỏi / xin giúp lúc đó thì không tính (`_dang_hoi`).
+    `cauOn` / `canRen` của báo cáo gồm cả câu sai ở phần kiểm tra (`canOn`).
+  - Thử: `.venv/bin/python -m pytest test_nhan_xet_buoi.py test_ket_luan_buoi.py`.
 
 ## Gia sư Rob (`gia_su.py`) — máy chủ gọi LLM
 

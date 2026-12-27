@@ -8,6 +8,7 @@ import { buoiCua, dangHocCua, goi, tienDo, truoc, type BuoiNoiTom, type Con } fr
 import { DongKhoa, OThem } from "@/lib/the-khoa";
 import { docNhanHoc, nhanHoc } from "@/lib/nhan-hoc";
 import { khiVui } from "@/lib/ho-tro";
+import { nhanKetQua } from "@/lib/xong-buoi-manh";
 import { NutChep } from "@/lib/chep";
 import { BaoLoi, Chu, DangTai, Dong, LoiThuLai, M, Man, Nhan, Nhom, Nut, ONhap, The, useLam, useTai } from "@/lib/ui";
 
@@ -52,7 +53,7 @@ function BuoiNoiChuyen({ id }: { id: string }) {
       <The thu={1}>
         {ds.map((b, i) => (
           <Dong key={b.ma} ic="chat" tieu={`Buổi ${b.buoi}${b.chuDe ? ` · ${b.chuDe}` : ""}`}
-            phu={`${truoc(b.luc)} · ${b.phut} phút · nói được ${b.soXong}/${b.soMuc}`} bam={() => router.push(`/tre/${id}/buoi/${b.ma}`)} cuoi={i === ds.length - 1} />
+            phu={`${truoc(b.luc)} · ${b.phut} phút · nói được ${b.soXong}/${b.soMuc}${b.ketQua ? ` · ${nhanKetQua(b.ketQua)}` : ""}`} bam={() => router.push(`/tre/${id}/buoi/${b.ma}`)} cuoi={i === ds.length - 1} />
         ))}
       </The>
     </>

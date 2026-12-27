@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { goi, truoc, type BuoiNoi } from "@/lib/api";
 import { Chu, DangTai, Icon, LoiThuLai, M, Man, Nhan, Nhom, The, useTai } from "@/lib/ui";
+import { KetLuanBuoi } from "@/lib/xong-buoi-manh";
 
 export default function ManBuoiNoi() {
   const { id, ma } = useLocalSearchParams<{ id: string; ma: string }>();
@@ -49,6 +50,7 @@ export default function ManBuoiNoi() {
 
       <The thu={1} style={{ gap: 8 }}>
         <Nhom tieu="Rob nhận xét" />
+        {d.ketLuan ? <KetLuanBuoi kl={d.ketLuan} /> : null}
         <Chu co={16} style={{ lineHeight: 24 }}>{d.nhanXet.chu}</Chu>
         {d.nhanXet.dangViet ? <Chu co={12} mau={M.chu3}>Rob đang viết nhận xét kỹ hơn — kéo xuống để tải lại sau ít phút.</Chu> : null}
       </The>
