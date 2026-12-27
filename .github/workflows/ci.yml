@@ -1,0 +1,80 @@
+name: ci
+
+# Kiểm thử cho mọi PR và main. Không dùng secret, không gọi dịch vụ ngoài, không deploy. Cách dùng: docs/CI.md.
+# Job nào cũng tự tìm test (pytest, node --test) ⇒ thêm test mới không phải khai báo ở đây.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # PR: đẩy commit mới thì huỷ lượt cũ. main: commit nào cũng chạy tới cùng để biết đỏ từ commit nào.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  may-chu:
+    name: Máy chủ (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Ho_Chi_Minh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+        with:
+          node-version: '22'   # test_tra_loi_noi.py, test_ranh_tay.py chạy mã .ts bằng Node; thiếu Node thì chúng tự bỏ qua
+      - run: |
+          pip install --only-binary=:all: -r requirements.txt pytest==9.2.0
+      # Test treo quá 2 phút: in chỗ đang kẹt rồi dừng, không đợi hết giờ của job
+      - run: python -m pytest -q -ra -o faulthandler_timeout=120 -o faulthandler_exit_on_timeout=true
+      - name: Biểu thức của widget khớp với máy chủ
+        if: ${{ !cancelled() }}
+        run: node widget/test_bieu_thuc.mjs
+
+  mobile:
+    name: App (tsc, lint, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run -s typecheck
+      - run: npm run -s lint
+        if: ${{ !cancelled() }}
+      - run: node --test 'src/**/*.test.mjs'
+        if: ${{ !cancelled() }}
+
+  tong:
+    name: CI đạt   # đặt check bắt buộc thì chỉ cần tên này; thêm / đổi tên job khác không phải sửa cấu hình repo
+    if: always()
+    needs: [may-chu, mobile]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          KET_QUA: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Kết quả các job: $KET_QUA"
+          case " $KET_QUA " in *" failure "*|*" cancelled "*) exit 1 ;; esac
