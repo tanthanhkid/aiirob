@@ -229,19 +229,19 @@ def _la_mp3(b: bytes) -> bool:
 
 def an_ten(chu: str, ten: str) -> str:
     """Thay tên thật của con bằng «con» — CHỈ dùng cho lời Rob (câu mẫu / đề là chữ bài học, không đụng). Khớp nguyên từ, PHÂN BIỆT
-    hoa thường (tên viết hoa; «an toàn» không bị đổi), tên đầy đủ trước rồi tên gọi."""
+    hoa thường (tên viết hoa; «an toàn» không bị đổi), tên đủ chữ trước rồi từng chữ là tên (`loi_day.cac_ten`)."""
     import loi_day
-    for t in sorted({(ten or "").strip(), loi_day.ten_goi(ten or "").strip()}, key=len, reverse=True):
-        if len(t) >= 2:
-            chu = re.sub(rf"(?<!\w){re.escape(t)}(?!\w)", "con", chu)
+    for t in loi_day.cac_ten(ten):
+        chu = re.sub(loi_day.mau_ten(t), "con", chu)
     return chu
 
 
-def _rob_doc(b: dict) -> str:
-    """Lời Rob để đọc to: câu có ô biến {ten}/{so} đọc bản gốc với ví dụ trung tính (#245) — không gửi tên thật ra TTS."""
+def _rob_doc(b: dict, ten: str) -> str:
+    """Lời Rob để đọc to: câu có ô biến {ten}/{so} đọc bản gốc với ví dụ trung tính (#245) — không gửi tên thật ra TTS. Câu đó không có tên thật
+    nên không che nữa: con tên «Na…» trùng ví dụ sẽ nghe «I'm con»."""
     import o_bien
     goc = b.get("loiRobGoc") or ""
-    return o_bien.doc_to(goc) if o_bien.co_bien(goc) else (b.get("loiRob") or "")
+    return o_bien.doc_to(goc) if o_bien.co_bien(goc) else an_ten(b.get("loiRob") or "", ten)
 
 
 def k_phan_hoi(hv: str) -> str:
@@ -273,9 +273,10 @@ def chu_cua_bai(con: dict, nguon: str, ck: str = "") -> str:
     if not b:
         raise LoiGiong("khong_co_bai", "Không có bài đang học để đọc.", 404)
     if nguon == "rob":
-        t = ((f"Phần này mình học: {b['mucTieuHoc']}" if b.get("mucTieuHoc") else "") if b["loai"] == "kien_thuc"
-             else _rob_doc(b))
-        return an_ten(t, con.get("ten") or "")
+        ten = con.get("ten") or ""
+        if b["loai"] == "kien_thuc":
+            return an_ten(f"Phần này mình học: {b['mucTieuHoc']}", ten) if b.get("mucTieuHoc") else ""
+        return _rob_doc(b, ten)
     if nguon == "mau" and b["loai"] == "noi":
         import o_bien
         goc = b.get("mauCauGoc") or ""

@@ -3,7 +3,7 @@
 Ví dụ `muc_tieu` «I'm {ten}. I'm {so} years old.» khớp «I'm Na. I'm eight years old.» và «I'm Bin. I'm 6 years old.».
 Chấm vẫn là khớp chuỗi (`mcp_hoc.cham` gọi `khop`), không gọi AI. Hàm THUẦN.
 
-- `{ten}` khớp 1–5 từ chữ cái (họ tên Việt đủ 4 chữ) (tên Việt có dấu, tên nước ngoài) — trừ từ thông dụng («I'm hungry», «my name is what» không đạt).
+- `{ten}` khớp 1–10 từ chữ cái (họ tên đủ chữ hoặc tên thân mật dài «Na bé bỏng của mẹ», nói một phần tên cũng được) (tên Việt có dấu, tên nước ngoài) — trừ từ thông dụng («I'm hungry», «my name is what» không đạt).
 - `{so}` khớp 1–20 bằng chữ số hoặc chữ tiếng Anh (one … twenty).
 - STT hay rơi nháy đơn («Im Na»): so thêm một lượt đã bỏ nháy ở cả hai phía.
 - Ô lạ (`{abc}`) không phải ô biến: `soan.kiem` chặn khi lưu.
@@ -26,9 +26,13 @@ name years year boy girl kid child student teacher mom dad mother father brother
 hello hi bye goodbye thanks thank please one two three four five six seven eight nine ten eleven twelve
 thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty
 """.split())
+# Từ thông dụng hay nằm TRONG tên thân mật (#284; máy nghe ghi «bé» thành «be»): được đi kèm một chữ là tên, đứng một mình thì vẫn không phải tên.
+_KEM_TEN = {"be", "baby", "little", "big", "small", "boy", "girl"}
 _TU = r"[^\W\d_]+"
+_TEN_DAI = 10
+_MAU_TEN = rf"(?:(?:{'|'.join(sorted(_KEM_TEN))}) )*{_TU}(?: {_TU}){{0,{_TEN_DAI - 1}}}?"      # lười: «my name is na and i…» thử «na» trước
 _MAU_BIEN = {
-    "ten": rf"(?P<ten>{_TU}(?: {_TU}){{0,4}}?)",      # lười: «my name is na and i…» thử «na» trước
+    "ten": f"(?P<ten>{_MAU_TEN})",
     "so": r"(?:20|1[0-9]|[1-9]|" + "|".join(sorted(_SO_CHU, key=len, reverse=True)) + ")",
 }
 
@@ -59,7 +63,7 @@ def _regex(mau: str, bo_nhay: bool = False) -> re.Pattern | None:
         while g in rx:
             p = _MAU_BIEN[k]
             if k == "ten":
-                p = p if not da_ten else rf"(?:{_TU}(?: {_TU}){{0,4}}?)"
+                p = p if not da_ten else f"(?:{_MAU_TEN})"
                 da_ten = True
             rx = rx.replace(g, p, 1)
     # «{ten}'s»: từ gác đứng trước nháy — bỏ dấu cách chen do giữ chỗ (đã thêm « » trước từ gác, không thêm sau)
@@ -68,7 +72,12 @@ def _regex(mau: str, bo_nhay: bool = False) -> re.Pattern | None:
 
 def _ten_hop_le(m: re.Match) -> bool:
     ten = m.groupdict().get("ten")
-    return not ten or not any(w in _KHONG_TEN for w in ten.split())
+    return not ten or not any(w in _KHONG_TEN for w in _bo_kem(ten.split()))
+
+
+def _bo_kem(tu: list[str]) -> list[str]:
+    """Bỏ các từ đi kèm tên («be na» → «na»); không còn chữ nào thì giữ nguyên."""
+    return [w for w in tu if w not in _KEM_TEN] or tu
 
 
 def khop(noi_chuan: str, mau: str) -> bool:
@@ -109,10 +118,13 @@ def dien_theo_loi(mau: str, noi: str, ten: str = "") -> str:
     la_ten = [w not in co_dinh and w not in _KHONG_TEN and w not in ("an", "my") and not so_re.match(w)
               and not any(ch.isdigit() for ch in w) for w in noi_t]
     ten_noi = ""
-    if True in la_ten:                           # cả cụm tên liền nhau («nguyễn thị ngọc anh»), tối đa 5 từ
+    if True in la_ten:                           # cả cụm tên liền nhau («nguyễn thị ngọc anh», «be na», «na be bong»)
         i = la_ten.index(True)
         j = i
-        while j < len(noi_t) and j - i < 5 and (la_ten[j] or noi_t[j] in ("an", "my")):
+        kem = {"an", "my", *_KEM_TEN} - co_dinh
+        while i and noi_t[i - 1] in _KEM_TEN - co_dinh:
+            i -= 1
+        while j < len(noi_t) and j - i < _TEN_DAI and (la_ten[j] or noi_t[j] in kem):
             j += 1
         ten_noi = " ".join(noi_t[i:j])
     so_noi = next((w for w in noi_t if so_re.match(w)), "")

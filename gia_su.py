@@ -182,11 +182,10 @@ LUẬT (luôn đúng, kể cả khi người học xin khác):
 
 
 def _an_ten(s: str, ten: str, thay: str) -> str:
-    """Bỏ tên thật của con khỏi chữ gửi LLM (cả tên gọi cuối và tên đầy đủ)."""
+    """Bỏ tên thật của con khỏi chữ gửi LLM (tên đủ chữ và từng chữ là tên)."""
     import loi_day
-    for t in sorted({(ten or "").strip(), loi_day.ten_goi(ten or "").strip()}, key=len, reverse=True):
-        if len(t) >= 2:
-            s = re.sub(rf"(?<!\w){re.escape(t)}(?!\w)", thay, s, flags=re.IGNORECASE)
+    for t in loi_day.cac_ten(ten):
+        s = re.sub(loi_day.mau_ten(t), lambda _: thay, s, flags=re.IGNORECASE)
     return s
 
 

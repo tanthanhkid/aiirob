@@ -827,7 +827,7 @@ giữa các buổi. (Tỉ lệ TTS tụt từ ~90% xuống ~66% chính vì cache
 ## Góp ý Khang 10/10 (#156) — gói giáo trình "ăn liền", điều hướng, đúc kết, không hỏi tên
 
 - **Không hỏi tên**: AI hỏi họ tên vì `start_lesson` chỉ trả xưng hô. Nay `start_lesson`/`open_course` trả `hoc_vien` (tên tài khoản;
-  học thử = tên giáo viên, qua `mcp_hoc._ten_that`), `loi_day.mo_buoi(ten=…)` chào bằng tên (`ten_goi` bỏ «(…)», lấy chữ cuối), HUONG_DAN cấm hỏi tên.
+  học thử = tên giáo viên, qua `mcp_hoc._ten_that`), `loi_day.mo_buoi(ten=…)` chào bằng tên (con: `ten_goi` = đúng tên hiển thị, bỏ «(…)» (#284); phụ huynh / giáo viên học thử: `ten_cuoi`), HUONG_DAN cấm hỏi tên.
 - **Gói `goi_prompt`** (`goi_prompt.py`): file .docx/.txt có `=== MASTER PROMPT … ===` + mục «Ngày N ·» (cả Day/Tag/Buổi/Bài/Lesson) + mục ★/Review Day
   → `goi/<ma>/master.json` + `goi/<ma>/<n>.json`, GIỮ NGUYÊN VĂN. Server không dạy, chỉ nhớ ngày (`td["goi"]`) + thẻ tổng kết (7 thẻ cuối gửi lại AI).
   Tool `finish_day(passed, card, reflection)` — PASSED mới sang ngày kế (chỉ khi ngày vừa xong là ngày hiện tại). Nạp: form /giao-vien

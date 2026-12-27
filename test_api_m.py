@@ -534,6 +534,8 @@ def test_sua_ho_so_con(ung_dung):
         assert sua(bin_, {"ten": "X"}, h2).status_code == 404 and con(bin_)["ten"] == "Bin"
 
 
-def test_doi_ten_con_thi_rob_goi_ten_moi():
+@pytest.mark.parametrize("ten,goi", [("Na bé bỏng", "Na bé bỏng"), ("Bé Na", "Bé Na"), ("Nguyễn Văn An", "Nguyễn Văn An"), ("  Na   bé  ", "Na bé"), ("Lan (học thử)", "Lan"),
+                                     ("(Na)", "Na"), ("", ""), ("   ", ""), (None, "")])
+def test_rob_goi_con_bang_dung_ten_hien_thi(ten, goi):
     import loi_day
-    assert loi_day.ten_goi("Bé Na") == "Na" and loi_day.ten_goi("Na bé bỏng") == "bỏng"      # Rob gọi bằng chữ cuối
+    assert loi_day.ten_goi(ten) == goi

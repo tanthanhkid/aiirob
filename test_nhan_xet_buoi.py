@@ -60,7 +60,7 @@ def test_nhan_xet_l1_trich_cau_con_noi_mot_lan_khong_ten_that(ung_dung, monkeypa
         r = _get(a, f"/{ds[0]['ma']}")
         assert r.status_code == 200, r.text
         x = r.json()
-        assert x["nhanXet"]["ai"] and " câu. Na mạnh dạn" in x["nhanXet"]["chu"] and "{ten}" not in x["nhanXet"]["chu"]
+        assert x["nhanXet"]["ai"] and " câu. Nguyễn Thị Na mạnh dạn" in x["nhanXet"]["chu"] and "{ten}" not in x["nhanXet"]["chu"]
         assert x["baMeThu"] == "Hỏi con «Who is this?»" and "không ghi âm" in x["khongGhiAm"]
         cc = {m["id"]: m for m in x["cauCon"]}
         assert cc["b1-2"]["noi"] == "this is my mom and she is very kind" and cc["b1-2"]["noiLai"] == 1 and cc["b1-2"]["goiY"]
@@ -84,7 +84,7 @@ def test_l1_khong_trich_dung_thi_dung_nhan_xet_dung_san(ung_dung, monkeypatch, a
         for _ in range(NC.NX_THU + 2):
             x = _get(a, f"/{ma}").json()
             assert not x["nhanXet"]["ai"]
-            assert "«This is my mom and she is very kind»" in x["nhanXet"]["chu"] and " câu. Na " in x["nhanXet"]["chu"]
+            assert "«This is my mom and she is very kind»" in x["nhanXet"]["chu"] and " câu. Nguyễn Thị Na " in x["nhanXet"]["chu"]
     assert len(goi) == NC.NX_THU                                                  # hỏng thì thử lại có trần
 
 
@@ -143,7 +143,7 @@ def test_het_luot_hoi_thoai_khong_tinh_lan_thu_va_ba_me_thu_dien_ten(ung_dung, m
         monkeypatch.setenv("HOI_THOAI_NGAY", "0")                                      # gia đình hết lượt hội thoại hôm nay
         for _ in range(NC.NX_THU + 1):
             x = _get(a, f"/{ma}").json()
-            assert not x["nhanXet"]["ai"] and x["baMeThu"] == "Hỏi Na «Who is this?»"
+            assert not x["nhanXet"]["ai"] and x["baMeThu"] == "Hỏi Nguyễn Thị Na «Who is this?»"
         assert not goi and int(NC._doc_nx_tep(a.id, ma).get("thu") or 0) == 0
         monkeypatch.delenv("HOI_THOAI_NGAY")                                           # hôm sau: vẫn viết được
         assert _get(a, f"/{ma}").json()["nhanXet"]["ai"] and len(goi) == 1

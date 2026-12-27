@@ -44,7 +44,7 @@ def test_xong_buoi_dung_so_lieu_cau_hay_hoi_rob_va_chi_mo_mot_lan(ung_dung, monk
         tk = x["tongKet"]
         assert (tk["buoi"], tk["soMuc"], tk["soXong"], tk["diem"], tk["hoiRob"]) == (1, 4, 4, 40, 1) and a.diem() == 40
         assert tk["cauHay"] == "This is my mom and she is very kind" and tk["phut"] >= 1 and tk["buoiSau"]["so"] == 2
-        assert tk["nhanXet"].startswith("Kết quả buổi này: ") and ". Na " in tk["nhanXet"] and x["khoa"] is None
+        assert tk["nhanXet"].startswith("Kết quả buổi này: ") and ". Nguyễn Thị Na " in tk["nhanXet"] and x["khoa"] is None
         h = _hoc(a)                                                                    # trang học đã sang buổi 2: mục ôn đầu buổi
         assert h["noiChuyenBuoi"]["buoi"]["so"] == 2 and h["noiChuyenBuoi"]["mucTieu"][0]["on"] and h["noiChuyenBuoi"]["mucTieu"][0]["onBuoi"] == 1
         assert _xb(a, {"buoi": 1}) == {"ok": True}

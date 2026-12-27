@@ -1,5 +1,5 @@
-// Hồ sơ của con (#282, Bàn ph-them-con): mỗi lần thêm MỘT con — không đổi con đang học. Ảnh và năm sinh của con trên Bàn CHƯA làm: chờ chủ dự
-// án quyết việc lưu dữ liệu cá nhân của trẻ.
+// Hồ sơ của con (#282, Bàn ph-them-con): mỗi lần thêm MỘT con — không đổi con đang học. Đã chốt KHÔNG lưu ảnh
+// thật của trẻ (hình đại diện là chữ cái đầu, đổi sang hình vui ở Sửa hồ sơ). Năm sinh trên Bàn chưa làm: chờ chốt việc thu dữ liệu của trẻ.
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, View } from "react-native";
 import { router } from "expo-router";

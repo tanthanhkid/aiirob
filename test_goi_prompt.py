@@ -189,7 +189,7 @@ def test_hoc_lai_tu_dau_bai_noi(ung_dung):
             r = await tool(c, tok, "start_lesson", {"lesson": "EN-T", "mode": "on_lai"})
             assert r["isError"] and "start_review" in r["content"][0]["text"]
             b = (await tool(c, tok, "start_lesson", {"lesson": "EN-T", "mode": "tu_dau"}))["structuredContent"]
-            assert b["buoi"]["so"] == 1 and b["mo_buoi"].startswith("Chào An!")
+            assert b["buoi"]["so"] == 1 and b["mo_buoi"].startswith("Chào Lê An!")
     chay(f())
 
 

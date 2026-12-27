@@ -463,6 +463,8 @@ def cau_rob(con: dict, tin_id: str) -> str:
         raise giong_noi.LoiGiong("khong_co_bai", "Câu mẫu này không còn trong buổi nói chuyện.", 404)
     for t in (st or {}).get("tin") or []:
         if t["vai"] == "rob" and t["id"] == tin_id:
+            if t.get("doc") and t["doc"] != t["noi_dung"] and not t.get("ai"):   # câu soạn sẵn đã điền ví dụ thay tên ⇒ không có tên thật; che nữa thì con tên «Na…» nghe «I'm con»
+                return t["doc"]
             return giong_noi.an_ten(t.get("doc") or t["noi_dung"], con.get("ten") or "")
     raise giong_noi.LoiGiong("khong_co_bai", "Câu này không còn trong buổi nói chuyện.", 404)
 

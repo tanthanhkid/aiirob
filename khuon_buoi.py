@@ -145,6 +145,13 @@ def _chao(xh: dict, tre_em: bool, so: int, tong: int, ten: str = "") -> dict:
                      ["Nói thành I ready, thiếu 'm", "Nuốt âm d cuối trong ready"])
 
 
+def chao_lai(gb: dict, xh: dict, tre_em: bool, ten: str) -> None:
+    """Dựng lại lời chào của buổi đang dở theo tên hiện tại (buổi dựng từ khuôn; giáo trình khuôn sẵn không có nút tổng hợp này)."""
+    x = gb["nut"][0]
+    if x["id"] == "chao" and x.get("_vai") == "chao" and gb.get("buoi"):
+        gb["nut"][0] = _chao(xh, tre_em, gb["buoi"]["so"], gb["buoi"]["tong"], ten)
+
+
 def _tu_moi(moi: list[dict], xh: dict, tre_em: bool) -> dict | None:
     """S4: đọc từ mẫu rồi YÊU CẦU ĐỌC LẠI (góp ý b). Lấy từ `ngu_lieu` của các câu mới; giáo trình
     cũ không có ngữ liệu thì đọc lại câu mới đầu tiên."""

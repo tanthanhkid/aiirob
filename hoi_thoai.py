@@ -39,7 +39,9 @@ import httpx
 import ca_tinh
 import giong_noi
 import kho
+import loi_day
 import luu_tru
+import o_bien
 
 MODEL = "L1"
 DAT_S6, TOI_DA_S6, BO_QUA_SAU = 3, 12, 6
@@ -271,7 +273,7 @@ def che(s: str, ten: str, thay: str) -> str:
       · tên gọi viết hoa — trừ từ hay đứng đầu câu; viết thường — khi câu không phải tiếng Việt và tên không trùng từ thường.
     Còn lọt: tên trùng từ thường, viết thường giữa câu, không có lời xưng tên («yesterday an went home») — không phân biệt được bằng luật."""
     s = _LIEN_HE.sub(lambda m: m[0] if _la_dem(m[0]) else "[đã ẩn]", unicodedata.normalize("NFC", s))
-    phan = re.sub(r"\([^)]*\)", " ", unicodedata.normalize("NFC", ten or "")).split()
+    phan = unicodedata.normalize("NFC", loi_day.ten_goi(ten)).split()
     if not phan:
         return s
     dang = lambda p: {p.lower(), _bo_dau(p).lower()}  # noqa: E731
@@ -283,11 +285,13 @@ def che(s: str, ten: str, thay: str) -> str:
     def ho_ten(m):
         tu = re.split(r"[\s-]+", m[0])
         hoa = sum(t[:1].isupper() for t in tu) >= 2
-        return thay if len({t.lower() for t in tu}) >= 2 and (hoa or len(tu) >= len(phan)) else m[0]
+        du = len(phan) > 1 and [t.lower() for t in tu] == [p.lower() for p in phan]      # «Na Na»: đủ tên dù chỉ một chữ lặp
+        return thay if du or len({t.lower() for t in tu}) >= 2 and (hoa or len(tu) >= len(phan)) else m[0]
     s = re.sub(rf"(?<!\w){day}", ho_ten, s, flags=re.I)
-    if len(phan[-1]) < 2:
+    rieng = [p for p in loi_day.tu_ten(ten) if len(p) >= 2]      # «Na bé bỏng»: con tự gọi «Na» cũng che
+    if not rieng:
         return s
-    goi = "(?:" + "|".join(re.escape(x) for x in sorted(dang(phan[-1]), key=len, reverse=True)) + ")"
+    goi = "(?:" + "|".join(re.escape(x) for x in sorted(set().union(*map(dang, rieng)), key=len, reverse=True)) + ")"
     viet = bool(giong_noi._VIET_RIENG.search(re.sub(rf"(?<!\w){goi}(?!\w)", "", s, flags=re.I)))
 
     def ten_goi(m):
@@ -295,7 +299,7 @@ def che(s: str, ten: str, thay: str) -> str:
         if m[0][:1].isupper():
             dau_cau = not truoc or truoc[-1] in ".!?:"
             return m[0] if m[0].isascii() and t in _TU_DAU_CAU and dau_cau else thay
-        return thay if not viet and t not in _TU_THUONG and (len(t) >= 3 or t in ("vy", "ly", "ky")) else m[0]
+        return thay if not viet and t not in _TU_THUONG and t not in o_bien._KHONG_TEN and (len(t) >= 3 or t in ("vy", "ly", "ky")) else m[0]
     return re.sub(rf"(?<!\w){goi}(?!\w)", ten_goi, s, flags=re.I)
 
 

@@ -1531,11 +1531,11 @@ def start_lesson(
     ca = ca_tinh.ca_tinh_tu_sp(sp)
     tre_em = ca["tre_em"]
     # (b) khuôn buổi: giáo trình gốc + chỗ đang học + câu đến hạn ôn → các nút của BUỔI (khuon_buoi, lõi thuần)
-    gb = khuon_buoi.dung_buoi(gt, p, kho.den_han_on(n["hv"], sp["ma"]), ca["xung_ho"], tre_em, loi_day.ten_goi(ten_hv))
+    gb = khuon_buoi.dung_buoi(gt, p, kho.den_han_on(n["hv"], sp["ma"]), ca["xung_ho"], tre_em, _ten_chao(n))
     info = gb["buoi"]
     # lời chào theo chỗ BUỔI này bắt đầu: buổi sau câu đầu tiên → «học tiếp từ câu N»
     vi_mo = max(info["tu"], luu_tu) if (luu_tu > 0 or con_tro > 0) and not xong_truoc else 0
-    kieu, mo = loi_day.mo_buoi(ca["xung_ho"], tre_em, vi_mo, xong_truoc, ten=ten_hv)
+    kieu, mo = loi_day.mo_buoi(ca["xung_ho"], tre_em, vi_mo, xong_truoc, ten=_ten_chao(n))
     buoc0 = loi_day.chi_dan_mo_buoi(kieu, tre_em)
     cach = (f"0. {buoc0}\n0b. {loi_day.quy_tac_uu_tien(ca['xung_ho'], tre_em)}\n"
             f"0c. {loi_day.chi_dan_buoi(info, tre_em)}\n{CACH_DAY}")
@@ -1674,7 +1674,7 @@ def check_answer(
     luu_tu, con_tro, p = _neo(n_, sp, td_, _ban, len(gt["nut"]), node_id)
     ca = ca_tinh.ca_tinh_tu_sp(sp)
     xh, tre_em = ca["xung_ho"], ca["tre_em"]
-    gb = khuon_buoi.dung_buoi(gt, p, kho.den_han_on(n_["hv"], sp["ma"]), xh, tre_em, loi_day.ten_goi(_ten_that(n_)))
+    gb = khuon_buoi.dung_buoi(gt, p, kho.den_han_on(n_["hv"], sp["ma"]), xh, tre_em, _ten_chao(n_))
     ds_b, info = gb["nut"], gb["buoi"]
     ke_luu = kho.doc_buoi_ke(n_["hv"], sp["ma"], _ban) if not node_id else None
     if not node_id and ke_luu and ke_luu[0] == info["so"] and any(x["id"] == ke_luu[1] for x in ds_b):
@@ -2210,6 +2210,11 @@ def _ten_that(n: dict) -> str:
     if not ten and n.get("thu"):
         ten = ((_gv_thu(n) or {}).get("ten") or "").strip()
     return ten
+
+
+def _ten_chao(n: dict) -> str:
+    """Tên để chào: học viên = đúng tên hiển thị (#284); giáo viên học thử = tên cuối («Cô Hoa» → «Hoa»)."""
+    return (loi_day.ten_cuoi if n.get("thu") else loi_day.ten_goi)(_ten_that(n))
 
 
 def _cau_dut_ket(sp: dict) -> str:

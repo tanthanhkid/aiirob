@@ -142,9 +142,9 @@ def test_api_tra_du_truong_moi(ung_dung):
         assert m["buoi"] == {"so": 1, "tong": 24} and len(m["mucTieu"]) == 3
         x = m["mucTieu"][0]
         assert x["laOn"] is False and x["mauCauGoc"] == "I'm {ten}. I'm {so} years old." and x["coBien"] is True
-        assert x["mauCau"] == "I'm Na. I'm ___ years old."
-        assert x["mauCauHien"] == "I'm Na. I'm ___ years old." and x["khenMau"] == ["Great job, Na!"]
-        assert x["robMo"] == "What's your name, Na?" and x["baMeThu"] and x["goiYTrong"] == "" and x["ganDungMau"] == ""
+        assert x["mauCau"] == "I'm Trần Na. I'm ___ years old."
+        assert x["mauCauHien"] == "I'm Trần Na. I'm ___ years old." and x["khenMau"] == ["Great job, Trần Na!"]
+        assert x["robMo"] == "What's your name, Trần Na?" and x["baMeThu"] and x["goiYTrong"] == "" and x["ganDungMau"] == ""
         for k in ("robMo", "robMoVi", "goiYTrong", "khenMau", "ganDungMau", "baMeThu", "mauCauHien"):
             assert k in j["buoc"]
         # sang buổi 2 ⇒ câu ôn đứng đầu, nhãn buổi gốc

@@ -106,7 +106,7 @@ def test_dung_cung_muc_tieu_nhieu_lan_chi_cong_10(ung_dung, monkeypatch, aiigrow
         a.st()
         r = a.noi("Hello Rob").json()
         assert (r["ket"], r["mucXong"], r["diemThuong"]["cong"]) == ("dung", "b1-1", 10)
-        assert r["robNoi"]["chu"].startswith("Wonderful, Na! Now tell me: This is my mom")
+        assert r["robNoi"]["chu"].startswith("Wonderful, Nguyễn Thị Na! Now tell me: This is my mom")
         r2 = a.noi("Hi Rob", khoa=f"khoa-thu-{a.n}").json()                    # gửi lại cùng mã: không chấm lần hai
         assert r2["mucXong"] == "b1-1" and r2["diemThuong"]["cong"] == 0
         r3 = a.noi("Hello, Rob!").json()                       # câu của mục tiêu đã xong: không khớp mục đang làm
@@ -304,11 +304,11 @@ def test_o_bien_man_hinh_ten_that_giong_doc_vi_du(ung_dung, monkeypatch):
         a = _App(c)
         assert c.post(f"/api/m/con/{a.id}/khoa", json={"ma": "EN-OB"}, headers=_h(a.tok)).status_code == 200
         s = a.st()
-        assert s["robNoi"]["chu"] == "Hi! I'm Rob. Say: I'm Na."
+        assert s["robNoi"]["chu"] == "Hi! I'm Rob. Say: I'm Nguyễn Thị Na."
         c.post("/api/m/giong/doc", json={"conId": a.id, "nguon": "noi_chuyen", "tinId": s["robNoi"]["id"]}, headers=_h(a.tok))
         assert doc == ["Hi! I'm Rob. Say: I'm con."] or doc == ["Hi! I'm Rob. Say: I'm Na."]
         r = a.noi("I'm Na. I'm 8 years old.").json()
-        assert r["ket"] == "dung" and r["robNoi"]["chu"].startswith("Eight! Great, Na!")
+        assert r["ket"] == "dung" and r["robNoi"]["chu"].startswith("Eight! Great, Nguyễn Thị Na!")
 
 
 # ---------------------------------------------------------------- #247: tô chữ thiếu, câu soạn sẵn ngẫu nhiên, hỏi tiếng Việt khi khoá tiếng Anh
@@ -528,7 +528,7 @@ def test_nghe_mau_be_ten_na_van_doc_dung_cau(ung_dung, monkeypatch):
     with _tc(ung_dung) as c:
         kho.ghi_sp({"ma": "EN-BE", "ten": "Tiếng Anh cho bé", "master_prompt": "Bé.", "giaotrinh": gt})
         kho.xuat_ban("EN-BE")
-        a = _App(c)
+        a = _App(c, ten="Na")
         assert a.st()["mucTieu"][0]["cau"] == "I'm Na."
         r = c.post("/api/m/giong/doc", json={"conId": a.id, "nguon": "noi_chuyen", "tinId": "mau:b1-1"}, headers=_h(a.tok))
     assert r.status_code == 200 and doc == ["I'm Na."]

@@ -20,9 +20,44 @@ _VAI = {"cô", "thầy", "anh", "chị", "chú", "bác"}      # xưng hô theo v
 # ---------------------------------------------------------------- #72: mở buổi
 
 def ten_goi(ten: str) -> str:
-    """«Nguyễn Văn An» → «An»: người Việt gọi bằng tên cuối. Tên một chữ / tên nước ngoài một chữ giữ nguyên."""
+    """Tên Rob gọi con = ĐÚNG tên hiển thị Ba Mẹ đặt (#284): «Na bé bỏng» → «Na bé bỏng». Chỉ gộp khoảng trắng và bỏ chú thích «(…)».
+    Người lớn (phụ huynh, giáo viên học thử) thì gọi bằng `ten_cuoi`."""
+    return " ".join(re.sub(r"\([^)]*\)", " ", ten or "").split()) or " ".join(re.sub(r"[()]", " ", ten or "").split())
+
+
+def ten_cuoi(ten: str) -> str:
+    """«Nguyễn Văn An» → «An»: người Việt gọi người lớn bằng tên cuối."""
     phan = re.sub(r"\([^)]*\)", " ", ten or "").split()          # «Lan (học thử)» → «Lan»
     return phan[-1] if phan else ""
+
+
+_HO = set("""nguyễn trần lê phạm hoàng huỳnh phan vũ võ đặng bùi đỗ hồ ngô đinh đoàn trịnh lương trương tạ phùng
+nguyen tran le pham hoang huynh vu vo dang bui do ho ngo dinh doan trinh luong truong ta phung""".split())
+_HO_HAY_TEN = set("dương lý đào lâm mai tô hà cao thái châu vương duong ly dao lam to ha thai chau vuong".split())   # «Mai Hoa» có thể là tên thân mật: chỉ coi là họ khi ≥ 3 chữ
+_XUNG = {"bé", "be", "con", "em", "bạn", "cu", "cậu", "cô", "chị", "anh"}
+
+
+def tu_ten(ten: str) -> list[str]:
+    """Các chữ mà đứng MỘT MÌNH vẫn là tên con, để che trước khi gửi ra ngoài: họ tên thì chữ cuối («Nguyễn Văn An» → An), tên thân mật thì
+    mọi chữ viết hoa trừ xưng hô («Na bé bỏng» → Na, «Bé Na» → Na); không chữ nào viết hoa thì lấy hết («na bé bỏng» → na, bỏng)."""
+    phan = unicodedata.normalize("NFC", ten_goi(ten)).split()
+    if not phan:
+        return []
+    if len(phan) >= 2 and phan[0].lower() in (_HO | _HO_HAY_TEN if len(phan) >= 3 else _HO) and phan[-1][:1].isupper() >= phan[0][:1].isupper():
+        return [phan[-1]]
+    rieng = [p for i, p in enumerate(phan) if p.lower() not in (_XUNG if i == 0 else {"bé", "be", "con", "em"})] or phan[-1:]      # «Minh Anh»: Anh là tên
+    return list(dict.fromkeys([p for p in rieng if p[:1].isupper()] or rieng))
+
+
+def cac_ten(ten: str) -> list[str]:
+    """Mọi dạng tên cần che trong lời Rob / chữ gửi LLM, dài trước: tên hiển thị đủ chữ, bản bỏ «(…)», rồi từng chữ là tên."""
+    ds = {" ".join((ten or "").split()), ten_goi(ten), *tu_ten(ten)}
+    return sorted((t for t in ds if len(t) >= 2), key=len, reverse=True)
+
+
+def mau_ten(t: str) -> str:
+    """Biểu thức khớp nguyên từ một dạng tên, khoảng trắng dài ngắn đều khớp."""
+    return r"(?<!\w)" + r"\s+".join(re.escape(p) for p in t.split()) + r"(?!\w)"
 
 
 def ten_goi_ph(ten: str, ten_dang_nhap: str = "") -> str:
@@ -34,7 +69,7 @@ def ten_goi_ph(ten: str, ten_dang_nhap: str = "") -> str:
     ten = re.sub(r"^\d+\s*[_\-.:]\s*", "", ten)
     if unicodedata.normalize("NFC", ten).lower() == "phụ huynh":
         return ""
-    goi = ten_goi(ten)
+    goi = ten_cuoi(ten)
     chu = unicodedata.normalize("NFC", goi).replace("-", "").replace("'", "").replace("’", "")
     return goi if chu.isalpha() else ""
 
