@@ -826,7 +826,10 @@ def _tuyen():
         Route("/logo-hang.js", _logo_hang_js),
         Route("/lp/{ten}", anh_landing),
         Route("/favicon.ico", favicon), Route("/favicon.svg", favicon),
-        Route("/healthz", lambda r: PlainTextResponse("ok")),
+        Route("/healthz", lambda r: PlainTextResponse("ok", headers={
+            "X-AiiRob-Build": os.getenv("VERCEL_GIT_COMMIT_SHA") or "noi-chuyen-349-350",
+            "Cache-Control": "no-store",
+        })),
         # Vercel có gói đủ tệp ngoài thư mục gốc không (includeFiles): chỉ báo có/không, không lộ nội dung
         Route("/healthz/tep", lambda r: JSONResponse({
             "widget": (HERE / "widget" / "hoc.html").exists(),

@@ -10,6 +10,7 @@ hỏng theo kiểu im lặng, chỉ thấy chậm chứ không thấy lỗi. Nê
 """
 
 import giai_doan
+import kiem_tra
 import khoi
 import o_bien
 
@@ -126,6 +127,8 @@ def kiem(gt) -> list[str]:
                     if not isinstance(m_, dict) or not (m_.get("noi_dung") or "").strip():
                         loi.append(f"{v}: mỗi mục `ngu_lieu` phải là object có `noi_dung` không rỗng")
                         break
+        if kt := kiem_tra.loi_khai(n):
+            loi.append(f"{v}: {kt}")
         loi += _kiem_noi_chuyen(n, v, nut, ids)
         gd = (n.get("giai_doan") or "").strip().upper()
         if gd and gd not in giai_doan.THU_TU:

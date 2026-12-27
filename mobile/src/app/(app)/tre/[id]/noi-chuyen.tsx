@@ -76,6 +76,7 @@ export default function NoiChuyenRob() {
   // Đoạn hội thoại của lần mở màn này (máy chủ chỉ trả câu Rob mới nhất): mỗi lượt = lời bé + câu Rob kế.
   useEffect(() => {
     if (!luot) return;
+    dangGui.current = false;                                // Rob đã đáp: cho gõ câu kế ngay, không đợi tải xong giọng đọc
     setGoiY(false);
     setChu((c) => (c.trim() === beNoi.trim() ? "" : c));
     setTin((ds) => ds.some((x) => x.id === luot.robNoi.id) ? ds : [
@@ -87,6 +88,13 @@ export default function NoiChuyenRob() {
   useEffect(() => {
     if (rn) setTin((ds) => ds.some((x) => x.id === rn.id) ? ds : [...ds, { id: rn.id, ai: "rob" as const, chu: rn.chu, nghia: rn.nghia, doan: rn.doan }]);
   }, [rn?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // vào kiểm tra ⇒ bỏ bong bóng cũ (có câu mẫu), chỉ giữ lời Rob vừa hỏi
+  const anMau = st?.kiemTra?.buoc === "hoi";
+  useEffect(() => {
+    if (!anMau) return;
+    setGoiY(false);
+    setTin((ds) => ds.slice(-1));
+  }, [anMau]);
   useEffect(() => { if (vao) setTimeout(() => cuon.current?.scrollToEnd({ animated: true }), 50); }, [tin.length, goiY, vao]);
 
   if (!st) return <Man><Stack.Screen options={{ title: "Nói chuyện với Rob" }} />{loi ? <BaoLoi loi={loi} /> : <DangTai />}</Man>;
@@ -103,7 +111,7 @@ export default function NoiChuyenRob() {
   const banMuc = robBan && robBan === st.dang ? dang : null;
   const khongRo = luot?.ket === "chua_ro" && pha !== "gui";
   const bangDung = tamDung === "im_lang" || tamDung === "nen" || tamDung === "mat_mang" ? tamDung : null;
-  const hoiDungNd = <NdHoiDung daXong={daXong} tong={st.mucTieu.length} tiepTu={dang ? nhanMuc(dang, st.mucTieu.indexOf(dang)) : null} tiep={hocTiep} dung={dungHan} />;
+  const hoiDungNd = <NdHoiDung daXong={daXong} tong={st.mucTieu.length} tiepTu={dang ? nhanMuc(dang, st.mucTieu.indexOf(dang)) : null} kiemTra={!!st.kiemTra} luyen={st.luyen} tiep={hocTiep} dung={dungHan} />;
 
   /** Bắt đầu nói: lần đầu (chưa có quyền, còn hỏi được) ⇒ giải thích trước rồi mới để hệ thống hỏi. */
   const noi = async () => {
@@ -159,7 +167,6 @@ export default function NoiChuyenRob() {
           <Chu co={12} mau={M.chu3} style={{ textAlign: "center" }}>
             {coGiong ? "Con nói xong là Rob tự nghe, không cần bấm nút" : "Giọng nói đang tắt — con gõ câu trả lời, Rob vẫn chấm như khi nói"}
           </Chu>
-          {coGiong ? <LinkNho ic="chat" chu="Máy không có micro? Gõ câu trả lời" bam={moGo} /> : null}
         </View>
       }>
         {dau}
@@ -172,7 +179,7 @@ export default function NoiChuyenRob() {
           </View>
         </The>
         <The style={{ gap: 4 }}>
-          <Nhom tieu="Hôm nay con sẽ nói được" />
+          <Nhom tieu={anMau ? "Kiểm tra cuối buổi, không xem mẫu" : st.kiemTra ? "Học lại câu chưa đạt" : st.luyen ? "Các mẫu câu đang luyện" : "Hôm nay con sẽ nói được"} />
           {st.mucTieu.map((m, i) => (
             <View key={m.id} style={{ flexDirection: "row", gap: 12, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: M.vien }}>
               <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center",
@@ -184,7 +191,7 @@ export default function NoiChuyenRob() {
                   <Chu kieu="sb">{m.on ? "Ôn lại" : m.tinhHuong || `Câu ${i + 1}`}</Chu>
                   {m.on ? <View style={{ paddingHorizontal: 8, borderRadius: 8, backgroundColor: M.canhSoft }}><Chu kieu="sb" co={12} mau={M.chu}>Ôn bài cũ</Chu></View> : null}
                 </View>
-                <Chu co={14} mau={M.chu2}>{m.cau}</Chu>
+                {m.cau ? <Chu co={14} mau={M.chu2}>{m.cau}</Chu> : null}
               </View>
             </View>
           ))}
@@ -256,7 +263,7 @@ export default function NoiChuyenRob() {
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Chu co={14} mau={M.chu2} style={{ flex: 1 }}>Con gõ câu trả lời nhé. Rob vẫn chấm như khi nói.</Chu>
         {/* chế độ gõ vẫn giữ Gợi ý + Kết thúc (giọng tắt thì đây là đường duy nhất) */}
-        <NutTron ic="lap_lanh" nhan="Gợi ý" nen={goiY ? M.chinh : M.chinhSoft} mauIc={goiY ? M.tren : M.chinhDam} co={44} tat={!dang} bam={() => setGoiY((v) => !v)} />
+        <NutTron ic="lap_lanh" nhan="Gợi ý" nen={goiY ? M.chinh : M.chinhSoft} mauIc={goiY ? M.tren : M.chinhDam} co={44} tat={!dang || !!st.kiemTra} bam={() => setGoiY((v) => !v)} />
         <NutTron ic="dung" nhan="Kết thúc" nen={M.loiSoft} mauIc={M.loi} co={44} bam={ketThuc} />
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -273,7 +280,7 @@ export default function NoiChuyenRob() {
     <View style={{ gap: 8, alignItems: "center" }}>
       <Chu co={14} mau={M.chu2} style={{ textAlign: "center" }}>{nhac}</Chu>
       <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-evenly", alignSelf: "stretch" }}>
-        <NutPhu ic="lap_lanh" chu="Gợi ý" nen={M.chinhSoft} mau={M.chinhDam} chon={goiY} bam={() => setGoiY((v) => !v)} tat={!dang} />
+        <NutPhu ic="lap_lanh" chu="Gợi ý" nen={M.chinhSoft} mau={M.chinhDam} chon={goiY} bam={() => setGoiY((v) => !v)} tat={!dang || !!st.kiemTra} />
         <View style={{ alignItems: "center", gap: 4 }}>
           <View style={{ width: 88, height: 88, borderRadius: 44, alignItems: "center", justifyContent: "center",
             backgroundColor: pha === "nghe" ? M.okSoft : "transparent" }}>
@@ -285,7 +292,6 @@ export default function NoiChuyenRob() {
         </View>
         <NutPhu ic="dung" chu="Kết thúc" nen={M.loiSoft} mau={M.loi} bam={ketThuc} />
       </View>
-      <LinkNho ic="chat" chu="Gõ câu trả lời" bam={moGo} />
     </View>
   );
 
@@ -293,7 +299,7 @@ export default function NoiChuyenRob() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}>
       <Man day={day} cuonRef={cuon}>
         {dau}
-        <Chu co={14} mau={M.chu3}>{tenBuoi} · {daXong}/{st.mucTieu.length} mục tiêu</Chu>
+        <Chu co={14} mau={M.chu3}>{tenBuoi} · {daXong}/{st.mucTieu.length} {st.kiemTra ? "câu đạt" : st.luyen ? "mẫu câu luyện xong" : "mục tiêu"}</Chu>
         <View style={{ gap: 8 }} accessibilityRole="list">
           {hang.map((h, j) => (
             <View key={j} style={{ flexDirection: "row", gap: 8 }}>
@@ -540,12 +546,14 @@ function BangDuoi({ mo, hoi, hoiDung, ic, nenIc, mauIc, tieu, chu, nut, cuoi, do
 }
 
 /** «Dừng buổi học nha?» (#248) — bấm Kết thúc / nút lùi giữa buổi. Tiến độ đã lưu từng lượt nên dừng không mất gì. */
-function NdHoiDung({ daXong, tong, tiepTu, tiep, dung }: { daXong: number; tong: number; tiepTu: string | null; tiep: () => void; dung: () => void }) {
+function NdHoiDung({ daXong, tong, tiepTu, kiemTra, luyen, tiep, dung }: { daXong: number; tong: number; tiepTu: string | null; kiemTra?: boolean; luyen?: { i: number; tong: number }; tiep: () => void; dung: () => void }) {
   return (
     <>
       <Chu kieu="b" co={24} style={{ textAlign: "center" }}>Dừng buổi học nha?</Chu>
       <Chu mau={M.chu2} style={{ textAlign: "center" }}>
-        Con đã xong {daXong}/{tong} mục tiêu. Rob lưu lại hết{tiepTu ? `, lần sau mình học tiếp từ «${tiepTu}».` : "."}
+        {kiemTra ? `Con đang làm kiểm tra cuối buổi (đúng ${daXong}/${tong} câu). Lần sau mình làm tiếp buổi này nha.`
+          : luyen ? `Con đang luyện tới câu ${luyen.i}/${luyen.tong}. Rob lưu lại, lần sau mình luyện tiếp từ đây nha.`
+          : `Con đã xong ${daXong}/${tong} mục tiêu. Rob lưu lại hết${tiepTu ? `, lần sau mình học tiếp từ «${tiepTu}».` : "."}`}
       </Chu>
       <View style={{ gap: 8 }}>
         <NutTo chu="Học tiếp với Rob" bam={tiep} />

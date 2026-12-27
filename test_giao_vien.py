@@ -712,3 +712,9 @@ def test_chu_dai_khong_chay_bac_hai():
     assert not GV.meo_sai(chu, {**nc, "de": ""})
     assert GV.bo_phien_am(f"{chu} nhé.", "") == f"{chu} nhé."
     assert time.perf_counter() - t < 5
+
+
+def test_hoi_qua_mic_giu_nghia_tu_rob_vua_noi():
+    tra = "Hustle là sự hối hả. Mình quay lại câu đang học và cùng nói lại nhé."
+    assert GV.bo_bia_nghia(tra, {}, "hustle là gì", ("Avoid the hustle of city life.",)) == tra
+    assert "Hustle" not in GV.bo_bia_nghia(tra, {}, "hustle là gì", ("He hustled.",))
